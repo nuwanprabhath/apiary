@@ -4,6 +4,16 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.91.5] - 2026-11-30
+
+### Changed
+
+- **Dependencies.** @eslint-react/eslint-plugin 5.30.6, @vitest/browser 5.1.1,
+  @vitest/browser-playwright 5.1.1, @vitest/coverage-v8 5.1.1, dependency-cruiser 18.9.0, dompurify
+  3.5.0, electron 45.4.1, knip 6.48.0, lint-staged 17.6.2, markdownlint-cli2 0.24.2, marked 18.2.1,
+  minimatch 11.0.9, stylelint 18.1.0, stylelint-config-standard 41.1.0, typescript-eslint 8.73.0 and
+  vitest 5.1.1.
+
 ## [1.91.4] - 2026-11-27
 
 ### Added
