@@ -1,4 +1,4 @@
-import { clipboard, shell, type WebContents } from 'electron'
+import { clipboard, ClipboardItem, shell, type WebContents } from 'electron'
 import { IPC } from '@shared/api'
 import { UNTITLED_SESSION } from '@shared/types'
 import type { AppService } from '../../appService'
@@ -21,7 +21,7 @@ type HandledKeys =
   | 'refresh' | 'tree' | 'searchContent' | 'discovered' | 'importSessions' | 'transcript' | 'transcriptAfter' | 'transcriptFind' | 'backgroundTaskOutput' | 'backgroundTaskModel' | 'checkConflict'
   | 'resume' | 'renameSession' | 'removeSession' | 'moveSession' | 'setSessionNote' | 'sessionNote'
   | 'searchRebuild' | 'searchStatus' | 'saveImage' | 'readImage' | 'newSessionInProject' | 'forkSession'
-  | 'copyToClipboard' | 'openTerminalLink' | 'newSessionInPickedFolder'
+  | 'copyToClipboard' | 'copyRichToClipboard' | 'openTerminalLink' | 'newSessionInPickedFolder'
 
 /** The project tree, sessions and search — everything that is not a terminal, a git action or a
  *  tab move. */
@@ -101,6 +101,9 @@ export function sessionsHandlers(deps: SessionsDeps): Pick<Handlers, HandledKeys
     // shape); returning it here lets the registrar await and log a rejection instead of the
     // promise going unhandled.
     copyToClipboard: (_e, text) => clipboard.writeText(text),
+    // Not the renderer's `navigator.clipboard.write`: on Linux it refused once the context menu had
+    // taken focus, and the paste got the plain text copy-on-select had left, links and code lost.
+    copyRichToClipboard: (_e, html, text) => clipboard.write([new ClipboardItem({ 'text/html': html, 'text/plain': text })]),
     // A link a terminal's program asked to open, in a local window: this machine's browser.
     openTerminalLink: async (_e, text) => {
       const url = webUrl(text)

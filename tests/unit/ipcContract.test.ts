@@ -49,6 +49,7 @@ describe('the IPC contract', () => {
       openInVsCode: 'apiary:open-in-vscode',
       openMentionedFile: 'apiary:open-mentioned-file',
       copyToClipboard: 'apiary:copy-to-clipboard',
+      copyRichToClipboard: 'apiary:copy-rich-to-clipboard',
       openTerminalLink: 'apiary:open-terminal-link',
       contextMenuRequested: 'apiary:context-menu-requested',
       editCommand: 'apiary:edit-command',

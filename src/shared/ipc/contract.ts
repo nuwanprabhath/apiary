@@ -128,6 +128,8 @@ export const IPC = {
   /** Opens a file a transcript mentions, named as written; main resolves it inside the session's folder. */
   openMentionedFile: invoke<[terminal: TerminalRef, mention: string], void>('apiary:open-mentioned-file', tuple(terminalRefArg, str)),
   copyToClipboard: invoke<[text: string], void>('apiary:copy-to-clipboard', tuple(str)),
+  /** A formatted copy: `html` for an app that keeps formatting and links, `text` for one that does not. */
+  copyRichToClipboard: invoke<[html: string, text: string], void>('apiary:copy-rich-to-clipboard', tuple(str, str)),
   /** Opens a link a terminal's program asked to open (`ptyLink`) in this machine's browser; only http and https
    *  are opened. In a remote window the home machine opens it, and relays its sign-in callback (`main/remote/linkBridge.ts`). */
   openTerminalLink: invoke<[url: string], void>('apiary:open-terminal-link', tuple(str)),

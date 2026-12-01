@@ -187,6 +187,7 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     images: new Map(),
     opened: [],
     copied: [],
+    copiedHtml: [],
   }
 
   const calls: FakeCall[] = []

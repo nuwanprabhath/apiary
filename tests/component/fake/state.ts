@@ -248,6 +248,8 @@ export interface FakeState {
   opened: string[]
   /** The text the app asked the clipboard to hold, in order. */
   copied: string[]
+  /** The HTML of each formatted copy, beside its text in `copied`. */
+  copiedHtml: string[]
 }
 
 /** What each area of the fake is handed. */

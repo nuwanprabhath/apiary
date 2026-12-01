@@ -140,18 +140,16 @@ describe('Copy with formatting', () => {
   }
 
   it('copies a selection inside a list as that list, as HTML and as text, without the app\'s classes, styles or buttons', async () => {
-    await mount()
-    const written: ClipboardItem[][] = []
-    const write = vi.spyOn(navigator.clipboard, 'write').mockImplementation(async (items) => { written.push([...items]) })
+    const fake = await mount()
+    // Chromium's async clipboard refused on Linux once the menu had taken focus: the copy must not need it.
+    const write = vi.spyOn(navigator.clipboard, 'write').mockRejectedValue(new DOMException('Document is not focused.', 'NotAllowedError'))
     try {
       selectAcross('first', 'second')
       document.getElementById('first')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }))
       await expect.poll(() => document.querySelector('[data-testid="context-menu-copy-formatted"]')).not.toBeNull()
       document.querySelector<HTMLButtonElement>('[data-testid="context-menu-copy-formatted"]')!.click()
-      await expect.poll(() => written.length).toBe(1)
-      const item = must(must(written[0])[0])
-      const html = await (await item.getType('text/html')).text()
-      const text = await (await item.getType('text/plain')).text()
+      await expect.poll(() => fake.callsTo('copyRichToClipboard').length).toBe(1)
+      const [html, text] = must(fake.callsTo('copyRichToClipboard')[0])
       expect(html).toBe('<ul><li>First <strong>point</strong></li><li>Second point</li></ul>')
       expect(text).toContain('First point')
       expect(text).toContain('Second point')

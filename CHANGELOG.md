@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.92.2] - 2026-12-01
+
+### Fixed
+
+- Copy with formatting on Linux: the copy now goes through the system clipboard from the main
+  process. The browser's clipboard refused it there once the menu had taken focus, so a paste into
+  Slack got the plain text copy-on-select had left, with every `#N` and `!N` link and the inline
+  code lost.
+
 ## [1.92.1] - 2026-12-01
 
 ### Changed

@@ -28,6 +28,12 @@ export function defineMiscClauses(ctx: Ctx): void {
       expect(ctx.bridge.copied()).toEqual(['feature/contract', ''])
       await expect(ctx.api.copyToClipboard(7 as never)).rejects.toThrow()
     })
+
+    it('holds a formatted copy, its text beside the other copies', async () => {
+      await ctx.api.copyRichToClipboard('<a href="https://example.com/1">#1</a>', '#1')
+      expect(ctx.bridge.copied()).toEqual(['#1'])
+      await expect(ctx.api.copyRichToClipboard('<b>x</b>', 7 as never)).rejects.toThrow()
+    })
   })
 
   describe('a link a terminal\'s program opens', () => {

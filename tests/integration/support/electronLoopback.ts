@@ -100,7 +100,11 @@ export function electronMock(): object {
       openPath: vi.fn(async () => ''),
       showItemInFolder: vi.fn(),
     },
-    clipboard: { writeText: vi.fn(async (text: string) => { loopback.copiedText.push(text) }) },
+    clipboard: {
+      writeText: vi.fn(async (text: string) => { loopback.copiedText.push(text) }),
+      write: vi.fn(async (items: { types: Record<string, string> }[]) => { for (const i of items) loopback.copiedText.push(i.types['text/plain'] ?? '') }),
+    },
+    ClipboardItem: class { constructor(readonly types: Record<string, string>) {} },
     contextBridge: { exposeInMainWorld: (_name: string, value: object) => { loopback.exposedApi = value as ApiaryApi } },
     ipcRenderer: {
       invoke: async (channel: string, ...args: unknown[]) => {

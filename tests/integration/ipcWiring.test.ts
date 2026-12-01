@@ -41,7 +41,8 @@ vi.mock('electron', () => ({
   BrowserWindow: { getAllWindows: () => [fakeWindow] },
   app: { getVersion: () => '0.0.0-test', on: appOn, off: appOff, getPath: () => tmpdir() },
   shell: { openExternal: vi.fn(), openPath: vi.fn(async () => ''), showItemInFolder: vi.fn() },
-  clipboard: { writeText: vi.fn() },
+  clipboard: { writeText: vi.fn(), write: vi.fn() },
+  ClipboardItem: class {},
   contextBridge: { exposeInMainWorld: (_name: string, value: object) => { exposedApi = value as Record<string, unknown> } },
   ipcRenderer: {
     invoke: (channel: string) => { invoked.add(channel); return Promise.resolve(undefined) },

@@ -216,6 +216,7 @@ export const CHANNEL_SCOPES = {
   appMenu: 'local',
   appMenuInvoke: 'local',
   copyToClipboard: 'local',
+  copyRichToClipboard: 'local',
   contextMenuRequested: 'local',
   editCommand: 'local',
   spellingCheck: 'local',
