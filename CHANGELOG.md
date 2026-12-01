@@ -4,6 +4,18 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.92.1] - 2026-12-01
+
+### Changed
+
+- Dependencies: Electron 45.4.1, DOMPurify 3.5.0, marked 18.2.1 and 13 development tools on their
+  latest minor and patch releases.
+
+### Security
+
+- `cross-spawn` 7.1.2 everywhere (GHSA-ghv9-86vm-4v8m, command injection when spawning batch files
+  on Windows), pinned by an override since the build and lint tools that bring it in ask for 7.0.
+
 ## [1.92.0] - 2026-12-01
 
 ### Added
