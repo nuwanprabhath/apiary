@@ -258,6 +258,7 @@ export function SessionTabBar(
       <TabContextMenu
         menu={menu}
         onArrange={(key, at) => { requestPicker({ kind: 'tab', key, paneId: columnId }, at) }}
+        onActivate={onActivate}
         isPending={(key) => tabs.find((t) => t.key === key)?.isPending ?? false}
         pinnedKeys={pinnedKeys}
         onClose={onClose}

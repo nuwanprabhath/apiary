@@ -62,4 +62,14 @@ describe('chat polish', () => {
     await until(() => document.querySelector('[data-testid="find-count"]')?.textContent === '1 of 1')
     await reviewUi('chat polish mr desk find', { within: () => document.querySelector('[data-testid="resident-popup"]') })
   })
+
+  it('a long pasted title', async () => {
+    await renderApp({ sessions: [{
+      sessionId: '00000000-0000-4000-8000-0000000000d2', projectPath: '/fixture/repo-c',
+      title: 'Luke [4:57 PM] @Andrew @nuwan @Walid @Tom: I\'d like your input on the design for #3265 (dummy Monitor submissions trickled into Monitor Test from our E2E captures). The review task lists six questions near the top, and two for Tom (holding #2676).',
+    }] }, (f) => { must(f.state.projects.find((p) => p.path === '/fixture/repo-c')).webLocation = { forge: 'gitlab', webUrl: 'https://gitlab.com/group/project' } })
+    await userEvent.click(page.getByTestId('sidebar').getByText('Luke [4:57 PM]', { exact: false }).last())
+    await until(() => document.querySelectorAll('[data-testid="session-title"] a.ref-link').length === 2)
+    await reviewUi('chat polish long title', { within: () => document.querySelector('.session-header') })
+  })
 })

@@ -7,6 +7,7 @@ import { useNotifications } from '../../ui/notifications'
 import { reloadSession } from '../../state/sessions'
 import { useWorkspaceSelector } from '../workspace'
 import { scheduleMenuItem } from '../../state/scheduleStore'
+import { requestTitleEdit } from '../../state/titleEdit'
 
 interface Props {
   /** The tab the menu was opened on and where; null: closed. */
@@ -20,12 +21,14 @@ interface Props {
   onDetach: (key: string, at: { x: number; y: number }) => void
   /** Opens the layout picker for the tab, at a point. */
   onArrange: (key: string, at: { x: number; y: number }) => void
+  /** Brings the tab to the front, so its title is the one in the header. */
+  onActivate: (key: string) => void
   onDismiss: () => void
 }
 
 /** The right-click menu of a session tab. */
 export function TabContextMenu(
-  { menu, isPending, pinnedKeys, onClose, onTogglePin, onFork, onDetach, onArrange, onDismiss }: Props,
+  { menu, isPending, pinnedKeys, onClose, onTogglePin, onFork, onDetach, onArrange, onActivate, onDismiss }: Props,
 ): JSX.Element {
   const accounts = useAccounts()
   // Which `new:` pty a tab's session started on (`ptyOverrides`), for Reload.
@@ -50,6 +53,11 @@ export function TabContextMenu(
       position={menu === null ? null : { x: menu.x, y: menu.y }}
       onClose={onDismiss}
       items={menu === null ? [] : [
+        {
+          id: 'rename',
+          label: 'Rename…',
+          run: () => { onActivate(menu.key); requestTitleEdit(menu.key) },
+        },
         {
           id: 'fork',
           label: 'Fork session',

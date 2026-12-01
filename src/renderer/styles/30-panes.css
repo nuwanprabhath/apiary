@@ -374,6 +374,16 @@
 }
 .title-edit-button:focus-visible { opacity: 1; }
 .session-title-heading:hover .title-edit-button { opacity: 1; }
+/* A long title (a pasted message) stops at two lines, so the rename button stays in reach; the
+   heading's tooltip has all of it. */
+.session-title-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
 .session-title-heading .ref-link { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
 .session-title-heading .ref-link:hover { color: var(--accent); text-decoration-style: solid; }
 

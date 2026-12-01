@@ -4,6 +4,18 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.92.0] - 2026-12-01
+
+### Added
+
+- **Rename… in a tab's right-click menu** opens the session's title for editing in the header.
+
+### Fixed
+
+- A long session title (a pasted message, say) is no longer spread across the header in columns
+  around its `#` and `!` links: it reads as one title of at most two lines, its rename button in
+  reach, with the whole title in the tooltip.
+
 ## [1.91.4] - 2026-11-27
 
 ### Added

@@ -1,11 +1,14 @@
-import { type JSX, type ReactNode, useEffect, useState } from 'react'
+import { type JSX, type ReactNode, useEffect, useRef, useState } from 'react'
 import { RenameIcon } from '../../ui/icons'
 import { focusAskedFor } from '../../ui/focusUnlessTyping'
+import { useTitleEditRequest } from '../../state/titleEdit'
 
 interface Props {
   title: string
   /** How the title reads when not being edited (an MR reference with its state); the title itself by default. */
   shown?: ReactNode
+  /** The tab whose "Rename…" (its right-click menu) opens this editor. */
+  tabKey?: string
   onRename: (title: string) => void
 }
 
@@ -15,9 +18,16 @@ interface Props {
  * rather than clearing the title; `onRename('')` still means "back to the auto-derived title" for
  * a caller that wants it.
  */
-export function EditableSessionTitle({ title, shown, onRename }: Props): JSX.Element {
+export function EditableSessionTitle({ title, shown, tabKey = '', onRename }: Props): JSX.Element {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(title)
+  const asked = useTitleEditRequest(tabKey)
+  const handled = useRef(asked)
+  useEffect(() => {
+    if (asked === null || asked === handled.current) return
+    handled.current = asked
+    setEditing(true)
+  }, [asked])
 
   // A later edit starts from the current title, not one left over from another session.
   useEffect(() => { if (!editing) setDraft(title) }, [title, editing])
@@ -48,7 +58,8 @@ export function EditableSessionTitle({ title, shown, onRename }: Props): JSX.Ele
 
   return (
     <>
-      {shown ?? title}
+      {/* One box for the whole title, so its parts never lay out as columns of the heading's row. */}
+      <span className="session-title-text">{shown ?? title}</span>
       <button
         className="title-edit-button"
         data-testid="session-title-edit"

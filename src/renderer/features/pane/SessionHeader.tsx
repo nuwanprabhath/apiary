@@ -31,6 +31,7 @@ export function SessionHeader({
             New session &middot;{' '}
             <EditableSessionTitle
               key={activePending.ptyId}
+              tabKey={activePending.ptyId}
               title={activePending.label}
               onRename={(t) => onRenamePending(activePending.ptyId, t)}
             />
@@ -38,6 +39,7 @@ export function SessionHeader({
         ) : activeSession !== null ? (
           <EditableSessionTitle
             key={activeSession.sessionId}
+            tabKey={activeSession.sessionId}
             title={activeSession.title}
             shown={<LinkedTitle sessionId={activeSession.sessionId} title={activeSession.title} statuses={mrStatuses} />}
             onRename={(t) => onRenameSession(activeSession, t)}
