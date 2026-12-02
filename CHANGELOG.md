@@ -4,7 +4,18 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.93.0] - 2026-12-02
+## [1.93.1] - 2026-12-02
+
+### Security
+
+- The audit gate allows the node-tar and minimatch advisories published today until 2026-12-09.
+  Both packages are build tools inside electron-builder and node-gyp, and nothing the app ships
+  includes them. Their fixes cannot be forced yet: tar 8 breaks node-gyp's native rebuild, and
+  minimatch 11 changes which files electron-builder packs, so the packaged app no longer started.
+  The gate fails again on that date, or as soon as either package reaches the shipped app. This is
+  the first release with 1.93.0's changes.
+
+## [1.93.0] - 2026-12-02 (not released: the audit stopped it; shipped in 1.93.1)
 
 ### Added
 

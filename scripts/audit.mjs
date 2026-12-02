@@ -10,8 +10,44 @@
 // in what the app ships (`npm audit --omit=dev`).
 import { spawnSync } from 'node:child_process'
 
+/**
+ * node-tar 7, which electron-builder 26.18 (app-builder-lib) and node-gyp 12 (@electron/rebuild) pin
+ * at ^7.5.7. Every advisory is fixed only in tar 8, whose rewritten API breaks node-gyp's header
+ * extraction (the native rebuild of better-sqlite3 fails), so it cannot be forced. Both only unpack
+ * Electron's own headers and pack our own build at build time; nothing the app ships includes tar.
+ */
+const TAR_IN_BUILD_TOOLS = {
+  review: '2026-12-09',
+  devOnly: true,
+  why: 'tar 7 in electron-builder and node-gyp, build time only; the fix (tar 8) breaks node-gyp.',
+}
+
 /** @type {Record<string, { review: string, why: string, devOnly?: boolean }>} */
 const ALLOWED = {
+  'GHSA-c859-jr93-m5j4': {
+    review: '2026-12-09',
+    devOnly: true,
+    why: 'minimatch 9 and 10 in electron-builder (@electron/universal, app-builder-lib), build time only. '
+      + 'minimatch 11 there changes which files the build picks up: the packaged app no longer started.',
+  },
+  'GHSA-25mm-r35j-6hgm': TAR_IN_BUILD_TOOLS,
+  'GHSA-mhqm-9wj8-w7r4': TAR_IN_BUILD_TOOLS,
+  'GHSA-jmj2-9c5q-vw73': TAR_IN_BUILD_TOOLS,
+  'GHSA-hqgx-p3r3-2cfg': TAR_IN_BUILD_TOOLS,
+  'GHSA-gvrf-jx37-rjv5': TAR_IN_BUILD_TOOLS,
+  'GHSA-6wwr-g865-f46r': TAR_IN_BUILD_TOOLS,
+  'GHSA-4pf9-5fpx-xmr6': TAR_IN_BUILD_TOOLS,
+  'GHSA-3wwj-8j6r-q339': TAR_IN_BUILD_TOOLS,
+  'GHSA-98v3-7xjr-fg83': TAR_IN_BUILD_TOOLS,
+  'GHSA-wpwg-r92p-fjjh': TAR_IN_BUILD_TOOLS,
+  'GHSA-rgjp-p5j7-w36x': TAR_IN_BUILD_TOOLS,
+  'GHSA-qv2w-fc3h-pm27': TAR_IN_BUILD_TOOLS,
+  'GHSA-p96f-8xj2-g85p': TAR_IN_BUILD_TOOLS,
+  'GHSA-mpg7-vg3p-wc3m': TAR_IN_BUILD_TOOLS,
+  'GHSA-ffhw-4r4q-5cwv': TAR_IN_BUILD_TOOLS,
+  'GHSA-7c32-79xj-j3jp': TAR_IN_BUILD_TOOLS,
+  'GHSA-72fp-85cc-g945': TAR_IN_BUILD_TOOLS,
+  'GHSA-ph3c-p786-j4rp': TAR_IN_BUILD_TOOLS,
   'GHSA-g3hv-75wg-m249': {
     review: '2026-12-15',
     devOnly: true,
