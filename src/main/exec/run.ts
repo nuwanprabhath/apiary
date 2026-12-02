@@ -1,5 +1,6 @@
 import type { LogScope } from '@shared/domain/log'
 import { execFile } from 'node:child_process'
+import { toolPathEnv } from './toolPath'
 import { promisify } from 'node:util'
 import { log } from '../log/logger'
 
@@ -45,7 +46,7 @@ export function createExecWithStderr(options: CreateExecOptions = {}): (file: st
   return async (file, args, cwd) => {
     const startedAt = Date.now()
     try {
-      const { stdout, stderr } = await run(file, args, { cwd, timeout: timeoutMs, maxBuffer, ...(killSignal !== undefined ? { killSignal } : {}), ...(env !== undefined ? { env: { ...process.env, ...env } } : {}) })
+      const { stdout, stderr } = await run(file, args, { cwd, timeout: timeoutMs, maxBuffer, ...(killSignal !== undefined ? { killSignal } : {}), env: { ...process.env, ...toolPathEnv(), ...env } })
       const durationMs = Date.now() - startedAt
       if (durationMs > SLOW_SPAWN_MS) {
         log.debug(scope, 'slow spawn', { file, args: args.join(' '), durationMs })

@@ -4,6 +4,17 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.93.2] - 2026-12-02
+
+### Fixed
+
+- The issue and merge request hover card said "Could not read it" even with `glab` installed and
+  signed in. Apiary started from the Dock, Finder or a Linux launcher has the session's bare
+  `PATH`, so a `glab` from Homebrew was not found. Every short-lived command Apiary runs now also
+  looks in `/opt/homebrew/bin`, `/usr/local/bin`, Linuxbrew, `~/.local/bin` and `/snap/bin`, after
+  the folders it already had. This fixes the `!N` merge request status and the GitLab MR session-bar
+  item too, which had the same problem.
+
 ## [1.93.1] - 2026-12-02
 
 ### Security

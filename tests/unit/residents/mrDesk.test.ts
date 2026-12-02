@@ -7,7 +7,8 @@ import { builtinKinds, newResident, type ResidentKind } from '../../../src/main/
 import { expandArgv } from '../../../src/main/residents/quickActions'
 import { residentFlags } from '../../../src/main/residents/residentChat'
 import { mraConfigFor } from '../../../src/main/residents/kinds/mrDeskConfig'
-import { nodeKindFiles, searchPathFrom } from '../../../src/main/residents/kinds/kindHost'
+import { nodeKindFiles } from '../../../src/main/residents/kinds/kindHost'
+import { searchPathFrom } from '../../../src/main/exec/toolPath'
 import { mraDirIn, resolveResourcesDir } from '../../../src/main/app/resourcesDir'
 
 const MRA = '/res/residents/mra'
@@ -187,7 +188,8 @@ describe('where the bundled programs are', () => {
   })
 
   it('adds the Homebrew directories after PATH once', () => {
-    expect(searchPathFrom('/usr/bin:/opt/homebrew/bin')).toBe('/usr/bin:/opt/homebrew/bin:/usr/local/bin')
-    expect(searchPathFrom(undefined)).toBe('/opt/homebrew/bin:/usr/local/bin')
+    const extra = ['/opt/homebrew/bin', '/usr/local/bin']
+    expect(searchPathFrom('/usr/bin:/opt/homebrew/bin', extra)).toBe('/usr/bin:/opt/homebrew/bin:/usr/local/bin')
+    expect(searchPathFrom(undefined, extra)).toBe('/opt/homebrew/bin:/usr/local/bin')
   })
 })

@@ -7,7 +7,8 @@ import { mraDirIn, resolveResourcesDir } from '../../../src/main/app/resourcesDi
 import { createExec } from '../../../src/main/exec/run'
 import { at } from '../../contract/must'
 import { builtinKinds, kindLookup, newResident } from '../../../src/main/residents/kinds'
-import { nodeKindFiles, searchPathFrom } from '../../../src/main/residents/kinds/kindHost'
+import { nodeKindFiles } from '../../../src/main/residents/kinds/kindHost'
+import { searchPathFrom } from '../../../src/main/exec/toolPath'
 import { ResidentService, type ResidentSettings } from '../../../src/main/residents/residentService'
 
 const repoRoot = resolve(__dirname, '../../..')
