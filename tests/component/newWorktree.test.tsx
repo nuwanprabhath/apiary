@@ -99,3 +99,46 @@ describe('"+" on a git folder', () => {
     ])
   })
 })
+
+describe('an existing worktree the sidebar does not list', () => {
+  const made = { path: '/fixture/repo-c.worktrees/1.0.13', branch: 'dev/1.0.13' }
+  const projectLabels = (): string[] => [...document.querySelectorAll('.project-label')].map((l) => l.textContent ?? '')
+
+  it('"+" → Open existing worktree… offers only the unlisted ones; picking one lists it and starts Claude there', async () => {
+    const { fake } = await renderApp({ worktrees: { '/fixture/repo-c': [made] } })
+    expect(projectLabels()).not.toContain('1.0.13')
+    await userEvent.click(plusOf('repo-c'))
+    await userEvent.click(page.getByTestId('context-menu-open-worktree'))
+    await expect.element(page.getByTestId('new-worktree-dialog')).toBeVisible()
+    // repo-c-wt has sessions, so it is in the sidebar already and not offered.
+    await expect.poll(() => [...document.querySelectorAll('[data-testid="existing-worktree-row"] .branch-switcher-row-name')].map((r) => r.textContent))
+      .toEqual(['1.0.13'])
+    await userEvent.type(page.getByTestId('existing-worktree-search'), 'nothing-like-it')
+    await expect.poll(() => document.querySelectorAll('[data-testid="existing-worktree-row"]').length).toBe(0)
+    await userEvent.clear(page.getByTestId('existing-worktree-search'))
+    await userEvent.type(page.getByTestId('existing-worktree-search'), 'dev/1.0')
+    await userEvent.click(page.getByTestId('existing-worktree-row'))
+    await expect.element(page.getByTestId('new-worktree-dialog')).not.toBeInTheDocument()
+    expect(fake.callsTo('newSessionInProject')).toEqual([[made.path]])
+    expect(fake.callsTo('worktreeCreate')).toEqual([])
+    await expect.poll(projectLabels).toContain('1.0.13')
+  })
+
+  it('typing the name of an existing worktree offers to open it', async () => {
+    const { fake } = await renderApp({ worktrees: { '/fixture/repo-c': [made] } })
+    await userEvent.click(plusOf('repo-c'))
+    await userEvent.click(page.getByTestId('context-menu-new-worktree'))
+    await userEvent.type(page.getByTestId('new-worktree-name'), '1.0.13')
+    await expect.element(page.getByTestId('new-worktree-location')).toMatchTextContent(/already exists/)
+    await userEvent.click(page.getByTestId('new-worktree-open-same'))
+    await expect.element(page.getByTestId('new-worktree-dialog')).not.toBeInTheDocument()
+    expect(fake.callsTo('newSessionInProject')).toEqual([[made.path]])
+  })
+
+  it('says so when every worktree is listed already', async () => {
+    await renderApp()
+    await userEvent.click(plusOf('repo-c'))
+    await userEvent.click(page.getByTestId('context-menu-open-worktree'))
+    await expect.element(page.getByTestId('existing-worktree-none')).toHaveTextContent('Every worktree is already in the sidebar.')
+  })
+})

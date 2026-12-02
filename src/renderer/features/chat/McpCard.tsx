@@ -1,4 +1,4 @@
-import { type JSX, useEffect, useState } from 'react'
+import { type JSX, useCallback, useEffect, useState } from 'react'
 import type { SessionId } from '@shared/domain/ids'
 import type { McpServer, McpServerStatus, McpSignIn } from '@shared/domain/mcp'
 import { closeMcp, refreshMcp, runMcp, useMcpCard } from '../../state/chatMcp'
@@ -77,7 +77,24 @@ function ServerActions({ sessionId, server, busy }: { sessionId: SessionId; serv
   )
 }
 
-function ServerRow({ sessionId, server, busy }: { sessionId: SessionId; server: McpServer; busy: boolean }): JSX.Element {
+/** Brings what an action just put under a row into view: the list is often scrolled down to the row's server. */
+function useRevealOnMount(): (el: HTMLElement | null) => void {
+  return useCallback((el: HTMLElement | null) => { el?.scrollIntoView({ block: 'nearest' }) }, [])
+}
+
+function ActionError({ text }: { text: string }): JSX.Element {
+  return <p className="chat-aside-error chat-mcp-row-error" role="alert" data-testid="chat-mcp-error" ref={useRevealOnMount()}>{text}</p>
+}
+
+function ServerRow({ sessionId, server, busy, signIn, actionError }: {
+  sessionId: SessionId
+  server: McpServer
+  busy: boolean
+  /** A sign-in started on this server: its note goes under the row that asked for it. */
+  signIn: McpSignIn | null
+  /** What went wrong with the last action on this server. */
+  actionError: string | null
+}): JSX.Element {
   const [showTools, setShowTools] = useState(false)
   const { busyAnimation, busyAnimationColor } = useAppSettings()
   const meta = [server.transport, server.version === null ? '' : `v${server.version}`].filter((m) => m !== '').join(' · ')
@@ -104,6 +121,8 @@ function ServerRow({ sessionId, server, busy }: { sessionId: SessionId; server: 
         <ServerActions sessionId={sessionId} server={server} busy={busy} />
       </div>
       {server.error !== null && <div className="chat-mcp-error" data-testid="chat-mcp-server-error">{server.error}</div>}
+      {actionError !== null && <ActionError text={actionError} />}
+      {signIn !== null && <SignInNote sessionId={sessionId} signIn={signIn} />}
       {showTools && (
         <ul className="chat-mcp-tools" data-testid="chat-mcp-tools">
           {server.tools.map((t) => <li key={t} className="chat-mcp-tool">{t}</li>)}
@@ -123,7 +142,7 @@ function SignInNote({ sessionId, signIn }: { sessionId: SessionId; signIn: McpSi
     setPasted('')
   }
   return (
-    <div className="chat-mcp-sign-in" data-testid="chat-mcp-sign-in-note">
+    <div className="chat-mcp-sign-in" data-testid="chat-mcp-sign-in-note" ref={useRevealOnMount()}>
       <p className="chat-mcp-sign-in-text">
         {signIn.callbackExpected
           ? `Sign in to ${signIn.server} in your browser. When the browser says you are done, this updates by itself.`
@@ -175,6 +194,7 @@ export function McpCard({ sessionId }: { sessionId: SessionId }): JSX.Element | 
   const servers = card.answer?.servers ?? []
   const reading = card.reading
   const summaryText = card.answer === null ? '' : summary(servers)
+  const rowNames = new Set(servers.map((s) => s.name))
 
   return (
     <section
@@ -203,8 +223,8 @@ export function McpCard({ sessionId }: { sessionId: SessionId }): JSX.Element | 
       </header>
       <div className="chat-mcp-body">
         {card.unavailable !== null && <p className="chat-aside-empty" data-testid="chat-mcp-unavailable">{card.unavailable}</p>}
-        {card.error !== null && <p className="chat-aside-error" role="alert" data-testid="chat-mcp-error">{card.error}</p>}
-        {signIn !== null && <SignInNote sessionId={sessionId} signIn={signIn} />}
+        {card.error !== null && !rowNames.has(card.errorServer ?? '') && <p className="chat-aside-error" role="alert" data-testid="chat-mcp-error">{card.error}</p>}
+        {signIn !== null && !rowNames.has(signIn.server) && <SignInNote sessionId={sessionId} signIn={signIn} />}
         {card.answer === null && reading && (
           <span className="chat-aside-asking" role="status"><BusyGlyph animation={busyAnimation} color={busyAnimationColor} />Reading the servers…</span>
         )}
@@ -213,7 +233,16 @@ export function McpCard({ sessionId }: { sessionId: SessionId }): JSX.Element | 
           <section key={label} className="chat-mcp-group" aria-label={label}>
             <h3 className="chat-mcp-group-label">{label}</h3>
             <ul className="chat-mcp-list">
-              {list.map((s) => <ServerRow key={s.name} sessionId={sessionId} server={s} busy={card.working === s.name} />)}
+              {list.map((s) => (
+                <ServerRow
+                  key={s.name}
+                  sessionId={sessionId}
+                  server={s}
+                  busy={card.working === s.name}
+                  signIn={signIn?.server === s.name ? signIn : null}
+                  actionError={card.errorServer === s.name ? card.error : null}
+                />
+              ))}
             </ul>
           </section>
         ))}

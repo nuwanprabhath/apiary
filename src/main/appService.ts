@@ -14,6 +14,7 @@ import type { ChatService } from './chat/chatService'
 import type { PluginService } from './plugins/pluginService'
 import type { PromptPathOptions } from './pty/promptPath'
 import type { MrState } from './git/mrStatusCache'
+import type { ForgeRefDetails } from '@shared/domain/forgeRef'
 import type { AccountId, PtyId, SessionId, TerminalRef } from '@shared/domain/ids'
 import type { RepoWebLocation } from '@shared/mentions/repoWebLocation'
 import type {
@@ -378,6 +379,10 @@ export class AppService {
   /** New worktree, then a Claude session in it — Apiary's "open" for a fresh worktree. */
   async createWorktree(path: string, request: WorktreeCreateRequest): Promise<NewSessionInfo> {
     return this.git.createWorktreeSession(path, request)
+  }
+
+  async forgeRefDetails(url: string): Promise<ForgeRefDetails | null> {
+    return this.git.forgeRefDetails(url)
   }
 
   async listWorktrees(path: string): Promise<FolderWorktree[]> {

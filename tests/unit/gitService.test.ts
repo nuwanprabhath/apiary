@@ -17,6 +17,7 @@ vi.mock('../../src/main/plugins/remote', () => ({
 
 import { isWorktreeConflict, type BranchOps } from '../../src/main/git/branchOps'
 import { MrStatusCache } from '../../src/main/git/mrStatusCache'
+import { ForgeRefDetailsCache } from '../../src/main/git/forgeRefDetails'
 import { GitService } from '../../src/main/git/gitService'
 import { SessionResolver } from '../../src/main/sessions/sessionResolver'
 import type { SessionStore } from '../../src/main/store/sessionStore'
@@ -49,6 +50,7 @@ describe('GitService', () => {
       resolver,
       branchOps: branchOps as unknown as BranchOps,
       mrStatus: new MrStatusCache({ exec: async () => { throw new Error('no glab in this test') } }),
+      forgeRefs: new ForgeRefDetailsCache({ exec: async () => { throw new Error('no glab in this test') } }),
       refreshProject: async () => {},
       startSessionIn: async () => { throw new Error('not used in this test') },
     })

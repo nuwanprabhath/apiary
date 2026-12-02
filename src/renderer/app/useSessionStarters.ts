@@ -69,9 +69,9 @@ export function useSessionStarters({ addPending, notify, notifyError, requestFol
     }
   }, [addPending, notifyError, requestFolder, fresh])
 
-  const onWorktreeCreated = useCallback(async (info: NewSessionInfo, folder: string) => {
+  const onWorktreeCreated = useCallback(async (info: NewSessionInfo, folder: string, made: boolean) => {
     rememberCreatedWorktree(folder, info.cwd)
-    notify({ message: `Worktree created at ${info.cwd} — starting Claude there` })
+    notify({ message: made ? `Worktree created at ${info.cwd} — starting Claude there` : `Starting Claude in ${info.cwd}` })
     try {
       addPending(info, await treeStore.reloadNow(), fresh)
     } catch (e) {

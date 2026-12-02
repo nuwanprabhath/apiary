@@ -69,6 +69,46 @@ describe('the MCP card', () => {
     expect(row('files').querySelector('[data-testid="chat-mcp-sign-out"]')).toBeNull()
   })
 
+  it('a sign-in opens under the row that asked, in view, when the list is scrolled down to it', async () => {
+    const { fake } = await renderApp({ settings: { transcriptChat: true } })
+    fake.state.mcpServers = [
+      ...Array.from({ length: 14 }, (_, i) => ({
+        name: `server-${String(i)}`, status: 'connected' as const, scope: 'user', transport: 'stdio', error: null, tools: [], version: null,
+      })),
+      { name: 'claude.ai Sentry', status: 'needs-auth', scope: 'claudeai', transport: 'claudeai-proxy', error: null, tools: [], version: null },
+    ]
+    await userEvent.click(sidebarSession(TITLE))
+    await userEvent.fill(page.getByTestId('composer-input'), '/mcp')
+    await userEvent.keyboard('{Enter}')
+    await until(() => row('claude.ai Sentry') !== null)
+    const body = document.querySelector<HTMLElement>('.chat-mcp-body')!
+    body.scrollTop = body.scrollHeight
+    await userEvent.click(row('claude.ai Sentry').querySelector<HTMLElement>('[data-testid="chat-mcp-sign-in"]')!)
+    await until(() => row('claude.ai Sentry').querySelector('[data-testid="chat-mcp-sign-in-note"]') !== null)
+    const link = row('claude.ai Sentry').querySelector<HTMLElement>('[data-testid="chat-mcp-sign-in-link"]')!
+    expect(link.getAttribute('href')).toBe('https://claude.ai/api/mcp/start-auth/claude.ai Sentry')
+    await expect.poll(() => {
+      const b = body.getBoundingClientRect()
+      const l = link.getBoundingClientRect()
+      return l.top >= b.top && l.bottom <= b.bottom
+    }).toBe(true)
+  })
+
+  it('a sign-in claude answers with no page says so under that row', async () => {
+    const { fake } = await renderApp({ settings: { transcriptChat: true } })
+    fake.state.mcpServers = [
+      ...fake.state.mcpServers,
+      { name: 'local-tool', status: 'needs-auth', scope: 'user', transport: 'stdio', error: null, tools: [], version: null },
+    ]
+    await userEvent.click(sidebarSession(TITLE))
+    await userEvent.fill(page.getByTestId('composer-input'), '/mcp')
+    await userEvent.keyboard('{Enter}')
+    await until(() => row('local-tool') !== null)
+    await userEvent.click(row('local-tool').querySelector<HTMLElement>('[data-testid="chat-mcp-sign-in"]')!)
+    await until(() => row('local-tool').querySelector('[data-testid="chat-mcp-error"]') !== null)
+    expect(row('local-tool').querySelector('[data-testid="chat-mcp-error"]')!.textContent).toMatch(/gave no sign-in page for local-tool/)
+  })
+
   it('leaves a busy terminal alone: it says why, and starts no chat', async () => {
     const { fake } = await renderApp({ settings: { transcriptChat: true } })
     await userEvent.click(sidebarSession(TITLE))

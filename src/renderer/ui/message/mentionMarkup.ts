@@ -37,7 +37,6 @@ function markProse(node: Text, context: MentionContext): void {
       const a = document.createElement('a')
       a.textContent = m.text
       a.href = m.target.href
-      a.title = m.target.href
       a.setAttribute(REF_ATTR, m.kind)
       a.classList.add('ref-link')
       parts.append(a)

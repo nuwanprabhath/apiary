@@ -849,7 +849,8 @@ button.folded-message-head:focus-visible { outline: none; box-shadow: var(--focu
 .chat-mcp-error { margin-top: var(--space-xs); color: var(--danger); font-size: 12px; overflow-wrap: anywhere; }
 .chat-mcp-tools { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin: var(--space-xs) 0 0; padding: 0; list-style: none; }
 .chat-mcp-tool { padding: 0 var(--space-xs); border-radius: var(--radius-sm); background: var(--field-bg); color: var(--muted); font-family: var(--font-mono); font-size: 11px; }
-.chat-mcp-sign-in { margin-bottom: var(--space-sm); padding: var(--space-sm); border-radius: var(--radius-sm); background: var(--field-bg); }
+.chat-mcp-row-error { margin: var(--space-xs) 0 0; }
+.chat-mcp-sign-in { margin: var(--space-xs) 0 var(--space-sm); padding: var(--space-sm); border-radius: var(--radius-sm); background: var(--field-bg); }
 .chat-mcp-sign-in-text { margin: 0 0 var(--space-sm); }
 .chat-mcp-sign-in-link { text-decoration: none; }
 .chat-mcp-paste-hint { margin: var(--space-sm) 0 0; color: var(--muted); font-size: 12px; }

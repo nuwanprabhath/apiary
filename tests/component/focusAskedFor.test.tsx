@@ -29,7 +29,7 @@ async function takesFocusFromTypingField(node: JSX.Element, testId: string): Pro
 
 describe('a field the person asked for takes focus, even from another text field', () => {
   it('the new-worktree name step', async () => {
-    const took = await takesFocusFromTypingField(<WorktreeNameStep name="" options={null} nameProblem={null} onName={() => {}} onNext={() => {}} onClose={() => {}} />, 'new-worktree-name')
+    const took = await takesFocusFromTypingField(<WorktreeNameStep name="" options={null} nameProblem={null} onName={() => {}} onNext={() => {}} onClose={() => {}} onOpenExisting={() => {}} />, 'new-worktree-name')
     expect(took).toBe(true)
   })
 
@@ -116,7 +116,7 @@ describe('a field the person asked for opens with its text selected', () => {
 
   it('the new-worktree name step, back on a name already typed', async () => {
     const text = await selectedOnOpen(
-      <WorktreeNameStep name="species-list" options={null} nameProblem={null} onName={() => {}} onNext={() => {}} onClose={() => {}} />,
+      <WorktreeNameStep name="species-list" options={null} nameProblem={null} onName={() => {}} onNext={() => {}} onClose={() => {}} onOpenExisting={() => {}} />,
       'new-worktree-name',
     )
     expect(text).toBe('species-list')

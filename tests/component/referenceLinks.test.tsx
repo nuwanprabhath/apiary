@@ -39,7 +39,8 @@ describe('references in a message', () => {
       ['!1713', 'https://gitlab.com/group/project/-/merge_requests/1713'],
     ])
     const link = must(document.querySelector('a.ref-link'))
-    expect(link.getAttribute('title')).toBe('https://gitlab.com/group/project/-/issues/3202')
+    // The hover card shows what the URL would only name (referencesFeature.test.tsx).
+    expect(link.getAttribute('title')).toBeNull()
     expect([...document.querySelectorAll('[data-file-mention]')].map((e) => e.textContent)).toEqual(['src/app.ts'])
     expect(must(document.querySelector('.markdown code')).querySelector('a')).toBeNull()
   })

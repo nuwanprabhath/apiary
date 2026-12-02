@@ -14,7 +14,7 @@ export type DialogRequest =
   | { kind: 'move'; session: SessionNode; toPath: string }
   /** The note as it stood when the editor opened. */
   | { kind: 'note'; session: SessionNode; note: string }
-  | { kind: 'newWorktree'; path: string; label: string }
+  | { kind: 'newWorktree'; path: string; label: string; startOn?: 'name' | 'existing' }
   /** A sidebar folder's "Change branch…". */
   | { kind: 'changeBranch'; path: string; label: string }
   | { kind: 'import' }
@@ -28,7 +28,8 @@ interface DialogState {
   deleteTarget: SessionNode | null
   moveTarget: { session: SessionNode; toPath: string } | null
   noteTarget: { session: SessionNode; note: string } | null
-  newWorktreeFor: { path: string; label: string } | null
+  /** Named as `NewWorktreeDialog`'s props, which it is spread into. */
+  newWorktreeFor: { folderPath: string; folderLabel: string; startOn: 'name' | 'existing' } | null
   changeBranchFor: { path: string; label: string } | null
   importOpen: boolean
   settingsSection: string | null
@@ -60,7 +61,7 @@ export function useDialogs(): DialogsApi {
       case 'delete': setDeleteTarget(request.session); break
       case 'move': setMoveTarget({ session: request.session, toPath: request.toPath }); break
       case 'note': setNoteTarget({ session: request.session, note: request.note }); break
-      case 'newWorktree': setNewWorktreeFor({ path: request.path, label: request.label }); break
+      case 'newWorktree': setNewWorktreeFor({ folderPath: request.path, folderLabel: request.label, startOn: request.startOn ?? 'name' }); break
       case 'changeBranch': setChangeBranchFor({ path: request.path, label: request.label }); break
       case 'import': setImportOpen(true); break
       case 'settings': setSettingsSection(request.section); break
@@ -109,7 +110,8 @@ export interface DialogActions {
   moveSession: (session: SessionNode, toPath: string) => void
   /** Reads the saved note first, since this window's tree can lag it. */
   editNote: (session: SessionNode) => void
-  newWorktree: (path: string, label: string) => void
+  /** `existing` opens on the worktrees the sidebar does not list. */
+  newWorktree: (path: string, label: string, startOn?: 'name' | 'existing') => void
   changeBranch: (path: string, label: string) => void
 }
 
@@ -124,7 +126,7 @@ export function useDialogActions(): DialogActions {
       // The row's note stands in if main cannot say.
       void loadSessionNote(session.sessionId).then((note) => { open({ kind: 'note', session, note: note ?? session.note ?? '' }) })
     },
-    newWorktree: (path, label) => { open({ kind: 'newWorktree', path, label }) },
+    newWorktree: (path, label, startOn) => { open({ kind: 'newWorktree', path, label, ...(startOn !== undefined ? { startOn } : {}) }) },
     changeBranch: (path, label) => { open({ kind: 'changeBranch', path, label }) },
   }), [open])
 }

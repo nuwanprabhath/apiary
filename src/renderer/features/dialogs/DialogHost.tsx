@@ -38,8 +38,8 @@ export function DialogHost({
   onFork: (sessionId: SessionId) => void
   onOpenAnyway: (session: SessionNode) => void
   onConfirmDelete: (session: SessionNode) => void
-  /** `folder` is the folder the worktree was made from. */
-  onWorktreeCreated: (info: NewSessionInfo, folder: string) => void
+  /** `folder` is the folder the worktree was made from; `made` is false for an existing one opened. */
+  onWorktreeCreated: (info: NewSessionInfo, folder: string, made: boolean) => void
   /** A session started from a folder's "Change branch…" (its conflict dialog's "New session there"). */
   onSessionStarted: (info: NewSessionInfo) => void
   importWidth: number
@@ -82,10 +82,9 @@ export function DialogHost({
       {newWorktreeFor !== null && (
         <DialogBoundary onClose={() => { close('newWorktree') }}>
           <NewWorktreeDialog
-            folderPath={newWorktreeFor.path}
-            folderLabel={newWorktreeFor.label}
+            {...newWorktreeFor}
             onClose={() => { close('newWorktree') }}
-            onCreated={(info) => { close('newWorktree'); onWorktreeCreated(info, newWorktreeFor.path) }}
+            onCreated={(info, made) => { close('newWorktree'); onWorktreeCreated(info, newWorktreeFor.folderPath, made) }}
           />
         </DialogBoundary>
       )}

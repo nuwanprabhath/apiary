@@ -23,7 +23,7 @@ interface Props {
   onSelect: (session: SessionNode) => void
   onNewSession: (path: string) => void
   /** Opens the New worktree dialog for a git folder. Absent: "+" only starts a session. */
-  onNewWorktree?: (path: string, label: string) => void
+  onNewWorktree?: (path: string, label: string, startOn?: 'name' | 'existing') => void
   /** Confirmation, if any, is the caller's concern. */
   onDeleteSession: (session: SessionNode) => void
   onSplitSession: (session: SessionNode) => void
@@ -159,7 +159,7 @@ interface FolderHeaderProps {
   rearrangeable: boolean
   onToggle: (path: string) => void
   onNewSession: (path: string) => void
-  onNewWorktree?: (path: string, label: string) => void
+  onNewWorktree?: (path: string, label: string, startOn?: 'name' | 'existing') => void
   onReorderFolder?: (path: string, beforePath: string) => void
   onFolderMenu?: (path: string, x: number, y: number, nested: boolean) => void
   /** Present only on a folder that has folders beneath it. */

@@ -153,7 +153,12 @@ export function chatApi(env: Env): ChatApi {
         if (server.status === 'disabled') throw new Error(`MCP server ${server.name} is disabled — enable it (mcp_toggle) before reconnecting`)
         if (server.status !== 'needs-auth') set('connected')
       }
-      if (request.kind === 'authenticate') signIn = { server: server.name, url: `https://auth.example.com/${server.name}?state=s1`, callbackExpected: true }
+      // A stdio server has no OAuth: claude answers without a page to open.
+      if (request.kind === 'authenticate' && server.transport !== 'stdio') {
+        signIn = server.transport === 'claudeai-proxy'
+          ? { server: server.name, url: `https://claude.ai/api/mcp/start-auth/${server.name}`, callbackExpected: false }
+          : { server: server.name, url: `https://auth.example.com/${server.name}?state=s1`, callbackExpected: true }
+      }
       if (request.kind === 'callback') {
         if (!request.url.includes('code=')) throw new Error('Invalid callback URL: missing authorization code.')
         set('connected')

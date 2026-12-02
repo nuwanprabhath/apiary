@@ -87,7 +87,7 @@ export function sessionsApi(env: Env): SessionsApi {
     return s
   }
   const knownFolder = (path: string): void => {
-    if (!state.projects.some((p) => p.path === path)) throw new Error('This folder is not known.')
+    if (!state.projects.some((p) => p.path === path) && !state.listedWorktrees.has(path)) throw new Error('This folder is not known.')
   }
   let images = 0
 

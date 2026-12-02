@@ -10,7 +10,7 @@ export interface TreeDeps {
   selectedId: string | null
   onSelect: (session: SessionNode) => void
   onNewSession: (path: string) => void
-  onNewWorktree: (path: string, label: string) => void
+  onNewWorktree: (path: string, label: string, startOn?: 'name' | 'existing') => void
   onDeleteSession: (session: SessionNode) => void
   onSplitSession: (session: SessionNode) => void
   pinnedSet: Set<string>

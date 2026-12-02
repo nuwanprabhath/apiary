@@ -1,6 +1,6 @@
-import { type JSX, useEffect, useMemo, useState } from 'react'
+import { type JSX, useMemo, useState } from 'react'
 import {
-  worktreeNameProblem, type WorktreeBranchChoice, type WorktreeCreateOptions,
+  worktreeNameProblem, type WorktreeBranchChoice,
 } from '@shared/domain/git'
 import type { NewSessionInfo } from '@shared/types'
 import { describeError } from '../../ui/errors'
@@ -8,15 +8,20 @@ import { Modal } from '../../ui/Modal'
 import { WorktreeBranchStep } from './WorktreeBranchStep'
 import { WorktreeNameStep } from './WorktreeNameStep'
 import { WorktreeNewBranchStep } from './WorktreeNewBranchStep'
-import { createWorktree, worktreeCreateOptions } from '../../state/git'
+import { WorktreeExistingStep } from './WorktreeExistingStep'
+import { useWorktreeFacts } from './useWorktreeFacts'
+import { createWorktree } from '../../state/git'
+import { startSessionInProject } from '../../state/sessions'
 
 interface Props {
   /** The sidebar folder the "+" belonged to. Main resolves the repository from it. */
   folderPath: string
   folderLabel: string
+  /** 'existing' opens on the list of worktrees the sidebar does not show ("Open existing worktree…"). */
+  startOn?: 'name' | 'existing'
   onClose: () => void
-  /** The worktree exists and a Claude session is starting in it. */
-  onCreated: (info: NewSessionInfo) => void
+  /** The worktree exists and a Claude session is starting in it; `made` is false for one that already existed. */
+  onCreated: (info: NewSessionInfo, made: boolean) => void
 }
 
 /**
@@ -29,23 +34,20 @@ type Step =
   | { kind: 'branch' }
   | { kind: 'base' }
   | { kind: 'new-branch'; from?: string }
+  | { kind: 'existing' }
 
-export function NewWorktreeDialog({ folderPath, folderLabel, onClose, onCreated }: Props): JSX.Element {
-  const [options, setOptions] = useState<WorktreeCreateOptions | null>(null)
-  const [step, setStep] = useState<Step>({ kind: 'name' })
+export function NewWorktreeDialog({ folderPath, folderLabel, startOn = 'name', onClose, onCreated }: Props): JSX.Element {
+  const { options, worktrees, unlisted, loadError } = useWorktreeFacts(folderPath)
+  const [step, setStep] = useState<Step>({ kind: startOn })
   const [name, setName] = useState('')
   const [branchName, setBranchName] = useState('')
   const [query, setQuery] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const error = actionError ?? loadError
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => {
-    let cancelled = false
-    worktreeCreateOptions(folderPath)
-      .then((o) => { if (!cancelled) setOptions(o) })
-      .catch((e: unknown) => { if (!cancelled) setError(describeError(e).message) })
-    return () => { cancelled = true }
-  }, [folderPath])
+  // The typed name is a worktree that already exists: offer to open it rather than only refuse.
+  const sameName = options === null ? undefined : worktrees?.find((w) => w.path === `${options.parentDir}/${name.trim()}`)
 
   const nameProblem = worktreeNameProblem(name, options?.existingNames ?? [])
   const branchProblem = branchName.trim() === ''
@@ -56,21 +58,27 @@ export function NewWorktreeDialog({ folderPath, folderLabel, onClose, onCreated 
   const local = useMemo(() => (options?.local ?? []).filter((b) => b.toLowerCase().includes(q)), [options, q])
   const remote = useMemo(() => (options?.remote ?? []).filter((b) => b.toLowerCase().includes(q)), [options, q])
 
-  const create = async (branch: WorktreeBranchChoice): Promise<void> => {
+  /** Creates a worktree (`made`) or starts Claude in one that exists; the dialog shows what went wrong. */
+  const start = async (made: boolean, run: () => Promise<NewSessionInfo>): Promise<void> => {
     setBusy(true)
-    setError(null)
+    setActionError(null)
     try {
-      onCreated(await createWorktree(folderPath, { name: name.trim(), branch }))
+      onCreated(await run(), made)
     } catch (e) {
-      setError(describeError(e).message)
+      setActionError(describeError(e).message)
     } finally {
       setBusy(false)
     }
   }
+  const create = (branch: WorktreeBranchChoice): Promise<void> =>
+    start(true, () => createWorktree(folderPath, { name: name.trim(), branch }))
+  const openExisting = (path: string): Promise<void> => start(false, () => startSessionInProject(path))
 
-  const go = (next: Step): void => { setError(null); setQuery(''); setStep(next) }
+  const go = (next: Step): void => { setActionError(null); setQuery(''); setStep(next) }
 
-  const heading = step.kind === 'name'
+  const heading = step.kind === 'existing'
+    ? `Open a worktree of ${folderLabel}`
+    : step.kind === 'name'
     ? `New worktree for ${folderLabel}`
     : step.kind === 'branch' ? `New worktree — ${name.trim()}`
       : step.kind === 'base' ? 'Create the new branch from…' : 'New branch name'
@@ -93,9 +101,23 @@ export function NewWorktreeDialog({ folderPath, folderLabel, onClose, onCreated 
           name={name}
           options={options}
           nameProblem={nameProblem}
-          onName={(n) => { setName(n); setError(null) }}
+          onName={(n) => { setName(n); setActionError(null) }}
           onNext={() => { go({ kind: 'branch' }) }}
           onClose={onClose}
+          onOpenSameName={sameName === undefined || busy ? undefined : () => { void openExisting(sameName.path) }}
+          onOpenExisting={() => { go({ kind: 'existing' }) }}
+        />
+      )}
+
+      {step.kind === 'existing' && (
+        <WorktreeExistingStep
+          worktrees={unlisted}
+          total={worktrees?.length ?? 0}
+          query={query}
+          busy={busy}
+          onQuery={setQuery}
+          onPick={(path) => { void openExisting(path) }}
+          onBack={() => { go({ kind: 'name' }) }}
         />
       )}
 
@@ -124,7 +146,7 @@ export function NewWorktreeDialog({ folderPath, folderLabel, onClose, onCreated 
           from={step.from}
           busy={busy}
           branchProblem={branchProblem}
-          onBranchName={(n) => { setBranchName(n); setError(null) }}
+          onBranchName={(n) => { setBranchName(n); setActionError(null) }}
           onBack={() => { go({ kind: 'base' }) }}
           onCreate={() => {
             void create({ kind: 'new', branch: branchName.trim(), ...(step.from !== undefined ? { from: step.from } : {}) })

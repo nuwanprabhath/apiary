@@ -12,7 +12,7 @@ type HandledKeys =
   | 'gitStatus' | 'gitListRefs' | 'gitlabMrRefStatus' | 'repoWebLocation' | 'gitCheckoutBranch' | 'gitCheckoutBranchMovingOther' | 'gitPullWorktree'
   | 'newSessionInWorktree' | 'gitCheckoutRemote' | 'gitCheckoutDetached' | 'gitCreateBranch' | 'gitPull'
   | 'gitUpdateBranch' | 'gitPullFolder' | 'listWorktrees' | 'gitPush' | 'gitMerge' | 'gitFetch'
-  | 'worktreeCreateOptions' | 'worktreeCreate'
+  | 'worktreeCreateOptions' | 'worktreeCreate' | 'forgeRefDetails'
   | 'vsCodeAvailable' | 'openInVsCode' | 'openMentionedFile'
 
 export function gitHandlers(deps: GitDeps): Pick<Handlers, HandledKeys> {
@@ -77,6 +77,7 @@ export function gitHandlers(deps: GitDeps): Pick<Handlers, HandledKeys> {
     },
     listWorktrees: (_e, path) => service.listWorktrees(path),
     worktreeCreateOptions: (_e, path) => service.worktreeCreateOptions(path),
+    forgeRefDetails: (_e, url) => service.forgeRefDetails(url),
     worktreeCreate: (_e, path, request) => service.createWorktree(path, request),
     gitPush: (_e, terminal) => service.gitPush(terminal),
     gitMerge: async (_e, terminal, ref) => {

@@ -661,6 +661,17 @@ button.layout-thumb:hover .layout-zone, button.layout-thumb:focus-visible .layou
   font-size: 0.9em;
   overflow-wrap: anywhere;
 }
+.new-worktree-open-same {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.new-worktree-open-same:hover { text-decoration: underline; }
+.new-worktree-open-same:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.modal-actions .new-worktree-open-existing { margin-right: auto; }
 
 /* The conflict dialog's "switch that worktree to…": a searchable branch list with its button. */
 .worktree-conflict-move { display: flex; flex-direction: column; gap: var(--control-gap); margin-top: var(--control-gap); }
@@ -850,3 +861,39 @@ button.folder-crumb:hover:not(:disabled) { background: var(--selected); color: v
 .privacy-purge-items { display: flex; flex-direction: column; }
 .privacy-failures { list-style: none; margin: var(--space-sm) 0 0; padding: 0; overflow-wrap: anywhere; color: var(--danger); }
 .privacy-error { color: var(--danger); }
+
+/* The hover card on an issue or merge request link (features/references). */
+.reference-card { width: 380px; gap: var(--space-xs); }
+.reference-card-head { display: flex; align-items: baseline; gap: var(--space-sm); min-width: 0; }
+.reference-card-name { flex: none; font-weight: 600; }
+.reference-card-project { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.reference-card-state {
+  flex: none;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-sm);
+  background: var(--field-bg);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+}
+.reference-card-state[data-state="open"] { color: var(--success); }
+.reference-card-state[data-state="merged"] { color: var(--accent); }
+.reference-card-state[data-state="closed"],
+.reference-card-state[data-state="locked"] { color: var(--danger); }
+.reference-card-state[data-state="draft"] { color: var(--muted); }
+.reference-card-note { color: var(--muted); }
+.reference-card-summary {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.reference-card-row { align-items: flex-start; }
+.reference-card-value { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.reference-card-pipeline[data-status="success"] { color: var(--success); }
+.reference-card-pipeline[data-status="failed"] { color: var(--danger); }
+.reference-card-labels { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.reference-card-label { padding: 0 var(--space-xs); border-radius: var(--radius-sm); background: var(--field-bg); font-size: 11px; }

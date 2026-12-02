@@ -1,3 +1,4 @@
+import type { ForgeRefDetails } from '@shared/domain/forgeRef'
 import type { AppWindowInfo } from '@shared/domain/appWindows'
 import type { McpServer } from '@shared/domain/mcp'
 /**
@@ -85,6 +86,8 @@ export interface FakeOptions {
   vsCode?: boolean
   /** What `listWorktrees` answers, by folder path. A folder with no entry has the other worktrees of its repository. */
   worktrees?: Record<string, FolderWorktree[]>
+  /** What `forgeRefDetails` answers for an issue or merge request link, matched by kind and number. Default: none. */
+  forgeRefs?: ForgeRefDetails[]
   /** The status bar's items. Default: none (the real Claude usage plugin reads a network). */
   statusBar?: StatusBarItem[]
   /** The dashboard `statusBarPanel` answers for any item. */
@@ -205,6 +208,9 @@ export interface FakeState {
   log: LogStatusPayload
   vsCode: boolean
   worktrees: Record<string, FolderWorktree[]>
+  forgeRefs: ForgeRefDetails[]
+  /** Worktree paths `listWorktrees` has answered with: main then accepts a session there (`rememberWorktree`). */
+  listedWorktrees: Set<string>
   statusBar: StatusBarItem[]
   /** Chat mode, by session id: what `chatState` answers and the `chat*` calls change. */
   chats: Map<string, ChatState>

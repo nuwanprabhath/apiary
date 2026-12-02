@@ -10,10 +10,14 @@ interface Props {
   onName: (name: string) => void
   onNext: () => void
   onClose: () => void
+  /** The typed name is a worktree that already exists: open it instead. */
+  onOpenSameName?: () => void
+  /** Pick from the worktrees the sidebar does not list. */
+  onOpenExisting: () => void
 }
 
 /** The first step of the new-worktree dialog: the folder name. */
-export function WorktreeNameStep({ name, options, nameProblem, onName, onNext, onClose }: Props): JSX.Element {
+export function WorktreeNameStep({ name, options, nameProblem, onName, onNext, onClose, onOpenSameName, onOpenExisting }: Props): JSX.Element {
   return (
     <form
       onSubmit={(e) => { e.preventDefault(); if (nameProblem === null && options !== null) onNext() }}
@@ -32,8 +36,19 @@ export function WorktreeNameStep({ name, options, nameProblem, onName, onNext, o
           : name.trim() !== '' && nameProblem !== null
             ? nameProblem
             : `Created in ${options.parentDir}/${name.trim()}`}
+        {onOpenSameName !== undefined && (
+          <>
+            {' '}
+            <button type="button" className="new-worktree-open-same" data-testid="new-worktree-open-same" onClick={onOpenSameName}>
+              Open it and start Claude there
+            </button>
+          </>
+        )}
       </p>
       <div className="modal-actions">
+        <button type="button" className="btn new-worktree-open-existing" data-testid="new-worktree-open-existing" onClick={onOpenExisting}>
+          Open existing…
+        </button>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
         <button
           type="submit"

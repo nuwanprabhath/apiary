@@ -9,7 +9,7 @@ export interface RepoWebLocation {
 }
 
 const SCP_REMOTE = /^(?:[\w.-]+@)?([\w.-]+):(?!\/)(.+)$/
-const PATH_SEGMENT = /^[\w.-]+$/
+export const PATH_SEGMENT = /^[\w.-]+$/
 /** github.com or one of its subdomains. */
 export const GITHUB_HOST = /(^|\.)github\.com$/i
 

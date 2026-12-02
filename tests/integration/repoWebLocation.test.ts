@@ -7,6 +7,7 @@ import { git, initRepo } from '../fixtures/gitRepo'
 import { GitService } from '../../src/main/git/gitService'
 import type { BranchOps } from '../../src/main/git/branchOps'
 import { MrStatusCache } from '../../src/main/git/mrStatusCache'
+import { ForgeRefDetailsCache } from '../../src/main/git/forgeRefDetails'
 import { defaultExec, type RemoteExec } from '../../src/main/plugins/remote'
 import type { SessionResolver } from '../../src/main/sessions/sessionResolver'
 
@@ -15,6 +16,7 @@ function serviceIn(cwd: string, exec: RemoteExec): GitService {
     resolver: { resolveShellCwd: () => cwd } as Partial<SessionResolver> as SessionResolver,
     branchOps: {} as BranchOps,
     mrStatus: new MrStatusCache({ exec: async () => { throw new Error('no glab in this test') } }),
+    forgeRefs: new ForgeRefDetailsCache({ exec: async () => { throw new Error('no glab in this test') } }),
     refreshProject: async () => {},
     startSessionIn: async () => { throw new Error('not used in this test') },
     remoteExec: exec,

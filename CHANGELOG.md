@@ -4,6 +4,27 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.93.0] - 2026-12-02
+
+### Added
+
+- Rest the pointer on an issue or merge request link (a `#12` or `!34` in a message, or a link
+  Claude wrote) and a card shows what GitLab or GitHub says about it: state, title, the opening of
+  the description, author, assignees, reviewers, branches, pipeline, milestone, labels and when it
+  was last updated. Apiary reads it through `glab` or `gh`, which hold your sign-in; it never sees
+  a token. The link no longer shows its address as a tooltip.
+- "Open existing worktree…" in a git folder's "+" menu, and an "Open existing…" button in the New
+  worktree dialog: a filterable list of the repository's worktrees the sidebar does not show yet
+  (one made outside Apiary, or whose sessions are gone). Picking one lists it under its folder and
+  starts Claude there. Typing the name of a worktree that already exists now offers to open it.
+
+### Fixed
+
+- The MCP card's Sign in seemed to do nothing when the list was scrolled down: the sign-in page
+  link appeared at the top, out of sight. It now appears under the server's own row and scrolls
+  into view, as does an error from that server's action. A sign-in that Claude Code answers with no
+  page says so instead of nothing.
+
 ## [1.92.2] - 2026-12-01
 
 ### Fixed

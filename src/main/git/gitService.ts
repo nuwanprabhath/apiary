@@ -6,6 +6,8 @@ import { defaultExec, originUrl, resolveRemote, type RemoteExec } from '../plugi
 import { parseRepoWebLocation, type RepoWebLocation } from '@shared/mentions/repoWebLocation'
 import { parseGitLabRemote } from '../plugins/gitlabRemote'
 import type { MrState, MrStatusCache } from './mrStatusCache'
+import type { ForgeRefDetailsCache } from './forgeRefDetails'
+import { parseForgeRefUrl, type ForgeRefDetails } from '@shared/domain/forgeRef'
 import { log } from '../log/logger'
 import type { SessionResolver } from '../sessions/sessionResolver'
 import type { TerminalRef } from '@shared/domain/ids'
@@ -20,6 +22,8 @@ export interface GitServiceDeps {
   branchOps: BranchOps
   /** Merge-request states and their cache. */
   mrStatus: MrStatusCache
+  /** What an issue or merge request link's hover card shows. */
+  forgeRefs: ForgeRefDetailsCache
   /** Re-resolves one folder's project row through git (`SessionCatalog.refreshProject`). */
   refreshProject: (cwd: string) => Promise<void>
   /** Starts a Claude session in a folder this service derived itself (`TerminalService.newSessionInFolder`). */
@@ -38,6 +42,7 @@ export class GitService {
   private readonly resolver: SessionResolver
   private readonly branchOps: BranchOps
   private readonly mrStatus: MrStatusCache
+  private readonly forgeRefs: ForgeRefDetailsCache
   private readonly glabPath: string | undefined
   private readonly refreshProject: (cwd: string) => Promise<void>
   private readonly startSessionIn: (folder: string) => Promise<NewSessionInfo>
@@ -54,6 +59,7 @@ export class GitService {
     this.resolver = deps.resolver
     this.branchOps = deps.branchOps
     this.mrStatus = deps.mrStatus
+    this.forgeRefs = deps.forgeRefs
     this.glabPath = deps.glabPath
     this.refreshProject = deps.refreshProject
     this.startSessionIn = deps.startSessionIn
@@ -142,6 +148,12 @@ export class GitService {
       out[iid] = await this.mrStatus.resolve(cwd, remote.host, remote.project, iid, { glabPath: this.glabPath })
     }))
     return out
+  }
+
+  /** What the forge says about the issue or merge request `url` is the page of; null when it is none, or cannot be read. */
+  async forgeRefDetails(url: string): Promise<ForgeRefDetails | null> {
+    const ref = parseForgeRefUrl(url)
+    return ref === null ? null : this.forgeRefs.details(ref)
   }
 
   /**

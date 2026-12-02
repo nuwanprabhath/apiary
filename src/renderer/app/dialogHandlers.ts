@@ -6,13 +6,13 @@ export function dialogHandlers(deps: {
   forkSession: (sessionId: SessionId) => Promise<unknown>
   startResume: (session: SessionNode) => Promise<unknown>
   confirmDelete: (session: SessionNode) => Promise<unknown>
-  onWorktreeCreated: (info: NewSessionInfo, folder: string) => Promise<unknown>
+  onWorktreeCreated: (info: NewSessionInfo, folder: string, made: boolean) => Promise<unknown>
   onFolderSessionStarted: (info: NewSessionInfo) => Promise<unknown>
 }): {
   onFork: (sessionId: SessionId) => void
   onOpenAnyway: (session: SessionNode) => void
   onConfirmDelete: (session: SessionNode) => void
-  onWorktreeCreated: (info: NewSessionInfo, folder: string) => void
+  onWorktreeCreated: (info: NewSessionInfo, folder: string, made: boolean) => void
   onSessionStarted: (info: NewSessionInfo) => void
 } {
   const { forkSession, startResume, confirmDelete, onWorktreeCreated, onFolderSessionStarted } = deps
@@ -20,7 +20,7 @@ export function dialogHandlers(deps: {
     onFork: (id) => { void forkSession(id) },
     onOpenAnyway: (session) => { void startResume(session) },
     onConfirmDelete: (session) => { void confirmDelete(session) },
-    onWorktreeCreated: (info, folder) => { void onWorktreeCreated(info, folder) },
+    onWorktreeCreated: (info, folder, made) => { void onWorktreeCreated(info, folder, made) },
     onSessionStarted: (info) => { void onFolderSessionStarted(info) },
   }
 }

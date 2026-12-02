@@ -31,6 +31,7 @@ import {
   type GitStatus, type GitRefs, type MrState, type WorktreeCreateOptions, type WorktreeCreateRequest,
 } from '../domain/git'
 import type { RepoWebLocation } from '../mentions/repoWebLocation'
+import type { ForgeRefDetails } from '../domain/forgeRef'
 import type { ProjectNode, DiscoveredSession, ResumeConflict, NewSessionInfo, TreeChange } from '../domain/session'
 import type { TranscriptFindResult, TranscriptPage } from '../domain/transcript'
 import type { BackgroundTaskModel, BackgroundTaskOutput } from '../chatTimeline'
@@ -340,6 +341,8 @@ export const IPC = {
   /** How wide this window must be for its panes to fit at their minimum (CSS px): main raises the
    *  window's minimum width to it, and widens the window when it is narrower. */
   requireWindowWidth: send<[width: number]>('apiary:require-window-width', tuple(num)),
+  /** What an issue or merge request link's hover card shows, read through `glab`/`gh`; null when the URL is none or it cannot be read. */
+  forgeRefDetails: invoke<[url: string], ForgeRefDetails | null>('apiary:forge-ref-details', tuple(str)),
   /** Branches and naming facts for the "New worktree" dialog on a sidebar folder. */
   worktreeCreateOptions: invoke<[path: string], WorktreeCreateOptions>('apiary:worktree-create-options', tuple(str)),
   /** Creates `<main>.worktrees/<name>` on the chosen branch, then starts a Claude session in it. */

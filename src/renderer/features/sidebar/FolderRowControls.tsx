@@ -50,7 +50,7 @@ export function FolderRowControls({
   isGit: boolean
   onToggle: (path: string) => void
   onNewSession: (path: string) => void
-  onNewWorktree?: (path: string, label: string) => void
+  onNewWorktree?: (path: string, label: string, startOn?: 'name' | 'existing') => void
   /** Present only on a folder that has folders beneath it. */
   onCollapseBeneath?: () => void
 }): JSX.Element {
@@ -114,6 +114,7 @@ export function FolderRowControls({
         items={[
           { id: 'new-session', label: 'New Claude session here', run: () => { onNewSession(node.path) } },
           { id: 'new-worktree', label: 'New worktree…', run: () => { onNewWorktree?.(node.path, node.label) } },
+          { id: 'open-worktree', label: 'Open existing worktree…', run: () => { onNewWorktree?.(node.path, node.label, 'existing') } },
         ]}
       />}
     </>

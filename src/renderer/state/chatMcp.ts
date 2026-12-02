@@ -17,11 +17,13 @@ export interface McpCard {
   working: string | null
   /** What went wrong last, in claude's words. */
   error: string | null
+  /** The server the failed action ran on, so the card says it under that row; null for the whole card. */
+  errorServer: string | null
   /** Why there is no chat to ask (Claude is busy in the session's terminal); nothing else shows. */
   unavailable: string | null
 }
 
-const CLOSED: McpCard = { open: false, answer: null, reading: false, working: null, error: null, unavailable: null }
+const CLOSED: McpCard = { open: false, answer: null, reading: false, working: null, error: null, errorServer: null, unavailable: null }
 const cards = createLocalStore<Readonly<Record<string, McpCard>>>({})
 
 const card = (sessionId: SessionId): McpCard => cards.get()[sessionId] ?? CLOSED
@@ -41,15 +43,25 @@ export function useMcpCard(sessionId: SessionId): McpCard {
 /** Runs one request on the session's chat and keeps the servers it answers with; the card after it. */
 async function askChat(sessionId: SessionId, request: McpRequest): Promise<McpCard> {
   const idle = { reading: false, working: null }
-  putCard(sessionId, { reading: request.kind === 'status', working: request.kind === 'status' ? null : request.server, error: null })
+  const server = request.kind === 'status' ? null : request.server
+  putCard(sessionId, { reading: request.kind === 'status', working: server, error: null, errorServer: null })
   try {
     const answer = await window.apiary.chatMcp(sessionId, request)
+    if (request.kind === 'authenticate' && answer.signIn === null) {
+      putCard(sessionId, {
+        answer: { servers: answer.servers, signIn: card(sessionId).answer?.signIn ?? null },
+        ...idle,
+        error: `Claude Code gave no sign-in page for ${request.server}. If it is signed in already, press Reconnect.`,
+        errorServer: request.server,
+      })
+      return card(sessionId)
+    }
     // A sign-in stays on the card until it is done or another starts.
     const signIn = answer.signIn ?? (request.kind === 'status' || request.kind === 'reconnect' ? card(sessionId).answer?.signIn ?? null : null)
     const done = signIn !== null && answer.servers.some((s) => s.name === signIn.server && s.status === 'connected')
     putCard(sessionId, { answer: { servers: answer.servers, signIn: done ? null : signIn }, ...idle })
   } catch (e) {
-    putCard(sessionId, { ...idle, error: errorMessage(e) })
+    putCard(sessionId, { ...idle, error: errorMessage(e), errorServer: server })
   }
   return card(sessionId)
 }
@@ -59,7 +71,7 @@ async function askChat(sessionId: SessionId, request: McpRequest): Promise<McpCa
  * one, taking over an idle terminal) and says why not when it cannot.
  */
 export async function openMcp(sessionId: SessionId, prepare: () => Promise<string | null>): Promise<McpCard> {
-  putCard(sessionId, { open: true, reading: true, error: null, unavailable: null })
+  putCard(sessionId, { open: true, reading: true, error: null, errorServer: null, unavailable: null })
   let why: string | null
   try {
     why = await prepare()
@@ -82,5 +94,5 @@ export function runMcp(sessionId: SessionId, request: Exclude<McpRequest, { kind
 
 /** Puts the card away; it reads the servers afresh when it opens again. */
 export function closeMcp(sessionId: SessionId): void {
-  putCard(sessionId, { open: false, error: null, unavailable: null })
+  putCard(sessionId, { open: false, error: null, errorServer: null, unavailable: null })
 }

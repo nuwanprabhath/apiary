@@ -4,6 +4,7 @@
  * one checkout at a time; a branch with an upstream is ahead and behind it, and what a teammate
  * pushed is only known after a fetch. The contract (`tests/contract/clauses/git.ts`) pins it.
  */
+import { parseForgeRefUrl } from '@shared/domain/forgeRef'
 import type { GitRefEntry } from '@shared/types'
 import type { ApiaryApi } from '@shared/api'
 import { worktreeNameProblem, type FolderWorktree, type GitTarget } from '@shared/domain/git'
@@ -14,7 +15,7 @@ export const fakeRef = (name: string): GitRefEntry => ({ name, relativeDate: '2 
 type GitApi = Pick<ApiaryApi,
   | 'gitStatus' | 'gitListRefs' | 'gitlabMrRefStatus' | 'repoWebLocation' | 'gitCheckoutBranch' | 'gitCheckoutBranchMovingOther' | 'gitPullWorktree'
   | 'newSessionInWorktree' | 'gitCheckoutRemote' | 'gitCheckoutDetached' | 'gitCreateBranch' | 'gitPull' | 'gitUpdateBranch'
-  | 'gitPullFolder' | 'listWorktrees' | 'worktreeCreateOptions' | 'worktreeCreate' | 'gitPush' | 'gitMerge' | 'gitFetch'>
+  | 'gitPullFolder' | 'listWorktrees' | 'worktreeCreateOptions' | 'worktreeCreate' | 'forgeRefDetails' | 'gitPush' | 'gitMerge' | 'gitFetch'>
 
 interface Checkout { path: string; branch: string | null; project?: FakeProject }
 
@@ -219,13 +220,20 @@ export function gitApi(env: Env): GitApi {
 
     listWorktrees: async (path) => {
       const p = known(path)
-      return p.notRepo === true ? [] : otherCheckouts(p)
+      const others = p.notRepo === true ? [] : otherCheckouts(p)
+      for (const w of others) state.listedWorktrees.add(w.path)
+      return others
     },
     newSessionInWorktree: async (target, branch) => {
       const p = repo(target)
       const holder = checkouts(p).find((c) => c.branch === branch)
       if (holder === undefined) throw new Error(`${branch} is no longer checked out in a worktree of this repository`)
       return env.newSession(holder.path)
+    },
+    // As main: only an issue or merge request page is looked up; the fixture answers by kind and number.
+    forgeRefDetails: async (url) => {
+      const ref = parseForgeRefUrl(url)
+      return ref === null ? null : state.forgeRefs.find((d) => d.kind === ref.kind && d.iid === ref.iid) ?? null
     },
     worktreeCreateOptions: async (path) => {
       const p = known(path)

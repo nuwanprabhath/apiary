@@ -32,6 +32,12 @@ export function defineGitClauses(ctx: Ctx): void {
       expect((await ctx.api.gitListRefs(REPO)).tags).toEqual([])
     })
 
+    it('reads no details for a link that is no issue or merge request page, and refuses one that is no string', async () => {
+      expect(await ctx.api.forgeRefDetails('https://example.com/docs/page')).toBeNull()
+      expect(await ctx.api.forgeRefDetails('file:///etc/-/issues/1')).toBeNull()
+      await expect(ctx.api.forgeRefDetails(7 as never)).rejects.toThrow()
+    })
+
     it('resolves no merge request for a repository with no GitLab remote', async () => {
       expect(await ctx.api.gitlabMrRefStatus(REPO, [12, 34])).toEqual({ 12: null, 34: null })
     })

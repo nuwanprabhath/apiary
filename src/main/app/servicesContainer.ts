@@ -14,6 +14,7 @@ import { TranscriptReader } from '../transcript/transcriptReader'
 import { WorktreeResolver, createResolverExec } from '../git/worktreeResolver'
 import { BranchOps, createBranchExec } from '../git/branchOps'
 import { MrStatusCache, createMrExec } from '../git/mrStatusCache'
+import { ForgeRefDetailsCache, createForgeExec } from '../git/forgeRefDetails'
 import { GitService } from '../git/gitService'
 import { SearchIndex } from '../search/searchIndex'
 import { SearchClient } from '../search/searchClient'
@@ -183,6 +184,7 @@ export function createServices(options: ServicesOptions): Services {
     glabPath: options.glabPath,
     branchOps: new BranchOps({ exec: createBranchExec() }),
     mrStatus: new MrStatusCache({ exec: createMrExec() }),
+    forgeRefs: new ForgeRefDetailsCache({ exec: createForgeExec(), ...(options.glabPath !== undefined ? { glabPath: options.glabPath } : {}) }),
     refreshProject: (cwd) => catalog.refreshProject(cwd),
     startSessionIn: (folder) => terminals.newSessionInFolder(folder),
   })

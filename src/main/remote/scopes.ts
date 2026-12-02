@@ -124,6 +124,7 @@ export const CHANNEL_SCOPES = {
   gitlabMrRefStatus: 'remote',
   repoWebLocation: 'remote',
   mrStatusesInvalidated: 'remote',
+  forgeRefDetails: 'remote',
 
   // The session bar's plugins act on the work machine's sessions, so a remote window's bar shows what
   // the work machine's own plugin settings turn on. `pluginList` is home's (Settings in the This-Mac

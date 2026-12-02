@@ -195,6 +195,7 @@ describe('the IPC contract', () => {
       requireWindowWidth: 'apiary:require-window-width',
       newSessionInPickedFolder: 'apiary:new-session-in-picked-folder',
       worktreeCreateOptions: 'apiary:worktree-create-options',
+      forgeRefDetails: 'apiary:forge-ref-details',
       worktreeCreate: 'apiary:worktree-create',
       gitPush: 'apiary:git-push',
       gitMerge: 'apiary:git-merge',

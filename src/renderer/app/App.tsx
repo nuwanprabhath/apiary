@@ -3,6 +3,7 @@ import {
   type TabTransfer, type WindowLayoutReport,
 } from '@shared/types'
 import { DialogHost } from '../features/dialogs/DialogHost'
+import { ReferencesRoot } from '../features/references'
 import { useDialogs } from '../features/dialogs/useDialogs'
 import { findColumnWithTab } from '../state/columns'
 import { WorkspaceProvider } from '../features/workspace/WorkspaceProvider'
@@ -43,6 +44,7 @@ export function App(): JSX.Element {
   return (
     <WorkspaceProvider restored={restored} arrival={arrival}>
       <AppWindow detached={detached} arrival={arrival} restored={restored} />
+      <ReferencesRoot />
     </WorkspaceProvider>
   )
 }

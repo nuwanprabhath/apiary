@@ -162,6 +162,8 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     log: { enabled: false, dir: '/fixture/logs', files: 0, bytes: 0 },
     vsCode: opts.vsCode ?? false,
     worktrees: opts.worktrees ?? {},
+    listedWorktrees: new Set(),
+    forgeRefs: opts.forgeRefs ?? [],
     statusBar: opts.statusBar ?? [],
     chats: new Map(),
     appWindows: [{ number: 1, title: 'Apiary', focused: true, minimized: false, remoteHost: null }],
