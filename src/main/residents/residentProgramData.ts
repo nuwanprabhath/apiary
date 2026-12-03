@@ -8,7 +8,7 @@ type RunIn = (argv: string[]) => Promise<string>
  * Removes what the kind's program keeps that is older than `days` (the retention sweep). Returns how
  * many records went, 0 for a kind with no program data or output it cannot read.
  */
-export async function pruneProgramData(r: Resident, days: number, run: RunIn): Promise<number> {
+async function pruneProgramData(r: Resident, days: number, run: RunIn): Promise<number> {
   const data = r.kind.programData
   if (data === undefined) return 0
   await r.ready
@@ -22,7 +22,7 @@ export async function pruneProgramData(r: Resident, days: number, run: RunIn): P
 }
 
 /** Everything the kind's program keeps, as the file the export writes, or null for a kind with none. */
-export async function exportProgramData(r: Resident, run: RunIn): Promise<{ file: string; text: string } | null> {
+async function exportProgramData(r: Resident, run: RunIn): Promise<{ file: string; text: string } | null> {
   const data = r.kind.programData
   if (data === undefined) return null
   await r.ready
@@ -30,7 +30,7 @@ export async function exportProgramData(r: Resident, run: RunIn): Promise<{ file
 }
 
 /** Has the kind's program erase what it keeps; the folders it names are emptied by the purge regardless. */
-export async function eraseProgramData(r: Resident, run: RunIn): Promise<void> {
+async function eraseProgramData(r: Resident, run: RunIn): Promise<void> {
   const data = r.kind.programData
   if (data === undefined) return
   await r.ready
@@ -38,7 +38,7 @@ export async function eraseProgramData(r: Resident, run: RunIn): Promise<void> {
 }
 
 /** The space's folders that hold the kind's program data, for the purge to empty. */
-export const programDataDirs = (r: Resident): string[] => r.kind.programData?.dirs(r.space.dir) ?? []
+const programDataDirs = (r: Resident): string[] => r.kind.programData?.dirs(r.space.dir) ?? []
 
 /** The privacy side's handle on every resident's program data, over the service's residents. */
 export function programDataControl(residents: ReadonlyMap<string, Resident>, runIn: (r: Resident, argv: string[]) => Promise<string>): {

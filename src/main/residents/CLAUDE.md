@@ -199,7 +199,7 @@ packaged, `<repo>/resources` in dev; `electron-builder.yml` `extraResources`).
   with `MRA_ACTION_NONCE` (a reply's body through `--body-file`), and delete both files. `approve_mr`
   uses the same `runWithNonce`.
 - **What it keeps** is its `programData`: `mra prune` (Apiary's retention sweep), `mra export` (the
-  export's `mra.json`) and `mra erase --yes` ("Erase stored data" on its card, and "Delete my data").
+  export's `<export>/residents/<id>/mra.json`) and `mra erase --yes` ("Erase stored data" on its card, and "Delete my data").
   Its claude may not run `mra erase`.
 - **Untrusted text.** `mra prompt` wraps the MR title and comment bodies in `<<<UNTRUSTED` … `>>>`
   and opens the prompt saying that text is data. The residual risk: an agent with a shell can still
@@ -230,13 +230,13 @@ the user replies on the ticket, it closes, or they say they saw it (`tka seen`).
 - **Its phases.** The prompt names fixed `set_activity` words; `phaseOf` reads "sync" as `fetch`
   (the needle spins) and everything else as `think` (it sweeps). Idle with `pending`, the needle
   locks on north (`styles/36-residents.css`).
-- **Its progress.** tka writes `<state>/progress.json` (`tka/progress.py`) while it reads tickets
+- **Its progress.** tka writes `<state>/progress.json` (`resources/residents/tka/tka/progress.py`) while it reads tickets
   and while its subagent batches run; `tkaProgress` turns it into the badge's count and a time left
   from the pace so far, and ignores a file not touched for its `stale_after_s` (a step that died).
-- **What it keeps** (`tka/retention.py`): open tickets while open (each sync re-reads them);
+- **What it keeps** (`resources/residents/tka/tka/retention.py`): open tickets while open (each sync re-reads them);
   closed tickets with everything about them, comments, highlights and run records are pruned after
   each daily sweep (30 days) and by Apiary's retention sweep (`programData`, `dataRetentionDays`).
-  `tka export` is the export's `tka.json`; `tka erase --yes` is "Erase stored data" on the card and
+  `tka export` is the export's `<export>/residents/<id>/tka.json`; `tka erase --yes` is "Erase stored data" on the card and
   part of "Delete my data". Its claude may not run `tka erase` (`SCOUT_BLOCKED`).
 - **tka's store** takes a file lock around its migrations: the badge's check and a quick action
   start two tka processes on a new space at once, and both used to create the tables.
