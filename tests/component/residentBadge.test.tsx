@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import type { StatusBarItem } from '@shared/domain/statusBar'
 import { renderApp } from './renderApp'
-import { settled, stays, until } from './helpers'
+import { nextFrames, settled, stays, until } from './helpers'
 import { message, mrDeskStatus, regentStatus, withMrDesk, withRegent } from './residentFixtures'
 
 const USAGE: StatusBarItem = {
@@ -287,5 +287,45 @@ describe("the badge's right-click menu", () => {
     })
     await until(() => card.dataset.revealed === 'false', 4000)
     expect(document.querySelector('[data-testid="residents-section"]')).not.toBeNull()
+  })
+})
+
+/** Whether the point lies inside what `el` clips to: its rounded box grown by its clip margin (true when it does not clip). */
+function insideClip(el: HTMLElement, x: number, y: number): boolean {
+  const s = getComputedStyle(el)
+  if (s.overflowX === 'visible' && s.overflowY === 'visible') return true
+  const b = el.getBoundingClientRect()
+  // The clip reaches past the border box by its margin, its corners growing with it.
+  const m = parseFloat(s.overflowClipMargin) || 0
+  const r = { left: b.left - m, right: b.right + m, top: b.top - m, bottom: b.bottom + m }
+  if (x < r.left || x > r.right || y < r.top || y > r.bottom) return false
+  const radius = Math.min(parseFloat(s.borderTopLeftRadius), b.width / 2, b.height / 2) + m
+  const cx = Math.min(Math.max(x, r.left + radius), r.right - radius)
+  const cy = Math.min(Math.max(y, r.top + radius), r.bottom - radius)
+  return Math.hypot(x - cx, y - cy) <= radius + 0.5
+}
+
+describe('the counts on the badge', () => {
+  // On the work machine the drafts count at the orb's foot was cut by the pill's rounded edge.
+  it.each([22, 34, 52])('are drawn whole, not cut by the pill, in a %i px bar', async (px) => {
+    localStorage.setItem('apiary.statusBarHeight', String(px))
+    const { fake } = await renderApp({}, (f) => { withMrDesk(f) })
+    await until(() => mrBadge() !== null)
+    fake.emit('residentsChanged', [mrDeskStatus('idle', {
+      attention: { count: 2, summary: '2 MRs ready' }, pending: { count: 2, summary: '2 unpublished drafts', items: ['!1735'] },
+    })])
+    await until(() => mrBadge()?.querySelector('[data-testid="resident-pending"]') !== null)
+    for (const id of ['resident-pending', 'resident-count']) {
+      const count = mrBadge()!.querySelector<HTMLElement>(`[data-testid="${id}"]`)!
+      count.style.animation = 'none'
+      await nextFrames(2)
+      const b = count.getBoundingClientRect()
+      // What is painted: the count's own rounded shape (its box corners are not), with its 1px ring.
+      const k = Math.min(parseFloat(getComputedStyle(count).borderTopLeftRadius), b.height / 2) * (1 - Math.SQRT1_2) - 1
+      const c = { left: b.left + k, right: b.right - k, top: b.top + k, bottom: b.bottom - k }
+      for (const [x, y] of [[c.left, c.top], [c.right, c.top], [c.left, c.bottom], [c.right, c.bottom]] as const) {
+        expect(insideClip(mrBadge()!, x, y), `${id} corner ${String(x)},${String(y)}`).toBe(true)
+      }
+    }
   })
 })

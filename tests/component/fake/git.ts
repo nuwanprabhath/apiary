@@ -230,10 +230,10 @@ export function gitApi(env: Env): GitApi {
       if (holder === undefined) throw new Error(`${branch} is no longer checked out in a worktree of this repository`)
       return env.newSession(holder.path)
     },
-    // As main: only an issue or merge request page is looked up; the fixture answers by kind and number.
+    // As main: only an issue, merge request or pipeline page is looked up; the fixture answers by kind and number.
     forgeRefDetails: async (url) => {
       const ref = parseForgeRefUrl(url)
-      return ref === null ? null : state.forgeRefs.find((d) => d.kind === ref.kind && d.iid === ref.iid) ?? null
+      return ref === null ? null : state.forgeRefs.find((d) => d.kind === ref.kind && (d.kind === 'pipeline' ? d.id : d.iid) === ref.iid) ?? null
     },
     worktreeCreateOptions: async (path) => {
       const p = known(path)

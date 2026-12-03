@@ -106,9 +106,10 @@
   /* Never taller than the chosen bar, whatever a theme's density makes the small control. */
   height: min(var(--control-height-sm), var(--status-bar-height, var(--control-height-sm)));
   padding: 0 var(--space-xs);
-  /* Clipped for the pill's opening, with room around it for the needs-you ring and the count. */
+  /* Clipped for the pill's opening, with room around it for the needs-you ring and the counts. A plain
+     length: Chromium drops a calc() here, so `--space-sm` gave no room and the pill's curve cut the counts. */
   overflow: clip;
-  overflow-clip-margin: var(--space-sm);
+  overflow-clip-margin: 6px;
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   background: none;

@@ -142,6 +142,33 @@ describe('chat timeline', () => {
     expect(runningBackgroundTasks([...agent, finishedInBackground('a4f9c2e1b')])).toEqual([])
   })
 
+  it('lists an agent again while a SendMessage has resumed it, until it reports back again', () => {
+    // Shapes recorded from claude 2.1.334: the resume is only in SendMessage's result.
+    const agent: TranscriptMessage[] = [
+      { ...msg('ag', 'assistant', [{ type: 'tool_use', id: 'tA', name: 'Agent', input: { description: 'mr35 fixer', prompt: 'Fix…', run_in_background: true } }]), timestampMs: 1000 },
+      msg('agr', 'user', [{ type: 'tool_result', toolUseId: 'tA', isError: false, content: 'Async agent launched successfully.\nagentId: a22ca9454f6eb698e (internal ID)\noutput_file: /private/tmp/t/a22ca9454f6eb698e.output' }]),
+      finishedInBackground('a22ca9454f6eb698e'),
+    ]
+    const send = (id: string, result: string): TranscriptMessage[] => [
+      { ...msg(`s-${id}`, 'assistant', [{ type: 'tool_use', id, name: 'SendMessage', input: { to: 'mr35-fixer', summary: 'Add the export sweep', message: '…' } }]), timestampMs: 9000 },
+      msg(`sr-${id}`, 'user', [{ type: 'tool_result', toolUseId: id, isError: false, content: result }]),
+    ]
+    const resumed = send('s1', '{"success":true,"message":"Resuming agent a22ca94","resumedAgentId":"a22ca9454f6eb698e","pin":{"id":"a22ca9454f6eb698e"}}')
+    expect(runningBackgroundTasks([...agent, ...resumed])).toEqual([{ taskId: 'a22ca9454f6eb698e', description: 'mr35 fixer', kind: 'agent', command: null, startedAtMs: 9000 }])
+    // A message to an agent that is still running only queues: nothing starts.
+    expect(runningBackgroundTasks([...agent, ...send('s2', '{"success":true,"message":"Message queued for delivery to a22ca9454f6eb698e at its next tool round."}')])).toEqual([])
+    expect(runningBackgroundTasks([...agent, ...resumed, finishedInBackground('a22ca9454f6eb698e')])).toEqual([])
+    // Before 2.1.334 the resumed run ended with only its hand-back message.
+    const handBack = msg('hb', 'user', [{ type: 'text', text: 'Another Claude session sent a message:\n<agent-message from="a22ca9454f6eb698e">\n[Subagent hand-back] The text below is the final report…' }])
+    expect(runningBackgroundTasks([...agent, ...resumed, handBack])).toEqual([])
+    // A chat whose own list leaves it out still shows it, and the file's old notification does not hide it.
+    const tally = new BackgroundTaskTally()
+    tally.add([...agent, ...resumed])
+    expect(withFileDetails([], tally.tasks(), tally.ended(), tally.resumedTasks()).map((t) => t.taskId)).toEqual(['a22ca9454f6eb698e'])
+    const listed = [{ taskId: 'a22ca9454f6eb698e', description: 'mr35 fixer', kind: 'agent' as const, command: null, startedAtMs: 9000 }]
+    expect(withFileDetails(listed, tally.tasks(), tally.ended(), tally.resumedTasks())).toHaveLength(1)
+  })
+
   it("keeps a chat's own list of running tasks, with the command and start time the file knows", () => {
     const chat = [{ taskId: 'b2', description: 'Task b2', kind: 'shell' as const, command: null, startedAtMs: 9000 }]
     const file = runningBackgroundTasks([...startedInBackground('t1', 'b1'), ...startedInBackground('t2', 'b2')])

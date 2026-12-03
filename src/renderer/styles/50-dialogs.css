@@ -881,6 +881,10 @@ button.folder-crumb:hover:not(:disabled) { background: var(--selected); color: v
 .reference-card-state[data-state="closed"],
 .reference-card-state[data-state="locked"] { color: var(--danger); }
 .reference-card-state[data-state="draft"] { color: var(--muted); }
+.reference-card-state[data-state="success"] { color: var(--success); }
+.reference-card-state[data-state="failed"] { color: var(--danger); }
+.reference-card-state[data-state="running"] { color: var(--accent); }
+.reference-card-state:is([data-state="canceled"], [data-state="skipped"], [data-state="pending"], [data-state="manual"], [data-state="created"]) { color: var(--muted); }
 .reference-card-note { color: var(--muted); }
 .reference-card-summary {
   display: -webkit-box;
@@ -895,5 +899,9 @@ button.folder-crumb:hover:not(:disabled) { background: var(--selected); color: v
 .reference-card-value { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .reference-card-pipeline[data-status="success"] { color: var(--success); }
 .reference-card-pipeline[data-status="failed"] { color: var(--danger); }
+.reference-card-jobs { display: flex; flex-direction: column; }
+.reference-card-job { color: var(--danger); }
+.reference-card-job[data-allowed] { color: var(--muted); }
+.reference-card-job-stage { color: var(--muted); }
 .reference-card-labels { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
 .reference-card-label { padding: 0 var(--space-xs); border-radius: var(--radius-sm); background: var(--field-bg); font-size: 11px; }

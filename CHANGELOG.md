@@ -4,6 +4,24 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.94.0] - 2026-12-03
+
+### Added
+
+- Hovering a link to a GitLab pipeline or a GitHub Actions run (Claude's "pipeline 3141270415")
+  opens a card like the issue and merge request card. It shows the status, the merge request or
+  branch it ran for, the commit, who started it, when it finished and how long it took, the job
+  counts, and which jobs failed and in which stage. Jobs allowed to fail are marked as such.
+
+### Fixed
+
+- A background agent that Claude restarted by sending it a message now shows as running in the
+  chat's bottom line. Apiary had counted it as finished since its first run ended, so the chat
+  said "done" while the agent worked.
+- The unpublished-drafts count on the MR desk badge is drawn whole. The badge clips to its pill
+  shape, and the room left around it for the counts never took effect because Chromium ignores a
+  `calc()` there. The pill's rounded edge cut the count off.
+
 ## [1.93.2] - 2026-12-02
 
 ### Fixed

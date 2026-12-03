@@ -41,6 +41,34 @@ async function hover(el: HTMLElement): Promise<void> {
 }
 const card = (): HTMLElement | null => document.querySelector('[data-testid="reference-card"]')
 
+const PIPELINE: ForgeRefDetails = {
+  kind: 'pipeline', id: 3141270415, status: 'failed', name: 'build+unit', ref: null, sha: '5188f0a8812c4e9d', mr: 1831, source: 'merge_request_event',
+  user: 'nuwan', createdAt: null, finishedAt: Date.parse('2026-12-02T01:34:12Z'), durationS: 2052,
+  jobs: { counts: [{ status: 'success', count: 21 }, { status: 'failed', count: 1 }], failed: [{ name: 'webapp-unit-test', stage: 'test', allowFailure: false }], running: [] },
+}
+
+describe('the hover card on a pipeline link', () => {
+  it('rests on a pipeline number Claude linked and says how it went and which job failed', async () => {
+    const run: FakeSession = {
+      ...SESSION, sessionId: '00000000-0000-4000-8000-0000000000f5', title: 'Pipeline hover',
+      messages: [message('u1', 'user', 'how did it go?'), message('a1', 'assistant', 'The !1831 pipeline [3141270415](https://gitlab.com/group/project/-/pipelines/3141270415) has finished.')],
+    }
+    const { fake } = await renderApp({ sessions: [run], forgeRefs: [PIPELINE] })
+    await userEvent.click(sidebarSession('Pipeline hover'))
+    await until(() => [...document.querySelectorAll('.markdown a[href]')].some((a) => a.textContent === '3141270415'))
+    await hover(linkTo('3141270415'))
+    await until(() => (card()?.querySelector('[data-testid="reference-card-failed"]') ?? null) !== null)
+    const c = must(card())
+    expect(c.textContent).toContain('Pipeline #3141270415')
+    expect(must(c.querySelector('[data-testid="reference-card-state"]')).textContent).toBe('Failed')
+    expect(must(c.querySelector('[data-testid="reference-card-jobs"]')).textContent).toBe('21 passed · 1 failed')
+    expect(must(c.querySelector('[data-testid="reference-card-failed"]')).textContent).toContain('webapp-unit-test · test')
+    for (const text of ['!1831', '5188f0a881', 'nuwan (merge request)', '34m 12s']) expect(c.textContent).toContain(text)
+    expect(fake.callsTo('forgeRefDetails')).toEqual([['https://gitlab.com/group/project/-/pipelines/3141270415']])
+    expect(getComputedStyle(c).visibility).toBe('visible')
+  })
+})
+
 describe('the hover card on an issue or merge request link', () => {
   it('rests on !2113 and shows its state, title, people, branch, pipeline and labels without opening the browser', async () => {
     const fake = await openChat()

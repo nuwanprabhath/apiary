@@ -28,11 +28,11 @@ function chatStatusInfo(
   return { tasks, turn, recap: fromFile.recap }
 }
 
-/** claude's own list, with what the file knows, less the tasks the file says are over. */
+/** claude's own list, with what the file knows, less the tasks the file says are over, plus the agents a `SendMessage` resumed. */
 function chatTasks(running: NonNullable<ChatState['backgroundTasks']>, messages: TranscriptMessage[]) {
   const file = new BackgroundTaskTally()
   file.add(messages)
-  return withFileDetails(running, file.tasks(), file.ended())
+  return withFileDetails(running, file.tasks(), file.ended(), file.resumedTasks())
 }
 
 /**
