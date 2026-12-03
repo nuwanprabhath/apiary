@@ -1,5 +1,5 @@
 import { type JSX, useEffect, useState } from 'react'
-import { type ResidentAppearance, type ResidentGlyph, type ResidentStatus, WAITING_FOR_OK } from '@shared/domain/residents'
+import { type ResidentAppearance, type ResidentGlyph, type ResidentPhase, type ResidentStatus, WAITING_FOR_OK } from '@shared/domain/residents'
 import { useResidents } from '../../state/residentsStore'
 import { useResidentHistory } from '../../state/residentChat'
 import { toggleResidentPopup, useResidentPopup } from '../../state/residentPopup'
@@ -7,19 +7,25 @@ import { readResidentSeen, writeResidentSeen } from '../../state/uiState'
 import { useStatusBarSize } from '../../state/statusBarSize'
 import { ContextMenu } from '../../ui/ContextMenu'
 import { BeeIcon } from '../../ui/icons/BeeIcon'
+import { CompassIcon } from '../../ui/icons/CompassIcon'
 import { HoneypotIcon } from '../../ui/icons/HoneypotIcon'
 import { useHoverCard } from '../../ui/useHoverCard'
 import { ResidentHoverCard } from './ResidentHoverCard'
 import { residentMenuItems } from './residentMenu'
 
-const RESIDENT_GLYPHS: Record<ResidentGlyph, (props: { className?: string }) => JSX.Element> = { bee: BeeIcon, honeypot: HoneypotIcon }
+const RESIDENT_GLYPHS: Record<ResidentGlyph, (props: { className?: string }) => JSX.Element> = {
+  bee: BeeIcon, honeypot: HoneypotIcon, compass: CompassIcon,
+}
 
 /**
  * The resident's glyph in its haloed orb. The glyph, the halo's colours (`data-palette`, mapped to
  * the `--resident-tint*` variables in styles/36-residents.css) and the motion (`data-animation`)
  * come from the kind's appearance; the halo, the glow and the breathing are shared by every kind.
+ * `phase` (`data-phase`) lets a glyph move differently for each kind of work.
  */
-export function ResidentOrb({ state, appearance, small = false }: { state: ResidentStatus['state']; appearance: ResidentAppearance; small?: boolean }): JSX.Element {
+export function ResidentOrb({ state, appearance, phase = null, small = false }: {
+  state: ResidentStatus['state']; appearance: ResidentAppearance; phase?: ResidentPhase | null; small?: boolean
+}): JSX.Element {
   const Glyph = RESIDENT_GLYPHS[appearance.glyph]
   return (
     <span
@@ -28,6 +34,7 @@ export function ResidentOrb({ state, appearance, small = false }: { state: Resid
       data-glyph={appearance.glyph}
       data-palette={appearance.palette}
       data-animation={appearance.animation}
+      data-phase={phase ?? undefined}
       data-size={small ? 'sm' : undefined}
       aria-hidden="true"
     >
@@ -111,7 +118,7 @@ function ResidentBadge({ resident, onOpenSettings }: { resident: ResidentStatus;
         }}
       >
         <span className="resident-badge-orb">
-          <ResidentOrb state={resident.state} appearance={resident.appearance} />
+          <ResidentOrb state={resident.state} appearance={resident.appearance} phase={resident.phase} />
           {needs !== null && <span className="resident-count" data-testid="resident-count">{needs.count}</span>}
           {needs === null && unread && <span className="resident-unread" data-testid="resident-unread" />}
           {pending !== null && <span className="resident-pending" data-testid="resident-pending">{pending.count}</span>}

@@ -67,6 +67,40 @@
   88% { transform: scale(1.04, 1.6); }
   94% { transform: scale(1); }
 }
+/*
+ * Scout's compass needle: at rest it drifts about north-east as a needle settles; fetching it spins;
+ * weighing what it read it sweeps side to side, searching; having found something it swings to
+ * north, overshoots, settles and holds, then does it again.
+ */
+@keyframes resident-compass-drift {
+  0%, 100% { transform: rotate(34deg); }
+  40% { transform: rotate(50deg); }
+  55% { transform: rotate(41deg); }
+  72% { transform: rotate(27deg); }
+}
+@keyframes resident-compass-twinkle {
+  0%, 86%, 100% { stroke-opacity: 0.7; }
+  93% { stroke-opacity: 1; }
+}
+@keyframes resident-compass-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes resident-compass-sweep {
+  0%, 100% { transform: rotate(-62deg); }
+  50% { transform: rotate(62deg); }
+}
+@keyframes resident-compass-lock {
+  0% { transform: rotate(40deg); }
+  12% { transform: rotate(-16deg); }
+  21% { transform: rotate(9deg); }
+  29% { transform: rotate(-4deg); }
+  35%, 100% { transform: rotate(0deg); }
+}
+@keyframes resident-compass-north-glow {
+  0%, 100% { stroke: var(--resident-ember-hi); stroke-width: 1.3px; }
+  50% { stroke: var(--resident-gold-hi); stroke-width: 2px; }
+}
 @keyframes resident-card-flash {
   0% { box-shadow: 0 0 0 2px var(--accent); }
   100% { box-shadow: 0 0 0 2px transparent; }
@@ -84,6 +118,12 @@
   --resident-tint: var(--resident-amber);
   --resident-tint-hi: var(--resident-amber-hi);
   --resident-tint-deep: var(--resident-amber-deep);
+}
+.resident-badge[data-palette="ember"],
+.resident-orb[data-palette="ember"] {
+  --resident-tint: var(--resident-ember);
+  --resident-tint-hi: var(--resident-ember-hi);
+  --resident-tint-deep: var(--resident-ember-deep);
 }
 
 .status-bar { transition: height 160ms ease-out; }
@@ -261,6 +301,16 @@
 .resident-orb[data-animation="stir"][data-state="idle"] .pot-streak { animation: resident-streak-drift 3.2s ease-in-out infinite; }
 .resident-orb[data-animation="stir"][data-state="working"] .pot-dipper { animation: resident-stir 1.1s linear infinite; }
 .resident-orb[data-animation="stir"][data-state="working"] .pot-streak { animation: resident-streak-swirl 1.1s linear infinite; }
+/* The seek (`data-animation="seek"`): the compass needle turns about the hub; `data-phase` says how. */
+.resident-orb .compass-needle { transform: rotate(40deg); transform-box: view-box; transform-origin: 12px 12px; }
+.resident-orb[data-animation="seek"][data-state="idle"] .compass-needle { animation: resident-compass-drift 6.4s ease-in-out infinite; }
+.resident-orb[data-animation="seek"][data-state="idle"] .compass-north { animation: resident-compass-twinkle 4.1s ease-in-out infinite; }
+.resident-orb[data-animation="seek"][data-state="working"] .compass-needle { animation: resident-compass-sweep 1.5s ease-in-out infinite; }
+.resident-orb[data-animation="seek"][data-state="working"][data-phase="fetch"] .compass-needle { animation: resident-compass-spin 0.9s linear infinite; }
+.resident-orb[data-animation="seek"][data-state="working"] .compass-north { stroke: var(--resident-gold-hi); }
+/* Found something for the person (pending): the needle locks on north and the north tick glows. */
+.resident-badge[data-pending] .resident-orb[data-animation="seek"][data-state="idle"] .compass-needle { animation: resident-compass-lock 3.2s ease-out infinite; }
+.resident-badge[data-pending] .resident-orb[data-animation="seek"][data-state="idle"] .compass-north { animation: resident-compass-north-glow 1.6s ease-in-out infinite; }
 .resident-orb .bee-wing-l,
 .resident-orb .bee-wing-r { transform-box: fill-box; transform-origin: 50% 100%; }
 .resident-orb[data-state="working"] .bee-wing-l,
@@ -339,6 +389,12 @@
 :root[data-motion="reduced"] .resident-orb[data-animation="stir"][data-state="working"] .pot-dipper { transform: rotate(20deg); animation: none; }
 :root[data-motion="reduced"] .resident-orb[data-animation="stir"][data-state="idle"] .pot-streak,
 :root[data-motion="reduced"] .resident-orb[data-animation="stir"][data-state="working"] .pot-streak { animation: none; }
+:root[data-motion="reduced"] .resident-orb[data-animation="seek"][data-state="idle"] .compass-needle,
+:root[data-motion="reduced"] .resident-orb[data-animation="seek"][data-state="working"] .compass-needle,
+:root[data-motion="reduced"] .resident-orb[data-animation="seek"][data-state="working"][data-phase="fetch"] .compass-needle { transform: rotate(40deg); animation: none; }
+:root[data-motion="reduced"] .resident-orb[data-animation="seek"][data-state="idle"] .compass-north { stroke-opacity: 1; animation: none; }
+:root[data-motion="reduced"] .resident-badge[data-pending] .resident-orb[data-animation="seek"][data-state="idle"] .compass-needle { transform: none; animation: none; }
+:root[data-motion="reduced"] .resident-badge[data-pending] .resident-orb[data-animation="seek"][data-state="idle"] .compass-north { stroke: var(--resident-gold-hi); animation: none; }
 :root[data-motion="reduced"] .resident-badge[data-needs] .resident-orb { animation: none; }
 :root[data-motion="reduced"] .resident-badge[data-needs] .resident-badge-orb::after { opacity: 1; transform: none; animation: none; }
 :root[data-motion="reduced"] .resident-badge,

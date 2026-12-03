@@ -58,6 +58,7 @@ export function residentStatus(
   else if (!onDuty && r.holds.length === 0) state = 'asleep'
   const actionWords = action !== undefined && (!r.chat.busy || action.seq > r.turnSeq) ? action.doing : null
   const activity = actionWords ?? r.chat.activity() ?? digestActivity ?? (state === 'working' ? WORKING : null)
+  const shown = r.config.enabled && activity !== null ? clipActivity(activity) : null
   const lastAsked = r.chat.history().filter((m) => m.role === 'user' && m.action !== true && m.note !== true).at(-1)
   const running = r.chat.busy && lastAsked !== undefined && lastAsked.text === r.kind.cycle?.prompt
   return {
@@ -66,7 +67,8 @@ export function residentStatus(
     name: r.config.name,
     enabled: r.config.enabled,
     state,
-    activity: r.config.enabled && activity !== null ? clipActivity(activity) : null,
+    activity: shown,
+    phase: state === 'working' && shown !== null ? r.kind.phaseOf?.(shown) ?? null : null,
     onDuty,
     appearance: r.kind.appearance,
     digest: r.kind.digests && ctx.digest !== null ? ctx.digest.progress() : null,

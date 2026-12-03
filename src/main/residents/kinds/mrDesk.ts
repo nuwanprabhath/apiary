@@ -5,10 +5,11 @@ import type { ResidentKind } from '../kindTypes'
 import { errorMessage } from '@shared/errors'
 import { CLAUDE_SETTINGS_FILE, pathFirstSettings } from '../claudeSettings'
 import type { KindDeps } from './kindDeps'
-import { mraConfigFor, mraConfigured, mraWrapper, optionOf } from './mrDeskConfig'
+import { mraConfigFor, mraConfigured, optionOf } from './mrDeskConfig'
 import { ToolProbe } from './mrDeskTools'
 import { parseGitlabProject } from '@shared/mentions/gitlabProject'
-import { MR_DESK_DISALLOWED, blockedLines, mraSubcommandsIn, subcommandsFromHelp } from './mrDeskMra'
+import { MR_DESK_BLOCKED, MR_DESK_DISALLOWED } from './mrDeskMra'
+import { blockedLines, pythonWrapper, subcommandsFromHelp, subcommandsIn } from './cliTools'
 import { MR_DESK_USER_ACTIONS, draftsPending, mrHeadOf } from './mrDeskActions'
 
 /** How often the badge re-reads the drafts from GitLab between answers (one call per MR with drafts). */
@@ -26,7 +27,7 @@ const preamble = (name: string, everyMinutes: number): string => [
   '`mra` is a command on your PATH (a wrapper Apiary wrote); every `mra …` below runs in your shell as written.',
   'Approve only with the Apiary tool `approve_mr`: it approves an MR the user named in this chat, at once unless they turned cards on in Settings (then it asks on a card first). `glab` writes and `git push` are blocked for you.',
   'Draft comments are yours to write: `mra draft add|list|edit|move|delete` (only the user sees a draft). A reply inside an existing thread is a draft too: `mra draft add <ref> --reply-to <discussion id> --body-file <f>`, no approval needed; offer that when the user wants to review a reply before it goes out. Publishing drafts, posting a reply at once and resolving a thread go only through the Apiary tool `request_user_action` (`publish_drafts`, `reply` with the exact body, `resolve`), only for what the user asked. With no cards (the default) Apiary resolves their own threads at once, and publishes or replies at once on an MR they named in this chat, refusing any other; with cards on it shows them a card and runs it only if they allow it. Read GitLab with `mra api <path>`.',
-  ...blockedLines(),
+  ...blockedLines(MR_DESK_BLOCKED),
   'When asked what you may run, `apiary_status` lists the permissions your claude was started with.',
   'Apiary tools: `set_activity` (a few words while you work), `set_attention` / `clear_attention` (the badge on your icon), `note_put` / `note_list` (your notes).',
   '',
@@ -52,7 +53,7 @@ export function createMrDesk(deps: KindDeps): ResidentKind {
     }
     const have = new Set(subcommandsFromHelp(help))
     if (have.size === 0) { missingSubs = null; return }
-    missingSubs =mraSubcommandsIn(systemPrompt('')).filter((s) => !have.has(s))
+    missingSubs = subcommandsIn(systemPrompt(''), 'mra').filter((s) => !have.has(s))
     if (missingSubs.length > 0) deps.warn?.('mra lacks subcommands the prompt names', { missing: missingSubs.join(',') })
   }
   return {
@@ -125,7 +126,7 @@ export function createMrDesk(deps: KindDeps): ResidentKind {
     }),
     prepare: async (config, space) => {
       deps.files.ensureDir(`${space}/bin`)
-      deps.files.writeExecutable(`${space}/bin/mra`, mraWrapper(script()))
+      deps.files.writeExecutable(`${space}/bin/mra`, pythonWrapper(script()))
       deps.files.writePrivateJson(`${space}/${CLAUDE_SETTINGS_FILE}`, pathFirstSettings(`${space}/bin`))
       if (mraConfigured(config.options)) {
         deps.files.ensureDir(`${space}/mra`)

@@ -102,12 +102,16 @@ export function defineResidentsClauses(ctx: Ctx): void {
     it('residentKinds lists every kind with its name, fields, digest flag and look', async () => {
       const kinds = await ctx.api.residentKinds()
       expect(kinds.map((k) => [k.id, k.defaultName, k.digests, k.appearance.glyph])).toEqual([
-        ['regent', 'Regent', true, 'bee'], ['mr-desk', 'MR Desk', false, 'honeypot'],
+        ['regent', 'Regent', true, 'bee'], ['mr-desk', 'MR Desk', false, 'honeypot'], ['scout', 'Scout', false, 'compass'],
       ])
       expect(at(kinds, 0).optionFields).toEqual([])
       expect(at(kinds, 1).optionFields.map((f) => [f.key, f.input, f.required])).toEqual([
         ['project', 'text', true], ['repoPath', 'folder', true], ['username', 'text', false], ['askBeforeActing', 'choice', false],
       ])
+      expect(at(kinds, 2).optionFields.map((f) => [f.key, f.input, f.required])).toEqual([
+        ['project', 'text', true], ['repoPath', 'folder', true], ['username', 'text', false], ['leads', 'text', false],
+      ])
+      expect(at(kinds, 2).appearance).toEqual({ glyph: 'compass', palette: 'ember', animation: 'seek' })
       expect(at(kinds, 0).blurb).not.toBe('')
     })
 

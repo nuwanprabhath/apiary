@@ -4,7 +4,7 @@ import { kindInfos } from '../../src/main/residents/kinds'
 import type { MotionSetting } from '@shared/settings/schema'
 import { renderApp } from './renderApp'
 import { until } from './helpers'
-import { mrDeskStatus, regentStatus, withMrDesk, withRegent } from './residentFixtures'
+import { mrDeskStatus, regentStatus, scoutStatus, withMrDesk, withRegent, withScout } from './residentFixtures'
 
 /**
  * The badge's motion, read from the animations Chromium is running (pseudo-elements included),
@@ -24,17 +24,21 @@ const SHARED: Record<Moving, string[]> = { idle: ['resident-halo-spin', 'residen
 const BY_GLYPH: Record<ResidentGlyph, Record<Moving, string[]>> = {
   bee: { idle: ['resident-bee-flap', 'resident-antenna-front', 'resident-antenna-back', 'resident-bee-bob'], working: ['resident-flutter'] },
   honeypot: { idle: [], working: [] },
+  compass: { idle: [], working: [] },
 }
 /** What the kind's animation adds: the stir sways the dipper when idle and stirs it while working. */
 const BY_ANIMATION: Record<ResidentAnimation, Record<Moving, string[]>> = {
   halo: { idle: [], working: [] },
   stir: { idle: ['resident-sway', 'resident-streak-drift', 'resident-pot-bubble'], working: ['resident-stir', 'resident-streak-swirl'] },
+  /** The seek: at rest the needle drifts and the north tick twinkles; weighing (the default phase) the needle sweeps. */
+  seek: { idle: ['resident-compass-drift', 'resident-compass-twinkle'], working: ['resident-compass-sweep'] },
 }
 const NEEDS = ['resident-needs-pulse', 'resident-hop']
 
 const KINDS = kindInfos().map((k) => ({ id: k.id, appearance: k.appearance }))
 
 function statusFor(kind: string, state: ResidentStatus['state'], extra: Partial<ResidentStatus> = {}): ResidentStatus {
+  if (kind === 'scout') return scoutStatus(state, extra)
   const base = kind === 'regent' ? regentStatus(state) : mrDeskStatus(state)
   return { ...base, ...extra }
 }
@@ -53,7 +57,11 @@ const durationOf = (id: string, name: string): number => {
 }
 
 async function mount(kind: string, motion: MotionSetting = 'full'): Promise<Awaited<ReturnType<typeof renderApp>>['fake']> {
-  const { fake } = await renderApp({ settings: { motion } }, (f) => { if (kind === 'regent') withRegent(f); else withMrDesk(f) })
+  const { fake } = await renderApp({ settings: { motion } }, (f) => {
+    if (kind === 'regent') withRegent(f)
+    else if (kind === 'scout') withScout(f)
+    else withMrDesk(f)
+  })
   await until(() => badge(kind) !== null)
   return fake
 }
@@ -150,5 +158,47 @@ describe.each([22, 34, 52])('at a %i px status bar', (px) => {
     fake.emit('residentsChanged', [statusFor(kind.id, 'working', { activity: 'Running mra prompt 1559', attention: { count: 2, summary: '2 MRs' } })])
     await expect.poll(() => names(kind.id)).toEqual([...expected(kind, 'working'), ...NEEDS].sort())
     expect(pill(kind.id)).toBe('Running mra prompt 1559')
+  })
+})
+
+/** Scout's compass also says what kind of work it does, and that it found something, by how the needle moves. */
+describe('the scout compass', () => {
+  const needle = (): string[] =>
+    running('scout').filter((a) => (a.effect as KeyframeEffect | null)?.target?.classList.contains('compass-needle') === true).map((a) => a.animationName)
+  const FOUND = { pending: { count: 2, summary: '2 updates for you', items: ['#12 (2)'] } }
+
+  it('spins while it syncs, sweeps while it weighs, and the pill says which', async () => {
+    const fake = await mount('scout')
+    fake.emit('residentsChanged', [statusFor('scout', 'working', { activity: 'Syncing tickets' })])
+    await until(() => orb('scout').dataset.phase === 'fetch')
+    await expect.poll(needle).toEqual(['resident-compass-spin'])
+    expect(pill('scout')).toBe('Syncing tickets')
+    fake.emit('residentsChanged', [statusFor('scout', 'working', { activity: 'Sorting new comments' })])
+    await until(() => orb('scout').dataset.phase === 'think')
+    await expect.poll(needle).toEqual(['resident-compass-sweep'])
+    expect(durationOf('scout', 'resident-compass-sweep')).toBeGreaterThan(durationOf('scout', 'resident-halo-spin') / 2)
+  })
+
+  it('having found updates for the person, the needle locks on north and the north tick glows, with the count', async () => {
+    const fake = await mount('scout')
+    fake.emit('residentsChanged', [statusFor('scout', 'idle', FOUND)])
+    await until(() => badge('scout')?.dataset.pending === 'true')
+    await expect.poll(() => names('scout')).toEqual(
+      [...SHARED.idle, 'resident-compass-lock', 'resident-compass-north-glow', 'resident-needs-pulse', 'resident-pending-nudge'].sort())
+    expect(badge('scout')!.querySelector('[data-testid="resident-pending"]')!.textContent).toBe('2')
+    expect(pill('scout')).toBe('2 updates for you')
+  })
+
+  it('reduced motion: the needle stands still, pointing north when it found something', async () => {
+    const fake = await mount('scout', 'reduced')
+    await until(() => document.documentElement.dataset.motion === 'reduced')
+    fake.emit('residentsChanged', [statusFor('scout', 'idle', FOUND)])
+    await until(() => badge('scout')?.dataset.pending === 'true')
+    await expect.poll(() => infinite('scout').map((a) => a.animationName)).toEqual([])
+    expect(getComputedStyle(orb('scout').querySelector('.compass-needle')!).transform).toBe('none')
+    fake.emit('residentsChanged', [statusFor('scout', 'working', { activity: 'Syncing tickets' })])
+    await until(() => orb('scout').dataset.phase === 'fetch')
+    await expect.poll(() => infinite('scout').map((a) => a.animationName)).toEqual([])
+    expect(getComputedStyle(orb('scout').querySelector('.compass-needle')!).transform).not.toBe('none')
   })
 })

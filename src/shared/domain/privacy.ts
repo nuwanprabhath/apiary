@@ -37,7 +37,7 @@ export const PRIVACY_DISCLOSURES: Record<PrivacyFeature, PrivacyDisclosure> = {
   residentCycles: {
     label: 'Scheduled resident checks',
     recipient: 'Anthropic',
-    sends: "a resident's check-in prompt and what it reads for it, such as merge request titles, descriptions, comments and their authors' names",
+    sends: "a resident's check-in prompt and what it reads for it, such as merge request and ticket titles, descriptions, comments and their authors' names",
     when: "on the resident's own schedule, without you starting it",
   },
   slackBridge: {

@@ -22,11 +22,22 @@ export const isResidentKindId = (v: unknown): v is ResidentKindId => typeof v ==
 /** The built-in kinds' ids. */
 export const REGENT_KIND = 'regent' as ResidentKindId
 export const MR_DESK_KIND = 'mr-desk' as ResidentKindId
+export const SCOUT_KIND = 'scout' as ResidentKindId
 
-/** Regent is a bee in a gold halo; the MR desk a honey pot whose dipper stirs, in an amber glow. */
-export type ResidentGlyph = 'bee' | 'honeypot'
-export type ResidentPalette = 'gold' | 'amber'
-export type ResidentAnimation = 'halo' | 'stir'
+/**
+ * Regent is a bee in a gold halo; the MR desk a honey pot whose dipper stirs, in an amber glow;
+ * Scout a compass in a honeycomb cell whose needle seeks, in an ember glow.
+ */
+export type ResidentGlyph = 'bee' | 'honeypot' | 'compass'
+export type ResidentPalette = 'gold' | 'amber' | 'ember'
+export type ResidentAnimation = 'halo' | 'stir' | 'seek'
+
+/**
+ * What kind of work a working resident is doing, for a kind whose glyph moves differently for each
+ * (`ResidentKind.phaseOf`): `fetch` while it reads from outside (Scout's needle spins), `think`
+ * while it weighs what it read (the needle sweeps, searching).
+ */
+export type ResidentPhase = 'fetch' | 'think'
 
 export interface ResidentAppearance {
   glyph: ResidentGlyph
@@ -137,6 +148,8 @@ export interface ResidentStatus {
   state: ResidentState
   /** A few words on what it is doing now ("Reading API auth"); never null while `working`. */
   activity: string | null
+  /** What kind of work that is, for a kind that draws it (`ResidentKind.phaseOf`); null otherwise and when not working. */
+  phase: ResidentPhase | null
   /** Whether its schedule is active now. */
   onDuty: boolean
   appearance: ResidentAppearance

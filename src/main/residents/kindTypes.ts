@@ -1,4 +1,4 @@
-import type { ResidentAppearance, ResidentConfig, ResidentKindId, ResidentOptionField, ResidentPending } from '@shared/domain/residents'
+import type { ResidentAppearance, ResidentConfig, ResidentKindId, ResidentOptionField, ResidentPending, ResidentPhase } from '@shared/domain/residents'
 
 /** A group of Apiary tools (`mcp/tools.ts`). A kind's token sees only the groups it declares. */
 export type ResidentCapability =
@@ -79,6 +79,8 @@ export interface ResidentKind {
   /** One line for "Add …" in Settings. */
   blurb: string
   appearance: ResidentAppearance
+  /** What kind of work its activity words describe, for a glyph that draws each differently; absent, the phase is always null. */
+  phaseOf?: (activity: string) => ResidentPhase | null
   capabilities: readonly ResidentCapability[]
   /** Appended to claude's own system prompt; `name` is what the user calls it, `cycleMinutes` how often its cycle runs. */
   systemPrompt: (name: string, cycleMinutes?: number) => string

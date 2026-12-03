@@ -17,9 +17,9 @@ export const MANIFEST_CAPABILITIES = [
 ] as const
 export type ManifestCapability = (typeof MANIFEST_CAPABILITIES)[number]
 
-const KIND_GLYPHS = ['bee', 'honeypot'] as const satisfies readonly ResidentGlyph[]
-const KIND_PALETTES = ['gold', 'amber'] as const satisfies readonly ResidentPalette[]
-const KIND_ANIMATIONS = ['halo', 'stir'] as const satisfies readonly ResidentAnimation[]
+const KIND_GLYPHS = ['bee', 'honeypot', 'compass'] as const satisfies readonly ResidentGlyph[]
+const KIND_PALETTES = ['gold', 'amber', 'ember'] as const satisfies readonly ResidentPalette[]
+const KIND_ANIMATIONS = ['halo', 'stir', 'seek'] as const satisfies readonly ResidentAnimation[]
 
 export const MANIFEST_LIMITS = { name: 40, blurb: 200, prompt: 20_000, doing: 40, label: 60, help: 200, key: 40, list: 20 } as const
 

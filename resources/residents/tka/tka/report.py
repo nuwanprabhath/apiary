@@ -1,0 +1,302 @@
+"""Markdown output: the update digest, lists, show and why. Plus the user's own actions."""
+
+import re
+from datetime import timedelta
+
+from tka import rank as rk
+from tka import updates as up
+
+SECTION_TITLES = {
+    'dropped': 'Dropped work',
+    'stale_others': 'Stale tickets assigned to others',
+    'clarify': 'Needs clarification',
+    'check_first': 'Old data-loss bugs to check first',
+    'probably_fixed': 'Probably fixed, consider closing',
+}
+
+
+# -- data ----------------------------------------------------------------
+
+def items(store):
+    out = []
+    for t in store.tickets():
+        iid = t['facts']['iid']
+        j, c = store.judgment(iid), store.check(iid)
+        check = c['data'] if c and not c['stale'] else None  # a check of older content says nothing now
+        out.append({'facts': t['facts'], 'judgment': j['data'] if j else None, 'check': check,
+                    'actions': store.actions(iid)})
+    return out
+
+
+def ranked(store, cfg, now):
+    releases = (store.meta_get('current_release'), store.meta_get('next_release'))
+    return rk.rank(items(store), cfg, now, releases)
+
+
+def _link(f):
+    return f"[#{f['iid']}]({f.get('web_url')})" if f.get('web_url') else f"#{f['iid']}"
+
+
+def _excerpt(text, n=120):
+    text = ' '.join((text or '').split())
+    return text if len(text) <= n else text[:n - 1] + '…'
+
+
+def _line(r, n=None):
+    f, j = r['facts'], r.get('judgment') or {}
+    bits = [b for b in (f.get('pool'), j.get('type') or f.get('type_hint'), j.get('size')) if b]
+    head = f"{n}. " if n else '- '
+    out = [f"{head}{_link(f)} {f.get('title', '')}" + (f" ({', '.join(bits)})" if bits else '')]
+    if r['reasons']:
+        out.append(f"   {'; '.join(r['reasons'])}")
+    return out
+
+
+def waits_on(f):
+    lhc = f.get('last_human_comment') or {}
+    if f.get('unanswered_question') and lhc:
+        m = re.match(r'@([\w.-]+)', lhc.get('excerpt') or '')
+        if m:
+            return m.group(1)
+        if lhc.get('author') != f.get('author'):
+            return f.get('author') or 'unknown'
+        return 'whoever can answer the reporter'
+    return 'unknown'
+
+
+# -- update --------------------------------------------------------------
+
+def _section(lines, sig, title, rows, cfg, tier=None):
+    if not rows:
+        return
+    lines += ['', f'## {title}']
+    for r in rows[:cfg['top_n']]:
+        lines += _line(r)
+        sig.append((title, r['iid']))
+    if len(rows) > cfg['top_n']:
+        lines.append(f"- … {len(rows) - cfg['top_n']} more: `tka list --tier {tier}`")
+
+
+def _dismiss_asks(store):
+    asks = []
+    for a in store.actions():
+        if a['kind'] != 'dismiss':
+            continue
+        t = store.ticket(a['iid'])
+        if not t or t['facts']['state'] != 'open':
+            continue
+        h = t['facts']['content_hash']
+        if h != a['data'].get('hash') and a['data'].get('asked_hash') != h:
+            asks.append((t['facts'], a))
+    return asks
+
+
+def _baseline(store, cfg, r, snap, unseen, assigned_now):
+    store.mark_seen([c['id'] for c in unseen])
+    for f, a in _dismiss_asks(store):
+        store.set_action(f['iid'], 'dismiss', dict(a['data'], hash=f['content_hash']))
+    store.meta_set('known_assigned', assigned_now)
+    store.meta_set('baseline_done', True)
+    store.save_ranking(snap)
+    body, sig = _body(store, cfg, r, [], {})
+    store.meta_set('last_rendered', sig)
+    lines = [f"Baseline: {len(store.tickets())} open tickets tracked. Earlier comments are marked as read.",
+             '', '## Top picks']
+    for n, x in enumerate(r['ready'][:cfg['top_n']], start=1):
+        lines += _line(x, n)
+    lines += ['', 'Counts: ' + ', '.join(f'{t}: {len(r[t])}' for t in rk.TIERS)]
+    return '\n'.join(lines)
+
+
+def _body(store, cfg, r, prev, moved):
+    """The ranked sections, and a signature of what they show (ids per section, orphan refs).
+
+    The signature leaves out derived lines (moved because, newly pickable) and tail counts, so it
+    changes only when what the user would see changes.
+    """
+    lines, sig = [], []
+    top = r['ready'][:cfg['top_n']]
+    if top:
+        lines += ['', '## Top picks']
+        for n, x in enumerate(top, start=1):
+            lines += _line(x, n)
+            sig.append(('Top picks', x['iid'], n))
+            if x['iid'] in moved:
+                lines.append(f"   moved because {moved[x['iid']]}")
+        for iid, why in moved.items():
+            if iid not in [x['iid'] for x in top]:
+                lines.append(f"- #{iid} {why}")
+    _section(lines, sig, 'Data-loss bugs', r['data_loss'], cfg, 'data_loss')
+    orphans = [w for w in store.orphan_wip() if w.get('mine')]
+    if r['dropped'] or orphans:
+        _section(lines, sig, SECTION_TITLES['dropped'], r['dropped'], cfg, 'dropped')
+        if not r['dropped']:
+            lines += ['', f"## {SECTION_TITLES['dropped']}"]
+        if orphans:
+            lines.append('- Unlinked branches (say `tka link-wip <branch> <ticket>` to tie one to a ticket):')
+            for w in orphans[:cfg['top_n']]:
+                lines.append(f"   - {w['ref']} ({(w.get('last_commit_at') or '')[:10]}): {_excerpt(w.get('last_subject'), 80)}")
+                sig.append(('orphan', w['repo'], w['ref']))
+    was = {s['iid']: s['tier'] for s in prev}
+    newly = [x for x in r['ready'] if was.get(x['iid']) == 'clarify']
+    _section(lines, [], 'Newly pickable', newly, cfg, 'ready')
+    _section(lines, sig, SECTION_TITLES['stale_others'], r['stale_others'], cfg, 'stale_others')
+    if r['clarify']:
+        lines += ['', '## Needs clarification']
+        for x in r['clarify'][:cfg['top_n']]:
+            f, j = x['facts'], x.get('judgment') or {}
+            q = (j.get('open_questions') or [None])[0] or '; '.join(x['reasons'][:1]) or 'unclear'
+            lines.append(f"- {_link(f)} {f.get('title', '')}")
+            lines.append(f"   {q} (waits on: {waits_on(f)})")
+            sig.append(('clarify', x['iid']))
+        if len(r['clarify']) > cfg['top_n']:
+            lines.append(f"- … {len(r['clarify']) - cfg['top_n']} more: `tka list --tier clarify`")
+    _section(lines, sig, SECTION_TITLES['check_first'], r['check_first'], cfg, 'check_first')
+    _section(lines, sig, SECTION_TITLES['probably_fixed'], r['probably_fixed'], cfg, 'probably_fixed')
+    return lines, [list(x) for x in sig]
+
+
+def render_update(store, cfg, now, baseline=False):
+    r = ranked(store, cfg, now)
+    snap = rk.snapshot(r)
+    prev = store.last_ranking()
+    assigned_now = sorted(t['facts']['iid'] for t in store.tickets(pools=['assigned']))
+    unseen = store.unseen_comments()
+
+    if baseline:
+        return _baseline(store, cfg, r, snap, unseen, assigned_now)
+    if not store.meta_get('baseline_done'):
+        # Wait until both kinds of sync have run once, or the baseline misses the assigned tickets
+        # and their whole history lands in Needs you on the next update.
+        if store.meta_get('last_sweep') and store.meta_get('last_assigned_check'):
+            return _baseline(store, cfg, r, snap, unseen, assigned_now)
+        return 'No changes.'
+
+    tickets = {t['facts']['iid']: t['facts'] for t in store.tickets()}
+    fresh = [u for u in store.updates() if not u['reported']]
+    for_you = [u for u in fresh if u['verdict'] in up.SHOWN or u['verdict'] is None]
+    known = set(store.meta_get('known_assigned') or [])
+    new_assigned = [i for i in assigned_now if i not in known]
+    asks = _dismiss_asks(store)
+    body, sig = _body(store, cfg, r, prev, rk.moved(prev, r, cfg))
+    changed = bool(for_you or new_assigned or asks) or sig != store.meta_get('last_rendered')
+
+    store.mark_seen([c['id'] for c in unseen])
+    store.mark_updates_reported([u['comment_id'] for u in fresh])
+    store.meta_set('known_assigned', assigned_now)
+    for f, a in asks:
+        store.set_action(f['iid'], 'dismiss', dict(a['data'], asked_hash=f['content_hash']))
+    if not changed:
+        return 'No changes.'
+    store.save_ranking(snap)
+    store.meta_set('last_rendered', sig)
+
+    lines = []
+    needs = up.grouped_lines(store, for_you)
+    quiet = len(fresh) - len(for_you)
+    if for_you and quiet:
+        needs.append(f"- and {quiet} other new comment{'' if quiet == 1 else 's'} on your tickets, nothing for you")
+    needs += [f"- {_link(tickets[i])} {tickets[i].get('title', '')}: newly assigned to you" for i in new_assigned]
+    needs += [f"- {_link(f)} changed since you dismissed it: still not interested? (`tka undismiss {f['iid']}`)"
+              for f, _ in asks]
+    if needs:
+        lines += ['## For you'] + needs
+    lines += body
+    return '\n'.join(lines).strip() or 'No changes.'
+
+
+# -- list, show, why -------------------------------------------------------
+
+def render_list(store, cfg, now, type_=None, pool=None, size=None, tier='ready', limit=20):
+    rows = ranked(store, cfg, now)[tier]
+    if type_:
+        rows = [x for x in rows if (x.get('judgment') or {}).get('type') == type_ or x['facts'].get('type_hint') == type_]
+    if pool:
+        rows = [x for x in rows if x['facts'].get('pool') == pool]
+    if size:
+        rows = [x for x in rows if (x.get('judgment') or {}).get('size') == size]
+    if not rows:
+        return f'Nothing in {tier} matches.'
+    lines = [f'## {tier} ({len(rows)})']
+    for n, x in enumerate(rows[:limit], start=1):
+        lines += _line(x, n)
+    return '\n'.join(lines)
+
+
+def _find(r, iid):
+    for t in rk.TIERS:
+        for x in r[t]:
+            if x['iid'] == iid:
+                return x
+    return None
+
+
+def render_show(store, cfg, now, iid):
+    t = store.ticket(iid)
+    if not t:
+        return f'#{iid} is not tracked.'
+    f = t['facts']
+    x = _find(ranked(store, cfg, now), iid)
+    j, c = store.judgment(iid), store.check(iid)
+    lines = [f"## {_link(f)} {f.get('title', '')}",
+             f"- state: {f.get('state')}, pool: {f.get('pool')}, labels: {', '.join(f.get('labels') or []) or 'none'}",
+             f"- weight: {f.get('weight')}, release: {f.get('release')}, author: {f.get('author')}, "
+             f"assignees: {', '.join(f.get('assignees') or []) or 'none'}",
+             f"- list: {x['tier'] if x else 'not in any list'}" + (f", score {x['score']}" if x else '')]
+    if x and x['reasons']:
+        lines.append(f"- why: {'; '.join(x['reasons'])}")
+    if j:
+        d = j['data']
+        lines.append(f"- judged{' (stale)' if j['stale'] else ''}: {d.get('type')}, {d.get('readiness')}, "
+                     f"size {d.get('size')}, data loss {d.get('data_loss_risk')}, importance {d.get('importance')}")
+        lines.append(f"- summary: {d.get('summary')}")
+        for q in d.get('open_questions') or []:
+            lines.append(f"- open question: {q}")
+    else:
+        lines.append('- not judged yet')
+    if c:
+        lines.append(f"- code check: {c['data'].get('still_applies')}: {c['data'].get('evidence')}")
+    for w in f.get('wip') or []:
+        lines.append(f"- WIP: {w.get('ref')} ({'yours' if w.get('mine') else w.get('author_email')}, "
+                     f"{(w.get('last_commit_at') or '')[:10]})")
+    for a in store.actions(iid):
+        lines.append(f"- you: {a['kind']} {a['data']}")
+    return '\n'.join(lines)
+
+
+def render_why(store, cfg, now, a, b):
+    r = ranked(store, cfg, now)
+    xa, xb = _find(r, a), _find(r, b)
+    missing = [i for i, x in ((a, xa), (b, xb)) if x is None]
+    if missing:
+        return ' '.join(f'#{i} is not in any list (excluded, unjudged, or not tracked: `tka show {i}`).'
+                        for i in missing)
+    return rk.why(xa, xb)
+
+
+# -- user actions ----------------------------------------------------------
+
+def dismiss(store, iid, reason=''):
+    t = store.ticket(iid)
+    store.set_action(iid, 'dismiss', {'reason': reason, 'hash': t['facts']['content_hash'] if t else None})
+
+
+def undismiss(store, iid):
+    store.clear_action(iid, 'dismiss')
+
+
+def snooze(store, iid, days, now):
+    store.set_action(iid, 'snooze', {'until': (now + timedelta(days=days)).date().isoformat()})
+
+
+def link_wip(store, ref, iid):
+    n = store.set_wip_iid(ref, iid)
+    if n:
+        store.set_action(iid, 'link_wip', {'ref': ref})
+        t = store.ticket(iid)
+        if t:
+            t['facts']['wip'] = store.wip(iid)
+            mine = [w['last_commit_at'] for w in t['facts']['wip'] if w.get('mine') and w.get('last_commit_at')]
+            t['facts']['my_wip_last_at'] = max(mine) if mine else None
+            store.upsert_ticket(t['raw'], t['facts'])
+    return n

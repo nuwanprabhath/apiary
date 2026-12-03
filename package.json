@@ -1,6 +1,6 @@
 {
   "name": "apiary",
-  "version": "1.94.0",
+  "version": "1.95.0",
   "private": true,
   "type": "module",
   "description": "Browse, search and resume Claude Code sessions across folders and worktrees.",
@@ -23,6 +23,7 @@
     "icons": "node scripts/generate-icon.mjs",
     "test": "vitest run",
     "test:mra": "cd resources/residents/mra && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -t .",
+    "test:tka": "cd resources/residents/tka && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -t .",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:remote": "APIARY_REMOTE_E2E=1 vitest run --config vitest.remote.config.ts",

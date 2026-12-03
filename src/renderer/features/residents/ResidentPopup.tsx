@@ -84,7 +84,7 @@ function Header({ resident, onPointerDown }: { resident: ResidentStatus; onPoint
       className="resident-popup-header"
       onPointerDown={(e) => { if (!(e.target instanceof Element && e.target.closest('button') !== null)) onPointerDown(e) }}
     >
-      <ResidentOrb state={resident.state} appearance={resident.appearance} small />
+      <ResidentOrb state={resident.state} appearance={resident.appearance} phase={resident.phase} small />
       <span className="resident-popup-title">
         <strong>{resident.name}</strong>
         <span className="resident-popup-doing" title={doing}>{doing}</span>

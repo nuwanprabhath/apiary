@@ -1,0 +1,11 @@
+{
+  "project": "group/project",
+  "repo_paths": ["~/code/project"],
+  "lead_usernames": [],
+  "stakeholder_labels": [],
+  "current_release": null,
+  "someday_labels": [],
+  "live_branches": ["origin/main"],
+  "active_hours": {"days": [0, 1, 2, 3, 4], "start": "09:00", "end": "18:00"},
+  "sweep_at": "06:00"
+}

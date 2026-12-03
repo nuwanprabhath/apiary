@@ -13,15 +13,15 @@ Read with root CLAUDE.md and [`src/main/residents/CLAUDE.md`](../../../main/resi
 - **The looks are CSS on `data-state`** (asleep, idle, working): the halo, the glow, the wings, the
   pill and the taller bar. A new animation needs a `:root[data-motion="reduced"]` still frame.
 - **The appearance is data, never the kind id.** `ResidentOrb` picks the glyph from
-  `appearance.glyph` (`GLYPHS`: `BeeIcon`, `HoneypotIcon`), and sets `data-palette` and
-  `data-animation`; the palette map in `36-residents.css` turns `data-palette` into the
+  `appearance.glyph` (`RESIDENT_GLYPHS`: `BeeIcon`, `HoneypotIcon`, `CompassIcon`), and sets `data-palette`,
+  `data-animation` and `data-phase` (the status's `phase`, for a glyph that moves differently per kind of work); the palette map in `36-residents.css` turns `data-palette` into the
   `--resident-tint*` variables every shared look (halo, glow, pill) is drawn in. A new palette is
-  one rule there; a new glyph one entry in `GLYPHS`.
+  one rule there; a new glyph one entry in `RESIDENT_GLYPHS`.
 - **Needs you** (`attention` or `permissions`): `data-needs` on the badge pulses a `--danger` ring
   and hops the orb, `.resident-count` replaces the unread dot, and the pill says the summary unless
   it is working. The popup opening calls `markResidentSeen`; permission cards
   (`ResidentRequests.tsx`) leave only when answered.
-- **To finish** (`pending`, the MR desk's unpublished drafts): `data-pending` widens the pill to say
+- **To finish** (`pending`: the MR desk's unpublished drafts, Scout's comments for you): `data-pending` widens the pill to say
   it when nothing else does, a count in the resident's tint sits at the orb's foot and nudges, and a
   slower tinted ring pulses while no needs-you ring does. It stays until main's check finds it done.
 - **Always say what it is doing.** Working, the pill shows `activity` ("Working…" if main ever

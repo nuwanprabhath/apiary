@@ -13,6 +13,8 @@ export interface KindFiles {
   writeJson: (file: string, data: unknown) => void
   /** JSON only its owner may read (mode 0600), replaced atomically. */
   writePrivateJson: (file: string, data: unknown) => void
+  /** Text only its owner may read (mode 0600), replaced atomically. */
+  writePrivateText: (file: string, text: string) => void
   readText: (file: string) => string
 }
 
@@ -36,5 +38,5 @@ export const UNWIRED_KIND_DEPS: KindDeps = {
   resourceDir: (kindId) => `resources/residents/${kindId}`,
   exec: () => Promise.reject(new Error('Kind deps are not wired')),
   searchPath: () => '',
-  files: { ensureDir: unwired, writeExecutable: unwired, writeJson: unwired, writePrivateJson: unwired, readText: unwired },
+  files: { ensureDir: unwired, writeExecutable: unwired, writeJson: unwired, writePrivateJson: unwired, writePrivateText: unwired, readText: unwired },
 }

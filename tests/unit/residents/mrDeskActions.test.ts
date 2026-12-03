@@ -7,7 +7,8 @@ import { builtinKinds, newResident, type ResidentKind } from '../../../src/main/
 import { residentFlags } from '../../../src/main/residents/residentChat'
 import { nodeKindFiles } from '../../../src/main/residents/kinds/kindHost'
 import { resolveResourcesDir } from '../../../src/main/app/resourcesDir'
-import { MR_DESK_BLOCKED, mraSubcommandsIn, subcommandsFromHelp } from '../../../src/main/residents/kinds/mrDeskMra'
+import { MR_DESK_BLOCKED } from '../../../src/main/residents/kinds/mrDeskMra'
+import { subcommandsFromHelp, subcommandsIn } from '../../../src/main/residents/kinds/cliTools'
 import { CLAUDE_SETTINGS_FILE, pathFirstSettings } from '../../../src/main/residents/claudeSettings'
 import { apiaryStatusText } from '../../../src/main/residents/statusText'
 
@@ -41,7 +42,7 @@ afterEach(() => { rmSync(space, { recursive: true, force: true }) })
 describe('the prompt and the vendored mra agree', () => {
   it('every `mra <sub>` the prompt names is a subcommand of the vendored mra', () => {
     const prompt = desk('').systemPrompt('Desk')
-    const named = mraSubcommandsIn(prompt)
+    const named = subcommandsIn(prompt, 'mra')
     expect(named).toContain('rules')
     expect(named).toContain('verdict')
     expect(named).toContain('which')
@@ -55,7 +56,7 @@ describe('the prompt and the vendored mra agree', () => {
   })
 
   it('setup says which named subcommands the installed mra lacks, after prepare ran its help', async () => {
-    const all = mraSubcommandsIn(desk('').systemPrompt('Desk'))
+    const all = subcommandsIn(desk('').systemPrompt('Desk'), 'mra')
     const lacking = desk(HELP(all.filter((s) => s !== 'rules' && s !== 'verdict')))
     await lacking.prepare?.(configured(lacking), space)
     expect(lacking.setup(configured(lacking))).toBe('mra is missing: rules, verdict')
@@ -81,7 +82,7 @@ describe('blocked commands explain themselves', () => {
 
 describe('PATH first through a settings file', () => {
   it('the MR desk writes a SessionStart hook that puts its bin first, owner-only, and claude gets --settings', async () => {
-    const kind = desk(HELP(mraSubcommandsIn(desk('').systemPrompt('D'))))
+    const kind = desk(HELP(subcommandsIn(desk('').systemPrompt('D'), 'mra')))
     expect(kind.pathFirst?.(space)).toBe(`${space}/bin`)
     await kind.prepare?.(configured(kind), space)
     const file = join(space, CLAUDE_SETTINGS_FILE)
@@ -98,7 +99,7 @@ describe('apiary_status says what the claude was started with', () => {
     const kind = desk('')
     const config = configured(kind)
     const self = {
-      id: config.id, kind: kind.id, name: 'Desk', enabled: true, state: 'idle' as const, activity: null, onDuty: true, appearance: kind.appearance,
+      id: config.id, kind: kind.id, name: 'Desk', enabled: true, state: 'idle' as const, activity: null, phase: null, onDuty: true, appearance: kind.appearance,
       digest: null, digestPaused: null, attention: null, pending: null, permissions: [], quickActions: [], setupNeeded: null, cycle: null,
     }
     const report = { self, config, lookback: null, index: null, others: [], now: new Date(0), background: [], keptAwake: [] }

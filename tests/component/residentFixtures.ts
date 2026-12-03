@@ -1,4 +1,4 @@
-import { MR_DESK_KIND, REGENT_KIND } from '@shared/domain/residents'
+import { MR_DESK_KIND, REGENT_KIND, SCOUT_KIND } from '@shared/domain/residents'
 import type { ResidentConfig, ResidentMessage, ResidentOptionField, ResidentStatus } from '@shared/domain/residents'
 import { kindInfos, kindOf, newResident } from '../../src/main/residents/kinds'
 import type { FakeApiary } from './fakeApiary'
@@ -16,9 +16,28 @@ export function withRegent(fake: FakeApiary, opts: { enabled?: boolean; history?
 /** Regent's status as main would push it, in `state` with `activity`. */
 export function regentStatus(state: ResidentStatus['state'], activity: string | null = null): ResidentStatus {
   return {
-    id: 'regent', kind: REGENT_KIND, name: 'Regent', enabled: state !== 'asleep', state, activity, onDuty: true,
+    id: 'regent', kind: REGENT_KIND, name: 'Regent', enabled: state !== 'asleep', state, activity, phase: null, onDuty: true,
     appearance: { glyph: 'bee', palette: 'gold', animation: 'halo' }, digest: null, digestPaused: null, attention: null, pending: null, permissions: [], quickActions: [], setupNeeded: null,
     cycle: null,
+  }
+}
+
+/** Configures Scout beside whatever is configured: on duty all day, enabled. */
+export function withScout(fake: FakeApiary): void {
+  const taken = new Set(fake.state.settings.residents.map((c) => c.id))
+  const config = { ...newResident(kindOf(SCOUT_KIND), taken), enabled: true, schedule: ALWAYS }
+  fake.state.settings = { ...fake.state.settings, residents: [...fake.state.settings.residents, config] }
+}
+
+/** Scout's status as main would push it: working, its phase follows the activity as main derives it. */
+export function scoutStatus(state: ResidentStatus['state'], extra: Partial<ResidentStatus> = {}): ResidentStatus {
+  const activity = extra.activity ?? null
+  return {
+    id: 'scout', kind: SCOUT_KIND, name: 'Scout', enabled: state !== 'asleep', state, activity,
+    phase: state === 'working' && activity !== null ? kindOf(SCOUT_KIND).phaseOf?.(activity) ?? null : null, onDuty: true,
+    appearance: { glyph: 'compass', palette: 'ember', animation: 'seek' }, digest: null, digestPaused: null, attention: null, pending: null, permissions: [], quickActions: [], setupNeeded: null,
+    cycle: { everyMinutes: 60, nextAt: null, running: false, paused: null },
+    ...extra,
   }
 }
 
@@ -32,7 +51,7 @@ export function withMrDesk(fake: FakeApiary): void {
 /** The MR desk's status as main would push it, with anything else it should carry. */
 export function mrDeskStatus(state: ResidentStatus['state'], extra: Partial<ResidentStatus> = {}): ResidentStatus {
   return {
-    id: 'mr-desk', kind: MR_DESK_KIND, name: 'MR desk', enabled: state !== 'asleep', state, activity: null, onDuty: true,
+    id: 'mr-desk', kind: MR_DESK_KIND, name: 'MR desk', enabled: state !== 'asleep', state, activity: null, phase: null, onDuty: true,
     appearance: { glyph: 'honeypot', palette: 'amber', animation: 'stir' }, digest: null, digestPaused: null, attention: null, pending: null, permissions: [], quickActions: [], setupNeeded: null,
     cycle: { everyMinutes: 15, nextAt: null, running: false, paused: null },
     ...extra,

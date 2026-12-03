@@ -1,4 +1,3 @@
-import { shellQuote } from '../../exec/shellQuote'
 import { parseGitlabProject } from '@shared/mentions/gitlabProject'
 
 /** A trimmed option of the resident, '' when unset. */
@@ -21,11 +20,6 @@ export function mraConfigFor(options: Readonly<Record<string, string>>): Record<
     ...(username === '' ? {} : { username }),
     active_hours: null,
   }
-}
-
-/** The `<space>/bin/mra` script: the skill's `mra …` commands run as written in the resident's shell. */
-export function mraWrapper(script: string): string {
-  return `#!/bin/sh\nexec python3 ${shellQuote(script)} "$@"\n`
 }
 
 /** Whether the options name a project and a clone, which `mra` refuses to start without. */

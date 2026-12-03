@@ -4,6 +4,7 @@ import {
 import { RESIDENT_FIELD_DEFAULTS } from '@shared/settings/residents'
 import { type KindDeps, UNWIRED_KIND_DEPS } from './kinds/kindDeps'
 import { createMrDesk } from './kinds/mrDesk'
+import { createScout } from './kinds/scout'
 import type { ResidentKind } from './kindTypes'
 
 export type { ResidentCapability, ResidentKind } from './kindTypes'
@@ -58,7 +59,7 @@ const regent: ResidentKind = {
 
 /** Every built-in kind, with the outside world (where the bundled programs are, which tools exist) in `deps`. */
 export function builtinKinds(deps: KindDeps): readonly ResidentKind[] {
-  return [regent, createMrDesk(deps)]
+  return [regent, createMrDesk(deps), createScout(deps)]
 }
 
 export class KindRegistry {

@@ -2,7 +2,7 @@
 
 Always-on `claude` agents the user configures in the `residents` setting (one `ResidentConfig`
 each: name, kind, enabled, models, schedule, usage pause, permission mode, digest lookback and the
-kind's own `options`). Regent is the first kind; the MR desk is the second.
+kind's own `options`). Regent is the first kind, the MR desk the second, Scout the third.
 
 ## Kinds and capabilities
 
@@ -10,6 +10,8 @@ kind's own `options`). Regent is the first kind; the MR desk is the second.
   new tools in `mcp/tools.ts`; `residentService.ts`, `mcp/server.ts` and the renderer never name a
   kind. Its fields:
   - `defaults`, `blurb`, `appearance`, `systemPrompt`, `digests`;
+  - `phaseOf?(activity)`: what kind of work its activity words describe (`ResidentPhase`: `fetch`,
+    `think`), carried as `status.phase` while it works so its glyph can move differently for each;
   - `capabilities`: the Apiary tool groups (`ResidentCapability`) it may use;
   - `optionFields`: its own settings (`text` or `folder`), stored in `config.options` by key;
   - `quickActions`: right-click actions, each a `prompt` (sent to its chat as if typed) or a
@@ -35,7 +37,7 @@ kind's own `options`). Regent is the first kind; the MR desk is the second.
   - `env?(config, space)`: extra environment for its claude and its commands;
   - `prepare?(config, space)`: async, writes what its program reads and probes its tools.
 - A kind id is a branded slug (`ResidentKindId`, `isResidentKindId`); the built-ins are
-  `REGENT_KIND` and `MR_DESK_KIND`. Which ids exist is a `KindRegistry` (`kinds.ts`), filled from
+  `REGENT_KIND`, `MR_DESK_KIND` and `SCOUT_KIND`. Which ids exist is a `KindRegistry` (`kinds.ts`), filled from
   `builtinKinds`. The settings guard accepts any well-formed id; `ResidentService` does not run a
   resident whose kind the registry lacks (`unknownKindFilter`) and logs the id once.
 - `kindInfos()` is what the renderer sees of a kind (`residentKinds`), derived from `builtinKinds`
@@ -193,6 +195,30 @@ packaged, `<repo>/resources` in dev; `electron-builder.yml` `extraResources`).
   claude starts. The cycle ends with `set_attention` / `clear_attention`, and `set_activity` while it
   works. The hard rules (never post, approve only when named, resolve only the user's threads, no CI,
   no push, no attribution) are kept word for word; `tests/unit/residents/mrDesk.test.ts` checks them.
+
+## Scout (`src/main/residents/kinds/scout.ts`)
+
+The third kind runs **tka**, the maintainer's gitlab-ticket-agent, vendored in
+`resources/residents/tka/` the same way as mra (its `README.md` lists the origin and the changes;
+`npm run test:tka` runs its tests). Two jobs: a ranked list of tickets to pick up next, and the
+comments on tickets the user takes part in (assigned, filed, commented on, or a pending GitLab
+To-Do) that they should not miss. A subagent sorts each new comment; important ones stay on the
+badge as `pending` (`tka highlights --pending`, `highlightsPending` in `kinds/scoutConfig.ts`) until
+the user replies on the ticket, it closes, or they say they saw it (`tka seen`).
+
+- **Shared with the MR desk:** the wrapper (`pythonWrapper`), the PATH-first settings, `ToolProbe`,
+  the setup order and the prompt-against-`--help` check (`subcommandsIn`, `subcommandsFromHelp` in
+  `kinds/cliTools.ts`), and a blocked table (`SCOUT_BLOCKED`: `glab issue|mr|api`, `git push`, and
+  `git commit|checkout|switch|worktree`, since it never starts work).
+- **Its subagents** (`tka-judge`, `tka-check`, `tka-updates`) are copied by `prepare` from
+  `<tka>/agents/` into `<space>/.claude/agents/`, which its claude (cwd: the space) loads as project
+  agents (measured on claude 2.1.334). `prepare` also writes `<space>/tka/config.json` (`tkaConfigFor`: `active_hours: null`,
+  `assigned_check_hours: 1`, the leads as `lead_usernames`).
+- **Its phases.** The prompt names fixed `set_activity` words; `phaseOf` reads "sync" as `fetch`
+  (the needle spins) and everything else as `think` (it sweeps). Idle with `pending`, the needle
+  locks on north (`styles/36-residents.css`).
+- **tka's store** takes a file lock around its migrations: the badge's check and a quick action
+  start two tka processes on a new space at once, and both used to create the tables.
 
 ## Knowledge and digest
 

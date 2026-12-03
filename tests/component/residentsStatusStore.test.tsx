@@ -40,21 +40,21 @@ describe('resident status in the store', () => {
   it('reflects permissions, attention and quick actions from a push, and the commands clear them', async () => {
     const fake = mount()
     await addResident(REGENT_KIND)
-    await until(() => text() === '|none||Regent,MR Desk')
+    await until(() => text() === '|none||Regent,MR Desk,Scout')
     fake.state.residentPermissions.set('regent', [{ requestId: 'r1', tool: 'Bash', summary: 'Run: glab mr list' }])
     const pushed = residentStatuses(fake.state).map((s) => ({ ...s, quickActions: [{ id: 'desk', label: 'Get the desk', opensPopup: true }] }))
     fake.emit('residentsChanged', pushed)
-    await until(() => text() === 'r1=Run: glab mr list|1:Waiting for your OK|Get the desk|Regent,MR Desk')
+    await until(() => text() === 'r1=Run: glab mr list|1:Waiting for your OK|Get the desk|Regent,MR Desk,Scout')
 
     answerPermission('regent', 'r1', true)
-    await until(() => text() === '|none||Regent,MR Desk')
+    await until(() => text() === '|none||Regent,MR Desk,Scout')
     expect(fake.callsTo('residentPermissionAnswer')).toEqual([['regent', 'r1', true]])
 
     fake.state.residentAttention.set('regent', { count: 2, summary: 'MRs waiting' })
     fake.emit('residentsChanged', residentStatuses(fake.state))
-    await until(() => text() === '|2:MRs waiting||Regent,MR Desk')
+    await until(() => text() === '|2:MRs waiting||Regent,MR Desk,Scout')
     markResidentSeen('regent')
-    await until(() => text() === '|none||Regent,MR Desk')
+    await until(() => text() === '|none||Regent,MR Desk,Scout')
   })
 
   it('an unknown quick action and a non-folder option are refused', async () => {

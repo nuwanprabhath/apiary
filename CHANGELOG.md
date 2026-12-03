@@ -4,6 +4,35 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.95.0] - 2026-12-03
+
+### Added
+
+- **Scout**, a third resident (Settings → Residents → Add Scout). Scout watches your GitLab
+  tickets and does two jobs:
+  - It keeps a ranked list of tickets worth picking up next, each with the reason for its place.
+  - It makes sure you don't miss a comment that matters. It watches tickets assigned to you,
+    tickets you filed, tickets you commented on, and tickets where GitLab has a pending To-Do for
+    you (a mention).
+- A small model sorts each new comment on those tickets. Questions, decisions, answers and news
+  for you stay highlighted on Scout's badge. Thanks and +1s are only counted. A highlight stays
+  until you reply on the ticket, the ticket closes, or you tell Scout you've seen it.
+- Scout is drawn as a compass in a honeycomb cell. The needle shows what it is doing:
+  - at rest, it drifts;
+  - while syncing tickets, it spins;
+  - while it weighs tickets and comments, it sweeps back and forth;
+  - when it has found comments for you, it locks on north and the north tick glows.
+
+  With reduced motion, the needle stands still.
+- Scout's settings card has the project, the local clone, your username and the leads whose
+  tickets weigh more. Its right-click menu has "What's for me", "Top picks", "Mark updates read"
+  and "Scout now".
+
+### Changed
+
+- The Privacy disclosure for scheduled resident checks now says they can send ticket text as
+  well as merge request text.
+
 ## [1.94.0] - 2026-12-03
 
 ### Added
