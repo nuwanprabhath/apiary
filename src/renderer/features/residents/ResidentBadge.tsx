@@ -1,4 +1,4 @@
-import { type JSX, useEffect, useState } from 'react'
+import { type CSSProperties, type DragEvent, type JSX, useEffect, useRef, useState } from 'react'
 import { type ResidentAppearance, type ResidentGlyph, type ResidentPhase, type ResidentStatus, WAITING_FOR_OK } from '@shared/domain/residents'
 import { useResidents } from '../../state/residentsStore'
 import { useResidentHistory } from '../../state/residentChat'
@@ -10,8 +10,14 @@ import { BeeIcon } from '../../ui/icons/BeeIcon'
 import { CompassIcon } from '../../ui/icons/CompassIcon'
 import { HoneypotIcon } from '../../ui/icons/HoneypotIcon'
 import { useHoverCard } from '../../ui/useHoverCard'
+import { useEscape } from '../../ui/useEscape'
+import { useOutsideDismiss } from '../../ui/useOutsideDismiss'
+import { moveResident } from '../../state/residentSettings'
+import { startResidentReorder, stopResidentReorder, useResidentReorder } from '../../state/residentReorder'
+import type { ContextMenuItem } from '../../ui/contextMenuItem'
 import { ResidentHoverCard } from './ResidentHoverCard'
 import { residentMenuItems } from './residentMenu'
+import { progressCount, progressPercent } from './residentCard'
 
 const RESIDENT_GLYPHS: Record<ResidentGlyph, (props: { className?: string }) => JSX.Element> = {
   bee: BeeIcon, honeypot: HoneypotIcon, compass: CompassIcon,
@@ -80,13 +86,34 @@ function residentNeeds(resident: ResidentStatus): { count: string; summary: stri
  * context-menu key or Shift+F10 opens its quick actions; hovering, or focus from the keyboard,
  * shows `ResidentHoverCard`.
  */
-function ResidentBadge({ resident, onOpenSettings }: { resident: ResidentStatus; onOpenSettings: (section: string) => void }): JSX.Element {
+type DropSide = 'before' | 'after'
+const DRAG_TYPE = 'application/x-apiary-resident'
+
+/** Which half of the badge the pointer is over while something is dragged onto it. */
+function dropSide(e: DragEvent<HTMLElement>): DropSide {
+  const r = e.currentTarget.getBoundingClientRect()
+  return e.clientX < r.left + r.width / 2 ? 'before' : 'after'
+}
+
+/** What a badge needs in "Reorder residents" mode: where it is, where a drop would land, and what a drop does. */
+interface BadgeReorder {
+  index: number
+  drop: DropSide | null
+  onHover: (side: DropSide | null) => void
+  onDrop: (draggedId: string, side: DropSide) => void
+}
+
+function ResidentBadge({ resident, onOpenSettings, residentCount, reorder }: {
+  resident: ResidentStatus; onOpenSettings: (section: string) => void; residentCount: number; reorder: BadgeReorder | null
+}): JSX.Element {
   const open = useResidentPopup().openId === resident.id
   const unread = useUnread(resident.id, open)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const needs = residentNeeds(resident)
   const pending = resident.pending
-  const pill = resident.state === 'working' ? resident.activity ?? 'Working…' : needs?.summary ?? pending?.summary ?? null
+  const progress = resident.state === 'working' ? resident.progress : null
+  const pill = progress !== null ? progress.label : resident.state === 'working' ? resident.activity ?? 'Working…' : needs?.summary ?? pending?.summary ?? null
+  const count = progress === null ? null : <span className="resident-progress-count" data-testid="resident-progress-count">{progressCount(progress)}</span>
   const hover = useHoverCard<HTMLButtonElement>()
   const tall = useStatusBarSize().tier === 'tall'
   return (
@@ -96,7 +123,7 @@ function ResidentBadge({ resident, onOpenSettings }: { resident: ResidentStatus;
         type="button"
         className="resident-badge"
         aria-describedby={hover.anchor === null ? undefined : `resident-hover-${resident.id}`}
-        onMouseEnter={hover.arm}
+        onMouseEnter={reorder === null ? hover.arm : undefined}
         onMouseLeave={hover.scheduleClose}
         onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) hover.openNow() }}
         onBlur={hover.hideNow}
@@ -105,12 +132,39 @@ function ResidentBadge({ resident, onOpenSettings }: { resident: ResidentStatus;
         data-palette={resident.appearance.palette}
         data-needs={needs !== null ? 'true' : undefined}
         data-pending={pending !== null ? 'true' : undefined}
-        aria-label={`${resident.name}: ${resident.state}${pill === null ? '' : `, ${pill}`}${pending !== null && pill !== pending.summary ? `, ${pending.summary}` : ''}`}
+        data-reordering={reorder !== null ? 'true' : undefined}
+        data-drop={reorder?.drop ?? undefined}
+        draggable={reorder !== null}
+        onDragStart={reorder === null ? undefined : (e) => {
+          hover.hideNow()
+          e.dataTransfer.effectAllowed = 'move'
+          e.dataTransfer.setData(DRAG_TYPE, resident.id)
+        }}
+        onDragOver={reorder === null ? undefined : (e) => {
+          if (!e.dataTransfer.types.includes(DRAG_TYPE)) return
+          e.preventDefault()
+          e.dataTransfer.dropEffect = 'move'
+          reorder.onHover(dropSide(e))
+        }}
+        onDragLeave={reorder === null ? undefined : () => { reorder.onHover(null) }}
+        onDrop={reorder === null ? undefined : (e) => {
+          const dragged = e.dataTransfer.getData(DRAG_TYPE)
+          reorder.onHover(null)
+          if (dragged === '' || dragged === resident.id) return
+          e.preventDefault()
+          reorder.onDrop(dragged, dropSide(e))
+        }}
+        aria-label={`${resident.name}: ${resident.state}${pill === null ? '' : `, ${pill}`}${progress === null ? '' : ` ${progressCount(progress)}`}${pending !== null && pill !== pending.summary ? `, ${pending.summary}` : ''}`}
         aria-expanded={open}
         aria-haspopup="menu"
-        onClick={() => { hover.hideNow(); toggleResidentPopup(resident.id) }}
+        onClick={() => { hover.hideNow(); if (reorder === null) toggleResidentPopup(resident.id) }}
         onContextMenu={(e) => { e.preventDefault(); hover.hideNow(); setMenu({ x: e.clientX, y: e.clientY }) }}
         onKeyDown={(e) => {
+          if (reorder !== null && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+            e.preventDefault()
+            moveResident(resident.id, reorder.index + (e.key === 'ArrowLeft' ? -1 : 1))
+            return
+          }
           if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return
           e.preventDefault()
           const rect = e.currentTarget.getBoundingClientRect()
@@ -126,15 +180,18 @@ function ResidentBadge({ resident, onOpenSettings }: { resident: ResidentStatus;
         {tall && pill !== null ? (
           <span className="resident-lines">
             <span className="resident-name">{resident.name}</span>
-            <span className="resident-activity">{pill}</span>
+            <span className="resident-activity-row"><span className="resident-activity">{pill}</span>{count}</span>
           </span>
-        ) : <span className="resident-activity">{pill ?? ''}</span>}
+        ) : <><span className="resident-activity">{pill ?? ''}</span>{count}</>}
+        {progress !== null && (
+          <span className="resident-progress-bar" data-testid="resident-progress-bar" style={{ '--resident-progress': `${String(progressPercent(progress))}%` } as CSSProperties} />
+        )}
       </button>
       {hover.anchor !== null && menu === null && (
         <ResidentHoverCard resident={resident} anchor={hover.anchor} onPointerEnter={hover.keepOpen} onPointerLeave={hover.scheduleClose} />
       )}
       <ContextMenu
-        items={residentMenuItems(resident, onOpenSettings)}
+        items={residentMenuItems(resident, onOpenSettings, residentCount)}
         position={menu}
         onClose={() => { setMenu(null) }}
         testId="resident-menu"
@@ -143,9 +200,50 @@ function ResidentBadge({ resident, onOpenSettings }: { resident: ResidentStatus;
   )
 }
 
-/** Every configured resident's badge, enabled or not, in the order of the `residents` setting. */
+/**
+ * Every configured resident's badge, enabled or not, in the order of the `residents` setting. In
+ * "Reorder residents" mode (the bar's or a badge's right-click menu) they sit in a dashed group with
+ * a Done button: a badge drags onto another's left or right half, or moves with the arrow keys, and
+ * each move is saved at once. Escape, a press outside the group, or Done ends the mode.
+ */
 export function ResidentBadges({ onOpenSettings }: { onOpenSettings: (section: string) => void }): JSX.Element {
-  return <>{useResidents().map((r) => <ResidentBadge key={r.id} resident={r} onOpenSettings={onOpenSettings} />)}</>
+  const residents = useResidents()
+  const reordering = useResidentReorder() && residents.length > 1
+  const [drop, setDrop] = useState<{ id: string; side: DropSide } | null>(null)
+  const group = useRef<HTMLSpanElement>(null)
+  useEscape(stopResidentReorder, { enabled: reordering })
+  useOutsideDismiss(stopResidentReorder, { enabled: reordering, inside: [group] })
+  const onDrop = (dragged: string, target: string, side: DropSide): void => {
+    const rest = residents.map((r) => r.id).filter((id) => id !== dragged)
+    moveResident(dragged, rest.indexOf(target) + (side === 'after' ? 1 : 0))
+  }
+  const badges = residents.map((r, index) => (
+    <ResidentBadge
+      key={r.id}
+      resident={r}
+      onOpenSettings={onOpenSettings}
+      residentCount={residents.length}
+      reorder={reordering ? {
+        index,
+        drop: drop?.id === r.id ? drop.side : null,
+        onHover: (side) => { setDrop(side === null ? null : { id: r.id, side }) },
+        onDrop: (dragged, side) => { onDrop(dragged, r.id, side) },
+      } : null}
+    />
+  ))
+  if (!reordering) return <>{badges}</>
+  return (
+    <span ref={group} className="resident-reorder" data-testid="resident-reorder" role="group" aria-label="Reorder residents: drag one onto another, or focus one and press the left or right arrow">
+      {badges}
+      <button type="button" className="btn small resident-reorder-done" data-testid="resident-reorder-done" onClick={stopResidentReorder}>Done</button>
+    </span>
+  )
+}
+
+/** The bar's own right-click item for residents: "Reorder residents", once there are two to order. */
+export function useResidentBarMenuItems(): ContextMenuItem[] {
+  const count = useResidents().length
+  return count > 1 ? [{ id: 'reorder-residents', label: 'Reorder residents', separator: true, run: startResidentReorder }] : []
 }
 
 /** Whether any resident is configured: the status bar shows for one even with nothing else in it. */

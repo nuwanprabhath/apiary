@@ -1,4 +1,4 @@
-import { WAITING_FOR_OK, type ResidentSchedule, type ResidentStatus } from '@shared/domain/residents'
+import { WAITING_FOR_OK, type ResidentProgress, type ResidentSchedule, type ResidentStatus } from '@shared/domain/residents'
 import { clockText, dayClock, nextChange } from '@shared/residentSchedule'
 
 /** One labelled line of the badge's hover card. */
@@ -23,7 +23,28 @@ function checksText(cycle: NonNullable<ResidentStatus['cycle']>, now: Date): str
   return `${every} · ${when === dayClock(at) ? `next on ${when}` : `next at ${when}`}`
 }
 
+/** "under a minute", "3 min", "2 h", for how long the rest of a step should take. */
+export function etaText(ms: number): string {
+  const minutes = Math.round(ms / 60_000)
+  if (minutes < 1) return 'under a minute'
+  if (minutes < 90) return `${String(minutes)} min`
+  return `${String(Math.round(minutes / 60))} h`
+}
+
+/** What the pill puts beside the step's words: "120/420 · 3 min left", or the count alone before there is a pace. */
+export function progressCount(p: ResidentProgress): string {
+  const count = `${String(p.done)}/${String(p.total)}`
+  return p.etaMs === null ? count : `${count} · ${etaText(p.etaMs)} left`
+}
+
+/** How full the pill's bar is, 0 to 100. */
+export const progressPercent = (p: ResidentProgress): number => Math.min(100, Math.max(0, Math.round((p.done / p.total) * 100)))
+
 function nowText(resident: ResidentStatus, schedule: ResidentSchedule | null, now: Date): string {
+  const p = resident.progress
+  if (resident.state === 'working' && p !== null) {
+    return `${p.label}: ${String(p.done)} of ${String(p.total)}${p.etaMs === null ? '' : `, about ${etaText(p.etaMs)} left`}`
+  }
   if (resident.state === 'working') return resident.activity ?? 'Working…'
   if (resident.state === 'idle') return 'Idle'
   if (!resident.enabled) return 'Asleep (turned off)'

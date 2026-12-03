@@ -13,7 +13,7 @@ const regent: ResidentConfig = {
   schedule: { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' }, pauseAboveUsagePercent: 70, permissionMode: 'auto', digestLookback: null, options: {}, cycleEveryMinutes: null,
 }
 const regentStatus = (extra: Partial<ResidentStatus> = {}): ResidentStatus => ({
-  id: 'regent', kind: REGENT_KIND, name: 'Regent', enabled: true, state: 'idle', activity: null, phase: null, onDuty: true,
+  id: 'regent', kind: REGENT_KIND, name: 'Regent', enabled: true, state: 'idle', activity: null, phase: null, progress: null, onDuty: true,
   appearance: { glyph: 'bee', palette: 'gold', animation: 'halo' }, digest: null, digestPaused: null, attention: null, pending: null,
   permissions: [], quickActions: [], setupNeeded: null, cycle: null, ...extra,
 })

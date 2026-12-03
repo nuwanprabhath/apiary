@@ -56,6 +56,27 @@ export async function updateResident(id: string, patch: Partial<Omit<ResidentCon
 }
 
 /**
+ * Moves a resident to `index` in the `residents` setting, the order its badge takes in every
+ * window's status bar. Saved at once (an instant setting); an id it does not hold, or a move to
+ * where it already is, writes nothing. Failure is surfaced.
+ */
+export function moveResident(id: string, index: number): void {
+  surface(saveResidentMove(id, index), 'Could not move the resident')
+}
+
+async function saveResidentMove(id: string, index: number): Promise<void> {
+  const saved = await readSavedSettings()
+  const from = saved.residents.findIndex((c) => c.id === id)
+  const to = Math.max(0, Math.min(index, saved.residents.length - 1))
+  if (from === -1 || from === to) return
+  const residents = [...saved.residents]
+  const [moved] = residents.splice(from, 1)
+  if (moved === undefined) return
+  residents.splice(to, 0, moved)
+  await saveInstantSetting({ residents })
+}
+
+/**
  * Opens main's folder dialog for one of the kind's `input: 'folder'` option fields; main stores the
  * chosen folder in the resident's `options` itself (the renderer never supplies the path). Resolves
  * with the stored value for display, or null when the dialog was cancelled. Returned policy: the

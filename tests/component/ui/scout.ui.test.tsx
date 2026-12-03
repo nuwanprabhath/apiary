@@ -41,6 +41,17 @@ describe('UI: Scout', () => {
     await reviewUi('scout syncing', { widths: [620, 1000], open: hoverOpen })
   })
 
+  it.each([22, 52])('Scout reading tickets with progress in a %i px bar, hover card open', async (px) => {
+    localStorage.setItem('apiary.statusBarHeight', String(px))
+    const { fake } = await renderApp({}, (f) => { withScout(f) })
+    await until(() => badge() !== null)
+    fake.emit('residentsChanged', [scoutStatus('working', {
+      activity: 'Running tka sync sweep', progress: { label: 'Reading watched tickets', done: 128, total: 412, etaMs: 7 * 60_000 },
+    })])
+    await until(() => document.querySelector('[data-testid="resident-progress-bar"]') !== null)
+    await reviewUi(`scout progress bar ${String(px)}`, { widths: [620, 1000], open: hoverOpen })
+  })
+
   it.each([22, 52])('Scout found comments for you in a %i px bar, hover card open', async (px) => {
     localStorage.setItem('apiary.statusBarHeight', String(px))
     const { fake } = await renderApp({}, (f) => { withScout(f) })

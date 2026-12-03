@@ -3,4 +3,4 @@
  * import only from here (dependency-cruiser: renderer-feature-public-face).
  */
 export { ResidentsRoot } from './ResidentsRoot'
-export { ResidentBadges, useHasResidents } from './ResidentBadge'
+export { ResidentBadges, useHasResidents, useResidentBarMenuItems } from './ResidentBadge'

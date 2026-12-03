@@ -27,6 +27,7 @@ import { residentStatusReport } from './residentStatusReport'
 import { isOnDuty } from '@shared/residentSchedule'
 import { dueTimes } from './residentDue'
 import { PendingChecks } from './pendingChecks'
+import { StatusPush } from './statusPush'
 import { residentStatus, type Resident } from './residentStatus'
 
 /** Off duty, a resident's idle claude is stopped after this long. */
@@ -34,7 +35,6 @@ const IDLE_STOP_MS = 20 * 60 * 1000
 /** A sleep or a clock change can leave the boundary timer late; this re-check bounds how late. */
 const RECHECK_MS = 5 * 60 * 1000
 /** Status changes inside this window go out as one `residentsChanged`. */
-const STATUS_COALESCE_MS = 50
 const SEND_MAX = 8000
 const noResident = (id: string): never => { throw new Error(`No resident ${id}`) }
 /** The index is asked for more than the three shown, so dropping weak title hits still leaves some. */
@@ -90,8 +90,11 @@ export class ResidentService {
   private readonly runnable: (c: ResidentConfig) => boolean
   private timer: NodeJS.Timeout | null = null
   private recheck: NodeJS.Timeout | null = null
-  private statusTimer: NodeJS.Timeout | null = null
-  private lastStatus = ''
+  private readonly push = new StatusPush({
+    list: () => this.list(),
+    reportsProgress: (id) => this.residents.get(id)?.kind.progress !== undefined,
+    send: (statuses) => { this.deps.onChanged(statuses) },
+  })
   /** Orders actions and turns, so the most recently started one's words win. */
   private seq = 0
   private readonly offs: (() => void)[] = []
@@ -137,14 +140,19 @@ export class ResidentService {
     for (const off of this.offs.splice(0)) off()
     if (this.timer !== null) clearTimeout(this.timer)
     if (this.recheck !== null) clearInterval(this.recheck)
-    if (this.statusTimer !== null) clearTimeout(this.statusTimer)
+    this.push.dispose()
     this.digest.pause()
     await Promise.all([...this.residents.values()].map((r) => r.chat.stop()))
     await this.server.stop()
   }
 
+  /** In the `residents` setting's order, which the person can change by dragging the badges. */
   list(): ResidentStatus[] {
-    return [...this.residents.values()].map((r) => this.statusOf(r, this.now()))
+    const now = this.now()
+    return this.deps.settings.get().flatMap((c) => {
+      const r = this.residents.get(c.id)
+      return r === undefined ? [] : [this.statusOf(r, now)]
+    })
   }
 
   kinds(): ResidentKindInfo[] { return kindInfos() }
@@ -435,15 +443,5 @@ export class ResidentService {
     })
   }
 
-  /** Sends `residentsChanged` once things settle, and only when a status really changed. */
-  private statusChanged(): void {
-    this.statusTimer ??= setTimeout(() => {
-      this.statusTimer = null
-      const statuses = this.list()
-      const key = JSON.stringify(statuses)
-      if (key === this.lastStatus) return
-      this.lastStatus = key
-      this.deps.onChanged(statuses)
-    }, STATUS_COALESCE_MS)
-  }
+  private statusChanged(): void { this.push.changed() }
 }

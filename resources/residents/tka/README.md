@@ -25,6 +25,11 @@ repo root.
   unsorted ones stay highlighted (`tka highlights`, `tka highlights --pending` for Apiary's badge) until
   you reply on the ticket, it closes, or `tka seen N` / `tka seen --all`. The digest's "Needs you" became
   "For you", listing these instead of every comment on assigned tickets.
+- **Progress** (`tka/progress.py`, `tests/test_progress.py`): reading tickets and the subagent stages
+  write `<state>/progress.json` (label, done, total, start, last update, how long until it counts as
+  stale), which Apiary's badge shows as a count and a time left.
+- **The store's migrations take a file lock**: two tka processes opening a new store at once both
+  created the tables, and one crashed (`tests/test_store.py`).
 
 ---
 

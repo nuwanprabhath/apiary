@@ -9,7 +9,7 @@ import type { KindDeps } from './kindDeps'
 import { blockedLines, pythonWrapper, subcommandsFromHelp, subcommandsIn } from './cliTools'
 import { mraConfigured as cloneAndProjectSet, optionOf } from './mrDeskConfig'
 import { ToolProbe } from './mrDeskTools'
-import { SCOUT_BLOCKED, TKA_AGENTS, highlightsPending, tkaConfigFor } from './scoutConfig'
+import { SCOUT_BLOCKED, TKA_AGENTS, highlightsPending, tkaConfigFor, tkaProgress } from './scoutConfig'
 
 const SCOUT_CYCLE_PROMPT = 'Run one Scout cycle.'
 const SCOUT_CYCLE_DOING = 'Scouting your tickets'
@@ -69,6 +69,15 @@ export function createScout(deps: KindDeps): ResidentKind {
     blurb: 'Scouts your GitLab tickets: which to pick up next, and the comments you should not miss.',
     appearance: { glyph: 'compass', palette: 'ember', animation: 'seek' },
     phaseOf: (activity) => (FETCHING.test(activity) ? 'fetch' : 'think'),
+    progress: (space, now) => {
+      let text: string
+      try {
+        text = deps.files.readText(`${space}/tka/state/progress.json`)
+      } catch {
+        return null
+      }
+      return tkaProgress(text, now)
+    },
     capabilities: ['space.notes', 'apiary.status', 'resident.attention', 'sessions.read', 'workspace.open'],
     toolPolicy: { disallowedTools: SCOUT_BLOCKED.map((b) => b.tool) },
     pathFirst: (space) => `${space}/bin`,

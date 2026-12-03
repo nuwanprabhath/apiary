@@ -29,6 +29,15 @@ Read with root CLAUDE.md and [`src/main/residents/CLAUDE.md`](../../../main/resi
   from any streaming answer, so a cycle or a long shell command shows too. Hover, or keyboard
   focus, opens `ResidentHoverCard` on `useHoverCard`: name, blurb, then Now, Needs you, Checks,
   Digest and Setup (`residentCard.ts`, pure).
+- **Progress.** Working with `progress` (Scout reading tickets), the pill says the step's words,
+  then the count and time left (`progressCount`, kept whole beside the words with room of its own),
+  and a fill line runs along its foot; the hover card's Now line says it in words.
+- **Reorder residents** (the bar's right-click menu, `useResidentBarMenuItems`, or a badge's, once
+  there are two): `state/residentReorder.ts` turns the badges into a dashed group with Done. A badge
+  drags (native drag and drop, like the pinned sessions) onto another's left or right half, or
+  moves with the arrow keys, and `moveResident` saves the `residents` setting at once; main lists
+  the statuses in that order. A click does not open the chat then; Escape, a press outside or Done
+  ends it.
 - **Right-click** (and the context-menu key, Shift+F10): `residentMenu.ts`, on the shared
   `ContextMenu`. "Settings…" goes through `revealResidentCard` (`state/residentSettings.ts`), which
   the Settings card takes once to scroll itself into view and flash.
@@ -37,6 +46,6 @@ Read with root CLAUDE.md and [`src/main/residents/CLAUDE.md`](../../../main/resi
 - **Sessions open through `useOpenSession`** (`features/workspace`), the path a resident's own
   `open_session` takes, for the chips (`MarkdownText`'s `chips` option turns
   `SESSION_LINK_PREFIX` links into buttons) and the instant-match cards.
-- **Tests.** `tests/component/residentBadge.test.tsx`, `tests/component/residentPopup.test.tsx`,
+- **Tests.** `tests/component/residentBadge.test.tsx`, `tests/component/residentReorder.test.tsx`, `tests/component/residentPopup.test.tsx`,
   `tests/component/residentHoverCard.test.tsx`, and the UI scenarios in
   `tests/component/ui/residents.ui.test.tsx` and `tests/component/ui/residentStatus.ui.test.tsx`.

@@ -30,7 +30,7 @@ describe('UI: Settings → Residents', () => {
   it('residents: digest and cycle paused for consent', async () => {
     const { fake } = await openResidents([regent, deskConfig({ project: 'a/b', repoPath: '/x' })])
     fake.emit('residentsChanged', [
-      { id: 'regent', kind: REGENT_KIND, name: 'Regent', enabled: true, state: 'idle', activity: null, phase: null, onDuty: true,
+      { id: 'regent', kind: REGENT_KIND, name: 'Regent', enabled: true, state: 'idle', activity: null, phase: null, progress: null, onDuty: true,
         appearance: { glyph: 'bee', palette: 'gold', animation: 'halo' }, digest: null, digestPaused: 'consent', attention: null, pending: null,
         permissions: [], quickActions: [], setupNeeded: null, cycle: null },
       mrDeskStatus('idle', { cycle: { everyMinutes: 15, nextAt: null, running: false, paused: 'consent' } }),
@@ -56,7 +56,7 @@ describe('UI: Settings → Residents', () => {
   it('residents: one card mid-digest', async () => {
     const { fake } = await openResidents([regent])
     fake.emit('residentsChanged', [{
-      id: 'regent', kind: REGENT_KIND, name: 'Regent', enabled: true, state: 'working', activity: 'Reading', phase: null, onDuty: true,
+      id: 'regent', kind: REGENT_KIND, name: 'Regent', enabled: true, state: 'working', activity: 'Reading', phase: null, progress: null, onDuty: true,
       appearance: { glyph: 'bee', palette: 'gold', animation: 'halo' }, digest: { done: 612, total: 840 }, digestPaused: null, attention: null, pending: null, permissions: [], quickActions: [], setupNeeded: null, cycle: null,
     }])
     await until(() => (document.body.textContent ?? '').includes('Digested 612 of 840 sessions'))

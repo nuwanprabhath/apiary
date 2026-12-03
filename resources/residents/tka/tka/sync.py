@@ -3,7 +3,7 @@
 import re
 from datetime import timedelta
 
-from tka import release, updates, wip
+from tka import progress, release, updates, wip
 from tka.gitlab import GitLabError, NotFound
 from tka.signals import facts as build_facts, human_notes, parse_ts
 from tka.store import Busy
@@ -74,13 +74,17 @@ def sync_assigned(store, gl, cfg, me, now):
     counts = {'updated': 0, 'new_comments': 0, 'gone': 0}
     current = gl.issues(assignee_username=me)
     ids = {i['iid'] for i in current}
+    changed = {i['iid'] for i in current if _changed(store, i)}
+    steps = progress.Steps(store.path.parent, 'Reading your tickets', len(changed))
     for i in current:
-        if _changed(store, i):
+        if i['iid'] in changed:
             _, new = refresh_ticket(store, gl, cfg, me, now, i, pool='assigned')
             counts['updated'] += 1
             counts['new_comments'] += len(new)
+            steps.step()
         else:
             _repool(store, i['iid'], 'assigned')
+    steps.finish()
     for t in store.tickets(pools=['assigned']):
         iid = t['facts']['iid']
         if iid in ids:
@@ -152,26 +156,34 @@ def sync_sweep(store, gl, cfg, me, now, scan=wip.scan_all):
     seen = set()
     for i in gl.issues(assignee_username=me):
         seen.add(i['iid'])
-    for i in gl.issues(assignee_id='None'):
+    unassigned = gl.issues(assignee_id='None')
+    cut = now - timedelta(days=cfg['stale_assignee_days'])
+    others = [i for i in gl.issues(assignee_id='Any') if me not in _assignees(i)]
+    # Only the tickets that changed are fetched in detail (two calls each), so only they are counted.
+    to_read = sum(1 for i in unassigned if _changed(store, i)) + sum(
+        1 for i in others if _changed(store, i) and (parse_ts(i['updated_at']) < cut or store.ticket(i['iid'])))
+    steps = progress.Steps(store.path.parent, 'Reading tickets', to_read)
+    for i in unassigned:
         seen.add(i['iid'])
         if _changed(store, i):
             refresh_ticket(store, gl, cfg, me, now, i, pool='unassigned')
             counts['unassigned'] += 1
+            steps.step()
         else:
             _repool(store, i['iid'], 'unassigned')
-    cut = now - timedelta(days=cfg['stale_assignee_days'])
-    for i in gl.issues(assignee_id='Any'):
-        if me in _assignees(i):
-            continue
+    for i in others:
         seen.add(i['iid'])
         if parse_ts(i['updated_at']) < cut:
             if _changed(store, i):
                 refresh_ticket(store, gl, cfg, me, now, i)
                 counts['stale_checked'] += 1
+                steps.step()
         elif store.ticket(i['iid']) and _changed(store, i):
             refresh_ticket(store, gl, cfg, me, now, i)  # a teammate's ticket we track (the user's WIP): keep it current
+            steps.step()
         else:
             _repool(store, i['iid'], 'other')
+    steps.finish()
 
     wip_iids = {r['iid'] for r in store.wip() if r.get('iid') is not None}
     for iid in sorted(wip_iids):

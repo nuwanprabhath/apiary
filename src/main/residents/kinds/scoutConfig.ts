@@ -1,5 +1,5 @@
 import { isRecord } from '@shared/guards'
-import type { ResidentPending } from '@shared/domain/residents'
+import type { ResidentPending, ResidentProgress } from '@shared/domain/residents'
 import { parseGitlabProject } from '@shared/mentions/gitlabProject'
 import type { BlockedCommand } from './cliTools'
 import { optionOf } from './mrDeskConfig'
@@ -59,4 +59,33 @@ export function highlightsPending(stdout: string): ResidentPending | null {
   if (!isRecord(parsed) || typeof parsed.count !== 'number' || parsed.count <= 0 || typeof parsed.summary !== 'string') return null
   const items = Array.isArray(parsed.items) ? parsed.items.filter((i): i is string => typeof i === 'string') : []
   return { count: parsed.count, summary: parsed.summary, items }
+}
+
+/** No estimate before this many items or this long: the first few are the slowest (a cold glab). */
+const ETA_MIN_DONE = 3
+const ETA_MIN_ELAPSED_MS = 5000
+
+/**
+ * tka's `<state>/progress.json` (`tka/progress.py`: `{ label, done, total, started_at, updated_at,
+ * stale_after_s }`, times in epoch seconds) as the badge shows it, with a time left from the pace so
+ * far. Null for no file, one it cannot read, a finished count, or one left behind by a step that
+ * died (not touched for `stale_after_s`).
+ */
+export function tkaProgress(text: string, now: number): ResidentProgress | null {
+  let p: unknown
+  try {
+    p = JSON.parse(text)
+  } catch {
+    return null
+  }
+  if (!isRecord(p)) return null
+  const { label, done, total } = p
+  const started = Number(p.started_at) * 1000
+  const updated = Number(p.updated_at) * 1000
+  const staleMs = Number(p.stale_after_s) * 1000
+  if (typeof label !== 'string' || typeof done !== 'number' || typeof total !== 'number' || total <= 0 || done >= total) return null
+  if (!Number.isFinite(updated) || !Number.isFinite(staleMs) || now - updated > staleMs) return null
+  const elapsed = updated - started
+  const etaMs = done >= ETA_MIN_DONE && elapsed >= ETA_MIN_ELAPSED_MS ? Math.round(((total - done) * elapsed) / done) : null
+  return { label, done, total, etaMs }
 }

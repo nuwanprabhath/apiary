@@ -4,6 +4,24 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.96.0] - 2026-12-03
+
+### Added
+
+- You can reorder the residents in the status bar. Right-click the bar (or a resident) and choose
+  "Reorder residents". The badges then sit in a dashed group with a Done button: drag one onto the
+  left or right half of another, or focus one and press the left or right arrow key. Each move is
+  saved at once and applies in every window. Escape, a click outside or Done ends it.
+- Scout shows how far its long steps have got. While it reads tickets or runs its sorting and
+  judging helpers, the pill says the step, the count and roughly how long is left
+  ("Reading watched tickets 128/412 · 7 min left"), and a line along its foot fills. The hover
+  card says the same in words.
+
+### Fixed
+
+- The status bar listed the residents in the order Apiary first saw them, not the order of the
+  `residents` setting.
+
 ## [1.95.0] - 2026-12-03
 
 ### Added

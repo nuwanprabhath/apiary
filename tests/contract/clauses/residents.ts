@@ -126,6 +126,14 @@ export function defineResidentsClauses(ctx: Ctx): void {
       expect(at((await ctx.api.settingsGet()).residents, 1).digestLookback).toBeNull()
     })
 
+    it('residentsList follows the order of the residents setting, so reordering it moves the badges', async () => {
+      await ctx.api.residentsAdd(REGENT_KIND)
+      await ctx.api.residentsAdd(MR_DESK_KIND)
+      expect((await ctx.api.residentsList()).map((s) => s.id)).toEqual(['regent', 'mr-desk'])
+      await saveResidents([...(await ctx.api.settingsGet()).residents].reverse())
+      expect((await ctx.api.residentsList()).map((s) => s.id)).toEqual(['mr-desk', 'regent'])
+    })
+
     it('seen, a permission answer for an id not waiting, and a lookback change are accepted; an unknown resident is refused', async () => {
       await ctx.api.residentsAdd(REGENT_KIND)
       await ctx.api.residentSeen('regent')

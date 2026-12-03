@@ -20,7 +20,7 @@ import type { LibraryPatch, LibrarySnapshot } from '@shared/libraryState'
 import type { AccountsState } from '@shared/domain/accounts'
 import type { SlackStatus } from '@shared/domain/slack'
 import type { ScheduleDefault, SchedulesState } from '@shared/domain/schedule'
-import type { ResidentAttention, ResidentMessage, ResidentPending, ResidentPermissionRequest } from '@shared/domain/residents'
+import type { ResidentAttention, ResidentMessage, ResidentPending, ResidentProgress, ResidentPermissionRequest } from '@shared/domain/residents'
 import type { PetSpec } from '@shared/pets/spec'
 import type { PetsState } from '@shared/pets/state'
 import type { TerminalRef } from '@shared/domain/ids'
@@ -189,6 +189,8 @@ export interface FakeState {
   residentAttention: Map<string, ResidentAttention>
   /** What waits on the user to finish (the MR desk's unpublished drafts), as main's check found it. */
   residentPending: Map<string, ResidentPending>
+  /** How far a working resident's long step has got, as its kind's `progress` would read it. */
+  residentProgress: Map<string, ResidentProgress>
   /** Tool uses each resident waits on, oldest first; a test puts them here, an answer removes one. */
   residentPermissions: Map<string, ResidentPermissionRequest[]>
   /** What main's folder dialog answers for `residentPickFolder` (null: cancelled). */

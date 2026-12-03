@@ -12,6 +12,10 @@ kind's own `options`). Regent is the first kind, the MR desk the second, Scout t
   - `defaults`, `blurb`, `appearance`, `systemPrompt`, `digests`;
   - `phaseOf?(activity)`: what kind of work its activity words describe (`ResidentPhase`: `fetch`,
     `think`), carried as `status.phase` while it works so its glyph can move differently for each;
+  - `progress?(space, now)`: how far its current long step has got (`ResidentProgress`: label,
+    done, total, time left), read into `status.progress` only while it works. Nothing pushes it, so
+    while a working resident has one the service re-reads the statuses every 2 s
+    (`StatusPush`, `statusPush.ts`) and pushes only a change;
   - `capabilities`: the Apiary tool groups (`ResidentCapability`) it may use;
   - `optionFields`: its own settings (`text` or `folder`), stored in `config.options` by key;
   - `quickActions`: right-click actions, each a `prompt` (sent to its chat as if typed) or a
@@ -40,6 +44,8 @@ kind's own `options`). Regent is the first kind, the MR desk the second, Scout t
   `REGENT_KIND`, `MR_DESK_KIND` and `SCOUT_KIND`. Which ids exist is a `KindRegistry` (`kinds.ts`), filled from
   `builtinKinds`. The settings guard accepts any well-formed id; `ResidentService` does not run a
   resident whose kind the registry lacks (`unknownKindFilter`) and logs the id once.
+- `list()` follows the `residents` setting's order, not the order the service first saw them:
+  the person reorders the badges by dragging, which rewrites the setting.
 - `kindInfos()` is what the renderer sees of a kind (`residentKinds`), derived from `builtinKinds`
   plus the data kinds the container passed to `showDataKinds`.
 - **A user's kind is data, never code** (ADR-0022). `userData/resident-kinds/<id>/kind.json` plus an
@@ -217,6 +223,9 @@ the user replies on the ticket, it closes, or they say they saw it (`tka seen`).
 - **Its phases.** The prompt names fixed `set_activity` words; `phaseOf` reads "sync" as `fetch`
   (the needle spins) and everything else as `think` (it sweeps). Idle with `pending`, the needle
   locks on north (`styles/36-residents.css`).
+- **Its progress.** tka writes `<state>/progress.json` (`tka/progress.py`) while it reads tickets
+  and while its subagent batches run; `tkaProgress` turns it into the badge's count and a time left
+  from the pace so far, and ignores a file not touched for its `stale_after_s` (a step that died).
 - **tka's store** takes a file lock around its migrations: the badge's check and a quick action
   start two tka processes on a new space at once, and both used to create the tables.
 

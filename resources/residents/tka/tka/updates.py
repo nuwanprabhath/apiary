@@ -14,7 +14,7 @@ import re
 import secrets
 from datetime import timedelta
 
-from tka import judge
+from tka import judge, progress
 from tka.signals import parse_ts
 
 STAGE = 'updates'
@@ -82,16 +82,20 @@ def collect(store, gl, cfg, me, now, refresh):
     for i in gl.issues_by_iid(missing) if missing else []:
         fetched[i['iid']] = i
     refreshed = 0
+    stale = []
     for iid, i in fetched.items():
         t = store.ticket(iid)
-        open_now = i.get('state') != 'closed'
-        if not open_now:
+        if i.get('state') == 'closed':
             if t and t['facts']['state'] == 'open':
                 store.mark_gone(iid)
-            continue
-        if t is None or t['raw'].get('updated_at') != i.get('updated_at') or t['facts']['state'] != 'open':
-            refresh(i)
-            refreshed += 1
+        elif t is None or t['raw'].get('updated_at') != i.get('updated_at') or t['facts']['state'] != 'open':
+            stale.append(i)
+    steps = progress.Steps(store.path.parent, 'Reading watched tickets', len(stale))
+    for i in stale:
+        refresh(i)
+        refreshed += 1
+        steps.step()
+    steps.finish()
 
     cursor = store.meta_get('updates_cursor') or iso(now - FIRST_LOOK)
     added = 0
@@ -165,8 +169,10 @@ def build_batch(store, cfg, me, prompts_dir=None):
     busy = judge.pending_iids(STAGE)
     todo = [u for u in store.updates(untriaged=True)
             if u['comment_id'] not in busy and not _given_up(store, u['comment_id'])]
+    progress.batches(store.path.parent, 'Sorting new comments', len(todo))
     todo = todo[:cfg['updates_batch_size']]
     if not todo:
+        progress.clear(store.path.parent)
         return {'empty': True}
     ids = [u['comment_id'] for u in todo]
     batch_id = f'{STAGE}-{secrets.token_hex(4)}'
@@ -223,6 +229,7 @@ def record(store, batch_id):
         store.set_update_verdict(it['comment_id'], it['verdict'], (it.get('reason') or '').strip()[:300],
                                  it.get('asks_me', False))
     done = {it['comment_id'] for it in good}
+    progress.batches(store.path.parent, 'Sorting new comments', 0, recorded=len(meta['iids']))
     judge._count_rejects(store, STAGE, [i for i in meta['iids'] if i not in done], meta['hashes'])
     judge._finish(d, batch_id)
     return {'stored': len(good), 'rejected': rejected}

@@ -11,6 +11,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from tka import progress
 from tka.config import state_dir
 from tka.signals import parse_ts
 
@@ -20,6 +21,7 @@ CHECK_BATCH_SIZE = 2
 PENDING_HOURS = 6      # an unrecorded batch holds its tickets this long
 MAX_REJECTS = 3        # verdicts rejected this many times for the same content: skip the ticket
 SUBAGENTS = {'judge': 'tka-judge', 'check': 'tka-check'}
+STAGE_WORDS = {'judge': 'Judging tickets', 'check': 'Checking old bugs'}
 DESC_LIMIT = 6000
 NOTE_LIMIT = 2000
 
@@ -181,10 +183,13 @@ def build_batch(store, stage, cfg, prompts_dir=None):
     if stage not in STAGES:
         raise ValueError(stage)
     size = cfg['judge_batch_size'] if stage == 'judge' else CHECK_BATCH_SIZE
-    limit = min(size, budget_left(store, stage, cfg))
+    budget = budget_left(store, stage, cfg)
+    limit = min(size, budget)
     pending = select(store, stage, 10 ** 6, cfg, prompts_dir)
+    progress.batches(store.path.parent, STAGE_WORDS[stage], min(len(pending), budget))
     iids = pending[:limit]
     if not iids:
+        progress.clear(store.path.parent)
         return {'empty': True}
     batch_id = f'{stage}-{secrets.token_hex(4)}'
     d = _batches_dir()
@@ -300,6 +305,7 @@ def record(store, stage, batch_id, cfg, prompts_dir=None, now=None):
         stored_iids.add(it['iid'])
     _count_rejects(store, stage, [i for i in meta['iids'] if i not in stored_iids], hashes)
     _finish(d, batch_id)
+    progress.batches(store.path.parent, STAGE_WORDS[stage], 0, recorded=len(meta['iids']))
     return {'stored': stored, 'rejected': rejected}
 
 

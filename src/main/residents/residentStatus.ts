@@ -69,6 +69,7 @@ export function residentStatus(
     state,
     activity: shown,
     phase: state === 'working' && shown !== null ? r.kind.phaseOf?.(shown) ?? null : null,
+    progress: state === 'working' ? r.kind.progress?.(r.space.dir, now.getTime()) ?? null : null,
     onDuty,
     appearance: r.kind.appearance,
     digest: r.kind.digests && ctx.digest !== null ? ctx.digest.progress() : null,

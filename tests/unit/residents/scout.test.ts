@@ -7,7 +7,8 @@ import { builtinKinds, kindInfos, newResident, type ResidentKind } from '../../.
 import { expandArgv } from '../../../src/main/residents/quickActions'
 import { nodeKindFiles } from '../../../src/main/residents/kinds/kindHost'
 import { resolveResourcesDir } from '../../../src/main/app/resourcesDir'
-import { SCOUT_BLOCKED, highlightsPending, tkaConfigFor } from '../../../src/main/residents/kinds/scoutConfig'
+import { SCOUT_BLOCKED, highlightsPending, tkaConfigFor, tkaProgress } from '../../../src/main/residents/kinds/scoutConfig'
+import { etaText, progressCount, progressPercent } from '../../../src/renderer/features/residents/residentCard'
 import { subcommandsIn } from '../../../src/main/residents/kinds/cliTools'
 
 const RES = join(resolveResourcesDir({ packaged: false, resourcesPath: '', appPath: process.cwd() }), 'residents')
@@ -133,5 +134,46 @@ describe('the Scout kind', () => {
     expect(prompt).toContain('`tka judge-batch --stage updates`')
     expect(prompt).toContain('"Syncing tickets"')
     expect(subcommandsIn(prompt, 'tka')).toEqual(expect.arrayContaining(['poll', 'sync', 'judge-batch', 'record', 'update', 'highlights', 'seen']))
+  })
+})
+
+describe('Scout\'s progress', () => {
+  const file = (o: Record<string, unknown>): string =>
+    JSON.stringify({ label: 'Reading tickets', done: 30, total: 120, started_at: 1000, updated_at: 1060, stale_after_s: 180, ...o })
+
+  it('reads tka\'s progress file, with the time left from the pace so far', () => {
+    expect(tkaProgress(file({}), 1_061_000)).toEqual({ label: 'Reading tickets', done: 30, total: 120, etaMs: 180_000 })
+  })
+
+  it('gives no estimate for the first few items or seconds, which are the slowest', () => {
+    expect(tkaProgress(file({ done: 2 }), 1_061_000)?.etaMs).toBeNull()
+    expect(tkaProgress(file({ updated_at: 1003 }), 1_004_000)?.etaMs).toBeNull()
+  })
+
+  it('ignores a file left behind by a step that died, a finished count and an unreadable one', () => {
+    expect(tkaProgress(file({}), (1060 + 181) * 1000)).toBeNull()
+    expect(tkaProgress(file({ done: 120 }), 1_061_000)).toBeNull()
+    expect(tkaProgress(file({ total: 0 }), 1_061_000)).toBeNull()
+    expect(tkaProgress('{"label": 3}', 1_061_000)).toBeNull()
+    expect(tkaProgress('not json', 1_061_000)).toBeNull()
+  })
+
+  it('reads the file in the space while it exists, and nothing when it does not', async () => {
+    const kind = scout()
+    expect(kind.progress?.(space, Date.now())).toBeNull()
+    const { mkdirSync, writeFileSync } = await import('node:fs')
+    mkdirSync(join(space, 'tka', 'state'), { recursive: true })
+    const now = Date.now()
+    writeFileSync(join(space, 'tka', 'state', 'progress.json'), file({ started_at: now / 1000 - 60, updated_at: now / 1000 }))
+    expect(kind.progress?.(space, now)).toMatchObject({ label: 'Reading tickets', done: 30, total: 120 })
+  })
+
+  it('the badge says it as a count and the time left, and fills its bar', () => {
+    expect(etaText(20_000)).toBe('under a minute')
+    expect(etaText(180_000)).toBe('3 min')
+    expect(etaText(2 * 3_600_000 + 60_000)).toBe('2 h')
+    expect(progressCount({ label: 'x', done: 30, total: 120, etaMs: 180_000 })).toBe('30/120 · 3 min left')
+    expect(progressCount({ label: 'x', done: 2, total: 120, etaMs: null })).toBe('2/120')
+    expect(progressPercent({ label: 'x', done: 30, total: 120, etaMs: null })).toBe(25)
   })
 })

@@ -119,6 +119,10 @@
   --resident-ember: #ff8c1a;
   --resident-ember-hi: #ffc977;
   --resident-ember-deep: #c95a00;
+  /* The fill line along the foot of a working resident's pill that reports progress. */
+  --resident-progress-height: 2px;
+  /* Room for "128/412 · 7 min left" beside the step's words, on top of what the words get. */
+  --resident-progress-room: 20ch;
   --resident-count-min: 14px;
   --resident-orb-size: 20px;
   --resident-orb-size-sm: 18px;

@@ -1,4 +1,4 @@
-import type { ResidentAppearance, ResidentConfig, ResidentKindId, ResidentOptionField, ResidentPending, ResidentPhase } from '@shared/domain/residents'
+import type { ResidentAppearance, ResidentConfig, ResidentKindId, ResidentOptionField, ResidentPending, ResidentPhase, ResidentProgress } from '@shared/domain/residents'
 
 /** A group of Apiary tools (`mcp/tools.ts`). A kind's token sees only the groups it declares. */
 export type ResidentCapability =
@@ -81,6 +81,11 @@ export interface ResidentKind {
   appearance: ResidentAppearance
   /** What kind of work its activity words describe, for a glyph that draws each differently; absent, the phase is always null. */
   phaseOf?: (activity: string) => ResidentPhase | null
+  /**
+   * How far its current long step has got (`now` in epoch ms), read while it works: the service
+   * re-reads it every couple of seconds then, so it must be cheap (a small file in its space).
+   */
+  progress?: (space: string, now: number) => ResidentProgress | null
   capabilities: readonly ResidentCapability[]
   /** Appended to claude's own system prompt; `name` is what the user calls it, `cycleMinutes` how often its cycle runs. */
   systemPrompt: (name: string, cycleMinutes?: number) => string

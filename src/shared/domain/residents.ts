@@ -39,6 +39,16 @@ export type ResidentAnimation = 'halo' | 'stir' | 'seek'
  */
 export type ResidentPhase = 'fetch' | 'think'
 
+/** How far a long step of a working resident has got (Scout's "Reading tickets 120 of 420"), from its kind's `progress`. */
+export interface ResidentProgress {
+  /** What the step is ("Reading tickets"). */
+  label: string
+  done: number
+  total: number
+  /** Roughly how long the rest will take, from the pace so far; null until there is a pace to go by. */
+  etaMs: number | null
+}
+
 export interface ResidentAppearance {
   glyph: ResidentGlyph
   palette: ResidentPalette
@@ -150,6 +160,8 @@ export interface ResidentStatus {
   activity: string | null
   /** What kind of work that is, for a kind that draws it (`ResidentKind.phaseOf`); null otherwise and when not working. */
   phase: ResidentPhase | null
+  /** How far its current long step has got, while working, for a kind that reports it; null otherwise. */
+  progress: ResidentProgress | null
   /** Whether its schedule is active now. */
   onDuty: boolean
   appearance: ResidentAppearance

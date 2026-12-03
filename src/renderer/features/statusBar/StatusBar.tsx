@@ -14,7 +14,7 @@ import { useAppWindows } from '../../state/appWindowsStore'
 import { useAccountUsageItems } from './useAccountUsageItems'
 import { useActivities } from '../../state/activityStore'
 import { HOVER_DELAY_MS } from '../../ui/HoverCard'
-import { ResidentBadges, useHasResidents } from '../residents'
+import { ResidentBadges, useHasResidents, useResidentBarMenuItems } from '../residents'
 import { type StatusBarTier, useStatusBarSize } from '../../state/statusBarSize'
 import { LARGE_TEXT_FROM, residentSizesFor } from '../../state/residentSizes'
 import { ContextMenu } from '../../ui/ContextMenu'
@@ -61,6 +61,7 @@ export function StatusBar({ onOpenSettings, keep = false }: Props): JSX.Element 
   const items = useAccountUsageItems(useStatusBar())
   const busy = useActivities().length > 0
   const residents = useHasResidents()
+  const residentItems = useResidentBarMenuItems()
   const severalWindows = useAppWindows().length > 1
   const [panel, setPanel] = useState<{ item: StatusBarItem; data: StatusBarPanel | null } | null>(null)
   // Plugins whose consent prompt was closed without an answer. The prompt opens by itself the first
@@ -128,7 +129,7 @@ export function StatusBar({ onOpenSettings, keep = false }: Props): JSX.Element 
         />
       ))}
       <ContextMenu
-        items={statusBarMenuItems(height, resizing, () => { setResizing((on) => !on) })}
+        items={[...statusBarMenuItems(height, resizing, () => { setResizing((on) => !on) }), ...residentItems]}
         position={menu}
         onClose={() => { setMenu(null) }}
         testId="status-bar-menu"

@@ -133,6 +133,7 @@
 
 .resident-badge {
   --orb: var(--resident-orb-size);
+  position: relative;
   /* How much of what the resident is doing its pill shows; the roomier bars show more. */
   --resident-words: min(28ch, var(--resident-pill-max));
   display: inline-flex;
@@ -202,6 +203,54 @@
   white-space: nowrap;
 }
 .resident-badge:not([data-state="working"], [data-needs], [data-pending]) .resident-activity { display: none; }
+
+/* Reorder residents: the badges sit in a dashed group with Done; each grabs, and a drop lands on the
+   side of the target the pointer is over, shown as a line in the accent colour. */
+.resident-reorder {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  align-items: center;
+  gap: var(--space-xs);
+  height: min(var(--control-height-sm), var(--status-bar-height, var(--control-height-sm)));
+  padding: 0 var(--space-xs);
+  /* An outline, not a border: the group must add no height to the shortest bar. */
+  outline: 1px dashed var(--muted);
+  outline-offset: -1px;
+  border-radius: var(--radius-pill);
+}
+.resident-reorder .btn.resident-reorder-done { height: calc(100% - 2px); min-height: 0; }
+.resident-badge[data-reordering] { cursor: grab; }
+.resident-badge[data-reordering]:active { cursor: grabbing; }
+.resident-badge[data-drop="before"] { box-shadow: inset 2px 0 0 var(--accent); }
+.resident-badge[data-drop="after"] { box-shadow: inset -2px 0 0 var(--accent); }
+
+/* Progress (Scout's "Reading tickets 120/420 · 3 min left"): the count stays whole beside the words,
+   and a fill line runs along the pill's foot, clipped by its curve. */
+.resident-activity-row { display: inline-flex; gap: var(--space-xs); min-width: 0; }
+.resident-badge[data-state="working"]:has(.resident-progress-count) {
+  max-width: round(down, calc(var(--orb) + var(--resident-words) + var(--resident-progress-room) + var(--space-sm) * 2 + var(--space-xs) * 2 + 2px), 1px);
+}
+.resident-progress-count { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.resident-progress-bar {
+  position: absolute;
+  right: var(--space-md);
+  bottom: 1px;
+  left: var(--space-md);
+  height: var(--resident-progress-height);
+  border-radius: var(--radius-pill);
+  background: color-mix(in sRGB, var(--resident-tint) 25%, transparent);
+  pointer-events: none;
+}
+.resident-progress-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--resident-progress, 0%);
+  border-radius: inherit;
+  background: var(--resident-tint);
+  transition: width 400ms ease-out;
+}
 
 /* To finish (unpublished drafts): a count in the resident's own tint at the orb's foot, nudging every few seconds. */
 .resident-pending {
@@ -398,6 +447,7 @@
 :root[data-motion="reduced"] .resident-badge[data-needs] .resident-orb { animation: none; }
 :root[data-motion="reduced"] .resident-badge[data-needs] .resident-badge-orb::after { opacity: 1; transform: none; animation: none; }
 :root[data-motion="reduced"] .resident-badge,
+:root[data-motion="reduced"] .resident-progress-bar::after,
 :root[data-motion="reduced"] .status-bar { transition: none; }
 
 /* The popup: a floating, opaque panel anchored bottom-right; only its X closes it. */

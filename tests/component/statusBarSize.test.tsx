@@ -64,7 +64,7 @@ describe('the status bar height', () => {
     await mount()
     await openMenu()
     const labels = [...menu()!.querySelectorAll('[role^="menuitem"]')].map((e) => e.textContent)
-    expect(labels).toEqual(['Compact', 'Comfortable', 'Tall', 'Resize by dragging'])
+    expect(labels).toEqual(['Compact', 'Comfortable', 'Tall', 'Resize by dragging', 'Reorder residents'])
     await userEvent.click(menu()!.querySelector<HTMLElement>('[data-testid="context-menu-tall"]')!)
     await expect.poll(height).toBe(52)
     unmountApp()
