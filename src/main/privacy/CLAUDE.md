@@ -39,9 +39,8 @@ A new userData store that holds personal data joins both:
 - History is pruned through `ResidentService.pruneHistoryOlderThan`, which prunes the running chat's
   in-memory copy and saves it, so the next write cannot bring an entry back.
 - An orphan `residents/<id>/` goes only after nothing in it changed for 7 days (newest mtime, by `lstat`).
-- What a kind's own program keeps (Scout's `tka/state`) is its `programData` (`ResidentKind`): the
+- What a kind's own program keeps (the MR desk's `mra/state`, Scout's `tka/state`) is its `programData` (`ResidentKind`): the
   sweeper's `residentProgramData` step has the program prune to `dataRetentionDays`, the purge has it
   erase and then empties its `dirs` (confined to the space) even when it could not run, and the
   export writes its `exportFile`. Reached through `ResidentService.programData`
   (`residents/residentProgramData.ts`).
-- Known gap: the MR desk's `mra/state` has no age-based pruning; only the purge empties it.

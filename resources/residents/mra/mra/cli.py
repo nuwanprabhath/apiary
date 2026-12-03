@@ -15,7 +15,7 @@ import signal
 import string
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import diffs, logic, stats as review_stats, worktree
@@ -147,6 +147,7 @@ def collect(cfg, gl, state):
     for m in mine:
         key = str(m['iid'])
         st = mrs_state.setdefault(key, {})
+        st['seen_at'] = logic.iso(now)  # `mra prune` forgets an MR not seen open for its retention
         if m['iid'] in details:
             d = details[m['iid']]
             st['snapshot'] = logic.snapshot(d['mr'], d['approvals'], d['reviewers'], d['discussions'], me, cfg)
@@ -1152,6 +1153,55 @@ def cmd_baseline(args):
     out({'baselined': marked})
 
 
+# What mra keeps, for Apiary's privacy settings: one state file per project (MR snapshots with titles,
+# reviewers and comment counts, your drafts' anchors, To-Do ids) beside one-call nonce files.
+MENTION_IDS_KEPT = 1000
+STATE_SIDE_FILES = ('approve.nonce', 'action.nonce', 'reply.md')
+
+
+def cmd_prune(args):
+    """Forget MRs not seen open for `days` (keeping any with unpublished drafts) and old To-Do ids."""
+    cfg = load_config(args.config)
+    state = load_state(cfg)
+    now = now_utc()
+    cut = now - timedelta(days=args.older_than_days)
+    drafts = set((state.get('drafts') or {}).keys())
+    removed = 0
+    for key, st in list((state.get('mrs') or {}).items()):
+        seen = logic.parse_time(st.get('seen_at'))
+        if seen is None:
+            st['seen_at'] = logic.iso(now)  # kept before seen_at existed: it ages from today
+        elif seen < cut and key not in drafts:
+            del state['mrs'][key]
+            removed += 1
+    ids = state.get('seen_mention_ids') or []
+    if len(ids) > MENTION_IDS_KEPT:
+        removed += len(ids) - MENTION_IDS_KEPT
+        state['seen_mention_ids'] = sorted(ids)[-MENTION_IDS_KEPT:]
+    if state_path(cfg).exists():
+        save_state(cfg, state)
+    out({'removed': removed, 'older_than_days': args.older_than_days})
+
+
+def cmd_export(args):
+    """Everything mra keeps for this project, as JSON."""
+    cfg = load_config(args.config)
+    out({'about': 'What the MR desk (mra) keeps: the MRs it watches, your drafts\' anchors and To-Do ids.',
+         'state': load_state(cfg)})
+
+
+def cmd_erase(args):
+    """Delete mra's state for this project and its one-call files. Needs --yes."""
+    if not args.yes:
+        print('This deletes everything mra keeps for this project. Run `mra erase --yes` to do it.', file=sys.stderr)
+        sys.exit(2)
+    cfg = load_config(args.config)
+    path = state_path(cfg)
+    for f in [path, *(path.parent / name for name in STATE_SIDE_FILES)]:
+        f.unlink(missing_ok=True)
+    print('Erased what the MR desk kept for this project. Your drafts on GitLab are untouched.')
+
+
 def cmd_dismiss(args):
     cfg, gl, state = ctx(args)
     st = _mrs(state, args.iid)
@@ -1413,6 +1463,16 @@ def main(argv=None):
     p.set_defaults(fn=cmd_dismiss)
 
     sub.add_parser('desk', help='markdown overview of every watched MR').set_defaults(fn=cmd_desk)
+
+    p = sub.add_parser('prune', help='forget MRs not seen open for N days (JSON)')
+    p.add_argument('--older-than-days', type=int, default=30)
+    p.set_defaults(fn=cmd_prune)
+
+    sub.add_parser('export', help='everything mra keeps for this project, as JSON').set_defaults(fn=cmd_export)
+
+    p = sub.add_parser('erase', help='delete what mra keeps for this project (needs --yes)')
+    p.add_argument('--yes', action='store_true')
+    p.set_defaults(fn=cmd_erase)
 
     p = sub.add_parser('stale', help='MRs waiting on the author for more than stale_days')
     p.add_argument('--mark', action='store_true', help="record today's digest as sent")

@@ -198,6 +198,9 @@ packaged, `<repo>/resources` in dev; `electron-builder.yml` `extraResources`).
   is the only agent text), and only on Allow write `<space>/mra/state/action.nonce`, run the write
   with `MRA_ACTION_NONCE` (a reply's body through `--body-file`), and delete both files. `approve_mr`
   uses the same `runWithNonce`.
+- **What it keeps** is its `programData`: `mra prune` (Apiary's retention sweep), `mra export` (the
+  export's `mra.json`) and `mra erase --yes` ("Erase stored data" on its card, and "Delete my data").
+  Its claude may not run `mra erase`.
 - **Untrusted text.** `mra prompt` wraps the MR title and comment bodies in `<<<UNTRUSTED` … `>>>`
   and opens the prompt saying that text is data. The residual risk: an agent with a shell can still
   reach `glab` through another program; a read-only GitLab token for the resident would close it.

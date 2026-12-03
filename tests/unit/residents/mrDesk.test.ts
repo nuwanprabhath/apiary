@@ -142,8 +142,13 @@ describe('the MR desk kind', () => {
     expect(argv('stats-week')).toEqual(['python3', `${MRA}/bin/mra`, 'stats', 'week'])
     expect(argv('stats-month')).toEqual(['python3', `${MRA}/bin/mra`, 'stats', 'month'])
     expect(kind.quickActions.map((a) => a.label)).toEqual([
-      'Show the desk', 'Stats: last week', 'Stats: last month', 'Check my MRs now', 'Mark the backlog as seen',
+      'Show the desk', 'Stats: last week', 'Stats: last month', 'Check my MRs now', 'Mark the backlog as seen', 'Erase stored data',
     ])
+    expect(kind.quickActions.filter((a) => a.confirm !== undefined).map((a) => a.id)).toEqual(['erase-data'])
+    expect(argv('erase-data')).toEqual(['python3', `${MRA}/bin/mra`, 'erase', '--yes'])
+    expect(expandArgv(kind.programData?.pruneArgv(14) ?? [], ctx)).toEqual(['python3', `${MRA}/bin/mra`, 'prune', '--older-than-days', '14'])
+    expect(kind.programData?.dirs('/s')).toEqual(['/s/mra/state'])
+    expect(kind.toolPolicy?.disallowedTools).toContain('Bash(mra erase:*)')
     expect(kind.quickActions.filter((a) => a.run.kind === 'prompt').map((a) => a.run)).toEqual([
       { kind: 'prompt', text: 'Run one MR desk cycle.' },
       { kind: 'prompt', text: 'Run `mra baseline` and tell me what it marked.' },

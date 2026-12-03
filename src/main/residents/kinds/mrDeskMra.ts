@@ -14,6 +14,7 @@ export const MR_DESK_BLOCKED: readonly BlockedCommand[] = [
   { tool: 'Bash(glab mr close:*)', command: 'glab mr close', instead: 'nothing: never close an MR' },
   { tool: 'Bash(glab api:*)', command: 'glab api', instead: '`mra api <path>` (GET only)' },
   { tool: 'Bash(git push:*)', command: 'git push', instead: 'nothing: never push' },
+  { tool: 'Bash(mra erase:*)', command: 'mra erase', instead: 'nothing: only the user erases, with "Erase stored data" on your card in Settings → Residents' },
 ]
 
 export const MR_DESK_DISALLOWED: readonly string[] = MR_DESK_BLOCKED.map((b) => b.tool)

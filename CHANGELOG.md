@@ -4,6 +4,21 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.98.0] - 2026-12-03
+
+### Added
+
+- The MR desk's card in Settings → Residents has an **Erase stored data** button, like Scout's.
+  After you confirm, the MR desk forgets the merge requests it watches and its chat. Your drafts
+  and comments on GitLab are untouched.
+- "Export my Apiary data…" now includes what the MR desk keeps, as `residents/mr-desk/mra.json`.
+
+### Changed
+
+- The MR desk's stored data no longer grows without limit. A merge request it has not seen open
+  for the days set in Settings → Privacy ("Keep Apiary's own data for") is forgotten, unless it
+  has unpublished drafts. The list of To-Dos it has already reported is capped.
+
 ## [1.97.0] - 2026-12-03
 
 ### Added

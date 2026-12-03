@@ -107,5 +107,15 @@ describe.runIf(hasPython)('"Show the desk" against a fake glab (needs python3)',
     expect(last?.text).toContain('**Waiting on you** (1)')
     expect(last?.text).toContain('1. [!5](https://gl.test/g/p/-/merge_requests/5) fix: the thing · @alice · → dev/1.0.12 · review')
     expect(at(service.list(), 0).setupNeeded).toBeNull()
+
+    // What Settings → Privacy reaches: the retention prune, the export and the erase, on the real mra.
+    await expect(service.programData.pruneOlderThanDays(30)).resolves.toBe(0)
+    const exported = await service.programData.exportOf('mr-desk')
+    expect(exported?.file).toBe('mra.json')
+    expect(exported?.text).toMatch(/"seen_at": "\d{4}-\d\d-\d\dT/)
+    const stateFile = join(dir, 'residents', 'mr-desk', 'mra', 'state', 'g__p.json')
+    expect(existsSync(stateFile)).toBe(true)
+    await service.programData.erase('mr-desk')
+    expect(existsSync(stateFile)).toBe(false)
   })
 })

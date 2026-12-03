@@ -15,6 +15,10 @@ folder. Tests: `npm run test:mra` from the repo root.
 
 ## Changes from upstream
 
+- **Retention, export and erase** (`tests/test_retention.py`): each poll stamps the MRs it sees
+  (`seen_at`); `mra prune --older-than-days N` forgets one not seen open since (unless it has
+  unpublished drafts) and caps the seen To-Do ids at 1000; `mra export` prints the state; `mra erase
+  --yes` deletes it and the one-call files. Apiary calls them for its retention sweep, export and purge.
 - `bin/mra` is a Python script (`python3 bin/mra`, no exec bit, no `readlink -f`) instead of a bash wrapper
   around `python3 -m mra`. Covered by `tests/test_bin.py`.
 - `SKILL.md` became `RESIDENT.md` (see above).
