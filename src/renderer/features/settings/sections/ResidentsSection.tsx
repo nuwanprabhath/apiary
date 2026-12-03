@@ -8,7 +8,7 @@ import {
   addResident, clearRevealedResidentCard, updateResident, useResidentKinds, useRevealedResidentCard,
 } from '../../../state/residentSettings'
 import { CycleField, DigestPausedLine, LookbackField, OptionFields, PermissionModeSelect } from './ResidentCardFields'
-import { clearResident, redigestResident } from '../../../state/residentChat'
+import { clearResident, runConfirmedAction, redigestResident } from '../../../state/residentChat'
 import { openResidentPopup } from '../../../state/residentPopup'
 import { describeError } from '../../../ui/errors'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
@@ -27,7 +27,9 @@ const PAUSE_LEVELS: [number, string][] = [
 ]
 const HALF_HOURS = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 === 0 ? '00' : '30'}`)
 
-type Confirming = { kind: 'clear' | 'redigest'; id: string; name: string }
+type Confirming =
+  | { kind: 'clear' | 'redigest'; id: string; name: string }
+  | { kind: 'action'; id: string; name: string; actionId: string; label: string; question: string }
 
 /** The preset options, plus the stored value as its own option when it is not one of them. */
 function Options<T extends string | number>({ choices, value }: { choices: [T, string][]; value: T }): JSX.Element {
@@ -39,8 +41,15 @@ function Options<T extends string | number>({ choices, value }: { choices: [T, s
   )
 }
 
+/** The dialog's title, text and OK button for what is being confirmed. */
+function confirmWords(c: Confirming): { title: string; text: string; ok: string; danger: boolean } {
+  if (c.kind === 'action') return { title: `${c.label} for ${c.name}?`, text: c.question, ok: c.label, danger: true }
+  if (c.kind === 'clear') return { title: `Clear ${c.name}'s chat history?`, text: 'The conversation is deleted from this Mac. Your sessions are untouched.', ok: 'Clear history', danger: true }
+  return { title: `Re-digest everything for ${c.name}?`, text: 'Every session is read again and summarised, which uses Claude quota and can take a while.', ok: 'Re-digest', danger: false }
+}
+
 function ConfirmDialog({ confirming, onCancel, onOk }: { confirming: Confirming; onCancel: () => void; onOk: () => void }): JSX.Element {
-  const clear = confirming.kind === 'clear'
+  const words = confirmWords(confirming)
   return (
     <ErrorBoundary label="This dialog">
       <Modal
@@ -49,16 +58,12 @@ function ConfirmDialog({ confirming, onCancel, onOk }: { confirming: Confirming;
         onClose={onCancel}
         initialFocusSelector='[data-testid="resident-confirm-cancel"]'
       >
-        <h2 id="resident-confirm-title">{clear ? `Clear ${confirming.name}'s chat history?` : `Re-digest everything for ${confirming.name}?`}</h2>
-        <p>
-          {clear
-            ? 'The conversation is deleted from this Mac. Your sessions are untouched.'
-            : 'Every session is read again and summarised, which uses Claude quota and can take a while.'}
-        </p>
+        <h2 id="resident-confirm-title">{words.title}</h2>
+        <p>{words.text}</p>
         <div className="modal-actions">
           <button className="btn" data-testid="resident-confirm-cancel" onClick={onCancel}>Cancel</button>
-          <button className={`btn ${clear ? 'danger' : 'primary'}`} data-testid="resident-confirm-ok" onClick={onOk}>
-            {clear ? 'Clear history' : 'Re-digest'}
+          <button className={`btn ${words.danger ? 'danger' : 'primary'}`} data-testid="resident-confirm-ok" onClick={onOk}>
+            {words.ok}
           </button>
         </div>
       </Modal>
@@ -239,6 +244,16 @@ function ResidentCard(
         <button className="btn small" data-testid={`resident-open-${config.id}`} onClick={() => { openResidentPopup(config.id) }}>Open chat</button>
         <button className="btn small" data-testid={`resident-clear-${config.id}`} onClick={() => { onConfirm({ kind: 'clear', id: config.id, name: config.name }) }}>Clear chat history</button>
         {digests && <button className="btn small" data-testid={`resident-redigest-${config.id}`} onClick={() => { onConfirm({ kind: 'redigest', id: config.id, name: config.name }) }}>Re-digest everything</button>}
+        {(status?.quickActions ?? []).flatMap((a) => (a.confirm === null ? [] : [
+          <button
+            key={a.id}
+            className="btn small danger"
+            data-testid={`resident-action-${config.id}-${a.id}`}
+            onClick={() => { onConfirm({ kind: 'action', id: config.id, name: config.name, actionId: a.id, label: a.label, question: a.confirm ?? '' }) }}
+          >
+            {a.label}
+          </button>,
+        ]))}
       </div>
       {error !== null && <span className="settings-help remote-pairing-error" role="alert">{error}</span>}
     </section>
@@ -262,7 +277,8 @@ export function ResidentsSection({ onOpenSection }: { onOpenSection: (id: string
 
   const confirmed = (): void => {
     if (confirming === null) return
-    const run = confirming.kind === 'clear' ? clearResident(confirming.id) : redigestResident(confirming.id)
+    const run = confirming.kind === 'action' ? runConfirmedAction(confirming.id, confirming.actionId)
+      : confirming.kind === 'clear' ? clearResident(confirming.id) : redigestResident(confirming.id)
     setConfirming(null)
     setError(null)
     Promise.resolve(run).catch((e: unknown) => { setError(describeError(e).message) })

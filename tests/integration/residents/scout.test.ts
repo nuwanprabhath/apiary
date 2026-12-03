@@ -70,5 +70,16 @@ describe.runIf(hasPython)('the bundled tka, run (needs python3)', PYTHON_TESTS, 
     await service.quickAction('scout', 'seen-all')
     expect(service.history('scout').at(-1)?.text).toBe('Nothing was highlighted.')
     expect(at(service.list(), 0).pending).toBeNull()
+
+    // What Settings → Privacy reaches: the retention prune, the export and the erase, on the real tka.
+    await expect(service.programData.pruneOlderThanDays(30)).resolves.toBe(0)
+    const exported = await service.programData.exportOf('scout')
+    expect(exported?.file).toBe('tka.json')
+    expect(JSON.parse(exported?.text ?? '{}')).toMatchObject({ tickets: [], comments: [], updates_for_you: [] })
+    const state = join(dir, 'residents', 'scout', 'tka', 'state')
+    expect(existsSync(join(state, 'tka.db'))).toBe(true)
+    await service.programData.erase('scout')
+    expect(existsSync(join(state, 'tka.db'))).toBe(false)
+    expect(service.programData.dirsOf('scout')).toEqual([state])
   })
 })

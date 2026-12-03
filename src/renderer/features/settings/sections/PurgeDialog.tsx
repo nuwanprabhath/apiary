@@ -10,7 +10,7 @@ const ITEMS: { key: keyof PurgeRequest; label: string }[] = [
   { key: 'searchIndex', label: 'Search index (rebuilt from your sessions)' },
   { key: 'digests', label: 'Topic digests' },
   { key: 'logs', label: 'Diagnostic logs' },
-  { key: 'residentHistory', label: 'Resident chats and notes' },
+  { key: 'residentHistory', label: 'Resident chats, notes and what they keep (MR desk drafts, Scout\'s tickets)' },
   { key: 'slackMessages', label: 'Slack messages' },
   { key: 'pastedImages', label: 'Pasted images' },
   { key: 'scheduledLogs', label: 'Scheduled-message logs' },

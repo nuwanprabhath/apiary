@@ -1,4 +1,5 @@
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
+import { errorMessage } from '@shared/errors'
 import type { ResidentMessage } from '@shared/domain/residents'
 import { ensurePrivateDir, writePrivateText } from '../fs/atomicWrite'
 import { log } from '../log/logger'
@@ -9,7 +10,11 @@ export interface ExportServiceDeps {
   now: () => number
   /** Every digest topic; null when this build has no digests. */
   digests: (() => { sessionId: string; topic: unknown }[]) | null
-  residents: () => { id: string; history: () => ResidentMessage[]; notes: () => Record<string, string> }[]
+  residents: () => {
+    id: string; history: () => ResidentMessage[]; notes: () => Record<string, string>
+    /** What its kind's own program keeps (Scout's `tka.json`), or null for a kind with none. */
+    programData: () => Promise<{ file: string; text: string } | null>
+  }[]
   /** The settings as stored. No credential lives there: the Slack token is in slack.json, encrypted. */
   settings: () => object
 }
@@ -18,7 +23,8 @@ const README = `This folder is a copy of what Apiary keeps about you on this com
 
 digests.json        Topic summaries Apiary wrote of your Claude Code sessions (session id, title,
                     summary, keywords, references, line range).
-residents/<id>/     For each resident agent: history.json (its chat) and notes.json (what it noted).
+residents/<id>/     For each resident agent: history.json (its chat) and notes.json (what it noted);
+                    for Scout also tka.json (the tickets, comments and judgments it keeps).
 settings.json       Your Apiary settings.
 
 Not included: your Claude Code transcripts (they are Claude Code's, under ~/.claude), the search
@@ -43,6 +49,11 @@ export function createExportService(deps: ExportServiceDeps): { export(): Promis
         ensurePrivateDir(space)
         writePrivateText(join(space, 'history.json'), asJsonText(r.history()))
         writePrivateText(join(space, 'notes.json'), asJsonText(r.notes()))
+        const program = await r.programData().catch((e: unknown) => {
+          log.warn('privacy', 'a resident program could not export its data', { resident: r.id, error: errorMessage(e) })
+          return null
+        })
+        if (program !== null) writePrivateText(join(space, basename(program.file)), program.text)
       }
       writePrivateText(join(dir, 'settings.json'), asJsonText(deps.settings()))
       writePrivateText(join(dir, 'README.txt'), README)

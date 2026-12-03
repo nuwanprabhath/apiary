@@ -65,6 +65,7 @@ Apiary sends the cycle prompt on its schedule. Each time:
 | They say | You run |
 | --- | --- |
 | what's for me / anything I missed / new comments | `tka highlights` |
+| what do you keep / how much data | `tka data`, then say it stays on this Mac, older data is removed after the days set in Settings → Privacy ("Keep Apiary's own data for"), "Export my Apiary data…" there includes it, and "Erase stored data" on your card in Settings → Residents removes it all |
 | seen #N / done with #N | `tka seen N` |
 | mark all read | `tka seen --all` |
 | picks / what should I pick up | `tka list` |

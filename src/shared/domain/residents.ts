@@ -145,6 +145,8 @@ export interface ResidentQuickAction {
   label: string
   /** Whether choosing it from the badge's menu also opens the popup; false runs it in the background, the badge showing it works. */
   opensPopup: boolean
+  /** A destructive action's question ("Erase everything Scout keeps?"): offered only in Settings, behind it, never in the menu. Null for an ordinary one. */
+  confirm: string | null
 }
 
 /** asleep: disabled, or outside its schedule with nothing running. working: answering or digesting. */

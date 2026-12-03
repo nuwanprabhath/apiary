@@ -14,7 +14,7 @@ export function residentMenuItems(resident: ResidentStatus, onOpenSettings: (sec
   const { id } = resident
   return [
     { id: 'open', label: 'Open chat', run: () => { openResidentPopup(id) } },
-    ...resident.quickActions.map((a): ContextMenuItem => ({
+    ...resident.quickActions.filter((a) => a.confirm === null).map((a): ContextMenuItem => ({
       id: `action-${a.id}`,
       label: a.label,
       run: () => {

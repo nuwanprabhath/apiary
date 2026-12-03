@@ -28,6 +28,9 @@ repo root.
 - **Progress** (`tka/progress.py`, `tests/test_progress.py`): reading tickets and the subagent stages
   write `<state>/progress.json` (label, done, total, start, last update, how long until it counts as
   stale), which Apiary's badge shows as a count and a time left.
+- **Retention, export and erase** (`tka/retention.py`, `tests/test_retention.py`): `tka prune
+  [--older-than-days N]` (also after every daily sweep, `retention_days`, default 30), `tka export`,
+  `tka data` and `tka erase --yes`; Apiary calls them for its retention sweep, export and purge.
 - **The store's migrations take a file lock**: two tka processes opening a new store at once both
   created the tables, and one crashed (`tests/test_store.py`).
 

@@ -45,6 +45,7 @@ const world = (over: Partial<RetentionSweeperDeps> = {}): RetentionSweeperDeps &
       pruneHistoryOlderThan: (id, cutoff) => new ResidentSpace(residentsDir, id).pruneHistoryOlderThan(cutoff),
       removeOrphans: (dir, live, cutoff) => ResidentSpace.removeOrphans(dir, live, cutoff),
     },
+    residentPrograms: { pruneOlderThanDays: async (days) => { forgotten.push(`programs:${String(days)}`); return 4 } },
     slackAwaiting: null,
     now: () => NOW,
     setTimer: (fn, ms) => setTimeout(fn, ms),
@@ -57,10 +58,23 @@ beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'apiary-sweep-')) })
 afterEach(() => { rmSync(root, { recursive: true, force: true }) })
 
 describe('the retention sweeper', () => {
+  it('has the residents\' programs prune what they keep beyond the retention, in days', async () => {
+    const w = world({ settings: () => ({ dataRetentionDays: 14, residents: [{ id: 'scout' }] }) })
+    const report = await createRetentionSweeper(w).runOnce()
+    expect(report.residentProgramData).toBe(4)
+    expect(w.forgotten).toContain('programs:14')
+  })
+
+  it('a program that fails to prune fails its step only', async () => {
+    const report = await createRetentionSweeper(world({ residentPrograms: { pruneOlderThanDays: async () => { throw new Error('tka: busy') } } })).runOnce()
+    expect(report.residentProgramData).toBe('failed')
+    expect(report.scheduledLogs).not.toBe('failed')
+  })
+
   it('drops digests of missing sessions and digests older than the retention', async () => {
     const w = world()
     const report = await createRetentionSweeper(w).runOnce()
-    expect(w.forgotten).toEqual(['missing:s1', `older:${String(30 * DAY)}`])
+    expect(w.forgotten.filter((f) => !f.startsWith('programs:'))).toEqual(['missing:s1', `older:${String(30 * DAY)}`])
     expect(report).toMatchObject({ missingDigests: 2, oldDigests: 1, slackAwaiting: 'skipped' })
   })
 

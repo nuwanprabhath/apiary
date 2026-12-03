@@ -137,10 +137,12 @@ export class ResidentSpace {
   }
 
   /** Empties the notes and the MR desk's working state (`mra/state`); history goes through the chat's own clear. */
-  async clearNotesAndState(): Promise<void> {
+  async clearNotesAndState(programDirs: readonly string[] = []): Promise<void> {
     this.notesStore.save({ notes: {} })
-    const state = await realPathInside(this.dir, join(this.dir, 'mra', 'state'))
-    if (state !== null) await rm(state, { recursive: true, force: true })
+    for (const dir of [join(this.dir, 'mra', 'state'), ...programDirs]) {
+      const state = await realPathInside(this.dir, dir)
+      if (state !== null && state !== (await realPathInside(this.dir, this.dir))) await rm(state, { recursive: true, force: true })
+    }
   }
 
   /**

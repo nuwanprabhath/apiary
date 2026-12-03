@@ -4,6 +4,30 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.97.0] - 2026-12-03
+
+### Added
+
+- Scout's card in Settings → Residents has an **Erase stored data** button. After you confirm,
+  Scout forgets every ticket, comment and judgment it keeps on this Mac, and its chat. Nothing in
+  GitLab changes; the next check reads your tickets afresh.
+- "Export my Apiary data…" (Settings → Privacy) now includes what Scout keeps, as
+  `residents/scout/tka.json`.
+
+### Changed
+
+- Scout's stored data no longer grows without limit. Open tickets are kept while they are open.
+  Closed tickets (with their comments and judgments), old comments, old highlights and old run
+  records are removed after the days set in Settings → Privacy ("Keep Apiary's own data for"), and
+  after 30 days at most.
+- "Purge…" in Settings → Privacy, with resident data ticked, now also erases what Scout keeps. The
+  item is renamed "Resident chats, notes and what they keep (MR desk drafts, Scout's tickets)".
+
+### Fixed
+
+- Scout's progress line stuck out past the rounded ends of its pill in the taller status bars. It
+  now runs under the words only.
+
 ## [1.96.0] - 2026-12-03
 
 ### Added

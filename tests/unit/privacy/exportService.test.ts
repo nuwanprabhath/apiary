@@ -11,7 +11,7 @@ const deps = (over: Partial<ExportServiceDeps> = {}): ExportServiceDeps => ({
   pickFolder: async () => root,
   now: () => NOW,
   digests: () => [{ sessionId: 's1', topic: { title: 'Auth' } }],
-  residents: () => [{ id: 'regent', history: () => [{ id: '1', role: 'user', text: 'hi', at: 1, streaming: false }], notes: () => ({ k: 'v' }) }],
+  residents: () => [{ id: 'regent', history: () => [{ id: '1', role: 'user', text: 'hi', at: 1, streaming: false }], notes: () => ({ k: 'v' }), programData: async () => null }],
   settings: () => ({ theme: 'x', gdprStrictMode: true }),
   ...over,
 })
@@ -40,6 +40,19 @@ describe('the export', () => {
     if (dir === null) throw new Error('no export')
     const all = ['digests.json', 'settings.json', 'residents/regent/history.json'].map((f) => readFileSync(join(dir, f), 'utf8')).join('')
     expect(all).not.toMatch(/xox[a-z]-|token/i)
+  })
+
+  it('adds what a resident\'s program keeps, private, under its own file name only; a program that fails leaves the rest', async () => {
+    const dir = await createExportService(deps({
+      residents: () => [
+        { id: 'scout', history: () => [], notes: () => ({}), programData: async () => ({ file: '../../tka.json', text: '{"tickets":[{"iid":7}]}' }) },
+        { id: 'broken', history: () => [], notes: () => ({}), programData: async () => { throw new Error('python3: not found') } },
+      ],
+    })).export()
+    if (dir === null) throw new Error('no export')
+    expect(JSON.parse(readFileSync(join(dir, 'residents', 'scout', 'tka.json'), 'utf8'))).toEqual({ tickets: [{ iid: 7 }] })
+    expect(mode(join(dir, 'residents', 'scout', 'tka.json'))).toBe(0o600)
+    expect(readdirSync(join(dir, 'residents', 'broken')).sort()).toEqual(['history.json', 'notes.json'])
   })
 
   it('does nothing when the person cancels the dialog', async () => {

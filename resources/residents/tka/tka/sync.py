@@ -3,7 +3,7 @@
 import re
 from datetime import timedelta
 
-from tka import progress, release, updates, wip
+from tka import progress, release, retention, updates, wip
 from tka.gitlab import GitLabError, NotFound
 from tka.signals import facts as build_facts, human_notes, parse_ts
 from tka.store import Busy
@@ -229,6 +229,7 @@ def run_sync(kind, store, gl, cfg, now, scan=wip.scan_all):
                                                   lambda i: refresh_ticket(store, gl, cfg, me, now, i)))
                 else:
                     counts = sync_sweep(store, gl, cfg, me, now, scan=scan)
+                    counts['pruned'] = retention.prune(store, cfg['retention_days'], now)['removed']
             except Exception as e:  # any failure: record it, advance nothing, retry next cycle
                 msg = str(e) if isinstance(e, GitLabError) else f'{type(e).__name__}: {e}'
                 store.finish_run(run_id, False, {'error': msg})

@@ -89,4 +89,18 @@ describe('UI: Scout', () => {
     await until(() => document.querySelector('[data-testid="resident-option-scout-leads"]') !== null)
     await reviewUi('scout settings card', { widths: [620, 1000] })
   })
+
+  it('Scout\'s card: the Erase stored data button, then its question', async () => {
+    const { fake } = await renderApp({}, (f) => { withScout(f) })
+    fake.emit('openSettingsDialog')
+    await until(() => document.querySelector('[data-testid="settings-dialog"]') !== null)
+    await userEvent.click(page.getByTestId('settings-nav-residents'))
+    const erase = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-testid="resident-action-scout-erase-data"]')
+    await until(() => erase() !== null)
+    erase()!.scrollIntoView({ block: 'center' })
+    await reviewUi('scout erase button', { widths: [620, 1000] })
+    await userEvent.click(erase()!)
+    await until(() => document.querySelector('[data-testid="resident-confirm-dialog"]') !== null)
+    await reviewUi('scout erase confirm', { widths: [620, 1000] })
+  })
 })

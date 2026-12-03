@@ -61,6 +61,20 @@ export function restartResident(residentId: string): void {
 }
 
 /** Empties the resident's chat and makes it forget the conversation; every reader sees it empty. */
+/**
+ * Runs a resident's destructive action after the person confirmed it in Settings (Scout's "Erase
+ * stored data"): its chat is cleared first, so what the action prints is the only message left.
+ * Failure is surfaced.
+ */
+export function runConfirmedAction(residentId: string, actionId: string): void {
+  surface(
+    window.apiary.residentClear(residentId)
+      .then(() => window.apiary.residentQuickAction(residentId, actionId))
+      .then(() => historyStore.refresh(residentId)),
+    'Could not erase the data',
+  )
+}
+
 export function clearResident(residentId: string): void {
   surface(window.apiary.residentClear(residentId).then(() => historyStore.refresh(residentId)), 'Could not clear the history')
 }

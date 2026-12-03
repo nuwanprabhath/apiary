@@ -31,7 +31,7 @@ DEFAULTS = {
     'release_branch_regex': r'^(?:release/)?v?(\d+)\.(\d+)\.(\d+)$',
     'release_active_days': 30, 'someday_labels': [], 'live_branches': ['origin/main'],
     'weight_means': 'priority',
-    'watch_lookback_days': 60, 'updates_model': 'haiku', 'updates_batch_size': 12,
+    'retention_days': 30, 'watch_lookback_days': 60, 'updates_model': 'haiku', 'updates_batch_size': 12,
 }
 
 REQUIRED = ('project', 'repo_paths')

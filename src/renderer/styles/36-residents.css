@@ -226,7 +226,7 @@
 .resident-badge[data-drop="after"] { box-shadow: inset -2px 0 0 var(--accent); }
 
 /* Progress (Scout's "Reading tickets 120/420 · 3 min left"): the count stays whole beside the words,
-   and a fill line runs along the pill's foot, clipped by its curve. */
+   and a fill line runs along the pill's foot under them. */
 .resident-activity-row { display: inline-flex; gap: var(--space-xs); min-width: 0; }
 .resident-badge[data-state="working"]:has(.resident-progress-count) {
   max-width: round(down, calc(var(--orb) + var(--resident-words) + var(--resident-progress-room) + var(--space-sm) * 2 + var(--space-xs) * 2 + 2px), 1px);
@@ -234,9 +234,11 @@
 .resident-progress-count { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .resident-progress-bar {
   position: absolute;
-  right: var(--space-md);
+  /* Under the words only: from where they start (past the orb) to before the pill's right curve,
+     whose radius is about half the orb, so the line never pokes past the rounded ends. */
+  right: calc(var(--orb) / 2 + var(--space-sm));
   bottom: 1px;
-  left: var(--space-md);
+  left: calc(var(--space-xs) + var(--orb) + var(--space-sm));
   height: var(--resident-progress-height);
   border-radius: var(--radius-pill);
   background: color-mix(in sRGB, var(--resident-tint) 25%, transparent);

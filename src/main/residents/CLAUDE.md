@@ -19,7 +19,11 @@ kind's own `options`). Regent is the first kind, the MR desk the second, Scout t
   - `capabilities`: the Apiary tool groups (`ResidentCapability`) it may use;
   - `optionFields`: its own settings (`text` or `folder`), stored in `config.options` by key;
   - `quickActions`: right-click actions, each a `prompt` (sent to its chat as if typed) or a
-    `command` (an argv run by main, its output added to the chat as an assistant message, no model);
+    `command` (an argv run by main, its output added to the chat as an assistant message, no model).
+    One with `confirm` is destructive: it is a danger button on its Settings card behind that
+    question (the chat is cleared first), never in the badge menu;
+  - `programData?`: what its program keeps in the space, for Settings → Privacy's retention sweep,
+    purge and export (`src/main/privacy/CLAUDE.md`);
   - `bins`: what `{bin:<name>}` in a command's argv expands to (an argv prefix);
   - `cycle?`: a prompt sent every `everyMinutes`, or the resident's `cycleEveryMinutes` (5, 10,
     15, 30 or 60; null is the kind's). The quick action id `cycle` (`CYCLE_ACTION_ID`, Settings'
@@ -226,6 +230,11 @@ the user replies on the ticket, it closes, or they say they saw it (`tka seen`).
 - **Its progress.** tka writes `<state>/progress.json` (`tka/progress.py`) while it reads tickets
   and while its subagent batches run; `tkaProgress` turns it into the badge's count and a time left
   from the pace so far, and ignores a file not touched for its `stale_after_s` (a step that died).
+- **What it keeps** (`tka/retention.py`): open tickets while open (each sync re-reads them);
+  closed tickets with everything about them, comments, highlights and run records are pruned after
+  each daily sweep (30 days) and by Apiary's retention sweep (`programData`, `dataRetentionDays`).
+  `tka export` is the export's `tka.json`; `tka erase --yes` is "Erase stored data" on the card and
+  part of "Delete my data". Its claude may not run `tka erase` (`SCOUT_BLOCKED`).
 - **tka's store** takes a file lock around its migrations: the badge's check and a quick action
   start two tka processes on a new space at once, and both used to create the tables.
 

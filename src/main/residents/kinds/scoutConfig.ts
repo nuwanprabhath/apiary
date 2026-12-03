@@ -20,6 +20,7 @@ export const SCOUT_BLOCKED: readonly BlockedCommand[] = [
   { tool: 'Bash(git checkout:*)', command: 'git checkout', instead: 'nothing: never start work' },
   { tool: 'Bash(git switch:*)', command: 'git switch', instead: 'nothing: never start work' },
   { tool: 'Bash(git worktree:*)', command: 'git worktree', instead: 'nothing: never start work' },
+  { tool: 'Bash(tka erase:*)', command: 'tka erase', instead: 'nothing: only the user erases, with "Erase stored data" on your card in Settings → Residents' },
 ]
 
 const usernamesIn = (text: string): string[] => text.split(/[\s,]+/).map((n) => n.replace(/^@/, '')).filter((n) => n !== '')

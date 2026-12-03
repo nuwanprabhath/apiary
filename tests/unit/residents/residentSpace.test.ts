@@ -33,3 +33,23 @@ describe('the history file', () => {
     expect(new ResidentSpace(root, 'regent').loadHistory()).toEqual([])
   })
 })
+
+describe('clearing notes and state ("Delete my data")', () => {
+  it('empties the MR desk\'s state and the program folders the kind names, keeps the rest, and never leaves the space', async () => {
+    const { existsSync, mkdirSync, writeFileSync } = await import('node:fs')
+    const root = mkdtempSync(join(tmpdir(), 'apiary-space-'))
+    dirs.push(root)
+    const space = new ResidentSpace(root, 'scout')
+    for (const d of ['mra/state', 'tka/state', 'bin']) mkdirSync(join(space.dir, d), { recursive: true })
+    writeFileSync(join(space.dir, 'tka', 'state', 'tka.db'), 'x')
+    writeFileSync(join(space.dir, 'tka', 'config.json'), '{}')
+    const outside = join(root, 'outside')
+    mkdirSync(outside)
+    await space.clearNotesAndState([join(space.dir, 'tka', 'state'), outside, space.dir])
+    expect(existsSync(join(space.dir, 'tka', 'state'))).toBe(false)
+    expect(existsSync(join(space.dir, 'mra', 'state'))).toBe(false)
+    expect(existsSync(join(space.dir, 'tka', 'config.json'))).toBe(true)
+    expect(existsSync(join(space.dir, 'bin'))).toBe(true)
+    expect(existsSync(outside)).toBe(true)
+  })
+})

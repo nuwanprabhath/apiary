@@ -12,6 +12,7 @@ import { ToolProbe } from './mrDeskTools'
 import { SCOUT_BLOCKED, TKA_AGENTS, highlightsPending, tkaConfigFor, tkaProgress } from './scoutConfig'
 
 const SCOUT_CYCLE_PROMPT = 'Run one Scout cycle.'
+const ERASE_ACTION_ID = 'erase-data'
 const SCOUT_CYCLE_DOING = 'Scouting your tickets'
 const SCOUT_CYCLE_MINUTES = 60
 /** How often the badge re-reads the waiting comments between answers; a local read, no GitLab call. */
@@ -93,7 +94,19 @@ export function createScout(deps: KindDeps): ResidentKind {
       { id: 'picks', label: 'Top picks', doing: 'Ranking tickets', opensPopup: true, run: { kind: 'command', argv: ['{bin:tka}', 'list', '--limit', '10'] } },
       { id: 'seen-all', label: 'Mark updates read', doing: 'Clearing highlights', opensPopup: false, run: { kind: 'command', argv: ['{bin:tka}', 'seen', '--all'] } },
       { id: 'check-now', label: 'Scout now', doing: SCOUT_CYCLE_DOING, opensPopup: false, run: { kind: 'prompt', text: SCOUT_CYCLE_PROMPT } },
+      {
+        id: ERASE_ACTION_ID, label: 'Erase stored data', doing: 'Erasing what it keeps', opensPopup: false,
+        confirm: 'Scout forgets every ticket, comment and judgment it keeps on this Mac, and its chat. Nothing in GitLab changes; the next check reads your tickets afresh.',
+        run: { kind: 'command', argv: ['{bin:tka}', 'erase', '--yes'] },
+      },
     ],
+    programData: {
+      pruneArgv: (days) => ['{bin:tka}', 'prune', '--older-than-days', String(days)],
+      exportArgv: ['{bin:tka}', 'export'],
+      exportFile: 'tka.json',
+      eraseArgv: ['{bin:tka}', 'erase', '--yes'],
+      dirs: (space) => [`${space}/tka/state`],
+    },
     bins: { tka: () => ['python3', script()] },
     cycle: { everyMinutes: SCOUT_CYCLE_MINUTES, prompt: SCOUT_CYCLE_PROMPT, doing: SCOUT_CYCLE_DOING },
     pending: { argv: ['{bin:tka}', 'highlights', '--pending'], everyMinutes: HIGHLIGHTS_CHECK_MINUTES, read: highlightsPending },

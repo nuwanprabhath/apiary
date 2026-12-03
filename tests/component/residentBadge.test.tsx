@@ -3,7 +3,7 @@ import { page, userEvent } from 'vitest/browser'
 import type { StatusBarItem } from '@shared/domain/statusBar'
 import { renderApp } from './renderApp'
 import { nextFrames, settled, stays, until } from './helpers'
-import { message, mrDeskStatus, regentStatus, withMrDesk, withRegent } from './residentFixtures'
+import { message, mrDeskStatus, regentStatus, scoutStatus, withMrDesk, withRegent, withScout } from './residentFixtures'
 
 const USAGE: StatusBarItem = {
   pluginId: 'claude-usage', id: 'usage', icon: 'gauge', text: '5h 12%', title: 'Claude usage',
@@ -117,7 +117,7 @@ async function clickMenuItem(label: string): Promise<void> {
   await userEvent.click(item)
 }
 
-const DESK_ACTIONS = { quickActions: [{ id: 'desk', label: 'Show the desk', opensPopup: true }, { id: 'stats', label: 'Show stats', opensPopup: true }] }
+const DESK_ACTIONS = { quickActions: [{ id: 'desk', label: 'Show the desk', opensPopup: true, confirm: null }, { id: 'stats', label: 'Show stats', opensPopup: true, confirm: null }] }
 const tint = (el: Element): string => getComputedStyle(el).getPropertyValue('--resident-tint').trim()
 
 describe('the badge draws its kind and says when it needs you', () => {
@@ -242,7 +242,7 @@ describe("the badge's right-click menu", () => {
 
   it('a quick action that does not open the popup runs, leaves the popup shut and shows the badge working', async () => {
     const { fake } = await renderApp({}, (f) => { withMrDesk(f) })
-    const actions = [{ id: 'check-now', label: 'Check my MRs now', opensPopup: false }, ...DESK_ACTIONS.quickActions]
+    const actions = [{ id: 'check-now', label: 'Check my MRs now', opensPopup: false, confirm: null }, ...DESK_ACTIONS.quickActions]
     fake.override('residentQuickAction', async () => {
       fake.emit('residentsChanged', [mrDeskStatus('working', { quickActions: actions, activity: 'Checking my MRs' })])
     })
@@ -327,5 +327,36 @@ describe('the counts on the badge', () => {
         expect(insideClip(mrBadge()!, x, y), `${id} corner ${String(x)},${String(y)}`).toBe(true)
       }
     }
+  })
+})
+
+/** Whether a point lies inside the pill's own rounded border box: what the person sees as the pill, without the clip's margin. */
+function insidePill(el: HTMLElement, x: number, y: number): boolean {
+  const b = el.getBoundingClientRect()
+  if (x < b.left || x > b.right || y < b.top || y > b.bottom) return false
+  const radius = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius), b.width / 2, b.height / 2)
+  const cx = Math.min(Math.max(x, b.left + radius), b.right - radius)
+  const cy = Math.min(Math.max(y, b.top + radius), b.bottom - radius)
+  return Math.hypot(x - cx, y - cy) <= radius
+}
+
+describe('the progress line on the badge', () => {
+  // On the work machine the line's ends stuck out past the pill's rounded ends in the tall bar.
+  it.each([22, 34, 52])('lies inside the pill, under its words, in a %i px bar', async (px) => {
+    localStorage.setItem('apiary.statusBarHeight', String(px))
+    const { fake } = await renderApp({}, (f) => { withScout(f) })
+    const scout = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-testid="resident-badge-scout"]')
+    await until(() => scout() !== null)
+    fake.emit('residentsChanged', [scoutStatus('working', {
+      activity: 'Running tka sync sweep', progress: { label: 'Reading tickets', done: 71, total: 346, etaMs: 300_000 },
+    })])
+    await until(() => scout()?.querySelector('[data-testid="resident-progress-bar"]') !== null)
+    await settled(() => String(scout()!.getBoundingClientRect().width))
+    const bar = scout()!.querySelector<HTMLElement>('[data-testid="resident-progress-bar"]')!.getBoundingClientRect()
+    for (const [x, y] of [[bar.left, bar.top], [bar.right, bar.top], [bar.left, bar.bottom], [bar.right, bar.bottom]] as const) {
+      expect(insidePill(scout()!, x, y), `corner ${String(x)},${String(y)}`).toBe(true)
+    }
+    const words = scout()!.querySelector('.resident-activity')!.getBoundingClientRect()
+    expect(bar.left).toBeGreaterThanOrEqual(Math.floor(words.left))
   })
 })

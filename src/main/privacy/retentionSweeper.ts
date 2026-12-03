@@ -9,7 +9,7 @@ const AWAITING_KEPT_MS = RETENTION_DAY_MS
 const ORPHAN_GRACE_MS = 7 * RETENTION_DAY_MS
 
 export const SWEEP_STEPS = [
-  'missingDigests', 'oldDigests', 'pastedImages', 'scheduledLogs', 'residentHistory', 'slackAwaiting', 'orphanResidents',
+  'missingDigests', 'oldDigests', 'pastedImages', 'scheduledLogs', 'residentHistory', 'residentProgramData', 'slackAwaiting', 'orphanResidents',
 ] as const
 export type SweepStep = (typeof SWEEP_STEPS)[number]
 /** How many things each step removed; `failed` and `skipped` steps removed nothing. */
@@ -29,6 +29,8 @@ export interface RetentionSweeperDeps {
     pruneHistoryOlderThan(id: string, cutoffMs: number): number
     removeOrphans(dir: string, liveIds: Set<string>, untouchedSinceMs: number): Promise<string[]>
   }
+  /** What residents' own programs keep (Scout's ticket store), pruned by the programs themselves. */
+  residentPrograms: { pruneOlderThanDays(days: number): Promise<number> }
   /** null where the awaiting list is not reachable from here (it lives in the Slack store). */
   slackAwaiting: { dropOlderThan(cutoffMs: number): number } | null
   now: () => number
@@ -57,6 +59,7 @@ export function createRetentionSweeper(deps: RetentionSweeperDeps): RetentionSwe
     scheduledLogs: async () => deps.scheduled.pruneFinished(cutoff),
     residentHistory: async () => deps.settings().residents
       .reduce((n, r) => n + deps.residentSpace.pruneHistoryOlderThan(r.id, cutoff), 0),
+    residentProgramData: async () => deps.residentPrograms.pruneOlderThanDays(deps.settings().dataRetentionDays),
     slackAwaiting: deps.slackAwaiting === null ? null : async () => deps.slackAwaiting?.dropOlderThan(deps.now() - AWAITING_KEPT_MS) ?? 0,
     orphanResidents: async () => (await deps.residentSpace.removeOrphans(
       deps.residentsDir, new Set(deps.settings().residents.map((r) => r.id)), deps.now() - ORPHAN_GRACE_MS,

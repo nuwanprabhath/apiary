@@ -5,12 +5,12 @@ import json
 import sys
 from datetime import datetime, timezone
 
-from tka import __version__, judge, updates
+from tka import __version__, judge, retention, updates
 from tka.config import load_config, state_dir
 from tka.due import due
 from tka.gitlab import GitLab
 from tka.rank import TIERS
-from tka.store import Store
+from tka.store import Busy, Store
 
 CRON = '5 * * * *'
 
@@ -76,6 +76,38 @@ def cmd_record(args):
         out(updates.record(c.store, args.batch_id))
     else:
         out(judge.record(c.store, args.stage, args.batch_id, c.cfg))
+    return 0
+
+
+def cmd_prune(args):
+    c = Ctx()
+    days = args.older_than_days if args.older_than_days is not None else c.cfg['retention_days']
+    try:
+        with c.store.lock():
+            out(retention.prune(c.store, days, now_utc()))
+    except Busy:
+        out({'removed': 0, 'busy': True})
+    return 0
+
+
+def cmd_export(args):
+    print(json.dumps(retention.export(Store(state_dir() / 'tka.db')), indent=1, default=str))
+    return 0
+
+
+def cmd_data(args):
+    out(retention.summary(Store(state_dir() / 'tka.db')))
+    return 0
+
+
+def cmd_erase(args):
+    if not args.yes:
+        print('This deletes every ticket, comment and judgment tka keeps. Run `tka erase --yes` to do it.', file=sys.stderr)
+        return 2
+    if not retention.erase(state_dir()):
+        print('A Scout cycle is reading tickets right now; nothing was erased. Try again when it finishes.')
+        return 1
+    print("Erased everything Scout kept: its tickets, comments, judgments and highlights. The next cycle starts afresh.")
     return 0
 
 
@@ -177,6 +209,20 @@ def build_parser():
     s.add_argument('iid', type=int, nargs='*')
     s.add_argument('--all', action='store_true', help='clear every highlighted update')
     s.set_defaults(func=cmd_seen)
+
+    s = sub.add_parser('prune', help='remove what is older than the retention (JSON)')
+    s.add_argument('--older-than-days', type=int, help='default: retention_days from the config')
+    s.set_defaults(func=cmd_prune)
+
+    s = sub.add_parser('export', help='everything tka keeps, as JSON')
+    s.set_defaults(func=cmd_export)
+
+    s = sub.add_parser('data', help='how much tka keeps (JSON)')
+    s.set_defaults(func=cmd_data)
+
+    s = sub.add_parser('erase', help='delete everything tka keeps (needs --yes)')
+    s.add_argument('--yes', action='store_true')
+    s.set_defaults(func=cmd_erase)
 
     s = sub.add_parser('list', help='a ranked list (markdown)')
     s.add_argument('--type', choices=['fix', 'feature', 'ci-testing', 'refactor', 'docs', 'investigation', 'other'])

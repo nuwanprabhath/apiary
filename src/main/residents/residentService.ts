@@ -28,6 +28,7 @@ import { isOnDuty } from '@shared/residentSchedule'
 import { dueTimes } from './residentDue'
 import { PendingChecks } from './pendingChecks'
 import { StatusPush } from './statusPush'
+import { programDataControl } from './residentProgramData'
 import { residentStatus, type Resident } from './residentStatus'
 
 /** Off duty, a resident's idle claude is stopped after this long. */
@@ -90,6 +91,8 @@ export class ResidentService {
   private readonly runnable: (c: ResidentConfig) => boolean
   private timer: NodeJS.Timeout | null = null
   private recheck: NodeJS.Timeout | null = null
+  /** What the kinds' programs keep, for Settings → Privacy's sweep, purge and export. */
+  readonly programData = programDataControl(this.residents, (r, argv) => this.runIn(r, argv))
   private readonly push = new StatusPush({
     list: () => this.list(),
     reportsProgress: (id) => this.residents.get(id)?.kind.progress !== undefined,

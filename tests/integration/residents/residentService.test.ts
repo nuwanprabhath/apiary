@@ -123,7 +123,7 @@ describe('ResidentService', () => {
       run: async (argv, cwd, env) => { runs.push({ argv, cwd, env }); return '| MR | state |\n' },
     })
     service.start()
-    expect(at(service.list(), 0).quickActions).toEqual([{ id: 'desk', label: 'Get the desk', opensPopup: true }, { id: 'broken', label: 'Broken', opensPopup: false }])
+    expect(at(service.list(), 0).quickActions).toEqual([{ id: 'desk', label: 'Get the desk', opensPopup: true, confirm: null }, { id: 'broken', label: 'Broken', opensPopup: false, confirm: null }])
     await service.quickAction('regent', 'desk')
     expect(runs).toEqual([{ argv: ['python3', '/res/mra', 'desk', 'grp/app'], cwd: join(dir, 'regent'), env: { MRA_CONFIG: join(dir, 'regent', 'mra.toml') } }])
     await service.quickAction('regent', 'broken')

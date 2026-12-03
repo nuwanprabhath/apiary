@@ -13,6 +13,7 @@ import type { SessionStore } from '../store/sessionStore'
 import { ImageStore } from '../media/imageStore'
 import { ResidentSpace } from '../residents/residentSpace'
 import { log } from '../log/logger'
+import { errorMessage } from '@shared/errors'
 import { createRetentionSweeper } from '../privacy/retentionSweeper'
 import { createPurgeService } from '../privacy/purgeService'
 import { createExportService } from '../privacy/exportService'
@@ -72,6 +73,7 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
     referencedImages: (since) => imagesNamedIn(store.visibleSessions().map((s) => s.filePath), since),
     scheduled: schedules.jobs,
     residentsDir: paths.residentsDir,
+    residentPrograms: { pruneOlderThanDays: (days) => residents.programData.pruneOlderThanDays(days) },
     residentSpace: {
       pruneHistoryOlderThan: (id, cutoff) => residents.pruneHistoryOlderThan(id, cutoff) ?? space(id).pruneHistoryOlderThan(cutoff),
       removeOrphans: (dir, live, untouchedSince) => ResidentSpace.removeOrphans(dir, live, untouchedSince),
@@ -93,7 +95,10 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
         run: async () => {
           for (const id of residentIds()) {
             await residents.clear(id)
-            await space(id).clearNotesAndState()
+            await residents.programData.erase(id).catch((e: unknown) => {
+              log.warn('privacy', 'a resident program could not erase its data; its folder is removed instead', { resident: id, error: errorMessage(e) })
+            })
+            await space(id).clearNotesAndState(residents.programData.dirsOf(id))
           }
         },
       },
@@ -110,7 +115,9 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
     },
     now: Date.now,
     digests: () => knowledge.store.allTopics(),
-    residents: () => residentIds().map((id) => ({ id, history: () => space(id).loadHistory(), notes: () => space(id).notes() })),
+    residents: () => residentIds().map((id) => ({
+      id, history: () => space(id).loadHistory(), notes: () => space(id).notes(), programData: () => residents.programData.exportOf(id),
+    })),
     settings: () => c.settingsService.get(),
   })
   const workers: PrivacyWorkers = { purge: (req) => purge.purge(req), export: () => exporter.export(), sweeper }

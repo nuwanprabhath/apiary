@@ -114,7 +114,12 @@ describe('the Scout kind', () => {
       if (run?.kind !== 'command') throw new Error(`${id} is not a command`)
       return expandArgv(run.argv, ctx)
     }
-    expect(kind.quickActions.map((a) => a.label)).toEqual(['What\'s for me', 'Top picks', 'Mark updates read', 'Scout now'])
+    expect(kind.quickActions.map((a) => a.label)).toEqual(['What\'s for me', 'Top picks', 'Mark updates read', 'Scout now', 'Erase stored data'])
+    expect(kind.quickActions.filter((a) => a.confirm !== undefined).map((a) => a.id)).toEqual(['erase-data'])
+    expect(argv('erase-data')).toEqual(['python3', `${TKA}/bin/tka`, 'erase', '--yes'])
+    expect(expandArgv(kind.programData?.pruneArgv(14) ?? [], ctx)).toEqual(['python3', `${TKA}/bin/tka`, 'prune', '--older-than-days', '14'])
+    expect(kind.programData?.dirs('/s')).toEqual(['/s/tka/state'])
+    expect(kind.toolPolicy?.disallowedTools).toContain('Bash(tka erase:*)')
     expect(argv('for-you')).toEqual(['python3', `${TKA}/bin/tka`, 'highlights'])
     expect(argv('seen-all')).toEqual(['python3', `${TKA}/bin/tka`, 'seen', '--all'])
     expect(expandArgv([...(kind.pending?.argv ?? [])], ctx)).toEqual(['python3', `${TKA}/bin/tka`, 'highlights', '--pending'])

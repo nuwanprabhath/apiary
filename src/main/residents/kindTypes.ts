@@ -64,7 +64,26 @@ export interface ResidentKindQuickAction {
   doing: string
   /** Whether the badge's menu opens the popup when it runs it; false for a slow check whose result is the badge's attention. */
   opensPopup: boolean
+  /** A destructive action's question: it is then a button in Settings, asked first, and not in the badge menu. */
+  confirm?: string
   run: ResidentQuickActionRun
+}
+
+/**
+ * Personal data the kind's own program keeps in the space (Scout's ticket store), so Settings →
+ * Privacy reaches it: the daily retention sweep, "Delete my data" and the export. Argvs may use
+ * `{bin:<name>}`.
+ */
+export interface ResidentProgramData {
+  /** Removes what is older than `days`; its stdout is JSON whose `removed` is how many records went. */
+  pruneArgv: (days: number) => string[]
+  /** Its stdout is everything the program keeps, written as `exportFile` in the resident's export folder. */
+  exportArgv: readonly string[]
+  exportFile: string
+  /** Erases everything the program keeps. */
+  eraseArgv: readonly string[]
+  /** The space's folders that hold it, emptied by "Delete my data" even when the program cannot run. */
+  dirs: (space: string) => string[]
 }
 
 /**
@@ -86,6 +105,8 @@ export interface ResidentKind {
    * re-reads it every couple of seconds then, so it must be cheap (a small file in its space).
    */
   progress?: (space: string, now: number) => ResidentProgress | null
+  /** Personal data its program keeps, for retention, erasure and export (`ResidentProgramData`). */
+  programData?: ResidentProgramData
   capabilities: readonly ResidentCapability[]
   /** Appended to claude's own system prompt; `name` is what the user calls it, `cycleMinutes` how often its cycle runs. */
   systemPrompt: (name: string, cycleMinutes?: number) => string
