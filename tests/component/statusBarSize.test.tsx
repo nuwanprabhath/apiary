@@ -41,17 +41,30 @@ const TIERS = [
   { px: 64, tier: 'tall', orb: 50, bee: 38, pot: 40 },
 ] as const
 
+/** The least a bar with a resident in it is: room for the pill, working or not (`--status-bar-height-working`). */
+const WITH_RESIDENTS = 28
+const shown = (px: number): number => Math.max(px, WITH_RESIDENTS)
+
 describe('the status bar height', () => {
-  it.each(TIERS)('$tier: sets data-size and the bar is $px px tall', async ({ px, tier }) => {
+  it.each(TIERS)('$tier: sets data-size and the bar is $px px tall (at least the residents\' room)', async ({ px, tier }) => {
     await mount(px)
     await until(() => bar().dataset.size === tier)
-    await expect.poll(height).toBe(px)
+    await expect.poll(height).toBe(shown(px))
   })
 
-  it('a working resident grows a compact bar, and never shrinks a tall one', async () => {
+  it('compact with no resident is 22 px', async () => {
+    saved(22)
+    await renderApp({ statusBar: [USAGE] })
+    await expect.poll(height).toBe(22)
+  })
+
+  it('a compact bar with residents keeps their room whether they work or not, and a tall one stays tall', async () => {
     const fake = await mount(22, 'reduced')
+    await expect.poll(height).toBe(WITH_RESIDENTS)
     fake.emit('residentsChanged', [regentStatus('working', 'Reading')])
-    await expect.poll(height).toBe(28)
+    await until(() => badge('regent').dataset.state === 'working')
+    await nextFrames(3)
+    expect(height()).toBe(WITH_RESIDENTS)
     unmountApp()
     const again = await mount(52, 'reduced')
     again.emit('residentsChanged', [regentStatus('working', 'Reading')])
@@ -89,17 +102,19 @@ describe('the status bar height', () => {
     await drag(handle()!, 0, -200)
     await expect.poll(height).toBe(64)
     await drag(handle()!, 0, 300)
-    await expect.poll(height).toBe(22)
+    await until(() => handle()!.getAttribute('aria-valuenow') === '22')
+    await expect.poll(height).toBe(WITH_RESIDENTS)
     handle()!.focus()
-    await userEvent.keyboard('{ArrowUp}')
-    await expect.poll(height).toBeGreaterThan(22)
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}')
+    await expect.poll(height).toBeGreaterThan(WITH_RESIDENTS)
     await userEvent.keyboard('{Escape}')
     await until(() => handle() === null)
   })
 
   it('resize mode holds through a press that outlasts the idle time after the last release, and ends after its own', async () => {
     const tag = (): Element | null => document.querySelector('[data-testid="status-bar-resize-tag"]')
-    await mount()
+    // Above the residents' room, so the bar follows every pixel of the drag.
+    await mount(34)
     await openMenu()
     await userEvent.click(menu()!.querySelector<HTMLElement>('[data-testid="context-menu-resize"]')!)
     await until(() => handle() !== null)

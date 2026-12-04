@@ -209,7 +209,7 @@
    * (main's TITLE_BAR_HEIGHT) — change both together. */
   --title-bar-height: 32px;
   --control-height-sm: calc(22px * var(--density));
-  /* The status bar while a resident works: room for its pill. */
+  /* The status bar with a resident in it: room for its pill, working or not. */
   --status-bar-height-working: calc(var(--control-height-sm) + 6px);
   /* Resize mode's handle along the status bar's top edge. */
   --status-bar-handle-height: 4px;

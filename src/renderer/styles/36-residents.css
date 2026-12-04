@@ -129,8 +129,14 @@
   --resident-tint-deep: var(--resident-ember-deep);
 }
 
+/*
+ * With a resident in it, the bar keeps its pill's room whatever the residents are doing. It used to
+ * grow only while one worked or had something for the person, and a resident that flips between
+ * working and idle all cycle (Scout) moved everything above it up and down: on Linux, where a
+ * scrollbar takes room, a pane's scrollbar came and went and pushed the panes sideways.
+ */
 .status-bar { transition: height 160ms ease-out; }
-.status-bar:has(.resident-badge:is([data-state="working"], [data-needs], [data-pending])) {
+.status-bar:has(.resident-badge) {
   height: max(var(--status-bar-height, var(--control-height-sm)), var(--status-bar-height-working));
 }
 

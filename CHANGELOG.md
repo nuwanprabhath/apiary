@@ -4,6 +4,17 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.101.1] - 2026-12-04
+
+### Fixed
+
+- The workspace no longer jiggles while a resident works. The status bar grew by 6 px whenever a
+  resident was working or had something for you, and shrank back when it went idle. Scout does
+  that many times a cycle, so everything above the bar moved up and down. On Linux a pane's
+  scrollbar came and went with it and pushed the panes sideways. With a resident in it, the bar now
+  keeps its pill's room all the time. A Compact bar with residents is that height; without
+  residents it is unchanged.
+
 ## [1.101.0] - 2026-12-04
 
 ### Added

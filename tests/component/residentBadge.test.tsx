@@ -71,13 +71,14 @@ describe('the resident badge', () => {
     expect(badge()!.getAttribute('aria-label')).toBe('Regent: asleep')
   })
 
-  it('working shows the activity text and the bar grows', async () => {
+  it('working shows the activity text in a bar that already has room for it', async () => {
     const { fake } = await renderApp({}, (f) => { withRegent(f) })
     await until(() => badge()?.dataset.state === 'idle')
     const idleHeight = bar()!.getBoundingClientRect().height
     fake.emit('residentsChanged', [regentStatus('working', 'Reading API auth')])
     await expect.element(page.getByTestId('resident-badge-regent')).toHaveTextContent('Reading API auth')
-    await until(() => bar()!.getBoundingClientRect().height >= idleHeight + 5)
+    expect(bar()!.getBoundingClientRect().height).toBe(idleHeight)
+    expect(badge()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(bar()!.getBoundingClientRect().bottom)
   })
 
   it('click toggles the popup', async () => {

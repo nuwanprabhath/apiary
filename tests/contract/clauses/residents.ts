@@ -109,7 +109,7 @@ export function defineResidentsClauses(ctx: Ctx): void {
         ['project', 'text', true], ['repoPath', 'folder', true], ['username', 'text', false], ['askBeforeActing', 'choice', false],
       ])
       expect(at(kinds, 2).optionFields.map((f) => [f.key, f.input, f.required])).toEqual([
-        ['project', 'text', true], ['repoPath', 'folder', true], ['username', 'text', false], ['leads', 'text', false],
+        ['project', 'text', true], ['repoPath', 'folder', true], ['username', 'text', false], ['leads', 'text', false], ['judgeBudget', 'text', false],
       ])
       expect(at(kinds, 2).appearance).toEqual({ glyph: 'compass', palette: 'ember', animation: 'seek' })
       expect(at(kinds, 0).blurb).not.toBe('')
