@@ -4,6 +4,16 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.102.1] - 2026-12-04
+
+### Fixed
+
+- Scout's daily clean-up no longer deletes the old comments of tickets that are still open. The
+  next sync read them again and stored them as new, so Scout's comment count swung up and down and
+  its sync reported old comments as new. They never reached your highlights. An open ticket's
+  comments now stay while it is open, as the ticket itself does; those of closed tickets still go
+  after the retention period.
+
 ## [1.102.0] - 2026-12-04
 
 ### Added

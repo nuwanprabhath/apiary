@@ -49,12 +49,20 @@ class RetentionTest(unittest.TestCase):
         res = retention.prune(self.store, 30, NOW)
         self.assertEqual([r[0] for r in self.store.db.execute('SELECT iid FROM tickets ORDER BY iid')], [1, 3])
         self.assertEqual(self.count('judgments', 'iid=2'), 0)
-        self.assertEqual(self.count('comments'), 2)
-        self.assertEqual(self.count('comments', "body='old'"), 0)
+        # The open ticket keeps its old comment (each sync reads it again); the recently closed one loses its old one.
+        self.assertEqual(self.count('comments'), 3)
+        self.assertEqual(self.count('comments', "body='old'"), 1)
+        self.assertEqual(self.count('comments', "body='old' AND iid=1"), 1)
         self.assertEqual(self.count('updates'), 2)
         self.assertEqual(res['by_kind']['closed_tickets'], 1)
         self.assertGreater(res['removed'], 0)
         self.assertEqual(retention.prune(self.store, 30, NOW)['removed'], 0)
+
+    def test_a_sync_after_a_prune_finds_no_new_comments_on_an_open_ticket(self):
+        self.add(1)
+        retention.prune(self.store, 30, NOW)
+        again = self.store.add_comments(1, [note(10, 'alice', 'old', at='2026-09-01T00:00:00Z'), note(11, 'alice', 'new', at='2026-12-02T00:00:00Z')])
+        self.assertEqual(again, [])
 
     def test_prune_keeps_the_newest_runs_and_drops_old_batch_files_and_stale_reject_counts(self):
         self.add(1)

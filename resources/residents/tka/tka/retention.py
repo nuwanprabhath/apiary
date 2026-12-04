@@ -2,7 +2,7 @@
 
 tka mirrors GitLab tickets into `<state>/tka.db` so it reads each ticket once and remembers its
 judgment. Open tickets stay while they are open (each sync re-reads them). Everything else is age-
-limited by `prune`: closed tickets and all that hangs off them, comments, highlighted updates and
+limited by `prune`: closed tickets and all that hangs off them, comments of tickets no longer open, highlighted updates and
 run records older than the cutoff, unrecorded batch files after a day, and the counters of rejected
 verdicts for things that are gone. `export` writes all of it as one JSON document; `erase` deletes
 the store and its files.
@@ -39,7 +39,9 @@ def prune(store, days, now, clock=time.time):
         marks = ','.join('?' * len(gone))
         for table in ('comments', 'judgments', 'checks', 'updates', 'user_actions', 'tickets'):
             removed[f'{table}_of_closed'] = _delete_where(db, table, f'iid IN ({marks})', gone)
-    removed['comments'] = _delete_where(db, 'comments', 'created_at < ?', (cut,))
+    # An open ticket's comments stay while it is open, as the ticket does: each sync reads them
+    # again, so deleting them only had the next sync store them anew and count them as new.
+    removed['comments'] = _delete_where(db, 'comments', "created_at < ? AND iid NOT IN (SELECT iid FROM tickets WHERE state='open')", (cut,))
     removed['updates'] = _delete_where(db, 'updates', 'created_at < ?', (cut,))
     removed['runs'] = _delete_where(db, 'runs', f'started < ? AND id NOT IN (SELECT id FROM runs ORDER BY id DESC LIMIT {RUNS_ALWAYS_KEPT})', (cut,))
     db.commit()
