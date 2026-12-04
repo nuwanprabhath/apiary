@@ -34,7 +34,7 @@ describe('a resident driven from outside', () => {
     dirs.push(root)
     const settings: ResidentSettings = { get: () => [config], set: () => {}, onChange: () => () => {} }
     const service = new ResidentService({
-      settings, root, knowledge: null, digest: null, usagePercent: () => null,
+      settings, root, knowledge: null, digest: null, usagePercent: () => null, weeklyUsagePercent: () => null,
       claudeBin: () => FAKE, launchEnv: () => ({}),
       tools: { session: () => null, openSession: () => {}, openTabs: () => [], focusedWindow: () => null },
       onChanged: () => {}, onMessage: () => {}, version: '0.0.0', now: () => SATURDAY,

@@ -4,6 +4,16 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.102.0] - 2026-12-04
+
+### Added
+
+- **Pause judging at weekly usage**, a setting on Scout's card (default 80%). While your Claude
+  weekly usage is at or above it, Scout stops judging tickets and checking old bugs, the parts that
+  use the most. It still syncs tickets and sorts new comments, and judging carries on once usage
+  drops. Set 0 to never pause. It needs the Claude usage item in the status bar, which is where
+  Apiary learns your weekly usage; without it nothing pauses.
+
 ## [1.101.4] - 2026-12-04
 
 ### Fixed

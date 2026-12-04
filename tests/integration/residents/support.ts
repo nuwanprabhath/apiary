@@ -87,13 +87,14 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-export function build(configs: ResidentConfig[], opts: { usage?: number | null; kinds?: Partial<ResidentKind>; run?: RunCommand; knowledge?: SessionKnowledge; privacyGate?: ResidentGate } = {}) {
+export function build(configs: ResidentConfig[], opts: { usage?: number | null; weekly?: number | null; kinds?: Partial<ResidentKind>; run?: RunCommand; knowledge?: SessionKnowledge; privacyGate?: ResidentGate } = {}) {
   const settings = memorySettings(configs)
   const digest = fakeDigest()
   const changes: ResidentStatus[][] = []
   const service = new ResidentService({
     settings, root: dir, knowledge: opts.knowledge ?? null, digest,
     usagePercent: () => opts.usage ?? null,
+    weeklyUsagePercent: () => opts.weekly ?? null,
     claudeBin: () => 'claude',
     launchEnv: () => ({}),
     tools: { session: () => null, openSession: () => {}, openTabs: () => [], focusedWindow: () => null },

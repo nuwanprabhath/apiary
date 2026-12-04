@@ -22,6 +22,16 @@ export function instantMatchPolicy(text: string): InstantMatchPolicy {
   return { kind: 'lookup', words }
 }
 
+/** The index is asked for more than the three shown, so dropping weak title hits still leaves some. */
+const INSTANT_CANDIDATES = 6
+
+/** What a message sent to a resident answers with at once: none unless its kind has `instantMatches` and the index is there. */
+export async function instantMatchesFor(text: string, enabled: boolean, knowledge: { find: (q: string, limit: number) => Promise<readonly SessionHit[]> } | null): Promise<SessionHit[]> {
+  const policy = enabled ? instantMatchPolicy(text) : { kind: 'none' as const }
+  if (knowledge === null || policy.kind === 'none') return []
+  return instantHits(policy, await knowledge.find(text, INSTANT_CANDIDATES))
+}
+
 /** The hits a policy keeps: a `title` hit only when its title has every word the message asked for. */
 export function instantHits(policy: InstantMatchPolicy, hits: readonly SessionHit[]): SessionHit[] {
   if (policy.kind === 'none') return []

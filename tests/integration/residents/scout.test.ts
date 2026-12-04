@@ -57,7 +57,7 @@ describe.runIf(hasPython)('the bundled tka, run (needs python3)', PYTHON_TESTS, 
     let list = [config]
     const settings: ResidentSettings = { get: () => list, set: (l) => { list = l }, onChange: () => () => {} }
     const service = new ResidentService({
-      settings, root: join(dir, 'residents'), knowledge: null, digest: null, usagePercent: () => null,
+      settings, root: join(dir, 'residents'), knowledge: null, digest: null, usagePercent: () => null, weeklyUsagePercent: () => null,
       claudeBin: () => 'claude', launchEnv: () => ({}),
       tools: { session: () => null, openSession: () => {}, openTabs: () => [], focusedWindow: () => null },
       onChanged: () => {}, onMessage: () => {}, version: '0.0.0',

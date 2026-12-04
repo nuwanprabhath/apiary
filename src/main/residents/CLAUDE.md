@@ -29,6 +29,8 @@ kind's own `options`). Regent is the first kind, the MR desk the second, Scout t
     15, 30 or 60; null is the kind's). The quick action id `cycle` (`CYCLE_ACTION_ID`, Settings'
     Check now) sends it at once. `status.cycle` (`cycle.ts`) says the interval, the next one and
     whether the running turn is one; `apiary_status` says the same;
+  - `beforeCycle?(config, space, usage)`: runs just before each cycle prompt goes, with the
+    default account's Claude weekly usage (`residentUsage.ts`; null until the usage item fetched it);
   - `pending?`: what waits on the user to finish (`ResidentPending`; the MR desk's unpublished
     drafts, from `mra drafts`): a command main runs after each finished answer and every
     `everyMinutes` while the resident is enabled and set up (`pendingChecks.ts`, one run at a time,
@@ -238,6 +240,9 @@ the user replies on the ticket, it closes, or they say they saw it (`tka seen`).
   each daily sweep (30 days) and by Apiary's retention sweep (`programData`, `dataRetentionDays`).
   `tka export` is the export's `<export>/residents/<id>/tka.json`; `tka erase --yes` is "Erase stored data" on the card and
   part of "Delete my data". Its claude may not run `tka erase` (`SCOUT_BLOCKED`).
+- **Judging pauses on weekly usage.** `beforeCycle` writes `<space>/tka/usage.json` (`tkaUsageFile`);
+  tka's judge and check stages hand out nothing while it is at or above "Pause judging at weekly
+  usage" (default 80, `pause_judging_at_weekly_percent`), and ignore a reading over three hours old.
 - **tka's store** takes a file lock around its migrations: the badge's check and a quick action
   start two tka processes on a new space at once, and both used to create the tables.
 

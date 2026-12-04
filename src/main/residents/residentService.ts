@@ -3,6 +3,7 @@ import type {
 } from '@shared/domain/residents'
 import { CYCLE_ACTION_ID } from '@shared/domain/residents'
 import type { PrivacyFeature } from '@shared/domain/privacy'
+import { beforeCycle, overLimit } from './residentUsage'
 import { digestPausedFor, gateAllows, type ResidentGate } from './residentPrivacy'
 import type { DigestJob, SessionKnowledge } from '../knowledge/types'
 import type { LoginShellSpawn } from '../exec/spawnLoginShell'
@@ -10,7 +11,7 @@ import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import { STARTING } from './activity'
 import { cycleDue } from './cycleDue'
-import { instantHits, instantMatchPolicy } from './instantMatches'
+import { instantMatchesFor } from './instantMatches'
 import { approvalControlFor } from './approvalControl'
 import { kindInfos, kindOf, newResident, unknownKindFilter, type ResidentKind } from './kinds'
 import { McpServer } from './mcp/server'
@@ -38,8 +39,6 @@ const RECHECK_MS = 5 * 60 * 1000
 /** Status changes inside this window go out as one `residentsChanged`. */
 const SEND_MAX = 8000
 const noResident = (id: string): never => { throw new Error(`No resident ${id}`) }
-/** The index is asked for more than the three shown, so dropping weak title hits still leaves some. */
-const INSTANT_CANDIDATES = 6
 
 /** The `residents` setting, as the service reads and writes it. */
 export interface ResidentSettings {
@@ -59,6 +58,8 @@ export interface ResidentServiceDeps {
   digest: DigestJob | null
   /** The 5-hour usage the Claude usage plugin last fetched, in percent, or null when it has none. */
   usagePercent: () => number | null
+  /** The 7-day limit's use in percent (the default account), or null when not known. */
+  weeklyUsagePercent: () => number | null
   claudeBin: () => string | undefined
   /** The default account's launch environment. */
   launchEnv: () => Record<string, string>
@@ -179,10 +180,9 @@ export class ResidentService {
     if (!resident.config.enabled) throw new Error(`${resident.config.name} is not enabled`)
     if (text.trim() === '' || text.length > SEND_MAX) throw new Error(`A message is 1 to ${String(SEND_MAX)} characters`)
     resident.turnSeq = ++this.seq
+    if (origin === 'cycle') beforeCycle(resident, this.deps.weeklyUsagePercent())
     fireAndForget(resident.chat.send(text, doing, { origin }), 'residents')
-    const policy = resident.kind.instantMatches ? instantMatchPolicy(text) : { kind: 'none' as const }
-    if (this.deps.knowledge === null || policy.kind === 'none') return []
-    return instantHits(policy, await this.deps.knowledge.find(text, INSTANT_CANDIDATES))
+    return instantMatchesFor(text, resident.kind.instantMatches, this.deps.knowledge)
   }
 
   /** A message from outside the popup (see `ResidentOutside`): claude is sent `text`, the chat shows `shown` marked `via`. */
@@ -421,9 +421,7 @@ export class ResidentService {
   private allows(feature: PrivacyFeature): boolean { return gateAllows(this.deps.privacyGate, feature) }
 
   private overUsage(id: string): boolean {
-    const limit = this.residents.get(id)?.config.pauseAboveUsagePercent ?? 0
-    const used = this.deps.usagePercent()
-    return limit > 0 && used !== null && used >= limit
+    return overLimit(this.residents.get(id)?.config.pauseAboveUsagePercent ?? 0, this.deps.usagePercent())
   }
 
   /** One timer, to the earliest schedule boundary, idle stop or cycle. */

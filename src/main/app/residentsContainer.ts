@@ -93,6 +93,7 @@ export function createResidents(o: {
     knowledge: scoped.knowledge,
     digest: o.knowledge.digester,
     usagePercent: () => o.service.plugins.usage.fiveHourPercent(o.accounts.defaultId()),
+    weeklyUsagePercent: () => o.service.plugins.usage.sevenDayPercent(o.accounts.defaultId()),
     claudeBin: () => o.service.claudeBin ?? undefined,
     launchEnv: () => o.accounts.launchEnv(o.accounts.defaultId()),
     tools: {

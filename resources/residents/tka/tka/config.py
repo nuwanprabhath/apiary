@@ -31,6 +31,7 @@ DEFAULTS = {
     'release_branch_regex': r'^(?:release/)?v?(\d+)\.(\d+)\.(\d+)$',
     'release_active_days': 30, 'someday_labels': [], 'live_branches': ['origin/main'],
     'weight_means': 'priority',
+    'pause_judging_at_weekly_percent': None,  # None or 0: never; Apiary sets it from Scout's settings
     'retention_days': 30, 'watch_lookback_days': 60, 'updates_model': 'haiku', 'updates_batch_size': 12,
 }
 
@@ -55,6 +56,23 @@ def load_config(path=None):
     cfg['repo_paths'] = [str(Path(p).expanduser()) for p in cfg['repo_paths']]
     cfg['wip_exclude_paths'] = [str(Path(p).expanduser()) for p in cfg['wip_exclude_paths']]
     return cfg
+
+
+USAGE_STALE_S = 3 * 3600
+
+
+def weekly_usage(now_s, path=None):
+    """The Claude weekly usage Apiary wrote beside the config before this cycle (`usage.json`), in
+    percent; None when there is no such file, it says nothing, or it is older than USAGE_STALE_S."""
+    path = Path(path) if path else config_path().parent / 'usage.json'
+    try:
+        u = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    pct, at = u.get('weekly_percent'), u.get('written_at')
+    if not isinstance(pct, (int, float)) or not isinstance(at, (int, float)) or now_s - at > USAGE_STALE_S:
+        return None
+    return pct
 
 
 def state_dir():

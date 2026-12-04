@@ -20,6 +20,11 @@ export class UsageFeed {
     return this.latest.get(account)?.fiveHour?.utilization ?? null
   }
 
+  /** The 7-day window's use in percent, or null when the plugin has not fetched it. */
+  sevenDayPercent(account: AccountId): number | null {
+    return this.latest.get(account)?.sevenDay?.utilization ?? null
+  }
+
   /**
    * When the account can send again: the reset of the window that is used up (at or near 100%), the
    * later one when several are; null when none is, or the plugin has not fetched.

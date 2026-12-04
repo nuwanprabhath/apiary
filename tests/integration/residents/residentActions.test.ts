@@ -85,6 +85,19 @@ describe('a quick action shows that it is happening', () => {
     expect(other.list()[0]).toMatchObject({ state: 'working', activity: 'Checking your MRs' })
   })
 
+  it('hands the kind the weekly usage just before a cycle prompt, and not before an ordinary message', async () => {
+    vi.setSystemTime(FRIDAY(12))
+    const { run } = heldRunner()
+    const beforeCycle = vi.fn()
+    const { service } = build([desk()], { kinds: { setup: () => null, prepare: undefined, beforeCycle }, run, weekly: 83 })
+    service.start()
+    await service.send('desk', 'what is waiting on me?')
+    expect(beforeCycle).not.toHaveBeenCalled()
+    await service.quickAction('desk', CYCLE_ACTION_ID)
+    expect(beforeCycle).toHaveBeenCalledTimes(1)
+    expect(beforeCycle.mock.calls[0]?.[2]).toEqual({ weeklyPercent: 83 })
+  })
+
   it('turning a resident on says "Starting" until its claude is up', async () => {
     vi.setSystemTime(FRIDAY(12))
     const { run } = heldRunner()

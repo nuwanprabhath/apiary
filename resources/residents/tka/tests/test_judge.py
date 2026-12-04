@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -195,6 +196,32 @@ class JudgeTest(unittest.TestCase):
                 self.store.put_judgment(i, self.store.ticket(i)['facts']['content_hash'], 1, good(i))
             self.assertEqual(with_judging(quiet, self.store, cfg), quiet)
             self.assertFalse(with_judging(quiet, self.store, dict(cfg, max_judgments_per_cycle=40))['quiet'])
+
+    def _usage(self, percent, age_s=0):
+        cfg_file = Path(self.tmp.name) / 'config.json'
+        (cfg_file.parent / 'usage.json').write_text(json.dumps({'weekly_percent': percent, 'written_at': time.time() - age_s}))
+        return mock.patch.dict(os.environ, {'TKA_CONFIG': str(cfg_file)})
+
+    def test_judging_pauses_at_the_weekly_usage_set_and_says_why(self):
+        self._cycle_with_backlog(10)
+        cfg = dict(CFG, pause_judging_at_weekly_percent=80)
+        with self._usage(83):
+            held = judge.build_batch(self.store, 'judge', cfg, prompts_dir=self.prompts)
+            self.assertEqual((held['empty'], held['reason'], held['backlog']), (True, 'usage', 10))
+            self.assertIn('weekly usage is 83%', held['note'])
+            self.assertEqual(judge.build_batch(self.store, 'check', cfg, prompts_dir=self.prompts)['empty'], True)
+            # 0 never pauses; nor does a limit not reached.
+            self.assertIn('iids', judge.build_batch(self.store, 'judge', dict(cfg, pause_judging_at_weekly_percent=0), prompts_dir=self.prompts))
+        with self._usage(79):
+            self.assertIn('iids', judge.build_batch(self.store, 'judge', cfg, prompts_dir=self.prompts))
+
+    def test_a_stale_or_missing_usage_reading_does_not_pause(self):
+        self._cycle_with_backlog(10)
+        cfg = dict(CFG, pause_judging_at_weekly_percent=80)
+        with self._usage(95, age_s=4 * 3600):
+            self.assertIn('iids', judge.build_batch(self.store, 'judge', cfg, prompts_dir=self.prompts))
+        with self._usage(None):
+            self.assertIn('iids', judge.build_batch(self.store, 'judge', cfg, prompts_dir=self.prompts))
 
     def test_rejudge(self):
         self.add(issue(1))

@@ -33,6 +33,24 @@ function judgeBudget(text: string): number {
   return n >= 1 && n <= JUDGE_BUDGET_MAX ? n : TKA_JUDGE_BUDGET
 }
 
+/** The weekly usage, in percent, at which judging pauses unless the user sets another (0 never). */
+export const TKA_WEEKLY_PAUSE = 80
+
+/** The "Pause judging at weekly usage" option as 0 to 100, or the default. */
+function weeklyPause(text: string): number {
+  const n = /^\d+$/.test(text) ? Number(text) : Number.NaN
+  return n >= 0 && n <= 100 ? n : TKA_WEEKLY_PAUSE
+}
+
+/**
+ * `<space>/tka/usage.json`, written before each cycle: the Claude weekly usage main last knew
+ * (null when the usage item has not fetched it) and when, in epoch seconds. tka pauses judging when
+ * it is at or above `pause_judging_at_weekly_percent`, and ignores a stale file.
+ */
+export function tkaUsageFile(weeklyPercent: number | null, nowMs: number): { weekly_percent: number | null; written_at: number } {
+  return { weekly_percent: weeklyPercent, written_at: Math.round(nowMs / 1000) }
+}
+
 const usernamesIn = (text: string): string[] => text.split(/[\s,]+/).map((n) => n.replace(/^@/, '')).filter((n) => n !== '')
 
 /**
@@ -54,6 +72,7 @@ export function tkaConfigFor(options: Readonly<Record<string, string>>): Record<
     assigned_check_hours: 1,
     max_judgments_per_cycle: judgeBudget(optionOf(options, 'judgeBudget')),
     max_judgments_per_sweep: judgeBudget(optionOf(options, 'judgeBudget')) * 4,
+    pause_judging_at_weekly_percent: weeklyPause(optionOf(options, 'pauseJudgingAtWeekly')),
   }
 }
 

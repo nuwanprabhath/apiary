@@ -118,6 +118,11 @@ export interface ResidentKind {
   quickActions: readonly ResidentKindQuickAction[]
   /** What `{bin:<name>}` in a command expands to: an argv prefix. */
   bins: Readonly<Record<string, () => string[]>>
+  /**
+   * Runs just before each cycle prompt goes (scheduled or "Check now"), with what main knows of the
+   * user's Claude usage then: Scout writes it for `tka`, which pauses judging above a set share.
+   */
+  beforeCycle?: (config: ResidentConfig, space: string, usage: { weeklyPercent: number | null }) => void
   /** A prompt sent to its chat every `everyMinutes` (or the resident's `cycleEveryMinutes`) while on duty, enabled, idle and set up. */
   cycle?: { everyMinutes: number; prompt: string; doing: string }
   /**

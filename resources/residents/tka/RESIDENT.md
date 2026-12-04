@@ -51,7 +51,9 @@ Apiary sends the cycle prompt on its schedule. Each time:
    batch in a single message, then `tka record --stage judge <batch_id>` for
    each. Stop when `judge-batch` returns `empty: true`, or after 4 rounds.
    An empty answer is not a fault: `reason: done` means nothing is left,
-   and `reason: budget` means this cycle's judging budget is used up, with
+   `reason: usage` means judging is paused because the user's weekly
+   Claude usage is high (say so once, with the `note`), and
+   `reason: budget` means this cycle's judging budget is used up, with
    `backlog` tickets waiting and a `note` saying why. `remaining` counts
    only what this cycle may still hand out. Say it once in plain words
    (for example "28 more tickets wait for the next cycle's budget") and

@@ -38,14 +38,14 @@ beforeEach(() => { space = mkdtempSync(join(tmpdir(), 'apiary-scout-')) })
 afterEach(() => { rmSync(space, { recursive: true, force: true }) })
 
 describe('the Scout kind', () => {
-  it('is a compass that seeks in an ember glow, hourly on weekdays, with no digest and its own five settings', () => {
+  it('is a compass that seeks in an ember glow, hourly on weekdays, with no digest and its own six settings', () => {
     const kind = scout()
     expect(kind.defaults).toMatchObject({ name: 'Scout', model: 'sonnet', permissionMode: 'auto', schedule: { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' } })
     expect(kind.appearance).toEqual({ glyph: 'compass', palette: 'ember', animation: 'seek' })
     expect(kind.digests).toBe(false)
     expect(kind.capabilities).not.toContain('gitlab.approve')
     expect(kind.optionFields.map((f) => [f.key, f.input, f.required])).toEqual([
-      ['project', 'text', true], ['repoPath', 'folder', true], ['username', 'text', false], ['leads', 'text', false], ['judgeBudget', 'text', false],
+      ['project', 'text', true], ['repoPath', 'folder', true], ['username', 'text', false], ['leads', 'text', false], ['pauseJudgingAtWeekly', 'text', false], ['judgeBudget', 'text', false],
     ])
     expect(kind.cycle).toEqual({ everyMinutes: 60, prompt: 'Run one Scout cycle.', doing: 'Scouting your tickets' })
     expect(kindInfos().find((k) => k.id === 'scout')).toMatchObject({ defaultName: 'Scout', cycleMinutes: 60 })
@@ -93,16 +93,31 @@ describe('the Scout kind', () => {
     expect(JSON.parse(readFileSync(join(space, 'tka', 'config.json'), 'utf8'))).toEqual({
       project: 'grp/app', gitlab_host: 'gitlab.example', repo_paths: ['/code/app'], username: 'me',
       lead_usernames: ['lead1', 'lead2'], active_hours: null, assigned_check_hours: 1,
-      max_judgments_per_cycle: 16, max_judgments_per_sweep: 64,
+      max_judgments_per_cycle: 16, max_judgments_per_sweep: 64, pause_judging_at_weekly_percent: 80,
     })
     expect(tkaConfigFor({ project: 'a/b', repoPath: '/r', username: '  ' })).not.toHaveProperty('username')
     expect(tkaConfigFor({ project: 'a/b', repoPath: '/r', judgeBudget: ' 40 ' })).toMatchObject({ max_judgments_per_cycle: 40, max_judgments_per_sweep: 160 })
+    expect(tkaConfigFor({ project: 'a/b', repoPath: '/r', pauseJudgingAtWeekly: '0' })).toMatchObject({ pause_judging_at_weekly_percent: 0 })
+    expect(tkaConfigFor({ project: 'a/b', repoPath: '/r', pauseJudgingAtWeekly: '65' })).toMatchObject({ pause_judging_at_weekly_percent: 65 })
+    expect(tkaConfigFor({ project: 'a/b', repoPath: '/r', pauseJudgingAtWeekly: '120' })).toMatchObject({ pause_judging_at_weekly_percent: 80 })
     for (const bad of ['0', '-3', '2.5', 'lots', '999']) {
       expect(tkaConfigFor({ project: 'a/b', repoPath: '/r', judgeBudget: bad })).toMatchObject({ max_judgments_per_cycle: 16 })
     }
     expect(kind.env?.(configured(kind), space)).toEqual({
       TKA_CONFIG: join(space, 'tka', 'config.json'), TKA_STATE_DIR: join(space, 'tka', 'state'), PATH: `${join(space, 'bin')}:/usr/bin:/bin`,
     })
+  })
+
+  it('writes the weekly usage beside its config before each cycle, for tka to pause judging on', async () => {
+    const kind = scout()
+    const config = configured(kind, { project: 'grp/app', repoPath: '/code/app' })
+    await kind.prepare?.(config, space)
+    kind.beforeCycle?.(config, space, { weeklyPercent: 83 })
+    const written = JSON.parse(readFileSync(join(space, 'tka', 'usage.json'), 'utf8')) as { weekly_percent: unknown; written_at: number }
+    expect(written.weekly_percent).toBe(83)
+    expect(Math.abs(written.written_at - Date.now() / 1000)).toBeLessThan(60)
+    kind.beforeCycle?.(config, space, { weeklyPercent: null })
+    expect(JSON.parse(readFileSync(join(space, 'tka', 'usage.json'), 'utf8'))).toMatchObject({ weekly_percent: null })
   })
 
   it('does not write a config tka would refuse until a project and a clone are set', async () => {

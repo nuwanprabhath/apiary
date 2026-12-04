@@ -40,6 +40,9 @@ repo root.
   pruning read it instead of the file's mtime, which comes from the filesystem's clock. Under a faked
   clock every batch looked expired, in-flight tickets stopped counting against the budget, and a test
   looped forever (the nightly clock run).
+- **Judging pauses on weekly usage** (`config.weekly_usage`, `judge.usage_pause`): Apiary writes
+  `usage.json` beside the config before each cycle (the Claude weekly usage it knows); at or above
+  `pause_judging_at_weekly_percent` the judge and check stages hand out nothing (`reason: usage`).
 - **Numbered listings** (`tka/numbering.py`, `tests/test_numbering.py`): `update`, `list` and
   `highlights` number sections and items (`**2.1**`), and every ticket argument accepts such a number,
   resolved against the listing shown last.

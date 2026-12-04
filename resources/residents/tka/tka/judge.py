@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from tka import progress
-from tka.config import state_dir
+from tka.config import state_dir, weekly_usage
 from tka.signals import parse_ts
 
 PROMPTS_DIR = Path(__file__).resolve().parent.parent / 'prompts'
@@ -149,9 +149,22 @@ def select(store, stage, limit, cfg, prompts_dir=None, now=None):
     return [f['iid'] for f in out[:limit]]
 
 
+def usage_pause(cfg, now_s=None):
+    """The weekly usage when it is at or above the share set for pausing judging, else None."""
+    limit = cfg.get('pause_judging_at_weekly_percent')
+    if not limit:
+        return None
+    used = weekly_usage(time.time() if now_s is None else now_s)
+    return used if used is not None and used >= limit else None
+
+
 def budget(store, stage, cfg):
     """How many verdicts this run may still hand out: the cap for the last sync's kind, less what
-    was recorded since it started and what sits in unrecorded batches."""
+    was recorded since it started and what sits in unrecorded batches. Nothing while the weekly
+    usage is at or above the share set for pausing."""
+    paused = usage_pause(cfg)
+    if paused is not None:
+        return {'left': 0, 'cap': 0, 'used': 0, 'handed_out': 0, 'per': 'cycle', 'usage': paused}
     run = store.last_run(ok=True)
     kind = run['kind'] if run else 'sweep'
     if stage == 'check':
@@ -182,6 +195,10 @@ def handout_lock():
 def _empty(stage, backlog, b):
     if backlog == 0:
         return {'empty': True, 'reason': 'done', 'backlog': 0}
+    if 'usage' in b:
+        return {'empty': True, 'reason': 'usage', 'backlog': backlog, 'budget': b,
+                'note': (f"judging is paused: your Claude weekly usage is {b['usage']:.0f}%, at or above the share set "
+                         f"in Settings (\"Pause judging at weekly usage\"); {backlog} tickets wait until it drops")}
     if b['handed_out'] and b['left'] == 0 and b['used'] + b['handed_out'] <= b['cap']:
         why = (f"the rest of this {b['per']}'s budget is in batches already handed out; record them, "
                f"then {backlog} tickets wait for the next {b['per']}")
