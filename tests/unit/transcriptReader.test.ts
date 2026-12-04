@@ -31,7 +31,8 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   }
 })
 import { TranscriptReader, toMessage } from '../../src/main/transcript/transcriptReader'
-import { BackgroundTaskTally, chatItems } from '@shared/chatTimeline'
+import { chatItems } from '@shared/chatTimeline'
+import { BackgroundTaskTally } from '@shared/backgroundTasks'
 
 let dir: string
 let reader: TranscriptReader

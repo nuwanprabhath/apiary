@@ -1,6 +1,6 @@
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { BackgroundTaskModel } from '@shared/chatTimeline'
+import type { BackgroundTaskModel } from '@shared/backgroundTasks'
 import { isRecord } from '@shared/guards'
 import { realPathInside } from '../fs/confine'
 import { decodeEntry } from '../transcript/claudeEntry'

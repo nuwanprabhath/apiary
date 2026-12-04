@@ -1,6 +1,6 @@
 import type { SessionId } from '@shared/domain/ids'
 import type { TranscriptPage } from '@shared/domain/transcript'
-import type { BackgroundTaskModel, BackgroundTaskOutput } from '@shared/chatTimeline'
+import type { BackgroundTaskModel, BackgroundTaskOutput } from '@shared/backgroundTasks'
 import type { TranscriptFindResult } from '@shared/ipc/contract'
 import { bestEffort } from './policy'
 

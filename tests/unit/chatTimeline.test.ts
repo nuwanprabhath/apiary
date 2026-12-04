@@ -1,7 +1,8 @@
 import { must } from './support/must'
 import { describe, it, expect } from 'vitest'
 import type { TranscriptMessage } from '@shared/domain/transcript'
-import { BackgroundTaskTally, chatItems, describeTool, lastPrompt, latestTurn, mergeLive, runningBackgroundTasks, stillQueued, withFileDetails, withoutToolCalls } from '@shared/chatTimeline'
+import { chatItems, describeTool, lastPrompt, latestTurn, mergeLive, stillQueued, withoutToolCalls } from '@shared/chatTimeline'
+import { BackgroundTaskTally, runningBackgroundTasks, withFileDetails } from '@shared/backgroundTasks'
 
 const msg = (uuid: string, role: 'user' | 'assistant', blocks: TranscriptMessage['blocks']): TranscriptMessage =>
   ({ uuid, role, timestampMs: null, isSidechain: false, blocks })

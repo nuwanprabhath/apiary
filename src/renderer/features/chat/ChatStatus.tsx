@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import type { BackgroundTask } from '@shared/chatTimeline'
+import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { SessionId } from '@shared/domain/ids'
 import { formatDuration } from '@shared/time'
 import { usePendingSwitch } from '../../state/accountSwitch'

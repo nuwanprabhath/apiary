@@ -181,6 +181,18 @@ describe('chat protocol', () => {
     expect(reduce(s, { type: 'system', subtype: 'background_tasks_changed', tasks: [] }).backgroundTasks).toEqual([])
   })
 
+  it("drops a task from claude's list when claude says its run ended, even with no new list", () => {
+    // Recorded from claude 2.1.334: each run ends with task_updated (status completed) and task_notification.
+    const two = reduce(emptyChatState(asSessionId('s')), { type: 'system', subtype: 'background_tasks_changed', tasks: [
+      { task_id: 'a1', task_type: 'local_agent', description: 'Read the flavours page' }, { task_id: 'a2', task_type: 'local_agent', description: 'Read the AZ pages' },
+    ] }, 1000)
+    const updated = reduce(two, { type: 'system', subtype: 'task_updated', task_id: 'a1', run_id: 'r1', patch: { status: 'completed', end_time: 2000 } })
+    expect(updated.backgroundTasks?.map((t) => t.taskId)).toEqual(['a2'])
+    expect(reduce(two, { type: 'system', subtype: 'task_notification', task_id: 'a2', status: 'completed' }).backgroundTasks?.map((t) => t.taskId)).toEqual(['a1'])
+    // A patch that is not an end leaves the task listed.
+    expect(reduce(two, { type: 'system', subtype: 'task_updated', task_id: 'a1', patch: { status: 'running' } }).backgroundTasks).toHaveLength(2)
+  })
+
   it('reads the context from get_context_usage', () => {
     expect(contextUsageOf({ totalTokens: 27682, maxTokens: 200000, percentage: 14 })).toEqual({ used: 27682, window: 200000 })
     expect(contextUsageOf({})).toBeNull()

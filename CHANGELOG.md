@@ -4,6 +4,21 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.100.2] - 2026-12-04
+
+### Fixed
+
+- A subagent resumed with a message (`SendMessage`) shows as running again, with its card in the
+  background tasks, until it reports back. The fix in 1.94.0 only worked on test data: Claude Code
+  writes the resume's result as a list of text blocks, which Apiary read as escaped JSON, so the
+  resume was never seen. Checked against a real claude with a Haiku subagent started, finished and
+  resumed. A hand-back that names the agent by the name it was given also ends it.
+- The background tasks list no longer keeps agents that have finished. An agent Claude Code moved
+  to the background on its own stayed listed as running long after it ended (24 minutes in one
+  case), and its Stop button had nothing to stop. Apiary now drops a task when claude says its run
+  ended, and when the agent's call says its report was delivered.
+- A tool result made only of text shows as that text in the chat, not as JSON.
+
 ## [1.100.1] - 2026-12-04
 
 ### Changed

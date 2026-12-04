@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { stat } from 'node:fs/promises'
-import { BackgroundTaskTally, type BackgroundTaskModel, type BackgroundTaskOutput } from '@shared/chatTimeline'
+import { BackgroundTaskTally, type BackgroundTaskModel, type BackgroundTaskOutput } from '@shared/backgroundTasks'
 import { latestAction } from '@shared/pets/actions'
 import type { TranscriptPage } from '@shared/types'
 import type { TranscriptFindResult } from '@shared/ipc/contract'

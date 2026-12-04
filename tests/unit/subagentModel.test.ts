@@ -3,7 +3,7 @@ import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { modelFromTail, SubagentModelReader, SUBAGENT_REFRESH_MS, SUBAGENT_TAIL_BYTES } from '../../src/main/sessions/subagentModel'
-import { BackgroundTaskTally } from '@shared/chatTimeline'
+import { BackgroundTaskTally } from '@shared/backgroundTasks'
 
 const FIXTURE = join(__dirname, '..', 'fixtures', 'subagent-transcript.jsonl')
 const AGENT = 'a4a1baf1be02cf2de'

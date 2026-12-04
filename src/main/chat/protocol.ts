@@ -1,7 +1,7 @@
 import {
   isChatEffort, type ChatCommand, type ChatDecision, type ChatEffort, type ChatModelInfo, type ChatPermissionRequest, type ChatState,
 } from '@shared/domain/chat'
-import type { BackgroundTask } from '@shared/chatTimeline'
+import type { BackgroundTask } from '@shared/backgroundTasks'
 import { answersProblem, ASK_USER_QUESTION } from '@shared/askQuestion'
 import { toMessage } from '../transcript/transcriptReader'
 
@@ -194,6 +194,15 @@ export function backgroundTasksOf(tasks: unknown[], previous: BackgroundTask[] |
   })
 }
 
+const ENDED_STATUSES = new Set(['completed', 'failed', 'killed', 'stopped'])
+
+function taskEnded(event: Line): boolean {
+  if (event.subtype === 'task_notification') return true
+  if (event.subtype !== 'task_updated') return false
+  const patch = event.patch as Line | undefined
+  return typeof patch?.status === 'string' && ENDED_STATUSES.has(patch.status)
+}
+
 /** What claude's answer to `get_context_usage` says: tokens in context, and the window's size. */
 export function contextUsageOf(response: unknown): { used: number; window: number } | null {
   const r = (response ?? {}) as { totalTokens?: unknown; maxTokens?: unknown }
@@ -211,6 +220,12 @@ export function reduce(state: ChatState, event: Line, now: number = Date.now()):
       }
       if (event.subtype === 'background_tasks_changed' && Array.isArray(event.tasks)) {
         return { ...state, backgroundTasks: backgroundTasksOf(event.tasks, state.backgroundTasks, now) }
+      }
+      // Each run's end, as `task_updated` (status completed, failed or killed) and `task_notification`
+      // say it (2.1.334): an agent claude moved to the background itself stayed in its own list after
+      // it ended, and the panel showed it running, with a Stop that had nothing to stop.
+      if (state.backgroundTasks !== null && typeof event.task_id === 'string' && taskEnded(event)) {
+        return { ...state, backgroundTasks: state.backgroundTasks.filter((t) => t.taskId !== event.task_id) }
       }
       if (event.subtype === 'init') {
         return {

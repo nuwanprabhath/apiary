@@ -1,6 +1,6 @@
 import type { SessionId } from './ids'
 import type { TranscriptMessage } from './transcript'
-import type { BackgroundTask } from '../chatTimeline'
+import type { BackgroundTask } from '../backgroundTasks'
 
 /**
  * Chat mode: a session driven the way the VS Code extension drives Claude — `claude` reading and

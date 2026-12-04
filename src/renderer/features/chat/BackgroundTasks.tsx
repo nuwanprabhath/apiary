@@ -1,5 +1,5 @@
 import { type JSX, type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react'
-import type { BackgroundTask } from '@shared/chatTimeline'
+import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { SessionId } from '@shared/domain/ids'
 import { modelLabel } from '@shared/domain/chat'
 import { formatDuration } from '@shared/time'

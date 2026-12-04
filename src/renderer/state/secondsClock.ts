@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { SessionId } from '@shared/domain/ids'
-import type { BackgroundTaskModel, BackgroundTaskOutput } from '@shared/chatTimeline'
+import type { BackgroundTaskModel, BackgroundTaskOutput } from '@shared/backgroundTasks'
 import { createLocalStore } from './createLocalStore'
 import { loadTaskModel, loadTaskOutput } from './transcript'
 

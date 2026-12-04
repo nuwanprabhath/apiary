@@ -5,7 +5,7 @@ import { sidebarSession, until } from './helpers'
 import type { FakeApiary } from './fakeApiary'
 import { emptyChatState } from '@shared/domain/chat'
 import { asSessionId } from '@shared/domain/ids'
-import type { BackgroundTask } from '@shared/chatTimeline'
+import type { BackgroundTask } from '@shared/backgroundTasks'
 import { must } from './must'
 
 /** The line above the message box while background tasks run, and the popup it opens. */

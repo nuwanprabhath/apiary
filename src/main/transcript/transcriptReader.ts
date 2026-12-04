@@ -3,12 +3,13 @@ import { open, stat } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import type { TranscriptBlock, TranscriptMessage, TranscriptPage } from '@shared/types'
 import { TRANSCRIPT_PAGE_SIZE } from '@shared/types'
-import { taskNotificationIds } from '@shared/chatTimeline'
+import { taskNotificationIds } from '@shared/backgroundTasks'
 import type { TranscriptFindResult } from '@shared/ipc/contract'
 import { forEachLine, MAX_LINE_CHARS, readExact } from './jsonlLines'
 import { loadedContext, scheduledPrompt } from './metaEntries'
 import { decodeEntry, entryOf, type ClaudeEntry, type MessageContent, type Origin } from './claudeEntry'
 import { teammateMessage } from '@shared/teammateMessage'
+import { resultText } from './toolResultText'
 
 /** A line longer than this is skipped by its length alone (4 bytes covers any character in `MAX_LINE_CHARS`). */
 const SKIP_LINE_BYTES = MAX_LINE_CHARS * 4
@@ -124,7 +125,7 @@ function mapBlocks(content: MessageContent): TranscriptBlock[] {
         blocks.push({
           type: 'tool_result',
           toolUseId: b.toolUseId ?? '',
-          content: typeof b.content === 'string' ? b.content : JSON.stringify(b.content),
+          content: resultText(b.content),
           isError: b.isError,
         })
         break

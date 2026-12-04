@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import type { BackgroundTask } from '@shared/chatTimeline'
+import type { BackgroundTask } from '@shared/backgroundTasks'
 import { emptyChatState } from '@shared/domain/chat'
 import { asSessionId } from '@shared/domain/ids'
 import { renderApp } from '../renderApp'
