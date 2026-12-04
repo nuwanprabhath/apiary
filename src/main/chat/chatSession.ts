@@ -78,7 +78,8 @@ export class ChatSession {
     // claude's model list (what the picker offers) comes in its answer to `initialize`.
     // `request` never rejects (it resolves an error line instead), so what `fireAndForget` can log
     // here is the handler itself throwing.
-    fireAndForget(this.request({ subtype: 'initialize' }).then((r) => {
+    // `promptSuggestions` asks for a `prompt_suggestion` after each turn, as the VS Code extension does.
+    fireAndForget(this.request({ subtype: 'initialize', promptSuggestions: true }).then((r) => {
       const models = modelsOf(r.response)
       const commands = commandsOf(r.response)
       this.update({ ...this.state, models: models ?? this.state.models, commands: commands ?? this.state.commands }, true)
@@ -136,6 +137,7 @@ export class ChatSession {
       ...this.state,
       status: 'busy',
       error: null,
+      promptSuggestion: null,
       turnStartedAt: this.state.turnStartedAt ?? Date.now(),
       queued: [...this.state.queued, { id: randomUUID(), text, sentAt: Date.now() }],
     }, true)

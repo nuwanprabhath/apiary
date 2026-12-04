@@ -153,6 +153,12 @@ export interface ChatState {
   backgroundTasks: BackgroundTask[] | null
   /** How long the latest finished turn took, and when it finished. */
   lastTurn: { durationMs: number; endedAt: number } | null
+  /**
+   * claude's guess at what you will ask next (`prompt_suggestion`, sent after a turn ends): shown
+   * greyed in the empty message box, Tab takes it. Null when there is none, and from the moment a
+   * new turn starts.
+   */
+  promptSuggestion: string | null
 }
 
 /**
@@ -213,6 +219,7 @@ export function emptyChatState(sessionId: SessionId): ChatState {
     queued: [],
     backgroundTasks: null,
     lastTurn: null,
+    promptSuggestion: null,
   }
 }
 

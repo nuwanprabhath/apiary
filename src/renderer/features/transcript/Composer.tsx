@@ -87,6 +87,14 @@ function ChatControls(p: ChatControlsProps): JSX.Element {
   )
 }
 
+/** What the empty message box says: why it cannot take a message, or claude's suggestion, or how to use it. */
+function placeholderFor(folderExists: boolean, busy: boolean, suggestion: string | null): string {
+  if (!folderExists) return 'This session’s folder no longer exists'
+  if (busy) return 'Queue another message… (Esc to interrupt)'
+  if (suggestion !== null) return `${suggestion}   (Tab to use)`
+  return 'Message Claude — paste an image, Enter to send, Shift+Enter for a new line'
+}
+
 /**
  * The chat box under the transcript. Everything typed is delivered into the same `claude --resume`
  * process the Terminal tab shows, as a paste followed by a return, so the session's JSONL stays the
@@ -118,6 +126,9 @@ export function Composer({
   const { sending, send } = useComposerSend({
     session, ptyId, running, onResume, onShowSession, chatMode, chat, chatRunning, choices, text, attachments, onSent, onSessionStarted,
   })
+
+  // claude's guess at the next message, greyed in the empty box while it is idle; Tab takes it.
+  const suggestion = chatMode && chatRunning && !busy && text === '' && attachments.length === 0 ? chat?.promptSuggestion ?? null : null
 
   const interrupt = useCallback((): void => {
     interruptChat(chat?.sessionId ?? session.sessionId)
@@ -154,13 +165,8 @@ export function Composer({
         className="composer-input"
         data-testid="composer-input"
         style={boxStyle}
-        placeholder={
-          !session.cwdExists
-            ? 'This session’s folder no longer exists'
-            : busy
-              ? 'Queue another message… (Esc to interrupt)'
-              : 'Message Claude — paste an image, Enter to send, Shift+Enter for a new line'
-        }
+        placeholder={placeholderFor(session.cwdExists, busy, suggestion)}
+        data-suggestion={suggestion ?? undefined}
         disabled={!session.cwdExists || sending}
         value={text}
         onChange={(e) => { history.edited(); editText(e.target.value) }}
@@ -179,6 +185,7 @@ export function Composer({
         }}
         onKeyDown={(e) => {
           if (chatMode && menuKeys.current?.(e) === true) { e.preventDefault(); return }
+          if (e.key === 'Tab' && !e.shiftKey && suggestion !== null) { e.preventDefault(); editText(suggestion); return }
           if (e.key === 'Escape' && busy) { e.preventDefault(); interrupt(); return }
           if (history.onKey(e)) { e.preventDefault(); return }
           if (e.key !== 'Enter' || e.shiftKey) return

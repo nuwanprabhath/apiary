@@ -2,7 +2,7 @@ import { must } from './support/must'
 import { describe, it, expect } from 'vitest'
 import { emptyChatState, type ChatState } from '@shared/domain/chat'
 import {
-  contextUsageOf, parseLine, permissionReply, permissionRequestOf, reduce, userLine, controlLine, type Line,
+  contextUsageOf, parseLine, permissionReply, permissionRequestOf, reduce, userLine, controlLine, type Line, promptSuggestionOf,
 } from '../../src/main/chat/protocol'
 import { asSessionId } from '@shared/domain/ids'
 
@@ -191,6 +191,26 @@ describe('chat protocol', () => {
     expect(reduce(two, { type: 'system', subtype: 'task_notification', task_id: 'a2', status: 'completed' }).backgroundTasks?.map((t) => t.taskId)).toEqual(['a1'])
     // A patch that is not an end leaves the task listed.
     expect(reduce(two, { type: 'system', subtype: 'task_updated', task_id: 'a1', patch: { status: 'running' } }).backgroundTasks).toHaveLength(2)
+  })
+
+  it("keeps claude's suggested next prompt until a new turn starts", () => {
+    // Recorded from claude 2.1.334 with `promptSuggestions: true` in initialize, after the second turn.
+    const idle = { ...emptyChatState(asSessionId('s')), status: 'idle' as const }
+    const line = { type: 'prompt_suggestion', suggestion: 'make it accept any number of arguments', uuid: 'u', session_id: 's' }
+    const suggested = reduce(idle, line)
+    expect(suggested.promptSuggestion).toBe('make it accept any number of arguments')
+    const next = reduce(suggested, { type: 'stream_event', event: { type: 'message_start' } }, 5000)
+    expect(next.promptSuggestion).toBeNull()
+    // One that arrives while a turn runs is stale before it is seen.
+    expect(reduce(next, line).promptSuggestion).toBeNull()
+  })
+
+  it('never suggests a slash command or a shell escape, and folds a suggestion onto one line', () => {
+    expect(promptSuggestionOf({ suggestion: '/clear' })).toBeNull()
+    expect(promptSuggestionOf({ suggestion: '  !rm -rf build' })).toBeNull()
+    expect(promptSuggestionOf({ suggestion: '   ' })).toBeNull()
+    expect(promptSuggestionOf({})).toBeNull()
+    expect(promptSuggestionOf({ suggestion: 'run the\n tests  again' })).toBe('run the tests again')
   })
 
   it('reads the context from get_context_usage', () => {

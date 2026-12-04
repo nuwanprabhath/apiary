@@ -4,6 +4,16 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.101.0] - 2026-12-04
+
+### Added
+
+- Suggested next messages in chat, as in Claude Code's VS Code extension. After a turn, Claude
+  Code guesses what you will ask next, and the empty message box shows it greyed. Press Tab to
+  fill it in, then edit or send it. It goes as soon as you type or Claude starts working, and it
+  never suggests a slash command or a shell command. Claude Code offers one from the second turn
+  on, and not when its own setting for prompt suggestions is off.
+
 ## [1.100.2] - 2026-12-04
 
 ### Fixed

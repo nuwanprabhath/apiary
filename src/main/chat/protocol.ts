@@ -170,7 +170,18 @@ const NOT_THINKING = { thinking: false, thinkingSince: null, thinkingTokens: nul
  */
 function working(state: ChatState, now: number): ChatState {
   if (state.status === 'busy' || state.status === 'exited') return state
-  return { ...state, status: 'busy', turnStartedAt: state.turnStartedAt ?? now }
+  return { ...state, status: 'busy', turnStartedAt: state.turnStartedAt ?? now, promptSuggestion: null }
+}
+
+/**
+ * A `prompt_suggestion`'s text (`{ type, suggestion, uuid, session_id }`, 2.1.334, after the second
+ * turn on), as one line the message box can show; null for none, or for a slash command or shell
+ * escape, which Tab must never fill in for you (the VS Code extension drops those too).
+ */
+export function promptSuggestionOf(event: Line): string | null {
+  if (typeof event.suggestion !== 'string') return null
+  const text = event.suggestion.replace(/\s+/g, ' ').trim()
+  return text === '' || /^[/!]/.test(text) ? null : text
 }
 
 /**
@@ -213,6 +224,8 @@ export function contextUsageOf(response: unknown): { used: number; window: numbe
 /** The next state after one line of `claude`'s output. Unknown lines leave it as it was. */
 export function reduce(state: ChatState, event: Line, now: number = Date.now()): ChatState {
   switch (event.type) {
+    case 'prompt_suggestion':
+      return state.status === 'busy' ? state : { ...state, promptSuggestion: promptSuggestionOf(event) }
     case 'system':
       // Claude's own running estimate while it thinks (the thinking text itself is not sent).
       if (event.subtype === 'thinking_tokens' && state.streaming?.thinking === true && typeof event.estimated_tokens === 'number') {
