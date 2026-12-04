@@ -68,15 +68,14 @@
   94% { transform: scale(1); }
 }
 /*
- * Scout's compass needle: at rest it drifts about north-east as a needle settles; fetching it spins;
- * weighing what it read it sweeps side to side, searching; having found something it swings to
- * north, overshoots, settles and holds, then does it again.
+ * Scout's compass needle: at rest it swings slowly back and forth about north-east, like a needle
+ * that never quite settles, as Regent's wings and the MR desk's dipper keep moving; fetching it
+ * spins; weighing what it read it sweeps side to side, searching; having found something it swings
+ * to north, overshoots, then sways gently on north before doing it again.
  */
 @keyframes resident-compass-drift {
-  0%, 100% { transform: rotate(34deg); }
-  40% { transform: rotate(50deg); }
-  55% { transform: rotate(41deg); }
-  72% { transform: rotate(27deg); }
+  0%, 100% { transform: rotate(12deg); }
+  50% { transform: rotate(68deg); }
 }
 @keyframes resident-compass-twinkle {
   0%, 86%, 100% { stroke-opacity: 0.7; }
@@ -92,10 +91,14 @@
 }
 @keyframes resident-compass-lock {
   0% { transform: rotate(40deg); }
-  12% { transform: rotate(-16deg); }
-  21% { transform: rotate(9deg); }
-  29% { transform: rotate(-4deg); }
-  35%, 100% { transform: rotate(0deg); }
+  8% { transform: rotate(-16deg); }
+  14% { transform: rotate(9deg); }
+  19% { transform: rotate(-4deg); }
+  24% { transform: rotate(0deg); }
+  45% { transform: rotate(-9deg); }
+  66% { transform: rotate(9deg); }
+  86% { transform: rotate(0deg); }
+  100% { transform: rotate(40deg); }
 }
 @keyframes resident-compass-north-glow {
   0%, 100% { stroke: var(--resident-ember-hi); stroke-width: 1.3px; }
@@ -354,13 +357,13 @@
 .resident-orb[data-animation="stir"][data-state="working"] .pot-streak { animation: resident-streak-swirl 1.1s linear infinite; }
 /* The seek (`data-animation="seek"`): the compass needle turns about the hub; `data-phase` says how. */
 .resident-orb .compass-needle { transform: rotate(40deg); transform-box: view-box; transform-origin: 12px 12px; }
-.resident-orb[data-animation="seek"][data-state="idle"] .compass-needle { animation: resident-compass-drift 6.4s ease-in-out infinite; }
+.resident-orb[data-animation="seek"][data-state="idle"] .compass-needle { animation: resident-compass-drift 4.8s ease-in-out infinite; }
 .resident-orb[data-animation="seek"][data-state="idle"] .compass-north { animation: resident-compass-twinkle 4.1s ease-in-out infinite; }
 .resident-orb[data-animation="seek"][data-state="working"] .compass-needle { animation: resident-compass-sweep 1.5s ease-in-out infinite; }
 .resident-orb[data-animation="seek"][data-state="working"][data-phase="fetch"] .compass-needle { animation: resident-compass-spin 0.9s linear infinite; }
 .resident-orb[data-animation="seek"][data-state="working"] .compass-north { stroke: var(--resident-gold-hi); }
 /* Found something for the person (pending): the needle locks on north and the north tick glows. */
-.resident-badge[data-pending] .resident-orb[data-animation="seek"][data-state="idle"] .compass-needle { animation: resident-compass-lock 3.2s ease-out infinite; }
+.resident-badge[data-pending] .resident-orb[data-animation="seek"][data-state="idle"] .compass-needle { animation: resident-compass-lock 6s ease-in-out infinite; }
 .resident-badge[data-pending] .resident-orb[data-animation="seek"][data-state="idle"] .compass-north { animation: resident-compass-north-glow 1.6s ease-in-out infinite; }
 .resident-orb .bee-wing-l,
 .resident-orb .bee-wing-r { transform-box: fill-box; transform-origin: 50% 100%; }

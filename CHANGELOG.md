@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.100.1] - 2026-12-04
+
+### Changed
+
+- Scout's compass keeps moving at rest, as Regent's wings and the MR desk's dipper do: the needle
+  swings slowly back and forth, wide enough to see at badge size. When Scout has found something
+  for you, the needle swings to north and then sways gently on it instead of standing still.
+
 ## [1.100.0] - 2026-12-04
 
 ### Changed

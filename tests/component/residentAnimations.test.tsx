@@ -189,6 +189,37 @@ describe('the scout compass', () => {
     expect(pill('scout')).toBe('2 updates for you')
   })
 
+  /** The needle's angle at each tenth of its animation's cycle, read from the computed transform. */
+  const needleSwing = (name: string): number[] => {
+    const el = orb('scout').querySelector('.compass-needle')!
+    const anim = running('scout').find((a) => a.animationName === name)!
+    const duration = Number(anim.effect!.getComputedTiming().duration)
+    anim.pause()
+    return Array.from({ length: 10 }, (_, i) => {
+      anim.currentTime = (duration * i) / 10
+      const m = new DOMMatrix(getComputedStyle(el).transform)
+      return Math.round((Math.atan2(m.b, m.a) * 180) / Math.PI)
+    })
+  }
+
+  it('at rest the needle keeps swinging back and forth, wide enough to see at badge size', async () => {
+    const fake = await mount('scout')
+    fake.emit('residentsChanged', [statusFor('scout', 'idle')])
+    await expect.poll(needle).toEqual(['resident-compass-drift'])
+    const angles = needleSwing('resident-compass-drift')
+    expect(Math.max(...angles) - Math.min(...angles)).toBeGreaterThanOrEqual(45)
+  })
+
+  it('locked on north, the needle still sways about it rather than standing still', async () => {
+    const fake = await mount('scout')
+    fake.emit('residentsChanged', [statusFor('scout', 'idle', FOUND)])
+    await expect.poll(needle).toEqual(['resident-compass-lock'])
+    const held = needleSwing('resident-compass-lock').slice(3, 9)
+    expect(Math.min(...held)).toBeLessThanOrEqual(-5)
+    expect(Math.max(...held)).toBeGreaterThanOrEqual(5)
+    expect(held.every((a) => Math.abs(a) <= 15)).toBe(true)
+  })
+
   it('reduced motion: the needle stands still, pointing north when it found something', async () => {
     const fake = await mount('scout', 'reduced')
     await until(() => document.documentElement.dataset.motion === 'reduced')
