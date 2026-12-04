@@ -47,6 +47,9 @@ repo root.
 - **Numbered listings** (`tka/numbering.py`, `tests/test_numbering.py`): `update`, `list` and
   `highlights` number sections and items (`**2.1**`), and every ticket argument accepts such a number,
   resolved against the listing shown last.
+- **The assigned check has 5 minutes of slack** (`due.CHECK_SLACK`, `tests/test_due.py`): an hourly
+  cycle fired a moment before a full hour had passed since the last sync, found nothing due, and so
+  syncs (and judging, whose budget refills per sync) ran every 2 hours.
 
 ---
 

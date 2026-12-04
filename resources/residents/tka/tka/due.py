@@ -19,6 +19,11 @@ def in_active_hours(now_local, active):
     return _hhmm(active['start']) <= cur < _hhmm(active['end'])
 
 
+# A cycle's timer can fire a moment before a full period has passed since the last sync started;
+# without slack, an hourly check then waited for the next cycle and ran every 2 hours.
+CHECK_SLACK = timedelta(minutes=5)
+
+
 def due(now_local, last_sweep, last_assigned, cfg):
     out, why = [], []
     today = now_local.date().isoformat()
@@ -30,7 +35,7 @@ def due(now_local, last_sweep, last_assigned, cfg):
         why.append(f"last sweep {last_sweep.get('local_date')}")
     if in_active_hours(now_local, cfg['active_hours']):
         last = parse_ts(last_assigned['at']) if last_assigned else None
-        if last is None or now_local - last >= timedelta(hours=cfg['assigned_check_hours']):
+        if last is None or now_local - last >= timedelta(hours=cfg['assigned_check_hours']) - CHECK_SLACK:
             out.append('assigned_check')
             why.append('assigned tickets not checked yet' if last is None
                        else f"assigned check {cfg['assigned_check_hours']}h old")

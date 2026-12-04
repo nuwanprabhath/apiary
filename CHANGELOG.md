@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.102.2] - 2026-12-05
+
+### Fixed
+
+- Scout now syncs on every check when "Check every" is set to an hour. A cycle could start a moment
+  before a full hour had passed since the last sync, find nothing due and skip it, so syncs and
+  judging ran every 2 hours instead. A check now counts as due up to 5 minutes early.
+
 ## [1.102.1] - 2026-12-04
 
 ### Fixed

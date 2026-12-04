@@ -65,6 +65,15 @@ class DueTest(unittest.TestCase):
         always = dict(CFG, active_hours=None)
         self.assertIn('assigned_check', due(at(2026, 12, 5, 12, 5), sat_swept, last, always)['due'])
 
+    def test_hourly_check_due_when_the_cycle_fires_a_moment_early(self):
+        # Seen on a real install: the 15:30:03.711927 sync, then the next hourly cycle at 16:30:03.5.
+        hourly = dict(CFG, assigned_check_hours=1, active_hours=None)
+        swept = stamp(at(2026, 12, 5, 6))
+        last = {'at': '2026-12-05T05:30:03.711927Z', 'local_date': '2026-12-05'}
+        early = datetime(2026, 12, 5, 16, 30, 3, 500000, tzinfo=TZ)
+        self.assertIn('assigned_check', due(early, swept, last, hourly)['due'])
+        self.assertNotIn('assigned_check', due(early - timedelta(minutes=10), swept, last, hourly)['due'])
+
     def test_quiet_shape(self):
         r = due(at(2026, 12, 3, 11, 5), stamp(at(2026, 12, 3, 6)), stamp(at(2026, 12, 3, 9, 5)), CFG)
         self.assertEqual(r['due'], [])
