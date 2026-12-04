@@ -48,6 +48,12 @@ Apiary sends the cycle prompt on its schedule. Each time:
    batches at a time (each call hands out different tickets), one Agent per
    batch in a single message, then `tka record --stage judge <batch_id>` for
    each. Stop when `judge-batch` returns `empty: true`, or after 4 rounds.
+   An empty answer is not a fault: `reason: done` means nothing is left,
+   and `reason: budget` means this cycle's judging budget is used up, with
+   `backlog` tickets waiting and a `note` saying why. `remaining` counts
+   only what this cycle may still hand out. Say it once in plain words
+   (for example "28 more tickets wait for the next cycle's budget") and
+   never call it a bug.
    If a batch's agent type is not available, say so and stop that stage;
    never fall back to an agent with more tools.
 5. `set_activity` to "Checking old bugs". The same with
@@ -80,6 +86,19 @@ Apiary sends the cycle prompt on its schedule. Each time:
 | that branch is for #N | `tka link-wip <branch> N` |
 | #N was judged wrong / re-judge #N | `tka rejudge N`, then a cycle |
 
-Answer from these commands' output, quoting the reasons `tka` gives. A
+Answer from these commands' output, quoting the reasons `tka` gives.
+
+## Numbers the user can refer to
+
+`tka update`, `tka list` and `tka highlights` number their sections and
+items (`## 2. Data-loss bugs`, `**2.1** #2767 …`). Post them as they are;
+never turn them back into bullets, and number any list you write yourself
+the same way. When the user says "2.1", pass it straight to the command
+(`tka dismiss 2.1 reason`, `tka show 2.1`): `tka` turns it into the ticket
+from the list shown last and refuses a number that is not in it. Every
+command that acts on a ticket replies with its `ticket`: name it in your
+answer ("Dismissed #2767 (2.1)") so the user sees what was acted on. If the
+user's number could mean a list other than your last one, ask which ticket
+they mean instead of guessing. A
 highlighted comment clears by itself when the user replies on that ticket in
 GitLab or the ticket closes.

@@ -2,6 +2,8 @@ import json
 import os
 import re
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from datetime import datetime, timezone
@@ -79,7 +81,8 @@ class JudgeTest(unittest.TestCase):
         self.assertIn(b['verdict_file'], b['agent_prompt'])
 
     def test_empty_batch(self):
-        self.assertEqual(judge.build_batch(self.store, 'judge', CFG, prompts_dir=self.prompts), {'empty': True})
+        self.assertEqual(judge.build_batch(self.store, 'judge', CFG, prompts_dir=self.prompts),
+                         {'empty': True, 'reason': 'done', 'backlog': 0})
 
     def test_validate_mixed_file(self):
         items = [good(1), good(2, readiness='soon'), good(99), good(1), {}]
@@ -132,6 +135,50 @@ class JudgeTest(unittest.TestCase):
         rid = self.store.start_run('assigned')
         self.store.finish_run(rid, True, {})
         self.assertEqual(judge.budget_left(self.store, 'judge', CFG), 16)
+
+    def _cycle_with_backlog(self, n):
+        for i in range(1, n + 1):
+            self.add(issue(i))
+        rid = self.store.start_run('assigned')
+        self.store.finish_run(rid, True, {})
+
+    def test_remaining_counts_only_what_the_budget_still_allows(self):
+        # The cycle cap is 16 and a batch is 8: 30 unjudged tickets give two batches this cycle.
+        self._cycle_with_backlog(30)
+        first = judge.build_batch(self.store, 'judge', CFG, prompts_dir=self.prompts)
+        self.assertEqual((len(first['iids']), first['remaining'], first['backlog']), (8, 8, 22))
+        second = judge.build_batch(self.store, 'judge', CFG, prompts_dir=self.prompts)
+        self.assertEqual((len(second['iids']), second['remaining'], second['backlog']), (8, 0, 14))
+
+    def test_an_empty_answer_says_the_budget_stopped_it_and_how_many_wait(self):
+        self._cycle_with_backlog(30)
+        batches = [judge.build_batch(self.store, 'judge', CFG, prompts_dir=self.prompts) for _ in range(2)]
+        held = judge.build_batch(self.store, 'judge', CFG, prompts_dir=self.prompts)
+        self.assertEqual((held['empty'], held['reason'], held['backlog']), (True, 'budget', 14))
+        self.assertIn('already handed out', held['note'])
+        for b in batches:
+            Path(b['verdict_file']).write_text(json.dumps([good(i) for i in b['iids']]))
+            judge.record(self.store, 'judge', b['batch_id'], CFG, prompts_dir=self.prompts)
+        spent = judge.build_batch(self.store, 'judge', CFG, prompts_dir=self.prompts)
+        self.assertEqual((spent['reason'], spent['backlog'], spent['budget']['used']), ('budget', 14, 16))
+        self.assertIn('Tickets judged per cycle', spent['note'])
+
+    def test_batches_asked_for_side_by_side_never_share_a_ticket(self):
+        self._cycle_with_backlog(40)
+        cfg_file = Path(self.tmp.name) / 'cfg.json'
+        cfg_file.write_text(json.dumps(dict(CFG, max_judgments_per_cycle=40)))
+        code = ('import json, sys; from tka import judge; from tka.store import Store; '
+                f'cfg = json.load(open({str(cfg_file)!r})); '
+                f's = Store({str(self.state / "tka.db")!r}); '
+                f'print(json.dumps(judge.build_batch(s, "judge", cfg, prompts_dir={str(self.prompts)!r})))')
+        root = str(Path(__file__).resolve().parent.parent)
+        procs = [subprocess.Popen([sys.executable, '-c', code], cwd=root, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, text=True) for _ in range(5)]
+        outs = [p.communicate() for p in procs]
+        self.assertEqual([e for _, e in outs if e], [])
+        handed = [i for o, _ in outs for i in json.loads(o).get('iids', [])]
+        self.assertEqual(len(handed), 40)
+        self.assertEqual(len(set(handed)), 40)
 
     def test_rejudge(self):
         self.add(issue(1))

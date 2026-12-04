@@ -166,6 +166,11 @@ def update_block(store, u, me):
 
 
 def build_batch(store, cfg, me, prompts_dir=None):
+    with judge.handout_lock():
+        return _build_batch(store, cfg, me, prompts_dir)
+
+
+def _build_batch(store, cfg, me, prompts_dir):
     busy = judge.pending_iids(STAGE)
     todo = [u for u in store.updates(untriaged=True)
             if u['comment_id'] not in busy and not _given_up(store, u['comment_id'])]
@@ -173,7 +178,7 @@ def build_batch(store, cfg, me, prompts_dir=None):
     todo = todo[:cfg['updates_batch_size']]
     if not todo:
         progress.clear(store.path.parent)
-        return {'empty': True}
+        return {'empty': True, 'reason': 'done', 'backlog': 0}
     ids = [u['comment_id'] for u in todo]
     batch_id = f'{STAGE}-{secrets.token_hex(4)}'
     d = judge._batches_dir()

@@ -33,6 +33,12 @@ repo root.
   `tka data` and `tka erase --yes`; Apiary calls them for its retention sweep, export and purge.
 - **The store's migrations take a file lock**: two tka processes opening a new store at once both
   created the tables, and one crashed (`tests/test_store.py`).
+- **Batch hand-outs say why they stop and take a lock** (`tka/judge.py`, `tests/test_judge.py`): an
+  empty answer has a `reason` (`done` or `budget`), the `backlog` left and a `note`; `remaining` is
+  what the current budget still allows. Calls made side by side handed out the same tickets.
+- **Numbered listings** (`tka/numbering.py`, `tests/test_numbering.py`): `update`, `list` and
+  `highlights` number sections and items (`**2.1**`), and every ticket argument accepts such a number,
+  resolved against the listing shown last.
 
 ---
 

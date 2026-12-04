@@ -9,7 +9,7 @@ import type { KindDeps } from './kindDeps'
 import { blockedLines, pythonWrapper, subcommandsFromHelp, subcommandsIn } from './cliTools'
 import { mraConfigured as cloneAndProjectSet, optionOf } from './mrDeskConfig'
 import { ToolProbe } from './mrDeskTools'
-import { SCOUT_BLOCKED, TKA_AGENTS, highlightsPending, tkaConfigFor, tkaProgress } from './scoutConfig'
+import { SCOUT_BLOCKED, TKA_AGENTS, TKA_JUDGE_BUDGET, highlightsPending, tkaConfigFor, tkaProgress } from './scoutConfig'
 
 const SCOUT_CYCLE_PROMPT = 'Run one Scout cycle.'
 const ERASE_ACTION_ID = 'erase-data'
@@ -88,6 +88,7 @@ export function createScout(deps: KindDeps): ResidentKind {
       { key: 'repoPath', label: 'Local clone', help: 'Your local clone: read for work you started and dropped, and to check whether old bugs still apply', input: 'folder', required: true },
       { key: 'username', label: 'GitLab username', help: 'Your GitLab username (defaults to glab\'s login)', input: 'text', required: false },
       { key: 'leads', label: 'Leads', help: 'GitLab usernames whose tickets weigh more, separated by commas', input: 'text', required: false },
+      { key: 'judgeBudget', label: 'Tickets judged per cycle', help: `How many tickets the judging agents read each hourly cycle (uses your Claude usage); the daily sweep reads four times as many. Default ${TKA_JUDGE_BUDGET}`, input: 'text', required: false },
     ],
     quickActions: [
       { id: 'for-you', label: 'What\'s for me', doing: 'Reading new comments', opensPopup: true, run: { kind: 'command', argv: ['{bin:tka}', 'highlights'] } },

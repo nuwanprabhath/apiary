@@ -4,8 +4,10 @@ Stage `judge` reads tickets only. Stage `check` reads code (read-only) for old
 bugs that matter, to say whether they still apply.
 """
 
+import fcntl
 import json
 import re
+from contextlib import contextmanager
 import secrets
 import time
 from datetime import datetime, timedelta, timezone
@@ -135,7 +137,9 @@ def select(store, stage, limit, cfg, prompts_dir=None, now=None):
     return [f['iid'] for f in out[:limit]]
 
 
-def budget_left(store, stage, cfg):
+def budget(store, stage, cfg):
+    """How many verdicts this run may still hand out: the cap for the last sync's kind, less what
+    was recorded since it started and what sits in unrecorded batches."""
     run = store.last_run(ok=True)
     kind = run['kind'] if run else 'sweep'
     if stage == 'check':
@@ -143,7 +147,36 @@ def budget_left(store, stage, cfg):
     else:
         cap = cfg['max_judgments_per_sweep'] if kind == 'sweep' else cfg['max_judgments_per_cycle']
     used = store.count_recorded_since(stage, run['started']) if run else 0
-    return max(0, cap - used - len(pending_iids(stage)))
+    out = len(pending_iids(stage))
+    return {'left': max(0, cap - used - out), 'cap': cap, 'used': used, 'handed_out': out,
+            'per': 'sweep' if kind == 'sweep' or stage == 'check' else 'cycle'}
+
+
+def budget_left(store, stage, cfg):
+    return budget(store, stage, cfg)['left']
+
+
+@contextmanager
+def handout_lock():
+    """Serialises batch hand-outs, so calls made side by side never pick the same tickets."""
+    with open(_batches_dir() / '.handout.lock', 'w') as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+
+
+def _empty(stage, backlog, b):
+    if backlog == 0:
+        return {'empty': True, 'reason': 'done', 'backlog': 0}
+    if b['handed_out'] and b['left'] == 0 and b['used'] + b['handed_out'] <= b['cap']:
+        why = (f"the rest of this {b['per']}'s budget is in batches already handed out; record them, "
+               f"then {backlog} tickets wait for the next {b['per']}")
+    else:
+        why = (f"this {b['per']}'s budget of {b['cap']} is spent; {backlog} tickets wait for the next "
+               f"{b['per']} (the budget is \"Tickets judged per cycle\" in Settings)")
+    return {'empty': True, 'reason': 'budget', 'backlog': backlog, 'budget': b, 'note': why}
 
 
 def _clean(text):
@@ -182,15 +215,20 @@ def ticket_block(t):
 def build_batch(store, stage, cfg, prompts_dir=None):
     if stage not in STAGES:
         raise ValueError(stage)
+    with handout_lock():
+        return _build_batch(store, stage, cfg, prompts_dir)
+
+
+def _build_batch(store, stage, cfg, prompts_dir):
     size = cfg['judge_batch_size'] if stage == 'judge' else CHECK_BATCH_SIZE
-    budget = budget_left(store, stage, cfg)
-    limit = min(size, budget)
+    b = budget(store, stage, cfg)
     pending = select(store, stage, 10 ** 6, cfg, prompts_dir)
-    progress.batches(store.path.parent, STAGE_WORDS[stage], min(len(pending), budget))
-    iids = pending[:limit]
+    allowed = min(len(pending), b['left'])
+    progress.batches(store.path.parent, STAGE_WORDS[stage], allowed)
+    iids = pending[:min(size, allowed)]
     if not iids:
         progress.clear(store.path.parent)
-        return {'empty': True}
+        return _empty(stage, len(pending), b)
     batch_id = f'{stage}-{secrets.token_hex(4)}'
     d = _batches_dir()
     prompt_file = d / f'{batch_id}.md'
@@ -210,7 +248,7 @@ def build_batch(store, stage, cfg, prompts_dir=None):
     return {'batch_id': batch_id, 'iids': iids, 'model': model, 'subagent_type': SUBAGENTS[stage],
             'prompt_file': str(prompt_file),
             'verdict_file': str(verdict_file), 'agent_prompt': agent_prompt,
-            'remaining': max(0, len(pending) - len(iids))}
+            'remaining': allowed - len(iids), 'backlog': len(pending) - len(iids)}
 
 
 def validate(stage, batch_iids, items):

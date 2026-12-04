@@ -101,7 +101,7 @@ class UpdatesTest(unittest.TestCase):
         text = Path(b['prompt_file']).read_text()
         self.assertIn('<<<UNTRUSTED comment 1', text)
         self.assertIn('@me', text)
-        self.assertEqual(updates.build_batch(self.store, CFG, ME), {'empty': True})
+        self.assertEqual(updates.build_batch(self.store, CFG, ME)['empty'], True)
         Path(b['verdict_file']).write_text(json.dumps([
             {'comment_id': 1, 'verdict': 'important', 'reason': 'asks you to choose', 'asks_me': True},
             {'comment_id': 2, 'verdict': 'noise', 'reason': 'thanks'},
@@ -120,7 +120,7 @@ class UpdatesTest(unittest.TestCase):
         for _ in range(judge.MAX_REJECTS):
             b = updates.build_batch(self.store, CFG, ME)
             updates.record(self.store, b['batch_id'])
-        self.assertEqual(updates.build_batch(self.store, CFG, ME), {'empty': True})
+        self.assertEqual(updates.build_batch(self.store, CFG, ME)['empty'], True)
         self.assertEqual([u['comment_id'] for u in updates.highlights(self.store)], [1])
 
     def test_mentions_match_the_whole_username(self):

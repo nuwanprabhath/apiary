@@ -23,6 +23,16 @@ export const SCOUT_BLOCKED: readonly BlockedCommand[] = [
   { tool: 'Bash(tka erase:*)', command: 'tka erase', instead: 'nothing: only the user erases, with "Erase stored data" on your card in Settings → Residents' },
 ]
 
+/** tka's own default for `max_judgments_per_cycle`; the sweep's is four times it. */
+export const TKA_JUDGE_BUDGET = 16
+const JUDGE_BUDGET_MAX = 200
+
+/** The "Tickets judged per cycle" option as a whole number from 1 to 200, or tka's default. */
+function judgeBudget(text: string): number {
+  const n = /^\d+$/.test(text) ? Number(text) : Number.NaN
+  return n >= 1 && n <= JUDGE_BUDGET_MAX ? n : TKA_JUDGE_BUDGET
+}
+
 const usernamesIn = (text: string): string[] => text.split(/[\s,]+/).map((n) => n.replace(/^@/, '')).filter((n) => n !== '')
 
 /**
@@ -42,6 +52,8 @@ export function tkaConfigFor(options: Readonly<Record<string, string>>): Record<
     lead_usernames: usernamesIn(optionOf(options, 'leads')),
     active_hours: null,
     assigned_check_hours: 1,
+    max_judgments_per_cycle: judgeBudget(optionOf(options, 'judgeBudget')),
+    max_judgments_per_sweep: judgeBudget(optionOf(options, 'judgeBudget')) * 4,
   }
 }
 

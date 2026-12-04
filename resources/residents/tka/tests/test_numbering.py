@@ -1,0 +1,64 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from tka import numbering
+from tka.store import Store
+
+LISTING = """Judging ran two batches.
+
+## Top picks
+1. [#2598](https://g/2598) Cover growth form (assigned, fix, S)
+   weight 75; active this month
+2. [#2641](https://g/2641) Voucher picker
+## Data-loss bugs
+- [#2767](https://g/2767) Point intercept edit table
+   likely data loss: dead stuck true
+- #3188 Tablet hard-resets
+- … 2 more: `tka list --tier data_loss`
+## Dropped work
+- Unlinked branches (say `tka link-wip <branch> <ticket>`):
+   - refs/heads/fix-plot (2026-09-14): fix(webapp) for #2001
+"""
+
+
+class NumberingTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = Store(Path(self.tmp.name) / 'tka.db')
+
+    def tearDown(self):
+        self.store.close()
+        self.tmp.cleanup()
+
+    def test_sections_and_items_are_numbered_and_bullets_are_gone(self):
+        text, refs = numbering.number(LISTING)
+        lines = text.split('\n')
+        self.assertIn('## 1. Top picks', lines)
+        self.assertIn('## 2. Data-loss bugs', lines)
+        self.assertIn('**1.1** [#2598](https://g/2598) Cover growth form (assigned, fix, S)', lines)
+        self.assertIn('weight 75; active this month', lines)
+        self.assertIn('**2.2** #3188 Tablet hard-resets', lines)
+        self.assertIn('… 2 more: `tka list --tier data_loss`', lines)
+        self.assertIn('**3.1.1** refs/heads/fix-plot (2026-09-14): fix(webapp) for #2001', lines)
+        self.assertFalse([l for l in lines if l.lstrip().startswith('- ')])
+        self.assertEqual(refs, {'1.1': 2598, '1.2': 2641, '2.1': 2767, '2.2': 3188, '3.1.1': 2001})
+
+    def test_a_list_number_means_the_ticket_in_the_list_shown_last(self):
+        numbering.numbered(self.store, LISTING)
+        self.assertEqual(numbering.ticket(self.store, '2.1'), 2767)
+        numbering.numbered(self.store, '## For you\n- #42 a question for you')
+        self.assertEqual(numbering.ticket(self.store, '1.1'), 42)
+        with self.assertRaisesRegex(ValueError, 'not an item in the last list'):
+            numbering.ticket(self.store, '2.1')
+
+    def test_an_item_without_a_ticket_cannot_be_actioned_by_number(self):
+        numbering.numbered(self.store, LISTING)
+        with self.assertRaisesRegex(ValueError, 'give the ticket number'):
+            numbering.ticket(self.store, '3.1')
+
+    def test_plain_ticket_numbers_still_work(self):
+        self.assertEqual(numbering.ticket(None, '#2767'), 2767)
+        self.assertEqual(numbering.ticket(None, 2767), 2767)
+        with self.assertRaises(ValueError):
+            numbering.ticket(None, 'abc')

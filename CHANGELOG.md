@@ -4,6 +4,25 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.99.0] - 2026-12-04
+
+### Added
+
+- Scout numbers its sections and items (`2. Data-loss bugs`, `2.1 #2767 …`) instead of using
+  bullets, so you can say "dismiss 2.1" or "tell me about 1.3". A number always means the list
+  Scout showed you last. Scout refuses a number that is not in that list, and its reply names the
+  ticket it acted on.
+- A **Tickets judged per cycle** setting on Scout's card (default 16; the daily sweep judges four
+  times as many). Raise it to work through a large backlog sooner, at the cost of more usage.
+
+### Fixed
+
+- Scout no longer reports a stopped judging round as a bug. `tka judge-batch` now says why it
+  stopped (the cycle's judging budget is used up, or nothing is left) and how many tickets wait,
+  and its `remaining` count is what the cycle can still hand out, not the whole backlog.
+- Batches asked for side by side could hand out the same tickets twice. Hand-outs now take a
+  lock, so each batch gets different tickets.
+
 ## [1.98.1] - 2026-12-03
 
 ### Security

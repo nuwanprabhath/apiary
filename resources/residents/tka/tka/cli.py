@@ -5,7 +5,7 @@ import json
 import sys
 from datetime import datetime, timezone
 
-from tka import __version__, judge, retention, updates
+from tka import __version__, judge, numbering, retention, updates
 from tka.config import load_config, state_dir
 from tka.due import due
 from tka.gitlab import GitLab
@@ -116,7 +116,7 @@ def cmd_highlights(args):
     if args.pending:
         out(updates.pending(c.store))
     else:
-        print(updates.render(c.store))
+        print(numbering.numbered(c.store, updates.render(c.store)))
     return 0
 
 
@@ -126,22 +126,23 @@ def cmd_seen(args):
         print('Name the tickets (tka seen 12 15) or pass --all.', file=sys.stderr)
         return 2
     n = updates.seen(c.store, None if args.all else set(args.iid))
-    print(f"Cleared {n} highlighted comment{'' if n == 1 else 's'}." if n else 'Nothing was highlighted.')
+    on = '' if args.all else ' on ' + ', '.join(f'#{i}' for i in args.iid)
+    print(f"Cleared {n} highlighted comment{'' if n == 1 else 's'}{on}." if n else f'Nothing was highlighted{on}.')
     return 0
 
 
 def cmd_update(args):
     from tka import report
     c = Ctx()
-    print(report.render_update(c.store, c.cfg, now_utc(), baseline=args.baseline))
+    print(numbering.numbered(c.store, report.render_update(c.store, c.cfg, now_utc(), baseline=args.baseline)))
     return 0
 
 
 def cmd_list(args):
     from tka import report
     c = Ctx()
-    print(report.render_list(c.store, c.cfg, now_utc(), type_=args.type, pool=args.pool, size=args.size,
-                             tier=args.tier, limit=args.limit))
+    print(numbering.numbered(c.store, report.render_list(c.store, c.cfg, now_utc(), type_=args.type, pool=args.pool,
+                                                         size=args.size, tier=args.tier, limit=args.limit)))
     return 0
 
 
@@ -164,10 +165,11 @@ def _action(fn):
         from tka import report
         c = Ctx()
         res = fn(report, c, args)
+        ticket = {'ticket': args.iid} if getattr(args, 'iid', None) is not None else {}
         if isinstance(res, int):  # link-wip: how many refs matched
-            out({'ok': res > 0, 'matched': res})
+            out({'ok': res > 0, 'matched': res, **ticket})
         else:
-            out({'ok': True})
+            out({'ok': True, **ticket})
         return 0
     return run
 
@@ -206,7 +208,7 @@ def build_parser():
     s.set_defaults(func=cmd_highlights)
 
     s = sub.add_parser('seen', help="clear tickets' highlighted updates (prints a sentence)")
-    s.add_argument('iid', type=int, nargs='*')
+    s.add_argument('iid', nargs='*', help='ticket numbers, or list numbers like 2.2')
     s.add_argument('--all', action='store_true', help='clear every highlighted update')
     s.set_defaults(func=cmd_seen)
 
@@ -233,35 +235,35 @@ def build_parser():
     s.set_defaults(func=cmd_list)
 
     s = sub.add_parser('show', help='everything known about one ticket (markdown)')
-    s.add_argument('iid', type=int)
+    s.add_argument('iid', help='a ticket number, or a list number like 2.2')
     s.set_defaults(func=cmd_show)
 
     s = sub.add_parser('why', help='why one ticket ranks above another (markdown)')
-    s.add_argument('a', type=int)
-    s.add_argument('b', type=int)
+    s.add_argument('a', help='a ticket number, or a list number like 2.2')
+    s.add_argument('b', help='a ticket number, or a list number like 2.2')
     s.set_defaults(func=cmd_why)
 
     s = sub.add_parser('dismiss', help='hide a ticket until it changes')
-    s.add_argument('iid', type=int)
+    s.add_argument('iid', help='a ticket number, or a list number like 2.2')
     s.add_argument('reason', nargs='*')
     s.set_defaults(func=_action(lambda r, c, a: r.dismiss(c.store, a.iid, ' '.join(a.reason))))
 
     s = sub.add_parser('undismiss', help='undo dismiss')
-    s.add_argument('iid', type=int)
+    s.add_argument('iid', help='a ticket number, or a list number like 2.2')
     s.set_defaults(func=_action(lambda r, c, a: r.undismiss(c.store, a.iid)))
 
     s = sub.add_parser('snooze', help='hide a ticket for some days')
-    s.add_argument('iid', type=int)
+    s.add_argument('iid', help='a ticket number, or a list number like 2.2')
     s.add_argument('--days', type=int, required=True)
     s.set_defaults(func=_action(lambda r, c, a: r.snooze(c.store, a.iid, a.days, now_utc())))
 
     s = sub.add_parser('link-wip', help='tie an unlinked branch to a ticket')
     s.add_argument('ref')
-    s.add_argument('iid', type=int)
+    s.add_argument('iid', help='a ticket number, or a list number like 2.2')
     s.set_defaults(func=_action(lambda r, c, a: r.link_wip(c.store, a.ref, a.iid)))
 
     s = sub.add_parser('rejudge', help='forget the judgment for a ticket so it is judged again')
-    s.add_argument('iid', type=int)
+    s.add_argument('iid', help='a ticket number, or a list number like 2.2')
     s.set_defaults(func=_action(lambda r, c, a: judge.rejudge(c.store, a.iid)))
     return p
 
@@ -272,7 +274,27 @@ def main(argv=None):
     if not getattr(args, 'func', None):
         parser.print_help()
         return 0
+    try:
+        _resolve_tickets(args)
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
+        return 2
     return args.func(args) or 0
+
+
+def _resolve_tickets(args):
+    """Turns each ticket argument (`2767`, `#2767`, or `2.2` from the last numbered list) into a number."""
+    names = [n for n in ('iid', 'a', 'b') if getattr(args, n, None) is not None]
+    if not names:
+        return
+    store = Store(state_dir() / 'tka.db') if any('.' in str(v) for n in names for v in _values(getattr(args, n))) else None
+    for n in names:
+        v = getattr(args, n)
+        setattr(args, n, [numbering.ticket(store, x) for x in v] if isinstance(v, list) else numbering.ticket(store, v))
+
+
+def _values(v):
+    return v if isinstance(v, list) else [v]
 
 
 if __name__ == '__main__':

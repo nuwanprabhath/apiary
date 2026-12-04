@@ -38,14 +38,14 @@ beforeEach(() => { space = mkdtempSync(join(tmpdir(), 'apiary-scout-')) })
 afterEach(() => { rmSync(space, { recursive: true, force: true }) })
 
 describe('the Scout kind', () => {
-  it('is a compass that seeks in an ember glow, hourly on weekdays, with no digest and its own four settings', () => {
+  it('is a compass that seeks in an ember glow, hourly on weekdays, with no digest and its own five settings', () => {
     const kind = scout()
     expect(kind.defaults).toMatchObject({ name: 'Scout', model: 'sonnet', permissionMode: 'auto', schedule: { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' } })
     expect(kind.appearance).toEqual({ glyph: 'compass', palette: 'ember', animation: 'seek' })
     expect(kind.digests).toBe(false)
     expect(kind.capabilities).not.toContain('gitlab.approve')
     expect(kind.optionFields.map((f) => [f.key, f.input, f.required])).toEqual([
-      ['project', 'text', true], ['repoPath', 'folder', true], ['username', 'text', false], ['leads', 'text', false],
+      ['project', 'text', true], ['repoPath', 'folder', true], ['username', 'text', false], ['leads', 'text', false], ['judgeBudget', 'text', false],
     ])
     expect(kind.cycle).toEqual({ everyMinutes: 60, prompt: 'Run one Scout cycle.', doing: 'Scouting your tickets' })
     expect(kindInfos().find((k) => k.id === 'scout')).toMatchObject({ defaultName: 'Scout', cycleMinutes: 60 })
@@ -93,8 +93,13 @@ describe('the Scout kind', () => {
     expect(JSON.parse(readFileSync(join(space, 'tka', 'config.json'), 'utf8'))).toEqual({
       project: 'grp/app', gitlab_host: 'gitlab.example', repo_paths: ['/code/app'], username: 'me',
       lead_usernames: ['lead1', 'lead2'], active_hours: null, assigned_check_hours: 1,
+      max_judgments_per_cycle: 16, max_judgments_per_sweep: 64,
     })
     expect(tkaConfigFor({ project: 'a/b', repoPath: '/r', username: '  ' })).not.toHaveProperty('username')
+    expect(tkaConfigFor({ project: 'a/b', repoPath: '/r', judgeBudget: ' 40 ' })).toMatchObject({ max_judgments_per_cycle: 40, max_judgments_per_sweep: 160 })
+    for (const bad of ['0', '-3', '2.5', 'lots', '999']) {
+      expect(tkaConfigFor({ project: 'a/b', repoPath: '/r', judgeBudget: bad })).toMatchObject({ max_judgments_per_cycle: 16 })
+    }
     expect(kind.env?.(configured(kind), space)).toEqual({
       TKA_CONFIG: join(space, 'tka', 'config.json'), TKA_STATE_DIR: join(space, 'tka', 'state'), PATH: `${join(space, 'bin')}:/usr/bin:/bin`,
     })
