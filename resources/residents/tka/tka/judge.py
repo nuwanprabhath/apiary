@@ -86,17 +86,29 @@ def _batches_dir():
     return d
 
 
+def handed_out_at(meta_file, m):
+    """When a batch was handed out: the time its meta records, from the same clock that reads it.
+    A file's mtime comes from the filesystem's clock, which need not agree (a faked or skewed clock
+    saw every batch as expired, so in-flight tickets stopped counting against the budget)."""
+    at = m.get('at') if isinstance(m, dict) else None
+    return at if isinstance(at, (int, float)) else meta_file.stat().st_mtime
+
+
+def write_meta(d, batch_id, stage, iids, hashes):
+    (d / f'{batch_id}.json').write_text(json.dumps({'stage': stage, 'iids': iids, 'hashes': hashes, 'at': time.time()}))
+
+
 def pending_iids(stage):
     """Tickets sitting in batches handed out in the last PENDING_HOURS and not yet recorded."""
     out, cutoff = set(), time.time() - PENDING_HOURS * 3600
     for meta in _batches_dir().glob('*.json'):
-        if meta.name.endswith('.verdicts.json') or meta.stat().st_mtime < cutoff:
+        if meta.name.endswith('.verdicts.json'):
             continue
         try:
             m = json.loads(meta.read_text())
         except ValueError:
             continue
-        if m.get('stage') == stage:
+        if m.get('stage') == stage and handed_out_at(meta, m) >= cutoff:
             out.update(m.get('iids') or [])
     return out
 
@@ -241,7 +253,7 @@ def _build_batch(store, stage, cfg, prompts_dir):
     parts += ['## Tickets', ''] + [ticket_block(store.ticket(i)) for i in iids]
     prompt_file.write_text('\n'.join(parts))
     hashes = {str(i): store.ticket(i)['facts']['content_hash'] for i in iids}
-    (d / f'{batch_id}.json').write_text(json.dumps({'stage': stage, 'iids': iids, 'hashes': hashes}))
+    write_meta(d, batch_id, stage, iids, hashes)
     model = cfg['judge_model'] if stage == 'judge' else cfg['deep_judge_model']
     agent_prompt = (f'Read {prompt_file} and follow it exactly. Write your JSON array to {verdict_file}. '
                     f'Reply with only DONE <count>.')

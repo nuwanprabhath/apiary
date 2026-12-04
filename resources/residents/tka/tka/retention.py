@@ -12,7 +12,7 @@ import json
 import time
 from datetime import timedelta
 
-from tka import progress
+from tka import judge, progress
 from tka.store import Busy, Store, now_iso
 
 DEFAULT_DAYS = 30
@@ -67,15 +67,24 @@ def _prune_rejects(store):
     return len(rejects) - len(keep)
 
 
+def _batch_age_s(f, now_s):
+    """How old a batch's file is, by the hand-out time its meta records (`judge.handed_out_at`),
+    else by the file's mtime."""
+    meta = f.parent / (f.name.split('.', 1)[0] + '.json')
+    try:
+        return now_s - judge.handed_out_at(meta, json.loads(meta.read_text()))
+    except (OSError, ValueError):
+        return now_s - f.stat().st_mtime
+
+
 def _prune_batches(d, now_s):
     if not d.exists():
         return 0
-    n = 0
-    for f in d.iterdir():
-        if f.is_file() and now_s - f.stat().st_mtime > BATCH_FILES_KEPT_S:
-            f.unlink()
-            n += 1
-    return n
+    files = [f for f in d.iterdir() if f.is_file() and not f.name.startswith('.')]
+    old = [f for f in files if _batch_age_s(f, now_s) > BATCH_FILES_KEPT_S]
+    for f in old:
+        f.unlink()
+    return len(old)
 
 
 def export(store):

@@ -352,8 +352,12 @@ describe('the progress line on the badge', () => {
       activity: 'Running tka sync sweep', progress: { label: 'Reading tickets', done: 71, total: 346, etaMs: 300_000 },
     })])
     await until(() => scout()?.querySelector('[data-testid="resident-progress-bar"]') !== null)
-    await settled(() => String(scout()!.getBoundingClientRect().width))
-    const bar = scout()!.querySelector<HTMLElement>('[data-testid="resident-progress-bar"]')!.getBoundingClientRect()
+    // The pill's whole box and the line's, not only the width: the status bar's height eases in
+    // when a resident first appears, and on a slow machine (the nightly's CPU limit) the corners
+    // were read mid-way, with the pill still short.
+    const line = (): HTMLElement => scout()!.querySelector<HTMLElement>('[data-testid="resident-progress-bar"]')!
+    await settled(() => JSON.stringify([scout()!.getBoundingClientRect(), line().getBoundingClientRect()]), 6)
+    const bar = line().getBoundingClientRect()
     for (const [x, y] of [[bar.left, bar.top], [bar.right, bar.top], [bar.left, bar.bottom], [bar.right, bar.bottom]] as const) {
       expect(insidePill(scout()!, x, y), `corner ${String(x)},${String(y)}`).toBe(true)
     }

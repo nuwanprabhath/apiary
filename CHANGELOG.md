@@ -4,6 +4,19 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.101.2] - 2026-12-04
+
+### Fixed
+
+- Scout no longer loses track of batches it handed out when the computer's clock and file times
+  disagree. Whether a batch was still in flight was judged by its file's modification time, which
+  comes from the filesystem, against the clock. With the two apart, every batch looked expired,
+  so tickets out with a judging agent no longer counted against the cycle's budget. Each batch now
+  records when it was handed out. Found by the nightly clock run, where Scout's test suite hung
+  (#56).
+- The nightly slow run's check that Scout's progress line stays inside its pill read the pill's
+  corners while the status bar was still easing to its new height (#57).
+
 ## [1.101.1] - 2026-12-04
 
 ### Fixed

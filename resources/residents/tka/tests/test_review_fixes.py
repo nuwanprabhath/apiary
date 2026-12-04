@@ -73,7 +73,7 @@ class F01PendingBatchesTest(Base):
         for n in range(1, 30):
             self.add(issue(n))
         sizes = []
-        while True:
+        for _ in range(10):  # bounded: a budget that never runs out must fail here, not hang
             b = self.batch()
             if b.get('empty'):
                 break

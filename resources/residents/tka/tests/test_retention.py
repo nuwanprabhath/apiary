@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import time
@@ -63,14 +64,17 @@ class RetentionTest(unittest.TestCase):
         self.store.meta_set('rejects', {'judge:1:stale-hash': 3, 'judge:99:x': 1})
         batches = self.dir / 'batches'
         batches.mkdir()
-        old, fresh = batches / 'judge-old.md', batches / 'judge-new.md'
-        old.write_text('x')
-        fresh.write_text('x')
-        os.utime(old, (time.time() - 2 * 86400,) * 2)
+        # A batch's age is the hand-out time its meta records, from the clock prune reads too.
+        for name, at in (('judge-old', time.time() - 2 * 86400), ('judge-new', time.time())):
+            (batches / f'{name}.md').write_text('x')
+            (batches / f'{name}.json').write_text(json.dumps({'stage': 'judge', 'iids': [], 'hashes': {}, 'at': at}))
+        stray = batches / 'stray.md'  # no meta: its mtime decides
+        stray.write_text('x')
+        os.utime(stray, (time.time() - 2 * 86400,) * 2)
         retention.prune(self.store, 30, NOW)
         self.assertEqual(self.count('runs'), retention.RUNS_ALWAYS_KEPT)
         self.assertEqual(self.store.meta_get('rejects'), {})
-        self.assertEqual(sorted(p.name for p in batches.iterdir()), ['judge-new.md'])
+        self.assertEqual(sorted(p.name for p in batches.iterdir()), ['judge-new.json', 'judge-new.md'])
 
     def test_export_holds_everything_it_keeps(self):
         self.add(1)

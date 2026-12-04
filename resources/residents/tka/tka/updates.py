@@ -185,7 +185,7 @@ def _build_batch(store, cfg, me, prompts_dir):
     prompt_file, verdict_file = d / f'{batch_id}.md', d / f'{batch_id}.verdicts.json'
     head = judge._prompt_path(STAGE, prompts_dir).read_text().split('\n', 1)[1].strip()
     prompt_file.write_text('\n'.join([head.replace('{me}', me), '', '## Comments', ''] + [update_block(store, u, me) for u in todo]))
-    (d / f'{batch_id}.json').write_text(json.dumps({'stage': STAGE, 'iids': ids, 'hashes': {str(i): 'c' for i in ids}}))
+    judge.write_meta(d, batch_id, STAGE, ids, {str(i): 'c' for i in ids})
     return {'batch_id': batch_id, 'iids': ids, 'model': cfg['updates_model'], 'subagent_type': SUBAGENT,
             'prompt_file': str(prompt_file), 'verdict_file': str(verdict_file),
             'agent_prompt': (f'Read {prompt_file} and follow it exactly. Write your JSON array to {verdict_file}. '

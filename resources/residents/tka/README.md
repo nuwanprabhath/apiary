@@ -36,6 +36,10 @@ repo root.
 - **Batch hand-outs say why they stop and take a lock** (`tka/judge.py`, `tests/test_judge.py`): an
   empty answer has a `reason` (`done` or `budget`), the `backlog` left and a `note`; `remaining` is
   what the current budget still allows. Calls made side by side handed out the same tickets.
+- **A batch's hand-out time is in its meta** (`at`, `judge.handed_out_at`): pending batches and batch
+  pruning read it instead of the file's mtime, which comes from the filesystem's clock. Under a faked
+  clock every batch looked expired, in-flight tickets stopped counting against the budget, and a test
+  looped forever (the nightly clock run).
 - **Numbered listings** (`tka/numbering.py`, `tests/test_numbering.py`): `update`, `list` and
   `highlights` number sections and items (`**2.1**`), and every ticket argument accepts such a number,
   resolved against the listing shown last.
