@@ -45,6 +45,17 @@ class Tickets(unittest.TestCase):
                                'https://gl/g/p/-/work_items/2900'])
 
 
+class Description(unittest.TestCase):
+    def test_the_snapshot_keeps_the_start_of_the_description_for_saying_what_the_mr_does(self):
+        m = mr()
+        m['description'] = '<!-- template -->\n## Why\n\nScorers   broke silently.\n' + 'x' * 2000
+        got = snap(m)['description']
+        self.assertTrue(got.startswith('## Why Scorers broke silently. x'))
+        self.assertEqual(len(got), logic.DESCRIPTION_LIMIT)
+        self.assertTrue(got.endswith('…'))
+        self.assertEqual(logic.description_excerpt(None), '')
+
+
 class Urgency(unittest.TestCase):
     def test_lowest_active_release_first(self):
         mrs = [{'target_branch': b, 'updated_at': '2026-10-28T00:00:00Z'}

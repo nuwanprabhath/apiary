@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.100.0] - 2026-12-04
+
+### Changed
+
+- The MR desk's update says what each merge request does. The line under "Ready to approve" /
+  "Not ready to approve" is now "What it does:", two or three sentences on the MR's intent, written
+  from its title, description and (when reviewed) its diff. "Waiting on" moves to the line after.
+
 ## [1.99.0] - 2026-12-04
 
 ### Added

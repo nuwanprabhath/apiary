@@ -15,6 +15,9 @@ folder. Tests: `npm run test:mra` from the repo root.
 
 ## Changes from upstream
 
+- **What it does** (`mra/logic.py` `description_excerpt`, `tests/test_logic.py`): each snapshot keeps the
+  first 800 characters of the description, and `cycle` actions and `ready` pass it (as untrusted text)
+  so each MR in the update says in two or three sentences what it does.
 - **Retention, export and erase** (`tests/test_retention.py`): each poll stamps the MRs it sees
   (`seen_at`); `mra prune --older-than-days N` forgets one not seen open since (unless it has
   unpublished drafts) and caps the seen To-Do ids at 1000; `mra export` prints the state; `mra erase

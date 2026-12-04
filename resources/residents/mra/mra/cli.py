@@ -201,6 +201,7 @@ def build_action(row, cfg, gl, state):
         'tier': row['tier'], 'urgency_reasons': row['reasons'],
         'rerequest': row['extra']['rerequest'], 'unparked': row['extra']['unparked'],
         'tickets': snap['tickets'],
+        'description': untrusted(snap.get('description') or ''),
         'unresolved_threads': unresolved,
         'thread_reply_id': max((t['last_human_reply_id'] for t in unresolved), default=0),
         'todo_ids': [t['id'] for t in row['todos'] if not human_mention(t)],
@@ -618,7 +619,8 @@ def cmd_ready(args):
     _add_e2e(ready, gl, cfg, st['snapshot']['sha'])
     save_state(cfg, state)
     snap = st['snapshot']
-    out({**ready, 'title': snap.get('title'), 'target_branch': snap.get('target_branch'), 'sha': snap.get('sha')})
+    out({**ready, 'title': snap.get('title'), 'description': untrusted(snap.get('description') or ''),
+         'target_branch': snap.get('target_branch'), 'sha': snap.get('sha')})
 
 
 # --------------------------------------------------------------------------

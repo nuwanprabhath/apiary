@@ -52,6 +52,15 @@ def fmt_version(v):
 # --------------------------------------------------------------------------
 # Tickets and urgency hints
 
+DESCRIPTION_LIMIT = 800
+
+
+def description_excerpt(text, limit=DESCRIPTION_LIMIT):
+    """The start of an MR's description, whitespace folded, for saying what the MR does."""
+    text = ' '.join(re.sub(r'<!--.*?-->', ' ', text or '', flags=re.S).split())
+    return text if len(text) <= limit else text[:limit - 1] + '…'
+
+
 def extract_tickets(title, description, web_base, limit=4):
     """Issue numbers referenced by the MR, as work-item URLs.
 
@@ -232,6 +241,7 @@ def snapshot(mr, approvals, reviewers, discussions, me, cfg):
         'label_versions': [v for v in (version_of(l, cfg['release_label_regex']) for l in mr.get('labels') or []) if v],
         'bump_reasons': bump_reasons(mr, cfg),
         'tickets': extract_tickets(mr['title'], mr.get('description'), web_base),
+        'description': description_excerpt(mr.get('description')),
         'approved_by': approved_by,
         'approved_by_me': me in approved_by,
         'reviewer_states': {r['user']['username']: r.get('state') for r in reviewers or []},
