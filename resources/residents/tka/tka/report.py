@@ -207,8 +207,33 @@ def render_update(store, cfg, now, baseline=False):
 
 # -- list, show, why -------------------------------------------------------
 
+TIER_WORDS = {'data_loss': 'possible data-loss bugs', 'dropped': 'dropped work', 'ready': 'ready to pick up',
+              'clarify': 'waiting on clarification', 'stale_others': "others' stale tickets",
+              'check_first': 'old bugs to check first', 'probably_fixed': 'probably fixed'}
+
+
+def _empty_list(store, r, tier, filters):
+    """Why a list is empty, in words: what was asked for, how much is judged yet, and which lists do have tickets."""
+    what = TIER_WORDS.get(tier, tier)
+    if filters:
+        head = f"No ticket {what} matches {', '.join(filters)}."
+    else:
+        head = f'No ticket is {what} right now.' if tier == 'ready' else f'Nothing is in "{what}" right now.'
+    total = len(store.tickets())
+    judged = store.db.execute('SELECT COUNT(*) FROM judgments').fetchone()[0]
+    lines = [head]
+    if judged < total:
+        lines.append(f'{judged} of {total} open tickets are judged so far; the rest are judged a batch at a time each cycle, '
+                     'so this list fills in as they are.')
+    others = [f"{TIER_WORDS.get(t, t)} {len(r[t])} (`tka list --tier {t}`)" for t in rk.TIERS if t != tier and r[t]]
+    if others:
+        lines.append('Lists with tickets: ' + '; '.join(others) + '.')
+    return '\n'.join(lines)
+
+
 def render_list(store, cfg, now, type_=None, pool=None, size=None, tier='ready', limit=20):
-    rows = ranked(store, cfg, now)[tier]
+    r = ranked(store, cfg, now)
+    rows = r[tier]
     if type_:
         rows = [x for x in rows if (x.get('judgment') or {}).get('type') == type_ or x['facts'].get('type_hint') == type_]
     if pool:
@@ -216,7 +241,8 @@ def render_list(store, cfg, now, type_=None, pool=None, size=None, tier='ready',
     if size:
         rows = [x for x in rows if (x.get('judgment') or {}).get('size') == size]
     if not rows:
-        return f'Nothing in {tier} matches.'
+        filters = [f'{k} {v}' for k, v in (('type', type_), ('pool', pool), ('size', size)) if v]
+        return _empty_list(store, r, tier, filters)
     lines = [f'## {tier} ({len(rows)})']
     for n, x in enumerate(rows[:limit], start=1):
         lines += _line(x, n)

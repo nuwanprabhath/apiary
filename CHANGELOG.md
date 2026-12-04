@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.101.3] - 2026-12-04
+
+### Changed
+
+- When a Scout list is empty, Scout says why instead of "Nothing in ready matches.". For example:
+  "No ticket is ready to pick up right now. 16 of 830 open tickets are judged so far; the rest are
+  judged a batch at a time each cycle, so this list fills in as they are." It also names the lists
+  that do have tickets (waiting on clarification, dropped work, and so on).
+
 ## [1.101.2] - 2026-12-04
 
 ### Fixed

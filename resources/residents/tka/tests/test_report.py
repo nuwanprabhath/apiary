@@ -131,6 +131,17 @@ class ReportTest(unittest.TestCase):
         self.assertNotIn('#2', text)
         self.assertNotIn('#3', text)
 
+    def test_an_empty_list_says_why_and_which_lists_have_tickets(self):
+        self.add(issue(1), j(readiness='needs-clarification', open_questions=['Which form?']))
+        self.add(issue(2))
+        self.add(issue(3))
+        text = report.render_list(self.store, CFG, NOW)
+        self.assertNotIn('matches.', text)
+        self.assertIn('No ticket is ready to pick up right now.', text)
+        self.assertIn('1 of 3 open tickets are judged so far', text)
+        self.assertIn('waiting on clarification 1 (`tka list --tier clarify`)', text)
+        self.assertIn('No ticket ready to pick up matches type fix, size S.', report.render_list(self.store, CFG, NOW, type_='fix', size='S'))
+
     def test_show_and_why(self):
         self.add(issue(1, weight=90), j())
         self.add(issue(2, weight=10), j())
