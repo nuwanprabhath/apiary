@@ -180,6 +180,22 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(len(handed), 40)
         self.assertEqual(len(set(handed)), 40)
 
+    def test_a_quiet_poll_still_runs_a_cycle_while_tickets_wait_and_the_budget_has_room(self):
+        from tka.cli import with_judging
+        quiet = {'due': [], 'quiet': True, 'reason': 'nothing due'}
+        self._cycle_with_backlog(20)
+        self.store.meta_set('last_sweep', {'local_date': '2026-12-03'})
+        cfg = dict(CFG, judge_batch_size=8)
+        with mock.patch.object(judge, 'PROMPTS_DIR', self.prompts):
+            res = with_judging(quiet, self.store, cfg)
+            self.assertEqual((res['quiet'], res['judge'], res['due']), (False, True, []))
+            self.assertIn('20 tickets wait to be judged', res['reason'])
+            # The cycle's budget spent: quiet again, until the next cycle or a higher budget.
+            for i in range(1, 17):
+                self.store.put_judgment(i, self.store.ticket(i)['facts']['content_hash'], 1, good(i))
+            self.assertEqual(with_judging(quiet, self.store, cfg), quiet)
+            self.assertFalse(with_judging(quiet, self.store, dict(cfg, max_judgments_per_cycle=40))['quiet'])
+
     def test_rejudge(self):
         self.add(issue(1))
         self.store.put_judgment(1, 'h', 1, good(1))

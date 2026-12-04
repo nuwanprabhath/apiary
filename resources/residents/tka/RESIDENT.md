@@ -35,6 +35,8 @@ bugs", "Sorting new comments", "Writing the update".
 Apiary sends the cycle prompt on its schedule. Each time:
 
 1. Run `tka poll`. If `quiet` is true, end the turn with no message.
+   `judge: true` with an empty `due` means only judging is owed: skip
+   step 2 and go on.
 2. `set_activity` to "Syncing tickets", then for each kind in `due` run
    `tka sync sweep` or `tka sync assigned`. If one returns `ok: false`,
    say so in one line and skip judging this cycle.

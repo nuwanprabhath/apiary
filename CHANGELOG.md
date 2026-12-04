@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.101.4] - 2026-12-04
+
+### Fixed
+
+- A Scout cycle no longer stops before judging when no ticket sync is due. It ended as soon as
+  `tka poll` found nothing to sync, so running Scout by hand straight after a scheduled cycle, or
+  after raising **Tickets judged per cycle**, judged nothing until the next hourly sync. While
+  unjudged tickets wait and the cycle's budget has room, the cycle now goes on to judge them.
+
 ## [1.101.3] - 2026-12-04
 
 ### Changed

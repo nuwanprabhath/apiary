@@ -44,8 +44,20 @@ def cmd_poll(args):
     if args.force:
         out({'due': ['sweep', 'assigned_check'], 'quiet': False, 'reason': 'forced'})
         return 0
-    out(due(now_utc().astimezone(), c.store.meta_get('last_sweep'), c.store.meta_get('last_assigned_check'), c.cfg))
+    out(with_judging(due(now_utc().astimezone(), c.store.meta_get('last_sweep'), c.store.meta_get('last_assigned_check'), c.cfg),
+                     c.store, c.cfg))
     return 0
+
+
+def with_judging(res, store, cfg):
+    """A poll with no sync due is still not quiet while tickets wait to be judged and the budget has
+    room: a cycle run by hand, or after the budget was raised, judges them instead of stopping."""
+    if not res['quiet'] or not store.meta_get('last_sweep') or judge.budget_left(store, 'judge', cfg) == 0:
+        return res
+    waiting = len(judge.select(store, 'judge', 10 ** 6, cfg))
+    if not waiting:
+        return res
+    return {**res, 'quiet': False, 'judge': True, 'reason': f"{res['reason']}; {waiting} tickets wait to be judged"}
 
 
 def cmd_schedule(args):
