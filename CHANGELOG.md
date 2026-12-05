@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.102.3] - 2026-12-05
+
+### Security
+
+- minimatch is updated to 11.0.10, fixing GHSA-3924-r96c-gp9w (#58). Two new advisories in build
+  tooling have no usable fix yet and are allowed until 2026-12-09: tar GHSA-9239-v992-p74f (fixed
+  only in tar 8, which breaks node-gyp) and glob GHSA-c6wh-w8c3-cv3g (fixed only in glob 14, which
+  electron-builder's pinned @electron/asar 3 cannot use). Neither is in the shipped app.
+
 ## [1.102.2] - 2026-12-05
 
 ### Fixed

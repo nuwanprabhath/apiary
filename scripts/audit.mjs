@@ -50,6 +50,13 @@ const ALLOWED = {
   'GHSA-ph3c-p786-j4rp': TAR_IN_BUILD_TOOLS,
   'GHSA-xm6h-2993-3ch9': TAR_IN_BUILD_TOOLS,
   'GHSA-9hmx-4f52-v64x': TAR_IN_BUILD_TOOLS,
+  'GHSA-9239-v992-p74f': TAR_IN_BUILD_TOOLS,
+  'GHSA-c6wh-w8c3-cv3g': {
+    review: '2026-12-09',
+    devOnly: true,
+    why: 'glob 7 in electron-builder (@electron/asar 3.4.1, pinned by app-builder-lib 26.18; temp/rimraf), build '
+      + 'time only. The fix is glob 14, whose promise API asar 3 and rimraf 2 cannot call; globs only our own build.',
+  },
   'GHSA-g3hv-75wg-m249': {
     review: '2026-12-15',
     devOnly: true,
