@@ -7,7 +7,6 @@ import { log } from '../log/logger'
 
 type ForgeExec = (file: string, args: string[], cwd: string) => Promise<string>
 
-/** The `glab`/`gh` runner the app builds a `ForgeRefDetailsCache` with. */
 export function createForgeExec(): ForgeExec {
   return createExec({ timeoutMs: 8000, maxBuffer: 2 * 1024 * 1024, scope: 'mr-status' })
 }

@@ -4,7 +4,7 @@ import { delimiter, join } from 'node:path'
 /**
  * Where package managers put tools such as `glab` and `gh`. An app started from the Dock, Finder or
  * a Linux launcher gets the session's bare `PATH` (`/usr/bin:/bin:…`), not the one the shell builds,
- * so `glab` that works in a terminal was "not found" in Apiary.
+ * so `glab` that works in a terminal is "not found" without these.
  */
 function toolDirs(): string[] {
   return ['/opt/homebrew/bin', '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin', join(homedir(), '.local', 'bin'), '/snap/bin']

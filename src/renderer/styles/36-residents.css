@@ -130,10 +130,10 @@
 }
 
 /*
- * With a resident in it, the bar keeps its pill's room whatever the residents are doing. It used to
- * grow only while one worked or had something for the person, and a resident that flips between
- * working and idle all cycle (Scout) moved everything above it up and down: on Linux, where a
- * scrollbar takes room, a pane's scrollbar came and went and pushed the panes sideways.
+ * With a resident in it, the bar keeps its pill's room whatever the residents are doing: growing
+ * only while one works would, for one that flips between working and idle all cycle (Scout), move
+ * everything above it up and down. On Linux, where a scrollbar takes room, a pane's scrollbar then
+ * came and went and pushed the panes sideways.
  */
 .status-bar { transition: height 160ms ease-out; }
 .status-bar:has(.resident-badge) {

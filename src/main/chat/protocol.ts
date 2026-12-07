@@ -235,8 +235,7 @@ export function reduce(state: ChatState, event: Line, now: number = Date.now()):
         return { ...state, backgroundTasks: backgroundTasksOf(event.tasks, state.backgroundTasks, now) }
       }
       // Each run's end, as `task_updated` (status completed, failed or killed) and `task_notification`
-      // say it (2.1.334): an agent claude moved to the background itself stayed in its own list after
-      // it ended, and the panel showed it running, with a Stop that had nothing to stop.
+      // say it (2.1.334); claude's own list keeps an agent it moved to the background itself after it ends.
       if (state.backgroundTasks !== null && typeof event.task_id === 'string' && taskEnded(event)) {
         return { ...state, backgroundTasks: state.backgroundTasks.filter((t) => t.taskId !== event.task_id) }
       }
