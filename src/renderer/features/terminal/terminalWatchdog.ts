@@ -1,9 +1,11 @@
 import type { Terminal } from '@xterm/xterm'
 import type { PtyId } from '@shared/domain/ids'
 import { logLine } from '../../state/log'
+import { testSeams } from '../../state/testSeams'
 
 /** Generous: a busy terminal parses in time slices, and drawing waits for the next frame. */
 const STALL_MS = 4000
+const REDRAW_MS = 1000
 const MAX_REBUILDS_PER_MINUTE = 3
 
 /** On screen and in front: the only state in which "nothing was drawn" means something is wrong.
@@ -32,7 +34,7 @@ export function requestRebuild(history: number[], ptyId: PtyId, why: Record<stri
 export interface StallWatchdog {
   /** Output arrived (shown or queued), so a healthy check knows if later output needs checking. */
   noteData: () => void
-  /** At most once per `STALL_MS`. */
+  /** At most once per stall period (`STALL_MS`). */
   check: () => void
   dispose: () => void
 }
@@ -50,6 +52,7 @@ export function createStallWatchdog(
   let lastDataAt = 0
   const check = (): void => {
     if (watch !== null || disposed) return
+    const stallMs = testSeams().terminalStallMs ?? STALL_MS
     let parsed = false
     const probedAt = performance.now()
     term.write('', () => { parsed = true })
@@ -68,8 +71,8 @@ export function createStallWatchdog(
         if (disposed) return
         if (inView(host()) && lastRenderAt < askedAt) { rebuild({ parsed, rendered: false }); return }
         again()
-      }, 1000)
-    }, STALL_MS)
+      }, Math.min(REDRAW_MS, stallMs))
+    }, stallMs)
   }
   return {
     noteData: () => { lastDataAt = performance.now() },

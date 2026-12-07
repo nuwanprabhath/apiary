@@ -6,6 +6,7 @@ import { renderApp } from './renderApp'
 import { until } from './helpers'
 import type { FakeApiary } from './fakeApiary'
 import { must } from './must'
+import { setTestSeams } from '../../src/renderer/state/testSeams'
 
 /**
  * A terminal that takes what you type but never draws again — reported from Ubuntu: keystrokes
@@ -34,7 +35,7 @@ const screen = (): string => page.getByTestId('terminal-session').element().quer
 const logged = (fake: FakeApiary): string[] => fake.callsTo('logWrite').map((args) => args[2] as string)
 
 describe('a terminal that stops drawing', () => {
-  afterEach(() => { vi.restoreAllMocks() })
+  afterEach(() => { vi.restoreAllMocks(); setTestSeams({ terminalStallMs: undefined }) })
 
   it('shows live output and fits the pane even if catching up never finishes', async () => {
     const { fake } = await renderApp()
@@ -50,6 +51,9 @@ describe('a terminal that stops drawing', () => {
   })
 
   it('rebuilds a view whose xterm stopped parsing, and the rebuilt one draws', async () => {
+    // The watchdog's 4 s, twice over (a check already running for BEFORE, then one for the wedged
+    // write), left a loaded CI runner past the test's 15 s.
+    setTestSeams({ terminalStallMs: 300 })
     const { fake } = await renderApp()
     const ptyId = await openClaudeTerminal(fake)
     fake.emit('ptyData', asPtyId(ptyId), 'BEFORE\r\n')
@@ -69,7 +73,7 @@ describe('a terminal that stops drawing', () => {
     })
     fake.emit('ptyData', asPtyId(ptyId), 'NEVER_DRAWN\r\n')
 
-    await until(() => logged(fake).includes('terminal stopped drawing; rebuilt it'), 10000)
+    await until(() => logged(fake).includes('terminal stopped drawing; rebuilt it'))
     // The rebuilt view is a fresh xterm on the same pty, and it draws.
     fake.emit('ptyData', asPtyId(ptyId), 'AFTER_REBUILD\r\n')
     await until(() => screen().includes('AFTER_REBUILD'), 8000)

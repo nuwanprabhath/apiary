@@ -3,7 +3,7 @@ import { isFiniteNumber, isRecord } from '@shared/guards'
 
 /**
  * The renderer's one test seam: the few behaviours a test must change that no user setting
- * reaches (how fast the pets' scenes come round, drawing pets flat).
+ * reaches (how fast the pets' scenes come round, drawing pets flat, how soon a terminal is stuck).
  *
  * Inert in a packaged build: a `globalThis.__apiary*` property would let any script in the page
  * switch a seam, so the values come from exactly two places:
@@ -20,6 +20,8 @@ export interface TestSeams {
   petBrainOptions?: BrainOptions | undefined
   /** Draw pets flat instead of rendering them in 3D (software WebGL is too slow for a test run). */
   petsFlat?: boolean | undefined
+  /** How long a terminal's watchdog waits before calling it stuck, in ms (4 s otherwise). */
+  terminalStallMs?: number | undefined
 }
 
 const SCENES: readonly string[] = ['catch', 'tennis', 'share', 'picnic', 'fish', 'tree', 'drive', 'parachute']

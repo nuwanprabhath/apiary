@@ -4,7 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.102.10] - 2026-12-07
+## [1.102.11] - 2026-12-07
+
+### Changed
+
+- The test of a terminal that stops drawing runs its watchdog on a 300 ms stall (`terminalStallMs`, a test seam) instead of the real 4 s. Two 4 s waits made it take 9 s of its 15 s limit, and the 1.102.10 release run timed out on it, so 1.102.10 was tagged but never published.
+
+## [1.102.10] - 2026-12-07 (tagged, not published: its release run timed out on a test)
 
 ### Fixed
 
