@@ -47,25 +47,35 @@ jobs:
 
       - uses: ./.github/actions/setup
 
+      # libfaketime built from its 0.9.13 release, not Ubuntu's 0.9.10: 0.9.10 mishandles waits
+      # across the real and faked clocks (pthread, futex, poll, sleep). Faking every clock, a Node
+      # worker froze for good, twice in 26 runs (#59); faking only the wall clock, Python's
+      # subprocess slept for an invalid time (EINVAL). 0.9.13's notes list the fix to both.
       - if: matrix.fake != ''
-        run: sudo apt-get update && sudo apt-get install -y faketime
+        name: Build libfaketime 0.9.13
+        env:
+          SHA256: 8e56deeb805682b025107e095f1d94a6ea677472f05824cd475f5c5e6e1a5ddf
+        run: |
+          curl -fsSL -o libfaketime.tar.gz https://github.com/wolfcw/libfaketime/archive/refs/tags/v0.9.13.tar.gz
+          echo "$SHA256  libfaketime.tar.gz" | sha256sum -c -
+          tar -xzf libfaketime.tar.gz
+          make -C libfaketime-0.9.13 -j"$(nproc)" >/dev/null
+          sudo make -C libfaketime-0.9.13 install >/dev/null
+          rm -rf libfaketime.tar.gz libfaketime-0.9.13
+          faketime '${{ matrix.fake }}' date -u
 
       - id: tests
         name: npm test (unit and integration)
         run: |
           set -o pipefail
           if [ -n "${{ matrix.fake }}" ]; then
-            # Only the wall clock is faked. Node times its event loop and worker threads on
-            # CLOCK_MONOTONIC; faked by Ubuntu's libfaketime 0.9.10, a Node process now and then
-            # froze for good (a vitest worker that never answered, twice in 26 runs), and the
-            # libfaketime README gives this variable for runtimes that hang. Date reads CLOCK_REALTIME.
-            FAKETIME_DONT_FAKE_MONOTONIC=1 faketime '${{ matrix.fake }}' npm test 2>&1 | tee test.log
+            faketime '${{ matrix.fake }}' npm test 2>&1 | tee test.log
           else
             npm test 2>&1 | tee test.log
           fi
 
       - if: always()
-        name: Open, update or close the nightly-clock issue
+        name: Open or update the nightly-clock issue
         env:
           GH_TOKEN: ${{ github.token }}
           OUTCOME: ${{ steps.tests.outcome }}
@@ -75,10 +85,8 @@ jobs:
           run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           gh label create "$label" --color B60205 --description 'Opened by the nightly clock run' --force
           number=$(gh issue list --state open --label "$label" --json number --jq '.[0].number // empty')
-          if [ "$OUTCOME" = success ]; then
-            [ -n "$number" ] && gh issue close "$number" --comment "Clean run for $ENTRY: $run" || true
-            exit 0
-          fi
+          # One entry's success says nothing of the others: only the close job below closes it.
+          [ "$OUTCOME" = success ] && exit 0
           failed=$(sed 's/\x1b\[[0-9;]*m//g' test.log | grep -E '^ *(FAIL|×)' | sort -u | head -30 || true)
           body=$(printf '**%s** failed: %s\n\n```\n%s\n```\n' "$ENTRY" "$run" "$failed")
           if [ -z "$number" ]; then
@@ -86,3 +94,18 @@ jobs:
           else
             gh issue comment "$number" --body "$body"
           fi
+
+  # Closes the issue only when every entry of this run passed.
+  close:
+    needs: clock
+    if: always() && needs.clock.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          number=$(gh issue list --state open --label nightly-clock --json number --jq '.[0].number // empty')
+          [ -z "$number" ] || gh issue close "$number" --comment "Every entry passed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

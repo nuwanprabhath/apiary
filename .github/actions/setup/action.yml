@@ -1,5 +1,5 @@
 name: Set up Node and dependencies
-description: Node 22, a cache of the Electron downloads, and `npm ci` retried on a transient failure.
+description: Node 22, a cache of the Electron downloads, `npm ci` and the Electron binary, each retried on a transient failure.
 runs:
   using: composite
   steps:
@@ -26,5 +26,16 @@ runs:
             echo "npm ci failed (attempt $attempt of 3); retrying in 20 s"
             sleep 20
           fi
+        done
+        exit 1
+
+    # Electron 45.5 no longer fetches its binary on install, only when `electron` is first
+    # required, which put a download inside a test (and inside the nightly run's faked clock).
+    - name: Electron binary (3 attempts, 20 s apart)
+      shell: bash
+      run: |
+        for attempt in 1 2 3; do
+          if npx --no install-electron; then exit 0; fi
+          [ "$attempt" -lt 3 ] && sleep 20
         done
         exit 1

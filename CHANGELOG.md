@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.102.9] - 2026-12-07
+
+### Fixed
+
+- The nightly clock run builds libfaketime 0.9.13 from its checksummed release instead of Ubuntu's 0.9.10, and fakes every clock again (#59). 0.9.10 mishandles waits across the real and faked clocks: faking all of them, a Node worker froze now and then; faking only the wall clock (1.102.7), Python's `subprocess` slept for an invalid time.
+- The nightly clock issue closes only when every entry of a run passes; one entry's success closed it while another had failed.
+- CI fetches the Electron binary right after `npm ci`: Electron 45.5 no longer does it on install, so a test fetched it mid-run.
+
 ## [1.102.8] - 2026-12-07
 
 ### Changed
