@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.102.10] - 2026-12-07
+
+### Fixed
+
+- The nightly clock run leaves file times real (`NO_FAKE_STAT=1`). libfaketime 0.9.13 fakes the times Python reads back with `stat()` but not the times it sets, so a file dated two days ago read back weeks in the future and tka's retention test kept it. Node reads file times with a system call libfaketime does not see, so real file times are what it always had.
+- The nightly clock's clean run closes every open nightly-clock issue, not only the first it finds.
+
 ## [1.102.9] - 2026-12-07
 
 ### Fixed

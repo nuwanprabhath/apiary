@@ -18,11 +18,18 @@ describe('the nightly clock workflow', () => {
     expect(workflow).toMatch(/sha256sum -c -/)
   })
 
-  it('closes the issue only once every entry of the run passed, never from one entry\'s success', () => {
+  it('leaves file times real both ways, as Node (statx) always sees them, so Python agrees', () => {
+    const runs = workflow.split('\n').filter((l) => /\bfaketime '[^']*' npm test/.test(l))
+    expect(runs.length).toBeGreaterThan(0)
+    for (const run of runs) expect(run).toMatch(/NO_FAKE_STAT=1 faketime '/)
+  })
+
+  it('closes the issue only once every entry of the run passed, never from one entry\'s success, and closes every one open', () => {
     expect(job('clock')).not.toMatch(/gh issue close/)
     const close = job('close')
     expect(close).toMatch(/needs: clock/)
     expect(close).toMatch(/needs\.clock\.result == 'success'/)
     expect(close).toMatch(/gh issue close/)
+    expect(close).toMatch(/--jq '\.\[\]\.number'/)
   })
 })
