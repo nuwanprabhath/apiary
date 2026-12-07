@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.102.6] - 2026-12-07
+
+### Changed
+
+- **Dependencies.** @commitlint/cli 21.3.0, @commitlint/config-conventional 21.3.0,
+  @eslint-react/eslint-plugin 5.30.7, @types/react 19.3.3, @vitest/browser 5.1.2,
+  @vitest/browser-playwright 5.1.2, @vitest/coverage-v8 5.1.2, electron 45.5.0, eslint 10.16.0, knip
+  6.49.0, lint-staged 17.6.3, marked 18.3.0, typescript-eslint 8.74.0 and vitest 5.1.2.
+
 ## [1.102.5] - 2026-12-07
 
 ### Changed
