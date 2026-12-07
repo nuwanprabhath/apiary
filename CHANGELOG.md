@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.102.5] - 2026-12-07
+
+### Changed
+
+- The e2e tests that click a link Apiary opens in the browser no longer use Playwright's deprecated `noWaitAfter`; they click with the raw mouse, which waits for no navigation. typescript-eslint 8.74 (Dependabot #60) reports the deprecated option.
+
 ## [1.102.4] - 2026-12-07
 
 ### Fixed

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
-import { launchApiary, importAll, sidebarSession, type Harness } from './helpers'
+import { launchApiary, importAll, sidebarSession, clickCancelledLink, type Harness } from './helpers'
 import { STANDARD_SESSIONS } from '../fixtures/standard'
 
 /**
@@ -157,8 +157,7 @@ test('a link clicked in a reply opens in the browser, and the next send still sh
   await h.page.getByTestId('composer-input').press('Enter')
   const link = h.page.getByTestId('chat-text').last().getByRole('link', { name: 'the ticket' })
   await expect(link).toBeVisible()
-  // `noWaitAfter`: the guard cancels the navigation, so Playwright must not wait for one.
-  await link.click({ noWaitAfter: true })
+  await clickCancelledLink(h.page, link)
   await expect.poll(() => h.app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)).toEqual([ticket])
 
   // Playwright's actions wait on the navigation the guard cancelled, so the send goes over the bridge the composer uses.

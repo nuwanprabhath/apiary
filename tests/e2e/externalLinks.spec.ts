@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { launchApiary, type Harness } from './helpers'
+import { launchApiary, clickCancelledLink, type Harness } from './helpers'
 
 /**
  * Reported: clicking a link in a transcript opened the page inside Apiary, with no way back.
@@ -33,8 +33,7 @@ for (const target of ['_self', '_blank']) {
       a.id = 'test-link'
       document.body.appendChild(a)
     }, target)
-    // `noWaitAfter`: Playwright otherwise waits on the navigation the guard cancels, and never returns.
-    await h.page.locator('#test-link').click({ noWaitAfter: true })
+    await clickCancelledLink(h.page, h.page.locator('#test-link'))
 
     await expect.poll(opened).toEqual(['https://gitlab.com/ternandsparrow/reri/-/work_items/3'])
     expect(h.app.windows()).toHaveLength(1)

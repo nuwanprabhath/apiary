@@ -699,6 +699,18 @@ export function sidebarSession(page: Page, title: string, options: { exact?: boo
 }
 
 /**
+ * Clicks a link whose navigation Apiary's guard cancels. A locator's `click` waits for that
+ * navigation and never returns; its `noWaitAfter` is deprecated. The raw mouse sends the same real
+ * click at the link's centre and waits for nothing.
+ */
+export async function clickCancelledLink(page: Page, link: Locator): Promise<void> {
+  await link.scrollIntoViewIfNeeded()
+  const box = await link.boundingBox()
+  if (box === null) throw new Error('the link is not on screen')
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+}
+
+/**
  * Clicks one of a session row's hover-revealed buttons (pin, split, remove).
  *
  * The buttons are `display: none` until the row is hovered — they and the session's age take
