@@ -6,7 +6,7 @@ import type { NewSessionInfo, SessionNode } from '@shared/types'
 import type { Column, OpenTab } from '../../state/columns'
 import { Transcript, Composer } from '../transcript'
 import { TerminalView } from '../terminal'
-import { AsideCard, McpCard, TerminalNoticeCard } from '../chat'
+import { AsideCard, McpCard, TerminalNoticeCard, TerminalQuestionCard } from '../chat'
 import { PendingChat } from './PendingChat'
 import { useCarryTypedInput } from './useCarryTypedInput'
 import type { PendingTabInfo } from './paneTypes'
@@ -65,6 +65,7 @@ export function SessionBody({
             chat={chat}
             onDecide={onDecide}
             terminalRunning={running}
+            onShowTerminal={() => { onSetView(activeSession.sessionId, 'terminal') }}
           />
           {/* The chat box belongs to the transcript rather than the terminal: this is the
             * reading view, and being able to reply without switching to the raw terminal is
@@ -72,6 +73,7 @@ export function SessionBody({
           {chatMode && <AsideCard sessionId={sessionId ?? activeSession.sessionId} />}
           {chatMode && <McpCard sessionId={sessionId ?? activeSession.sessionId} />}
           {running && <TerminalNoticeCard tabKey={activeSession.sessionId} onShowTerminal={() => { onSetView(activeSession.sessionId, 'terminal') }} />}
+          {running && <TerminalQuestionCard tabKey={activeSession.sessionId} onShowTerminal={() => { onSetView(activeSession.sessionId, 'terminal') }} />}
           <Composer
             columnId={column.id}
             key={activeSession.sessionId}

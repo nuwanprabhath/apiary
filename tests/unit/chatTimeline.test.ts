@@ -278,3 +278,23 @@ describe('text a tool loaded', () => {
     expect(lastPrompt(items)).toBeNull()
   })
 })
+
+describe('withoutToolCalls and a question Claude asked', () => {
+  const said = (uuid: string, role: 'user' | 'assistant', blocks: TranscriptMessage['blocks']): TranscriptMessage =>
+    ({ uuid, role, timestampMs: null, isSidechain: false, blocks })
+  const input = { questions: [{ question: 'Which?', header: 'Pick', options: [{ label: 'A', description: '' }, { label: 'B', description: '' }] }] }
+
+  it('keeps the question and its answer, and drops other tool calls', () => {
+    const kept = withoutToolCalls([
+      said('a1', 'assistant', [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'ls' } }]),
+      said('u1', 'user', [{ type: 'tool_result', toolUseId: 't1', content: 'x', isError: false }]),
+      said('a2', 'assistant', [{ type: 'tool_use', id: 'q1', name: 'AskUserQuestion', input }]),
+      said('u2', 'user', [{ type: 'tool_result', toolUseId: 'q1', content: 'Your questions have been answered: "Which?"="B".', isError: false }]),
+    ])
+    expect(kept.map((m) => m.uuid)).toEqual(['a2', 'u2'])
+    const items = chatItems(kept)
+    expect(items).toMatchObject([{ kind: 'tool', name: 'AskUserQuestion' }])
+    expect(items[0]?.kind === 'tool' ? items[0].result?.content : null).toContain('"B"')
+  })
+})
+

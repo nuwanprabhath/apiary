@@ -23,6 +23,8 @@ export type ChatItem =
   | { kind: 'loaded'; key: string; name: string | null; text: string }
   /** A recurring job's prompt Claude Code fired itself. */
   | { kind: 'scheduled'; key: string; text: string }
+  /** The summary Claude Code wrote in place of the conversation when it compacted. */
+  | { kind: 'compact_summary'; key: string; text: string }
 
 const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/
 
@@ -174,6 +176,8 @@ export function chatItems(messages: TranscriptMessage[]): ChatItem[] {
       if (loaded !== undefined) { items.push({ kind: 'loaded', key: m.uuid, name: loaded.name, text: loaded.text }); continue }
       const scheduled = m.blocks.find((b) => b.type === 'scheduled_prompt')
       if (scheduled !== undefined) { items.push({ kind: 'scheduled', key: m.uuid, text: scheduled.text }); continue }
+      const summary = m.blocks.find((b) => b.type === 'compact_summary')
+      if (summary !== undefined) { items.push({ kind: 'compact_summary', key: m.uuid, text: summary.text }); continue }
       const text = m.blocks.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n').trim()
       // A chat's live copy of a peer message is plain text until the session file is read.
       const teammate = teammateMessage(text)
@@ -197,13 +201,18 @@ export function chatItems(messages: TranscriptMessage[]): ChatItem[] {
 }
 
 /**
- * The conversation without its tool calls: every `tool_use` and `tool_result` block gone, and a
- * message that carried nothing else gone with it (an assistant turn that only ran a command, the
- * user-role message that only held its result). What is left is what you said and what Claude said.
+ * The conversation without its tool calls: every `tool_use` and `tool_result` block gone except a
+ * question's, and a message that carried nothing else gone with it (an assistant turn that only ran
+ * a command, the user-role message that only held its result). What is left is what you said and
+ * what Claude said.
  * A message with no tool block is returned as is, so a memoised row keeps its identity.
  */
 export function withoutToolCalls(messages: TranscriptMessage[]): TranscriptMessage[] {
-  const isTool = (b: TranscriptMessage['blocks'][number]): boolean => b.type === 'tool_use' || b.type === 'tool_result'
+  // A question to you is the conversation, not a tool's input and output: in a session running in
+  // its terminal it is the only sign that Claude is waiting.
+  const questions = new Set(messages.flatMap((m) => m.blocks.flatMap((b) => (b.type === 'tool_use' && b.name === ASK_USER_QUESTION ? [b.id] : []))))
+  const isTool = (b: TranscriptMessage['blocks'][number]): boolean =>
+    (b.type === 'tool_use' && !questions.has(b.id)) || (b.type === 'tool_result' && !questions.has(b.toolUseId))
   return messages.flatMap((m) => {
     if (!m.blocks.some(isTool)) return [m]
     const blocks = m.blocks.filter((b) => !isTool(b))

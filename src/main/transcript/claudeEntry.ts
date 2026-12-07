@@ -48,6 +48,8 @@ export type ClaudeEntry = Common & (
     sourceToolUseID: string | undefined
     /** `scheduled` on a prompt Claude Code fired itself (a `CronCreate` job). */
     turnOrigin: string | undefined
+    /** The summary Claude Code writes in place of the conversation when it compacts. */
+    isCompactSummary: boolean
   }
   | { type: 'assistant' }
   | {
@@ -113,7 +115,7 @@ export function entryOf(value: unknown): ClaudeEntry | null {
       return {
         ...common, type: 'user', origin: origin(e.origin),
         isMeta: e.isMeta === true, sourceToolUseID: stringField(e.sourceToolUseID),
-        turnOrigin: stringField(e.turnOrigin),
+        turnOrigin: stringField(e.turnOrigin), isCompactSummary: e.isCompactSummary === true,
       }
     case 'assistant': return { ...common, type: 'assistant' }
     case 'attachment': {

@@ -3,7 +3,7 @@ import type { TranscriptMessage } from '@shared/types'
 import { MessageTime } from '../MessageTime'
 import { ToolBlock } from './ToolBlock'
 import { MarkdownText } from './MarkdownText'
-import { LoadedMessage, PeerMessage, ScheduledMessage } from './FoldedMessage'
+import { CompactSummaryMessage, LoadedMessage, PeerMessage, ScheduledMessage } from './FoldedMessage'
 import { ImageThumbnail, TranscriptImageFile, IMAGE_PATH_LINE } from './TranscriptImage'
 
 /**
@@ -114,6 +114,8 @@ export const MessageRow = memo(function MessageRow(
               return <LoadedMessage key="loaded" name={block.name} text={block.text} />
             case 'scheduled_prompt':
               return <ScheduledMessage key="scheduled" text={block.text} />
+            case 'compact_summary':
+              return <CompactSummaryMessage key="summary" text={block.text} />
             case 'turn_end':
             case 'recap':
             case 'task_ended':

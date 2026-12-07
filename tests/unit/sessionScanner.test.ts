@@ -39,6 +39,18 @@ describe('extractMeta', () => {
     expect((await extractMeta(file)).firstPrompt).toBe('what did the watch find')
   })
 
+  it('never takes a compaction summary as the first prompt', async () => {
+    const dir = join(root, '-home-nuwan-app')
+    mkdirSync(dir, { recursive: true })
+    const file = join(dir, '33333333-3333-3333-3333-333333333333.jsonl')
+    const line = (o: Record<string, unknown>): string => JSON.stringify({ type: 'user', cwd: '/home/nuwan/app', sessionId: '33333333-3333-3333-3333-333333333333', ...o })
+    writeFileSync(file, [
+      line({ isCompactSummary: true, message: { role: 'user', content: 'This session is being continued from a previous conversation.' } }),
+      line({ message: { role: 'user', content: 'carry on with the merge' } }),
+    ].join('\n') + '\n')
+    expect((await extractMeta(file)).firstPrompt).toBe('carry on with the merge')
+  })
+
   it('NEVER derives cwd from the lossy directory slug', async () => {
     // Both "/" and "." collapse to "-", so the slug is not invertible.
     const slug = '-Users-nuwan-projects-paratoo-fdcp-worktrees-1-0-11'

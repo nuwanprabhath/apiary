@@ -81,6 +81,19 @@ describe('a message from another Claude session', () => {
     await expect.poll(shown).toContain('Nothing new')
   })
 
+  it('a compaction summary is one collapsed row with only its label, and opens to all of it', async () => {
+    const text = ['This session is being continued from a previous conversation.', '', 'Summary:', ...Array.from({ length: 40 }, (_, i) => `- point ${String(i)}`)].join('\n')
+    await chatWith([{ uuid: 's1', role: 'user', timestampMs: null, isSidechain: false, blocks: [{ type: 'compact_summary', text }] }])
+    await expect.element(page.getByTestId('compact-summary')).toBeVisible()
+    const shown = (): string => document.querySelector('[data-testid="compact-summary"]')?.textContent ?? ''
+    await expect.poll(shown).toBe('Summary of the earlier conversation')
+    expect(document.querySelector('[data-testid="chat-user"][data-key="s1"]')).toBeNull()
+    const box = document.querySelector('[data-testid="compact-summary"]')!.getBoundingClientRect()
+    expect(box.height).toBeLessThan(60)
+    await userEvent.click(page.getByTestId('compact-summary-toggle'))
+    await expect.poll(shown).toContain('point 39')
+  })
+
   it('a long command output, such as /compact with a plugin\'s hooks, shows its first line and opens', async () => {
     const out = ['Compacted PreCompact [bash "${CLAUDE_PLUGIN_ROOT}/hooks/run.py"] completed successfully: COMPACTION GUIDANCE', '', 'PRESERVE - High-value tool outputs:', ...Array.from({ length: 10 }, (_, i) => `  - /tmp/output-${String(i)}.png (3000 tokens)`)].join('\n')
     await chatWith([{ uuid: 'c1', role: 'user', timestampMs: null, isSidechain: false, blocks: [{ type: 'text', text: `<local-command-stdout>${out}</local-command-stdout>` }] }])

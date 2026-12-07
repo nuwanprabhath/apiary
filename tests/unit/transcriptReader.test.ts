@@ -450,6 +450,34 @@ describe('a recurring job\'s prompt Claude Code fired itself', () => {
   })
 })
 
+describe('the summary Claude Code writes when it compacts', () => {
+  // As Claude Code 2.1.336 writes it (fields trimmed, paths redacted).
+  const body = 'Summary:\n1. Primary Request and Intent\n- fix the scrollbar shift'
+  const summary: Record<string, unknown> = {
+    parentUuid: 'p1', isSidechain: false, promptId: 'x', type: 'user', isVisibleInTranscriptOnly: true,
+    isCompactSummary: true, uuid: 'u1', timestamp: '2026-12-05T11:40:34.360Z', userType: 'external',
+    entrypoint: 'claude-vscode', cwd: '/work/repo', sessionId: 's', version: '2.1.336',
+    message: {
+      role: 'user',
+      content: 'This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.\n\n'
+        + '<system-reminder>\n<tools-used-before-summary>Agent, Bash</tools-used-before-summary>\n</system-reminder>\n' + body,
+    },
+  }
+
+  it('reads back as one compact_summary block, without the reminder addressed to Claude', () => {
+    const blocks = toMessage(summary)?.blocks
+    expect(blocks).toHaveLength(1)
+    expect(blocks?.[0]).toMatchObject({ type: 'compact_summary' })
+    const text = blocks?.[0]?.type === 'compact_summary' ? blocks[0].text : ''
+    expect(text).toContain(body)
+    expect(text).not.toContain('tools-used-before-summary')
+  })
+
+  it('is left as text without the compact-summary mark', () => {
+    expect(toMessage({ ...summary, isCompactSummary: undefined })?.blocks[0]?.type).toBe('text')
+  })
+})
+
 describe('a background task whose end was only queued', () => {
   // As Claude Code writes it (measured on 2.1.302): the start, then the task's notification queued
   // (`queue-operation` `enqueue`) and never delivered as a message, because the session moved on or ended.

@@ -289,6 +289,15 @@
 .selected > .chat-question-mark { border-color: var(--accent); background: var(--accent); }
 .chat-question-text { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
 .chat-question-label { font-weight: 600; overflow-wrap: anywhere; }
+/* A question Claude asked, as the conversation records it (`AskedQuestion`). */
+.chat-asked-body { display: flex; flex-direction: column; gap: var(--space-ml); }
+.chat-asked-question { display: flex; flex-direction: column; gap: var(--space-sm); }
+.chat-asked-answer { color: var(--accent); overflow-wrap: anywhere; }
+.chat-asked-options { display: flex; flex-direction: column; gap: var(--space-sm); margin: 0; padding-left: var(--space-xl); }
+.chat-asked-option { display: flex; flex-direction: column; }
+.chat-terminal-question-tabs { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.chat-terminal-question-tabs .chat-question-header[data-done="true"] { color: var(--accent); }
+.chat-asked-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm); }
 .chat-question-description { color: var(--muted); overflow-wrap: anywhere; }
 .chat-question-tag {
   margin-left: var(--space-md);

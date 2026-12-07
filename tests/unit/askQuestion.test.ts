@@ -1,6 +1,6 @@
 import { must } from './support/must'
 import { describe, it, expect } from 'vitest'
-import { answersProblem, isAskInput, summarizeQuestions } from '@shared/askQuestion'
+import { answersInResult, answersProblem, isAskInput, summarizeQuestions } from '@shared/askQuestion'
 import { isChatDecision } from '@shared/domain/chat'
 import { permissionReply } from '../../src/main/chat/protocol'
 
@@ -56,5 +56,23 @@ describe('answering AskUserQuestion', () => {
 
   it('shows the call as Q → A in the timeline', () => {
     expect(summarizeQuestions({ ...input, answers: { 'Pick one?': 'A' } })).toBe('Q: Pick one? → A: A\nQ: Pick some?')
+  })
+})
+
+describe('answersInResult', () => {
+  const input = {
+    questions: [
+      { question: 'Hide "Add zone" too?', header: 'Zone', options: [{ label: 'Fields only', description: '' }, { label: 'Also hide', description: '' }] },
+      { question: 'Where should the fix live?', header: 'Where', options: [{ label: 'Survey', description: '' }, { label: 'helpers.js', description: '' }] },
+    ],
+  }
+
+  it('reads each answer from the text Claude Code writes when the terminal answered it', () => {
+    const content = 'Your questions have been answered: "Hide "Add zone" too?"="Fields only", "Where should the fix live?"="Survey (Recommended)". You can now continue with these answers in mind.'
+    expect(answersInResult(input, content)).toEqual({ 'Hide "Add zone" too?': 'Fields only', 'Where should the fix live?': 'Survey (Recommended)' })
+  })
+
+  it('leaves out a question the text does not answer', () => {
+    expect(answersInResult(input, 'The user declined to answer.')).toEqual({})
   })
 })

@@ -24,3 +24,11 @@ export function scheduledPrompt(isMeta: boolean, turnOrigin: string | undefined,
   const text = joinedText(blocks)
   return text.trim() === '' ? null : { type: 'scheduled_prompt', text }
 }
+
+/** The summary Claude Code writes when it compacts a conversation (`isCompactSummary`; measured on 2.1.336): pages long, not typed by you. */
+export function compactSummary(isCompactSummary: boolean, blocks: TranscriptBlock[]): TranscriptBlock | null {
+  if (!isCompactSummary) return null
+  // Its <system-reminder> is a list of tools for Claude, not part of the summary.
+  const text = joinedText(blocks).replace(/<system-reminder>[\s\S]*?<\/system-reminder>\s*/g, '')
+  return text.trim() === '' ? null : { type: 'compact_summary', text }
+}

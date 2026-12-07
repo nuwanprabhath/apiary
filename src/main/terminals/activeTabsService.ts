@@ -1,6 +1,7 @@
 import { chatActivity, explainActivity, withBackgroundTasks, type ActivityStatus } from '@shared/activity'
 import { asSessionId } from '@shared/domain/ids'
 import { readTerminalNotice } from '@shared/terminalNotice'
+import { readTerminalQuestion } from '@shared/terminalQuestion'
 import type { ActiveTabPayload, OpenTab } from '@shared/domain/tabs'
 import type { ChatService } from '../chat/chatService'
 import { log } from '../log/logger'
@@ -33,7 +34,9 @@ export class ActiveTabsService {
     const listed = new Set(tabs.map((tab) => tab.key))
     for (const key of this.lastStatus.keys()) if (!listed.has(key)) this.lastStatus.delete(key)
     return Promise.all(tabs.map(async (tab) => {
-      const notice = tab.ptyId === null ? null : readTerminalNotice(this.deps.pty.screen(tab.ptyId))
+      const screen = tab.ptyId === null ? null : this.deps.pty.screen(tab.ptyId)
+      const notice = screen === null ? null : readTerminalNotice(screen)
+      const question = screen === null ? null : readTerminalQuestion(screen)
       return {
         windowNumber: tab.windowNumber,
         key: tab.key,
@@ -41,6 +44,7 @@ export class ActiveTabsService {
         label: tab.label,
         status: await this.statusOf(tab),
         ...(notice === null ? {} : { notice }),
+        ...(question === null ? {} : { question }),
       }
     }))
   }

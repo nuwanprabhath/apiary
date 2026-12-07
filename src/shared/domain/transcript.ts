@@ -22,6 +22,9 @@ export type TranscriptBlock =
   /** A recurring job's prompt that Claude Code fired itself (`CronCreate`): a `user` entry with
    *  `isMeta` and `turnOrigin: 'scheduled'`, not something you typed. */
   | { type: 'scheduled_prompt'; text: string }
+  /** The summary Claude Code puts in place of the conversation when it compacts ("This session is
+   *  being continued from a previous conversation…"): a `user` entry with `isCompactSummary`. */
+  | { type: 'compact_summary'; text: string }
   /** Background tasks that ended, as far as Claude Code queued their notification (`queue-operation`
    *  `enqueue`). Drawn as nothing: when the notification is delivered it shows as a message. */
   | { type: 'task_ended'; taskIds: string[] }

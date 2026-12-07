@@ -12,6 +12,7 @@ import { useTranscriptPages } from './useTranscriptPages'
 import { useTailRefs, useTranscriptScroll } from './useTranscriptScroll'
 import { useTranscriptView } from './transcriptView'
 import { useTerminalBusy } from '../../state/sessionBusy'
+import { useTerminalQuestion } from '../../state/activeTabsStore'
 
 interface TranscriptProps {
   session: SessionNode
@@ -30,10 +31,12 @@ interface TranscriptProps {
   /** Whether the session's claude is running in its terminal — background tasks are only still
    *  running while their process is. */
   terminalRunning?: boolean
+  /** Shows the session's terminal, where a question asked there is answered. */
+  onShowTerminal?: () => void
 }
 
 export function Transcript({
-  session, visible = true, onOpenImage, chatMode = false, chat = null, onDecide, terminalRunning = false,
+  session, visible = true, onOpenImage, chatMode = false, chat = null, onDecide, terminalRunning = false, onShowTerminal,
 }: TranscriptProps): JSX.Element {
   const [showSidechain, setShowSidechain] = useState(false)
   const tail = useTailRefs()
@@ -45,6 +48,7 @@ export function Transcript({
   const scroll = useTranscriptScroll({ tail, messages, visible, chatMode, chat })
   const { onContextMenu, menu: copyMenu } = useCopyOnSelect(tail.containerRef)
   const terminalBusy = useTerminalBusy(session.sessionId)
+  const terminalAsking = useTerminalQuestion(session.sessionId) !== null
   const { visibleMessages, items, queued, status } = useTranscriptView({
     sessionId: session.sessionId, messages, showSidechain, chatMode, chat, terminalRunning, terminalBusy,
   })
@@ -101,7 +105,7 @@ export function Transcript({
       {loading && <p className="empty">Loading chat...</p>}
 
       {chatMode
-        ? <ChatTimeline items={items} chat={chat} queued={queued} onOpenImage={onOpenImage} onDecide={(id, d) => { onDecide?.(id, d) }} terminalBusy={terminalBusy} />
+        ? <ChatTimeline items={items} chat={chat} queued={queued} onOpenImage={onOpenImage} onDecide={(id, d) => { onDecide?.(id, d) }} terminalBusy={terminalBusy} onShowTerminal={terminalRunning ? onShowTerminal ?? null : null} terminalAsking={terminalRunning && terminalAsking} />
         : visibleMessages.map((m, i) => (
           <MessageRow
             // eslint-disable-next-line @eslint-react/no-array-index-key -- falls back to the index only for the rare message with no uuid; the uuid is the real, stable key

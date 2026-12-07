@@ -1,4 +1,5 @@
 import type { TerminalNotice } from '../terminalNotice'
+import type { TerminalQuestion } from '../terminalQuestion'
 import type { ActivityStatus } from '../activity'
 import type { PtyId } from './ids'
 
@@ -129,4 +130,6 @@ export interface ActiveTabPayload {
   label: string | null
   /** A note Claude Code shows on the tab's terminal screen and nowhere else; absent when none is. */
   notice?: TerminalNotice
+  /** The question Claude is asking on the tab's terminal screen; absent when none is. */
+  question?: TerminalQuestion
 }

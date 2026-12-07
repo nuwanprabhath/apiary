@@ -1,4 +1,4 @@
-import { Fragment, type JSX, memo, useEffect, useRef, useState } from 'react'
+import { Fragment, type JSX, memo, useCallback, useEffect, useRef, useState } from 'react'
 import type { ChatDecision, ChatState, QueuedMessage } from '@shared/domain/chat'
 import type { SessionId } from '@shared/domain/ids'
 import { lastPrompt, type ChatItem } from '@shared/chatTimeline'
@@ -6,11 +6,13 @@ import { formatDuration } from '@shared/time'
 import { TextBlock } from '../../ui/message/MessageRow'
 import { ImageThumbnail } from '../../ui/message/TranscriptImage'
 import { MarkdownText } from '../../ui/message/MarkdownText'
-import { LoadedMessage, PeerMessage, ScheduledMessage } from '../../ui/message/FoldedMessage'
+import { CompactSummaryMessage, LoadedMessage, PeerMessage, ScheduledMessage } from '../../ui/message/FoldedMessage'
 import { ChevronIcon } from '../../ui/icons/ChevronIcon'
 import { StreamingMarkdown } from './StreamingMarkdown'
 import { MessageTime } from '../../ui/MessageTime'
 import { ToolCall } from './ToolCall'
+import { AskedQuestion } from './AskedQuestion'
+import { ASK_USER_QUESTION, isAskInput } from '@shared/askQuestion'
 import { PermissionCard } from './PermissionCard'
 import { WorkingLine } from './WorkingLine'
 import { sendChatNow } from '../../state/chatStore'
@@ -25,6 +27,10 @@ interface Props {
   onDecide: (requestId: string, decision: ChatDecision) => void
   /** Claude is working in the session's terminal: the reply arrives through the JSONL, not `chat`. */
   terminalBusy?: boolean
+  /** Shows the session's terminal; null when it is not running in one. */
+  onShowTerminal?: (() => void) | null
+  /** The terminal is showing a question, which its own card draws. */
+  terminalAsking?: boolean
 }
 
 function QueuedSendButton({ sessionId, queuedId }: { sessionId: SessionId; queuedId: string }): JSX.Element {
@@ -80,6 +86,7 @@ function sameItem(a: ChatItem, b: ChatItem): boolean {
     case 'peer': return b.kind === 'peer' && a.text === b.text && a.from === b.from && a.timestampMs === b.timestampMs
     case 'loaded': return b.kind === 'loaded' && a.text === b.text && a.name === b.name
     case 'scheduled': return b.kind === 'scheduled' && a.text === b.text
+    case 'compact_summary': return b.kind === 'compact_summary' && a.text === b.text
   }
 }
 
@@ -117,9 +124,12 @@ function Notice({ text, status }: { text: string; status: string | null }): JSX.
   )
 }
 
+/** How an unanswered question gets its answer: the chat's own card, or the session's terminal. */
+interface Answering { asking: boolean; onShowTerminal: (() => void) | null }
+
 const Item = memo(function Item(
-  { item, timing, onOpenImage }: { item: ChatItem; timing: Timing; onOpenImage: (src: string) => void },
-): JSX.Element {
+  { item, timing, onOpenImage, answering }: { item: ChatItem; timing: Timing; onOpenImage: (src: string) => void; answering: Answering },
+): JSX.Element | null {
   switch (item.kind) {
     case 'user':
       return (
@@ -143,6 +153,9 @@ const Item = memo(function Item(
     case 'thinking':
       return <Thought text={item.text} timing={timing} />
     case 'tool':
+      if (item.name === ASK_USER_QUESTION && isAskInput(item.input)) {
+        return <AskedQuestion input={item.input} result={item.result} asking={answering.asking} onShowTerminal={answering.onShowTerminal} />
+      }
       return <ToolCall name={item.name} input={item.input} result={item.result} />
     case 'interrupted':
       return <div className="chat-interrupted" data-testid="chat-interrupted">Interrupted — tell Claude what to do instead.</div>
@@ -159,9 +172,12 @@ const Item = memo(function Item(
       return <LoadedMessage name={item.name} text={item.text} />
     case 'scheduled':
       return <ScheduledMessage text={item.text} />
+    case 'compact_summary':
+      return <CompactSummaryMessage text={item.text} />
   }
 }, (prev, next) => prev.timing?.seconds === next.timing?.seconds && prev.timing?.tokens === next.timing?.tokens
-  && prev.onOpenImage === next.onOpenImage && sameItem(prev.item, next.item))
+  && prev.onOpenImage === next.onOpenImage && prev.answering.asking === next.answering.asking
+  && prev.answering.onShowTerminal === next.answering.onShowTerminal && sameItem(prev.item, next.item))
 
 /**
  * The latest prompt, pinned once the message itself has scrolled out above. The pin has no height
@@ -202,6 +218,18 @@ function StickyPrompt({ prompt }: { prompt: { key: string; text: string } }): JS
   )
 }
 
+/** `Answering` that keeps its identity while nothing in it changes; the caller's show-terminal
+ *  callback is new on every render, so rows hold a stable one that calls the latest. */
+function useAnswering(asking: boolean, onShowTerminal: (() => void) | null): Answering {
+  const latest = useRef(onShowTerminal)
+  useEffect(() => { latest.current = onShowTerminal })
+  const show = useCallback(() => { latest.current?.() }, [])
+  const has = onShowTerminal !== null
+  const [answering, setAnswering] = useState<Answering>({ asking, onShowTerminal: has ? show : null })
+  if (answering.asking !== asking || (answering.onShowTerminal !== null) !== has) setAnswering({ asking, onShowTerminal: has ? show : null })
+  return answering
+}
+
 /** Whether `busy` was already true when this mounted and has not stopped since: the view opened
  *  mid-turn, so it never saw the turn start. */
 function useOpenedMidTurn(busy: boolean): boolean {
@@ -212,16 +240,17 @@ function useOpenedMidTurn(busy: boolean): boolean {
 
 /** Everything above the live part comes from the session's JSONL; the live part (streamed reply,
  *  permission prompts, working line) comes from the chat process. */
-export function ChatTimeline({ items, chat, queued, onOpenImage, onDecide, terminalBusy = false }: Props): JSX.Element {
+export function ChatTimeline({ items, chat, queued, onOpenImage, onDecide, terminalBusy = false, onShowTerminal = null, terminalAsking = false }: Props): JSX.Element {
   const prompt = lastPrompt(items)
   const streaming = chat?.streaming ?? null
   const busy = chat?.status === 'busy'
   const chatRunning = chat !== null && chat.status !== 'exited'
   const openedMidTurn = useOpenedMidTurn(terminalBusy)
+  const answering = useAnswering(terminalAsking || (chat?.permissions.some((p) => p.toolName === ASK_USER_QUESTION) ?? false), chatRunning ? null : onShowTerminal)
   return (
     <div className="chat-timeline" data-testid="chat-timeline">
       {prompt !== null && <StickyPrompt prompt={prompt} />}
-      {items.map((item) => <Item key={item.key} item={item} timing={item.kind === 'thinking' ? chat?.thoughts[item.uuid] : undefined} onOpenImage={onOpenImage} />)}
+      {items.map((item) => <Item key={item.key} item={item} timing={item.kind === 'thinking' ? chat?.thoughts[item.uuid] : undefined} onOpenImage={onOpenImage} answering={answering} />)}
       {streaming !== null && streaming.text !== '' && (
         <div className="chat-row chat-streaming" data-testid="chat-streaming">
           <span className="chat-dot" aria-hidden="true" />

@@ -4,6 +4,24 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.102.4] - 2026-12-07
+
+### Fixed
+
+- On Linux, panes no longer shift sideways while a resident wants your attention. A resident's
+  pulse ring grows out past the bottom of the window, which made the whole page 2 px taller than
+  the window, so a page scrollbar appeared and disappeared with every pulse. The window now never
+  scrolls, whatever is drawn past its edge.
+- A question Claude asks in a session running in its terminal now shows in the chat. Claude Code
+  writes the question to the session file only once it is answered, so the chat showed nothing
+  while the terminal waited. The chat now reads the question off the terminal screen and shows
+  it over the message box, with its options and an Answer in the terminal button.
+- Questions and their answers stay in the chat when tool calls are hidden. They were hidden along
+  with the tool calls. Each answered question now shows the answer you picked.
+- The summary Claude Code writes when it compacts a conversation is one folded row, "Summary of
+  the earlier conversation", instead of pages of text drawn as your message. It is also no longer
+  taken as a session's first prompt.
+
 ## [1.102.3] - 2026-12-05
 
 ### Security

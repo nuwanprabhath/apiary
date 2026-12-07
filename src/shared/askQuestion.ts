@@ -83,3 +83,22 @@ export function summarizeQuestions(input: unknown): string | null {
     return typeof a === 'string' ? `Q: ${q.question} → A: ${a}` : `Q: ${q.question}`
   }).join('\n')
 }
+
+/**
+ * The answers in an AskUserQuestion result as Claude Code writes it to the session file when the
+ * question was answered in its terminal (measured on 2.1.337): `Your questions have been answered:
+ * "<question>"="<answer>", "<question>"="<answer>". You can now continue…`. A question with no
+ * answer found there is left out.
+ */
+export function answersInResult(input: AskInput, content: string): Record<string, string> {
+  const answers: Record<string, string> = {}
+  for (const q of askQuestionsOf(input)) {
+    const start = content.indexOf(`"${q.question}"="`)
+    if (start === -1) continue
+    const from = start + q.question.length + 4
+    const rest = content.slice(from)
+    const end = rest.search(/"(, "|\. |\.?$)/)
+    if (end > 0) answers[q.question] = rest.slice(0, end)
+  }
+  return answers
+}

@@ -24,12 +24,14 @@ function isLong(text: string): boolean {
  * to its first line when long, its header opening it. `skip` leaves a line out of that first line
  * (a skill's "Base directory" line says nothing about it).
  */
-function FoldedMessage({ label, text, skip = null, testId, foldAlways = false }: {
+function FoldedMessage({ label, text, skip = null, testId, foldAlways = false, preview = true }: {
   label: string
   text: string
   skip?: RegExp | null
   testId: string
   foldAlways?: boolean
+  /** Show the first line beside the label while folded. */
+  preview?: boolean
 }): JSX.Element {
   const long = foldAlways || isLong(text)
   const [open, setOpen] = useState(!long)
@@ -46,7 +48,7 @@ function FoldedMessage({ label, text, skip = null, testId, foldAlways = false }:
         >
           <span className="folded-message-chevron" aria-hidden="true"><ChevronIcon expanded={open} /></span>
           <span className="folded-message-label">{label}</span>
-          {!open && <span className="folded-message-first" title={first}>{first}</span>}
+          {!open && preview && <span className="folded-message-first" title={first}>{first}</span>}
         </button>
       ) : (
         <div className="folded-message-head"><span className="folded-message-label">{label}</span></div>
@@ -75,6 +77,20 @@ export function LoadedMessage({ name, text }: { name: string | null; text: strin
       text={text}
       skip={/^Base directory for this skill:/}
       testId="loaded-message"
+    />
+  )
+}
+
+/** The summary Claude Code wrote in place of the conversation when it compacted: always folded,
+ *  since it runs to pages and repeats what the conversation above already shows. */
+export function CompactSummaryMessage({ text }: { text: string }): JSX.Element {
+  return (
+    <FoldedMessage
+      label="Summary of the earlier conversation"
+      text={text}
+      testId="compact-summary"
+      foldAlways
+      preview={false}
     />
   )
 }
