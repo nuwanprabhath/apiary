@@ -55,7 +55,11 @@ jobs:
         run: |
           set -o pipefail
           if [ -n "${{ matrix.fake }}" ]; then
-            faketime '${{ matrix.fake }}' npm test 2>&1 | tee test.log
+            # Only the wall clock is faked. Node times its event loop and worker threads on
+            # CLOCK_MONOTONIC; faked by Ubuntu's libfaketime 0.9.10, a Node process now and then
+            # froze for good (a vitest worker that never answered, twice in 26 runs), and the
+            # libfaketime README gives this variable for runtimes that hang. Date reads CLOCK_REALTIME.
+            FAKETIME_DONT_FAKE_MONOTONIC=1 faketime '${{ matrix.fake }}' npm test 2>&1 | tee test.log
           else
             npm test 2>&1 | tee test.log
           fi

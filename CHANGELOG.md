@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.102.7] - 2026-12-07
+
+### Fixed
+
+- The nightly clock run (UTC at 23:57 on 31 December) no longer hangs now and then until it is cancelled (#59). It fakes only the wall clock (`FAKETIME_DONT_FAKE_MONOTONIC=1`): Ubuntu's libfaketime 0.9.10 also faked the monotonic clock Node times its event loop and worker threads on, and twice in 26 runs a test worker froze for good.
+
 ## [1.102.6] - 2026-12-07
 
 ### Changed
