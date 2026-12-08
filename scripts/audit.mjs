@@ -17,7 +17,7 @@ import { spawnSync } from 'node:child_process'
  * Electron's own headers and pack our own build at build time; nothing the app ships includes tar.
  */
 const TAR_IN_BUILD_TOOLS = {
-  review: '2026-12-09',
+  review: '2027-01-09',
   devOnly: true,
   why: 'tar 7 in electron-builder and node-gyp, build time only; the fix (tar 8) breaks node-gyp.',
 }
@@ -25,7 +25,7 @@ const TAR_IN_BUILD_TOOLS = {
 /** @type {Record<string, { review: string, why: string, devOnly?: boolean }>} */
 const ALLOWED = {
   'GHSA-c859-jr93-m5j4': {
-    review: '2026-12-09',
+    review: '2027-01-09',
     devOnly: true,
     why: 'minimatch 9 and 10 in electron-builder (@electron/universal, app-builder-lib), build time only. '
       + 'minimatch 11 there changes which files the build picks up: the packaged app no longer started.',
@@ -54,13 +54,13 @@ const ALLOWED = {
   'GHSA-5qxq-cgm8-6j7r': TAR_IN_BUILD_TOOLS,
   'GHSA-343g-5v7x-x325': TAR_IN_BUILD_TOOLS,
   'GHSA-c6wh-w8c3-cv3g': {
-    review: '2026-12-09',
+    review: '2027-01-09',
     devOnly: true,
     why: 'glob 7 in electron-builder (@electron/asar 3.4.1, pinned by app-builder-lib 26.18; temp/rimraf), build '
       + 'time only. The fix is glob 14, whose promise API asar 3 and rimraf 2 cannot call; globs only our own build.',
   },
   'GHSA-g3hv-75wg-m249': {
-    review: '2026-12-15',
+    review: '2027-01-09',
     devOnly: true,
     why: 'minimatch <11.0.1 (glob-pattern DoS). Ours and ESLint\'s are on 11 (overrides in package.json); '
       + 'electron-builder 26.18 still pins @electron/asar 3, glob 7, dir-compare and jake, whose minimatch '

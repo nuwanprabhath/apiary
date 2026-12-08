@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.102.14] - 2026-12-08
+
+### Security
+
+- The build-time tar, minimatch and glob advisory allowances are reviewed again by 2027-01-09. Upstream still has no fix we can take: electron-builder 26.18 and node-gyp 13.1 still require tar 7, and electron-builder still pins @electron/asar 3 with its old glob and minimatch.
+
 ## [1.102.13] - 2026-12-08
 
 ### Security
