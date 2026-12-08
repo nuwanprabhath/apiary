@@ -23,6 +23,8 @@ interface SlackFileBase {
   ownerId: string | null
   /** The `ts` of the newest top-level message handled. */
   cursor: string | null
+  /** The `ts` (a time) the last poll started at: a reply after it, in a thread with no task, reopens the thread. */
+  replyCursor: string | null
   tasks: SlackTask[]
   /** Set once the Slack consent was carried over from the days before Settings → Privacy, so a later revoke is never undone. */
   slackConsentMigrated: boolean
@@ -33,7 +35,7 @@ export interface SlackFile extends SlackFileBase { awaiting: AwaitingMessage[] }
 
 interface DiskFile extends SlackFileBase { awaiting: DiskAwaiting[] }
 
-const EMPTY_DISK: DiskFile = { enabled: false, token: null, channel: null, ownerId: null, cursor: null, tasks: [], awaiting: [], slackConsentMigrated: false }
+const EMPTY_DISK: DiskFile = { enabled: false, token: null, channel: null, ownerId: null, cursor: null, replyCursor: null, tasks: [], awaiting: [], slackConsentMigrated: false }
 
 const nonEmptyString = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null)
 
@@ -52,7 +54,7 @@ function parseSlackFile(raw: unknown): DiskFile {
   const c = raw.channel
   const channel = isRecord(c) && typeof c.id === 'string' && typeof c.name === 'string' && c.id !== '' ? { id: c.id, name: c.name } : null
   return {
-    enabled: raw.enabled === true, token: nonEmptyString(raw.token), channel, ownerId: nonEmptyString(raw.ownerId), cursor: nonEmptyString(raw.cursor),
+    enabled: raw.enabled === true, token: nonEmptyString(raw.token), channel, ownerId: nonEmptyString(raw.ownerId), cursor: nonEmptyString(raw.cursor), replyCursor: nonEmptyString(raw.replyCursor),
     tasks: keep(raw.tasks, parseTask), awaiting: keep(raw.awaiting, parseAwaiting), slackConsentMigrated: raw.slackConsentMigrated === true,
   }
 }

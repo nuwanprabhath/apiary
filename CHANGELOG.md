@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.102.16] - 2026-12-09
+
+### Fixed
+
+- Regent's Slack bridge now sees your reply in an old thread. A finished task is forgotten a week after it started, and a reply in a thread with no task was never read, so a question in the thread of a task from two weeks ago got no eyes and no answer. Now each poll also reads new replies in threads without a task: your reply opens the task again when the thread is yours or Regent's, or when it tags @regent in any thread. Each poll reads the newest 200 top-level messages, up from 100, so older threads stay within reach.
+
 ## [1.102.15] - 2026-12-08
 
 ### Fixed

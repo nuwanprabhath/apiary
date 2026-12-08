@@ -18,6 +18,11 @@ The folder imports only `fs` and `log`: the cipher, the clock, `fetch` and the w
 - One timer, re-armed after a cycle ends; never two cycles at once. 429 waits `Retry-After`, any other failure 60 s.
 - Only the owner's plain messages (no `bot_id`, no `subtype`) are instructions. First run: the cursor is now.
 - The cursor and `lastReplyTs` move only after a message was handed over.
+- Each poll reads the newest 200 top-level messages; a parent's `latest_reply` is how a reply is noticed. A thread
+  with no task (its task finished over a week ago, or never existed) whose newest reply is after `replyCursor` (when
+  the last poll started; the first looks back an hour) is read too: the owner's replies there open a task, when the
+  parent is the owner's or the bot's, or when the reply names the bot (`<@bot>`). A thread under an older parent is
+  out of reach of polling.
 - The token is never in a status, a log line, `settings.json` or a renderer. Log counts and codes, never text.
 - Receipts. Every owner message Apiary takes (a top-level one and a reply in a task's thread, each on its own `ts`)
   gets `eyes` and goes on its task's `receipts`. It is **actioned**, and its `eyes` become `white_check_mark`, when

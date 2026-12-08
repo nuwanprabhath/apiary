@@ -39,6 +39,10 @@ export const WAITING_FOR_CONSENT = 'Waiting for your OK in Settings → Privacy.
 
 const NOTHING_HERE = "Nothing on this machine is set up to act on Slack messages. Turn on Regent in Apiary's settings."
 const ASK_AGAIN = 'I was offline when you sent this. Still want it? Reply yes.'
+/** Top-level messages read each poll: their `latest_reply` is how a reply in any of their threads is noticed. */
+const HISTORY_WINDOW = 200
+/** How far back the first poll after an update looks for replies in threads with no task. */
+const UNTRACKED_FIRST_LOOK_MS = 60 * 60_000
 const RECEIVED = 'eyes'
 const ACTIONED = 'white_check_mark'
 
@@ -288,7 +292,8 @@ export class SlackBridge {
     const { channel, ownerId } = this.store.state
     if (channel === null) return
     this.bot ??= await this.api.authTest()
-    const history = (await this.api.history(channel.id, 100)).sort((a, b) => compareTs(a.ts, b.ts))
+    const startedAt = msToTs(this.now())
+    const history = (await this.api.history(channel.id, HISTORY_WINDOW)).sort((a, b) => compareTs(a.ts, b.ts))
     if (this.store.state.cursor === null) { this.store.update({ cursor: msToTs(this.now()) }); return }
     this.dropOldAwaiting()
     let ignored = 0
@@ -300,7 +305,28 @@ export class SlackBridge {
       this.store.update({ cursor: m.ts })
     }
     if (ignored > 0) log.debug('slack', 'ignored messages', { count: ignored })
+    // Taken before the threads are read: an awaiting thread answered now must not look untracked.
+    const known = new Set([...this.tasks.list().map((t) => t.thread), ...this.store.state.awaiting.map((a) => a.ts)])
     await this.pollThreads(channel.id, history)
+    await this.pollUntracked(channel.id, history, known)
+    this.store.update({ replyCursor: startedAt })
+  }
+
+  /**
+   * A thread with no task (its task finished more than a week ago, or there never was one) whose
+   * newest reply is after the last poll: the owner's replies since then are taken as in a task's
+   * thread, so a question in an old thread is not left unseen. A reply counts when the thread is
+   * the owner's or the bot's, or when it names the bot. The first poll looks back an hour.
+   */
+  private async pollUntracked(channel: string, history: SlackMessage[], known: ReadonlySet<string>): Promise<void> {
+    const mark = this.store.state.replyCursor ?? msToTs(this.now() - UNTRACKED_FIRST_LOOK_MS)
+    const bot = this.bot?.userId ?? null
+    for (const parent of history) {
+      if (parent.latestReply === null || compareTs(parent.latestReply, mark) <= 0 || known.has(parent.ts)) continue
+      const ours = isOwnerMessage(parent, this.store.state.ownerId) || (bot !== null && parent.user === bot)
+      const counts = (r: SlackMessage): boolean => ours || (bot !== null && r.text.includes(`<@${bot}>`))
+      await this.readReplies(channel, parent.ts, mark, { text: slackToPlain(parent.text), counts })
+    }
   }
 
   private dropOldAwaiting(): void {
@@ -357,13 +383,16 @@ export class SlackBridge {
     }
   }
 
-  private async readReplies(channel: string, thread: string, after: string | null): Promise<void> {
+  /** `untracked`: the thread had no task; its parent's text names the task one opens, and only replies `counts` passes are taken. */
+  private async readReplies(
+    channel: string, thread: string, after: string | null, untracked: { text: string; counts: (r: SlackMessage) => boolean } | null = null,
+  ): Promise<void> {
     const replies = (await this.api.replies(channel, thread, after)).sort((a, b) => compareTs(a.ts, b.ts))
     for (const r of replies) {
       if (after !== null && compareTs(r.ts, after) <= 0) continue
-      if (isOwnerMessage(r, this.store.state.ownerId)) {
+      if (isOwnerMessage(r, this.store.state.ownerId) && (untracked === null || untracked.counts(r))) {
         this.lastActivityAt = this.now()
-        this.tasks.open(thread, this.tasks.get(thread)?.text ?? '')
+        this.tasks.open(thread, this.tasks.get(thread)?.text ?? untracked?.text ?? '')
         await this.receive(channel, thread, r.ts)
         await this.deliver(channel, { thread, ts: r.ts, text: slackToPlain(r.text), kind: 'reply' })
       }
