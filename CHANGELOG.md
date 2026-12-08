@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.102.15] - 2026-12-08
+
+### Fixed
+
+- Searching the sidebar matches a folder's path only where the path holds what you typed as one run of characters, in any case. It used to match when the letters appeared anywhere in the path in order, so a long path could match words it does not contain. On macOS CI, a random temp folder name held "c…s…v" and "e…m…p…t…y", every session matched "CSV", and the search e2e test failed now and then on macOS only. Titles, folder names and branches still match loosely.
+
 ## [1.102.14] - 2026-12-08
 
 ### Security

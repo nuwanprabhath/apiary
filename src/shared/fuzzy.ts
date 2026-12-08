@@ -35,3 +35,13 @@ export function searchScore(query: string, target: string): number | null {
   if (/^\d+$/.test(q)) return target.includes(q) ? fuzzyScore(q, target) : null
   return fuzzyScore(query, target)
 }
+
+/**
+ * Whether a folder path holds the query as one run of characters, in any case. Never a
+ * subsequence: an absolute path is long and often random (a temp folder), so its letters held
+ * "csv" or "empty" in order by chance and every session under it matched.
+ */
+export function pathMatches(query: string, path: string): boolean {
+  const q = query.trim().toLowerCase()
+  return q !== '' && path.toLowerCase().includes(q)
+}

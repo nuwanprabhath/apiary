@@ -1,5 +1,5 @@
 import type { ProjectNode, SessionNode } from './types'
-import { searchScore } from './fuzzy'
+import { pathMatches, searchScore } from './fuzzy'
 
 export type MatchTier = 0 | 1 | 2 | 3 | 4
 
@@ -26,7 +26,7 @@ function tierFor(
   // Not the folder's path: every session under a project shares it, so one path match would put
   // every sibling in tier 3. `session.cwd` is per session.
   if (
-    searchScore(query, session.cwd) !== null ||
+    pathMatches(query, session.cwd) ||
     searchScore(query, folderLabel) !== null ||
     (folderBranch !== null && searchScore(query, folderBranch) !== null)
   ) return 3

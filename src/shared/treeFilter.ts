@@ -1,5 +1,5 @@
 import type { ProjectNode } from './types'
-import { searchScore } from './fuzzy'
+import { pathMatches, searchScore } from './fuzzy'
 import { countSessions } from './treeWalk'
 
 /** Results shown before "showing first 200" replaces the rest. The caller applies it after ranking
@@ -10,7 +10,7 @@ export const SEARCH_RESULT_CAP = 200
 function projectMatches(node: ProjectNode, query: string): boolean {
   return (
     searchScore(query, node.label) !== null ||
-    searchScore(query, node.path) !== null ||
+    pathMatches(query, node.path) ||
     (node.branch !== null && searchScore(query, node.branch) !== null)
   )
 }

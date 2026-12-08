@@ -107,6 +107,22 @@ describe('a number in the search box (an MR or issue number)', () => {
     expect(rankSessions(tree, '1257', new Set(['s2'])).map((r) => r.session.title)).toEqual(['Review !1257', 'Fix CSV export bug'])
   })
 
+  it('does not match a path whose letters merely appear in that order, as a macOS temp folder\'s did in e2e', () => {
+    // Scattered through a long random folder name: c…s…v and e…m…p…t…y, but neither word.
+    const tmp = '/private/var/folders/c4/sv0e7mp1t9yq8kz2/T/apiary-e2e-Ab3dEf'
+    const tree = [proj(`${tmp}/work-b`, [session('s2', 'Add worktree switcher', `${tmp}/work-b`)])]
+    for (const query of ['csv', 'CSV', 'empty']) {
+      expect(filterTreeLocal(tree, query, new Set()).tree).toEqual([])
+      expect(rankSessions(tree, query, new Set())).toEqual([])
+    }
+  })
+
+  it('still matches a path that holds the query as one run, in any case', () => {
+    const tree = [proj('/Users/me/pet-projects/apiary', [session('s1', 'Bump deps', '/Users/me/pet-projects/apiary')])]
+    expect(filterTreeLocal(tree, 'Pet-Proj', new Set()).tree).toHaveLength(1)
+    expect(rankSessions(tree, 'pet-proj', new Set()).map((r) => r.tier)).toEqual([3])
+  })
+
   it('leaves letters fuzzy, as before', () => {
     const tree = [proj('/p/app', [session('s1', 'Fix CSV export', '/p/app')])]
     expect(filterTreeLocal(tree, 'fcsv', new Set()).tree).toHaveLength(1)
