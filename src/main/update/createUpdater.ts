@@ -7,6 +7,7 @@ import { createPlatformInstaller } from './platformInstaller'
 import { join } from 'node:path'
 import { IPC } from '@shared/api'
 import { broadcast } from '../windows/broadcast'
+import { isAlive } from '../exec/processAlive'
 import type { SettingsService } from '../settings/settingsService'
 import { rm } from 'node:fs/promises'
 import { createSettingsStore } from '../settings'
@@ -113,7 +114,6 @@ export function createUpdater(settings: SettingsService, env: UpdaterEnv, macSig
 /** How long a running Apiary gets to quit on SIGTERM (it saves its layout and stops its terminals) before SIGKILL. */
 const QUIT_GRACE_MS = 30_000
 
-const isAlive = (pid: number): boolean => ignoreErrors(() => { process.kill(pid, 0); return true }, 'kill -0 fails once the process is gone') ?? false
 
 /** SIGTERM, then SIGKILL once the grace period is over; resolves when the process has gone. */
 async function stopProcess(pid: number): Promise<void> {

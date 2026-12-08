@@ -1,4 +1,5 @@
 import { dirname, join } from 'node:path'
+import type { ProcessIsolation } from '../exec/processIsolation'
 import { BrowserWindow, webContents, type WebContents } from 'electron'
 import { IPC } from '@shared/api'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
@@ -55,6 +56,8 @@ export function createResidents(o: {
   resourcesDir: string
   /** What a resident's digest and cycles ask before they send anything. */
   privacyGate?: PrivacyGate
+  /** Runs each resident's claude apart from Apiary; a killed one is restarted. */
+  isolation?: ProcessIsolation
 }): ResidentService {
   const searchPath = (): string => searchPathFrom(process.env.PATH)
   // Kinds the user dropped in as folders: read once at start, never watched (ADR-0022).
@@ -110,6 +113,7 @@ export function createResidents(o: {
     onMessage: (push) => { broadcast(IPC.residentMessage, push) },
     version: o.version,
     ...(o.privacyGate !== undefined ? { privacyGate: o.privacyGate } : {}),
+    ...(o.isolation !== undefined ? { isolation: o.isolation } : {}),
   })
 }
 

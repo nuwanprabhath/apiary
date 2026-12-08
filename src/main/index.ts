@@ -277,6 +277,8 @@ async function start(): Promise<void> {
     resourcesDir: resolveResourcesDir({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() }),
   })
   settingsService = container.settingsService
+  // Whether each long-lived child can run in a scope of its own (Linux): asked now, awaited before the first terminal or resident starts.
+  const isolationProbed = container.memory.isolation.probe()
   ;({ sessionLayoutStore, layoutFlushCoordinator, tabRegistry, windowManager, service, knowledge } = container)
   updater = container.updater
   themeGenerator = container.themeGenerator
@@ -362,6 +364,7 @@ async function start(): Promise<void> {
   ) }
   installMenu(container.hostDirectory.snapshot())
   container.hostDirectory.subscribe(installMenu) // rebuilt as the host cache changes
+  await isolationProbed
   if (joining) joinBackground(container.remoteClient)
   else restoreWindows(container, shouldOpenFirstWindow(launchMode, false))
   // Every window the restore will open is open: a pet whose window did not come back goes to one that did.

@@ -104,6 +104,7 @@ beforeEach(async () => {
   stopDesk = startDesk({
     bridge, driver, residents,
     repos: { ofSession: (id) => built.service.repoWebLocation({ kind: 'session', id }), mrDesk: () => mrDeskRepo(list) },
+    memory: { onKilled: () => () => {}, onPressure: () => () => {}, previousRun: () => Promise.resolve(null) },
   })
   await vi.waitFor(() => { if ((slack.calls().history ?? 0) === 0) throw new Error('Slack has not been polled yet') })
   // The first poll set the cursor; a message must come after it.

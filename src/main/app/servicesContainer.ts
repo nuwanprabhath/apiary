@@ -1,4 +1,5 @@
 import { dirname, join } from 'node:path'
+import type { ProcessIsolation } from '../exec/processIsolation'
 import { AppService, DisposedFlag } from '../appService'
 import { ClaudeProjectsSource, type SessionSource } from '../sources/claudeProjects'
 import { SessionStore } from '../store/sessionStore'
@@ -89,6 +90,8 @@ export interface ServicesOptions {
   tabs?: Pick<TabRegistry, 'list'>
   /** Test-only: starts chat processes instead of a login shell running `claude`. */
   chatSpawn?: SpawnChat
+  /** Runs each chat apart from Apiary (`exec/processIsolation.ts`); none in tests. */
+  isolation?: ProcessIsolation
   /** Let the Claude usage plugin read the macOS Keychain: only against the real `~/.claude`,
    *  never a test fixture's, since a Keychain read can put a permission prompt on screen. */
   statusBarKeychain?: boolean
@@ -197,6 +200,7 @@ export function createServices(options: ServicesOptions): Services {
     accounts,
     onChange: (state) => { chat.onChanged(state) },
     spawn: options.chatSpawn,
+    ...(options.isolation !== undefined ? { isolation: options.isolation } : {}),
   })
   const chat: ChatService = new ChatService({
     chats, pty, resolver, store, terminals, catalog, transcripts, accounts, aside: () => new ClaudeOneShot({ claudeBin: () => terminals.getClaudeBin() }),

@@ -1,5 +1,6 @@
 import type { ResidentConfig, ResidentMessage, ResidentTurnOrigin } from '@shared/domain/residents'
 import type { LoginShellSpawn } from '../exec/spawnLoginShell'
+import type { DeathCause, ProcessIsolation } from '../exec/processIsolation'
 import type { ResidentKind } from './kinds'
 import type { McpServer } from './mcp/server'
 import { ResidentChat } from './residentChat'
@@ -20,7 +21,9 @@ export interface ResidentHost {
   launchEnv: () => Record<string, string>
   titleOf: (sessionId: string) => string | null
   now: () => Date
-  spawn?: LoginShellSpawn
+  spawn: LoginShellSpawn | undefined
+  isolation: ProcessIsolation | undefined
+  onKilled: (r: Resident, cause: DeathCause) => void
   onMessage: (r: Resident, message: ResidentMessage) => void
   onActivity: (r: Resident) => void
   onTurnEnded: (r: Resident, origin: ResidentTurnOrigin, text: string) => void
@@ -53,7 +56,9 @@ export function createResident(config: ResidentConfig, host: ResidentHost): Resi
     onMessage: (message) => { host.onMessage(created, message) },
     onActivity: () => { host.onActivity(created) },
     onTurnEnded: (origin, text) => { host.onTurnEnded(created, origin, text) },
+    onKilled: (cause) => { host.onKilled(created, cause) },
     ...(host.spawn !== undefined ? { spawn: host.spawn } : {}),
+    ...(host.isolation !== undefined ? { isolation: { isolation: host.isolation, residentId: config.id } } : {}),
   })
   const created: Resident = Object.assign(resident, { chat })
   return created

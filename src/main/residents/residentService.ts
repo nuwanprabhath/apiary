@@ -1,12 +1,13 @@
 import type {
-  ResidentConfig, ResidentKindId, ResidentKindInfo, ResidentMessage, ResidentMessagePush, ResidentPermissionRequest, ResidentStatus, ResidentTurn, ResidentTurnOrigin, SessionHit,
+  ResidentAttention, ResidentConfig, ResidentKindId, ResidentKindInfo, ResidentMessage, ResidentMessagePush, ResidentPermissionRequest, ResidentStatus, ResidentTurn, ResidentTurnOrigin, SessionHit,
 } from '@shared/domain/residents'
-import { CYCLE_ACTION_ID } from '@shared/domain/residents'
 import type { PrivacyFeature } from '@shared/domain/privacy'
 import { beforeCycle, overLimit } from './residentUsage'
 import { digestPausedFor, gateAllows, type ResidentGate } from './residentPrivacy'
 import type { DigestJob, SessionKnowledge } from '../knowledge/types'
 import type { LoginShellSpawn } from '../exec/spawnLoginShell'
+import type { ProcessIsolation } from '../exec/processIsolation'
+import { ResidentRecovery, type ResidentRecovered } from './residentRecovery'
 import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import { STARTING } from './activity'
@@ -18,7 +19,8 @@ import { McpServer } from './mcp/server'
 import type { DeskControls } from './mcp/deskControl'
 import type { ResidentControl, ToolDeps } from './mcp/toolKit'
 import { expandArgv } from './quickActions'
-import { commandActionText, runCommand, type RunCommand } from './quickActionCommand'
+import { runCommand, type RunCommand } from './quickActionCommand'
+import { requireFolderOption, runKindAction, withFolderOption } from './residentQuickAction'
 import { prepareResident } from './residentPrepare'
 import { ResidentDigest } from './residentDigest'
 import { createResident, launchKey } from './residentCreate'
@@ -72,6 +74,8 @@ export interface ResidentServiceDeps {
   privacyGate?: ResidentGate
   now?: () => Date
   spawn?: LoginShellSpawn
+  /** Runs each resident's claude apart from Apiary (`exec/processIsolation.ts`); a killed one is started again (`residentRecovery.ts`). */
+  isolation?: ProcessIsolation
   run?: RunCommand
   /** The built-in kinds; a test passes kinds of its own (a quick action, a cycle). */
   kindOf?: (id: ResidentKindId) => ResidentKind
@@ -111,6 +115,11 @@ export class ResidentService {
   private desk: DeskControls | null = null
   private readonly digest: ResidentDigest
   private readonly turnEnded = new Listeners<[ResidentTurn]>()
+  private readonly recovery = new ResidentRecovery({
+    now: () => this.now().getTime(),
+    note: (id, o) => { this.outside.note(id, o) },
+    setAttention: (id, attention) => { this.setAttention(id, attention) },
+  })
   private readonly permissionsHeard = new Listeners<[string, ResidentPermissionRequest[]]>()
   private readonly pending = new PendingChecks({ now: () => this.now().getTime(), onChange: () => { this.statusChanged() } })
 
@@ -194,6 +203,9 @@ export class ResidentService {
   /** Keeps the resident running off duty until the returned function is called. */
   keepAwake(id: string, reason: string): () => void { return this.outside.keepAwake(id, reason) }
 
+  /** A resident's claude was killed from outside (memory), and whether it was started again. Returns how to remove the listener. */
+  onRecovered(listener: (e: ResidentRecovered) => void): () => void { return this.recovery.onRecovered(listener) }
+
   /** Every finished turn of every resident. Returns how to remove the listener. */
   onTurnEnded(listener: (e: ResidentTurn) => void): () => void { return this.turnEnded.add(listener) }
 
@@ -238,24 +250,11 @@ export class ResidentService {
   /** Runs one of the kind's quick actions: a prompt goes to the chat, a command's output is added to it. */
   async quickAction(id: string, actionId: string): Promise<void> {
     const r = this.require(id)
-    if (actionId === CYCLE_ACTION_ID && r.kind.cycle !== undefined) {
-      await this.sendTurn(id, r.kind.cycle.prompt, r.kind.cycle.doing, 'cycle')
-      return
-    }
-    const action = r.kind.quickActions.find((a) => a.id === actionId)
-    if (action === undefined) throw new Error(`${r.config.name} has no action ${actionId}`)
-    if (action.run.kind === 'prompt') {
-      await this.sendTurn(id, action.run.text, action.doing, 'cycle')
-      return
-    }
-    const { argv } = action.run
-    r.space.ensure()
-    r.chat.appendAction(action.label)
-    const text = await this.busyWith(r, action.doing, async () => {
-      await r.ready
-      return commandActionText(action.label, () => this.runIn(r, argv))
+    await runKindAction(r, actionId, {
+      sendTurn: (text, doing) => this.sendTurn(id, text, doing, 'cycle'),
+      busyWith: (doing, work) => this.busyWith(r, doing, work),
+      runIn: (argv) => this.runIn(r, argv),
     })
-    r.chat.appendAssistant(text)
   }
 
   /** Shows `doing` as the resident's status from now until `work` settles, however it settles. */
@@ -274,22 +273,19 @@ export class ResidentService {
   /** Stores a folder (picked in main, never typed by the renderer) as one of the resident's folder options. */
   setFolderOption(id: string, key: string, folder: string): string {
     this.requireFolderOption(id, key)
-    const list = this.deps.settings.get().map((c) => (c.id === id ? { ...c, options: { ...c.options, [key]: folder } } : c))
-    this.deps.settings.set(list)
+    this.deps.settings.set(withFolderOption(this.deps.settings.get(), id, key, folder))
     return this.deps.settings.get().find((c) => c.id === id)?.options[key] ?? ''
   }
 
-  /** Throws unless the resident's kind has a folder option `key`: checked before the dialog opens. */
-  requireFolderOption(id: string, key: string): void {
-    const r = this.require(id)
-    if (!r.kind.optionFields.some((f) => f.key === key && f.input === 'folder')) throw new Error(`${r.config.name} has no folder option ${key}`)
-  }
+  requireFolderOption(id: string, key: string): void { requireFolderOption(this.require(id), key) }
 
   /** Forgets every digest and starts over, at once if on duty. */
   async redigest(id: string): Promise<void> {
     this.require(id)
     if (await this.digest.reset()) this.reconcile()
   }
+
+  private setAttention(id: string, attention: ResidentAttention | null): void { this.require(id).space.setAttention(attention); this.statusChanged() }
 
   private require(id: string): Resident {
     return this.residents.get(id) ?? noResident(id)
@@ -304,7 +300,7 @@ export class ResidentService {
         const others = [...this.residents.values()].filter((o) => o !== r).map((o) => this.statusOf(o, now))
         return residentStatusReport(r, { now, self: this.statusOf(r, now), others, digest: this.deps.digest })
       },
-      setAttention: (id, attention) => { this.require(id).space.setAttention(attention); this.statusChanged() },
+      setAttention: (id, attention) => { this.setAttention(id, attention) },
       setActivity: (id, text) => { this.require(id).chat.setOwnActivity(text) },
       names: () => this.names(),
       ask: (fromId, toName, text) => this.ask(fromId, toName, text),
@@ -387,7 +383,9 @@ export class ResidentService {
       launchEnv: this.deps.launchEnv,
       titleOf: (sessionId) => this.deps.tools.session(sessionId)?.title ?? null,
       now: this.now,
-      ...(this.deps.spawn !== undefined ? { spawn: this.deps.spawn } : {}),
+      spawn: this.deps.spawn,
+      isolation: this.deps.isolation,
+      onKilled: (r, cause) => { this.recovery.killed(r.config.id, r.config.name, cause) },
       onMessage: (r, message) => {
         this.deps.onMessage({ residentId: r.config.id, message })
         // An answer may have added, moved or published something the user still has to finish.

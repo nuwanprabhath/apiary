@@ -6,6 +6,7 @@ import { ignoreErrorsAsync } from '@shared/ignoreErrors'
 import { NEW_UPDATE, type CardAnswer, type ResidentMessage, type ResidentPermissionRequest, type ResidentTurnOrigin } from '@shared/domain/residents'
 import type { ChatPermissionMode } from '@shared/domain/chat'
 import type { BackgroundTask } from '@shared/backgroundTasks'
+import type { DeathCause, ProcessIsolation } from '../exec/processIsolation'
 import { spawnLoginShell, type LoginShellSpawn, type PipedLoginShell } from '../exec/spawnLoginShell'
 import { backgroundTasksOf, controlLine, parseLine, permissionReply, permissionRequestOf, userLine, type Line, type PendingPermission } from '../chat/protocol'
 import { EMIT_EVERY_MS, INTERRUPT_SETTLE_MS, STDERR_TAIL, STOP_GRACE_MS } from '../chat/chatSession'
@@ -43,6 +44,10 @@ export interface ResidentChatDeps {
   /** A turn ended: what started it and its final assistant text ('' for none). */
   onTurnEnded?: (origin: ResidentTurnOrigin, text: string) => void
   spawn?: LoginShellSpawn
+  /** Runs its claude apart from Apiary, named by the resident's id, so a memory kill takes it alone. */
+  isolation?: { isolation: ProcessIsolation; residentId: string }
+  /** Its claude died of a kill Apiary did not send, while not being stopped: the service decides whether to start it again. */
+  onKilled?: (cause: DeathCause) => void
 }
 
 /**
@@ -299,6 +304,9 @@ export class ResidentChat {
       command: { bin: this.deps.claudeBin() ?? 'claude', flags: residentFlags(launch, resume) },
       cwd: this.deps.space.dir,
       extraEnv: { ...this.deps.env(), MCP_TOOL_TIMEOUT: String(TOOL_WAIT_MS) },
+      ...(this.deps.isolation !== undefined
+        ? { isolate: { isolation: this.deps.isolation.isolation, owner: { kind: 'resident' as const, ref: this.deps.isolation.residentId } } }
+        : {}),
     }, this.deps.spawn)
     this.proc = proc
     this.stopping = false
@@ -310,7 +318,9 @@ export class ResidentChat {
     proc.child.stderr.setEncoding('utf8')
     proc.child.stderr.on('data', (chunk: string) => { this.stderr = (this.stderr + chunk).slice(-STDERR_TAIL) })
     proc.child.stdin.on('error', () => {})
-    void proc.exited.then(({ code, signal, error }) => { this.exited(proc, error?.message ?? (this.stderrReason() || `exit ${String(code ?? signal)}`)) })
+    void proc.exited.then(({ code, signal, error, cause }) => {
+      this.exited(proc, error?.message ?? (killReason(cause) ?? (this.stderrReason() || `exit ${String(code ?? signal)}`)), cause ?? null)
+    })
     log.info('residents', 'started', { pid: proc.child.pid ?? null, resumed: resume !== null })
     return proc
   }
@@ -319,7 +329,7 @@ export class ResidentChat {
     return this.stderr.trim().split('\n').slice(-1)[0]?.slice(0, 200) ?? ''
   }
 
-  private exited(proc: PipedLoginShell, reason: string): void {
+  private exited(proc: PipedLoginShell, reason: string, cause: DeathCause | null): void {
     if (this.proc !== proc) return
     this.proc = null
     this.denyAsked()
@@ -328,8 +338,9 @@ export class ResidentChat {
       if (this.turn !== null) this.endTurn(null)
       return
     }
-    log.warn('residents', 'exited', { reason })
+    log.warn('residents', 'exited', { reason: cause === null ? reason : `killed (${cause})` })
     if (this.turn !== null) this.endTurn(`${this.deps.name()} stopped unexpectedly: ${reason}`)
+    if (cause !== null) this.deps.onKilled?.(cause)
   }
 
   private read(chunk: string): void {
@@ -456,4 +467,11 @@ export class ResidentChat {
     this.deps.onActivity()
     this.deps.onTurnEnded?.(turn.origin, text)
   }
+}
+
+/** Why a resident's claude stopped, when the system killed it rather than it failing on its own. */
+function killReason(cause: DeathCause | null | undefined): string | null {
+  if (cause === 'memory') return 'the system killed it to free memory'
+  if (cause === 'outside') return 'it was killed from outside Apiary (SIGKILL)'
+  return null
 }

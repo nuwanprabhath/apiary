@@ -30,6 +30,11 @@ with the node-pty spawn), process-group kill and `stop()`, and its `exited` prom
 including when the spawn itself fails, so await that rather than listening to the child's events.
 A program that must outlive Apiary (VS Code) goes through `launchDetached`.
 
+A long-lived child (terminal, chat, resident) passes `isolate` (`spawnLoginShell`) or an `owner`
+(`PtyManager.spawn`) so `ProcessIsolation` (`exec/processIsolation.ts`) starts it in a systemd scope of
+its own on Linux and reports a kill from outside with its cause (`memory` or `outside`). `memoryWatch.ts`
+samples memory pressure. Why and how: [memory-resilience](../../docs/architecture/memory-resilience.md).
+
 ## Settings
 
 Each setting is declared once, in `SETTINGS` (`shared/settings/schema.ts`): key, guard, default and

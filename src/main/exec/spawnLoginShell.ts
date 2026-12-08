@@ -4,6 +4,7 @@ import {
 } from 'node:child_process'
 import type { Readable } from 'node:stream'
 import { loginShellInvocation, type LoginShellCommand } from './loginShell'
+import type { DeathCause, ProcessIsolation, ProcessOwner } from './processIsolation'
 
 /** `child_process.spawn`'s shape, injectable so tests can hand back a fake child. */
 export type LoginShellSpawn = (file: string, args: string[], options: SpawnOptions) => ChildProcess
@@ -21,6 +22,8 @@ export interface LoginShellSpec {
   settleOn?: 'exit' | 'close'
   /** Environment merged over the inherited one, e.g. an account's `CLAUDE_CONFIG_DIR`. */
   extraEnv?: Record<string, string>
+  /** Runs it apart from Apiary (its own systemd scope on Linux), so a memory kill takes it alone; its exit then says why it was killed. */
+  isolate?: { isolation: ProcessIsolation; owner: ProcessOwner }
 }
 
 interface LoginShellExit {
@@ -28,6 +31,8 @@ interface LoginShellExit {
   signal: NodeJS.Signals | null
   /** Set when the process could not be started (or signalled); `code` and `signal` are then null. */
   error?: Error
+  /** Set, for an isolated process, when it died of a kill Apiary did not send (`memory`: the system's OOM killer). */
+  cause?: DeathCause | null
 }
 
 export interface LoginShellProcess<C extends ChildProcess> {
@@ -70,7 +75,9 @@ export function spawnLoginShell(
 export function spawnLoginShell(
   spec: LoginShellSpec & { stdin?: 'pipe' | 'ignore' }, spawn: LoginShellSpawn = nodeSpawn,
 ): LoginShellProcess<ChildProcess> {
-  const { file, args, env } = loginShellInvocation(spec.command, { shell: spec.shell, extraEnv: spec.extraEnv })
+  const shell = loginShellInvocation(spec.command, { shell: spec.shell, extraEnv: spec.extraEnv })
+  const isolate = spec.isolate
+  const { file, args, env, unit } = isolate === undefined ? { ...shell, unit: null } : isolate.isolation.launch(shell, isolate.owner)
   const detached = spec.detached === true
   const child = spawn(file, args, {
     cwd: spec.cwd,
@@ -80,14 +87,26 @@ export function spawnLoginShell(
   })
 
   let done = false
+  // Every signal Apiary sends goes through `signal`, so a SIGKILL seen at the exit without this is someone else's.
+  let signalled = false
+  isolate?.isolation.started(child.pid, isolate.owner, unit)
   const exited = new Promise<LoginShellExit>((resolve) => {
-    const settle = (result: LoginShellExit): void => { if (!done) { done = true; resolve(result) } }
+    let ending = false
+    const settle = (result: LoginShellExit): void => {
+      if (ending) return
+      ending = true
+      const finish = (cause: DeathCause | null): void => { done = true; resolve(isolate === undefined ? result : { ...result, cause }) }
+      if (isolate === undefined || result.error !== undefined) { finish(null); return }
+      // `ended` never rejects; the second handler only keeps a broken one from leaving `exited` pending.
+      isolate.isolation.ended(child.pid, unit, result.signal, signalled).then(finish, () => { finish(null) })
+    }
     // `on`, not `once`: a second error (a failed kill after the spawn error) must not throw either.
     child.on('error', (error: Error) => { settle({ code: null, signal: null, error }) })
     child.once(spec.settleOn ?? 'exit', (code: number | null, signal: NodeJS.Signals | null) => { settle({ code, signal }) })
   })
 
   const signal = (sig: NodeJS.Signals = 'SIGTERM'): void => {
+    signalled = true
     try {
       if (detached && child.pid !== undefined) { process.kill(-child.pid, sig); return }
     // eslint-disable-next-line apiary/no-silent-catch -- ESRCH/EPERM: the group is gone or was never ours; the child-only kill below is the fallback

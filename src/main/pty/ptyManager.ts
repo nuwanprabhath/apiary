@@ -2,6 +2,8 @@ import { existsSync } from 'node:fs'
 import * as pty from 'node-pty'
 import { ignoreErrors } from '@shared/ignoreErrors'
 import { loginShellInvocation } from '../exec/loginShell'
+import { unscopedIsolation, type ProcessIsolation, type ProcessOwner } from '../exec/processIsolation'
+import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import type { AccountId } from '@shared/domain/ids'
 import { ScreenBuffers, type ScreenSnapshot } from './screen'
@@ -24,6 +26,8 @@ export interface SpawnOptions {
   env?: Record<string, string>
   /** The Claude account a `claude` pty runs under; the tracker reads that account's `sessions` folder. */
   account?: AccountId
+  /** Who the process is for a memory kill report; a terminal named by its pty id when omitted. */
+  owner?: ProcessOwner
 }
 
 type DataHandler = (id: string, data: string) => void
@@ -98,6 +102,8 @@ interface PtyEntry {
   asked: { by: string; at: number } | null
   /** The start of a link sequence (`linkHelper.ts`) the last chunk ended in. */
   linkHeld: string
+  /** This child's scope, and whether Apiary killed it, so its exit can tell a memory kill from our own. */
+  life: { unit: string | null; own: boolean }
 }
 
 export class PtyManager {
@@ -108,7 +114,12 @@ export class PtyManager {
    * `links`: the `$BROWSER` helper every pty gets, so a link a program opens reaches its window
    * (`onLink`); null leaves `BROWSER` as the user's environment has it.
    */
-  constructor(private readonly maxDeadEntries = MAX_DEAD_ENTRIES, private readonly links: LinkHelper | null = null) {}
+  constructor(
+    private readonly maxDeadEntries = MAX_DEAD_ENTRIES,
+    private readonly links: LinkHelper | null = null,
+    /** Runs each pty apart from Apiary (`exec/processIsolation.ts`), so a memory kill takes one terminal, not the app. */
+    private readonly isolation: ProcessIsolation = unscopedIsolation(),
+  ) {}
 
   /** A headless terminal per pty: what is on screen differs from what was sent (see `screen.ts`). */
   private screens = new ScreenBuffers()
@@ -156,7 +167,8 @@ export class PtyManager {
     this.kill(opts.id)
 
     const extraEnv = this.links === null ? opts.env : { ...linkHelperEnv(this.links), ...opts.env }
-    const shell = loginShellInvocation(opts.command, { extraEnv })
+    const owner = opts.owner ?? { kind: 'terminal', ref: opts.id }
+    const shell = this.isolation.launch(loginShellInvocation(opts.command, { extraEnv }), owner)
     const child = pty.spawn(shell.file, shell.args, {
       name: 'xterm-256color',
       cwd: opts.cwd,
@@ -176,7 +188,10 @@ export class PtyManager {
       accountId: opts.account ?? null,
       asked: null,
       linkHeld: '',
+      life: { unit: shell.unit, own: false },
     }
+    const life = entry.life
+    this.isolation.started(child.pid, owner, shell.unit)
     // Registered before the first byte is rendered, so the first screen is at the right width.
     this.entries.set(opts.id, entry)
     this.screens.resize(opts.id, entry.size.cols, entry.size.rows)
@@ -194,6 +209,7 @@ export class PtyManager {
     })
     child.onExit(({ exitCode, signal }) => {
       log.info('pty', 'exited', { id: opts.id, exitCode, signal })
+      fireAndForget(this.isolation.ended(child.pid, life.unit, signal, life.own), 'pty')
       const current = this.entries.get(opts.id)
       // A killed child's exit can arrive after a respawn took the entry.
       if (current !== undefined && current.child !== null && current.child !== child) return
@@ -413,7 +429,7 @@ export class PtyManager {
     // The entry stays for `cwd`, as after a process that exited on its own: a chat that took over a
     // `new:` session killed its pty, and that session's shells are still keyed off it.
     const entry = this.entries.get(id)
-    if (entry !== undefined) entry.child = null
+    if (entry !== undefined) { entry.child = null; entry.life.own = true }
     this.screens.dispose(id)
     ignoreErrors(() => child.kill(), 'already gone')
   }

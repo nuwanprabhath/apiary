@@ -6,6 +6,8 @@ import type { ChatDecision } from '@shared/domain/chat'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
 import type { ResidentPermissionRequest } from '@shared/domain/residents'
 import type { DeskParts } from '../../../src/main/desk/desk'
+import type { DeskMemoryKill, DeskMemorySample, DeskPreviousRun } from '../../../src/main/desk/deskPiece'
+import type { ResidentRecovered } from '../../../src/main/residents/residentRecovery'
 import type { SessionEvent } from '../../../src/main/driving/sessionDriver'
 import { SlackBridge, type SlackInbound } from '../../../src/main/slack/slackBridge'
 import { SlackStore } from '../../../src/main/slack/slackStore'
@@ -31,18 +33,33 @@ export async function deskWorld() {
     interrupt: (id: string) => { interrupted.push(id) },
     stateOf: (id: string) => states.get(id) ?? { title: id, status: 'unknown', since: null },
   }
+  const notes: { id: string; label: string; text: string }[] = []
+  const recoveredListeners = new Set<(e: ResidentRecovered) => void>()
+  const killListeners = new Set<(k: DeskMemoryKill) => void>()
+  const pressureListeners = new Set<(s: DeskMemorySample) => void>()
+  const memoryState: { previous: DeskPreviousRun | null } = { previous: null }
+  const memory = {
+    onKilled: (l: (k: DeskMemoryKill) => void) => { killListeners.add(l); return () => { killListeners.delete(l) } },
+    onPressure: (l: (s: DeskMemorySample) => void) => { pressureListeners.add(l); return () => { pressureListeners.delete(l) } },
+    previousRun: () => Promise.resolve(memoryState.previous),
+  }
   const residents = {
+    note: (id: string, o: { label: string; text: string }) => { notes.push({ id, ...o }) },
+    onRecovered: (l: (e: ResidentRecovered) => void) => { recoveredListeners.add(l); return () => { recoveredListeners.delete(l) } },
     onPermissions: (l: (id: string, r: ResidentPermissionRequest[]) => void) => { permListeners.add(l); return () => { permListeners.delete(l) } },
     answerPermission: (id: string, requestId: string, allow: boolean) => { residentAnswers.push({ id, requestId, allow }) },
     stop: (id: string) => { stopped.push(id) },
     names: () => [{ id: 'r1', name: 'Regent', kindId: 'regent', state: 'idle', setupNeeded: null }],
   }
-  const parts = { bridge, driver, residents } as unknown as DeskParts
+  const parts = { bridge, driver, residents, memory } as unknown as DeskParts
   const handlers: { order: number; fn: (m: SlackInbound) => boolean | Promise<boolean> }[] = []
   const realHandle = bridge.handle.bind(bridge)
   vi.spyOn(bridge, 'handle').mockImplementation((order, fn) => { handlers.push({ order, fn }); return realHandle(order, fn) })
   return {
-    slack, bridge, parts, answers, residentAnswers, interrupted, stopped, states,
+    slack, bridge, parts, answers, residentAnswers, interrupted, stopped, states, notes, memoryState,
+    kill: (k: DeskMemoryKill) => { for (const l of [...killListeners]) l(k) },
+    pressure: (s: DeskMemorySample) => { for (const l of [...pressureListeners]) l(s) },
+    recovered: (e: ResidentRecovered) => { for (const l of [...recoveredListeners]) l(e) },
     sid: (s: string): SessionId => asSessionId(s),
     emit: (e: SessionEvent) => { for (const l of [...driverListeners]) l(e) },
     residentRequests: (id: string, r: ResidentPermissionRequest[]) => { for (const l of [...permListeners]) l(id, r) },

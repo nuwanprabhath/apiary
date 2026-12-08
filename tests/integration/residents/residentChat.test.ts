@@ -3,7 +3,8 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { ResidentMessage } from '@shared/domain/residents'
-import { ResidentChat } from '../../../src/main/residents/residentChat'
+import { ResidentChat, type ResidentChatDeps } from '../../../src/main/residents/residentChat'
+import { unscopedIsolation } from '../../../src/main/exec/processIsolation'
 import { at } from '../../contract/must'
 import { ResidentSpace } from '../../../src/main/residents/residentSpace'
 
@@ -29,7 +30,7 @@ function root(): string {
   return dir
 }
 
-function chat(dir: string): { chat: ResidentChat; pushed: ResidentMessage[]; activities: (string | null)[]; space: ResidentSpace } {
+function chat(dir: string, extra: Partial<ResidentChatDeps> = {}): { chat: ResidentChat; pushed: ResidentMessage[]; activities: (string | null)[]; space: ResidentSpace } {
   const space = new ResidentSpace(dir, 'regent')
   const pushed: ResidentMessage[] = []
   const activities: (string | null)[] = []
@@ -44,6 +45,7 @@ function chat(dir: string): { chat: ResidentChat; pushed: ResidentMessage[]; act
     titleOf: () => null,
     onMessage: (m) => { pushed.push(m) },
     onActivity: () => { activities.push(c.activity()) },
+    ...extra,
   })
   chats.push(c)
   return { chat: c, pushed, activities, space }
@@ -249,5 +251,20 @@ describe('ResidentChat', () => {
     expect(c.busy).toBe(false)
     await c.send('hello again')
     await vi.waitFor(() => { expect(pushed.some((m) => m.role === 'assistant' && m.text === 'You said: hello again')).toBe(true) }, 5000)
+  })
+
+  it('its claude killed from outside (as the memory killer does) calls onKilled for the service to restart it; its own stop does not', async () => {
+    const isolation = unscopedIsolation()
+    const killed: string[] = []
+    const { chat: c, pushed } = chat(root(), { isolation: { isolation, residentId: 'regent' }, onKilled: (cause) => { killed.push(cause) } })
+    await c.send('hello')
+    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('You said: hello') }, 5000)
+    const pid = at(isolation.live(), 0).pid
+    process.kill(pid, 'SIGKILL')
+    await vi.waitFor(() => { expect(killed).toEqual(['outside']) }, 5000)
+    await c.send('again')
+    await vi.waitFor(() => { expect(isolation.live()).toHaveLength(1) }, 5000)
+    await c.stop()
+    expect(killed).toEqual(['outside'])
   })
 })

@@ -1,6 +1,7 @@
 import { webContents } from 'electron'
 import { type AppService } from '../appService'
 import { PtyManager, type LinkHelper } from '../pty/ptyManager'
+import { createMemory, type MemoryParts } from './memoryContainer'
 import { SessionWatcher } from '../sessions/sessionWatcher'
 import { type ActiveTabsService } from '../terminals/activeTabsService'
 import { type ChatService } from '../chat/chatService'
@@ -129,6 +130,8 @@ export interface Container {
   schedules: ScheduleParts
   driving: ReturnType<typeof createDriving>
   slack: ReturnType<typeof createAppSlack>
+  /** Every long-lived child in a scope of its own, and the memory watch (`memoryContainer.ts`). */
+  memory: MemoryParts
 }
 
 export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: ContainerInputs): Container {
@@ -151,6 +154,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     homeDir: inputs.homeDir, host: inputs.host, appVersion: inputs.appVersion, pairingFile: paths.remotePairingFile,
     settings: settingsService, layouts: () => sessionLayoutStore.snapshot().windows, openWindows: () => windowManager.openNumbers(),
   })
+  const memory = createMemory()
   const { service, source, activeTabs, vscode, accounts, knowledge, store, git, catalog } = createServices({
     remoteClients: remoteServer, configRoot: paths.configRoot, dbPath: paths.dbPath, claudeBin: settings.claudeBin ?? undefined,
     accountsFile: paths.accountsFile, accountsDir: paths.accountsDir, homeDir: inputs.homeDir, knowledge: paths,
@@ -158,7 +162,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     onSessionAccountsChanged: () => { broadcast(IPC.sessionAccountsChanged, service.chat.liveSessionAccounts()) },
     autoImportAll: settings.autoImportAll, searchChatContent: settings.searchChatContent, searchSessionNotes: settings.searchSessionNotes,
     promptPath: { enabled: settings.terminalShortenPath, segments: settings.terminalPathSegments, minimal: settings.terminalMinimalPrompt },
-    zshPromptShim: inputs.zshPromptShim, deps: { pty: new PtyManager(undefined, inputs.linkHelper) },
+    zshPromptShim: inputs.zshPromptShim, deps: { pty: new PtyManager(undefined, inputs.linkHelper, memory.isolation) }, isolation: memory.isolation,
     plugins: settings.plugins,
     pluginSettings: settings.pluginSettings,
     // Test-only, like APIARY_FAKE_LIVE: points the merge-request plugin at a stand-in `glab`.
@@ -217,7 +221,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   })
   const residents = createResidents({
     settingsService, paths, store, accounts, knowledge, tabRegistry, service, ipcState, windowManager, virtualContents,
-    version: inputs.appVersion, resourcesDir: inputs.resourcesDir, privacyGate,
+    version: inputs.appVersion, resourcesDir: inputs.resourcesDir, privacyGate, isolation: memory.isolation,
   })
   const driving = createDriving({ store, chat: service.chat, git, catalog, tabMover: ipcState.tabMover, virtualContents })
   const schedules = createSchedules({
@@ -230,6 +234,6 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     chat: service.chat, plugins: service.plugins, spelling, folderBrowser, ipcState, sessionWatcher, updater,
     themeStore, themeGenerator, petStore, petService, petPlacement, activeTabs, remoteServer, remotePairing,
     virtualContents, remoteWindows, remoteClient, hostDirectory, library, accounts, knowledge, privacy,
-    residents, driving, schedules, slack,
+    residents, driving, schedules, slack, memory,
   }, store)
 }

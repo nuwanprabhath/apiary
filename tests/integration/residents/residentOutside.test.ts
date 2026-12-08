@@ -5,6 +5,8 @@ import { join, resolve } from 'node:path'
 import type { ResidentConfig, ResidentTurn } from '@shared/domain/residents'
 import { REGENT_KIND } from '@shared/domain/residents'
 import { ResidentService, type ResidentSettings } from '../../../src/main/residents/residentService'
+import type { ResidentRecovered } from '../../../src/main/residents/residentRecovery'
+import { unscopedIsolation } from '../../../src/main/exec/processIsolation'
 
 /** A real login shell running tests/fixtures/fake-claude-chat.mjs. */
 const FAKE = resolve(__dirname, '../../fixtures/fake-claude-chat.mjs')
@@ -51,4 +53,33 @@ describe('a resident driven from outside', () => {
     expect(heard[0]?.text).not.toBe('')
     expect(service.history('regent')[0]).toMatchObject({ role: 'user', text: 'hello there', via: 'slack' })
   })
+
+  it('a resident whose claude the system kills is started again with a note telling it what was lost', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'apiary-resident-killed-'))
+    dirs.push(root)
+    const isolation = unscopedIsolation()
+    const settings: ResidentSettings = { get: () => [config], set: () => {}, onChange: () => () => {} }
+    const service = new ResidentService({
+      settings, root, knowledge: null, digest: null, usagePercent: () => null, weeklyUsagePercent: () => null,
+      claudeBin: () => FAKE, launchEnv: () => ({}),
+      tools: { session: () => null, openSession: () => {}, openTabs: () => [], focusedWindow: () => null },
+      onChanged: () => {}, onMessage: () => {}, version: '0.0.0', now: () => SATURDAY, isolation,
+    })
+    services.push(service)
+    const recovered: ResidentRecovered[] = []
+    service.onRecovered((e) => recovered.push(e))
+    const turns: ResidentTurn[] = []
+    service.onTurnEnded((e) => turns.push(e))
+    service.start()
+    service.sendFrom('regent', { text: '[Slack task 1] run the suite', shown: 'run the suite', via: 'slack' })
+    await expect.poll(() => turns.length, { timeout: 15_000 }).toBe(1)
+    const first = isolation.live()[0]?.pid
+    expect(first).toBeDefined()
+    process.kill(first ?? 0, 'SIGKILL')
+    await expect.poll(() => recovered, { timeout: 15_000 }).toEqual([expect.objectContaining({ residentId: 'regent', cause: 'outside', restarted: true })])
+    await expect.poll(() => turns.length, { timeout: 15_000 }).toBe(2)
+    expect(turns[1]?.origin).toBe('note')
+    expect(isolation.live().map((p) => p.pid)).not.toContain(first)
+    expect(service.history('regent').some((m) => m.text === 'Restarted after being killed for memory')).toBe(true)
+  }, 30_000)
 })

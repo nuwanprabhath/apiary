@@ -3,6 +3,7 @@ import type { AccountId, SessionId } from '@shared/domain/ids'
 import type { McpAnswer, McpRequest } from '@shared/domain/mcp'
 import type { LaunchAccounts } from '../accounts/accountService'
 import { buildChatCommand } from '../pty/resumeCommand'
+import type { ProcessIsolation } from '../exec/processIsolation'
 import { spawnLoginShell, type LoginShellSpawn } from '../exec/spawnLoginShell'
 import { log } from '../log/logger'
 import { ChatSession, type ChatLaunch } from './chatSession'
@@ -16,6 +17,8 @@ export interface ChatManagerDeps {
   onChange: (state: ChatState) => void
   /** Injectable for tests; the chat runs `command` in a login shell (`spawnLoginShell`), as terminals do. */
   spawn?: SpawnChat
+  /** Runs each chat apart from Apiary, so a memory kill takes one chat, not the app (`exec/processIsolation.ts`). */
+  isolation?: ProcessIsolation
 }
 
 /**
@@ -72,7 +75,11 @@ export class ChatManager {
     const existing = this.sessions.get(sessionId)
     if (existing?.running === true) return existing.current
     const command = buildChatCommand(sessionId, { claudeBin: this.deps.claudeBin(), ...opts })
-    const proc = spawnLoginShell({ command, cwd, extraEnv: this.deps.accounts.launchEnv(account) }, this.deps.spawn)
+    const isolation = this.deps.isolation
+    const proc = spawnLoginShell({
+      command, cwd, extraEnv: this.deps.accounts.launchEnv(account),
+      ...(isolation !== undefined ? { isolate: { isolation, owner: { kind: 'chat', ref: sessionId } } } : {}),
+    }, this.deps.spawn)
     const session = new ChatSession(sessionId, proc, (state) => {
       if (state.status === 'exited' && state.error !== null) log.warn('chat', 'exited', { sessionId: state.sessionId, error: state.error })
       this.deps.onChange(state)

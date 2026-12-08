@@ -22,6 +22,9 @@ back to the task's thread.
   sessions (`repos.ofSession`, the `origin` remote); with none or several, the MR desk's configured project
   (`repos.mrDesk`, an enabled desk first); otherwise nothing is linked. Only Regent and Apiary itself post to
   Slack; the MR desk's answers reach Slack through Regent, so they fall under the same rule.
+- `memoryDesk.ts`: `[Apiary memory]` notes to Regent for a killed chat or terminal, another resident
+  restarted after a kill, memory pressure (`parts.memory.onPressure`) and an unclean previous run; when
+  Regent itself is killed too often it posts in every open task thread instead.
 - `deskPiece.ts`: the `DeskParts` (with `repos`, wired in `app/backgroundWork.ts`) and `DeskPiece` types. `DESK_PIECES` runs references, commands, approvals,
   then Regent's piece, so the cheaper handlers see a message first.
 

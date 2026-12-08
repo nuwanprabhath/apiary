@@ -3,6 +3,7 @@ import { asSessionId, UUID_RE, type AccountId, type SessionId } from '@shared/do
 import {
   emptyChatState, type ChatDecision, type ChatEffort, type ChatModel, type ChatPermissionMode, type ChatState,
 } from '@shared/domain/chat'
+import type { DeathCause } from '../exec/processIsolation'
 import type { PipedLoginShell } from '../exec/spawnLoginShell'
 import { fireAndForget } from '../log/fireAndForget'
 import type { McpAnswer, McpRequest } from '@shared/domain/mcp'
@@ -88,7 +89,7 @@ export class ChatSession {
     }), 'chat')
     // `exited` settles on the process ending *or* failing to start (`spawnLoginShell`), so a chat
     // whose shell cannot be run still ends as `exited` rather than leaving `stop()` waiting.
-    this.exited = proc.exited.then(({ code, signal, error }) => {
+    this.exited = proc.exited.then(({ code, signal, error, cause }) => {
       const clean = error === undefined && (this.stopping || code === 0)
       this.update({
         ...this.state,
@@ -98,7 +99,7 @@ export class ChatSession {
         permissions: [],
         error: clean ? null : (error !== undefined
           ? `claude could not be started: ${error.message}`
-          : (this.stderr.trim().split('\n').slice(-3).join('\n') || `claude exited (${String(code ?? signal)})`)),
+          : (killedText(cause) ?? (this.stderr.trim().split('\n').slice(-3).join('\n') || `claude exited (${String(code ?? signal)})`))),
       }, true)
       for (const reject of this.awaiting.values()) reject({ subtype: 'error', error: 'claude exited' })
       this.awaiting.clear()
@@ -330,4 +331,14 @@ export class ChatSession {
       this.onChange(this.state)
     }, EMIT_EVERY_MS)
   }
+}
+
+/**
+ * What a chat killed from outside says, in place of claude's last stderr lines (it wrote none).
+ * Regent hears it through the driver's `stopped` event and can resume the session by sending to it.
+ */
+function killedText(cause: DeathCause | null | undefined): string | null {
+  if (cause === 'memory') return 'The system stopped this chat to free memory (its out-of-memory killer). Its background tasks stopped with it. Send a message to resume it.'
+  if (cause === 'outside') return 'This chat was killed from outside Apiary (SIGKILL), often the system freeing memory. Send a message to resume it.'
+  return null
 }

@@ -109,6 +109,10 @@ waiting permission retries a minute later; `setupNeeded` skips a whole cycle. Ea
 - It starts on the first send or on going on duty (warm); off duty it stops after 20 minutes idle,
   and it stops when disabled and on quit. A change of model, name, permission mode or options
   restarts it once idle. A death mid-turn adds "‹name› stopped unexpectedly: …".
+- **Killed from outside.** A SIGKILL Apiary did not send (oomd, the kernel) reaches `ResidentRecovery`
+  (`residentRecovery.ts`): it restarts the resident 3 s later with an `[Apiary memory]` note, at most 3
+  times in 30 minutes, then leaves it stopped with attention saying why. `onRecovered` reports each.
+  [memory-resilience](../../../docs/architecture/memory-resilience.md).
 - Activity comes from every tool use (`activity.ts`, pure, 40 characters: "Running mra prompt
   1559", "Helper: …", "Reading docs.gitlab.com", "Using <server>", "Working" for one it does
   not know), from a thinking block ("Thinking") and streamed text ("Writing"), or from

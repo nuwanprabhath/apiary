@@ -54,6 +54,10 @@ const regent: ResidentKind = {
     '- For the MR desk, call run_resident_check or ask_resident with the task id. When a message beginning [Resident event ...] arrives, relay its answer.',
     '- Never paste a session\'s whole answer: summarise it. Never post tool calls or your reasoning.',
     '- Apiary relays permission prompts to the owner by itself. Do not ask for them yourself.',
+    '',
+    'Memory.',
+    '- Run heavy work (test suites, builds, several agents at once) in sessions of their own with start_session or send_to_session, never as your own subagents or background shell commands. Each session runs apart from you, so when memory runs out the system stops that one session, not you.',
+    '- A message that begins [Apiary memory] is Apiary telling you about memory: something the system killed to free it, or memory running short. Do what it says: resume what was lost, free memory when it is short, and tell the owner in the affected Slack task threads.',
   ].join('\n'),
 }
 

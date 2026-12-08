@@ -4,6 +4,18 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.103.0] - 2026-12-09
+
+### Added
+
+- One agent running out of memory no longer takes all of Apiary with it. On Linux, each terminal, chat and resident now runs in a systemd scope of its own. Before, systemd-oomd killed Apiary's single scope, and with it every claude session, when memory ran short. Now it takes only the process using the memory. Apiary checks at startup that the system supports this and starts children as before when it does not, for example on macOS or over SSH without a user session. Children also get a higher OOM score than Apiary, so the kernel's own killer takes an agent first.
+- Apiary tells you, and Regent, when a process was killed from outside. A killed chat's error says it was killed for memory, or from outside Apiary, and that sending a message resumes it.
+  - A killed resident restarts 3 seconds later on its own session, with a note saying what was lost. After 3 kills in 30 minutes it stays stopped, and its badge says why.
+  - Regent gets an `[Apiary memory]` note when a chat, terminal or other resident is killed, and when Apiary itself was killed last time.
+  - When Regent itself is killed too often, Apiary posts that in every open Slack task thread.
+- Apiary warns Regent before memory runs out. Every minute, and every 10 seconds while memory is short, it reads the same memory-pressure figure systemd-oomd acts on. At 20% it tells Regent the heaviest processes, at most once every 10 minutes, so Regent can stop work before the system kills anything. The diagnostic log records a memory sample under the scope `memory`.
+- Regent's instructions now say to run heavy work in sessions of its own rather than in its own subagents, so a memory kill takes that session and not Regent.
+
 ## [1.102.16] - 2026-12-09
 
 ### Fixed

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { startDesk, type DeskParts } from '../../../src/main/desk/desk'
 
 vi.mock('../../../src/main/desk/slackDesk', () => ({ slackDesk: () => () => {} }))
+vi.mock('../../../src/main/desk/memoryDesk', () => ({ memoryDesk: () => () => {} }))
 
 describe('the desk', () => {
   it('starts the Slack poller, and its disposer stops it', async () => {
