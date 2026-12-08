@@ -51,6 +51,8 @@ const ALLOWED = {
   'GHSA-xm6h-2993-3ch9': TAR_IN_BUILD_TOOLS,
   'GHSA-9hmx-4f52-v64x': TAR_IN_BUILD_TOOLS,
   'GHSA-9239-v992-p74f': TAR_IN_BUILD_TOOLS,
+  'GHSA-5qxq-cgm8-6j7r': TAR_IN_BUILD_TOOLS,
+  'GHSA-343g-5v7x-x325': TAR_IN_BUILD_TOOLS,
   'GHSA-c6wh-w8c3-cv3g': {
     review: '2026-12-09',
     devOnly: true,

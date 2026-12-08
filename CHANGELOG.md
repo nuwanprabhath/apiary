@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.102.13] - 2026-12-08
+
+### Security
+
+- Two new tar advisories (GHSA-5qxq-cgm8-6j7r, GHSA-343g-5v7x-x325) are allowed with the other tar 7 advisories (#62): tar is only in the build tools (electron-builder 26.18 and node-gyp 13.1 still require tar 7), the app ships none, and the fix, tar 8, breaks node-gyp.
+
 ## [1.102.12] - 2026-12-08
 
 ### Fixed
