@@ -217,6 +217,23 @@ describe('approve_mr', () => {
     expect(asked).toEqual([])
   })
 
+  it('a failed approval names its error, the last line of a long traceback, not only its start', async () => {
+    const { d } = approving(true)
+    const control = d.approval
+    if (control === undefined) throw new Error('no approval control')
+    const traceback = ['Traceback (most recent call last):', ...Array.from({ length: 12 }, (_, i) => `  File "/x/mra/cli.py", line ${String(900 + i)}, in cmd_approve`),
+      'mra.gitlab.GitLabError: glab api POST projects/1/merge_requests/1535/approve: HTTP 401 Unauthorized'].join('\n')
+    const read = control.run.bind(control)
+    control.run = async (id, argv, env) => {
+      if (argv[0] === 'approve') throw new Error(traceback)
+      return read(id, argv, env)
+    }
+    const r = await approve({ iid: 1535 }, d)
+    expect(r.isError).toBe(true)
+    expect(r.text).toContain('HTTP 401 Unauthorized')
+    expect(r.text.length).toBeLessThan(500)
+  })
+
   it('answers with an error when main cannot read the MR, without asking', async () => {
     const { d, asked, ran } = approving(true, 'garbage')
     expect((await approve({ iid: 5 }, d)).isError).toBe(true)

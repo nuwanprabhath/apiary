@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.102.12] - 2026-12-08
+
+### Fixed
+
+- The MR desk's `approve_mr` on an MR you have already approved now answers that it is approved. Before, it asked GitLab to approve again, and GitLab refused, because it counts one approval per person and some projects keep approvals across pushes. `mra approve` then crashed with a Python traceback, so "re-approve !1535 after a push" failed every time.
+- Every `mra` command reports a GitLab failure or refusal as its `{"error", "cause"}` JSON. `approve` was the one command without that handling, so its failures came out as tracebacks.
+- A failed approve or MR action that is too long to show keeps its end, not its start, and the end is where a traceback names the error. The resident saw only "Traceback (most recent call last): File …" and could not say why it failed.
+
 ## [1.102.11] - 2026-12-07
 
 ### Changed

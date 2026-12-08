@@ -9,7 +9,12 @@ const IID_MAX = 1_000_000_000
 const BODY_MAX = 10_000
 const DISCUSSION_MAX = 200
 const IID_HELP = 'iid is the MR\'s number, a whole number from 1 (no list numbers, no "!").'
-const cut = (e: unknown): string => errorMessage(e).slice(0, 300)
+const ERROR_MAX = 300
+/** An error cut to fit, keeping its end: a Python traceback names the error on its last line. */
+const cut = (e: unknown): string => {
+  const message = errorMessage(e).trim()
+  return message.length <= ERROR_MAX ? message : `…${message.slice(-ERROR_MAX)}`
+}
 
 /** The MR as main reads it from GitLab, or why it could not: the card never shows the agent's words. */
 async function readHead(control: ApprovalControl, approval: ResidentApproval, residentId: string, iid: number): Promise<MrHead | string> {

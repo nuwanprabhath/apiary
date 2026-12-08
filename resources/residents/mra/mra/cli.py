@@ -42,7 +42,8 @@ def fail_json(error, cause='', **extra):
 
 
 def json_errors(fn):
-    """A command's refusals and GitLab failures print as error JSON, never a traceback."""
+    """A command's refusals and GitLab failures print as error JSON, never a traceback. `main`
+    wraps every command in it, so a new command cannot leave it out."""
     def wrapped(args):
         try:
             return fn(args)
@@ -564,7 +565,6 @@ def cmd_done(args):
     out({'iid': args.iid, 'recorded': kind, 'sha': sha, 'todos_marked_done': done_todos})
 
 
-@json_errors
 def cmd_resolve(args):
     cfg, gl, state = ctx(args)
     _take_nonce(cfg, 'action.nonce', 'MRA_ACTION_NONCE', 'resolve threads')
@@ -902,6 +902,13 @@ def cmd_approve(args):
     if mr['sha'] != expected:
         raise SystemExit(f'!{args.iid} "{mr["title"]}": head moved from {expected[:10]} to {mr["sha"][:10]} '
                          f'since it was shown to you. Not approving; re-check it first.')
+    if state['me'] in [a['user']['username'] for a in (gl.approvals(args.iid) or {}).get('approved_by') or []]:
+        st['approved_sha'] = expected
+        st.pop('pending', None)
+        save_state(cfg, state)
+        out({'iid': args.iid, 'title': mr['title'], 'already_approved': True, 'url': mr['web_url'],
+             'note': 'GitLab still counts your approval from before; it allows one approval per person.'})
+        return
     _take_approve_nonce(cfg)
     gl.approve(args.iid, expected)
     st['approved_sha'] = expected
@@ -957,7 +964,6 @@ def _need_line(args):
         raise MraError('give --line (added or context line) or --old-line (removed line)')
 
 
-@json_errors
 def cmd_draft_add(args):
     cfg, gl, state = ctx(args)
     if args.reply_to:
@@ -983,7 +989,6 @@ def cmd_draft_add(args):
          'line': args.line if args.line is not None else args.old_line})
 
 
-@json_errors
 def cmd_draft_list(args):
     cfg, gl, state = ctx(args)
     current = gl.mr(args.iid)['sha']
@@ -999,14 +1004,12 @@ def cmd_draft_list(args):
     out({'drafts': items, 'head_sha': current})
 
 
-@json_errors
 def cmd_draft_edit(args):
     cfg, gl, state = ctx(args)
     gl.update_draft(args.iid, args.draft_id, {'note': _read_body(args.body_file)})
     out({'id': args.draft_id, 'edited': True})
 
 
-@json_errors
 def cmd_draft_move(args):
     cfg, gl, state = ctx(args)
     _need_line(args)
@@ -1028,7 +1031,6 @@ def cmd_draft_move(args):
          'file': args.file, 'line': args.line if args.line is not None else args.old_line})
 
 
-@json_errors
 def cmd_draft_delete(args):
     cfg, gl, state = ctx(args)
     gl.delete_draft(args.iid, args.draft_id)
@@ -1037,7 +1039,6 @@ def cmd_draft_delete(args):
     out({'id': args.draft_id, 'deleted': True})
 
 
-@json_errors
 def cmd_drafts(args):
     """The user's unpublished drafts on every MR mra made one on, read from GitLab, so a draft
     published or deleted on GitLab's own page drops out. An MR that is gone, or has none left, is
@@ -1060,7 +1061,6 @@ def cmd_drafts(args):
     out({'drafts': found, 'total': sum(f['count'] for f in found)})
 
 
-@json_errors
 def cmd_draft_publish(args):
     cfg, gl, state = ctx(args)
     _take_nonce(cfg, 'action.nonce', 'MRA_ACTION_NONCE', 'publish drafts')
@@ -1071,7 +1071,6 @@ def cmd_draft_publish(args):
     out({'published': count})
 
 
-@json_errors
 def cmd_reply(args):
     cfg, gl, state = ctx(args)
     _take_nonce(cfg, 'action.nonce', 'MRA_ACTION_NONCE', 'reply in a thread')
@@ -1079,7 +1078,6 @@ def cmd_reply(args):
     out({'note_id': note['id'], 'url': f'{gl.mr(args.iid)["web_url"]}#note_{note["id"]}'})
 
 
-@json_errors
 def cmd_thread(args):
     cfg, gl, state = ctx(args)
     d = gl.discussion(args.iid, args.discussion)
@@ -1093,7 +1091,6 @@ API_REFUSED = ('-X, --method, --input, -f/--raw-field, -H/--header and any other
                '`mra api` is GET only; the only options are --paginate and -F key=value')
 
 
-@json_errors
 def cmd_api(args):
     """GET only: the allowed options are --paginate and `-F key=value` (a query parameter on GET)."""
     paginate, fields = False, []
@@ -1481,7 +1478,7 @@ def main(argv=None):
     p.set_defaults(fn=cmd_stale)
 
     args = ap.parse_args(argv)
-    args.fn(args)
+    json_errors(args.fn)(args)
 
 
 if __name__ == '__main__':

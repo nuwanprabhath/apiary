@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from unittest import mock
 
 from mra import cli, logic
+from mra.gitlab import GitLabError
 from tests.test_logic import CFG, ME, mr, snap
 
 SHA = 'a' * 40
@@ -125,6 +126,32 @@ class ApproveByNumber(unittest.TestCase):
         with nonce(), self.assertRaises(SystemExit):
             run(['approve', '!1'], state, gl)
         self.assertEqual(gl.approved, [])
+
+    def test_already_approved_by_me_says_so_without_asking_gitlab_again(self):
+        # GitLab refuses a second approval from the same user (401), and keeps an approval across
+        # pushes on projects that do not reset them: "re-approve after a push" lands here.
+        row, state = watched()
+        gl = FakeGL(approved_by={1: [ME]})
+        with nonce():
+            printed = json.loads(run(['approve', '!1'], state, gl))
+        self.assertEqual(gl.approved, [])
+        self.assertTrue(printed['already_approved'])
+        self.assertEqual(state['mrs']['1']['approved_sha'], SHA)
+
+    def test_a_gitlab_refusal_is_error_json_not_a_traceback(self):
+        row, state = watched()
+
+        class Refusing(FakeGL):
+            def approve(self, iid, sha):
+                raise GitLabError('glab api POST projects/1/merge_requests/1/approve: HTTP 401 Unauthorized')
+
+        said = []
+        with nonce(), mock.patch.object(cli, 'out', said.append), self.assertRaises(SystemExit) as cm:
+            run(['approve', '!1'], state, Refusing())
+        self.assertEqual(cm.exception.code, 2)
+        printed = said[-1]
+        self.assertEqual(printed['error'], 'GitLab call failed')
+        self.assertIn('401 Unauthorized', printed['cause'])
 
 
 class WhenGreen(unittest.TestCase):
