@@ -13,10 +13,18 @@ const TITLE = 'Fix CSV export bug'
 
 const LONG = 'Vertebrate and acoustic fauna webapp migration, with the camera trap and pest aerial modules moved over too'
 
-const TASKS: BackgroundTask[] = [
-  { taskId: 'bq1', description: 'Run the e2e suite', kind: 'shell', command: 'npm run test:e2e -- --project=parallel', startedAtMs: Date.now() - 192_000 },
-  { taskId: 'a4f9c2e1b', description: 'Camera trap migration', kind: 'agent', command: null, startedAtMs: Date.now() - 65_000 },
+/** The shell task started this long before `tasksFrom`'s moment. */
+const SHELL_RAN_MS = 192_000
+const tasksFrom = (now: number): BackgroundTask[] => [
+  { taskId: 'bq1', description: 'Run the e2e suite', kind: 'shell', command: 'npm run test:e2e -- --project=parallel', startedAtMs: now - SHELL_RAN_MS },
+  { taskId: 'a4f9c2e1b', description: 'Camera trap migration', kind: 'agent', command: null, startedAtMs: now - 65_000 },
 ]
+const TASKS = tasksFrom(Date.now())
+/** "3m 12s" as seconds. */
+const seconds = (elapsed: string | null | undefined): number => {
+  const m = /^(?:(\d+)m )?(\d+)s$/.exec(elapsed ?? '')
+  return m === null ? Number.NaN : Number(m[1] ?? 0) * 60 + Number(m[2])
+}
 
 async function openWithTasks(tasks: BackgroundTask[], arrange?: (fake: FakeApiary, sessionId: string) => void): Promise<{ fake: FakeApiary; sessionId: string }> {
   const { fake } = await renderApp({ settings: { transcriptChat: true } })
@@ -74,7 +82,8 @@ describe('background tasks', () => {
   })
 
   it('opens a popup listing each task with its command and how long it has run, and closes on Escape back to the line', async () => {
-    await openWithTasks(TASKS)
+    const from = Date.now()
+    await openWithTasks(tasksFrom(from))
     await userEvent.click(page.getByTestId('chat-status-tasks'))
     await expect.element(page.getByTestId('chat-tasks-popup')).toBeVisible()
     expect(page.getByTestId('chat-status-tasks').element().getAttribute('aria-expanded')).toBe('true')
@@ -82,7 +91,9 @@ describe('background tasks', () => {
     expect(rows).toHaveLength(2)
     expect(must(rows[0]).textContent).toContain('Run the e2e suite')
     expect(must(rows[0]).textContent).toContain('npm run test:e2e -- --project=parallel')
-    expect(must(rows[0]).querySelector('[data-testid="chat-task-elapsed"]')?.textContent).toMatch(/^3m 1\ds$/)
+    const shown = seconds(must(rows[0]).querySelector('[data-testid="chat-task-elapsed"]')?.textContent)
+    expect(shown).toBeGreaterThanOrEqual(SHELL_RAN_MS / 1000)
+    expect(shown).toBeLessThanOrEqual(Math.ceil((Date.now() - from + SHELL_RAN_MS) / 1000))
     expect(must(rows[0]).textContent).toContain('bq1')
     await userEvent.keyboard('{Escape}')
     await expect.element(page.getByTestId('chat-tasks-popup')).not.toBeInTheDocument()

@@ -44,8 +44,11 @@ describe('themes', () => {
 
     const wrap = [...document.querySelectorAll<HTMLElement>('.theme-card-wrap')]
       .find((w) => w.textContent?.includes('Green rain') === true)!
+    // The rename field closing moves the grid; a hover taken before that ends up off the card.
+    await settled(() => JSON.stringify(wrap.getBoundingClientRect()))
     await userEvent.hover(wrap)
     const deleteButton = wrap.querySelector<HTMLElement>('[data-testid="theme-delete"]')!
+    await until(() => deleteButton.checkVisibility())
     await userEvent.click(deleteButton)
     await until(() => findCard('Green rain') === undefined)
     expect(themeCard('original')?.getAttribute('data-active')).toBe('true')

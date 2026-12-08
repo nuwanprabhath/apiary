@@ -16,6 +16,10 @@ All notable changes to Apiary are documented here. Format follows
 - Apiary warns Regent before memory runs out. Every minute, and every 10 seconds while memory is short, it reads the same memory-pressure figure systemd-oomd acts on. At 20% it tells Regent the heaviest processes, at most once every 10 minutes, so Regent can stop work before the system kills anything. The diagnostic log records a memory sample under the scope `memory`.
 - Regent's instructions now say to run heavy work in sessions of its own rather than in its own subagents, so a memory kill takes that session and not Regent.
 
+### Fixed
+
+- Two component tests no longer fail on a slow machine (#63). The background-tasks test took its tasks' start times when the file loaded, so the earlier tests' time counted toward a task's elapsed time. The themes test hovered a card before the closing rename field moved the grid, so the delete button was hidden again by the time it was clicked.
+
 ## [1.102.16] - 2026-12-09
 
 ### Fixed
