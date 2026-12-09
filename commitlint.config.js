@@ -7,5 +7,9 @@ export default {
     'header-max-length': [2, 'always', 150],
     'subject-case': [0],
     'body-max-line-length': [0],
+    // The Stop hooks read a reason trailer (`No-Red-Test-Reason: <why>`) with git's
+    // `%(trailers)`, which drops a value wrapped onto an unindented second line; a cap made agents
+    // wrap it, and git then read no reason at all.
+    'footer-max-line-length': [0],
   },
 }

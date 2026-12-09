@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.4] - 2026-12-09
+
+### Changed
+
+- A commit's footer lines may be longer than 100 characters. The Stop hooks ask for a one-line reason trailer (`No-Red-Test-Reason: <why>`), commitlint refused one past 100 characters, and git reads no reason at all from a trailer wrapped onto a second line, so agents were refused either way. The header limit (150) stays.
+
 ## [1.104.3] - 2026-12-09
 
 ### Changed
