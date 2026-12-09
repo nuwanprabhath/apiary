@@ -56,7 +56,6 @@ export function createResidents(o: {
   resourcesDir: string
   /** What a resident's digest and cycles ask before they send anything. */
   privacyGate?: PrivacyGate
-  /** Runs each resident's claude apart from Apiary; a killed one is restarted. */
   isolation?: ProcessIsolation
 }): ResidentService {
   const searchPath = (): string => searchPathFrom(process.env.PATH)
