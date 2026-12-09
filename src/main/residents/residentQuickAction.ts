@@ -2,7 +2,6 @@ import { CYCLE_ACTION_ID, type ResidentConfig } from '@shared/domain/residents'
 import { commandActionText } from './quickActionCommand'
 import type { Resident } from './residentStatus'
 
-/** What a quick action reaches of the service. */
 export interface QuickActionHost {
   sendTurn: (text: string, doing: string | null) => Promise<unknown>
   /** Shows `doing` as the resident's status until `work` settles. */

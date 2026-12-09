@@ -19,14 +19,12 @@ export interface DeskMemorySample { pressure: number | null; apiaryMb: number; p
 /** The run before this one ended without quitting (`app/previousRun.ts`). */
 export interface DeskPreviousRun { pid: number; endedAt: number | null; cause: 'memory' | 'unknown' }
 
-/** What the desk hears about memory: kills, pressure, and how the last run ended. */
 export interface DeskMemory {
   onKilled(listener: (kill: DeskMemoryKill) => void): () => void
   onPressure(listener: (sample: DeskMemorySample) => void): () => void
   previousRun(): Promise<DeskPreviousRun | null>
 }
 
-/** What every desk piece works over: the Slack connection, the session driver, the residents, the repositories and memory. */
 export interface DeskParts {
   bridge: SlackBridge
   driver: SessionDriver

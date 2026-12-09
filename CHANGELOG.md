@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.1] - 2026-12-09
+
+### Changed
+
+- Source comments added since the last trim are cut to the ones that carry a fact: narration over two desk interfaces and the quick-action host, a duplicated isolation note in the residents container, and a "now" in the memory desk's summary.
+
 ## [1.104.0] - 2026-12-09
 
 ### Added

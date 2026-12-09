@@ -36,7 +36,7 @@ function previousRunNote(run: DeskPreviousRun): string {
 
 /**
  * Tells Regent what the system's memory killer did and what it is about to do: a session's chat or
- * terminal killed (a chat in a Slack task is left to the driver's own `stopped` note, which now
+ * terminal killed (a chat in a Slack task is left to the driver's own `stopped` note, which
  * says why), another resident killed and restarted or not, memory pressure building (with the
  * heaviest processes), and Apiary itself having been killed last time. When Regent itself is
  * killed too often to be restarted, Apiary says so in the open task threads, since Regent cannot.
