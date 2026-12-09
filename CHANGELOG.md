@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.5] - 2026-12-09
+
+### Changed
+
+- The bundled resident programs' Python tests (the MR Desk's `mra`, Scout's `tka`, 271 cases) now run in `npm run lint` as `lint:residents` (`scripts/test-residents.mjs`), so CI's lint job, the pre-push hook and the agents' Stop hook run them. Nothing ran them before, and eight fixes in 1.99 to 1.102 went to that code.
+
 ## [1.104.4] - 2026-12-09
 
 ### Changed

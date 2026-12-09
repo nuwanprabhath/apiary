@@ -39,7 +39,7 @@ const changed = [...new Set([
   ...git(['diff', '--name-only', 'HEAD']).split('\n'),
   ...git(['ls-files', '--others', '--exclude-standard']).split('\n'),
 ])].filter((f) => f !== '' && existsSync(join(root, f)))
-const code = changed.filter((f) => /^(src|tests|eslint|scripts)\//.test(f) || /\.(ts|tsx|css|sh|md)$/.test(f))
+const code = changed.filter((f) => /^(src|tests|eslint|scripts|resources\/residents)\//.test(f) || /\.(ts|tsx|css|sh|md)$/.test(f))
 if (code.length === 0) passed()
 
 const problems = []
@@ -69,6 +69,12 @@ if (md.length) {
   run('markdownlint (lint:md, changed files)', ['markdownlint-cli2', ...md])
   const r = spawnSync('node', ['scripts/check-doc-refs.mjs'], { cwd: root, encoding: 'utf8' })
   if (r.status !== 0) problems.push(`── doc references (lint:md) ──\n${r.stdout}${r.stderr}`)
+}
+// The bundled resident programs' Python tests (lint:residents), for the programs this branch touched.
+const residents = code.filter((f) => f.startsWith('resources/residents/'))
+if (residents.length) {
+  const r = spawnSync('node', ['scripts/test-residents.mjs', ...residents], { cwd: root, encoding: 'utf8' })
+  if (r.status !== 0) problems.push(`── resident programs' Python tests (lint:residents) ──\n${r.stdout}${r.stderr}`)
 }
 // The rest of `npm run lint` that is whole-repo by nature: layer direction and dead code. "Plumbing
 // nobody uses yet" (a hook, a service, an IPC call with no caller) is what a half-built feature
