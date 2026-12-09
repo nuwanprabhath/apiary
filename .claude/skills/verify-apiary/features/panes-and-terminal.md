@@ -24,17 +24,23 @@ path.
   whole title in the label's `title`) before the strip scrolls. Then the arrows show
   (`session-tab-scroll-left` / `-right`, the strip's `data-more-left` / `data-more-right`), and with
   two or more tabs the all-tabs menu (`session-tab-list` → `tab-list-menu`, a `tab-list-filter`
-  above eight tabs). A tab's right-click menu (`tab-menu`): Account, Fork, Reload, Move into New
-  Window, Arrange…, Pin, Close; a middle click closes it.
+  above eight tabs). A tab's right-click menu (`tab-menu`, `TabContextMenu.tsx`): Rename…
+  (`context-menu-rename`, opens `session-title-input` in the header), Fork session, Reload session,
+  Account (several accounts only), Schedule a message…, Move into New Window, Arrange…, Pin to /
+  Unpin from sidebar (`context-menu-pin`), Close; a middle click closes it.
+- A long title is one block of at most two lines (`.session-title-text`), its rename button in reach;
+  the `session-title` tooltip holds the whole title and the folder.
 - A working tab: `data-activity` on `session-tab`, and `data-glow="running|waiting"` (the travelling
   border glow, `[data-glow]` in `styles/05-ui.css`).
 - The shell bar is the card's footer (`.shell-card` inside `session-card`); copy-branch
   (`toolbar-copy`) sits right after the branch name.
-- `!N` and `#N` in the session title (`session-title`) are `a.ref-link`s to the merge request and
-  issue on the repository's GitLab (or GitHub) page, an MR keeping its state (`!1776 (merged)`);
+- `!N` and `#N` in the session title (`session-title`) are `a.ref-link`s (`session-title-link`, one
+  per MR or issue) to the merge request and issue on the repository's GitLab (or GitHub) page, an
+  MR keeping its state (`!1776 (merged)`);
   a click opens it through main (`openTerminalLink`) and starts no rename. Plain where the repo has
   no web page: drive with `gitlabRemote`, `glabPath` and `sessionTitle`, and stub
-  `shell.openExternal` in main so no browser opens (`features-1-91`).
+  `shell.openExternal` in main so no browser opens (`features-1-91`). Resting the pointer on one
+  opens its hover card ([references.md](references.md)).
 - With a chat busy, Terminal waits for it: `resume-handoff` under the title, with
   `resume-handoff-now` and `resume-handoff-cancel`.
 

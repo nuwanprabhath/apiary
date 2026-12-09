@@ -5,7 +5,8 @@ streams in with tool calls and permission prompts, without starting a terminal.
 
 ## Sub-features
 
-- Composer (`composer-input`, `composer-send`, `composer-stop`, model pill `composer-model-pill`,
+- Composer (`src/renderer/features/transcript/Composer.tsx`; `composer-input`, `composer-send`,
+  `composer-stop`, model pill `composer-model-pill`,
   slash commands `composer-commands` / `composer-command-search`).
 - Timeline (`chat-timeline`, `chat-user`, `chat-text`, `chat-tool` with `data-status`,
   `chat-permission`, `chat-permission-allow`, `chat-streaming`, `chat-queued`). Every message has a
@@ -23,7 +24,24 @@ streams in with tool calls and permission prompts, without starting a terminal.
 - Claude's questions (`AskUserQuestion`): `chat-question-card` instead of `chat-permission`, one
   `chat-question` per question with option rows, `chat-question-other` (a text field), and
   `chat-question-submit` / `chat-question-skip`. The allow carries `answers` (question text to
-  label, multi-select joined with ", "); the timeline row reads "Q: … → A: …".
+  label, multi-select joined with ", "). In the timeline an asked question is a `chat-asked` row
+  (`data-status` `pending` / `answered` / `skipped`, `AskedQuestion.tsx`) with the question and,
+  once answered, `chat-asked-answer` ("→ Red", also read from the result Claude Code writes after a
+  terminal answer); a pending one in a terminal session has `chat-asked-open`. It stays when tool
+  calls are hidden.
+- A question Claude asks while the session runs in its terminal (Claude Code writes it to the file
+  only once answered) shows over the message box: `chat-terminal-question`, with
+  `chat-terminal-question-tabs` for more than one question and `chat-terminal-question-open`
+  (Answer in the terminal). Main reads it off the screen (`src/shared/terminalQuestion.ts`: the tab
+  row, the `❯ 1.` options, and the "Enter to select … Esc to cancel" footer); "Type something." and
+  "Chat about this" are left out.
+- Claude's suggested next message: after a turn, the empty box shows it greyed
+  (`composer-input[data-suggestion]`, placeholder "<text>   (Tab to use)"); Tab fills it in; typing or
+  a new turn drops it. Main asks for it (`promptSuggestions` in `initialize`); never a slash or shell
+  command.
+- A compaction summary (`isCompactSummary`) is one folded row, `compact-summary` ("Summary of the
+  earlier conversation", `data-open`, `compact-summary-toggle`), never taken as the first prompt.
+  Other folded rows: `loaded-message`, `peer-message`, `scheduled-message`.
 - Background tasks: `chat-status-tasks` is a button opening a popup of `chat-task` rows
   (`chat-task-elapsed`); opening a row shows `chat-task-output`, read by main
   (`backgroundTaskOutput`) from the file the session's transcript names. A task stopped with
@@ -39,7 +57,9 @@ streams in with tool calls and permission prompts, without starting a terminal.
   each agent's model and effort in its popup; `chat-task-stop`, or Delete, stops one).
 - A message sent while the session works in its terminal is typed into that terminal, and shows as
   a `chat-queued` row reading "Queued in the terminal" (no Send now) until the file has it.
-- Right-click in the chat: Copy, and "Copy link address" on a link (`context-menu-copy-link`).
+- Right-click in the chat: "Copy link address" on a link (`context-menu-copy-link`), Copy, and "Copy
+  with formatting" (`context-menu-copy-formatted`, written through main's clipboard).
+- `#12`, `!34` and pipeline links in messages, and their hover cards: [references.md](references.md).
 - `/btw <question>`: a side question in its own card (`chat-aside*`); `/mcp`: the servers card
   (`chat-mcp*`); `/login`: a terminal under the session's account. A session on another account than
   the default shows `chat-account-pill`.
@@ -77,6 +97,11 @@ header for the full list.
 
 Proof: the reply in `chat-text`, `view-transcript` still `data-active="true"`, and
 `terminal-session` count 0.
+
+`drives/features-1-104.verify.ts` wraps `fake-claude-chat.mjs` to send a `prompt_suggestion` after
+each `result` (it sends none itself), seeds a session with a compaction summary and an answered
+AskUserQuestion (`extraSessions` with `extraLines`), and draws a question picker from a stand-in
+claude in a pty for `chat-terminal-question`.
 
 ## Gotchas
 
