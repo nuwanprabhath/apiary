@@ -4,6 +4,18 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.2] - 2026-12-09
+
+### Added
+
+- An architecture drift report for 1.90.0 to 1.104.0 (`docs/reviews/2026-12-09-drift.md`). The
+  checked rules held: lint debt 0, allowlists and `eslint-disable`s unchanged, casts in proportion.
+  Three things that no check covers broke twice:
+  - The vendored resident programs (mra, and tka for Scout) have Python tests that no gate runs,
+    and helpers copied between them.
+  - Two parsers of claude's output shipped before the real output was measured.
+  - Memory resilience has no map row and no ADR.
+
 ## [1.104.0] - 2026-12-09
 
 ### Added
