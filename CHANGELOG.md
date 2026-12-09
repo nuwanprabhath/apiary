@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.14] - 2026-12-09
+
+### Fixed
+
+- The import dialog's scrollbar e2e test waits for the list to stop moving before it aims at the
+  arrow buttons: the groups arrive after the dialog shows and the centred dialog shifts, so a box
+  read early put the click beside the arrow on a loaded machine (it failed the 1.104.13 tag push).
+
 ## [1.104.13] - 2026-12-09
 
 ### Fixed

@@ -85,6 +85,15 @@ test('the scrollbar has arrow buttons that step by a line, not a page', async ()
     await openImportDialog(h)
 
     const list = h.page.locator('.import-list')
+    // The groups arrive after the dialog shows and the dialog is centred, so the list moves until
+    // they are all in; a box read before then put the click beside the arrow on a loaded machine.
+    let last = ''
+    await expect.poll(async () => {
+      const now = JSON.stringify([await list.boundingBox(), await list.evaluate((el) => el.scrollHeight)])
+      const settled = now === last
+      last = now
+      return settled
+    }).toBe(true)
     await list.evaluate((el) => { el.scrollTop = 300 })
     const box = (await list.boundingBox())!
     const before = await list.evaluate((el) => el.scrollTop)
