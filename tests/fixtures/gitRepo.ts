@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 /**
@@ -60,4 +61,20 @@ export function addBareRemote(repo: string, remote: string): string {
   git(repo, 'init', '-q', '--bare', '-b', 'main', remote)
   git(repo, 'remote', 'add', 'origin', remote)
   return remote
+}
+
+/**
+ * Copies repositories built once (a bare remote and its clones) into fresh temp folders, and points
+ * every copy's `origin` at the copied `remote`. A local push or clone costs 100-200 ms; copying the
+ * finished set costs a few, so a describe builds its world in `beforeAll` and copies it per test.
+ */
+export function copyRepoSet<K extends string>(template: Record<K, string>, remote?: K): Record<K, string> {
+  const names = Object.keys(template) as K[]
+  const copies = Object.fromEntries(names.map((name) => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), `apiary-copy-${name}-`)))
+    cpSync(template[name], dir, { recursive: true })
+    return [name, dir]
+  })) as Record<K, string>
+  if (remote !== undefined) for (const name of names) if (name !== remote) git(copies[name], 'remote', 'set-url', 'origin', copies[remote])
+  return copies
 }

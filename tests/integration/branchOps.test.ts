@@ -1,8 +1,8 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync, realpathSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { git, commitFile as commit, initRepo, setIdentity } from '../fixtures/gitRepo'
+import { git, commitFile as commit, copyRepoSet, initRepo, setIdentity } from '../fixtures/gitRepo'
 import { BranchOps, createBranchExec, parseWorktreeList, isWorktreeConflict } from '../../src/main/git/branchOps'
 import type { GitStatus } from '@shared/types'
 import { at } from '../contract/must'
@@ -24,10 +24,10 @@ async function requireStatus(cwd: string): Promise<GitStatus> {
 let repo: string
 
 
-beforeEach(() => {
-  repo = realpathSync(mkdtempSync(join(tmpdir(), 'apiary-branchops-')))
-  initRepo(repo)
-})
+let repoTemplate: string
+beforeAll(() => { repoTemplate = initRepo(realpathSync(mkdtempSync(join(tmpdir(), 'apiary-branchops-template-')))) })
+afterAll(() => { rmSync(repoTemplate, { recursive: true, force: true }) })
+beforeEach(() => { ({ repo } = copyRepoSet({ repo: repoTemplate })) })
 afterEach(() => { rmSync(repo, { recursive: true, force: true }) })
 
 describe('status', () => {
@@ -370,15 +370,22 @@ describe('pullFastForward', () => {
   let remote: string
   let other: string
 
+  let template: { repo: string; remote: string; other: string }
+
   /** `repo` tracking a bare remote, plus a second clone that stands in for a teammate pushing. */
+  beforeAll(() => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), 'apiary-ff-template-')))
+    template = { repo: initRepo(join(base, 'repo')), remote: join(base, 'remote'), other: join(base, 'other') }
+    git(base, 'init', '-q', '--bare', '-b', 'main', template.remote)
+    git(template.repo, 'remote', 'add', 'origin', template.remote)
+    git(template.repo, 'push', '-q', '-u', 'origin', 'main')
+    git(base, 'clone', '-q', template.remote, template.other)
+    setIdentity(template.other, 'other@example.com', 'Other')
+  })
+  afterAll(() => { rmSync(join(template.repo, '..'), { recursive: true, force: true }) })
   beforeEach(() => {
-    remote = realpathSync(mkdtempSync(join(tmpdir(), 'apiary-ff-remote-')))
-    git(remote, 'init', '-q', '--bare', '-b', 'main')
-    git(repo, 'remote', 'add', 'origin', remote)
-    git(repo, 'push', '-q', '-u', 'origin', 'main')
-    other = realpathSync(mkdtempSync(join(tmpdir(), 'apiary-ff-other-')))
-    git(other, 'clone', '-q', remote, '.')
-    setIdentity(other, 'other@example.com', 'Other')
+    rmSync(repo, { recursive: true, force: true })
+    ;({ repo, remote, other } = copyRepoSet(template, 'remote'))
   })
   afterEach(() => {
     rmSync(remote, { recursive: true, force: true })
@@ -550,22 +557,29 @@ describe('a branch checked out in another worktree', () => {
 describe('updateBranch — the branch list\'s pull button', () => {
   let remote: string
   let other: string
-  beforeEach(() => {
-    remote = realpathSync(mkdtempSync(join(tmpdir(), 'apiary-branchops-remote-')))
-    git(remote, 'init', '-q', '--bare', '-b', 'main')
-    git(repo, 'remote', 'add', 'origin', remote)
-    git(repo, 'push', '-q', '-u', 'origin', 'main')
-    git(repo, 'checkout', '-q', '-b', 'feature/x')
-    git(repo, 'push', '-q', '-u', 'origin', 'feature/x')
-    git(repo, 'checkout', '-q', 'main')
+  let template: { repo: string; remote: string; other: string }
+  beforeAll(() => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), 'apiary-branchops-template-')))
+    template = { repo: initRepo(join(base, 'repo')), remote: join(base, 'remote'), other: join(base, 'other') }
+    const r = template.repo
+    git(base, 'init', '-q', '--bare', '-b', 'main', template.remote)
+    git(r, 'remote', 'add', 'origin', template.remote)
+    git(r, 'push', '-q', '-u', 'origin', 'main')
+    git(r, 'checkout', '-q', '-b', 'feature/x')
+    git(r, 'push', '-q', '-u', 'origin', 'feature/x')
+    git(r, 'checkout', '-q', 'main')
     // Someone else pushes two commits to feature/x.
-    other = realpathSync(mkdtempSync(join(tmpdir(), 'apiary-branchops-other-')))
-    git(other, 'clone', '-q', remote, '.')
-    setIdentity(other, 'o@example.com', 'Other')
-    git(other, 'checkout', '-q', 'feature/x')
-    commit(other, 'b.txt', 'theirs 1')
-    commit(other, 'c.txt', 'theirs 2')
-    git(other, 'push', '-q', 'origin', 'feature/x')
+    git(base, 'clone', '-q', template.remote, template.other)
+    setIdentity(template.other, 'o@example.com', 'Other')
+    git(template.other, 'checkout', '-q', 'feature/x')
+    commit(template.other, 'b.txt', 'theirs 1')
+    commit(template.other, 'c.txt', 'theirs 2')
+    git(template.other, 'push', '-q', 'origin', 'feature/x')
+  })
+  afterAll(() => { rmSync(join(template.repo, '..'), { recursive: true, force: true }) })
+  beforeEach(() => {
+    rmSync(repo, { recursive: true, force: true })
+    ;({ repo, remote, other } = copyRepoSet(template, 'remote'))
   })
   afterEach(() => { rmSync(remote, { recursive: true, force: true }); rmSync(other, { recursive: true, force: true }) })
 

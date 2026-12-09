@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.16] - 2026-12-10
+
+### Changed
+
+- `tests/integration/branchOps.test.ts` builds its repositories once and copies them per test
+  (`copyRepoSet` in `tests/fixtures/gitRepo.ts`) instead of re-running `init`, pushes and clones
+  for every test: 33 s to about 21 s alone, the same 50 tests and assertions.
+
 ## [1.104.15] - 2026-12-10
 
 ### Fixed
