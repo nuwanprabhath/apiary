@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.15] - 2026-12-10
+
+### Fixed
+
+- Component coverage works in an agent worktree. Its `node_modules` is a link to the main
+  checkout's, outside the worktree, and Vite refused to serve `@vitest/coverage-v8/browser` from
+  there, so every file failed and coverage read 0%. The link's real path is now allowed.
+
 ## [1.104.14] - 2026-12-09
 
 ### Fixed

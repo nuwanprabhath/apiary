@@ -3,6 +3,8 @@ import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { playwright } from '@vitest/browser-playwright'
 import { resolve } from 'node:path'
+import { realpathSync } from 'node:fs'
+import { searchForWorkspaceRoot } from 'vite'
 import { mouse, emulateMedia } from './tests/component/commands'
 
 /**
@@ -14,6 +16,10 @@ import { mouse, emulateMedia } from './tests/component/commands'
 export default defineConfig({
   plugins: [react()],
   resolve: { alias: { '@shared': resolve('src/shared') } },
+  // An agent worktree links `node_modules` to the main checkout's, outside the worktree's root, so
+  // Vite refused files it serves without pre-bundling (`@vitest/coverage-v8/browser`): coverage
+  // failed in every file. Allowing the link's real path keeps the guard for everything else.
+  server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), realpathSync('node_modules')] } },
   test: {
     include: ['tests/component/**/*.test.tsx'],
     setupFiles: ['tests/component/setup.ts'],
