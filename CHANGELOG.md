@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.6] - 2026-12-09
+
+### Fixed
+
+- The MR Desk's and Scout's own working hours (`active_hours`, used when `mra` or `tka` runs outside Apiary) now handle a window past midnight the way a resident's schedule in Apiary does: 22:00 to 02:00 on Friday covers Friday night into Saturday morning. Before, such a window was never active. A test now checks both programs against Apiary's schedule every half hour of a week.
+
 ## [1.104.5] - 2026-12-09
 
 ### Changed

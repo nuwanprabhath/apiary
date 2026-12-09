@@ -11,12 +11,15 @@ def _hhmm(s):
 
 
 def in_active_hours(now_local, active):
+    """An end at or before the start crosses midnight; the window belongs to the day it starts on,
+    as Apiary's `isOnDuty`."""
     if not active:
         return True
-    if now_local.weekday() not in active['days']:
-        return False
-    cur = (now_local.hour, now_local.minute)
-    return _hhmm(active['start']) <= cur < _hhmm(active['end'])
+    start, end = _hhmm(active['start']), _hhmm(active['end'])
+    cur, today = (now_local.hour, now_local.minute), now_local.weekday()
+    if end > start:
+        return today in active['days'] and start <= cur < end
+    return (today in active['days'] and cur >= start) or ((today + 6) % 7 in active['days'] and cur < end)
 
 
 # A cycle's timer can fire a moment before a full period has passed since the last sync started;

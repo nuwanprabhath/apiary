@@ -437,13 +437,15 @@ def _hm(text):
 
 
 def in_active_hours(active, local_now):
-    """True when `local_now` falls inside the configured working window."""
+    """True when `local_now` falls inside the configured working window. An end at or before the
+    start crosses midnight, and the window belongs to the day it starts on, as Apiary's `isOnDuty`."""
     if not active:
         return True
-    if local_now.weekday() not in active['days']:
-        return False
     start, end = _hm(active['start']), _hm(active['end'])
-    return start <= (local_now.hour, local_now.minute) < end
+    cur, today = (local_now.hour, local_now.minute), local_now.weekday()
+    if end > start:
+        return today in active['days'] and start <= cur < end
+    return (today in active['days'] and cur >= start) or ((today + 6) % 7 in active['days'] and cur < end)
 
 
 def cron_for(active, minutes):
