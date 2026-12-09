@@ -231,9 +231,11 @@ describe('PtyManager', () => {
     await ready
     m.pauseOutput('flow')
     m.write('flow', 'go\n')
-    await vi.waitFor(() => { expect(seen).toContain('APIARY_AFTERgo') }, { timeout: 3000 })
+    // It asks that the answer arrives, not how fast: 3 s ran out once on a 2-core CI runner during
+    // the coverage run, with the typed `go` already echoed and the shell's reply still on its way.
+    await vi.waitFor(() => { expect(seen).toContain('APIARY_AFTERgo') }, { timeout: 10_000 })
     m.resumeOutput('flow')
-  }, 10000)
+  }, 20_000)
 
   it('pauseOutput and resumeOutput on a pty that does not exist do nothing', () => {
     manager = new PtyManager()
