@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.9] - 2026-12-09
+
+### Fixed
+
+- The pipeline hover card's set of finished statuses has a name of its own
+  (`PIPELINE_ENDED_STATUSES`), so it no longer shares one with chat's ended statuses and the
+  duplicate-helper check passes again.
+
 ## [1.104.8] - 2026-12-09
 
 ### Fixed
