@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.12] - 2026-12-09
+
+### Fixed
+
+- The nightly and Dependabot e2e runs use the `macos-26` runner, as the release does. Their
+  `macos-latest` leg was never given a runner on two nights in a row and was cancelled unstarted.
+
 ## [1.104.11] - 2026-12-09
 
 ### Changed
