@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.3] - 2026-12-09
+
+### Changed
+
+- `npm run lint:md` (`scripts/check-doc-refs.mjs`) says when a path a doc names exists but is a new file git does not track yet, and to `git add` it, instead of calling it a stale reference. It reads tracked files only, and three agent runs took a new test or source file they had just written for a missing one.
+
 ## [1.104.0] - 2026-12-09
 
 ### Added

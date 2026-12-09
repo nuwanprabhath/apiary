@@ -92,37 +92,34 @@ const TOKEN_RE = new RegExp(
 
 // Build an index of every repo-relative file path once, for resolving bare filenames and
 // truncated/prefix references (e.g. `unit/scanner` standing in for `tests/unit/scanner*.test.ts`).
-const ALL_PATHS = []
-const BASENAME_INDEX = new Map()
 const SKIP_DIRS = new Set([
   'node_modules', '.git', '.worktrees', '.claude', '.agent-reports', '.superpowers',
   'out', 'test-results', 'release', 'coverage',
 ])
+const gitFiles = (args) => execFileSync('git', ['ls-files', ...args], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean)
+function buildIndex(list) {
+  const files = new Set(list)
+  const dirs = new Set(list.flatMap((f) => f.split('/').slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join('/'))))
+  const paths = list.filter((rel) => !SKIP_DIRS.has(rel.split('/')[0]))
+  const basenames = new Set(paths.map((rel) => rel.slice(rel.lastIndexOf('/') + 1)))
+  return { files, dirs, paths, basenames }
+}
 // Tracked files only: a path that exists on this machine because a script generated it (the
 // gitignored `ui-review/shots/`) does not exist on CI, so a doc naming it passes locally and fails
-// the release.
-const TRACKED = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean)
-const TRACKED_FILES = new Set(TRACKED)
-const TRACKED_DIRS = new Set(TRACKED.flatMap((f) => f.split('/').slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join('/'))))
-function indexRepo() {
-  for (const rel of TRACKED) {
-    if (SKIP_DIRS.has(rel.split('/')[0])) continue
-    ALL_PATHS.push(rel)
-    const name = rel.slice(rel.lastIndexOf('/') + 1)
-    const list = BASENAME_INDEX.get(name) ?? []
-    list.push(rel)
-    BASENAME_INDEX.set(name, list)
-  }
-}
-indexRepo()
+// the release. A new file the doc names that is not yet added (untracked, not ignored) resolves
+// against the second index only, so its failure says to `git add` it rather than that it is missing.
+const TRACKED = gitFiles([])
+const UNTRACKED = gitFiles(['--others', '--exclude-standard'])
+const TRACKED_INDEX = buildIndex(TRACKED)
+const ON_DISK_INDEX = buildIndex([...TRACKED, ...UNTRACKED])
 
 function looksLikePlaceholder(token) {
   return /[<>*]/.test(token)
 }
 
-function exists(relPath) {
+function exists(relPath, index = TRACKED_INDEX) {
   const clean = relPath.replace(/\/+$/, '')
-  return TRACKED_FILES.has(clean) || TRACKED_DIRS.has(clean)
+  return index.files.has(clean) || index.dirs.has(clean)
 }
 
 // Resolves a slash-containing token against the repo root, then against a `src/`/`tests/` prefix
@@ -131,14 +128,14 @@ function exists(relPath) {
 // standing in for every `tests/unit/scanner*.test.ts` file.
 const PATH_PREFIXES = ['', 'src/', 'tests/', 'src/main/', 'src/renderer/', 'src/shared/', 'src/shared/theme/']
 
-function resolvesAsPath(candidate) {
+function resolvesAsPath(candidate, index = TRACKED_INDEX) {
   const roots = PATH_PREFIXES.map((prefix) => `${prefix}${candidate}`)
   for (const root of roots) {
-    if (exists(root)) return true
+    if (exists(root, index)) return true
     const slash = root.lastIndexOf('/')
     const dir = root.slice(0, slash)
     const base = root.slice(slash + 1)
-    for (const p of ALL_PATHS) {
+    for (const p of index.paths) {
       const pSlash = p.lastIndexOf('/')
       if (p.slice(0, pSlash) === dir && p.slice(pSlash + 1).startsWith(base)) return true
     }
@@ -147,6 +144,12 @@ function resolvesAsPath(candidate) {
 }
 
 const failures = []
+const notAdded = new Set()
+function missing(relFile, token, what, isOnDisk) {
+  if (!isOnDisk) { failures.push(`${relFile}: \`${token}\` — ${what}`); return }
+  failures.push(`${relFile}: \`${token}\` — exists but git does not track it yet; \`git add\` the new file`)
+  notAdded.add(token)
+}
 
 // ── Symbols ──────────────────────────────────────────────────────────────────────────────────────
 // A backticked identifier in these docs (`tidyLayout`, `BUILTIN_PLUGINS`, `SessionCatalog`) is an
@@ -208,7 +211,7 @@ function checkLinks(relFile, text) {
     const target = m[1].split('#')[0]
     if (target === '' || /^[a-z]+:/i.test(target)) continue
     const rel = relative(ROOT, join(ROOT, relFile, '..', decodeURIComponent(target)))
-    if (!exists(rel)) failures.push(`${relFile}: link to \`${target}\` — no such file`)
+    if (!exists(rel)) missing(relFile, target, 'no such file (link)', exists(rel, ON_DISK_INDEX))
   }
 }
 
@@ -234,12 +237,11 @@ for (const file of DOC_FILES) {
         // prefixes and prefix-match handled by resolvesAsPath.
         const relFromDoc = relative(ROOT, join(ROOT, relFile, '..', cleaned))
         if (exists(relFromDoc) || resolvesAsPath(cleaned)) continue
-        failures.push(`${relFile}: \`${cleaned}\` — no such path`)
+        missing(relFile, cleaned, 'no such path', exists(relFromDoc, ON_DISK_INDEX) || resolvesAsPath(cleaned, ON_DISK_INDEX))
       } else {
         // Bare filename with a known extension: must exist somewhere in the repo.
-        const matches = BASENAME_INDEX.get(cleaned)
-        if (!matches || matches.length === 0) {
-          failures.push(`${relFile}: \`${cleaned}\` — no file with this name anywhere in the repo`)
+        if (!TRACKED_INDEX.basenames.has(cleaned)) {
+          missing(relFile, cleaned, 'no file with this name anywhere in the repo', ON_DISK_INDEX.basenames.has(cleaned))
         }
       }
     }
@@ -255,6 +257,7 @@ if (failures.length > 0) {
   for (const f of failures) console.error(`  ${f}`)
   console.error('\nFix the doc, or add a real allowlist entry to scripts/check-doc-refs.mjs if the')
   console.error('path is a deliberate placeholder or a runtime-only path, not a repo file.')
+  if (notAdded.size > 0) console.error('This check reads what git tracks: stage new files first (`git add <file>`, or `git add -N` to keep them unstaged).')
   process.exit(1)
 }
 
