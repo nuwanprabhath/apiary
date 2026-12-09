@@ -16,6 +16,24 @@ All notable changes to Apiary are documented here. Format follows
 
 - `npm run lint:md` (`scripts/check-doc-refs.mjs`) says when a path a doc names exists but is a new file git does not track yet, and to `git add` it, instead of calling it a stale reference. It reads tracked files only, and three agent runs took a new test or source file they had just written for a missing one.
 
+## [1.104.2] - 2026-12-09
+
+### Added
+
+- An architecture drift report for 1.90.0 to 1.104.0 (`docs/reviews/2026-12-09-drift.md`). The
+  checked rules held: lint debt 0, allowlists and `eslint-disable`s unchanged, casts in proportion.
+  Three things that no check covers broke twice:
+  - The vendored resident programs (mra, and tka for Scout) have Python tests that no gate runs,
+    and helpers copied between them.
+  - Two parsers of claude's output shipped before the real output was measured.
+  - Memory resilience has no map row and no ADR.
+
+## [1.104.1] - 2026-12-09
+
+### Changed
+
+- Source comments added since the last trim are cut to the ones that carry a fact: narration over two desk interfaces and the quick-action host, a duplicated isolation note in the residents container, and a "now" in the memory desk's summary.
+
 ## [1.104.0] - 2026-12-09
 
 ### Added
