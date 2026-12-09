@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.8] - 2026-12-09
+
+### Fixed
+
+- A pipeline's hover card no longer says "Running for" a failed, canceled, skipped or passed
+  pipeline that GitLab reports with a duration but no finish time; it says how long it took.
+
 ## [1.104.7] - 2026-12-09
 
 ### Changed

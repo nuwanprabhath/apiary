@@ -67,6 +67,21 @@ describe('the hover card on a pipeline link', () => {
     expect(fake.callsTo('forgeRefDetails')).toEqual([['https://gitlab.com/group/project/-/pipelines/3141270415']])
     expect(getComputedStyle(c).visibility).toBe('visible')
   })
+
+  it('says how long a failed pipeline took, not that it is running, when GitLab gives no finish time', async () => {
+    const run: FakeSession = {
+      ...SESSION, sessionId: '00000000-0000-4000-8000-0000000000f6', title: 'Pipeline no finish',
+      messages: [message('u1', 'user', 'how did it go?'), message('a1', 'assistant', 'Pipeline [3141270415](https://gitlab.com/group/project/-/pipelines/3141270415) failed.')],
+    }
+    await renderApp({ sessions: [run], forgeRefs: [{ ...PIPELINE, finishedAt: null, durationS: 600 }] })
+    await userEvent.click(sidebarSession('Pipeline no finish'))
+    await until(() => [...document.querySelectorAll('.markdown a[href]')].some((a) => a.textContent === '3141270415'))
+    await hover(linkTo('3141270415'))
+    await until(() => (card()?.querySelector('[data-testid="reference-card-failed"]') ?? null) !== null)
+    const c = must(card())
+    expect(c.textContent).toContain('Took10m')
+    expect(c.textContent).not.toContain('Running for')
+  })
 })
 
 describe('the hover card on an issue or merge request link', () => {

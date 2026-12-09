@@ -10,6 +10,8 @@ const PIPELINE_STATUS_LABEL: Partial<Record<string, string>> = {
   waiting_for_resource: 'Waiting', waiting_for_callback: 'Waiting',
 }
 const label = (status: string): string => PIPELINE_STATUS_LABEL[status] ?? status
+/** GitLab can report one of these with a duration and no finish time. */
+const ENDED_STATUSES = new Set(['success', 'failed', 'canceled', 'skipped'])
 const PIPELINE_SOURCE_LABEL: Partial<Record<string, string>> = {
   merge_request_event: 'merge request', push: 'push', schedule: 'schedule', web: 'run by hand', api: 'API',
   trigger: 'trigger', pipeline: 'parent pipeline', parent_pipeline: 'parent pipeline', pull_request: 'pull request', workflow_dispatch: 'run by hand',
@@ -40,7 +42,7 @@ export function PipelineFacts({ refInfo, details }: { refInfo: ForgeRef; details
       {details.sha !== null && <CardRow label="Commit"><code>{details.sha.slice(0, 10)}</code></CardRow>}
       {by !== '' && <CardRow label="Started by">{by}</CardRow>}
       {(details.durationS !== null || details.finishedAt !== null) && (
-        <CardRow label={details.finishedAt !== null ? 'Finished' : 'Running for'}>
+        <CardRow label={details.finishedAt !== null ? 'Finished' : ENDED_STATUSES.has(details.status) ? 'Took' : 'Running for'}>
           {details.finishedAt !== null ? fullTime(details.finishedAt) : ''}
           {details.durationS !== null && `${details.finishedAt !== null ? ' · took ' : ''}${formatDuration(details.durationS * 1000)}`}
         </CardRow>
