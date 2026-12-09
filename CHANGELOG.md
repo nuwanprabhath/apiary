@@ -4,6 +4,36 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.7] - 2026-12-09
+
+### Changed
+
+- Memory resilience has its row in the contributor map (`CLAUDE.md`) and a decision record, ADR-0025 (each long-lived child runs in its own systemd scope). The map check now also wants every subsystem factory (`src/main/app/<name>Container.ts`) and every architecture doc named there; four containers and the Slack desk doc were missing and are now named.
+
+## [1.104.6] - 2026-12-09
+
+### Fixed
+
+- The MR Desk's and Scout's own working hours (`active_hours`, used when `mra` or `tka` runs outside Apiary) now handle a window past midnight the way a resident's schedule in Apiary does: 22:00 to 02:00 on Friday covers Friday night into Saturday morning. Before, such a window was never active. A test now checks both programs against Apiary's schedule every half hour of a week.
+
+## [1.104.5] - 2026-12-09
+
+### Changed
+
+- The bundled resident programs' Python tests (the MR Desk's `mra`, Scout's `tka`, 271 cases) now run in `npm run lint` as `lint:residents` (`scripts/test-residents.mjs`), so CI's lint job, the pre-push hook and the agents' Stop hook run them. Nothing ran them before, and eight fixes in 1.99 to 1.102 went to that code.
+
+## [1.104.4] - 2026-12-09
+
+### Changed
+
+- A commit's footer lines may be longer than 100 characters. The Stop hooks ask for a one-line reason trailer (`No-Red-Test-Reason: <why>`), commitlint refused one past 100 characters, and git reads no reason at all from a trailer wrapped onto a second line, so agents were refused either way. The header limit (150) stays.
+
+## [1.104.3] - 2026-12-09
+
+### Changed
+
+- `npm run lint:md` (`scripts/check-doc-refs.mjs`) says when a path a doc names exists but is a new file git does not track yet, and to `git add` it, instead of calling it a stale reference. It reads tracked files only, and three agent runs took a new test or source file they had just written for a missing one.
+
 ## [1.104.2] - 2026-12-09
 
 ### Added

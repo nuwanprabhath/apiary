@@ -20,6 +20,8 @@ own `vte-spawn-<uuid>.scope`, so oomd picks the tab that is reclaiming.
 
 ## The design
 
+Why a scope per child, and what was ruled out: [ADR-0025](../adr/0025-each-long-lived-child-runs-in-its-own-systemd-scope.md).
+
 1. **Isolate** (`src/main/exec/processIsolation.ts`). Every long-lived child (terminal, chat,
    resident) starts as `systemd-run --user --scope --expand-environment=no --slice=app.slice
    --unit=apiary-<kind>-<ref>-<random> -- $SHELL -l -c …`. In scope mode systemd-run moves itself

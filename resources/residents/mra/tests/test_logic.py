@@ -230,6 +230,14 @@ class Hours(unittest.TestCase):
         self.assertFalse(logic.in_active_hours(self.ACTIVE, datetime(2026, 10, 31, 12)))  # Saturday
         self.assertTrue(logic.in_active_hours(None, datetime(2026, 10, 31, 3)))
 
+    def test_window_past_midnight_belongs_to_its_start_day(self):
+        from datetime import datetime
+        friday_night = {'days': [4], 'start': '22:00', 'end': '02:00'}
+        self.assertTrue(logic.in_active_hours(friday_night, datetime(2026, 10, 30, 23)))  # Friday
+        self.assertTrue(logic.in_active_hours(friday_night, datetime(2026, 10, 31, 1, 59)))  # Saturday
+        self.assertFalse(logic.in_active_hours(friday_night, datetime(2026, 10, 31, 2)))
+        self.assertFalse(logic.in_active_hours(friday_night, datetime(2026, 10, 30, 1)))  # Thursday's night
+
     def test_cron(self):
         self.assertEqual(logic.cron_for(self.ACTIVE, [7, 22, 37, 52]), '7,22,37,52 9-17 * * 1,2,3,4,5')
         self.assertEqual(logic.cron_for(None, [7]), '7 * * * *')

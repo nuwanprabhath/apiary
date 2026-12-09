@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from tka import cli
-from tka.due import due
+from tka.due import due, in_active_hours
 from tests.helpers import CFG
 
 try:
@@ -30,6 +30,13 @@ def stamp(dt):
 
 
 class DueTest(unittest.TestCase):
+    def test_active_window_past_midnight_belongs_to_its_start_day(self):
+        friday_night = {'days': [4], 'start': '22:00', 'end': '02:00'}
+        self.assertTrue(in_active_hours(at(2026, 10, 30, 23), friday_night))  # Friday
+        self.assertTrue(in_active_hours(at(2026, 10, 31, 1, 55), friday_night))  # Saturday
+        self.assertFalse(in_active_hours(at(2026, 10, 31, 2), friday_night))
+        self.assertFalse(in_active_hours(at(2026, 10, 30, 1), friday_night))  # Thursday's night
+
     def test_sweep_once_per_day(self):
         last = stamp(at(2026, 12, 2, 6, 1))
         self.assertNotIn('sweep', due(at(2026, 12, 3, 5, 59), last, None, CFG)['due'])
