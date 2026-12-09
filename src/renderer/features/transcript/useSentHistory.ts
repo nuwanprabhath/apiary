@@ -6,7 +6,7 @@ import { caretOnFirstLine, caretOnLastLine } from '../../ui/caretLine'
 import { logBackgroundFailure } from '../../ui/fireAndForget'
 
 /** How far into the session's history a message sent from this box is looked for before it is
- *  listed again on its own: the session file can lag the send by a moment. */
+ *  listed again on its own: a session file can lag the send by a moment. */
 const SENT_LOOKBACK = 10
 
 export interface SentHistory {
@@ -18,33 +18,37 @@ export interface SentHistory {
   edited: () => void
 }
 
+/** What a session's own file says you sent, newest first (its latest page, as the transcript shows it). */
+export function sessionSentPrompts(sessionId: SessionId): Promise<string[]> {
+  return loadTranscript(sessionId).then((page) => sentPrompts(page.messages))
+}
+
 /**
- * The message box's history: Up on the first line goes back through what you sent to this
- * session, Down on the last line comes forward, and past the newest the draft you had comes back.
- * Read from the session's own file each time browsing starts (its latest page, as the transcript
- * shows it), so it holds what was sent from the terminal, a chat, or another window too.
+ * A message box's history: Up on the first line goes back through what you sent, Down on the last
+ * line comes forward, and past the newest the draft you had comes back. `load` gives what was
+ * sent, newest first; it is read each time browsing starts, so it holds what was sent from
+ * anywhere else too (the terminal, Slack, another window).
  */
-export function useSentHistory(sessionId: SessionId, setText: (text: string) => void): SentHistory {
+export function useSentHistory(load: () => Promise<string[]>, setText: (text: string) => void): SentHistory {
   const entries = useRef<string[]>([])
   /** Which entry shows; -1 while not browsing. */
   const at = useRef(-1)
   const draft = useRef('')
-  /** Sent from this box, newest first, until the session file is seen to hold them. */
+  /** Sent from this box, newest first, until `load` is seen to hold them. */
   const local = useRef<string[]>([])
 
   const start = useCallback((current: string): void => {
     draft.current = current
-    loadTranscript(sessionId).then((page) => {
-      const fromFile = sentPrompts(page.messages)
-      const recent = new Set(fromFile.slice(0, SENT_LOOKBACK))
+    load().then((loaded) => {
+      const recent = new Set(loaded.slice(0, SENT_LOOKBACK))
       local.current = local.current.filter((t) => !recent.has(t))
-      entries.current = [...local.current, ...fromFile]
+      entries.current = [...local.current, ...loaded]
       const newest = entries.current[0]
       if (newest === undefined) return
       at.current = 0
       setText(newest)
     }, (error: unknown) => { logBackgroundFailure(error, 'prompt') })
-  }, [sessionId, setText])
+  }, [load, setText])
 
   const onKey = useCallback((e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
     if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.nativeEvent.isComposing) return false

@@ -58,12 +58,20 @@ const bareIssue = new RegExp(`${REF_BEFORE}#(\\d+)${REF_AFTER}`, 'g')
 const bareMr = new RegExp(`${REF_BEFORE}!(\\d+)${REF_AFTER}`, 'g')
 const projectIssue = new RegExp(`${REF_BEFORE}${PROJECT}#(\\d+)${REF_AFTER}`, 'g')
 const projectMr = new RegExp(`${REF_BEFORE}${PROJECT}!(\\d+)${REF_AFTER}`, 'g')
+// A pipeline id is a long number the same sentence has just called a pipeline: "pipeline 3172405588",
+// "pipelines (3172495094) and 3172482588". A short one ("pipeline 2 of 3") is not an id.
+const pipelineId = /(?<=\bpipelines?\b[^.!?\n]{0,40}?)(?<![\w/.\-:@&=?!])#?(\d{6,})(?![\w-]|\.\w)/gi
 
 /** The built-in kinds; each needs its entry in `MENTION_KINDS`. */
 type MentionKindId =
-  | 'gitlab-mr' | 'gitlab-issue' | 'github-ref' | 'gitlab-project-mr' | 'gitlab-project-issue' | 'github-repo-ref' | 'file'
+  | 'gitlab-pipeline' | 'gitlab-mr' | 'gitlab-issue' | 'github-ref' | 'gitlab-project-mr' | 'gitlab-project-issue' | 'github-repo-ref' | 'file'
 
+// `gitlab-pipeline` comes first: a `#3172405588` it matches is the same length as the issue match there.
 const MENTION_KINDS: Record<MentionKindId, MentionKind> = {
+  'gitlab-pipeline': {
+    pattern: pipelineId,
+    resolve: (m, c) => { const r = onForge(c, 'gitlab'); return r === null ? null : link(`${r.webUrl}/-/pipelines/${m[1]}`) },
+  },
   'gitlab-mr': {
     pattern: bareMr,
     resolve: (m, c) => { const r = onForge(c, 'gitlab'); return r === null ? null : link(`${r.webUrl}/-/merge_requests/${m[1]}`) },

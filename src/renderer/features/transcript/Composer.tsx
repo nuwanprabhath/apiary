@@ -12,7 +12,7 @@ import { ComposerActions } from './ComposerActions'
 import { useChatChoices, type ChatChoices } from './useChatChoices'
 import { useComposerHeight } from './useComposerHeight'
 import { useComposerSend } from './useComposerSend'
-import { useSentHistory } from './useSentHistory'
+import { sessionSentPrompts, useSentHistory } from './useSentHistory'
 import { useTakeCarriedDraft } from './useTakeCarriedDraft'
 
 interface Props {
@@ -121,7 +121,8 @@ export function Composer({
   const { dragging, boxStyle, separatorProps, fitAgain } = useComposerHeight(textareaRef)
   const { attachments, addImages, removeImage, clear } = useImageAttachments()
   const choices = useChatChoices(chat, chatRunning, session.sessionId)
-  const history = useSentHistory(session.sessionId, editText)
+  const loadSent = useCallback(() => sessionSentPrompts(session.sessionId), [session.sessionId])
+  const history = useSentHistory(loadSent, editText)
   const onSent = useCallback(() => { history.sent(text); editText(''); clear() }, [clear, history, editText, text])
   const { sending, send } = useComposerSend({
     session, ptyId, running, onResume, onShowSession, chatMode, chat, chatRunning, choices, text, attachments, onSent, onSessionStarted,

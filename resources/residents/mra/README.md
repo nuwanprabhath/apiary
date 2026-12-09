@@ -38,6 +38,8 @@ folder. Tests: `npm run test:mra` from the repo root.
     line that is not an added or context line of the diff; `--old-line` alone is a removed line),
     `draft add <ref> --reply-to <discussion> --body-file <f>` (a draft reply in a thread, no diff anchor; `draft list` shows it with `reply_to`, `draft move` refuses it), `draft list`, `draft edit <ref> <id> --body-file <f>`, `draft move <ref> <id> --file --line`,
     `draft delete <ref> <id>`, `thread <ref> --discussion <id>` (bodies wrapped as untrusted).
+    `draft add … --finding N.M` refuses unless the MR is number N in the list `mra number` recorded last, so a
+    finding the user picked by number cannot land on another MR.
     `draft list` marks a draft `outdated` when the MR head moved since it was anchored.
     `drafts` lists your unpublished drafts on every MR mra made one on, read from GitLab (`{ drafts:
     [{ iid, count }], total }`), and forgets an MR with none left; Apiary's badge shows the total.

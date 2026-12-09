@@ -164,7 +164,7 @@ function Panel({ resident, onOpenSettings }: { resident: ResidentStatus; onOpenS
             <ResidentConversation resident={resident} messages={messages} hits={hits} onOpen={openSession} onExample={(text) => { setDraft(text); setFocusTick((n) => n + 1) }} />
             {error !== null && <div className="resident-popup-error" role="alert">{error}</div>}
             <PermissionCards residentId={resident.id} requests={resident.permissions} />
-            <ResidentComposer residentId={resident.id} name={resident.name} draft={draft} focusTick={focusTick} onDraft={setDraft} onSend={send} onOpenImage={setLightbox} />
+            <ResidentComposer residentId={resident.id} name={resident.name} messages={messages} draft={draft} focusTick={focusTick} onDraft={setDraft} onSend={send} onOpenImage={setLightbox} />
           </>
         )
         : (

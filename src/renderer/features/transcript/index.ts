@@ -5,4 +5,5 @@ export { AttachmentStrip, imagesFrom, useImageAttachments } from './composerAtta
 export { ImageLightbox } from './ImageLightbox'
 export { Transcript } from './Transcript'
 export { FindBar } from './FindBar'
+export { useSentHistory } from './useSentHistory'
 export { useTranscriptFind } from './useTranscriptFind'

@@ -4,6 +4,18 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.0] - 2026-12-09
+
+### Added
+
+- Up and Down in a resident's message box go back through what you sent it, as in a session's message box: Up on the first line recalls the previous message, Down on the last line comes forward, and past the newest your draft comes back. Messages you sent from Slack count; quick actions and notes do not.
+- A pipeline number in a message is a link when the sentence calls it a pipeline ("MR pipeline 3172405588", "pipelines 3172495094 and 3172482588"), in a GitLab project. It opens the pipeline and shows its hover card, like a pipeline URL.
+
+### Fixed
+
+- `!1880`, `#12` and pipeline numbers are links again in a session whose folder is not a repository or has been deleted, such as a scratch folder a resident made. Apiary now takes the project from the merge request, issue and pipeline URLs the session itself links to most. Each MR in a session's title, such as "!1879 !1880 !1881 !1882 Nightly pipeline issues", is then its own link.
+- The MR Desk can no longer post a finding on an MR other than the one it is numbered under. `mra draft add --finding 2.1` refuses any MR but number 2 in the list the user last saw, and the desk's instructions now say to draft every named finding that way, and to ask before moving a finding to another MR. Before, "post 2.1" put a finding from !1397 on !1394.
+
 ## [1.103.0] - 2026-12-09
 
 ### Added

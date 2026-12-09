@@ -1,17 +1,29 @@
-import { type JSX, useEffect, useLayoutEffect, useRef } from 'react'
+import type { ResidentMessage } from '@shared/domain/residents'
+import { type JSX, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { writeResidentDraft } from '../../state/uiState'
 import { focusAskedFor } from '../../ui/focusUnlessTyping'
-import { AttachmentStrip, imagesFrom, useImageAttachments } from '../transcript'
+import { AttachmentStrip, imagesFrom, useImageAttachments, useSentHistory } from '../transcript'
+
+/** What the person sent to the resident (popup or Slack), newest first, a repeat in a row once. */
+function residentSentTexts(messages: readonly ResidentMessage[]): string[] {
+  const out: string[] = []
+  for (const m of messages) {
+    if (m.role === 'user' && m.action !== true && m.note !== true && m.text !== '' && m.text !== out[0]) out.unshift(m.text)
+  }
+  return out
+}
 
 /**
  * The popup's message box: Enter sends, Shift+Enter is a newline, 1 to 6 lines tall. The draft is
  * the parent's (examples fill it) and saved per resident as it changes. Images pasted or dropped
  * are saved to disk and go as their paths on the lines after the text, like the main composer's.
  * The box takes focus when it first appears and when `focusTick` changes, never on a re-render.
+ * Up and Down recall what was sent, as in the main message box (`useSentHistory`).
  */
-export function ResidentComposer({ residentId, name, draft, focusTick, onDraft, onSend, onOpenImage }: {
+export function ResidentComposer({ residentId, name, messages, draft, focusTick, onDraft, onSend, onOpenImage }: {
   residentId: string
   name: string
+  messages: readonly ResidentMessage[]
   draft: string
   focusTick: number
   onDraft: (text: string) => void
@@ -20,6 +32,10 @@ export function ResidentComposer({ residentId, name, draft, focusTick, onDraft, 
 }): JSX.Element {
   const box = useRef<HTMLTextAreaElement | null>(null)
   const { attachments, addImages, removeImage, clear } = useImageAttachments()
+  const latest = useRef(messages)
+  latest.current = messages
+  const setText = useCallback((text: string) => { onDraft(text); writeResidentDraft(residentId, text) }, [onDraft, residentId])
+  const history = useSentHistory(useCallback(() => Promise.resolve(residentSentTexts(latest.current)), []), setText)
   useEffect(() => { focusAskedFor(box.current) }, [focusTick])
   useLayoutEffect(() => {
     const el = box.current
@@ -32,9 +48,9 @@ export function ResidentComposer({ residentId, name, draft, focusTick, onDraft, 
     const body = draft.trim()
     if (body === '' && attachments.length === 0) return
     onSend([body, ...attachments.map((a) => a.path)].filter((l) => l !== '').join('\n'))
+    history.sent(body)
     clear()
-    onDraft('')
-    writeResidentDraft(residentId, '')
+    setText('')
   }
   const take = (list: DataTransfer | null, e: { preventDefault: () => void }): void => {
     const images = imagesFrom(list)
@@ -57,11 +73,12 @@ export function ResidentComposer({ residentId, name, draft, focusTick, onDraft, 
           placeholder={`Ask ${name}… (paste an image to attach it)`}
           aria-label={`Ask ${name}`}
           value={draft}
-          onChange={(e) => { onDraft(e.target.value); writeResidentDraft(residentId, e.target.value) }}
+          onChange={(e) => { history.edited(); setText(e.target.value) }}
           onPaste={(e) => { take(e.clipboardData, e) }}
           onDragOver={(e) => { if (imagesFrom(e.dataTransfer).length > 0) e.preventDefault() }}
           onDrop={(e) => { take(e.dataTransfer, e) }}
           onKeyDown={(e) => {
+            if (history.onKey(e)) { e.preventDefault(); return }
             if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
             e.preventDefault()
             send()

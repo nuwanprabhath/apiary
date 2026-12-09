@@ -5,7 +5,8 @@ Read with root CLAUDE.md and [`src/main/residents/CLAUDE.md`](../../../main/resi
 - **What lives here.** The bee in the status bar (`ResidentBadge.tsx`: `ResidentBadges`, mounted by
   `features/statusBar/StatusBar.tsx` after the spacer, left of the plugin items) and its chat popup
   (`ResidentPopup.tsx`, mounted once per window by `ResidentsRoot` in `app/windowRegions.tsx`).
-  The conversation is `ResidentConversation.tsx`, the message box `ResidentComposer.tsx`, the
+  The conversation is `ResidentConversation.tsx`, the message box `ResidentComposer.tsx` (Up and
+  Down recall what was sent, on the main composer's `useSentHistory`), the
   popup's rect and drags `usePopupRect.ts`. Styles: `styles/36-residents.css`.
 - **Data.** Statuses from `state/residentsStore.ts`, the chat from `state/residentChat.ts`, which
   popup is open (and a question handed over) from `state/residentPopup.ts`. The rect, the draft and

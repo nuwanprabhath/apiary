@@ -144,6 +144,34 @@ class DiffLines(unittest.TestCase):
 
 
 class DraftAdd(unittest.TestCase):
+    NUMBERED = {'me': ME, 'mrs': {}, 'numbering': {'shown_at': '2026-12-09T00:00:00Z', 'source': 'update', 'items': [
+        {'n': 1, 'iid': 1535, 'sha': None}, {'n': 2, 'iid': 1397, 'sha': None}, {'n': 3, 'iid': 1394, 'sha': None}]}}
+
+    def test_a_finding_is_drafted_only_on_the_mr_it_is_numbered_under(self):
+        gl = FakeGL()
+        with body_file() as f:
+            code, res, _ = run(['draft', 'add', '!1394', '--finding', '2.1', '--file', 'src/a.js', '--line', '4',
+                                '--body-file', f], gl, dict(self.NUMBERED))
+        self.assertEqual(code, 2)
+        self.assertIn('finding 2.1 is under !1397', res['error'])
+        self.assertIn('ask the user first', res['cause'])
+        self.assertEqual(gl.calls, [])
+        with body_file() as f:
+            code, res, _ = run(['draft', 'add', '!1397', '--finding', '2.1', '--file', 'src/a.js', '--line', '4',
+                                '--body-file', f], gl, dict(self.NUMBERED))
+        self.assertEqual(code, 0)
+        self.assertEqual(res['id'], 77)
+
+    def test_a_finding_under_no_listed_mr_or_badly_written_is_refused(self):
+        for finding, words in (('9.1', 'no MR is number 9'), ('2', 'not a finding number')):
+            gl = FakeGL()
+            with body_file() as f:
+                code, res, _ = run(['draft', 'add', '!1397', '--finding', finding, '--file', 'src/a.js', '--line', '4',
+                                    '--body-file', f], gl, dict(self.NUMBERED))
+            self.assertEqual(code, 2, finding)
+            self.assertIn(words, res['error'])
+            self.assertEqual(gl.calls, [])
+
     def test_add_anchors_to_current_diff_refs_and_records_head(self):
         gl = FakeGL()
         with body_file() as f:

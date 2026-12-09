@@ -49,3 +49,16 @@ describe('a session title naming an MR and an issue', () => {
     await stays(() => titleLinks().length === 0, 300, 'no links without a repository')
   })
 })
+
+describe('a session title naming several MRs', () => {
+  it('links each MR on its own', async () => {
+    await renderApp(
+      { sessions: [{ sessionId: '6f1c2a40-1b2c-4d3e-8f90-0a1b2c3d4e61', title: '!1879 !1880 !1881 !1882 Nightly pipeline issues', projectPath: '/fixture/repo-c' }] },
+      (f) => { must(f.state.projects.find((p) => p.path === '/fixture/repo-c')).webLocation = GITLAB },
+    )
+    await userEvent.click(page.getByTestId('sidebar').getByText('Nightly pipeline issues', { exact: false }).last())
+    await until(() => page.getByTestId('session-title').elements().length > 0)
+    const mr = (n: number): [string, string] => [`!${String(n)}`, `https://gitlab.com/group/project/-/merge_requests/${String(n)}`]
+    await expect.poll(titleLinks).toEqual([mr(1879), mr(1880), mr(1881), mr(1882)])
+  })
+})

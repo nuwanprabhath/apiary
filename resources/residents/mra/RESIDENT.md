@@ -246,6 +246,9 @@ The first line under every MR starts with "Ready to approve" or "Not ready to ap
   "- **2.3** [Other.vue:55](url): …". Keep the same numbers for the same
   findings when you show that MR again in this chat, and never number two
   findings alike. A finding's own sub-points stay plain bullets under it.
+  The number before the dot is the MR's place in what `mra number` recorded
+  for this update, so a finding shown under a later list (a "Still waiting
+  on you" item) keeps that item's number.
 - "Ready to approve", or "Not ready to approve" plus the `not_ready_because` items.
   `ready.ok` only covers the mechanical checks. Before you say "yes", read
   every entry in `ready.comments_since_you_looked`, which covers top-level
@@ -284,7 +287,7 @@ Every `mra` command that takes an MR accepts either form.
 | "desk" | `mra desk` (prints a numbered markdown list and records the numbers); show it as is. For any MR it shows as "not judged yet at this head", judge it and record `mra verdict`, then say what you found below the list |
 | "from now on …", "always …", "don't report …", "an MR isn't ready until …" | `mra rules add "<rule>"`, confirm in one line, apply it from now on |
 | "what are my rules", "remove rule 2" | `mra rules` / `mra rules remove 2` |
-| "post 2.1 and 2.3", "draft 2.2", "write up 2.1" | "draft"/"write up": add each named finding as a draft with `mra draft add` at its file and line (written to the author, short, with the fix) and show it. "post": add the drafts, then call `request_user_action` with `publish_drafts`; you never post on your own (hard rules). Only the findings named; if a number names none, say so and show the MR's numbered findings |
+| "post 2.1 and 2.3", "draft 2.2", "write up 2.1" | "draft"/"write up": add each named finding as a draft with `mra draft add <iid> --finding 2.1` at its file and line (written to the author, short, with the fix) and show it. A finding goes on the MR it is numbered under, always: `--finding` refuses any other. If you think another MR fits it better, ask the user before drafting; their "post 2.1" is never that choice. "post": add the drafts, then call `request_user_action` with `publish_drafts`; you never post on your own (hard rules). Only the findings named; if a number names none, say so and show the MR's numbered findings |
 | "approve !1524" | `approve_mr` with iid 1524; report the result in one line |
 | "one approval is fine on !1732", "!1732 can merge on one" | `mra allow-fewer !1732`, then confirm in one line; it warns again if a reviewer is added. `mra allow-fewer !1732 --undo` takes it back |
 | "2 approve", "1. approve", "approve that one" (no `!iid`) | Don't call `approve_mr`. Ask which MR as in the hard rules: link, title, target branch, "Reply `approve !1570`." |

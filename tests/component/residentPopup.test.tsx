@@ -33,6 +33,39 @@ describe('the resident popup', () => {
     expect(popup()!.querySelector('.resident-msg-assistant strong')?.textContent).toBe('two')
   })
 
+  it('Up recalls what was sent to the resident, Down comes forward to the draft, as in the main message box', async () => {
+    const fake = await openPopup((f) => {
+      withRegent(f, {
+        history: [
+          message('user', 'first ask'), message('assistant', 'ok'),
+          message('user', 'second ask'), message('assistant', 'ok again'),
+          { ...message('user', 'Run digest'), action: true },
+        ],
+      })
+    })
+    await until(() => popup()!.textContent.includes('second ask'))
+    await userEvent.click(input())
+    await userEvent.keyboard('my draft')
+
+    await userEvent.keyboard('{ArrowUp}')
+    await until(() => input().value === 'second ask')
+    await userEvent.keyboard('{ArrowUp}')
+    await until(() => input().value === 'first ask')
+    await userEvent.keyboard('{ArrowUp}')
+    expect(input().value).toBe('first ask')
+    await userEvent.keyboard('{ArrowDown}')
+    await until(() => input().value === 'second ask')
+    await userEvent.keyboard('{ArrowDown}')
+    await until(() => input().value === 'my draft')
+
+    // A recalled message sends like a typed one.
+    await userEvent.keyboard('{ArrowUp}')
+    await until(() => input().value === 'second ask')
+    await userEvent.keyboard('{Enter}')
+    await until(() => fake.callsTo('residentSend').length === 1)
+    expect(fake.callsTo('residentSend')[0]).toEqual(['regent', 'second ask'])
+  })
+
   it('Enter sends, Shift+Enter adds a newline', async () => {
     const fake = await openPopup()
     await until(() => document.activeElement === input())

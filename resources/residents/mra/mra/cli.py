@@ -964,8 +964,26 @@ def _need_line(args):
         raise MraError('give --line (added or context line) or --old-line (removed line)')
 
 
+def check_finding(state, finding, iid):
+    """A finding numbered N.M belongs to the MR that is number N in the list shown last: refuse any other."""
+    head, dot, tail = (finding or '').partition('.')
+    if not (head.isdigit() and dot and tail.isdigit()):
+        raise MraError(f'--finding {finding!r} is not a finding number like 2.1')
+    n = int(head)
+    numbering = state.get('numbering') or {}
+    item = next((i for i in numbering.get('items', []) if i['n'] == n), None)
+    if item is None:
+        raise MraError(f'finding {finding} names list number {n}, and no MR is number {n} in the list shown last',
+                       'record the numbers you showed with `mra number`, or ask the user which MR they mean')
+    if item['iid'] != iid:
+        raise MraError(f"finding {finding} is under !{item['iid']} (number {n} in the list shown last), not !{iid}",
+                       f"draft it on !{item['iid']}. If you think another MR fits better, ask the user first; never move it yourself")
+
+
 def cmd_draft_add(args):
     cfg, gl, state = ctx(args)
+    if args.finding is not None:
+        check_finding(state, args.finding, args.iid)
     if args.reply_to:
         if args.file or args.line is not None or args.old_line is not None:
             raise MraError('--reply-to cannot be combined with --file, --line or --old-line',
@@ -1347,6 +1365,8 @@ def main(argv=None):
     d.add_argument('--line', type=int, help='new-side line number (an added or context line)')
     d.add_argument('--old-line', type=int, help='old-side line number, alone: a removed line')
     d.add_argument('--body-file', required=True)
+    d.add_argument('--finding', metavar='N.M',
+                   help='the finding this draft writes up, as numbered for the user; refused unless its MR is number N in the list shown last')
     d.set_defaults(fn=cmd_draft_add)
     d = dsub.add_parser('list', help='the drafts on an MR, and whether the head moved since each was anchored')
     d.add_argument('iid', metavar='REF')

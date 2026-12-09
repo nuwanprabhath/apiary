@@ -14,9 +14,13 @@ Read with root CLAUDE.md. Pure code, used by the renderer (`ui/message/mentionMa
   (`markMentions` skips them).
 - **Context.** `MentionContext` is `{ repo, files }`: `repo` is a `RepoWebLocation` main works out
   from `git remote get-url origin` (`parseRepoWebLocation`, `repoWebLocation` IPC, cached per
-  folder against the repository `config` mtime); `files` is whether VS Code can open a file. The
-  MR Desk popup's context is its configured project (`gitlabProjectWebLocation`). No context, no
+  folder against the repository `config` mtime); `files` is whether VS Code can open a file. A
+  session whose folder is gone or is no repository gets the project its own file links to most
+  (`mostMentionedRepo` in `mentionedRepo.ts`, over the file's last 4 MB, `main/git/mentionedRepoCache.ts`).
+  The MR Desk popup's context is its configured project (`gitlabProjectWebLocation`). No context, no
   reference links.
+- **Pipeline ids** (`gitlab-pipeline`): a number of six or more digits that the same sentence has
+  just called a pipeline ("pipeline 3172405588", "pipelines (…) and …"), GitLab only.
 - **Patterns guard their edges.** `REF_BEFORE`/`REF_AFTER`: never glued to a word, a path, a query
   or another reference; `#N` is digits only, so `#heading` and `#fff` are not references, and a
   six-digit `#N` after `property:` is a colour.

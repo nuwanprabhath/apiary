@@ -5,6 +5,7 @@ import { isWorktreeConflict, type BranchOps } from './branchOps'
 import { defaultExec, originUrl, resolveRemote, type RemoteExec } from '../plugins/remote'
 import { parseRepoWebLocation, type RepoWebLocation } from '@shared/mentions/repoWebLocation'
 import { parseGitLabRemote } from '../plugins/gitlabRemote'
+import { MentionedRepoCache } from './mentionedRepoCache'
 import type { MrState, MrStatusCache } from './mrStatusCache'
 import type { ForgeRefDetailsCache } from './forgeRefDetails'
 import { parseForgeRefUrl, type ForgeRefDetails } from '@shared/domain/forgeRef'
@@ -54,6 +55,7 @@ export class GitService {
    * `origin` is written), which each entry carries; a folder that was no repository is asked again.
    */
   private readonly webLocationCache = new Map<string, { config: string; mtimeMs: number; location: RepoWebLocation | null }>()
+  private readonly mentionedRepos = new MentionedRepoCache()
 
   constructor(deps: GitServiceDeps) {
     this.resolver = deps.resolver
@@ -68,10 +70,17 @@ export class GitService {
 
   /**
    * The web page of a session's repository on GitHub or GitLab, from its `origin` remote, for
-   * linking `#12` and `!34` in its messages. Null with no remote, no git, or a host that is neither.
+   * linking `#12` and `!34` in its messages. A session whose folder is gone or has no repository
+   * gets the one its own file links to most. Null with none of those.
    */
   async repoWebLocation(terminal: TerminalRef): Promise<RepoWebLocation | null> {
-    const cwd = this.resolver.resolveShellCwd(terminal)
+    const session = terminal.kind === 'session' ? this.resolver.requireSession(terminal.id) : null
+    const cwd = session === null || (session.cwd !== null && existsSync(session.cwd)) ? this.resolver.resolveShellCwd(terminal) : null
+    const fromFolder = cwd === null ? null : await this.folderWebLocation(cwd)
+    return fromFolder ?? (session === null ? null : this.mentionedRepos.of(session.filePath))
+  }
+
+  private async folderWebLocation(cwd: string): Promise<RepoWebLocation | null> {
     const cached = this.webLocationCache.get(cwd)
     if (cached !== undefined && mtimeOf(cached.config) === cached.mtimeMs) return cached.location
     const config = await this.configPathOf(cwd)

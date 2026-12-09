@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { findMentions, type MentionContext } from '@shared/mentions/kinds'
 import { parseRepoWebLocation } from '@shared/mentions/repoWebLocation'
 import { gitlabProjectWebLocation } from '@shared/mentions/gitlabProject'
+import { mostMentionedRepo } from '@shared/mentions/mentionedRepo'
 
 const GITLAB: MentionContext = { repo: { forge: 'gitlab', webUrl: 'https://gitlab.com/group/project' }, files: false }
 const GITHUB: MentionContext = { repo: { forge: 'github', webUrl: 'https://github.com/owner/repo' }, files: false }
@@ -76,5 +77,43 @@ describe('reference mentions', () => {
       ['file', 'src/app.ts'], ['gitlab-issue', '#3'],
     ])
     expect(findMentions('open src/app.ts', GITLAB)).toEqual([])
+  })
+})
+
+describe('pipeline ids', () => {
+  const P = 'https://gitlab.com/group/project/-/pipelines/'
+  it('links a long number the sentence calls a pipeline, in a GitLab project only', () => {
+    expect(links("It's waiting only on MR pipeline 3172405588.", GITLAB)).toEqual([['3172405588', `${P}3172405588`]])
+    expect(links('!1882 is waiting on pipeline #3172383920 before review', GITLAB)).toEqual([
+      ['!1882', 'https://gitlab.com/group/project/-/merge_requests/1882'],
+      ['#3172383920', `${P}3172383920`],
+    ])
+    expect(links('the old pipeline (3172405588) and pipelines 3172495094 and 3172482588', GITLAB).map(([t]) => t))
+      .toEqual(['3172405588', '3172495094', '3172482588'])
+    expect(links('pipeline 3172405588', GITHUB)).toEqual([])
+    expect(links('pipeline 3172405588', NONE)).toEqual([])
+  })
+
+  it('leaves numbers that are not pipeline ids alone', () => {
+    expect(links('pipeline 2 of 3 passed', GITLAB)).toEqual([])
+    expect(links('Pipeline done. Took 3172405588 ms', GITLAB)).toEqual([])
+    expect(links('3172405588 rows, no pipeline', GITLAB)).toEqual([])
+    expect(links('see https://gitlab.com/group/project/-/pipelines/3172405588 for the pipeline', GITLAB)).toEqual([])
+  })
+})
+
+describe('the repository a session links to most', () => {
+  it('counts issue, merge request and pipeline URLs per project and picks the most linked', () => {
+    const text = [
+      'https://gitlab.com/ternandsparrow/paratoo-fdcp/-/merge_requests/1880',
+      'https://gitlab.com/ternandsparrow/paratoo-fdcp/-/pipelines/3172405588/failures',
+      '"https://github.com/owner/repo/pull/3"',
+      'https://gitlab.com/ternandsparrow/paratoo-fdcp/-/issues/12)',
+    ].join(' ')
+    expect(mostMentionedRepo(text)).toEqual({ forge: 'gitlab', webUrl: 'https://gitlab.com/ternandsparrow/paratoo-fdcp' })
+  })
+
+  it('is null for text that links no issue, merge request or pipeline', () => {
+    expect(mostMentionedRepo('https://example.com/docs and https://gitlab.com/group/project')).toBeNull()
   })
 })
