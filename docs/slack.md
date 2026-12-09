@@ -46,6 +46,12 @@ records that as a `migrated` consent, once. Messages waiting for your `yes` are 
 - Regent finds a session (or starts one, in a new worktree if none fits), passes your request on and watches it. It posts milestones only: what it chose, that work started, a question, an approval needed, and a summary at the end with the MR link when there is one.
 - When a session asks permission, the thread gets a card. Reply `allow`, `deny` or `allow all`; `allow all` answers that session's later prompts until the task is done. MR approve and publish cards always need their own `allow`.
 - `stop` in a thread interrupts that task's sessions. `status` in the channel lists the tasks. Neither uses a model.
+- Files you attach (a screenshot, a log, a PDF, any kind) reach Regent too: Apiary downloads each with the bot token
+  into a private folder in its data (`slack-files`, one folder per thread, removed a week after its last file) and tells
+  Regent where it is; an image it reads shows as a picture. A file over 50 MB, one Slack offers no download for, or one
+  Slack refuses is listed with the reason instead. This needs the `files:read` scope: an app made before it was in the
+  manifest gets it under **OAuth & Permissions**, **Bot Token Scopes**, then **Reinstall to Workspace** (the token
+  stays the same). Purging Slack messages in Settings → Privacy removes the files too.
 - A message older than 15 minutes is asked about first ("Still want it?"); reply `yes` or `no`.
 - Apiary must be open on the machine. Regent's schedule may have put it off duty; a message wakes it.
 - Only your member id counts. Everyone else, and every bot, is ignored.

@@ -1,10 +1,13 @@
-import { SlackApiError, type SlackApi, type SlackMessage } from '../../src/main/slack/slackApi'
+import { SLACK_FILE_HOST, SlackApiError, type SlackApi, type SlackFile, type SlackMessage } from '../../src/main/slack/slackApi'
 
 export interface FakeSlack extends SlackApi {
   readonly channel: { id: string; name: string }
   readonly owner: string
-  /** The owner posts; `thread` makes it a reply. Returns its ts. `agoMs` back-dates it. */
-  ownerSays(text: string, o?: { thread?: string; agoMs?: number }): string
+  /**
+   * The owner posts; `thread` makes it a reply. Returns its ts. `agoMs` back-dates it. `files` are
+   * attached, downloadable from `files.slack.com` unless `url: null`; `subtype` as Slack sent it.
+   */
+  ownerSays(text: string, o?: { thread?: string; agoMs?: number; files?: FakeFile[]; subtype?: string }): string
   /** Someone else, or a bot, posts. */
   otherSays(text: string, o?: { thread?: string; user?: string; bot?: boolean }): string
   /** Every post the token made, oldest first. */
@@ -19,6 +22,9 @@ export interface FakeSlack extends SlackApi {
   failNext(method: string, code: string, retryAfterMs?: number): void
 }
 
+/** A file the owner attaches: its bytes, or `url: null` for one Slack offers no download of. */
+export interface FakeFile { name: string; mimetype: string; bytes: string; url?: null }
+
 const BOT = 'UBOT0001'
 
 /** An in-memory Slack: one channel, one owner, the bot. Timestamps are Slack's form and strictly increasing. */
@@ -32,6 +38,14 @@ export function fakeSlack(o: { now?: () => number } = {}): FakeSlack {
   const reactions: { ts: string; name: string }[] = []
   const reactionLog: string[] = []
   let last = 0
+  const blobs = new Map<string, Uint8Array>()
+  const attach = (files: FakeFile[] | undefined): SlackFile[] => (files ?? []).map((f) => {
+    const id = `F${String(blobs.size + 1).padStart(8, '0')}`
+    const bytes = new TextEncoder().encode(f.bytes)
+    const url = f.url === null ? null : `https://${SLACK_FILE_HOST}/files-pri/T0FAKE-${id}/download/${encodeURIComponent(f.name)}`
+    if (url !== null) blobs.set(url, bytes)
+    return { id, name: f.name, mimetype: f.mimetype, size: bytes.byteLength, url }
+  })
 
   const stamp = (agoMs = 0): string => {
     const micros = Math.max(last + 1, (now() - agoMs) * 1000)
@@ -56,9 +70,11 @@ export function fakeSlack(o: { now?: () => number } = {}): FakeSlack {
 
   return {
     channel, owner,
-    ownerSays: (text, opts = {}) => add({ ts: stamp(opts.agoMs), thread: opts.thread ?? null, user: owner, botId: null, subtype: null, text }),
+    ownerSays: (text, opts = {}) => add({
+      ts: stamp(opts.agoMs), thread: opts.thread ?? null, user: owner, botId: null, subtype: opts.subtype ?? null, text, files: attach(opts.files),
+    }),
     otherSays: (text, opts = {}) => add({
-      ts: stamp(), thread: opts.thread ?? null, user: opts.user ?? 'UOTHER001', botId: opts.bot === true ? 'B0OTHER01' : null, subtype: null, text,
+      ts: stamp(), thread: opts.thread ?? null, user: opts.user ?? 'UOTHER001', botId: opts.bot === true ? 'B0OTHER01' : null, subtype: null, text, files: [],
     }),
     posts: () => messages.filter((m) => m.user === BOT).map((m) => ({ ts: m.ts, thread: m.thread, text: m.text })),
     reactions: () => [...reactions],
@@ -86,12 +102,19 @@ export function fakeSlack(o: { now?: () => number } = {}): FakeSlack {
     post: async (id, text, thread) => {
       enter('post')
       if (id !== channel.id) throw new SlackApiError('channel_not_found')
-      return add({ ts: stamp(), thread, user: BOT, botId: 'B0REGENT1', subtype: null, text })
+      return add({ ts: stamp(), thread, user: BOT, botId: 'B0REGENT1', subtype: null, text, files: [] })
     },
     react: async (_id, ts, name) => {
       enter('react')
       reactionLog.push(`+${name} ${ts}`)
       if (!reactions.some((r) => r.ts === ts && r.name === name)) reactions.push({ ts, name })
+    },
+    download: async (url, maxBytes) => {
+      enter('download')
+      const bytes = blobs.get(url)
+      if (bytes === undefined) throw new SlackApiError('http_404')
+      if (bytes.byteLength > maxBytes) throw new SlackApiError('too_large')
+      return bytes.slice()
     },
     unreact: async (_id, ts, name) => {
       enter('unreact')

@@ -99,8 +99,8 @@ describe('slackApi', () => {
     const replies = await api(fetch).replies('C1', '1.0', '1.5')
     expect(bodyOf(calls[0]?.init)).toContain('oldest=1.5')
     expect(replies).toEqual([
-      { ts: '2.0', thread: '1.0', user: 'U1', botId: null, subtype: null, text: 'reply', latestReply: null },
-      { ts: '3.0', thread: '1.0', user: null, botId: 'B1', subtype: 'bot_message', text: '', latestReply: null },
+      { ts: '2.0', thread: '1.0', user: 'U1', botId: null, subtype: null, text: 'reply', latestReply: null, files: [] },
+      { ts: '3.0', thread: '1.0', user: null, botId: 'B1', subtype: 'bot_message', text: '', latestReply: null, files: [] },
     ])
     const top = await api(fetch).history('C1', 5)
     expect(top[0]).toMatchObject({ ts: '1.0', thread: null, latestReply: '3.0' })
@@ -117,5 +117,38 @@ describe('slackApi', () => {
     const { fetch } = stub(() => json({ ok: true, channels: [{ id: 'C1', name: 'mac' }, { id: 7 }] }))
     await expect(api(fetch).findChannel('work')).resolves.toBeNull()
     await expect(api(fetch).findChannel('C1')).resolves.toEqual({ id: 'C1', name: 'mac' })
+  })
+
+  it('reads the files on a message, preferring the download link', async () => {
+    const { fetch } = stub(() => json({ ok: true, messages: [{ ts: '1.0', user: 'U1', text: '', files: [
+      { id: 'F1', name: 'shot.png', mimetype: 'image/png', size: 2048, url_private: 'https://files.slack.com/a', url_private_download: 'https://files.slack.com/a/download' },
+      { id: 'F2', title: 'Notes', mode: 'external' },
+      { name: 'no id' },
+    ] }] }))
+    const [m] = await api(fetch).history('C1', 1)
+    expect(m?.files).toEqual([
+      { id: 'F1', name: 'shot.png', mimetype: 'image/png', size: 2048, url: 'https://files.slack.com/a/download' },
+      { id: 'F2', name: 'Notes', mimetype: 'application/octet-stream', size: 0, url: null },
+    ])
+  })
+
+  it('downloads a file with the token, only from files.slack.com', async () => {
+    const { fetch, calls } = stub(() => new Response('PNGDATA', { headers: { 'Content-Type': 'image/png' } }))
+    const bytes = await api(fetch).download('https://files.slack.com/files-pri/T1-F1/download/shot.png', 100)
+    expect(new TextDecoder().decode(bytes)).toBe('PNGDATA')
+    expect(new Headers(calls[0]?.init.headers).get('Authorization')).toBe('Bearer xoxb-secret-1')
+    for (const url of ['https://evil.example/files.slack.com/x', 'http://files.slack.com/x', 'https://files.slack.com.evil.example/x', 'not a url']) {
+      await expect(api(fetch).download(url, 100)).rejects.toMatchObject({ code: 'not_slack_file' })
+    }
+    expect(calls).toHaveLength(1)
+  })
+
+  it('a sign-in page instead of the file means the files:read scope is missing; a large file is refused', async () => {
+    const page = stub(() => new Response('<html>sign in</html>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } }))
+    const refused = api(page.fetch).download('https://files.slack.com/x', 100)
+    await expect(refused).rejects.toMatchObject({ code: 'missing_scope', needed: 'files:read' })
+    expect(describeSlackError(await refused.catch((e: unknown) => e))).toBe('The Slack app is missing the files:read scope.')
+    const big = stub(() => new Response('0123456789', { headers: { 'Content-Length': '10' } }))
+    await expect(api(big.fetch).download('https://files.slack.com/x', 5)).rejects.toMatchObject({ code: 'too_large' })
   })
 })

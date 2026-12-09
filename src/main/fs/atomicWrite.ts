@@ -13,12 +13,13 @@ import { chmodSync, closeSync, fsyncSync, mkdirSync, openSync, renameSync, rmSyn
  * torn one. The temp name includes the pid so two processes writing the same file cannot collide;
  * a failed write removes its temp file and rethrows.
  */
-function writeTextAtomic(file: string, text: string, mode?: number): void {
+function writeTextAtomic(file: string, text: string | Uint8Array, mode?: number): void {
   const tmp = `${file}.${String(process.pid)}.tmp`
   const fd = openSync(tmp, 'w', mode)
   let open = true
   try {
-    writeSync(fd, text)
+    if (typeof text === 'string') writeSync(fd, text)
+    else writeSync(fd, text)
     fsyncSync(fd)
     open = false
     closeSync(fd)
@@ -46,6 +47,11 @@ export function writePrivateJson(file: string, data: unknown): void {
 /** Text only its owner may read (0600), replaced whole: a scheduled message's job file carries the message. */
 export function writePrivateText(file: string, text: string): void {
   writeTextAtomic(file, text, 0o600)
+}
+
+/** Bytes only their owner may read (0600), replaced whole: a file attached to a Slack message. */
+export function writePrivateBytes(file: string, bytes: Uint8Array): void {
+  writeTextAtomic(file, bytes, 0o600)
 }
 
 /** A script Apiary writes for the user's shell to run (mode 0700 from the moment it exists), replaced whole. */

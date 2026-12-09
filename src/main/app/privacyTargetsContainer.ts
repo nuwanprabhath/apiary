@@ -17,6 +17,7 @@ import { errorMessage } from '@shared/errors'
 import { createRetentionSweeper } from '../privacy/retentionSweeper'
 import { createPurgeService } from '../privacy/purgeService'
 import { createExportService } from '../privacy/exportService'
+import { slackFilesDir } from './slackContainer'
 
 /** What `withPrivacyTargets` reads off the finished container. */
 export interface PrivacyTargetsHost {
@@ -102,7 +103,7 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
           }
         },
       },
-      slackMessages: { paths: [], run: async () => { slack.tasks.clearMessages() } },
+      slackMessages: { paths: [slackFilesDir(paths.slackFile)], run: async () => { slack.tasks.clearMessages(); slack.clearFiles() } },
       pastedImages: { paths: [join(paths.userData, 'pasted-images')], run: async () => { await images.clear() } },
       scheduledLogs: { paths: [join(paths.userData, 'scheduled')], run: async () => { schedules.jobs.clearLogs() } },
       sessionMetadata: { paths: [], run: async () => { clearSessionMetadata(store) } },

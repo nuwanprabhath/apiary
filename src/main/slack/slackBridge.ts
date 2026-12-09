@@ -2,7 +2,8 @@ import type { SlackConfigChange, SlackStatus } from '@shared/domain/slack'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
 import type { RepoWebLocation } from '@shared/mentions/repoWebLocation'
 import { log } from '../log/logger'
-import { SlackApiError, describeSlackError, type SlackApi, type SlackMessage } from './slackApi'
+import { SlackApiError, describeSlackError, type SlackApi, type SlackFile, type SlackMessage } from './slackApi'
+import { unsaved, type SlackAttachment, type SlackFiles } from './slackFiles'
 import {
   AWAITING_MS, DEEP_POLL_MS, FAILURE_POLL_MS, STALE_MS, compareTs, isOwnerMessage, msToTs, nextDelay, readAnswer, tsToMs,
 } from './slackPoller'
@@ -17,6 +18,8 @@ export interface SlackInbound {
   text: string
   /** `task`: the top-level message that starts a task. `reply`: a reply in a task's thread. */
   kind: 'task' | 'reply'
+  /** The files attached to the message, saved or with why not. */
+  files: SlackAttachment[]
 }
 
 /** The repository a post to `thread` (null: the channel) links its `#12` and `!34` to; null links none. */
@@ -33,6 +36,8 @@ export interface SlackBridgeOptions {
   onResume?: (poll: () => void) => () => void
   /** Settings → Privacy: the bridge polls only while it allows `slackBridge`. Absent: always. */
   gate?: { allows(feature: 'slackBridge'): boolean; onChange(listener: () => void): () => void }
+  /** Where the files on the owner's messages are saved. Absent: a message's files are listed as not downloaded. */
+  files?: SlackFiles
 }
 
 export const WAITING_FOR_CONSENT = 'Waiting for your OK in Settings → Privacy.'
@@ -65,6 +70,7 @@ export class SlackBridge {
   private bot: SlackStatus['bot'] = null
   private canStore = false
   private lastActivityAt = 0
+  private readonly files: SlackFiles | null
   private lastShown = ''
   private referenceRepo: ReferenceRepo | null = null
   /** In memory only: the newest reply seen in a thread awaiting an answer, and when a task's thread was last read without its parent in the window. */
@@ -77,6 +83,7 @@ export class SlackBridge {
     this.now = o.now ?? Date.now
     this.onResume = o.onResume ?? null
     this.gate = o.gate ?? null
+    this.files = o.files ?? null
     this.tasks = new SlackTasks(o.store.state.tasks, (tasks) => { o.store.update({ tasks }) }, this.now)
     this.tasks.onChanged(() => { this.emit() })
   }
@@ -296,6 +303,7 @@ export class SlackBridge {
     const history = (await this.api.history(channel.id, HISTORY_WINDOW)).sort((a, b) => compareTs(a.ts, b.ts))
     if (this.store.state.cursor === null) { this.store.update({ cursor: msToTs(this.now()) }); return }
     this.dropOldAwaiting()
+    this.files?.pruneIfDue()
     let ignored = 0
     for (const m of history) {
       const cursor = this.store.state.cursor ?? ''
@@ -329,6 +337,11 @@ export class SlackBridge {
     }
   }
 
+  /** Every file saved from the owner's messages (Settings → Privacy, purge Slack messages). */
+  clearFiles(): void {
+    this.files?.clear()
+  }
+
   private dropOldAwaiting(): void {
     const fresh = this.store.state.awaiting.filter((a) => this.now() - a.askedAt < AWAITING_MS)
     if (fresh.length !== this.store.state.awaiting.length) this.store.update({ awaiting: fresh })
@@ -341,15 +354,19 @@ export class SlackBridge {
       this.store.update({ awaiting: [...this.store.state.awaiting, { ts: m.ts, text, askedAt: this.now() }] })
       return
     }
-    await this.carryOut(channel, m.ts, text)
+    await this.carryOut(channel, m.ts, text, m.files)
   }
 
   /** The `eyes` receipt, the task, then the handlers. */
-  private async carryOut(channel: string, thread: string, text: string): Promise<void> {
+  private async carryOut(channel: string, thread: string, text: string, files: readonly SlackFile[]): Promise<void> {
     this.lastActivityAt = this.now()
     this.tasks.open(thread, text)
     await this.receive(channel, thread, thread)
-    await this.deliver(channel, { thread, ts: thread, text, kind: 'task' })
+    await this.deliver(channel, { thread, ts: thread, text, kind: 'task', files: await this.saveFiles(thread, thread, files) })
+  }
+
+  private async saveFiles(thread: string, ts: string, files: readonly SlackFile[]): Promise<SlackAttachment[]> {
+    return files.length === 0 ? [] : this.files === null ? unsaved(files) : this.files.fetch(thread, ts, files)
   }
 
   private async deliver(channel: string, message: SlackInbound): Promise<void> {
@@ -379,7 +396,7 @@ export class SlackBridge {
       const latest = parents.get(a.ts)?.latestReply ?? null
       const seen = this.awaitingSeen.get(a.ts) ?? null
       if (latest === null || (seen !== null && compareTs(latest, seen) <= 0)) continue
-      await this.readAwaiting(channel, a.ts, seen)
+      await this.readAwaiting(channel, a.ts, seen, parents.get(a.ts)?.files ?? [])
     }
   }
 
@@ -394,13 +411,14 @@ export class SlackBridge {
         this.lastActivityAt = this.now()
         this.tasks.open(thread, this.tasks.get(thread)?.text ?? untracked?.text ?? '')
         await this.receive(channel, thread, r.ts)
-        await this.deliver(channel, { thread, ts: r.ts, text: slackToPlain(r.text), kind: 'reply' })
+        await this.deliver(channel, { thread, ts: r.ts, text: slackToPlain(r.text), kind: 'reply', files: await this.saveFiles(thread, r.ts, r.files) })
       }
       this.tasks.setLastReply(thread, r.ts)
     }
   }
 
-  private async readAwaiting(channel: string, thread: string, after: string | null): Promise<void> {
+  /** `files`: the parent's, carried out with its text once the owner says yes. */
+  private async readAwaiting(channel: string, thread: string, after: string | null, files: readonly SlackFile[]): Promise<void> {
     const replies = (await this.api.replies(channel, thread, after)).sort((a, b) => compareTs(a.ts, b.ts))
     for (const r of replies) {
       if (after !== null && compareTs(r.ts, after) <= 0) continue
@@ -411,7 +429,7 @@ export class SlackBridge {
       this.store.update({ awaiting: this.store.state.awaiting.filter((a) => a.ts !== thread) })
       const answer = readAnswer(slackToPlain(r.text))
       if (answer.kind === 'no') await this.api.post(channel, 'Dropped.', thread)
-      else await this.carryOut(channel, thread, answer.kind === 'yes' ? entry.text : `${entry.text}\n${answer.text}`)
+      else await this.carryOut(channel, thread, answer.kind === 'yes' ? entry.text : `${entry.text}\n${answer.text}`, answer.kind === 'yes' ? files : [...files, ...r.files])
       return
     }
   }

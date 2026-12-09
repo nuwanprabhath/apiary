@@ -27,9 +27,12 @@ export function msToTs(ms: number): string {
   return `${String(seconds)}.${String(Math.floor(ms % 1000) * 1000).padStart(6, '0')}`
 }
 
-/** Only the owner's own plain messages are instructions: no bots, no edits, joins or other subtypes. */
+/**
+ * Only the owner's own messages are instructions: no bots, no edits, joins or other subtypes. A file
+ * the owner shared counts: Slack gives an upload no subtype today, and `file_share` in older events.
+ */
 export function isOwnerMessage(message: SlackMessage, ownerId: string | null): boolean {
-  return ownerId !== null && message.user === ownerId && message.botId === null && message.subtype === null
+  return ownerId !== null && message.user === ownerId && message.botId === null && (message.subtype === null || message.subtype === 'file_share')
 }
 
 export type Answer = { kind: 'yes' } | { kind: 'no' } | { kind: 'other'; text: string }

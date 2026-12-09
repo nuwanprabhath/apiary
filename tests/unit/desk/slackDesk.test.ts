@@ -9,6 +9,7 @@ import { slackDesk } from '../../../src/main/desk/slackDesk'
 import type { SessionEvent } from '../../../src/main/driving/sessionDriver'
 import type { DeskControls } from '../../../src/main/residents/mcp/deskControl'
 import { SlackBridge } from '../../../src/main/slack/slackBridge'
+import { SlackFiles } from '../../../src/main/slack/slackFiles'
 import { SlackStore } from '../../../src/main/slack/slackStore'
 import { fakeSlack } from '../../fixtures/fakeSlack'
 import { memoryCipher } from '../../fixtures/memoryCipher'
@@ -21,8 +22,10 @@ type TurnListener = (e: { residentId: string; text: string; origin: string }) =>
 
 async function world(o: { regent?: boolean; sendThrows?: string } = {}) {
   const slack = fakeSlack({ now: Date.now })
-  const store = new SlackStore(join(mkdtempSync(join(tmpdir(), 'apiary-desk-')), 'slack.json'), memoryCipher())
-  const bridge = new SlackBridge({ store, api: slack, now: Date.now })
+  const home = mkdtempSync(join(tmpdir(), 'apiary-desk-'))
+  const store = new SlackStore(join(home, 'slack.json'), memoryCipher())
+  const files = new SlackFiles({ dir: join(home, 'slack-files'), api: slack, now: Date.now })
+  const bridge = new SlackBridge({ store, api: slack, now: Date.now, files })
   await bridge.configure({ token: 'xoxb-test-token', channel: 'work', ownerId: slack.owner, enabled: true })
   const driverListeners = new Set<(e: SessionEvent) => void>()
   const turnListeners = new Set<TurnListener>()
@@ -74,6 +77,21 @@ describe('slackDesk', () => {
     await w.tick(300_000)
     expect(w.residents.sendFrom).toHaveBeenCalledWith('r1', { text: `[Slack task ${ts}] fix the login spec`, shown: 'fix the login spec', via: 'slack' })
     expect(w.bridge.tasks.get(ts)?.residents).toContain('r1')
+  })
+
+  it('a file on the message goes to Regent as a path it can read, and one not downloaded says why', async () => {
+    const w = await boot()
+    w.slack.failNext('download', 'missing_scope')
+    const ts = w.slack.ownerSays('what I can see', { files: [
+      { name: 'blank.png', mimetype: 'image/png', bytes: 'x' },
+      { name: 'trace.txt', mimetype: 'text/plain', bytes: 'y'.repeat(3000) },
+    ] })
+    await w.tick(300_000)
+    const sent = w.residents.sendFrom.mock.calls[0]?.[1] as { text: string; shown: string }
+    expect(sent.shown).toBe('what I can see\n[Attached: blank.png, trace.txt]')
+    expect(sent.text).toContain(`[Slack task ${ts}] what I can see\n\nAttached in Slack (open each with the Read tool; an image shows as a picture):\n`)
+    expect(sent.text).toContain('- blank.png (image/png): not downloaded. The Slack app is missing a permission (scope).')
+    expect(sent.text).toMatch(/- trace\.txt \(text\/plain, 3 KB\): \/.*slack-files\/.*-trace\.txt$/m)
   })
 
   it('a reply in the thread goes to Regent as a reply to that task', async () => {

@@ -4,6 +4,18 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.105.0] - 2026-12-10
+
+### Added
+
+- Files you attach to a Slack message (a screenshot, a log, a PDF, any kind) now reach Regent. Apiary downloads each
+  with the bot token, only from `files.slack.com`, into a private `slack-files` folder in its data (one folder per
+  thread, removed a week after its last file, purged with Slack messages in Settings → Privacy) and tells Regent each
+  path, so its claude can open the file; an image shows as a picture. A file over 50 MB, one Slack offers no
+  download for, or one Slack refuses is listed with the reason. A message that is only a file (`file_share`) counts too.
+- The Slack app manifest asks for `files:read`. An app made before needs that scope added under OAuth & Permissions
+  and a reinstall; until then Regent is told the scope is missing.
+
 ## [1.104.17] - 2026-12-10
 
 ### Fixed

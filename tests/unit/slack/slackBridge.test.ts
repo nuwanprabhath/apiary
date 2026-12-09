@@ -66,7 +66,7 @@ describe('SlackBridge', () => {
     const ts = w.slack.ownerSays('Hello <@U1> &amp; co')
     await tick(10_000)
     expect(order).toEqual(['a', 'b', 'c'])
-    expect(w.seen).toEqual([{ thread: ts, ts, text: 'Hello @U1 & co', kind: 'task' }])
+    expect(w.seen).toEqual([{ thread: ts, ts, text: 'Hello @U1 & co', kind: 'task', files: [] }])
     expect(w.slack.reactions()).toEqual([{ ts, name: 'eyes' }])
     expect(bridge.tasks.get(ts)).toMatchObject({ state: 'open', text: 'Hello @U1 & co' })
   })
@@ -139,7 +139,7 @@ describe('SlackBridge', () => {
     expect(w.slack.posts().map((p) => [p.thread, p.text])).toEqual([[ts, 'I was offline when you sent this. Still want it? Reply yes.']])
     w.slack.ownerSays('Yes!', { thread: ts })
     await tick(10_000)
-    expect(w.seen).toEqual([{ thread: ts, ts, text: 'old request', kind: 'task' }])
+    expect(w.seen).toEqual([{ thread: ts, ts, text: 'old request', kind: 'task', files: [] }])
     expect(w.store.state.awaiting).toEqual([])
   })
 

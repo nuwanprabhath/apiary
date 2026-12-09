@@ -1,5 +1,15 @@
 import { isRecord } from '@shared/guards'
 
+/** A file attached to a message. `url` is null when Slack offers no download (a file from another service, or hidden). */
+export interface SlackFile {
+  id: string
+  name: string
+  mimetype: string
+  /** Bytes, as Slack reports them; 0 when it does not say. */
+  size: number
+  url: string | null
+}
+
 export interface SlackMessage {
   ts: string
   /** The parent's ts for a reply; null for a top-level message. */
@@ -10,6 +20,7 @@ export interface SlackMessage {
   text: string
   /** On a thread parent: the ts of its newest reply. */
   latestReply: string | null
+  files: SlackFile[]
 }
 
 export interface SlackApi {
@@ -23,7 +34,16 @@ export interface SlackApi {
   react(channel: string, ts: string, name: string): Promise<void>
   /** Not there is not an error. */
   unreact(channel: string, ts: string, name: string): Promise<void>
+  /**
+   * A file's bytes, read with the token. Only from `SLACK_FILE_HOST`, so the token goes nowhere else.
+   * `too_large` past `maxBytes`; `missing_scope` (needed `files:read`) when Slack answers with its
+   * sign-in page instead of the file.
+   */
+  download(url: string, maxBytes: number): Promise<Uint8Array>
 }
+
+/** The one host `download` sends the token to. */
+export const SLACK_FILE_HOST = 'files.slack.com'
 
 /** A Slack error: `code` is Slack's own (`not_in_channel`), `network` or `http_<status>`. */
 export class SlackApiError extends Error {
@@ -52,6 +72,8 @@ export function describeSlackError(error: unknown, about: { channel?: string | n
     }
     case 'missing_scope': return error.needed === null ? 'The Slack app is missing a permission (scope).' : `The Slack app is missing the ${error.needed} scope.`
     case 'network': return 'Could not reach Slack.'
+    case 'too_large': return 'The file is larger than Apiary takes.'
+    case 'not_slack_file': return 'The file is not stored in Slack.'
     case 'ratelimited': return 'Slack is rate limiting this app; waiting.'
     default: return `Slack answered with an error (${error.code}).`
   }
@@ -60,6 +82,17 @@ export function describeSlackError(error: unknown, about: { channel?: string | n
 interface ApiOptions { fetch: typeof fetch; baseUrl: string; token: () => Promise<string | null> }
 
 const stringOrNull = (v: unknown): string | null => (typeof v === 'string' ? v : null)
+
+function parseAttachedFile(raw: unknown): SlackFile | null {
+  if (!isRecord(raw) || typeof raw.id !== 'string') return null
+  return {
+    id: raw.id,
+    name: stringOrNull(raw.name) ?? stringOrNull(raw.title) ?? raw.id,
+    mimetype: stringOrNull(raw.mimetype) ?? 'application/octet-stream',
+    size: typeof raw.size === 'number' && raw.size >= 0 ? raw.size : 0,
+    url: stringOrNull(raw.url_private_download) ?? stringOrNull(raw.url_private),
+  }
+}
 
 function parseSlackMessage(raw: unknown): SlackMessage | null {
   if (!isRecord(raw) || typeof raw.ts !== 'string') return null
@@ -72,6 +105,7 @@ function parseSlackMessage(raw: unknown): SlackMessage | null {
     subtype: stringOrNull(raw.subtype),
     text: stringOrNull(raw.text) ?? '',
     latestReply: stringOrNull(raw.latest_reply),
+    files: (Array.isArray(raw.files) ? raw.files : []).flatMap((f: unknown) => { const x = parseAttachedFile(f); return x === null ? [] : [x] }),
   }
 }
 
@@ -154,6 +188,26 @@ export function createSlackApi(o: ApiOptions): SlackApi {
     },
     async unreact(channel, ts, name) {
       await settled(call('reactions.remove', { channel, timestamp: ts, name }), 'no_reaction')
+    },
+    async download(url, maxBytes) {
+      let host: string
+      try { host = new URL(url).hostname } catch { throw new SlackApiError('not_slack_file') }
+      if (host !== SLACK_FILE_HOST || !url.startsWith('https://')) throw new SlackApiError('not_slack_file')
+      const token = await o.token()
+      if (token === null) throw new SlackApiError('not_authed')
+      let response: Response
+      try {
+        response = await o.fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+      } catch {
+        throw new SlackApiError('network')
+      }
+      if (!response.ok) throw new SlackApiError(`http_${String(response.status)}`)
+      // Without `files:read`, Slack answers a file link with its sign-in page, not an error.
+      if ((response.headers.get('Content-Type') ?? '').startsWith('text/html')) throw new SlackApiError('missing_scope', null, 'files:read')
+      if (Number(response.headers.get('Content-Length') ?? 0) > maxBytes) throw new SlackApiError('too_large')
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      if (bytes.byteLength > maxBytes) throw new SlackApiError('too_large')
+      return bytes
     },
   }
 }

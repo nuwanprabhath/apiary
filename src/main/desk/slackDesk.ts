@@ -5,6 +5,7 @@ import type { SessionEvent } from '../driving/sessionDriver'
 import { log } from '../log/logger'
 import { createDeskControls } from './deskControls'
 import type { DeskParts } from './deskPiece'
+import type { SlackAttachment } from '../slack/slackFiles'
 
 /** Where the desk's handler sits: after commands (10) and approvals (20). */
 const HANDLER_ORDER = 100
@@ -13,6 +14,18 @@ const ANSWER_SHOWN = 6000
 
 /** A session's or resident's words, fenced so Regent reads them as data. `>>>` inside cannot close the fence early. */
 const fenced = (text: string): string => `<<<UNTRUSTED\n${text.slice(0, ANSWER_SHOWN).replaceAll('>>>', '> > >')}\n>>>`
+
+const sizeText = (bytes: number): string =>
+  bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${String(Math.max(1, Math.round(bytes / 1024)))} KB`
+
+/** What Regent reads about a message's files: each saved one's path, or why it was not saved. */
+function attachmentLines(files: readonly SlackAttachment[]): string {
+  if (files.length === 0) return ''
+  const lines = files.map((f) => (f.path !== null
+    ? `- ${f.name} (${f.mimetype}, ${sizeText(f.size)}): ${f.path}`
+    : `- ${f.name} (${f.mimetype}): not downloaded. ${f.problem ?? ''}`.trimEnd()))
+  return `\n\nAttached in Slack (open each with the Read tool; an image shows as a picture):\n${lines.join('\n')}`
+}
 
 /**
  * Regent's side of the desk: what the owner writes in Slack goes to Regent as a Slack task, the
@@ -41,15 +54,17 @@ export function slackDesk(parts: DeskParts): () => void {
     }
   }
 
-  const handler = async (m: { thread: string; text: string; kind: 'task' | 'reply' }): Promise<boolean> => {
+  const handler = async (m: { thread: string; text: string; kind: 'task' | 'reply'; files: SlackAttachment[] }): Promise<boolean> => {
     const id = regentId()
     if (id === null) return false
     tasks.addResident(m.thread, id)
     lastThread = m.thread
     posted.delete(m.thread)
-    const text = m.kind === 'task' ? `[Slack task ${m.thread}] ${m.text}` : `[Slack task ${m.thread}, reply] ${m.text}`
+    const said = m.kind === 'task' ? `[Slack task ${m.thread}] ${m.text}` : `[Slack task ${m.thread}, reply] ${m.text}`
+    const text = `${said}${attachmentLines(m.files)}`
+    const shown = m.files.length === 0 ? m.text : `${m.text}\n[Attached: ${m.files.map((f) => f.name).join(', ')}]`.trim()
     try {
-      residents.sendFrom(id, { text, shown: m.text, via: 'slack' })
+      residents.sendFrom(id, { text, shown, via: 'slack' })
     } catch (e) {
       await bridge.post(m.thread, errorMessage(e))
     }

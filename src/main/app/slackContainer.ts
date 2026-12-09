@@ -1,8 +1,10 @@
+import { dirname, join } from 'node:path'
 import { powerMonitor } from 'electron'
 import { IPC } from '@shared/api'
 import { migrateSlackConsent } from '../slack/slackConsent'
 import { safeStorageCipher } from '../remote/safeStorageCipher'
 import { SlackBridge } from '../slack/slackBridge'
+import { SlackFiles } from '../slack/slackFiles'
 import { createSlackApi, type SlackApi } from '../slack/slackApi'
 import { SlackStore, type CodeCipher } from '../slack/slackStore'
 import { broadcast } from '../windows/broadcast'
@@ -11,6 +13,9 @@ import type { RuntimeEnv } from './env'
 import type { PrivacyGate } from '../privacy/privacyGate'
 
 const SLACK_API_URL = 'https://slack.com/api'
+
+/** Where the files on the owner's Slack messages are saved: beside `slack.json`. */
+export const slackFilesDir = (slackFile: string): string => join(dirname(slackFile), 'slack-files')
 
 /**
  * The Slack connection: its store (`slack.json`, the token encrypted by the keychain `cipher`),
@@ -32,7 +37,8 @@ export function createSlack(o: {
   const store = new SlackStore(o.paths.slackFile, o.cipher)
   const api = o.api ?? createSlackApi({ fetch: o.fetch ?? fetch, baseUrl: o.env.slackApi ?? SLACK_API_URL, token: () => store.token() })
   migrateSlackConsent(store, o.privacyGate)
-  const bridge = new SlackBridge({ store, api, onResume: o.onResume, ...(o.privacyGate !== undefined ? { gate: o.privacyGate } : {}) })
+  const files = new SlackFiles({ dir: slackFilesDir(o.paths.slackFile), api, now: Date.now })
+  const bridge = new SlackBridge({ store, api, files, onResume: o.onResume, ...(o.privacyGate !== undefined ? { gate: o.privacyGate } : {}) })
   bridge.onChanged((status) => { broadcast(IPC.slackChanged, status) })
   return bridge
 }

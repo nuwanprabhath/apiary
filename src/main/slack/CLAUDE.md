@@ -8,6 +8,7 @@ Read with root CLAUDE.md. Apiary's main process talks to Slack's Web API over an
 - `slackText.ts`: Slack text to plain, Markdown to mrkdwn, `#12`/`!34` linked (`linkReferences`, over `findMentions`), long text split (never inside a code fence). Pure.
 - `slackStore.ts`: the state file slack.json in userData (a `JsonStore`): the token **encrypted** by a `CodeCipher` (`fs/codeCipher.ts`), channel, owner id, cursor, tasks, awaiting.
 - `slackTasks.ts`: `SlackTasks`, one task per thread; every change is saved.
+- `slackFiles.ts`: `SlackFiles`, the files on the owner's messages downloaded (`SlackApi.download`, only from `files.slack.com`) into a `slack-files` folder per thread beside the state file, mode 0600, 50 MB each, pruned a week after a thread's last file; handed on as `SlackInbound.files` (a path, or why not).
 - `slackPoller.ts`: pure rules (who counts, stale, yes/no, poll delay). `slackBridge.ts`: the timer and the cycle.
 
 The folder imports only `fs` and `log`: the cipher, the clock, `fetch` and the wake hook are injected by `app/slackContainer.ts`.
@@ -16,7 +17,7 @@ The folder imports only `fs` and `log`: the cipher, the clock, `fetch` and the w
 
 - Polling only, never Socket Mode: Slack delivers a Socket Mode event to one connection, so two machines would steal each other's messages.
 - One timer, re-armed after a cycle ends; never two cycles at once. 429 waits `Retry-After`, any other failure 60 s.
-- Only the owner's plain messages (no `bot_id`, no `subtype`) are instructions. First run: the cursor is now.
+- Only the owner's plain messages (no `bot_id`, no `subtype` but `file_share`) are instructions. First run: the cursor is now.
 - The cursor and `lastReplyTs` move only after a message was handed over.
 - Each poll reads the newest 200 top-level messages; a parent's `latest_reply` is how a reply is noticed. A thread
   with no task (its task finished over a week ago, or never existed) whose newest reply is after `replyCursor` (when

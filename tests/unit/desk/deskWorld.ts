@@ -10,6 +10,7 @@ import type { DeskMemoryKill, DeskMemorySample, DeskPreviousRun } from '../../..
 import type { ResidentRecovered } from '../../../src/main/residents/residentRecovery'
 import type { SessionEvent } from '../../../src/main/driving/sessionDriver'
 import { SlackBridge, type SlackInbound } from '../../../src/main/slack/slackBridge'
+import type { SlackAttachment } from '../../../src/main/slack/slackFiles'
 import { SlackStore } from '../../../src/main/slack/slackStore'
 import { fakeSlack } from '../../fixtures/fakeSlack'
 import { memoryCipher } from '../../fixtures/memoryCipher'
@@ -64,11 +65,11 @@ export async function deskWorld() {
     emit: (e: SessionEvent) => { for (const l of [...driverListeners]) l(e) },
     residentRequests: (id: string, r: ResidentPermissionRequest[]) => { for (const l of [...permListeners]) l(id, r) },
     /** The owner's message: opens the task for a top-level one, then asks the handlers in order. */
-    async say(thread: string, text: string, kind: 'task' | 'reply' = 'reply'): Promise<boolean> {
+    async say(thread: string, text: string, kind: 'task' | 'reply' = 'reply', files: SlackAttachment[] = []): Promise<boolean> {
       const ts = slack.ownerSays(text, kind === 'reply' ? { thread } : {})
       if (kind === 'task') bridge.tasks.open(ts, text)
       const at = kind === 'task' ? ts : thread
-      for (const h of [...handlers].sort((a, b) => a.order - b.order)) if (await h.fn({ thread: at, ts, text, kind })) return true
+      for (const h of [...handlers].sort((a, b) => a.order - b.order)) if (await h.fn({ thread: at, ts, text, kind, files })) return true
       return false
     },
   }
