@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.7] - 2026-12-09
+
+### Changed
+
+- Memory resilience has its row in the contributor map (`CLAUDE.md`) and a decision record, ADR-0025 (each long-lived child runs in its own systemd scope). The map check now also wants every subsystem factory (`src/main/app/<name>Container.ts`) and every architecture doc named there; four containers and the Slack desk doc were missing and are now named.
+
 ## [1.104.6] - 2026-12-09
 
 ### Fixed
