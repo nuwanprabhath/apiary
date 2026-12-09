@@ -92,7 +92,7 @@ test('settings: the Slack section, search, and the settings version', async () =
     await expect(p.getByTestId('settings-dialog')).toHaveCount(0)
     const saved = JSON.parse(readFileSync(join(h.home, 'userdata', 'settings.json'), 'utf8')) as { schemaVersion?: number }
     note('settings-version', saved.schemaVersion)
-    expect(saved.schemaVersion).toBe(3)
+    expect(saved.schemaVersion).toBe(4)
   } finally { await h.close() }
 })
 

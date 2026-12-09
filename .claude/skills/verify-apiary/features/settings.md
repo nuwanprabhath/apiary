@@ -44,7 +44,7 @@ await h.page.getByTestId('settings-save').click()
 ```
 
 Proof: the behaviour the setting changes (search falls back to titles), and `settings.json` in
-`app.getPath('userData')` holding the new value (`schemaVersion` 3). For "Hide tool calls", the
+`app.getPath('userData')` holding the new value (`schemaVersion` 4, `SETTINGS_VERSION` in `src/main/settings.ts`). For "Hide tool calls", the
 proof is `hideToolCallIo` in `library-state.json`.
 
 ## Gotchas

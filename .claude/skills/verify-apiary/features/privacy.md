@@ -22,10 +22,14 @@ ADR-0024.
 - Retention, `privacy-retention` (days, 1–3650, saved at once): the daily sweeper prunes digests,
   pasted images, scheduled-message logs and resident chat history older than this, and resident
   folders that are no longer configured.
-- `privacy-purge` opens `privacy-purge-dialog` (a box per item; "Session names and notes" unchecked;
+- `privacy-purge` opens `privacy-purge-dialog` (a box per item, `privacy-purge-<key>`: `searchIndex`,
+  `digests`, `logs`, `residentHistory` "Resident chats, notes and what they keep (MR desk drafts,
+  Scout's tickets)", `slackMessages`, `pastedImages`, `scheduledLogs`, `sessionMetadata` "Session names
+  and notes", the last unchecked; `privacy-purge-cancel`;
   `privacy-purge-confirm` disabled with nothing ticked), then `privacy-purge-result`. Nothing under
   the Claude config root is touched.
-- `privacy-export` opens main's folder dialog and writes `apiary-export-<date>/`.
+- `privacy-export` opens main's folder dialog and writes `apiary-export-<date>/`, with what Scout and
+  MR Desk keep as `residents/<id>/tka.json` and `mra.json`.
 - Elsewhere: a resident card's `resident-digest-paused-<id>` ([residents.md](residents.md)), the
   Slack section's waiting line ([slack.md](slack.md)), and Diagnostics' "Privacy mode keeps logs at
   most 7 days."
@@ -43,7 +47,8 @@ Open Settings with `apiary:open-settings-dialog`, click `settings-nav-privacy`. 
 `privacy-disclosure-<feature>`; `privacy-consent-cancel` leaves it checked; `settings.json` in
 userData holds `gdprStrictMode: true`. The harness writes an unversioned `settings.json`, so the v4
 migration runs on it and strict mode is on. `tests/e2e/settings.spec.ts` does these steps inside its
-relaunch test.
+relaunch test. `drives/features-1-104.verify.ts` does the strict-mode steps and opens the purge
+dialog (proof: the item labels, `residentHistory` ticked, `sessionMetadata` not), then cancels.
 
 ## Gotchas
 

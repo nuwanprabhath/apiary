@@ -8,6 +8,16 @@ under their repo. The search box filters by title and, through the FTS5 index, b
 - Project groups, collapse (`project-toggle`), nested worktrees.
 - Refresh (`sidebar-refresh`) rescans disk.
 - Search by title or conversation content (`search-input`); no results shows `sidebar-no-matches`.
+  A folder's path matches only where it holds the query as one run of characters (`pathMatches`,
+  `src/shared/fuzzy.ts`); titles, folder names and branches still match loosely.
+- A folder's "+" (`new-session-button`, shown on hover) opens `new-in-folder-menu`: New session
+  (`context-menu-new-session`), and for a git folder New worktree… (`context-menu-new-worktree`,
+  `new-worktree-dialog`: `new-worktree-name`, `new-worktree-next`, `new-worktree-open-existing`, and
+  `new-worktree-open-same` when the name is an existing worktree) and Open existing worktree…
+  (`context-menu-open-worktree`). The existing list (`existing-worktree-search`,
+  `existing-worktree-row` with the path as `title`, `existing-worktree-none`, `existing-worktree-back`)
+  is read from git each time and leaves out worktrees the sidebar already shows; picking one lists it
+  and starts Claude there (`src/renderer/features/git/`; `newWorktree.spec.ts`).
 - Hide and show the sidebar (`sidebar-hide`, `sidebar-show`); hidden leaves a rail (`sidebar-rail`).
 - Pinned (`pinned-section`), Recent, Active, folder groups and drag-to-reorder.
 - A row's right-click menu (`sidebar-menu`): Fork session, Schedule a message…, Arrange…, Pin or
@@ -43,6 +53,11 @@ await sidebarSession(h.page, 'Fix CSV export bug').click() // opens it in a tab
 
 Pin from the menu: `sidebarSession(h.page, 'Add worktree switcher').click({ button: 'right' })`, then
 `getByTestId('context-menu-pin')`. `drives/release-1-39.verify.ts` does it and reads the file.
+
+Open existing worktree…: `git worktree add` a folder beside `h.repoRoot` from the drive (no
+relaunch needed), hover the repo-c row, click its `new-session-button`, then
+`context-menu-open-worktree`; `drives/features-1-104.verify.ts` does it. Proof: one
+`existing-worktree-row`, and after the click `session-title`'s `data-cwd` is that folder.
 
 Proof: the `session-item` count and text, a screenshot of the sidebar, and for an arrangement
 change the field in `library-state.json` (`pinned` is newest first).

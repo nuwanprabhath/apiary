@@ -18,7 +18,11 @@ window buttons, the activity indicator, the residents' badges at the right, and 
   Apiary away (HTTP 429) for long stretches, which marks the item stale (a history icon).
 - Size: right-click the bar for Compact / Comfortable / Tall (22 / 34 / 52 px, `context-menu-tall`),
   Reset size, and "Resize by dragging", which shows the handle (`status-bar-resize`, with
-  `status-bar-resize-tag`); a double-click on it resets.
+  `status-bar-resize-tag`); a double-click on it resets. With two or more residents the menu also has
+  "Reorder residents" (`context-menu-reorder-residents`, [residents.md](residents.md)).
+- With a resident in it, the bar keeps its pill's room all the time, so it does not change height
+  while a resident works (`.status-bar:has(.resident-badge)`); `features-1-104` measures it before,
+  during and after the Regent's answers.
 
 ## How to get to it (user POV)
 
