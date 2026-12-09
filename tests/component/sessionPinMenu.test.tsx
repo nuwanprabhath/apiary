@@ -13,8 +13,9 @@ describe('session context menu: Pin and Unpin', () => {
     await userEvent.click(page.getByTestId('context-menu-pin'))
     await until(() => pinnedRows() === 1)
 
-    const pinned = document.querySelector('[role="tree"][aria-label="Pinned sessions"] [role="treeitem"]') as HTMLElement
-    pinned.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }))
+    // A locator, not a held element: pinning re-renders the Pinned tree more than once, and a row
+    // read once could be replaced before the right-click reached it.
+    await userEvent.click(page.getByRole('tree', { name: 'Pinned sessions' }).getByRole('treeitem'), { button: 'right' })
     await userEvent.click(page.getByTestId('context-menu-unpin'))
     await until(() => pinnedRows() === 0)
     expect(document.querySelector('[data-testid="pinned-section"]')).toBeNull()

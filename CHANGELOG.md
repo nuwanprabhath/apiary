@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.13] - 2026-12-09
+
+### Fixed
+
+- The pin menu component test right-clicks the pinned row through a locator instead of an element
+  read once, which a re-render could replace on a loaded machine (one failure in a full run).
+
 ## [1.104.12] - 2026-12-09
 
 ### Fixed
