@@ -66,10 +66,6 @@ describe('the bundled mra', () => {
 // seconds, so they get more than Vitest's 5 s default.
 const PYTHON_TESTS = { timeout: 60_000 }
 describe.runIf(hasPython)('the bundled mra, run (needs python3)', PYTHON_TESTS, () => {
-  it('passes its own Python tests', async () => {
-    await expect(exec('python3', ['-m', 'unittest', 'discover', '-s', 'tests', '-t', '.'], mraDir)).resolves.toBeDefined()
-  })
-
   it('the wrapper the kind writes runs `mra --help` as a bare command', async () => {
     const kind = builtinKinds({ resourceDir: () => mraDir, exec, searchPath: () => process.env.PATH ?? '', files: nodeKindFiles }).find((k) => k.id === 'mr-desk')
     const config = newResident(kind ?? (() => { throw new Error('no kind') })(), new Set())

@@ -39,10 +39,6 @@ describe('the bundled tka', () => {
 
 const PYTHON_TESTS = { timeout: 60_000 }
 describe.runIf(hasPython)('the bundled tka, run (needs python3)', PYTHON_TESTS, () => {
-  it('passes its own Python tests', async () => {
-    await expect(exec('python3', ['-m', 'unittest', 'discover', '-s', 'tests', '-t', '.'], tkaDir)).resolves.toBeDefined()
-  })
-
   it('has every subcommand the prompt names, through the wrapper the kind writes', async () => {
     const kind = scoutKind()
     await kind.prepare?.({ ...newResident(kind, new Set()), options: { project: 'g/p', repoPath: dir } }, dir)

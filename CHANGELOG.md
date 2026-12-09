@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.11] - 2026-12-09
+
+### Changed
+
+- The integration tests no longer run the MR Desk's and Scout's Python test suites a second time:
+  `npm run lint:residents` (in `npm run lint`, so CI's lint job, pre-push and the Stop hook) runs
+  the same command on the same folders. About 18 s off the integration run.
+
 ## [1.104.10] - 2026-12-09
 
 ### Changed
