@@ -4,6 +4,17 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.10] - 2026-12-09
+
+### Changed
+
+- Two pet tests (`tests/component/petLayer.test.tsx`) start the pet a short walk from the working
+  pane instead of across the window, so a remark comes in about 4 s rather than 16 s; every
+  assertion is unchanged.
+- `relaunchApiaryClosingEachWindow` (`tests/e2e/helpers.ts`) pauses only between window closes,
+  not after the last one, which keeps its record however long the quit takes; the two
+  restore-window specs that close windows seconds apart each wait 4.5 s less.
+
 ## [1.104.9] - 2026-12-09
 
 ### Fixed

@@ -256,13 +256,22 @@ describe('pets', () => {
     return { key, pane: document.querySelector(`[data-session-key="${key}"]`)!.getBoundingClientRect() }
   }
 
+  /**
+   * A pet that starts a short walk from under the pane's middle, where a remark is made: from the
+   * default spot, the walk at its pace took a dozen seconds before anything was said.
+   */
+  function outBeside(fake: FakeApiary, pane: DOMRect): void {
+    const at = (pane.left + pane.width / 2 - 80) / document.documentElement.clientWidth
+    out(fake, { pets: [fakePet('pip', { size: 64, place: { region: 'bar', at } })] })
+  }
+
   it('while a session works, a pet goes under it, looks, and says what it makes of what Claude is doing', { timeout: 30_000 }, async () => {
     quickBrain({ commentEveryMs: [800, 1000] })
     const { fake } = await renderApp()
-    const { key } = await openPane(fake)
+    const { key, pane } = await openPane(fake)
     fake.state.petActions = { [key]: 'Edit: csvWriter.ts' }
     fake.state.petComment = 'Careful with that buffer!'
-    out(fake)
+    outBeside(fake, pane)
     await expect.element(page.getByTestId('pet')).toBeVisible()
     claudeIs(fake, key, 'running')
     await expect.poll(() => [...document.querySelectorAll('[data-testid="pet-bubble"]')].map((b) => b.textContent), { timeout: 25_000 }).toContain('Careful with that buffer!')
@@ -272,10 +281,10 @@ describe('pets', () => {
   it('what a pet knows of Claude\'s work follows main\'s pushes: a later remark uses the newer action, with no poll', { timeout: 40_000 }, async () => {
     quickBrain({ commentEveryMs: [800, 1000] })
     const { fake } = await renderApp()
-    const { key } = await openPane(fake)
+    const { key, pane } = await openPane(fake)
     fake.state.petActions = { [key]: 'Edit: first.ts' }
     fake.state.petComment = 'Hm.'
-    out(fake)
+    outBeside(fake, pane)
     await expect.element(page.getByTestId('pet')).toBeVisible()
     claudeIs(fake, key, 'running')
     await expect.poll(() => fake.callsTo('petComment').length, { timeout: 25_000 }).toBeGreaterThan(0)

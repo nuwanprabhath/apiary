@@ -569,13 +569,15 @@ export async function relaunchApiaryViaWindowClose(h: Harness): Promise<void> {
 export async function relaunchApiaryClosingEachWindow(h: Harness, gapMs = 0): Promise<void> {
   for (const page of h.app.windows()) await settleUiState(page)
   await h.app.evaluate(async ({ app, BrowserWindow }, gap) => {
-    for (const win of BrowserWindow.getAllWindows()) {
+    const windows = BrowserWindow.getAllWindows()
+    for (const [i, win] of windows.entries()) {
+      // Only between closes: the last window out keeps its record however long the quit takes.
+      // eslint-disable-next-line apiary/no-test-sleep -- the pause between window closes IS the scenario (`gapMs`: someone who closed one window and carried on); it runs in the main process
+      if (i > 0) await new Promise((resolve) => setTimeout(resolve, gap))
       await new Promise<void>((resolve) => {
         win.once('closed', () => { resolve() })
         win.close()
       })
-      // eslint-disable-next-line apiary/no-test-sleep -- the pause between window closes IS the scenario (`gapMs`: someone who closed one window and carried on); it runs in the main process
-      await new Promise((resolve) => setTimeout(resolve, gap))
     }
     // Linux and Windows quit on `window-all-closed` already; a Mac stays running without this.
     app.quit()
