@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.104.17] - 2026-12-10
+
+### Fixed
+
+- `copyRepoSet` takes its key names from the template, not from the `remote` argument, so the test
+  files that use it typecheck (1.104.16 failed `npm run typecheck`).
+
 ## [1.104.16] - 2026-12-10
 
 ### Changed

@@ -68,7 +68,7 @@ export function addBareRemote(repo: string, remote: string): string {
  * every copy's `origin` at the copied `remote`. A local push or clone costs 100-200 ms; copying the
  * finished set costs a few, so a describe builds its world in `beforeAll` and copies it per test.
  */
-export function copyRepoSet<K extends string>(template: Record<K, string>, remote?: K): Record<K, string> {
+export function copyRepoSet<K extends string>(template: Record<K, string>, remote?: NoInfer<K>): Record<K, string> {
   const names = Object.keys(template) as K[]
   const copies = Object.fromEntries(names.map((name) => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), `apiary-copy-${name}-`)))
