@@ -73,6 +73,7 @@ carry it: `tests/unit/architecture/noTestBuildMarker.test.ts` fails if `package.
 | `residents/<id>/` | `main/residents/residentSpace.ts` — a resident agent's space (mode 0700, the cwd of its `claude`): `history.json` (its visible chat, the last 500 messages), `state.json` (the claude session id for `--resume`), `notes.json` (its `note_*` tool), `mcp.json` (mode 0600: the MCP server's URL and the resident's token) |
 | `prompt-shim/zsh` | `main/pty/promptPath.ts` (written at startup) |
 | `bin/apiary-browser` | `main/pty/linkHelper.ts` (written at startup; every pty's `$BROWSER`) |
+| `playbooks.json` | `main/playbooks/playbookStore.ts` (mode 0600) — the playbooks (name, when, text, mode, projects, on/off, the last value of each fill-in, last save) and the last 200 sessions that followed each |
 | `scheduled-messages.json` | `main/schedule/scheduleStore.ts` (mode 0600) — scheduled messages waiting to be sent (id, session, text, time, account, missed) and the notices of ones sent unseen |
 | `bin/apiary-scheduled` | `main/schedule/scheduledJobs.ts` (written at startup) — the POSIX sh script a scheduled message's OS job (launchd, a systemd user timer or `at`) runs with the schedule id |
 | `scheduled/<id>.vars`, `.running`, `.log`, `.done` | `main/schedule/scheduledJobs.ts` — per schedule: what the script sends (written by Apiary, mode 0600, single-quoted shell variables), and what it records while and after it sends |

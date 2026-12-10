@@ -117,7 +117,7 @@ let service: AppService | null = null
 let knowledge: KnowledgeParts | null = null
 let disposeIpc: (() => void) | null = null
 let disposeRemote: (() => Promise<void>) | null = null
-/** Stops the residents, scheduled messages, the Slack desk and the retention sweeper. */
+/** Stops the residents, the playbooks server, scheduled messages, the Slack desk and the retention sweeper. */
 let disposeBackground: (() => Promise<void>) | null = null
 /** Quits a background-started app with no window and remote access off; set once remote access starts. */
 let quitIfIdleBackground: () => void = () => {}
@@ -299,6 +299,7 @@ async function start(): Promise<void> {
     service, chat: container.chat, plugins: container.plugins, spelling: container.spelling,
     folderBrowser: container.folderBrowser, library: container.library, accounts: container.accounts,
     residents: container.residents, schedules: container.schedules.service, slack: container.slack,
+    playbooks: container.playbooks,
     privacy: container.privacy, state: container.ipcState, settings: settingsService,
     router: container.remoteWindows, remoteClient: container.remoteClient, hostDirectory: container.hostDirectory,
     remoteServer: container.remoteServer, remotePairing: container.remotePairing,

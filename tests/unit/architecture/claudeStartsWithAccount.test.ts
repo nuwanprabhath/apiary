@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ROOT, walk } from './allowlist'
+import { functionsOf, ROOT, walk } from './allowlist'
 
 /**
  * Prevents: a `claude` that Apiary starts without an account's environment. A session that belongs
@@ -18,27 +18,6 @@ import { ROOT, walk } from './allowlist'
 const DIRS = ['src/main/claude', 'src/main/chat', 'src/main/terminals', 'src/main/residents']
 const STARTS = /\b(buildResumeCommand|buildNewSessionCommand|buildChatCommand|spawnLoginShell)\(/
 const ENV = /\b(envFor\(|launchEnv\(|claudeEnv\(|extraEnv)/
-const HEADER = /^(?: {2}(?:(?:private|public|protected|static|async|readonly)\s+)*[A-Za-z_$][\w$]*\(|(?:export\s+)?(?:async\s+)?function\s)/
-
-/** Each function body as `{ name, from, lines }`, split at the lines that open a method or a function. */
-export function functionsOf(source: string): Array<{ header: string; from: number; text: string }> {
-  const lines = source.split('\n')
-  const out: Array<{ header: string; from: number; text: string }> = []
-  let header = ''
-  let from = 0
-  let text: string[] = []
-  const flush = (): void => { if (from > 0) out.push({ header, from, text: text.join('\n') }) }
-  lines.forEach((line, i) => {
-    if (HEADER.test(line)) {
-      flush()
-      header = line.trim(); from = i + 1; text = []
-    }
-    text.push(line)
-  })
-  flush()
-  return out
-}
-
 /** The functions that start a `claude` and do not pass an account's environment on. */
 export function startsWithoutAccount(source: string): string[] {
   return functionsOf(source)

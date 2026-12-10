@@ -108,6 +108,16 @@ they are after it.
   redirect, so the card takes the address the browser ended on (`mcp_oauth_callback_url`).
 - A claude.ai connector is authorised on claude.ai, then reconnected.
 
+## MCP forms (elicitation)
+
+An MCP server can ask the person to fill in a form (an MCP elicitation in form mode). claude
+2.1.341 passes it on as a `control_request` `elicitation` (`mcp_server_name`, `message`,
+`requested_schema`, `property_order`); `elicitationRequestOf` (`src/main/chat/protocol.ts`) reads it
+into `ChatState.elicitations`, every property a text field (a non-string property's value is sent
+back as a string). `ElicitationCard` answers it through `chatElicitationAnswer`, which writes
+`elicitationReply` (`{ action, content }` in a `control_response`); main sends back only the form's own
+fields. A `control_cancel_request` for its id, the end of the turn or the process exiting removes it.
+
 ## A new session that opens in the chat
 
 With `newSessionsInChat` (and `transcriptChat`) on, a session started from "+" is a pending tab

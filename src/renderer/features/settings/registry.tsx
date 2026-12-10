@@ -11,6 +11,7 @@ import { TerminalSection } from './sections/TerminalSection'
 import { PluginsSection } from './sections/PluginsSection'
 import { PetsSection } from './sections/PetsSection'
 import { ResidentsSection } from './sections/ResidentsSection'
+import { PlaybooksSection } from './sections/PlaybooksSection'
 import { SlackSection } from './sections/SlackSection'
 import { UpdatesSection } from './sections/UpdatesSection'
 import { GeneralSection } from './sections/GeneralSection'
@@ -59,6 +60,14 @@ export const SECTIONS: Section[] = [
     label: 'Sessions',
     blurb: 'How sessions get into Apiary, and how often it looks for new ones.',
     Component: ({ draft, patch }) => <SessionsSection draft={draft} patch={patch} />,
+  },
+  {
+    id: 'playbooks',
+    // Main's playbook calls are `remote`: a remote window edits the work machine's, whose sessions follow them.
+    machineOnly: true,
+    label: 'Playbooks',
+    blurb: 'Ways you want certain work done, word for word. Sessions in a playbook\'s projects follow it when their work reaches the moment it is for.',
+    Component: () => <PlaybooksSection />,
   },
   {
     id: 'search',

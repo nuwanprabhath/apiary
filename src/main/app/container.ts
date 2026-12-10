@@ -39,6 +39,8 @@ import { createAppPrivacy,  type PrivacyParts } from './privacyContainer'
 import { withPrivacyTargets } from './privacyTargetsContainer'
 import { createAppSlack } from './slackContainer'
 import { createSchedules, osJobsWanted, type ScheduleParts } from './scheduleContainer'
+import { createPlaybooks, type PlaybooksParts } from './playbooksContainer'
+import { ptysOnSession } from '../claude/trackerAccounts'
 import type { VirtualContentsRegistry } from '../remote/virtualContents'
 import { IPC } from '@shared/api'
 import type { RuntimeEnv } from './env'
@@ -129,6 +131,8 @@ export interface Container {
   /** Scheduled messages, session driving and Slack: `index.ts` starts them once windows can hear them. */
   schedules: ScheduleParts
   driving: ReturnType<typeof createDriving>
+  /** Playbooks (`playbooksContainer.ts`). */
+  playbooks: PlaybooksParts
   slack: ReturnType<typeof createAppSlack>
   /** Every long-lived child in a scope of its own, and the memory watch (`memoryContainer.ts`). */
   memory: MemoryParts
@@ -155,8 +159,13 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     settings: settingsService, layouts: () => sessionLayoutStore.snapshot().windows, openWindows: () => windowManager.openNumbers(),
   })
   const memory = createMemory()
+  // Before the services, which ask it at every claude start; a new session's terminal is found by its pid file.
+  const playbooks = createPlaybooks({
+    paths, version: inputs.appVersion, keysOn: (sessionId) => ptysOnSession(service.pty, paths.configRoot, accounts, sessionId),
+    cwdOf: (sessionId) => store.getSession(sessionId)?.cwd ?? null,
+  })
   const { service, source, activeTabs, vscode, accounts, knowledge, store, git, catalog } = createServices({
-    remoteClients: remoteServer, configRoot: paths.configRoot, dbPath: paths.dbPath, claudeBin: settings.claudeBin ?? undefined,
+    remoteClients: remoteServer, configRoot: paths.configRoot, playbooks: playbooks.launch, dbPath: paths.dbPath, claudeBin: settings.claudeBin ?? undefined,
     accountsFile: paths.accountsFile, accountsDir: paths.accountsDir, homeDir: inputs.homeDir, knowledge: paths,
     onAccountsChanged: () => { broadcast(IPC.accountsChanged, accounts.list()) },
     onSessionAccountsChanged: () => { broadcast(IPC.sessionAccountsChanged, service.chat.liveSessionAccounts()) },
@@ -234,6 +243,6 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     chat: service.chat, plugins: service.plugins, spelling, folderBrowser, ipcState, sessionWatcher, updater,
     themeStore, themeGenerator, petStore, petService, petPlacement, activeTabs, remoteServer, remotePairing,
     virtualContents, remoteWindows, remoteClient, hostDirectory, library, accounts, knowledge, privacy,
-    residents, driving, schedules, slack, memory,
+    residents, driving, schedules, slack, memory, playbooks,
   }, store)
 }

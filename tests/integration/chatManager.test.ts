@@ -102,6 +102,30 @@ describe('ChatManager', () => {
     expect(textOf(done)).toContain('not now')
   }, 20000)
 
+  it('shows an MCP server\'s form, and sends back only its own fields when accepted, with a default for one left out', async () => {
+    const { until } = start()
+    manager!.send(SESSION, 'elicit me')
+    const asking = await until((s) => s.elicitations.length === 1)
+    expect(at(asking.elicitations, 0)).toMatchObject({ serverName: 'apiary-playbooks', message: 'Which runner should e2e run on?' })
+    manager!.answerElicitation(SESSION, at(asking.elicitations, 0).requestId, { action: 'accept', content: { runner: 'mine', extra: 'dropped' } })
+    const done = await until((s) => s.status === 'idle' && textOf(s).some((t) => t.startsWith('ELICITED')))
+    expect(done.elicitations).toEqual([])
+    expect(textOf(done)).toContain('ELICITED accept {"runner":"mine"}')
+  }, 20000)
+
+  it('a declined form says so, and a form still waiting goes when the process ends', async () => {
+    const { until } = start()
+    manager!.send(SESSION, 'elicit me')
+    const asking = await until((s) => s.elicitations.length === 1)
+    manager!.answerElicitation(SESSION, at(asking.elicitations, 0).requestId, { action: 'decline' })
+    await until((s) => s.status === 'idle' && textOf(s).includes('ELICITED decline {}'))
+    manager!.send(SESSION, 'elicit me')
+    await until((s) => s.elicitations.length === 1)
+    await manager!.stop(SESSION)
+    const ended = await until((s) => s.status === 'exited')
+    expect(ended.elicitations).toEqual([])
+  }, 20000)
+
   it('stops a reply part-way when interrupted', async () => {
     const { until } = start()
     manager!.send(SESSION, 'go slow')

@@ -45,7 +45,8 @@ function startOptions({ startModel, startMode, startEffort, terminalModel }: Cha
   }
 }
 
-/** Sends what is in the message box, or — `command`, from the "/" menu — just that command. */
+/** Sends what is in the message box, or just `command` (from the "/" menu, the playbooks chip, a
+ *  "Following" row), leaving the box as it is. */
 export function useComposerSend(d: SendDeps): { sending: boolean, send: (command?: string) => Promise<void> } {
   const { notifyError } = useNotifications()
   const [sending, setSending] = useState(false)
@@ -127,7 +128,7 @@ export function useComposerSend(d: SendDeps): { sending: boolean, send: (command
         target = ptyIdOfSession(session.sessionId)
       }
       await sendPrompt(target, lines.join('\n'))
-      onSent()
+      if (command === undefined) onSent()
       onShowSession()
     } catch (e) {
       notifyError(e, 'Could not send that message')

@@ -45,7 +45,7 @@ import type { PluginInfoPayload, PluginBarItem as PluginBarItemPayload } from '.
 import type { PtySessionInfo, PtySnapshot } from '../domain/pty'
 import type { StatusBarItem, StatusBarPanel } from '../domain/statusBar'
 import {
-  isBackgroundTaskId, type ChatDecision, type ChatEffort, type ChatLifecycle, type ChatPush, type ChatModel,
+  isBackgroundTaskId, isChatElicitationAnswer, type ChatDecision, type ChatElicitationAnswer, type ChatEffort, type ChatLifecycle, type ChatPush, type ChatModel,
   type ChatPermissionMode, type ChatState,
   type TerminalBusy, type AsideTurn,
 } from '../domain/chat'
@@ -61,6 +61,7 @@ import type {
 import { isSlackConfigChange, type SlackConfigChange, type SlackStatus } from '../domain/slack'
 import { isPrivacyFeature, isPurgeRequest, type PrivacyFeature, type PrivacyStatus, type PurgeRequest, type PurgeResult } from '../domain/privacy'
 import { isScheduleId, isScheduleRequest, type ScheduleDefault, type ScheduledMessage, type ScheduleRequest, type SchedulesState } from '../domain/schedule'
+import { isPlaybookDraft, isPlaybookId, type PlaybookDraft, type PlaybookListItem, type PlaybookSessionInfo } from '../playbooks/types'
 import { isPairingCode, isRemoteHost, type RemoteClientInfo, type RemoteHost, type RemoteServerState, type RemoteStatus } from '../domain/remote'
 import {
   sessionIdArg, ptyIdArg, byteCountArg, terminalRefArg, gitTargetArg, residentIdArg, residentKindArg,
@@ -308,6 +309,10 @@ export const IPC = {
   chatRespond: invoke<[sessionId: SessionId, requestId: string, decision: ChatDecision], void>(
     'apiary:chat-respond', tuple(sessionIdArg, str, chatDecisionArg),
   ),
+  /** Answers an MCP server's form (`ChatState.elicitations`); an id that is not waiting is ignored. */
+  chatElicitationAnswer: invoke<[sessionId: SessionId, requestId: string, answer: ChatElicitationAnswer], void>(
+    'apiary:chat-elicitation-answer', tuple(sessionIdArg, str, isChatElicitationAnswer),
+  ),
   chatSetPermissionMode: invoke<[sessionId: SessionId, mode: ChatPermissionMode], void>('apiary:chat-set-permission-mode', tuple(sessionIdArg, chatModeArg)),
   chatSetModel: invoke<[sessionId: SessionId, model: ChatModel], void>('apiary:chat-set-model', tuple(sessionIdArg, chatModelArg)),
   chatSetEffort: invoke<[sessionId: SessionId, effort: ChatEffort], void>('apiary:chat-set-effort', tuple(sessionIdArg, chatEffortArg)),
@@ -519,6 +524,19 @@ export const IPC = {
   /** The time the popup suggests for a session, and where it came from. */
   scheduleDefault: invoke<[sessionId: SessionId], ScheduleDefault>('apiary:schedule-default', tuple(sessionIdArg)),
   scheduleChanged: event<[state: SchedulesState]>('apiary:schedule-changed'),
+  // Playbooks (`main/playbooks/`): the work machine's, so a remote window edits those.
+  // `playbooksChanged` follows every change: a save, a delete, a follow, a remembered fill-in, a pause.
+  /** Every playbook, with the sessions that followed it. */
+  playbooksList: invoke<[], PlaybookListItem[]>('apiary:playbooks-list', tuple()),
+  /** Creates (`id` null) or replaces a playbook; main runs `checkPlaybook` and refuses with its sentences. The list after. */
+  playbooksSave: invoke<[draft: PlaybookDraft], PlaybookListItem[]>('apiary:playbooks-save', tuple(isPlaybookDraft)),
+  /** Removes a playbook and its follows; an unknown id changes nothing. The list after. */
+  playbooksDelete: invoke<[id: string], PlaybookListItem[]>('apiary:playbooks-delete', tuple(isPlaybookId)),
+  /** Pauses or resumes playbooks for one session, until Apiary quits. */
+  playbooksSetPaused: invoke<[sessionId: SessionId, paused: boolean], void>('apiary:playbooks-set-paused', tuple(sessionIdArg, bool)),
+  playbooksChanged: event<[]>('apiary:playbooks-changed'),
+  /** For the chip: whether the session's running claude was given playbooks, and its project's enabled ones. */
+  playbooksSessionInfo: invoke<[sessionId: SessionId], PlaybookSessionInfo>('apiary:playbooks-session-info', tuple(sessionIdArg)),
   slackStatus: invoke<[], SlackStatus>('apiary:slack-status', tuple()),
   slackConfigure: invoke<[change: SlackConfigChange], SlackStatus>('apiary:slack-configure', tuple(isSlackConfigChange)),
   slackTest: invoke<[], SlackStatus>('apiary:slack-test', tuple()),

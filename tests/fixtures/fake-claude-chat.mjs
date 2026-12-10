@@ -171,6 +171,19 @@ async function turn(text) {
     }
     if (text.includes('held')) held.push(finish)
     else setTimeout(finish, text.includes('long') ? 600_000 : 1500)
+  } else if (text === 'elicit me') {
+    // An MCP server's form, as claude 2.1.341 passes it on, then the answer echoed back.
+    const requestId = randomUUID()
+    out({
+      type: 'control_request', request_id: requestId,
+      request: {
+        subtype: 'elicitation', mcp_server_name: 'apiary-playbooks', message: 'Which runner should e2e run on?', mode: 'form',
+        requested_schema: { type: 'object', properties: { runner: { type: 'string', default: 'nuwan-runner' } }, required: ['runner'] },
+        property_order: ['runner'],
+      },
+    })
+    const answer = await new Promise((resolve) => waiting.set(requestId, resolve))
+    await stream(`ELICITED ${answer.action} ${JSON.stringify(answer.content ?? {})}`)
   } else if (text.includes('permission')) {
     const toolUseId = `toolu_${randomUUID()}`
     const input = { command: 'echo fake-ran', description: 'Print a marker' }

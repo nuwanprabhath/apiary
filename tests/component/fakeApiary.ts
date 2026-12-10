@@ -36,6 +36,7 @@ import { initialLibrary, libraryApi } from './fake/library'
 import { accountsApi, initialAccounts } from './fake/accounts'
 import { residentsApi } from './fake/residents'
 import { scheduleApi } from './fake/schedule'
+import { playbooksApi } from './fake/playbooks'
 import { slackApi } from './fake/slack'
 import { privacyApi } from './fake/privacy'
 import { remoteApi } from './fake/remote'
@@ -143,6 +144,10 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     schedules: { messages: [], notices: [], osJobs: true, ...opts.schedules },
     scheduleDefault: opts.scheduleDefault ?? null,
     scheduleSent: [],
+    playbooks: opts.playbooks ?? [],
+    playbookFollows: new Map(),
+    playbooksPaused: new Set(),
+    playbookSessions: new Map(),
     usageConsent: 'unasked',
     slack: { enabled: false, hasToken: false, canStoreToken: true, channel: null, ownerId: null, bot: null, connection: 'off', error: null, ...opts.slack },
     theme: initialThemeState(),
@@ -281,6 +286,8 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     onOpenSessionRequested: on('openSessionRequested'),
     ...scheduleApi(env),
     onScheduleChanged: on('scheduleChanged'),
+    ...playbooksApi(env),
+    onPlaybooksChanged: on('playbooksChanged'),
     ...slackApi(env),
     onSlackChanged: on('slackChanged'),
     ...privacyApi(env),

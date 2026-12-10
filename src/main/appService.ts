@@ -238,7 +238,7 @@ export class AppService {
     return this.terminals.newSessionInFolder(path)
   }
 
-  forkSession(sessionId: string): NewSessionInfo {
+  forkSession(sessionId: string): Promise<NewSessionInfo> {
     return this.terminals.forkSession(sessionId)
   }
 

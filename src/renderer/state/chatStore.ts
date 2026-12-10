@@ -1,6 +1,6 @@
 import { createContext, use } from 'react'
 import { applyChatPush } from '@shared/chatPush'
-import type { ChatDecision, ChatEffort, ChatLifecycle, ChatModel, ChatPermissionMode, ChatPush, ChatState, TerminalBusy } from '@shared/domain/chat'
+import type { ChatDecision, ChatEffort, ChatElicitationAnswer, ChatLifecycle, ChatModel, ChatPermissionMode, ChatPush, ChatState, TerminalBusy } from '@shared/domain/chat'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
 import { createKeyedIpcStore } from './createIpcStore'
 import { cancelPendingSwitch } from './accountSwitch'
@@ -99,6 +99,9 @@ export function sendChatNow(sessionId: SessionId, queuedId: string): void {
 }
 export function answerChatRequest(sessionId: SessionId, requestId: string, decision: ChatDecision): void {
   surface(window.apiary.chatRespond(sessionId, requestId, decision), 'Could not answer Claude')
+}
+export function answerChatElicitation(sessionId: SessionId, requestId: string, answer: ChatElicitationAnswer): void {
+  surface(window.apiary.chatElicitationAnswer(sessionId, requestId, answer), 'Could not answer the form')
 }
 export function setChatPermissionMode(sessionId: SessionId, mode: ChatPermissionMode): void {
   surface(window.apiary.chatSetPermissionMode(sessionId, mode), 'Could not change the permission mode')

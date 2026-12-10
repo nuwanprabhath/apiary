@@ -97,6 +97,7 @@ export const CHANNEL_SCOPES = {
   chatSendNow: 'remote',
   chatInterrupt: 'remote',
   chatRespond: 'remote',
+  chatElicitationAnswer: 'remote',
   chatSetModel: 'remote',
   chatStopTask: 'remote',
   chatSetEffort: 'remote',
@@ -292,6 +293,13 @@ export const CHANNEL_SCOPES = {
   scheduleSendNow: 'remote',
   scheduleDefault: 'remote',
   scheduleChanged: 'remote',
+  // Playbooks belong to the machine whose sessions follow them, so a remote window edits the work machine's.
+  playbooksList: 'remote',
+  playbooksSave: 'remote',
+  playbooksDelete: 'remote',
+  playbooksSetPaused: 'remote',
+  playbooksChanged: 'remote',
+  playbooksSessionInfo: 'remote',
   // A remote window sets the work machine's Slack connection.
   slackStatus: 'remote',
   slackConfigure: 'remote',

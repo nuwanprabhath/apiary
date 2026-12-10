@@ -86,7 +86,7 @@ describe('claude starts under an account', () => {
   it('a fork starts in its parent\'s account', async () => {
     const work = addAccount('Work')
     built.accounts.setAccountOf(SID, work)
-    built.service.forkSession(SID)
+    await built.service.forkSession(SID)
     expect(await seen()).toBe(folderOf(work))
   })
 

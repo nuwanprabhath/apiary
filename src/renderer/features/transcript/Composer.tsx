@@ -14,6 +14,8 @@ import { useComposerHeight } from './useComposerHeight'
 import { useComposerSend } from './useComposerSend'
 import { sessionSentPrompts, useSentHistory } from './useSentHistory'
 import { useTakeCarriedDraft } from './useTakeCarriedDraft'
+import { useRequestedSend } from './useRequestedSend'
+import { PlaybooksChip } from './PlaybooksChip'
 import { useSessionModel } from '../../state/sessionModel'
 
 interface Props {
@@ -130,6 +132,8 @@ export function Composer({
     session, ptyId, running, onResume, onShowSession, chatMode, chat, chatRunning, choices, text, attachments, onSent, onSessionStarted,
   })
 
+  useRequestedSend(session.sessionId, send)
+
   // claude's guess at the next message, greyed in the empty box while it is idle; Tab takes it.
   const suggestion = chatMode && chatRunning && !busy && text === '' && attachments.length === 0 ? chat?.promptSuggestion ?? null : null
 
@@ -219,6 +223,7 @@ export function Composer({
             send={send}
           />
         )}
+        playbooks={<PlaybooksChip sessionId={session.sessionId} running={chatRunning || running} send={send} />}
         modeMenu={chatMode && <ModeMenu mode={choices.mode} onMode={choices.chooseMode} />}
         sendDisabled={!session.cwdExists || sending || (text.trim() === '' && attachments.length === 0)}
         sending={sending}

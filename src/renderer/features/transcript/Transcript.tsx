@@ -1,8 +1,8 @@
-import { type JSX, useEffect, useMemo, useRef, useState } from 'react'
+import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionNode } from '@shared/types'
 import type { ChatDecision, ChatState } from '@shared/domain/chat'
-import { ChatTimeline, ChatStatus, useCopyOnSelect } from '../chat'
-import { MessageRow } from '../../ui/message/MessageRow'
+import { ChatTimeline, ChatStatus, FollowingRow, useCopyOnSelect } from '../chat'
+import { FollowingCallContext, MessageRow } from '../../ui/message/MessageRow'
 import { FileMentionsProvider } from '../../ui/message/FileMentions'
 import { FindBar } from './FindBar'
 import { TranscriptError } from './TranscriptError'
@@ -14,7 +14,7 @@ import { useTranscriptView } from './transcriptView'
 import { useTerminalBusy } from '../../state/sessionBusy'
 import { useTerminalQuestion } from '../../state/activeTabsStore'
 import { noteSessionModel } from '../../state/sessionModel'
-import { latestSessionModel } from '@shared/chatTimeline'
+import { followingCalls, latestSessionModel } from '@shared/chatTimeline'
 
 interface TranscriptProps {
   session: SessionNode
@@ -54,6 +54,12 @@ export function Transcript({
   const { visibleMessages, items, queued, status } = useTranscriptView({
     sessionId: session.sessionId, messages, showSidechain, chatMode, chat, terminalRunning, terminalBusy,
   })
+  // The transcript view draws a call and its result apart; a playbook's `following` pair is one row.
+  const following = useMemo(() => (chatMode ? null : followingCalls(visibleMessages)), [chatMode, visibleMessages])
+  const drawFollowing = useCallback((toolUseId: string) => {
+    const call = following?.get(toolUseId)
+    return call === undefined ? null : <FollowingRow sessionId={session.sessionId} call={call} />
+  }, [following, session.sessionId])
   const ranOn = useMemo(() => latestSessionModel(messages), [messages])
   useEffect(() => { if (ranOn !== null) noteSessionModel(session.sessionId, ranOn) }, [ranOn, session.sessionId])
   const find = useTranscriptFind({
@@ -109,15 +115,19 @@ export function Transcript({
       {loading && <p className="empty">Loading chat...</p>}
 
       {chatMode
-        ? <ChatTimeline items={items} chat={chat} queued={queued} onOpenImage={onOpenImage} onDecide={(id, d) => { onDecide?.(id, d) }} terminalBusy={terminalBusy} onShowTerminal={terminalRunning ? onShowTerminal ?? null : null} terminalAsking={terminalRunning && terminalAsking} />
-        : visibleMessages.map((m, i) => (
-          <MessageRow
-            // eslint-disable-next-line @eslint-react/no-array-index-key -- falls back to the index only for the rare message with no uuid; the uuid is the real, stable key
-            key={m.uuid.length > 0 ? m.uuid : String(i)}
-            message={m}
-            onOpenImage={onOpenImage}
-          />
-        ))}
+        ? <ChatTimeline sessionId={session.sessionId} items={items} chat={chat} queued={queued} onOpenImage={onOpenImage} onDecide={(id, d) => { onDecide?.(id, d) }} terminalBusy={terminalBusy} onShowTerminal={terminalRunning ? onShowTerminal ?? null : null} terminalAsking={terminalRunning && terminalAsking} />
+        : (
+          <FollowingCallContext value={drawFollowing}>
+            {visibleMessages.map((m, i) => (
+              <MessageRow
+                // eslint-disable-next-line @eslint-react/no-array-index-key -- falls back to the index only for the rare message with no uuid; the uuid is the real, stable key
+                key={m.uuid.length > 0 ? m.uuid : String(i)}
+                message={m}
+                onOpenImage={onOpenImage}
+              />
+            ))}
+          </FollowingCallContext>
+        )}
 
       {!loading && visibleMessages.length === 0 && (chat?.live.length ?? 0) === 0 && (
         <p className="empty" data-testid="transcript-empty">This session has no messages yet.</p>

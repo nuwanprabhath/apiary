@@ -121,6 +121,18 @@ export function defineChatClauses(ctx: Ctx): void {
       expect((await ctx.api.chatState(SESSION))?.permissions).toEqual([])
     })
 
+    it('an MCP server\'s form waits in the chat until it is answered, then the turn goes on to its end', async () => {
+      await start()
+      await ctx.api.chatElicitationAnswer(SESSION, 'no-such-form', { action: 'decline' })
+      await ctx.api.chatSend(SESSION, 'elicit me')
+      await expect.poll(async () => (await ctx.api.chatState(SESSION))?.elicitations.length ?? 0, { timeout: 20_000 }).toBe(1)
+      const form = at((await ctx.api.chatState(SESSION))?.elicitations ?? [], 0)
+      expect(form).toMatchObject({ serverName: 'apiary-playbooks', fields: [{ name: 'runner', title: 'runner', default: 'nuwan-runner' }] })
+      await ctx.api.chatElicitationAnswer(SESSION, form.requestId, { action: 'accept', content: { runner: 'other-runner' } })
+      expect((await ctx.api.chatState(SESSION))?.elicitations).toEqual([])
+      await expect.poll(async () => (await ctx.api.chatState(SESSION))?.status, { timeout: 20_000 }).toBe('idle')
+    })
+
     it('reads a running chat\'s MCP servers, and answers each action with the servers after it', async () => {
       await start()
       const first = await ctx.api.chatMcp(SESSION, { kind: 'status' })
@@ -170,6 +182,7 @@ export function defineChatClauses(ctx: Ctx): void {
       await expect(ctx.api.chatInterrupt(SESSION)).rejects.toThrow()
       await expect(ctx.api.chatSendNow(SESSION, 'q1')).rejects.toThrow()
       await expect(ctx.api.chatRespond(SESSION, 'r', { behavior: 'deny' })).rejects.toThrow()
+      await expect(ctx.api.chatElicitationAnswer(SESSION, 'r', { action: 'decline' })).rejects.toThrow()
       await expect(ctx.api.chatSetPermissionMode(SESSION, 'plan')).rejects.toThrow()
       await expect(ctx.api.chatSetModel(SESSION, 'haiku')).rejects.toThrow()
       await expect(ctx.api.chatSetEffort(SESSION, 'low')).rejects.toThrow()
@@ -184,6 +197,7 @@ export function defineChatClauses(ctx: Ctx): void {
       await expect(ctx.api.chatSetModel(SESSION, 'not a model!')).rejects.toThrow()
       await expect(ctx.api.chatRespond(SESSION, 'r', { behavior: 'maybe' } as never)).rejects.toThrow()
       await expect(ctx.api.chatRespond(SESSION, 'r', { behavior: 'allow', answers: { q: 5 } } as never)).rejects.toThrow()
+      await expect(ctx.api.chatElicitationAnswer(SESSION, 'r', { action: 'accept', content: { runner: 5 } } as never)).rejects.toThrow()
       await expect(ctx.api.chatStart(asSessionId('99999999-9999-9999-9999-999999999999'), { takeOver: false })).rejects.toThrow()
     })
 

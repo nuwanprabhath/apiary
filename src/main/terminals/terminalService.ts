@@ -5,7 +5,7 @@ import type { PtyManager } from '../pty/ptyManager'
 import type { SessionResolver } from '../sessions/sessionResolver'
 import type { SessionStore } from '../store/sessionStore'
 import type { WorktreeResolver } from '../git/worktreeResolver'
-import { buildResumeCommand, buildNewSessionCommand } from '../pty/resumeCommand'
+import { buildResumeCommand, buildNewSessionCommand, type LaunchExtra, type LaunchPlaybooks } from '../pty/resumeCommand'
 import { promptPathEnv, type PromptPathOptions } from '../pty/promptPath'
 import { forkLabel } from '@shared/forkLabel'
 import { stripPasteControls } from '@shared/pasteSafe'
@@ -32,7 +32,12 @@ export interface TerminalServiceDeps {
   accounts: LaunchAccounts
   /** Where a login session runs. */
   homeDir: string
+  /** Asked before every `claude` it starts (but a login's): the playbook flags, if the project has any. */
+  playbooks: LaunchPlaybooks
 }
+
+/** `extra` for a command builder, or nothing. */
+const withExtra = (extra: LaunchExtra | null): LaunchExtra | undefined => extra ?? undefined
 
 /**
  * The pty a session's own `claude` runs under: its session id, or the `new:` pty a session started
@@ -62,8 +67,12 @@ export class TerminalService {
   private readonly zshPromptShim: string | undefined
   private readonly accounts: LaunchAccounts
   private readonly homeDir: string
+  private readonly playbooks: LaunchPlaybooks
+  /** Pty id → the `resume` starting it, so two windows asking at once start one `claude`. */
+  private readonly resuming = new Map<string, Promise<void>>()
 
   constructor(deps: TerminalServiceDeps) {
+    this.playbooks = deps.playbooks
     this.accounts = deps.accounts
     this.homeDir = deps.homeDir
     this.pty = deps.pty
@@ -120,9 +129,10 @@ export class TerminalService {
     if (!cwd || !existsSync(cwd)) throw new Error(`The folder for this session no longer exists: ${cwd ?? 'unknown'}`)
     const account = this.accounts.accountOf(sessionId)
     if ((await this.pty.killAndWait(id)) === 'alive') throw new Error("The session's terminal did not stop")
+    const extra = await this.playbooks.prepare(cwd, id)
     this.pty.spawn({
       id, cwd, tui: true, account, ...this.pty.sizeOf(id),
-      command: buildResumeCommand(sessionId, { claudeBin: this.claudeBin }),
+      command: buildResumeCommand(sessionId, { claudeBin: this.claudeBin }, withExtra(extra)),
       env: this.claudeEnv(account),
     })
   }
@@ -154,6 +164,15 @@ export class TerminalService {
     // A session started from "+" keeps its `new:` pty id in the windows (`ptyOverrides`), so its
     // terminal comes back under that id, or the tab shows the old, dead pty's blank screen.
     const id = claudePtyId(sessionId, ptyId)
+    // A second window asking while the first's start awaits the playbooks waits for that start.
+    const inFlight = this.resuming.get(id)
+    if (inFlight !== undefined) return inFlight
+    const run = this.resumeOnce(sessionId, id).finally(() => { this.resuming.delete(id) })
+    this.resuming.set(id, run)
+    return run
+  }
+
+  private async resumeOnce(sessionId: string, id: string): Promise<void> {
     if (this.pty.has(id)) {
       log.info('resume', 'attaching to a session that is already running', { sessionId })
       return
@@ -164,10 +183,11 @@ export class TerminalService {
       throw new Error(`The folder for this session no longer exists: ${cwd ?? 'unknown'}`)
     }
     const account = this.accounts.accountOf(asSessionId(sessionId))
+    const extra = await this.playbooks.prepare(cwd, id)
     this.pty.spawn({
       id,
       cwd,
-      command: buildResumeCommand(sessionId, { claudeBin: this.claudeBin }),
+      command: buildResumeCommand(sessionId, { claudeBin: this.claudeBin }, withExtra(extra)),
       tui: true,
       account,
       // The shell under Claude is what is left on screen when Claude exits, so it needs the prompt settings too.
@@ -249,7 +269,7 @@ export class TerminalService {
    * fork's session id and writes the JSONL itself, so nothing can key the terminal until the
    * watcher finds it. The renderer carries the label across as a rename once the real id appears.
    */
-  forkSession(sessionId: string): NewSessionInfo {
+  async forkSession(sessionId: string): Promise<NewSessionInfo> {
     const session = this.resolver.requireSession(sessionId)
     const cwd = session.cwd
     if (!cwd || !existsSync(cwd)) {
@@ -259,10 +279,11 @@ export class TerminalService {
     const ptyId = newPendingPtyId(randomUUID())
     // A fork runs under its parent's account.
     const account = this.accounts.accountOf(asSessionId(sessionId))
+    const extra = await this.playbooks.prepare(cwd, ptyId)
     this.pty.spawn({
       id: ptyId,
       cwd,
-      command: buildResumeCommand(sessionId, { fork: true, claudeBin: this.claudeBin }),
+      command: buildResumeCommand(sessionId, { fork: true, claudeBin: this.claudeBin }, withExtra(extra)),
       tui: true,
       account,
       env: this.claudeEnv(account),
@@ -275,15 +296,16 @@ export class TerminalService {
    * id yet). Also sets the project's `auto_import` flag so the session the watcher discovers, and
    * later ones in this folder, show up in the sidebar.
    */
-  private startNewSession(cwd: string): NewSessionInfo {
+  private async startNewSession(cwd: string): Promise<NewSessionInfo> {
     if (!existsSync(cwd)) throw new Error(`Working directory does not exist: ${cwd}`)
     this.store.setAutoImport(cwd, true)
     const ptyId = newPendingPtyId(randomUUID())
     const account = this.accounts.defaultId()
+    const extra = await this.playbooks.prepare(cwd, ptyId)
     this.pty.spawn({
       id: ptyId,
       cwd,
-      command: buildNewSessionCommand({ claudeBin: this.claudeBin }),
+      command: buildNewSessionCommand({ claudeBin: this.claudeBin }, withExtra(extra)),
       tui: true,
       account,
       env: this.claudeEnv(account),

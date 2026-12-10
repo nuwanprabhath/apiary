@@ -22,6 +22,15 @@ conversation as the VS Code extension does; it holds no chat state of its own.
   and a command typed in full is the first row, so Enter on `/mcp` is never an action that mentions MCP.
 - `ToolCall.tsx`: one tool call (status dot, IN box, OUT box). `PermissionCard.tsx`: Claude asking
   to use a tool, in the conversation.
+- `ElicitationCard.tsx`: an MCP server's form (`ChatState.elicitations`, any server, in form mode),
+  in the permission card's place: one text field per property with its default, Accept, Decline;
+  Escape declines. It leaves when main drops the form (answered, `control_cancel_request`, exit).
+- `FollowingRow.tsx`: a playbook being followed (a `following` ChatItem; `followingCalls` in
+  `src/shared/chatTimeline.ts`), in the chat and, through `FollowingCallContext` in
+  `src/renderer/ui/message/MessageRow.tsx`, in the transcript view; kept when tool calls are hidden.
+  Its "Send the new version" goes through the message box's own send (`requestSend` in
+  `state/sendRequests.ts`, taken by the composer's `useRequestedSend`). The playbooks chip beside
+  the model button is `features/transcript/PlaybooksChip.tsx`.
 - `ModeMenu.tsx` (permission mode), `ModelPicker.tsx` (model, effort scale, context ring),
   `CommandPalette.tsx` (the "/" menu), `usePopover.ts` (open and close for those three).
 - `WorkingLine.tsx` (the line under the conversation while Claude works; its animation is

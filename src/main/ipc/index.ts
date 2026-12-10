@@ -37,6 +37,7 @@ import { residentsHandlers } from './handlers/residents'
 import { appWindowsHandlers } from './handlers/appWindows'
 import { scheduleHandlers } from './handlers/schedule'
 import { slackHandlers } from './handlers/slack'
+import { playbooksHandlers, type PlaybooksIpc } from './handlers/playbooks'
 import { privacyHandlers, type PrivacyIpc } from './handlers/privacy'
 import type { SlackBridge } from '../slack/slackBridge'
 import type { ScheduleService } from '../schedule/scheduleService'
@@ -65,6 +66,8 @@ export interface IpcDeps {
   residents: ResidentService
   /** Scheduled messages (`schedule/scheduleService.ts`), built in the container. */
   schedules: ScheduleService
+  /** The playbooks service and launch, built in `app/playbooksContainer.ts`. */
+  playbooks: PlaybooksIpc
   slack: SlackBridge | null
   /** The privacy gate and service (`app/privacyContainer.ts`). */
   privacy: PrivacyIpc | null
@@ -149,6 +152,7 @@ export function registerIpc(
   const appWindowsIpc = appWindowsHandlers()
   const scheduleIpc = scheduleHandlers(deps.schedules)
   const slackIpc = slackHandlers(deps.slack)
+  const playbooksIpc = playbooksHandlers(deps.playbooks)
   const privacyIpc = privacyHandlers(deps.privacy)
 
   const handlers: Handlers = {
@@ -175,6 +179,7 @@ export function registerIpc(
     ...appWindowsIpc.handlers,
     ...scheduleIpc,
     ...slackIpc,
+    ...playbooksIpc,
     ...privacyIpc,
   }
   const listeners: Listeners = {

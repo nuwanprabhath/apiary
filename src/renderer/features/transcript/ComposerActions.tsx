@@ -19,6 +19,8 @@ interface Props {
   peek: ReactNode
   /** Chat mode only: the "/" menu, context ring and model picker, before the hint. */
   chatControls: ReactNode
+  /** The playbooks chip, beside the model control; null when the project has none. */
+  playbooks: ReactNode
   /** Chat mode only: the permission mode menu, after the hint. */
   modeMenu: ReactNode
   /** Whether the Send button has nothing to send or is not allowed to. */
@@ -36,6 +38,7 @@ export function ComposerActions(p: Props): JSX.Element {
       {p.leading}
       {p.chatControls}
       {!chatMode && <TerminalModelSelect ptyId={p.ptyId} running={running} />}
+      {p.playbooks}
       {p.peek ?? <span className="composer-hint muted" data-testid="composer-hint"><span className="composer-hint-text">{hint}</span></span>}
       {p.modeMenu}
       {busy ? (

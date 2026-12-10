@@ -1,5 +1,6 @@
-import { type JSX, memo, useMemo, useState } from 'react'
+import { createContext, type JSX, memo, use, useMemo, useState } from 'react'
 import type { TranscriptMessage } from '@shared/types'
+import { FOLLOWING_TOOL, parseFollowingHeader } from '@shared/playbooks/followingHeader'
 import { MessageTime } from '../MessageTime'
 import { ToolBlock } from './ToolBlock'
 import { MarkdownText } from './MarkdownText'
@@ -54,6 +55,25 @@ function ToolUseBlock({ name, input }: { name: string; input: unknown }): JSX.El
   return <ToolBlock name={name} detail={detail} />
 }
 
+/**
+ * Draws a playbook `following` call, by its tool-use id, as one row with its result; null for one it
+ * does not know. The transcript (a feature) provides it; without it a call draws as any other.
+ */
+export const FollowingCallContext = createContext<((toolUseId: string) => JSX.Element | null) | null>(null)
+
+/** A tool call; a `following` one is its row, which carries the result too, where the transcript draws those. */
+function ToolUse({ id, name, input }: { id: string; name: string; input: unknown }): JSX.Element {
+  const view = use(FollowingCallContext)
+  return (name === FOLLOWING_TOOL ? view?.(id) : null) ?? <ToolUseBlock name={name} input={input} />
+}
+
+/** A tool result: nothing when it is a `following` result its call's row already shows. */
+function ResultBlock({ content, isError }: { content: string; isError: boolean }): JSX.Element | null {
+  const view = use(FollowingCallContext)
+  if (view !== null && parseFollowingHeader(content) !== null) return null
+  return <ToolBlock name={isError ? 'Result (error)' : 'Result'} detail={content} isError={isError} />
+}
+
 // `mergeLatestPage` keeps object identity for messages already in the list, and `onOpenImage` is a
 // stable setState function, so memo skips the row on every ~1s live-refresh tick.
 export const MessageRow = memo(function MessageRow(
@@ -62,6 +82,9 @@ export const MessageRow = memo(function MessageRow(
   const [showThinking, setShowThinking] = useState(false)
   // A turn's end and a recap are the chat view's (ChatStatus); this view has no place for them.
   if (message.blocks.every((b) => b.type === 'turn_end' || b.type === 'recap' || b.type === 'task_ended')) return null
+  // A message that only carried playbook `following` results: the calls' rows already show them.
+  const drawsFollowing = use(FollowingCallContext) !== null
+  if (drawsFollowing && message.blocks.every((b) => b.type === 'tool_result' && parseFollowingHeader(b.content) !== null)) return null
 
   return (
     <article
@@ -95,17 +118,10 @@ export const MessageRow = memo(function MessageRow(
               )
             case 'tool_use':
               // eslint-disable-next-line @eslint-react/no-array-index-key -- blocks have no identity; this message's block order is fixed
-              return <ToolUseBlock key={i} name={block.name} input={block.input} />
+              return <ToolUse key={i} id={block.id} name={block.name} input={block.input} />
             case 'tool_result':
-              return (
-                <ToolBlock
-                  // eslint-disable-next-line @eslint-react/no-array-index-key -- blocks have no identity; this message's block order is fixed
-                  key={i}
-                  name={block.isError ? 'Result (error)' : 'Result'}
-                  detail={block.content}
-                  isError={block.isError}
-                />
-              )
+              // eslint-disable-next-line @eslint-react/no-array-index-key -- blocks have no identity; this message's block order is fixed
+              return <ResultBlock key={i} content={block.content} isError={block.isError} />
             case 'peer_message':
               // A peer message is one block, the message's only one.
               return <PeerMessage key="peer" from={block.from} text={block.text} />

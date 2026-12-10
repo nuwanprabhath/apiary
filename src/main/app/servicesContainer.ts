@@ -40,10 +40,19 @@ import type { RemoteClientsFeed } from '../statusBar/remoteClients'
 import { type ConsentStorage, type PrivacyGate } from './privacyContainer'
 import { AccountService, createAccountsStore } from '../accounts/accountService'
 import { createExec, type ExecFn } from '../exec/run'
+import type { PlaybookLauncher } from '../playbooks/playbookLaunch'
 
 /** What the session-side services are built from; optional fields default to the app's, so a test names only what it needs. */
+/** What the session side needs of the playbook launch: asked before each start, told of each exit and `/clear` move. */
+export type SessionPlaybooks = Pick<PlaybookLauncher, 'prepare' | 'release' | 'rekey'>
+
+/** No playbooks: a test graph that does not build them. */
+const NO_PLAYBOOKS: SessionPlaybooks = { prepare: () => Promise.resolve(null), release: () => {}, rekey: () => {} }
+
 export interface ServicesOptions {
   configRoot: string
+  /** The playbook launch (`app/playbooksContainer.ts`); none when left out. */
+  playbooks?: SessionPlaybooks
   dbPath: string
   /** Where the Claude accounts live: the list file and the folders. Default: beside the database. */
   accountsFile?: string
@@ -167,8 +176,11 @@ export function createServices(options: ServicesOptions): Services {
     ...(options.accountsOutside ?? { exec: createExec({ scope: 'accounts' }), platform: process.platform }),
   })
   accounts.onChanged(() => { options.onAccountsChanged?.() })
+  const playbooks = options.playbooks ?? NO_PLAYBOOKS
+  // A terminal's token goes when its process does; a respawned id was prepared again before it started.
+  pty.onExit((id) => { playbooks.release(id) })
   const terminals = new TerminalService({
-    pty, resolver, store, worktrees, accounts, homeDir,
+    pty, resolver, store, worktrees, accounts, homeDir, playbooks,
     claudeBin: options.claudeBin,
     promptPath: options.promptPath,
     zshPromptShim: options.zshPromptShim,
@@ -209,6 +221,12 @@ export function createServices(options: ServicesOptions): Services {
     attachments: options.chat?.attachments ?? new WindowAttachments(() => null),
     announce: options.chat?.announce ?? (() => {}),
     activityChanged: options.chat?.activityChanged ?? (() => {}),
+    playbooks,
+  })
+  chat.onState((state) => {
+    if (state.previousSessionId !== null) playbooks.rekey(state.previousSessionId, state.sessionId)
+    // A late exit of a chat already started again (an account switch) leaves the new one's token alone.
+    if (state.status === 'exited' && !chats.has(state.sessionId)) playbooks.release(state.sessionId)
   })
   const plugins = new PluginService({
     plugins: options.deps?.plugins ?? new PluginRegistry({ onChanged: () => options.onPluginsChanged?.() }),

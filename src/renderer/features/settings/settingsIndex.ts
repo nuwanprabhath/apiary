@@ -36,6 +36,12 @@ export const SEARCH_ENTRIES: readonly SettingEntry[] = [
     keys: ['autoImportIntervalMinutes'],
   },
   {
+    id: 'playbooks', section: 'playbooks', label: 'Playbooks',
+    description: 'Instructions you would otherwise paste into a session, kept word for word with when they apply. Sessions in a playbook\'s GitLab projects follow it, or ask you first. Fill-ins are asked each time.',
+    keywords: ['prompt', 'instructions', 'template', 'fill-in', 'merge request', 'mr', 'review', 'gitlab', 'project'],
+    testIds: ['playbook-*', 'playbooks-*'],
+  },
+  {
     id: 'search-chat-content', section: 'search', label: 'Search inside conversations',
     description: 'Matches what was actually said in a session: ticket and merge-request numbers, branch names, pipeline ids, any phrase you remember, not just the session title. Off falls back to titles alone.',
     keywords: ['index', 'full text', 'content'], testIds: ['setting-search-chat-content'], keys: ['searchChatContent'],

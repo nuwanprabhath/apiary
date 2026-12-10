@@ -77,3 +77,28 @@ export function walk(dirs: string[], exts: string[], skip: (rel: string) => bool
 export function read(rel: string): string {
   return readFileSync(join(ROOT, rel), 'utf8')
 }
+
+const HEADER = /^(?: {2}(?:(?:private|public|protected|static|async|readonly)\s+)*[A-Za-z_$][\w$]*\(|(?:export\s+)?(?:async\s+)?function\s)/
+
+/**
+ * Each function body as `{ header, from, text }`, split at the lines that open a method or a
+ * function: a class method at two spaces, a top-level function at none, so a call in a nested
+ * closure counts toward the method around it. The launch-site checks (`claudeStartsWith*`) use it.
+ */
+export function functionsOf(source: string): Array<{ header: string; from: number; text: string }> {
+  const lines = source.split('\n')
+  const out: Array<{ header: string; from: number; text: string }> = []
+  let header = ''
+  let from = 0
+  let text: string[] = []
+  const flush = (): void => { if (from > 0) out.push({ header, from, text: text.join('\n') }) }
+  lines.forEach((line, i) => {
+    if (HEADER.test(line)) {
+      flush()
+      header = line.trim(); from = i + 1; text = []
+    }
+    text.push(line)
+  })
+  flush()
+  return out
+}

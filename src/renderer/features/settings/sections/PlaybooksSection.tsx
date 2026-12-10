@@ -1,0 +1,189 @@
+import { type JSX, useState } from 'react'
+import { errorMessage } from '@shared/errors'
+import { PLAYBOOK_LIMITS } from '@shared/playbooks/fillIns'
+import { PLAYBOOK_MODE_LABELS, type PlaybookDraft, type PlaybookListItem } from '@shared/playbooks/types'
+import { deletePlaybook, savePlaybook, usePlaybooks } from '../../../state/playbooksStore'
+import { treeStore } from '../../../state/treeStore'
+import { ErrorBoundary } from '../../../ui/ErrorBoundary'
+import { Modal } from '../../../ui/Modal'
+import { Switch } from '../../../ui/Switch'
+import { EMPTY_DRAFT, PlaybookEditor } from './PlaybookEditor'
+
+const MINUTE = 60_000
+
+const sessionsOrUnits = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? '' : 's'}`
+
+/** "just now", "5 minutes ago", "2 hours ago", "3 days ago". */
+function timeAgo(iso: string, now = Date.now()): string {
+  const minutes = Math.floor((now - Date.parse(iso)) / MINUTE)
+  if (!Number.isFinite(minutes) || minutes < 1) return 'just now'
+  if (minutes < 60) return `${sessionsOrUnits(minutes, 'minute')} ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${sessionsOrUnits(hours, 'hour')} ago`
+  return `${sessionsOrUnits(Math.floor(hours / 24), 'day')} ago`
+}
+
+const toDraft = (p: PlaybookListItem): PlaybookDraft => ({
+  id: p.id, name: p.name, when: p.when, text: p.text, mode: p.mode, projects: [...p.projects], enabled: p.enabled,
+})
+
+/** "<name> copy", then "<name> copy 2"…, cut so it stays within the name limit. */
+function copyName(name: string, taken: readonly string[]): string {
+  const lower = new Set(taken.map((t) => t.trim().toLowerCase()))
+  for (let n = 1; ; n++) {
+    const suffix = n === 1 ? ' copy' : ` copy ${String(n)}`
+    const candidate = name.slice(0, PLAYBOOK_LIMITS.name - suffix.length) + suffix
+    if (!lower.has(candidate.toLowerCase())) return candidate
+  }
+}
+
+function DeleteDialog({ name, onCancel, onConfirm }: { name: string; onCancel: () => void; onConfirm: () => void }): JSX.Element {
+  return (
+    <ErrorBoundary label="This dialog">
+      <Modal
+        testId="playbook-delete-dialog"
+        titleId="playbook-delete-title"
+        onClose={onCancel}
+        initialFocusSelector='[data-testid="playbook-delete-cancel"]'
+      >
+        <h2 id="playbook-delete-title">Delete the playbook &apos;{name}&apos;?</h2>
+        <p>Sessions stop seeing it. Rows that show it was followed stay in their sessions.</p>
+        <div className="modal-actions">
+          <button className="btn" data-testid="playbook-delete-cancel" onClick={onCancel}>Cancel</button>
+          <button className="btn danger" data-testid="playbook-delete-confirm" onClick={onConfirm}>Delete</button>
+        </div>
+      </Modal>
+    </ErrorBoundary>
+  )
+}
+
+function FollowsList({ playbook }: { playbook: PlaybookListItem }): JSX.Element {
+  treeStore.useTree()
+  return (
+    <div className="playbook-follows-list" data-testid={`playbook-follows-list-${playbook.id}`}>
+      {playbook.follows.sessionIds.map((id) => (
+        <span key={id} className="playbook-follows-item">
+          {treeStore.findSessionById(id)?.title ?? 'A session no longer in Apiary'}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+function FollowsLine({ playbook, open, onToggle }: { playbook: PlaybookListItem; open: boolean; onToggle: () => void }): JSX.Element {
+  const { count, last } = playbook.follows
+  if (count === 0) return <span className="settings-help" data-testid={`playbook-follows-${playbook.id}`}>Not followed yet</span>
+  const sessions = playbook.follows.sessionIds.length
+  return (
+    <span className="settings-help" data-testid={`playbook-follows-${playbook.id}`}>
+      Followed in{' '}
+      <button
+        type="button" className="playbook-follows-count" data-testid={`playbook-follows-open-${playbook.id}`}
+        aria-expanded={open} onClick={onToggle}
+      >
+        {sessionsOrUnits(sessions, 'session')}
+      </button>
+      {last !== null && `, last ${timeAgo(last)}`}
+    </span>
+  )
+}
+
+function PlaybookCard(
+  { playbook, all, onEdit, onDelete }: {
+    playbook: PlaybookListItem; all: readonly PlaybookListItem[]; onEdit: () => void; onDelete: () => void
+  },
+): JSX.Element {
+  const [error, setError] = useState<string | null>(null)
+  const [followsOpen, setFollowsOpen] = useState(false)
+  const run = (draft: PlaybookDraft): void => {
+    setError(null)
+    savePlaybook(draft).catch((e: unknown) => { setError(errorMessage(e)) })
+  }
+  const id = playbook.id
+  return (
+    <section className="playbook-card" data-testid={`playbook-card-${id}`} data-enabled={playbook.enabled}>
+      <div className="playbook-card-head">
+        <span className="playbook-card-title">
+          <strong className="playbook-card-name">{playbook.name}</strong>
+          <span className="settings-help playbook-card-when">{playbook.when}</span>
+        </span>
+        <Switch
+          checked={playbook.enabled} label={`Use ${playbook.name}`} testId={`playbook-enabled-${id}`}
+          onChange={(enabled) => { run({ ...toDraft(playbook), enabled }) }}
+        />
+      </div>
+      <div className="playbook-chips">
+        <span className="playbook-mode-tag">{PLAYBOOK_MODE_LABELS[playbook.mode]}</span>
+        {playbook.projects.map((p) => (
+          <span key={p} className="playbook-chip"><span className="playbook-chip-text" title={p}>{p}</span></span>
+        ))}
+        {playbook.projects.length === 0 && <span className="settings-help">In no project yet</span>}
+      </div>
+      <div className="playbook-card-foot">
+        <FollowsLine playbook={playbook} open={followsOpen} onToggle={() => { setFollowsOpen((o) => !o) }} />
+        <span className="playbook-card-actions">
+          <button className="btn quiet small" data-testid={`playbook-edit-${id}`} onClick={onEdit}>Edit</button>
+          <button
+            className="btn quiet small" data-testid={`playbook-duplicate-${id}`}
+            onClick={() => { run({ ...toDraft(playbook), id: null, name: copyName(playbook.name, all.map((p) => p.name)) }) }}
+          >
+            Duplicate
+          </button>
+          <button className="btn quiet small danger" data-testid={`playbook-delete-${id}`} onClick={onDelete}>Delete…</button>
+        </span>
+      </div>
+      {followsOpen && playbook.follows.count > 0 && <FollowsList playbook={playbook} />}
+      {error !== null && <span className="settings-help remote-pairing-error" role="alert">{error}</span>}
+    </section>
+  )
+}
+
+/**
+ * Settings → Playbooks: ways the person wants certain work done, which Apiary's sessions in a
+ * playbook's projects follow. Each change goes to main through the playbook commands at once (the
+ * switch, Duplicate, Delete) or on the editor's own Save; none is part of the dialog's draft.
+ */
+export function PlaybooksSection(): JSX.Element {
+  const playbooks = usePlaybooks()
+  const [editing, setEditing] = useState<PlaybookDraft | null>(null)
+  const [deleting, setDeleting] = useState<PlaybookListItem | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  if (playbooks === null) return <p className="settings-help" data-testid="playbooks-section">Loading playbooks…</p>
+  if (editing !== null) {
+    return (
+      <div className="playbooks-section" data-testid="playbooks-section">
+        <PlaybookEditor initial={editing} playbooks={playbooks} onDone={() => { setEditing(null) }} />
+      </div>
+    )
+  }
+  const remove = (p: PlaybookListItem): void => {
+    setDeleting(null)
+    setError(null)
+    deletePlaybook(p.id).catch((e: unknown) => { setError(errorMessage(e)) })
+  }
+  const newButton = (
+    <button className="btn primary small" data-testid="playbook-new" onClick={() => { setEditing(EMPTY_DRAFT) }}>New playbook…</button>
+  )
+  return (
+    <div className="playbooks-section" data-testid="playbooks-section">
+      {playbooks.length === 0 ? (
+        <div className="playbooks-empty" data-testid="playbooks-empty">
+          <p className="settings-help">
+            No playbooks yet. Make one from the instructions you keep pasting into sessions.
+          </p>
+          {newButton}
+        </div>
+      ) : (
+        <>
+          <div className="playbooks-toolbar">{newButton}</div>
+          {playbooks.map((p) => (
+            <PlaybookCard key={p.id} playbook={p} all={playbooks} onEdit={() => { setEditing(toDraft(p)) }} onDelete={() => { setDeleting(p) }} />
+          ))}
+        </>
+      )}
+      {error !== null && <span className="settings-help remote-pairing-error" role="alert">{error}</span>}
+      {deleting !== null && <DeleteDialog name={deleting.name} onCancel={() => { setDeleting(null) }} onConfirm={() => { remove(deleting) }} />}
+    </div>
+  )
+}

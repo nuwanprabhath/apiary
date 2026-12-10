@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildResumeCommand, buildNewSessionCommand } from '../../src/main/pty/resumeCommand'
+import { buildResumeCommand, buildNewSessionCommand, buildChatCommand, PLAYBOOK_PROMPT } from '../../src/main/pty/resumeCommand'
 
 const ID = 'c8af2f41-ff45-41cc-8d23-0f71067c7865'
 
@@ -32,5 +32,35 @@ describe('buildNewSessionCommand', () => {
   it('quotes an explicit binary path, the same as buildResumeCommand', () => {
     expect(buildNewSessionCommand({ claudeBin: '/opt/my apps/claude' }))
       .toBe(`exec '/opt/my apps/claude'`)
+  })
+})
+
+describe('the playbook flags (`extra`)', () => {
+  const PATH = "/Users/me/Library/Application Support/Apiary/playbooks/sessions/ab'c.json"
+  const QUOTED = `'/Users/me/Library/Application Support/Apiary/playbooks/sessions/ab'\\''c.json'`
+  const TOOLS = 'mcp__apiary-playbooks__playbooks,mcp__apiary-playbooks__playbook,mcp__apiary-playbooks__following'
+  const flags = ` --mcp-config ${QUOTED} --allowedTools ${TOOLS} --append-system-prompt `
+
+  it('the system prompt is the one the plan gives, word for word', () => {
+    expect(PLAYBOOK_PROMPT).toBe('This user keeps playbooks: ways they want certain work done. Call the playbooks tool to see them; when your work reaches the moment a playbook\'s "when" describes, call following before doing it.')
+  })
+
+  it('are left out without `extra`', () => {
+    expect(buildResumeCommand(ID, {}, undefined)).not.toContain('--mcp-config')
+    expect(buildNewSessionCommand({}, undefined)).toBe('exec claude')
+    expect(buildChatCommand(ID, {}, undefined)).not.toContain('--mcp-config')
+  })
+
+  it('follow the resume, fork and new-session commands, the path and prompt quoted', () => {
+    const prompt = `'${PLAYBOOK_PROMPT.replace(/'/g, "'\\''")}'`
+    expect(buildResumeCommand(ID, {}, { mcpConfigPath: PATH })).toBe(`exec claude --resume ${ID}${flags}${prompt}`)
+    expect(buildResumeCommand(ID, { fork: true }, { mcpConfigPath: PATH })).toBe(`exec claude --resume ${ID} --fork-session${flags}${prompt}`)
+    expect(buildNewSessionCommand({}, { mcpConfigPath: PATH })).toBe(`exec claude${flags}${prompt}`)
+  })
+
+  it('come before the chat command\'s session id', () => {
+    const command = buildChatCommand(ID, { fresh: true }, { mcpConfigPath: PATH })
+    expect(command).toContain(`--mcp-config ${QUOTED} --allowedTools ${TOOLS} --append-system-prompt '`)
+    expect(command.endsWith(`--session-id ${ID}`)).toBe(true)
   })
 })

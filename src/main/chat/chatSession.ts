@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { asSessionId, UUID_RE, type AccountId, type SessionId } from '@shared/domain/ids'
 import {
-  emptyChatState, type ChatDecision, type ChatEffort, type ChatModel, type ChatPermissionMode, type ChatState,
+  emptyChatState, type ChatDecision, type ChatEffort, type ChatElicitationAnswer, type ChatModel, type ChatPermissionMode, type ChatState,
 } from '@shared/domain/chat'
 import type { DeathCause } from '../exec/processIsolation'
 import type { PipedLoginShell } from '../exec/spawnLoginShell'
+import type { LaunchExtra } from '../pty/resumeCommand'
 import { fireAndForget } from '../log/fireAndForget'
 import type { McpAnswer, McpRequest } from '@shared/domain/mcp'
 import { mcpControl, mcpServersOf, mcpSignInOf } from './mcpProtocol'
 import {
-  appliedOf, commandsOf, contextUsageOf, modelsOf, controlLine, parseLine, permissionReply, permissionRequestOf, reduce, userLine, type Line, type PendingPermission,
+  appliedOf, commandsOf, contextUsageOf, elicitationReply, modelsOf, controlLine, parseLine, permissionReply, permissionRequestOf, reduce, userLine, type Line, type PendingPermission,
 } from './protocol'
 
 /** How often a burst of streamed text reaches the window: often enough to read as live. */
@@ -30,7 +31,8 @@ const SETTLED_BY_STOP = { type: 'result', subtype: 'error_during_execution', is_
 /** What a chat was started with, kept so it can be started again under another account. */
 export interface ChatLaunch {
   cwd: string
-  opts: { model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort; fresh?: true }
+  /** `extra`: the playbook flags it was started with (`PlaybookLaunch.prepare`). */
+  opts: { model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort; fresh?: true; extra?: LaunchExtra }
   account: AccountId
 }
 
@@ -97,6 +99,7 @@ export class ChatSession {
         streaming: null,
         turnStartedAt: null,
         permissions: [],
+        elicitations: [],
         error: clean ? null : (error !== undefined
           ? `claude could not be started: ${error.message}`
           : (killedText(cause) ?? (this.stderr.trim().split('\n').slice(-3).join('\n') || `claude exited (${String(code ?? signal)})`))),
@@ -244,6 +247,20 @@ export class ChatSession {
     this.update({ ...this.state, permissions: this.state.permissions.filter((p) => p.requestId !== requestId) }, true)
   }
 
+  /**
+   * Answers an MCP server's form. Only the form's own fields are sent back: an accepted value the
+   * person left out keeps the field's default. An id that is not waiting (answered, cancelled) is ignored.
+   */
+  answerElicitation(requestId: string, answer: ChatElicitationAnswer): void {
+    const form = this.state.elicitations.find((e) => e.requestId === requestId)
+    if (form === undefined) return
+    const reply = answer.action === 'accept'
+      ? elicitationReply(requestId, 'accept', Object.fromEntries(form.fields.map((f) => [f.name, answer.content[f.name] ?? f.default])))
+      : elicitationReply(requestId, 'decline')
+    this.write(reply)
+    this.update({ ...this.state, elicitations: this.state.elicitations.filter((e) => e.requestId !== requestId) }, true)
+  }
+
   /** Ends the process: SIGTERM, then SIGKILL if it has not gone after a grace period. */
   async stop(): Promise<void> {
     if (!this.running) return
@@ -303,8 +320,8 @@ export class ChatSession {
     if (prompt !== null) this.pending.set(prompt.request.requestId, prompt.pending)
     if (event.type === 'control_cancel_request' && typeof event.request_id === 'string') this.pending.delete(event.request_id)
     if (event.type === 'result') this.pending.clear()
-    // A permission prompt or the end of a turn is shown at once; streamed text can wait a frame.
-    if (prompt !== null || event.type === 'result' || event.type === 'system') urgent = true
+    // A permission prompt, a form or the end of a turn is shown at once; streamed text can wait a frame.
+    if (prompt !== null || event.type === 'control_request' || event.type === 'control_cancel_request' || event.type === 'result' || event.type === 'system') urgent = true
     const waiting = event.type === 'result' ? this.takeSendNow(next) : []
     next = reduce(next, event)
     if (event.type === 'result') {

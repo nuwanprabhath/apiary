@@ -63,6 +63,7 @@ const { buildServices, buildIpcState } = await import('../fixtures/buildService'
 const { registerIpc } = await import('../../src/main/ipc')
 const { createResidents } = await import('../../src/main/app/residentsContainer')
 const { createSchedules } = await import('../../src/main/app/scheduleContainer')
+const { createPlaybooks } = await import('../../src/main/app/playbooksContainer')
 const { TabRegistry } = await import('../../src/main/windows/tabRegistry')
 const { UNCHECKED_SENDERS } = await import('../../src/main/ipc/ipcSenderGuard')
 const { ThemeStore } = await import('../../src/main/theme/themeStore')
@@ -122,6 +123,7 @@ beforeEach(async () => {
       paths: { userData: home, scheduledMessagesFile: join(home, 'scheduled-messages.json'), configRoot: join(home, '.claude') }, os: null, store: built.store, accounts: built.accounts, chat: service.chat, service,
       model: undefined,
     }).service,
+    playbooks: createPlaybooks({ paths: { playbooksFile: join(home, 'playbooks.json'), playbookSessionsDir: join(home, 'playbooks', 'sessions') }, version: '0.0.0' }),
     slack: null,
     theme: {
       store: new ThemeStore(join(home, 'themes.json')),

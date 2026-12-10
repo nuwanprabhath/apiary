@@ -1,0 +1,55 @@
+import { describe, it } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import type { Playbook } from '@shared/playbooks/types'
+import { renderApp } from '../renderApp'
+import { until } from '../helpers'
+import type { FakeApiary } from '../fakeApiary'
+import { FIXTURE_PROJECTS } from '../fakeApiary'
+import { MAINTAINER_PLAYBOOKS, REVIEW, withFollows } from '../playbookFixtures'
+import { reviewUi, type UiWidth } from './review'
+
+const WIDTHS: UiWidth[] = [620, 1000]
+
+/** The fixture's repository on GitLab, so the editor has a known project to offer. */
+const PROJECTS = FIXTURE_PROJECTS.map((p) => (p.path === '/fixture/repo-c'
+  ? { ...p, webLocation: { forge: 'gitlab' as const, webUrl: 'https://gitlab.example.com/paratoo/apps/paratoo-mobile' } }
+  : p))
+
+async function openPlaybooks(playbooks: Playbook[], arrange?: (fake: FakeApiary) => void): Promise<void> {
+  const { fake } = await renderApp({ playbooks, projects: PROJECTS }, arrange)
+  fake.emit('openSettingsDialog')
+  await until(() => document.querySelector('[data-testid="settings-dialog"]') !== null)
+  await userEvent.click(page.getByTestId('settings-nav-playbooks'))
+  await until(() => document.querySelector('[data-testid="playbooks-section"]') !== null && document.querySelector('[data-testid="playbooks-section"] [data-testid^="playbook-"]') !== null)
+}
+
+describe('UI: Settings → Playbooks', () => {
+  it('playbooks: none yet', async () => {
+    await openPlaybooks([])
+    await reviewUi('playbooks empty', { widths: WIDTHS })
+  })
+
+  it('playbooks: the maintainer\'s three, one followed list open', async () => {
+    await openPlaybooks(MAINTAINER_PLAYBOOKS, withFollows)
+    await userEvent.click(page.getByTestId(`playbook-follows-open-${MAINTAINER_PLAYBOOKS[0]?.id ?? ''}`))
+    await reviewUi('playbooks three', { widths: WIDTHS })
+  })
+
+  it('playbooks: a new one with errors', async () => {
+    await openPlaybooks(MAINTAINER_PLAYBOOKS)
+    await userEvent.click(page.getByTestId('playbook-new'))
+    await userEvent.fill(page.getByTestId('playbook-name'), 'Review my MR')
+    await userEvent.fill(page.getByTestId('playbook-text'), 'Run e2e on {{Runner}} and wait for {{mr')
+    await until(() => document.querySelector('[data-testid="playbook-errors"]') !== null)
+    document.querySelector('[data-testid="playbook-editor"]')?.scrollIntoView({ block: 'start' })
+    await reviewUi('playbooks editor error', { widths: WIDTHS })
+  })
+
+  it('playbooks: editing one with fill-ins', async () => {
+    await openPlaybooks(MAINTAINER_PLAYBOOKS)
+    await userEvent.click(page.getByTestId(`playbook-edit-${REVIEW.id}`))
+    await until(() => document.querySelector('[data-testid="playbook-fill-ins"]') !== null)
+    document.querySelector('[data-testid="playbook-fill-ins"]')?.scrollIntoView({ block: 'end' })
+    await reviewUi('playbooks editor fill-ins', { widths: WIDTHS })
+  })
+})

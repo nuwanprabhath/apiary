@@ -4,7 +4,7 @@ import { IPC } from '@shared/api'
 import type { McpAnswer, McpRequest } from '@shared/domain/mcp'
 import {
   isChatPermissionMode,
-  type AsideTurn, type ChatDecision, type ChatEffort, type ChatLifecycle, type ChatModel, type ChatPermissionMode, type ChatPush, type ChatState, type TerminalBusy,
+  type AsideTurn, type ChatDecision, type ChatElicitationAnswer, type ChatEffort, type ChatLifecycle, type ChatModel, type ChatPermissionMode, type ChatPush, type ChatState, type TerminalBusy,
 } from '@shared/domain/chat'
 import type { ResumeConflict } from '@shared/types'
 import { chatPush } from '@shared/chatPush'
@@ -13,6 +13,7 @@ import { extractText, type ClaudeOneShot } from '../claude/claudeOneShot'
 import { asSessionId, UUID_RE, type AccountId, type PtyId, type SessionId } from '@shared/domain/ids'
 import type { LaunchAccounts } from '../accounts/accountService'
 import type { PtyManager } from '../pty/ptyManager'
+import type { LaunchPlaybooks } from '../pty/resumeCommand'
 import type { SessionResolver } from '../sessions/sessionResolver'
 import type { SessionCatalog } from '../sessions/sessionCatalog'
 import type { SessionStore } from '../store/sessionStore'
@@ -67,6 +68,8 @@ export interface ChatServiceDeps {
   sessionAccountsChanged: () => void
   /** The live terminals whose claude is on a session, by pty id (`ptysOnSession`), including a new session's `new:…` one. */
   terminalsOn: (sessionId: SessionId) => string[]
+  /** Asked before every chat starts: the playbook flags, if the session's project has any. */
+  playbooks: LaunchPlaybooks
 }
 
 /**
@@ -145,7 +148,8 @@ export class ChatService {
       throw new Error(`The folder for this session no longer exists: ${cwd ?? 'unknown'}`)
     }
     const permissionMode = opts.permissionMode ?? chatStartMode(configRoot, cwd)
-    return chats.start(sessionId, cwd, { model: opts.model, permissionMode, effort: opts.effort })
+    const extra = await this.deps.playbooks.prepare(cwd, sessionId)
+    return chats.start(sessionId, cwd, { model: opts.model, permissionMode, effort: opts.effort, ...(extra !== null ? { extra } : {}) })
   }
 
   /**
@@ -164,7 +168,8 @@ export class ChatService {
     const account = accounts.defaultId()
     accounts.setAccountOf(sessionId, account)
     const permissionMode = opts.permissionMode ?? chatStartMode(configRoot, cwd)
-    return chats.start(sessionId, cwd, { model: opts.model, permissionMode, effort: opts.effort, fresh: true }, account)
+    const extra = await this.deps.playbooks.prepare(cwd, sessionId)
+    return chats.start(sessionId, cwd, { model: opts.model, permissionMode, effort: opts.effort, fresh: true, ...(extra !== null ? { extra } : {}) }, account)
   }
 
   /** Hears every state `onChanged` is given (observation only); returns how to stop. */
@@ -178,6 +183,9 @@ export class ChatService {
   sendNow(sessionId: SessionId, queuedId: string): void { this.deps.chats.sendNow(sessionId, queuedId) }
   respond(sessionId: SessionId, requestId: string, decision: ChatDecision): void {
     this.deps.chats.respond(sessionId, requestId, decision)
+  }
+  answerElicitation(sessionId: SessionId, requestId: string, answer: ChatElicitationAnswer): void {
+    this.deps.chats.answerElicitation(sessionId, requestId, answer)
   }
   setPermissionMode(sessionId: SessionId, mode: ChatPermissionMode): void { this.deps.chats.setPermissionMode(sessionId, mode) }
   setModel(sessionId: SessionId, model: ChatModel): void { this.deps.chats.setModel(sessionId, model) }
@@ -232,10 +240,14 @@ export class ChatService {
     const live = chats.state(sessionId)
     await chats.stop(sessionId)
     chats.forget(sessionId)
+    // Asked again rather than reusing `launch.opts.extra`: the exit released that token, and a
+    // playbook added since applies from this restart.
+    const extra = await this.deps.playbooks.prepare(launch.cwd, sessionId)
     chats.start(sessionId, launch.cwd, {
       model: live?.model ?? launch.opts.model,
       permissionMode: isChatPermissionMode(live?.permissionMode) ? live.permissionMode : launch.opts.permissionMode,
       effort: live?.effort ?? launch.opts.effort,
+      ...(extra !== null ? { extra } : {}),
     }, accountId)
   }
 

@@ -6,7 +6,7 @@ export interface ChatDeps {
   chat: ChatService
 }
 
-type HandledKeys = 'chatState' | 'chatStart' | 'chatSend' | 'chatAside' | 'chatSendNow' | 'chatInterrupt' | 'chatRespond'
+type HandledKeys = 'chatState' | 'chatStart' | 'chatSend' | 'chatAside' | 'chatSendNow' | 'chatInterrupt' | 'chatRespond' | 'chatElicitationAnswer'
   | 'chatSetPermissionMode' | 'chatSetModel' | 'chatSetEffort' | 'chatStop' | 'chatStopTask' | 'sessionReload' | 'terminalBusy' | 'chatMcp'
 type ListenedKeys = 'chatAttach' | 'chatDetach'
 
@@ -27,6 +27,7 @@ export function chatHandlers(deps: ChatDeps): {
       chatInterrupt: (_e, sessionId) => { chat.interrupt(sessionId) },
       chatSendNow: (_e, sessionId, queuedId) => { chat.sendNow(sessionId, queuedId) },
       chatRespond: (_e, sessionId, requestId, decision) => { chat.respond(sessionId, requestId, decision) },
+      chatElicitationAnswer: (_e, sessionId, requestId, answer) => { chat.answerElicitation(sessionId, requestId, answer) },
       chatSetPermissionMode: (_e, sessionId, mode) => { chat.setPermissionMode(sessionId, mode) },
       chatSetModel: (_e, sessionId, model) => { chat.setModel(sessionId, model) },
       chatSetEffort: (_e, sessionId, effort) => { chat.setEffort(sessionId, effort) },

@@ -14,10 +14,14 @@ import { ToolCall } from './ToolCall'
 import { AskedQuestion } from './AskedQuestion'
 import { ASK_USER_QUESTION, isAskInput } from '@shared/askQuestion'
 import { PermissionCard } from './PermissionCard'
+import { ElicitationCard } from './ElicitationCard'
+import { FollowingRow } from './FollowingRow'
 import { WorkingLine } from './WorkingLine'
 import { sendChatNow } from '../../state/chatStore'
 
 interface Props {
+  /** The session the conversation is of: where a "Following" row sends a playbook's new version. */
+  sessionId: SessionId
   items: ChatItem[]
   /** The session's chat, when it has run as one this launch — for what is live right now. */
   chat: ChatState | null
@@ -87,6 +91,8 @@ function sameItem(a: ChatItem, b: ChatItem): boolean {
     case 'loaded': return b.kind === 'loaded' && a.text === b.text && a.name === b.name
     case 'scheduled': return b.kind === 'scheduled' && a.text === b.text
     case 'compact_summary': return b.kind === 'compact_summary' && a.text === b.text
+    case 'following': return b.kind === 'following' && a.name === b.name && a.text === b.text && a.timestampMs === b.timestampMs
+      && JSON.stringify(a.header) === JSON.stringify(b.header)
   }
 }
 
@@ -128,7 +134,7 @@ function Notice({ text, status }: { text: string; status: string | null }): JSX.
 interface Answering { asking: boolean; onShowTerminal: (() => void) | null }
 
 const Item = memo(function Item(
-  { item, timing, onOpenImage, answering }: { item: ChatItem; timing: Timing; onOpenImage: (src: string) => void; answering: Answering },
+  { sessionId, item, timing, onOpenImage, answering }: { sessionId: SessionId; item: ChatItem; timing: Timing; onOpenImage: (src: string) => void; answering: Answering },
 ): JSX.Element | null {
   switch (item.kind) {
     case 'user':
@@ -174,8 +180,10 @@ const Item = memo(function Item(
       return <ScheduledMessage text={item.text} />
     case 'compact_summary':
       return <CompactSummaryMessage text={item.text} />
+    case 'following':
+      return <FollowingRow sessionId={sessionId} call={item} />
   }
-}, (prev, next) => prev.timing?.seconds === next.timing?.seconds && prev.timing?.tokens === next.timing?.tokens
+}, (prev, next) => prev.sessionId === next.sessionId && prev.timing?.seconds === next.timing?.seconds && prev.timing?.tokens === next.timing?.tokens
   && prev.onOpenImage === next.onOpenImage && prev.answering.asking === next.answering.asking
   && prev.answering.onShowTerminal === next.answering.onShowTerminal && sameItem(prev.item, next.item))
 
@@ -240,7 +248,7 @@ function useOpenedMidTurn(busy: boolean): boolean {
 
 /** Everything above the live part comes from the session's JSONL; the live part (streamed reply,
  *  permission prompts, working line) comes from the chat process. */
-export function ChatTimeline({ items, chat, queued, onOpenImage, onDecide, terminalBusy = false, onShowTerminal = null, terminalAsking = false }: Props): JSX.Element {
+export function ChatTimeline({ sessionId, items, chat, queued, onOpenImage, onDecide, terminalBusy = false, onShowTerminal = null, terminalAsking = false }: Props): JSX.Element {
   const prompt = lastPrompt(items)
   const streaming = chat?.streaming ?? null
   const busy = chat?.status === 'busy'
@@ -250,7 +258,7 @@ export function ChatTimeline({ items, chat, queued, onOpenImage, onDecide, termi
   return (
     <div className="chat-timeline" data-testid="chat-timeline">
       {prompt !== null && <StickyPrompt prompt={prompt} />}
-      {items.map((item) => <Item key={item.key} item={item} timing={item.kind === 'thinking' ? chat?.thoughts[item.uuid] : undefined} onOpenImage={onOpenImage} answering={answering} />)}
+      {items.map((item) => <Item key={item.key} sessionId={sessionId} item={item} timing={item.kind === 'thinking' ? chat?.thoughts[item.uuid] : undefined} onOpenImage={onOpenImage} answering={answering} />)}
       {streaming !== null && streaming.text !== '' && (
         <div className="chat-row chat-streaming" data-testid="chat-streaming">
           <span className="chat-dot" aria-hidden="true" />
@@ -276,7 +284,10 @@ export function ChatTimeline({ items, chat, queued, onOpenImage, onDecide, termi
       {chat?.permissions.map((p) => (
         <PermissionCard key={p.requestId} request={p} onDecide={(d) => { onDecide(p.requestId, d) }} />
       ))}
-      {busy && chat.permissions.length === 0 && (
+      {chat?.elicitations.map((e) => (
+        <ElicitationCard key={e.requestId} sessionId={chat.sessionId} form={e} />
+      ))}
+      {busy && chat.permissions.length === 0 && chat.elicitations.length === 0 && (
         <WorkingLine
           since={chat.turnStartedAt}
           thinkingTokens={streaming?.thinking === true ? streaming.thinkingTokens : null}

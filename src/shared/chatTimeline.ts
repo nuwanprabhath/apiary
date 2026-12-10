@@ -2,6 +2,17 @@ import type { TranscriptMessage } from './domain/transcript'
 import { ASK_USER_QUESTION, summarizeQuestions } from './askQuestion'
 import { teammateMessage } from './teammateMessage'
 import { inputField as field } from './backgroundTasks'
+import { isRecord } from './guards'
+import { FOLLOWING_TOOL, followingBody, parseFollowingHeader, type FollowingHeader } from './playbooks/followingHeader'
+
+/** A playbook `following` call as its row draws it; `header` is null while the result has not come back. */
+export interface FollowingCall {
+  /** The playbook's name: the header's once the result is in, else what the call asked for. */
+  name: string
+  header: FollowingHeader | null
+  text: string
+  timestampMs: number | null
+}
 
 /**
  * The transcript as the chat view draws it. In the session file a tool call and its result are two
@@ -25,6 +36,8 @@ export type ChatItem =
   | { kind: 'scheduled'; key: string; text: string }
   /** The summary Claude Code wrote in place of the conversation when it compacted. */
   | { kind: 'compact_summary'; key: string; text: string }
+  /** A playbook being followed (`following` and its result). */
+  | ({ kind: 'following'; key: string } & FollowingCall)
 
 const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/
 
@@ -162,11 +175,45 @@ export function stillQueued<Q extends { text: string; sentAt: number }>(queued: 
   return left.length === queued.length ? queued : left
 }
 
-export function chatItems(messages: TranscriptMessage[]): ChatItem[] {
-  const results = new Map<string, { content: string; isError: boolean }>()
+type ToolResult = { content: string; isError: boolean; timestampMs: number | null }
+
+function toolResults(messages: TranscriptMessage[]): Map<string, ToolResult> {
+  const results = new Map<string, ToolResult>()
   for (const m of messages) {
-    for (const b of m.blocks) if (b.type === 'tool_result') results.set(b.toolUseId, { content: b.content, isError: b.isError })
+    for (const b of m.blocks) if (b.type === 'tool_result') results.set(b.toolUseId, { content: b.content, isError: b.isError, timestampMs: m.timestampMs })
   }
+  return results
+}
+
+/** A `following` call as a row, or null when its result carries no header (a refusal such as a
+ *  stale form): that one stays an ordinary tool call. */
+function followingCall(input: unknown, result: ToolResult | undefined): FollowingCall | null {
+  if (result === undefined) {
+    const name = isRecord(input) && typeof input.name === 'string' ? input.name : ''
+    return { name, header: null, text: '', timestampMs: null }
+  }
+  const header = parseFollowingHeader(result.content)
+  if (header === null) return null
+  return { name: header.name, header, text: followingBody(result.content), timestampMs: result.timestampMs }
+}
+
+/** Every playbook `following` call in `messages` that draws as a row, by its tool-use id: what the
+ *  transcript view, which draws a call and its result apart, needs to draw them as one row. */
+export function followingCalls(messages: TranscriptMessage[]): Map<string, FollowingCall> {
+  const results = toolResults(messages)
+  const calls = new Map<string, FollowingCall>()
+  for (const m of messages) {
+    for (const b of m.blocks) {
+      if (b.type !== 'tool_use' || b.name !== FOLLOWING_TOOL) continue
+      const call = followingCall(b.input, results.get(b.id))
+      if (call !== null) calls.set(b.id, call)
+    }
+  }
+  return calls
+}
+
+export function chatItems(messages: TranscriptMessage[]): ChatItem[] {
+  const results = toolResults(messages)
   const items: ChatItem[] = []
   for (const m of messages) {
     if (m.role === 'user') {
@@ -194,7 +241,12 @@ export function chatItems(messages: TranscriptMessage[]): ChatItem[] {
       const key = `${m.uuid}:${String(i)}`
       if (b.type === 'text' && b.text.trim() !== '') items.push({ kind: 'text', key, text: b.text, timestampMs: m.timestampMs })
       else if (b.type === 'thinking') items.push({ kind: 'thinking', key, uuid: m.uuid, text: b.text })
-      else if (b.type === 'tool_use') items.push({ kind: 'tool', key, name: b.name, input: b.input, result: results.get(b.id) ?? null })
+      else if (b.type === 'tool_use') {
+        const result = results.get(b.id)
+        const following = b.name === FOLLOWING_TOOL ? followingCall(b.input, result) : null
+        if (following !== null) items.push({ kind: 'following', key, ...following })
+        else items.push({ kind: 'tool', key, name: b.name, input: b.input, result: result === undefined ? null : { content: result.content, isError: result.isError } })
+      }
     })
   }
   return items
@@ -202,17 +254,19 @@ export function chatItems(messages: TranscriptMessage[]): ChatItem[] {
 
 /**
  * The conversation without its tool calls: every `tool_use` and `tool_result` block gone except a
- * question's, and a message that carried nothing else gone with it (an assistant turn that only ran
+ * question's and a playbook `following` call's, and a message that carried nothing else gone with it (an assistant turn that only ran
  * a command, the user-role message that only held its result). What is left is what you said and
  * what Claude said.
  * A message with no tool block is returned as is, so a memoised row keeps its identity.
  */
 export function withoutToolCalls(messages: TranscriptMessage[]): TranscriptMessage[] {
   // A question to you is the conversation, not a tool's input and output: in a session running in
-  // its terminal it is the only sign that Claude is waiting.
-  const questions = new Set(messages.flatMap((m) => m.blocks.flatMap((b) => (b.type === 'tool_use' && b.name === ASK_USER_QUESTION ? [b.id] : []))))
+  // its terminal it is the only sign that Claude is waiting. A playbook being followed is how the
+  // work is being done, so its row stays too.
+  const kept = (name: string): boolean => name === ASK_USER_QUESTION || name === FOLLOWING_TOOL
+  const keep = new Set(messages.flatMap((m) => m.blocks.flatMap((b) => (b.type === 'tool_use' && kept(b.name) ? [b.id] : []))))
   const isTool = (b: TranscriptMessage['blocks'][number]): boolean =>
-    (b.type === 'tool_use' && !questions.has(b.id)) || (b.type === 'tool_result' && !questions.has(b.toolUseId))
+    (b.type === 'tool_use' && !keep.has(b.id)) || (b.type === 'tool_result' && !keep.has(b.toolUseId))
   return messages.flatMap((m) => {
     if (!m.blocks.some(isTool)) return [m]
     const blocks = m.blocks.filter((b) => !isTool(b))

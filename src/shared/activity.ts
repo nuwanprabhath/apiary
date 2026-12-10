@@ -124,7 +124,7 @@ export function withBackgroundTasks(status: ActivityStatus, running: number): Ac
 
 export function chatActivity(chat: ChatState | null): ActivityStatus {
   if (chat === null || chat.status === 'exited') return 'stopped'
-  if (chat.permissions.length > 0) return 'waiting'
+  if (chat.permissions.length > 0 || chat.elicitations.length > 0) return 'waiting'
   if (chat.status === 'busy') return 'running'
   return withBackgroundTasks('idle', chat.backgroundTasks?.length ?? 0)
 }

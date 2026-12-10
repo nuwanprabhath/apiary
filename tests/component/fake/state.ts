@@ -20,6 +20,7 @@ import type { LibraryPatch, LibrarySnapshot } from '@shared/libraryState'
 import type { AccountsState } from '@shared/domain/accounts'
 import type { SlackStatus } from '@shared/domain/slack'
 import type { ScheduleDefault, SchedulesState } from '@shared/domain/schedule'
+import type { Playbook } from '@shared/playbooks/types'
 import type { ResidentAttention, ResidentMessage, ResidentPending, ResidentProgress, ResidentPermissionRequest } from '@shared/domain/residents'
 import type { PetSpec } from '@shared/pets/spec'
 import type { PetsState } from '@shared/pets/state'
@@ -98,6 +99,8 @@ export interface FakeOptions {
   schedules?: Partial<SchedulesState>
   /** What `scheduleDefault` answers for a known session. Default: an hour from now. */
   scheduleDefault?: ScheduleDefault | null
+  /** Main's playbooks. Default: none. */
+  playbooks?: Playbook[]
   /** Main's Slack connection. Default: not set up, on a machine with a keychain. */
   slack?: Partial<SlackStatus>
 }
@@ -172,6 +175,13 @@ export interface FakeState {
   schedules: SchedulesState
   scheduleDefault: ScheduleDefault | null
   slack: SlackStatus
+  /** Main's playbooks, and the sessions that followed each (by playbook id). */
+  playbooks: Playbook[]
+  playbookFollows: Map<string, { sessionId: string; at: string }[]>
+  /** Per session: its GitLab project and whether its claude got playbooks (`playbooksSessionInfo`). Default: none. */
+  playbookSessions: Map<string, { project: string | null; launchedWith: boolean }>
+  /** The sessions whose playbooks are paused. */
+  playbooksPaused: Set<string>
   /** The schedules "Send now" sent, in order. */
   scheduleSent: string[]
   /** The usage meter's consent answer `privacyStatus` reports; a test sets it. */

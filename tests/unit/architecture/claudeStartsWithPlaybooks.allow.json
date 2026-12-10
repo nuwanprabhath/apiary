@@ -1,0 +1,6 @@
+[
+  {
+    "key": "src/main/terminals/terminalService.ts: login(accountId: AccountId): NewSessionInfo {",
+    "reason": "A login runs claude in the home folder only so the person can sign in to an account; it is not a session in a project, so there are no playbooks to give it."
+  }
+]

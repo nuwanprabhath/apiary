@@ -104,6 +104,41 @@ export function isChatDecision(value: unknown): value is ChatDecision {
   return false
 }
 
+/** One text field of an MCP server's form: the property's name, its label and the value it starts with. */
+export interface ChatElicitationField {
+  name: string
+  title: string
+  default: string
+}
+
+/**
+ * An MCP server asking the person to fill in a form (an MCP `elicitation/create` in form mode,
+ * which claude passes on as a `control_request` `elicitation`). Every field is a text field.
+ */
+export interface ChatElicitation {
+  requestId: string
+  serverName: string
+  message: string
+  fields: ChatElicitationField[]
+}
+
+/** The person's answer to a form: the values they accepted, or a decline. */
+export type ChatElicitationAnswer =
+  | { action: 'accept'; content: Record<string, string> }
+  | { action: 'decline' }
+
+const MAX_ELICITATION_FIELDS = 50
+
+export function isChatElicitationAnswer(value: unknown): value is ChatElicitationAnswer {
+  if (value === null || typeof value !== 'object') return false
+  const v = value as Record<string, unknown>
+  if (v.action === 'decline') return true
+  if (v.action !== 'accept' || v.content === null || typeof v.content !== 'object' || Array.isArray(v.content)) return false
+  const entries = Object.entries(v.content)
+  return entries.length <= MAX_ELICITATION_FIELDS
+    && entries.every(([k, a]) => k.length <= 200 && typeof a === 'string' && a.length <= 10_000)
+}
+
 export type ChatStatus = 'starting' | 'idle' | 'busy' | 'exited'
 
 export interface ChatState {
@@ -133,6 +168,8 @@ export interface ChatState {
   /** When the turn in progress started, for the working line's clock; null when idle. */
   turnStartedAt: number | null
   permissions: ChatPermissionRequest[]
+  /** Forms MCP servers are waiting on the person to fill in, oldest first. */
+  elicitations: ChatElicitation[]
   /** Tokens in Claude's context after the latest reply, and the model's window. */
   contextUsed: number | null
   contextWindow: number | null
@@ -211,6 +248,7 @@ export function emptyChatState(sessionId: SessionId): ChatState {
     thoughts: {},
     turnStartedAt: null,
     permissions: [],
+    elicitations: [],
     contextUsed: null,
     contextWindow: null,
     error: null,

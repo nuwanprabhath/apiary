@@ -905,3 +905,87 @@ button.folder-crumb:hover:not(:disabled) { background: var(--selected); color: v
 .reference-card-job-stage { color: var(--muted); }
 .reference-card-labels { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
 .reference-card-label { padding: 0 var(--space-xs); border-radius: var(--radius-sm); background: var(--field-bg); font-size: 11px; }
+
+/* Settings → Playbooks: a card per playbook, and the editor in place of the list. */
+.playbooks-section { display: flex; flex-direction: column; gap: var(--space-lg); }
+.playbooks-toolbar { display: flex; justify-content: flex-end; }
+.playbooks-empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-md); }
+.playbooks-empty p { margin: 0; }
+.playbook-card { display: flex; flex-direction: column; gap: var(--space-md); padding: var(--space-lg); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--control-bg); min-width: 0; }
+.playbook-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-ml); }
+.playbook-card-title { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
+.playbook-card-name, .playbook-card-when { overflow-wrap: anywhere; }
+.playbook-card[data-enabled="false"] .playbook-card-name { color: var(--muted); }
+.playbook-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm) var(--space-ml); }
+.playbook-card-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.playbook-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); min-width: 0; }
+.playbook-chip {
+  display: inline-flex; align-items: center; gap: var(--space-xs); max-width: 100%;
+  min-height: var(--control-height-sm); padding: 0 var(--space-md);
+  border: 1px solid var(--border); border-radius: var(--radius-pill);
+  background: var(--field-bg); color: var(--text); font: inherit; font-size: 12px;
+}
+.playbook-chip svg { flex: none; width: var(--icon-size-sm); height: var(--icon-size-sm); }
+.playbook-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.playbook-chip-remove {
+  display: inline-grid; place-items: center; flex: none; padding: 0; margin-right: calc(-1 * var(--space-xs));
+  border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); cursor: pointer;
+}
+.playbook-chip-remove:hover, .playbook-chip-remove:focus-visible { color: var(--text); background: var(--hover); outline: none; }
+.playbook-suggestion { cursor: pointer; color: var(--muted); border-style: dashed; }
+.playbook-suggestion:hover, .playbook-suggestion:focus-visible { color: var(--text); border-color: var(--accent); outline: none; }
+.playbook-mode-tag {
+  display: inline-flex; align-items: center; min-height: var(--control-height-sm); padding: 0 var(--space-md);
+  border-radius: var(--radius-pill); background: var(--selected); color: var(--text); font-size: 12px; font-weight: 600;
+}
+.playbook-follows-count {
+  padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline;
+}
+.playbook-follows-count:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-xs); }
+.playbook-follows-list { display: flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-sm) var(--space-md); border-left: 2px solid var(--border); }
+.playbook-follows-item { overflow-wrap: anywhere; }
+
+.playbook-editor { display: flex; flex-direction: column; gap: var(--space-lg); min-width: 0; }
+.playbook-editor-title { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.playbook-field { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
+.playbook-input.search, .playbook-field select.playbook-input { width: 100%; max-width: 100%; margin-bottom: 0; }
+.playbook-projects-add { display: flex; gap: var(--space-sm); align-items: center; }
+.playbook-projects-add .playbook-input.search { flex: 1; min-width: 0; width: auto; }
+.playbook-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-md); }
+.playbook-mode {
+  display: flex; flex-direction: column; gap: var(--space-xs);
+  padding: var(--space-ml); border: 1px solid var(--border); border-radius: var(--radius-panel);
+  background: var(--control-bg); cursor: pointer;
+}
+.playbook-mode:hover { background: var(--control-bg-hover); }
+.playbook-mode[data-active="true"] { border-color: var(--accent); }
+.playbook-mode:has(input:focus-visible) { box-shadow: var(--focus-ring); }
+.playbook-mode-name { font-weight: 600; }
+.playbook-mode-help { color: var(--muted); font-size: 12px; line-height: 1.4; }
+
+/* The instructions: the textarea's text over a layer that draws only the fill-in marks. Both boxes
+   have the same font, padding, border and scrollbar gutter, or a mark drifts off its words. */
+.playbook-text-wrap { position: relative; border-radius: var(--radius-panel); background: var(--field-bg); }
+.playbook-text-box {
+  box-sizing: border-box; width: 100%; margin: 0;
+  padding: var(--space-md) var(--control-padding-x);
+  border: 1px solid transparent; border-radius: var(--radius-panel);
+  font-family: var(--font-ui); font-size: 12px; line-height: 1.5; letter-spacing: normal; tab-size: 4;
+  white-space: pre-wrap; overflow-wrap: break-word; word-break: normal;
+  scrollbar-gutter: stable;
+}
+.playbook-text-highlight { position: absolute; inset: 0; overflow: hidden; color: transparent; pointer-events: none; }
+.playbook-text {
+  position: relative; display: block; resize: vertical; overflow-y: auto;
+  border-color: var(--border); background: transparent; color: var(--text); caret-color: var(--text);
+}
+.playbook-text:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+.playbook-mark { color: transparent; border-radius: var(--radius-xs); background: color-mix(in sRGB, var(--accent) 30%, transparent); }
+.playbook-mark[data-bad="true"] { background: color-mix(in sRGB, var(--danger) 35%, transparent); }
+.playbook-fill-ins { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+.playbook-fill-in { font-family: var(--font-mono); }
+.playbook-fill-in-default { color: var(--muted); }
+.playbook-fill-in-default::before { content: "= "; }
+.playbook-errors { display: flex; flex-direction: column; gap: var(--space-xs); }
+.playbook-editor-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.playbook-editor-actions { display: flex; flex-wrap: wrap; gap: var(--space-md); }

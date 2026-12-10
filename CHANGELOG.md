@@ -4,6 +4,28 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.107.0] - 2026-12-10
+
+### Added
+
+- Playbooks: ways you want certain work done, word for word, kept in Settings → Playbooks instead of pasted into
+  each session. Each has a name, the moment it is for ("After I add human reviewers to the MR"), its instructions with
+  `{{fill-ins}}` (`{{runner: nuwan-runner}}` gives a default), a mode ("Follow it and say so" or "Ask me first") and
+  the GitLab projects it applies to. A session Apiary starts in one of those projects can see them; when its work
+  reaches a playbook's moment it asks to follow it, and you get a form with the fill-ins filled in with what you gave
+  last time. The terminal draws the form; a chat shows it as a card. A "Following …" row in the chat and the
+  transcript shows what it followed and with which values, says when the playbook was edited since (with "Send the
+  new version"), and stays visible with tool calls hidden. A Playbooks button next to the model button lists the
+  project's playbooks, pauses them in that session, and starts one now. Settings shows how often each was followed.
+  A session that was running before its project's first playbook gets them after a restart.
+- A chat shows any MCP server's form request (an elicitation) as a card, and answers it.
+- The live Claude Code check covers the playbook form in the terminal and in a chat.
+
+### Security
+
+- Each session gets its own token for the playbooks server, scoped to its project, kept in a 0600 file (never on the
+  command line) and revoked when the session's `claude` exits. The server listens on 127.0.0.1 only.
+
 ## [1.106.1] - 2026-12-10
 
 ### Fixed

@@ -1,5 +1,5 @@
 import {
-  isChatEffort, type ChatCommand, type ChatDecision, type ChatEffort, type ChatModelInfo, type ChatPermissionRequest, type ChatState,
+  isChatEffort, type ChatCommand, type ChatDecision, type ChatEffort, type ChatElicitation, type ChatElicitationField, type ChatModelInfo, type ChatPermissionRequest, type ChatState,
 } from '@shared/domain/chat'
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import { answersProblem, ASK_USER_QUESTION } from '@shared/askQuestion'
@@ -14,8 +14,9 @@ import { toMessage } from '../transcript/transcriptReader'
  * - It writes one per line: `system` (`init` carries the model and permission mode), `stream_event`
  *   (the API's own streaming events, for text as it is written), whole `assistant`/`user` messages
  *   (with the same `uuid`s the session's JSONL gets), `control_request` `can_use_tool` (a permission
- *   prompt, answered with a `control_response`), `control_cancel_request`, and `result` at the end
- *   of every turn.
+ *   prompt, answered with a `control_response`), `control_request` `elicitation` (an MCP server's
+ *   form, 2.1.341, answered the same way), `control_cancel_request`, and `result` at the end of
+ *   every turn.
  *
  * Everything here is pure; `chatSession.ts` owns the process.
  */
@@ -99,6 +100,43 @@ export function permissionRequestOf(event: Line): { request: ChatPermissionReque
     },
     pending: { toolName: typeof req.tool_name === 'string' ? req.tool_name : 'tool', input: req.input, suggestions },
   }
+}
+
+/** A schema property's starting value as text: its `default`, or '' for none. */
+function fieldDefault(value: unknown): string {
+  if (value === undefined || value === null) return ''
+  return typeof value === 'string' ? value : JSON.stringify(value)
+}
+
+/**
+ * An MCP server's form, from a `control_request` `elicitation` in form mode (claude 2.1.341:
+ * `mcp_server_name`, `message`, `requested_schema`, `property_order`), or null for any other line.
+ * Every property becomes a text field, in `property_order` and then the schema's own order.
+ */
+export function elicitationRequestOf(event: Line): ChatElicitation | null {
+  if (event.type !== 'control_request' || typeof event.request_id !== 'string') return null
+  const req = event.request as Line | undefined
+  if (req?.subtype !== 'elicitation' || (req.mode !== undefined && req.mode !== 'form')) return null
+  const schema = req.requested_schema as Line | undefined
+  const properties = (schema?.properties !== null && typeof schema?.properties === 'object' ? schema.properties : {}) as Record<string, Line | undefined>
+  const named = Array.isArray(req.property_order) ? req.property_order.filter((n): n is string => typeof n === 'string' && Object.hasOwn(properties, n)) : []
+  const order = [...new Set([...named, ...Object.keys(properties)])]
+  const fields = order.map((name): ChatElicitationField => {
+    const p = properties[name]
+    return { name, title: typeof p?.title === 'string' && p.title !== '' ? p.title : name, default: fieldDefault(p?.default) }
+  })
+  return {
+    requestId: event.request_id,
+    serverName: typeof req.mcp_server_name === 'string' ? req.mcp_server_name : 'an MCP server',
+    message: typeof req.message === 'string' ? req.message : '',
+    fields,
+  }
+}
+
+/** The answer to an elicitation, as claude 2.1.341 reads it: `{ action, content }` inside a `control_response`. */
+export function elicitationReply(requestId: string, action: 'accept' | 'decline', content?: Record<string, string>): Line {
+  const response = action === 'accept' ? { action, content: content ?? {} } : { action }
+  return { type: 'control_response', response: { subtype: 'success', request_id: requestId, response } }
 }
 
 /** claude's slash commands, from its answer to `initialize` (`response.commands`). */
@@ -297,12 +335,20 @@ export function reduce(state: ChatState, event: Line, now: number = Date.now()):
       return { ...working(state, now), live, thoughts, streaming: null, contextUsed: used ?? state.contextUsed }
     }
     case 'control_request': {
+      const form = elicitationRequestOf(event)
+      if (form !== null) {
+        return state.elicitations.some((e) => e.requestId === form.requestId) ? state : { ...state, elicitations: [...state.elicitations, form] }
+      }
       const prompt = permissionRequestOf(event)
       if (prompt === null || state.permissions.some((p) => p.requestId === prompt.request.requestId)) return state
       return { ...state, permissions: [...state.permissions, prompt.request] }
     }
     case 'control_cancel_request':
-      return { ...state, permissions: state.permissions.filter((p) => p.requestId !== event.request_id) }
+      return {
+        ...state,
+        permissions: state.permissions.filter((p) => p.requestId !== event.request_id),
+        elicitations: state.elicitations.filter((e) => e.requestId !== event.request_id),
+      }
     case 'result': {
       // A local command (`/context`) is never replayed, so the turn that answered it drops it here.
       const queued = state.queued.filter((q) => !q.text.startsWith('/'))
@@ -313,6 +359,7 @@ export function reduce(state: ChatState, event: Line, now: number = Date.now()):
         streaming: null,
         turnStartedAt: null,
         permissions: [],
+        elicitations: [],
         queued,
         contextWindow: windowOf(event) ?? state.contextWindow,
         lastTurn: {

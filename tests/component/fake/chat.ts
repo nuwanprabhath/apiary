@@ -11,13 +11,19 @@
 import type { ApiaryApi } from '@shared/api'
 import { chatActivity, type ActivityStatus } from '@shared/activity'
 import { chatPush } from '@shared/chatPush'
-import { emptyChatState, type ChatState } from '@shared/domain/chat'
+import { emptyChatState, type ChatElicitation, type ChatState } from '@shared/domain/chat'
 import type { McpAnswer, McpServer } from '@shared/domain/mcp'
 import type { Env } from './state'
 
 type ChatApi = Pick<ApiaryApi,
-  | 'chatState' | 'chatStart' | 'chatSend' | 'chatAside' | 'chatSendNow' | 'chatInterrupt' | 'chatRespond' | 'chatSetPermissionMode' | 'chatSetModel'
+  | 'chatState' | 'chatStart' | 'chatSend' | 'chatAside' | 'chatSendNow' | 'chatInterrupt' | 'chatRespond' | 'chatElicitationAnswer' | 'chatSetPermissionMode' | 'chatSetModel'
   | 'chatSetEffort' | 'chatStop' | 'chatStopTask' | 'sessionReload' | 'terminalBusy' | 'chatAttach' | 'chatDetach' | 'chatMcp'>
+
+/** The form `tests/fixtures/fake-claude-chat.mjs` sends for `elicit me`. */
+const ELICIT_ME: ChatElicitation = {
+  requestId: 'elicit-1', serverName: 'apiary-playbooks', message: 'Which runner should e2e run on?',
+  fields: [{ name: 'runner', title: 'runner', default: 'nuwan-runner' }],
+}
 
 /** How long the background task runs: as long as the fixture's `sleep 1`. */
 const BACKGROUND_TASK_MS = 1000
@@ -117,6 +123,8 @@ export function chatApi(env: Env): ChatApi {
         ...c, status: 'busy', error: null, turnStartedAt: c.turnStartedAt ?? Date.now(),
         queued: [...c.queued, { id: `queued-${String(c.queued.length + 1)}`, text, sentAt: Date.now() }],
       })
+      // As the fixture does: an MCP server's form, which waits for its answer.
+      if (text === 'elicit me') setChat({ ...running(id), elicitations: [ELICIT_ME] })
       if (text.includes('background')) endTurnWithBackgroundTask(id, text.includes('long') ? 'long' : text.includes('held') ? 'held' : null)
     },
     // As main does: refused when empty, otherwise answered apart from the chat, which is left as it was.
@@ -133,6 +141,12 @@ export function chatApi(env: Env): ChatApi {
     chatRespond: async (id, requestId) => {
       const c = running(id)
       if (c.permissions.some((p) => p.requestId === requestId)) setChat({ ...c, permissions: c.permissions.filter((p) => p.requestId !== requestId) })
+    },
+    // As main does: an answer sends the form's reply and the card goes; the fixture's turn then ends.
+    chatElicitationAnswer: async (id, requestId) => {
+      const c = running(id)
+      if (!c.elicitations.some((e) => e.requestId === requestId)) return
+      setChat({ ...c, elicitations: c.elicitations.filter((e) => e.requestId !== requestId), status: 'idle', turnStartedAt: null, queued: [] })
     },
     chatSetPermissionMode: async (id, permissionMode) => { setChat({ ...running(id), permissionMode }) },
     chatSetModel: async (id, model) => { setChat({ ...running(id), model }) },

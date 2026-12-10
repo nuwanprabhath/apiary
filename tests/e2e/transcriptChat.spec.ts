@@ -21,7 +21,7 @@ test.beforeEach(async () => {
 
 test.afterEach(async () => { await h.close() })
 
-test('a message sent from the transcript is answered there, tools and all, without switching to the terminal', async () => {
+test('a message sent from the transcript is answered there, tools, a permission and an MCP form and all, without switching to the terminal', async () => {
   await sidebarSession(h.page, 'Fix CSV export bug').click()
   await expect(h.page.getByTestId('chat-timeline')).toBeVisible()
 
@@ -41,6 +41,16 @@ test('a message sent from the transcript is answered there, tools and all, witho
   await expect(tool.getByTestId('chat-tool-in')).toHaveText('echo fake-ran')
   await expect(tool.getByTestId('chat-tool-out')).toHaveText('fake-ran')
   await expect(h.page.getByTestId('chat-text').last()).toContainText('The command ran.')
+
+  // An MCP server's form: the card shows its default, and Accept sends the edited value back.
+  await h.page.getByTestId('composer-input').fill('elicit me')
+  await h.page.getByTestId('composer-input').press('Enter')
+  await expect(h.page.getByTestId('chat-elicitation')).toContainText('Which runner should e2e run on?')
+  await expect(h.page.getByTestId('chat-elicitation-field-runner')).toHaveValue('nuwan-runner')
+  await h.page.getByTestId('chat-elicitation-field-runner').fill('e2e-runner')
+  await h.page.getByTestId('chat-elicitation-accept').click()
+  await expect(h.page.getByTestId('chat-text').last()).toContainText('ELICITED accept {"runner":"e2e-runner"}')
+  await expect(h.page.getByTestId('chat-elicitation')).toHaveCount(0)
 
   // Never left the transcript, and no terminal was started for it.
   await expect(h.page.getByTestId('view-transcript')).toHaveAttribute('data-active', 'true')

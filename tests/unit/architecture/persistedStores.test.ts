@@ -27,6 +27,7 @@ const OWNERS: Record<string, string> = {
   'accounts.json': 'src/main/accounts/accountService.ts',
   'slack.json': 'src/main/slack/slackStore.ts',
   'scheduled-messages.json': 'src/main/schedule/scheduleStore.ts',
+  'playbooks.json': 'src/main/playbooks/playbookStore.ts',
 }
 
 const root = resolve(__dirname, '../../..')

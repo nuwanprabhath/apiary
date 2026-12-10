@@ -253,6 +253,10 @@
 }
 .chat-permission-actions, .chat-permission-deny { display: flex; gap: var(--control-gap); }
 .chat-permission-reason { flex: 1; }
+.chat-elicitation-server { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.chat-elicitation-message { font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; }
+.chat-elicitation-field { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
+.chat-elicitation-label { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 
 .chat-question { display: flex; flex-direction: column; gap: var(--space-md); }
 .chat-question-header {
@@ -920,3 +924,45 @@ button.folded-message-head:focus-visible { outline: none; box-shadow: var(--focu
 .chat-terminal-notice-tag { font-weight: 600; color: var(--accent); }
 .chat-terminal-notice-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm); }
 .chat-terminal-notice-choices { font-size: 12px; white-space: pre-wrap; }
+
+/* A playbook being followed (FollowingRow): one quiet line, its parts wrapping as whole pieces. */
+.chat-following { color: var(--muted); font-size: 12px; }
+.chat-following-line { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-sm); align-items: center; }
+.chat-following-name { color: var(--text); font-weight: 600; }
+.chat-following-value { display: inline-flex; gap: var(--space-sm); min-width: 0; white-space: nowrap; }
+.chat-following-sep { color: var(--muted); }
+.chat-following-note { color: var(--text); }
+.chat-following-toggle {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.chat-following-toggle:hover { text-decoration: underline; }
+.chat-following-toggle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.chat-following-text { margin-top: var(--space-xs); color: var(--text); white-space: pre-wrap; }
+
+/* The playbooks chip beside the model button, and its menu (PlaybooksChip). */
+/* In a narrow row its menu hangs from the composer, not the chip, so it stays inside the pane. */
+.composer-actions > .playbooks-chip { position: static; }
+.playbooks-chip-label { white-space: nowrap; }
+@container (max-width: 520px) { .playbooks-chip-label { display: none; } }
+/* In the narrowest row it goes, last after the account pill and the labels: Send must stay on the
+   row, and the "Following" rows still say what is followed. */
+@container (max-width: 360px) { .composer-actions > .playbooks-chip { display: none; } }
+.playbooks-menu { left: 10px; width: min(320px, calc(100% - 20px)); max-height: min(420px, 60vh); overflow-y: auto; }
+/* With room for the label, it hangs from the chip itself. */
+@container (min-width: 521px) {
+  .composer-actions > .playbooks-chip { position: relative; }
+  .playbooks-menu { left: 0; width: min(320px, 80vw); }
+}
+.playbooks-menu-note { padding: var(--space-xs) var(--space-md); color: var(--muted); font-size: 12px; }
+.playbooks-menu-row { display: flex; gap: var(--space-ml); align-items: center; padding: var(--row-padding-y-lg) var(--space-md); }
+.playbooks-menu-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.playbooks-menu-last { flex: none; color: var(--accent); font-size: 12px; }
+.playbooks-menu-divider { margin: var(--space-xs) 0; border-top: 1px solid var(--border); }
+/* Inline under its item, on the menu's own surface. */
+.playbooks-menu .playbooks-start-menu { padding: 0 0 0 var(--space-md); border: 0; background: var(--bg-popover, var(--bg-panel)); box-shadow: none; }

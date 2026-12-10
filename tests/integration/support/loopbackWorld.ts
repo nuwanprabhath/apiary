@@ -20,6 +20,7 @@ import { createRemoteConnecting, createRemoteServing } from '../../../src/main/a
 import { createResidents } from '../../../src/main/app/residentsContainer'
 import { createSchedules } from '../../../src/main/app/scheduleContainer'
 import { createSlack } from '../../../src/main/app/slackContainer'
+import { createPlaybooks } from '../../../src/main/app/playbooksContainer'
 import { createAppPrivacy } from '../../../src/main/app/privacyContainer'
 import { fakeSlack } from '../../fixtures/fakeSlack'
 import { memoryCipher } from '../../fixtures/memoryCipher'
@@ -198,7 +199,13 @@ export async function buildLoopbackWorld(
   }, true)
 
   const tabRegistry = new TabRegistry()
+  // Wired as the app wires it: built before the services, which ask it at every claude start.
+  const playbooks = createPlaybooks({
+    paths: { playbooksFile: join(home, 'playbooks.json'), playbookSessionsDir: join(home, 'playbooks', 'sessions') }, version: '0.0.0',
+    cwdOf: (id) => built.store.getSession(id)?.cwd ?? null,
+  })
   const built = buildServices({
+    playbooks: playbooks.launch,
     configRoot: join(home, '.claude'),
     dbPath: join(home, 'apiary.db'),
     detectLive: async () => (liveSession === undefined ? new Map() : new Map([[liveSession, 4242]])),
@@ -293,6 +300,8 @@ export async function buildLoopbackWorld(
     state: ipcState,
     residents,
     schedules: schedules.service,
+    // The app's own factory, over the world's temp folder.
+    playbooks,
     slack,
     privacy: createAppPrivacy(settings).privacy,
     settings,
@@ -370,6 +379,7 @@ export async function buildLoopbackWorld(
     cleanup: async () => {
       ipc.dispose()
       await disposeResidents()
+      await playbooks.launch.dispose()
       schedules.service.dispose()
       await remoteClient.dispose()
       for (const machine of homeMachines) machine.close()

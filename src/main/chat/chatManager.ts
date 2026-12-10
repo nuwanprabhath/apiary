@@ -1,4 +1,4 @@
-import type { ChatDecision, ChatEffort, ChatModel, ChatPermissionMode, ChatState } from '@shared/domain/chat'
+import type { ChatDecision, ChatEffort, ChatElicitationAnswer, ChatModel, ChatPermissionMode, ChatState } from '@shared/domain/chat'
 import type { AccountId, SessionId } from '@shared/domain/ids'
 import type { McpAnswer, McpRequest } from '@shared/domain/mcp'
 import type { LaunchAccounts } from '../accounts/accountService'
@@ -74,7 +74,9 @@ export class ChatManager {
   ): ChatState {
     const existing = this.sessions.get(sessionId)
     if (existing?.running === true) return existing.current
-    const command = buildChatCommand(sessionId, { claudeBin: this.deps.claudeBin(), ...opts })
+    // `extra` is what the caller's `PlaybookLaunch.prepare` gave for this start.
+    const { extra, ...flags } = opts
+    const command = buildChatCommand(sessionId, { claudeBin: this.deps.claudeBin(), ...flags }, extra)
     const isolation = this.deps.isolation
     const proc = spawnLoginShell({
       command, cwd, extraEnv: this.deps.accounts.launchEnv(account),
@@ -102,6 +104,9 @@ export class ChatManager {
   interrupt(sessionId: SessionId): void { this.require(sessionId).interrupt() }
   sendNow(sessionId: SessionId, queuedId: string): void { this.require(sessionId).sendNow(queuedId) }
   respond(sessionId: SessionId, requestId: string, decision: ChatDecision): void { this.require(sessionId).respond(requestId, decision) }
+  answerElicitation(sessionId: SessionId, requestId: string, answer: ChatElicitationAnswer): void {
+    this.require(sessionId).answerElicitation(requestId, answer)
+  }
   setPermissionMode(sessionId: SessionId, mode: ChatPermissionMode): void { this.require(sessionId).setPermissionMode(mode) }
   setModel(sessionId: SessionId, model: ChatModel): void { this.require(sessionId).setModel(model) }
   stopTask(sessionId: SessionId, taskId: string): Promise<void> { return this.require(sessionId).stopTask(taskId) }

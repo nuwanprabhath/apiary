@@ -75,7 +75,9 @@ function setup(overrides: Partial<ChatServiceDeps> = {}) {
   const respawn = vi.fn(async () => {})
   const checkConflict = vi.fn(async () => null)
   const activityChanged = vi.fn()
+  const prepare = vi.fn((_cwd: string, _key: string): Promise<{ mcpConfigPath: string } | null> => Promise.resolve(null))
   const deps = {
+    playbooks: { prepare },
     chats, pty, resolver, store, attachments, configRoot: dir, activityChanged, accounts, sessionAccountsChanged,
     announce: (c: ChatLifecycle) => { announced.push(c) },
     terminals: { resume, respawn },
@@ -87,7 +89,7 @@ function setup(overrides: Partial<ChatServiceDeps> = {}) {
   const service = new ChatService(deps)
   return {
     service, chats, open, attachments, announced, child, pty, store, resolver, resume, respawn, checkConflict, activityChanged,
-    accounts, sessionAccountsChanged,
+    accounts, sessionAccountsChanged, prepare,
   }
 }
 
@@ -397,6 +399,23 @@ describe('ChatService and the terminal', () => {
     expect(chats.has(A)).toBe(true)
     expect(chats.launchOf(A)).toMatchObject({ account: WORK, opts: { model: 'opus', permissionMode: 'plan' } })
     expect(sessionAccountsChanged).toHaveBeenCalledTimes(1)
+  })
+
+  it('a chat, a new chat and an account switch restart each ask for the playbook flags, after the old process is gone', async () => {
+    const { service, chats, child, prepare } = setup()
+    prepare.mockResolvedValue({ mcpConfigPath: '/u/playbooks/sessions/a.json' })
+    await service.start(A, { takeOver: false })
+    expect(prepare).toHaveBeenLastCalledWith(dir, A)
+    expect(must(child.argv[0]).join(' ')).toContain("--mcp-config '/u/playbooks/sessions/a.json'")
+    vi.spyOn(chats, 'stop').mockImplementation(async () => { child.exit() })
+    prepare.mockResolvedValue({ mcpConfigPath: '/u/playbooks/sessions/b.json' })
+    await service.switchAccount(A, WORK)
+    expect(must(child.argv[1]).join(' ')).toContain("--mcp-config '/u/playbooks/sessions/b.json'")
+    expect(chats.launchOf(A)?.opts.extra).toEqual({ mcpConfigPath: '/u/playbooks/sessions/b.json' })
+    prepare.mockResolvedValue(null)
+    const fresh = await service.startNew(dir)
+    expect(prepare).toHaveBeenLastCalledWith(dir, fresh.sessionId)
+    expect(must(child.argv[2]).join(' ')).not.toContain('--mcp-config')
   })
 
   it('reloading a chat starts a new claude with the model and mode it had, under the same account', async () => {
