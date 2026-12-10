@@ -4,6 +4,16 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.105.3] - 2026-12-10
+
+### Fixed
+
+- A pasted message shows as the text that was sent, not wrapped in `<pasted_content id="…">` tags, and a message
+  sent from the chat box while Claude worked in its terminal leaves its "Queued in the terminal" row once Claude
+  takes it in. Claude Code 2.1.341 writes a paste wrapped in those tags, so the chat showed them and the queued copy
+  never matched its delivered one and stayed on screen. A session that began with a paste is titled by what was
+  pasted. Read from the real session file.
+
 ## [1.105.2] - 2026-12-10
 
 ### Fixed

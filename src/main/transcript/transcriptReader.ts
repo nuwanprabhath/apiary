@@ -6,7 +6,7 @@ import { TRANSCRIPT_PAGE_SIZE } from '@shared/types'
 import { taskNotificationIds } from '@shared/backgroundTasks'
 import type { TranscriptFindResult } from '@shared/ipc/contract'
 import { forEachLine, MAX_LINE_CHARS, readExact } from './jsonlLines'
-import { compactSummary, loadedContext, scheduledPrompt } from './metaEntries'
+import { compactSummary, loadedContext, scheduledPrompt, withoutPasteTagsIn } from './metaEntries'
 import { decodeEntry, entryOf, type ClaudeEntry, type MessageContent, type Origin } from './claudeEntry'
 import { teammateMessage } from '@shared/teammateMessage'
 import { resultText } from './toolResultText'
@@ -159,7 +159,7 @@ export function entryMessage(entry: ClaudeEntry): TranscriptMessage | null {
       return { ...base, role: 'assistant', blocks: mapBlocks(entry.message.content) }
     case 'user': {
       if (!entry.message) return null
-      const blocks = mapBlocks(entry.message.content)
+      const blocks = withoutPasteTagsIn(mapBlocks(entry.message.content))
       const folded = peerMessage(entry.origin, blocks) ?? loadedContext(entry.isMeta, entry.sourceToolUseID, blocks)
         ?? scheduledPrompt(entry.isMeta, entry.turnOrigin, blocks) ?? compactSummary(entry.isCompactSummary, blocks)
       return { ...base, role: 'user', blocks: folded === null ? blocks : [folded] }
@@ -206,7 +206,7 @@ type Attachment = Extract<ClaudeEntry, { type: 'attachment' }>['attachment']
  */
 function queuedMessage(a: Attachment, base: MessageBase): TranscriptMessage | null {
   if (a?.type !== 'queued_command') return null
-  const blocks = mapBlocks(a.prompt)
+  const blocks = withoutPasteTagsIn(mapBlocks(a.prompt))
   if (blocks.length === 0) return null
   // A subagent's report that arrived mid-turn is queued like this, its peer origin inside.
   const peer = peerMessage(a.origin, blocks)

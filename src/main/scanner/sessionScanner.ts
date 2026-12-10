@@ -3,6 +3,7 @@ import { basename, join } from 'node:path'
 import type { SessionMeta } from '@shared/types'
 import { asSessionId } from '@shared/domain/ids'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
+import { withoutPasteTags } from '@shared/text'
 import { decodeEntry, type ClaudeEntry, type MessageContent } from '../transcript/claudeEntry'
 import { readHeadLines, readTailLines } from './boundaryRead'
 
@@ -33,7 +34,8 @@ function promptText(content: MessageContent): string | null {
 function firstUserPrompt(entries: ClaudeEntry[]): string | null {
   for (const e of entries) {
     if (e.type !== 'user' || e.isSidechain || !e.message || e.turnOrigin === 'scheduled' || e.isCompactSummary) continue
-    const text = promptText(e.message.content)
+    const raw = promptText(e.message.content)
+    const text = raw === null ? null : withoutPasteTags(raw)
     // Session-start hooks and command wrappers arrive as XML-ish blobs; skip them.
     if (text && !text.trimStart().startsWith('<')) return text.trim()
   }

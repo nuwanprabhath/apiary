@@ -18,3 +18,12 @@ export function flattenText(text: string): string {
 export function lastPathSegment(path: string): string {
   return path.split(/[\\/]/).filter((part) => part !== '').pop() ?? ''
 }
+
+/** Claude Code wraps pasted text in `<pasted_content id="87a4">` … `</pasted_content id="87a4">`
+ *  (2.1.341), each tag on a line of its own; what was sent is what lies between them. */
+const PASTED_CONTENT = /<pasted_content id="([^"]*)">\n?([\s\S]*?)\n?<\/pasted_content id="\1">/g
+
+/** A user message's text as it was sent, without the tags Claude Code wraps a paste in. */
+export function withoutPasteTags(text: string): string {
+  return text.includes('<pasted_content') ? text.replace(PASTED_CONTENT, '$2') : text
+}

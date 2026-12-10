@@ -1,4 +1,5 @@
 import type { TranscriptBlock } from '@shared/types'
+import { withoutPasteTags } from '@shared/text'
 
 /** How a skill's instructions begin when Claude Code loads them (measured on 2.1.302). */
 const SKILL_BASE = /^Base directory for this skill: (\S+)/
@@ -31,4 +32,9 @@ export function compactSummary(isCompactSummary: boolean, blocks: TranscriptBloc
   // Its <system-reminder> is a list of tools for Claude, not part of the summary.
   const text = joinedText(blocks).replace(/<system-reminder>[\s\S]*?<\/system-reminder>\s*/g, '')
   return text.trim() === '' ? null : { type: 'compact_summary', text }
+}
+
+/** A user message's blocks with the tags Claude Code wraps a paste in taken off its text. */
+export function withoutPasteTagsIn(blocks: TranscriptBlock[]): TranscriptBlock[] {
+  return blocks.map((b) => (b.type === 'text' ? { ...b, text: withoutPasteTags(b.text) } : b))
 }
