@@ -34,7 +34,7 @@ const TERMINAL_KEEPS_IT = 'Claude is working in this session’s terminal, so th
 
 /** How a chat starts from the message box: taking over an idle terminal, with what the box has picked. */
 /** A model left at its default keeps what the terminal ran on, or the take-over would quietly switch it. */
-export function startOptions({ startModel, startMode, startEffort, terminalModel }: ChatChoices): Parameters<typeof startChat>[1] {
+function startOptions({ startModel, startMode, startEffort, terminalModel }: ChatChoices): Parameters<typeof startChat>[1] {
   const model = startModel !== 'default' ? startModel : terminalModel?.model ?? null
   const effort = startEffort ?? (startModel === 'default' ? terminalModel?.effort ?? null : null)
   return {

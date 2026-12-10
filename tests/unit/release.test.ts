@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { compatGap, parseVersion } from '../../scripts/claude-compat.mjs'
 import { push, versionsToAnnotate, isTransientDownloadFailure, tagsWithoutRelease, missingAssets, outstanding, awaitRun, waitForCi } from '../../scripts/release.mjs'
 
 const CHANGELOG = `# Changelog
@@ -54,6 +55,22 @@ describe('what a release still has to fold in', () => {
 
   it('is empty when nothing is open or due', () => {
     expect(outstanding({ issues: [], prs: [], due: [] })).toEqual([])
+  })
+
+  it('waits for the live Claude Code check when Claude Code changed since it last passed', () => {
+    const compat = compatGap('2.1.342', '2.1.341')
+    expect(compat).toEqual(['Claude Code 2.1.342 is installed but Apiary was last checked against 2.1.341: run npm run test:claude-compat (a few cents of Haiku)'])
+    expect(outstanding({ issues: [], prs: [], due: [], compat })).toEqual(compat)
+  })
+
+  it('owes the live check nothing for the version it passed on, or with no claude installed (CI)', () => {
+    expect(compatGap('2.1.341', '2.1.341')).toEqual([])
+    expect(compatGap(null, '2.1.341')).toEqual([])
+  })
+
+  it('reads the version from what claude --version prints', () => {
+    expect(parseVersion('2.1.341 (Claude Code)\n')).toBe('2.1.341')
+    expect(parseVersion('')).toBeNull()
   })
 })
 

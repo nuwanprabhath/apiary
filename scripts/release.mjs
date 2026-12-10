@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 import { ciVerdict } from './release-ci-gate.mjs'
 import { dueNow } from './quality-cadence.mjs'
+import { compatGapNow } from './claude-compat.mjs'
 
 const EXPECTED_ASSETS = [/\.dmg$/, /\.zip$/, /^latest-mac\.yml$/, /\.AppImage$/, /\.deb$/, /^latest-linux\.yml$/, /^latest-mac\.yml\.sig$/, /^latest-linux\.yml\.sig$/]
 const MAX_RERUNS = 2
@@ -107,8 +108,9 @@ const PLAN = [
 
 /**
  * What a release still has to fold in: every open issue and pull request (a release fixes or answers
- * them, Dependabot's included) and every quality skill that is due. One line each; empty when none.
- * @param {{ issues: { number: number, title: string }[], prs: { number: number, title: string }[], due: string[] }} o
+ * them, Dependabot's included), every quality skill that is due, and a Claude Code newer than the one
+ * the live check last passed on. One line each; empty when none.
+ * @param {{ issues: { number: number, title: string }[], prs: { number: number, title: string }[], due: string[], compat?: string[] }} o
  * @returns {string[]}
  */
 export function outstanding(o) {
@@ -116,12 +118,13 @@ export function outstanding(o) {
     ...o.issues.map((i) => `issue #${String(i.number)} ${i.title}`),
     ...o.prs.map((p) => `pull request #${String(p.number)} ${p.title}`),
     ...o.due.map((d) => `quality skill due: ${d}`),
+    ...(o.compat ?? []),
   ]
 }
 
 function outstandingNow() {
   const list = (kind) => JSON.parse(gh(kind, 'list', '--state', 'open', '--limit', '50', '--json', 'number,title'))
-  return outstanding({ issues: list('issue'), prs: list('pr'), due: dueNow() })
+  return outstanding({ issues: list('issue'), prs: list('pr'), due: dueNow(), compat: compatGapNow() })
 }
 
 async function confirm(question) {

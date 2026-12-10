@@ -153,6 +153,15 @@ architecture tests. A test goes in the cheapest one that can prove what it claim
 - `npm run test:resident-live` (`vitest.resident-live.config.ts`, sets `APIARY_LIVE_CLAUDE=1`) — a
   `ResidentChat` on the real `claude --model claude-haiku-5-5` runs a `run_in_background` sleep and a background Agent subagent (the MR desk's review path), and
   must keep the answer claude writes on its own when it ends. Spends real tokens.
+- `npm run test:claude-compat` (`vitest.claude-compat.config.ts`, sets `APIARY_LIVE_CLAUDE=1`) — Apiary's
+  readers against what the installed `claude` writes and draws today (`tests/claude-compat/`): a
+  foreground `web-fetch` agent (never listed as a background task), a background shell and agent, a
+  paste from the chat box into an idle and a busy terminal (read as sent, its queued copy cleared), the
+  model a reply ran on. It drives the terminal program over node-pty and `claude -p`, on Haiku, in temp
+  folders whose session files it deletes. On success `scripts/claude-compat.mjs record` writes the
+  version to `tests/claude-compat/verified.json`; `npm run release -- --check` fails while the installed
+  Claude Code is another version. Recorded fixtures cannot see a format Claude Code changes: 2.1.340
+  and 2.1.341 changed three under Apiary with every other test passing.
 - `APIARY_BENCH=1 npm run test:e2e -- tests/e2e/bench/` (`APIARY_BENCH_GPU=off` for software
   compositing) — measures theme performance. See
   [src/shared/theme/CLAUDE.md](../src/shared/theme/CLAUDE.md).

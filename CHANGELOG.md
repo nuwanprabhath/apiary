@@ -4,6 +4,17 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.106.0] - 2026-12-10
+
+### Added
+
+- A live check of Apiary against the installed Claude Code: `npm run test:claude-compat` drives the real `claude` on
+  Haiku (a few cents) through what Claude Code changed under Apiary in 2.1.340 and 2.1.341 while every recorded test
+  still passed: a foreground agent's result, a message the chat box pastes into an idle or busy terminal, background
+  shells and agents, and the model a reply ran on. It records the version it passed on, and `npm run release --
+  --check` fails while the installed Claude Code is another version. On the code before 1.105.2 it fails on the
+  foreground agent and both pastes; it passes on 2.1.341 now.
+
 ## [1.105.5] - 2026-12-10
 
 ### Fixed
