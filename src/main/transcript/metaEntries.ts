@@ -1,4 +1,4 @@
-import type { TranscriptBlock } from '@shared/types'
+import type { TranscriptBlock, TranscriptMessage } from '@shared/types'
 import { withoutPasteTags } from '@shared/text'
 
 /** How a skill's instructions begin when Claude Code loads them (measured on 2.1.302). */
@@ -37,4 +37,9 @@ export function compactSummary(isCompactSummary: boolean, blocks: TranscriptBloc
 /** A user message's blocks with the tags Claude Code wraps a paste in taken off its text. */
 export function withoutPasteTagsIn(blocks: TranscriptBlock[]): TranscriptBlock[] {
   return blocks.map((b) => (b.type === 'text' ? { ...b, text: withoutPasteTags(b.text) } : b))
+}
+
+/** The model and effort an assistant entry ran on, as far as it says. */
+export function ranOn(entry: { model: string | undefined; effort: string | undefined }): Pick<TranscriptMessage, 'model' | 'effort'> {
+  return { ...(entry.model === undefined ? {} : { model: entry.model }), ...(entry.effort === undefined ? {} : { effort: entry.effort }) }
 }

@@ -1,4 +1,4 @@
-import { type JSX, useEffect, useRef, useState } from 'react'
+import { type JSX, useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionNode } from '@shared/types'
 import type { ChatDecision, ChatState } from '@shared/domain/chat'
 import { ChatTimeline, ChatStatus, useCopyOnSelect } from '../chat'
@@ -13,6 +13,8 @@ import { useTailRefs, useTranscriptScroll } from './useTranscriptScroll'
 import { useTranscriptView } from './transcriptView'
 import { useTerminalBusy } from '../../state/sessionBusy'
 import { useTerminalQuestion } from '../../state/activeTabsStore'
+import { noteSessionModel } from '../../state/sessionModel'
+import { latestSessionModel } from '@shared/chatTimeline'
 
 interface TranscriptProps {
   session: SessionNode
@@ -52,6 +54,8 @@ export function Transcript({
   const { visibleMessages, items, queued, status } = useTranscriptView({
     sessionId: session.sessionId, messages, showSidechain, chatMode, chat, terminalRunning, terminalBusy,
   })
+  const ranOn = useMemo(() => latestSessionModel(messages), [messages])
+  useEffect(() => { if (ranOn !== null) noteSessionModel(session.sessionId, ranOn) }, [ranOn, session.sessionId])
   const find = useTranscriptFind({
     containerRef: tail.containerRef, visible, sessionId: session.sessionId, contentKey: visibleMessages, jumpTo: pages.jumpTo,
   })

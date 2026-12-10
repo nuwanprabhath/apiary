@@ -6,7 +6,7 @@ import { TRANSCRIPT_PAGE_SIZE } from '@shared/types'
 import { taskNotificationIds } from '@shared/backgroundTasks'
 import type { TranscriptFindResult } from '@shared/ipc/contract'
 import { forEachLine, MAX_LINE_CHARS, readExact } from './jsonlLines'
-import { compactSummary, loadedContext, scheduledPrompt, withoutPasteTagsIn } from './metaEntries'
+import { compactSummary, loadedContext, scheduledPrompt, ranOn, withoutPasteTagsIn } from './metaEntries'
 import { decodeEntry, entryOf, type ClaudeEntry, type MessageContent, type Origin } from './claudeEntry'
 import { teammateMessage } from '@shared/teammateMessage'
 import { resultText } from './toolResultText'
@@ -156,7 +156,7 @@ export function entryMessage(entry: ClaudeEntry): TranscriptMessage | null {
     case 'queue-operation': return queuedTaskEnd(entry.operation, entry.content, base)
     case 'assistant':
       if (!entry.message) return null
-      return { ...base, role: 'assistant', blocks: mapBlocks(entry.message.content) }
+      return { ...base, role: 'assistant', blocks: mapBlocks(entry.message.content), ...ranOn(entry) }
     case 'user': {
       if (!entry.message) return null
       const blocks = withoutPasteTagsIn(mapBlocks(entry.message.content))

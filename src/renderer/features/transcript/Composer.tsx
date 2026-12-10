@@ -14,6 +14,7 @@ import { useComposerHeight } from './useComposerHeight'
 import { useComposerSend } from './useComposerSend'
 import { sessionSentPrompts, useSentHistory } from './useSentHistory'
 import { useTakeCarriedDraft } from './useTakeCarriedDraft'
+import { useSessionModel } from '../../state/sessionModel'
 
 interface Props {
   /** The pane this composer sits in; its message box folds per pane. */
@@ -76,8 +77,8 @@ function ChatControls(p: ChatControlsProps): JSX.Element {
         <ContextRing used={chat.contextUsed} window={chat.contextWindow} />
       )}
       <ModelPicker
-        model={live !== null ? live.model : (choices.startModel === 'default' ? null : choices.startModel)}
-        effort={live !== null ? live.effort : choices.startEffort}
+        model={live !== null ? live.model : (choices.startModel === 'default' ? choices.terminalModel?.model ?? null : choices.startModel)}
+        effort={live !== null ? live.effort : choices.startEffort ?? (choices.startModel === 'default' ? choices.terminalModel?.effort ?? null : null)}
         models={live !== null ? live.models : null}
         onModel={choices.chooseChatModel}
         onEffort={choices.chooseEffort}
@@ -120,7 +121,8 @@ export function Composer({
   const menuKeys = useRef<((e: KeyboardEvent) => boolean) | null>(null)
   const { dragging, boxStyle, separatorProps, fitAgain } = useComposerHeight(textareaRef)
   const { attachments, addImages, removeImage, clear } = useImageAttachments()
-  const choices = useChatChoices(chat, chatRunning, session.sessionId)
+  const terminalModel = useSessionModel(session.sessionId)
+  const choices = useChatChoices(chat, chatRunning, session.sessionId, running ? terminalModel : null)
   const loadSent = useCallback(() => sessionSentPrompts(session.sessionId), [session.sessionId])
   const history = useSentHistory(loadSent, editText)
   const onSent = useCallback(() => { history.sent(text); editText(''); clear() }, [clear, history, editText, text])

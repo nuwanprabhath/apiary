@@ -4,6 +4,16 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.105.5] - 2026-12-10
+
+### Fixed
+
+- While a session runs in its terminal, the chat's model button shows the model and effort that terminal runs on
+  (read from the session file's latest reply, "Opus 5.5 · High"), not a model picked for a chat that has not started.
+- A chat that takes a session over from its terminal keeps the terminal's model and effort, unless another was
+  picked in the box. It started on Claude Code's default model before, so the model could change underneath you.
+  A model picked while the terminal runs applies when the next message moves the session into the chat.
+
 ## [1.105.4] - 2026-12-10
 
 ### Fixed

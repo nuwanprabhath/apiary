@@ -291,3 +291,19 @@ export function describeTool(name: string, input: unknown): { title: string; inp
       return { title: field(input, 'description') ?? '', input: json() }
   }
 }
+
+/** The model and effort a session runs on, as its file last recorded them. */
+export interface SessionModel {
+  model: string
+  effort: string | null
+}
+
+/** The model of the newest assistant message that names one; Claude Code's own notices (`<synthetic>`) do not count. */
+export function latestSessionModel(messages: readonly TranscriptMessage[]): SessionModel | null {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const m = messages[i]
+    if (m === undefined || m.role !== 'assistant' || m.isSidechain || m.model === undefined || m.model.startsWith('<')) continue
+    return { model: m.model, effort: m.effort ?? null }
+  }
+  return null
+}

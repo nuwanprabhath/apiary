@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react'
 import type { SessionId } from '@shared/domain/ids'
+import type { SessionModel } from '@shared/chatTimeline'
 import {
-  isChatPermissionMode,
+  isChatEffort, isChatPermissionMode,
   type ChatEffort, type ChatPermissionMode, type ChatState,
 } from '@shared/domain/chat'
 import { setChatEffort, setChatModel, setChatPermissionMode } from '../../state/chatStore'
@@ -17,6 +18,9 @@ export interface ChatChoices {
   startMode: ChatPermissionMode | ''
   startModel: string
   startEffort: ChatEffort | null
+  /** What the session's terminal runs on, while it runs there and no chat does: what the box shows
+   *  until a model is picked, and what a chat taking the session over keeps. */
+  terminalModel: { model: string; effort: ChatEffort | null } | null
   /** The permission mode the menu shows. */
   mode: ChatPermissionMode | ''
   chooseMode: (next: ChatPermissionMode) => void
@@ -25,7 +29,7 @@ export interface ChatChoices {
 }
 
 /** Model, effort and permission mode for the chat: remembered for its start, or sent to it live. */
-export function useChatChoices(chat: ChatState | null, chatRunning: boolean, sessionId: SessionId): ChatChoices {
+export function useChatChoices(chat: ChatState | null, chatRunning: boolean, sessionId: SessionId, inTerminal: SessionModel | null = null): ChatChoices {
   const [startMode, setStartMode] = useState<ChatPermissionMode | ''>('')
   const [startModel, setStartModel] = useState('default')
   const [startEffort, setStartEffort] = useState<ChatEffort | null>(null)
@@ -48,5 +52,6 @@ export function useChatChoices(chat: ChatState | null, chatRunning: boolean, ses
   }, [chatRunning, target])
 
   const mode = chatRunning && chat !== null ? shownMode(chat.permissionMode) : startMode
-  return { startMode, startModel, startEffort, mode, chooseMode, chooseChatModel, chooseEffort }
+  const terminalModel = chatRunning || inTerminal === null ? null : { model: inTerminal.model, effort: isChatEffort(inTerminal.effort) ? inTerminal.effort : null }
+  return { startMode, startModel, startEffort, terminalModel, mode, chooseMode, chooseChatModel, chooseEffort }
 }

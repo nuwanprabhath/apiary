@@ -37,6 +37,9 @@ export interface TranscriptMessage {
   blocks: TranscriptBlock[]
   /** The message's line index in the session file; absent on a message not read from it (chat's live ones). */
   index?: number
+  /** The model that wrote an assistant message and the effort it ran at, when the file says. */
+  model?: string
+  effort?: string
 }
 
 export interface TranscriptPage {

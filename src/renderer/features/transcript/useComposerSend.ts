@@ -33,12 +33,15 @@ interface SendDeps {
 const TERMINAL_KEEPS_IT = 'Claude is working in this session’s terminal, so the servers are the terminal’s until it finishes. Type /mcp in the terminal, or open this again once Claude is idle.'
 
 /** How a chat starts from the message box: taking over an idle terminal, with what the box has picked. */
-function startOptions({ startModel, startMode, startEffort }: ChatChoices): Parameters<typeof startChat>[1] {
+/** A model left at its default keeps what the terminal ran on, or the take-over would quietly switch it. */
+export function startOptions({ startModel, startMode, startEffort, terminalModel }: ChatChoices): Parameters<typeof startChat>[1] {
+  const model = startModel !== 'default' ? startModel : terminalModel?.model ?? null
+  const effort = startEffort ?? (startModel === 'default' ? terminalModel?.effort ?? null : null)
   return {
     takeOver: true,
-    ...(startModel !== 'default' ? { model: startModel } : {}),
+    ...(model !== null ? { model } : {}),
     ...(startMode !== '' ? { permissionMode: startMode } : {}),
-    ...(startEffort !== null ? { effort: startEffort } : {}),
+    ...(effort !== null ? { effort } : {}),
   }
 }
 
