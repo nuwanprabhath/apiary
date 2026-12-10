@@ -4,6 +4,16 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.105.2] - 2026-12-10
+
+### Fixed
+
+- A chat no longer lists agents that ran in the foreground as background tasks running forever. Since Claude Code
+  2.1.340 a finished agent's result ends with its `agentId`, which Apiary took for a background launch, so every
+  agent a session ever ran stayed in the list (141 hours in one case) and its Stop button had nothing to stop. Only
+  a result that says the agent was launched in the background starts a task now. Checked against the real session
+  file.
+
 ## [1.105.1] - 2026-12-10
 
 ### Fixed

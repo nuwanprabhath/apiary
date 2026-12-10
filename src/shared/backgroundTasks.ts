@@ -36,8 +36,10 @@ export interface BackgroundTaskOutput {
 }
 
 /** A shell's result: "Command running in background with ID: bluctp9gs. Output is being written
- *  to: …". A background agent's: "Async agent launched successfully.\nagentId: a4f9c2e1b (…)". */
-const STARTED_IN_BACKGROUND = /(?:running in background with ID|agentId): ([A-Za-z0-9_-]+)/
+ *  to: …". A background agent's: "Async agent launched successfully.\nagentId: a4f9c2e1b (…)". A
+ *  finished foreground agent's result ends with "agentId: … (use SendMessage …)" too (2.1.340), so
+ *  an agentId counts only after the launch line. */
+const STARTED_IN_BACKGROUND = /running in background with ID: ([A-Za-z0-9_-]+)|Async agent launched[\s\S]*?agentId: ([A-Za-z0-9_-]+)/
 /** Where the task writes, as the same result says ("Output is being written to:" for a shell,
  *  "output_file:" for an agent). */
 const OUTPUT_FILE = /(?:Output is being written to|output_file): (\S+?\.output)\b/
@@ -151,7 +153,8 @@ export class BackgroundTaskTally {
       if (resumed !== undefined && pinned?.[1] === resumed && pinned[2] !== undefined) this.idsByName.set(pinned[2], resumed)
       return
     }
-    const id = STARTED_IN_BACKGROUND.exec(content)?.[1]
+    const launch = STARTED_IN_BACKGROUND.exec(content)
+    const id = launch?.[1] ?? launch?.[2]
     if (id === undefined) return
     this.started.set(id, { taskId: id, ...call.task })
     if (call.task.kind === 'agent') {

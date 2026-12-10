@@ -72,6 +72,32 @@ describe('background agents read from a claude 2.1.336 file', () => {
     expect(withFileDetails(listedByClaude, tally.tasks(), tally.ended(), tally.resumedTasks())).toEqual([])
   })
 
+  it('never lists a finished foreground agent, whose result ends with its agentId (2.1.340)', () => {
+    // The whole result as claude wrote it: the trailer names the agent like a background launch does.
+    const id = 'ae6ce053fc7b66bce'
+    const finished = read(
+      entry('a5', 'assistant', [{ type: 'tool_use', id: 'toolu_fg2', name: 'Agent', input: { description: 'Read Nectar flavors page', subagent_type: 'web-fetch', prompt: '…' } }]),
+      entry('r5', 'user', textResult('toolu_fg2', [
+        `  This agent's report was delivered to you as a message from "${id}" (its SubagentHandback call). Read it there; it is not repeated here.`,
+        '  ',
+        '  [Harness note, not part of the agent\'s report: WebFetch saved no files during this run.]',
+        `agentId: ${id} (use SendMessage with to: '${id}', summary: '<5-10 word recap>' to continue this agent)`,
+        '<usage>subagent_tokens: 16916',
+        'tool_uses: 1',
+        'duration_ms: 16561</usage>',
+      ].join('\n'))),
+    )
+    expect(runningBackgroundTasks(finished)).toEqual([])
+  })
+
+  it('never lists a foreground agent that answered with its report and agentId', () => {
+    const finished = read(
+      entry('a6', 'assistant', [{ type: 'tool_use', id: 'toolu_fg3', name: 'Agent', input: { description: 'Look it up', subagent_type: 'general-purpose', prompt: '…' } }]),
+      entry('r6', 'user', textResult('toolu_fg3', 'The page says 4 vCPUs.\nagentId: a0b1c2d3e4f5a6b7c (use SendMessage with to: \'a0b1c2d3e4f5a6b7c\' to continue this agent)')),
+    )
+    expect(runningBackgroundTasks(finished)).toEqual([])
+  })
+
   it('still reads a result that holds more than text as its JSON', () => {
     const mixed = entry('r3', 'user', [{ tool_use_id: 't', type: 'tool_result', content: [{ type: 'text', text: 'shot' }, { type: 'image', source: { type: 'base64', data: 'AA' } }] }])
     const block = read(mixed)[0]?.blocks[0]
