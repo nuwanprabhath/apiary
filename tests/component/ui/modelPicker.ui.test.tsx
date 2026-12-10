@@ -39,4 +39,28 @@ describe('UI: the model picker', () => {
       close: () => userEvent.keyboard('{Escape}'),
     })
   })
+
+  it('a session running in its terminal: the model and effort it runs on', async () => {
+    const { fake } = await renderApp({ settings: { transcriptChat: true } })
+    await userEvent.click(sidebarSession('Fix CSV export bug'))
+    await expect.element(page.getByTestId('chat-timeline')).toBeVisible()
+    const session = fake.state.sessions.find((s) => s.title === 'Fix CSV export bug')!
+    session.messages = [...(session.messages ?? []), {
+      uuid: 'reply-opus', role: 'assistant', timestampMs: Date.now(), isSidechain: false,
+      blocks: [{ type: 'text', text: 'Done.' }], model: 'claude-opus-5-5', effort: 'high',
+    }]
+    fake.emit('treeChanged')
+    await userEvent.click(page.getByTestId('resume-button'))
+    await userEvent.click(page.getByTestId('view-transcript'))
+    await until(() => document.querySelector('[data-testid="composer-model-pill"]')?.textContent === 'Opus 5.5High')
+    await reviewUi('model of a session in its terminal', {
+      open: async () => {
+        if (document.querySelector('[data-testid="composer-model-menu"]') === null) {
+          await userEvent.click(page.getByTestId('composer-model-pill'))
+        }
+        await expect.element(page.getByTestId('composer-model-menu')).toBeVisible()
+      },
+      close: () => userEvent.keyboard('{Escape}'),
+    })
+  })
 })
