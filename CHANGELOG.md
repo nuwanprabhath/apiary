@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.105.4] - 2026-12-10
+
+### Fixed
+
+- Claude Code's heads-up notes show in the chat again. Claude Code 2.1.341 draws "Heads up · …" without the ✦ that
+  Apiary looked for, so a note waiting in the terminal never reached the chat. A note now counts whether or not a
+  symbol leads it, as long as its numbered answers follow it; a reply of Claude's that starts "Heads up · " still
+  does not count.
+
 ## [1.105.3] - 2026-12-10
 
 ### Fixed

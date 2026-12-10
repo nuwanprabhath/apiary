@@ -15,12 +15,20 @@ export interface TerminalNotice {
 /** The bottom of what is drawn: the note sits just above the input box. Blank rows do not count, or
  *  a screen drawn from the top (a short session in a tall pane) has nothing but blanks there. */
 const TAIL_LINES = 20
-/** Led by the plugin's ✦: Claude's own replies are led by ●, and one may start "Heads up · ". */
-const HEAD = /^\s*✦\s*(Heads up|You should know) · (.+)$/
+/** The note's first line: "Heads up · …", led by the plugin's ✦ up to 2.1.340 and by nothing from 2.1.341.
+ *  Claude's own replies are led by ●, which never counts, and one may start "Heads up · ". */
+const HEAD = /^\s*(?:[^\p{L}\p{N}\s●]\s*)?(Heads up|You should know) · (.+)$/u
 const CHOICES_ROW = /^\s*\d: \S/
 const CHOICE = /(\d): (.+?)(?=\s{2,}\d: |\s*$)/g
+/** What follows a note's text and is not part of it: Claude's reply bullet, the prompt, a rule. */
+const NOT_NOTE_TEXT = /^\s*[●❯─]/
+/** The most wrapped lines a note's text runs to before its answers. */
+const MAX_TEXT_LINES = 8
 
-/** The note on `screen` (plain text lines), or null when none is showing. */
+/**
+ * The note on `screen` (plain text lines), or null when none is showing. A note always ends with its
+ * numbered answers, which is what tells it from a paragraph of a reply that starts "Heads up · ".
+ */
 export function readTerminalNotice(screen: string): TerminalNotice | null {
   const lines = screen.split('\n').filter((l) => l.trim() !== '').slice(-TAIL_LINES)
   let head = -1
@@ -28,17 +36,15 @@ export function readTerminalNotice(screen: string): TerminalNotice | null {
   if (head === -1) return null
   const [, tag = '', first = ''] = HEAD.exec(lines[head] ?? '') ?? []
   const text = [first.trim()]
-  const choices: TerminalNotice['choices'] = []
-  for (const line of lines.slice(head + 1)) {
+  for (const line of lines.slice(head + 1, head + 2 + MAX_TEXT_LINES)) {
     if (CHOICES_ROW.test(line)) {
-      for (const m of line.matchAll(CHOICE)) choices.push({ key: m[1] ?? '', label: (m[2] ?? '').trim() })
-      break
+      const choices = [...line.matchAll(CHOICE)].map((m) => ({ key: m[1] ?? '', label: (m[2] ?? '').trim() }))
+      return { tag, text: text.join(' '), choices }
     }
-    // Its wrapped lines are indented under the text; anything else is the next part of the screen.
-    if (!/^\s+\S/.test(line)) break
+    if (NOT_NOTE_TEXT.test(line)) return null
     text.push(line.trim())
   }
-  return { tag, text: text.join(' '), choices }
+  return null
 }
 
 /** Whether two reads show the same note, so an unchanged one is not a change. */
