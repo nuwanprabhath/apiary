@@ -88,6 +88,7 @@ describe('the IPC contract', () => {
       playbooksList: 'apiary:playbooks-list',
       playbooksSave: 'apiary:playbooks-save',
       playbooksDelete: 'apiary:playbooks-delete',
+      playbooksReorder: 'apiary:playbooks-reorder',
       playbooksSetPaused: 'apiary:playbooks-set-paused',
       playbooksChanged: 'apiary:playbooks-changed',
       playbooksSessionInfo: 'apiary:playbooks-session-info',

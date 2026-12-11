@@ -927,9 +927,16 @@ button.folder-crumb:hover:not(:disabled) { background: var(--selected); color: v
 .playbook-projects-use-default { align-self: flex-start; }
 .playbooks-empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-md); }
 .playbooks-empty p { margin: 0; }
-.playbook-card { display: flex; flex-direction: column; gap: var(--space-md); padding: var(--space-lg); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--control-bg); min-width: 0; }
+.playbook-card { position: relative; display: flex; flex-direction: column; gap: var(--space-md); padding: var(--space-lg); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--control-bg); min-width: 0; }
 .playbook-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-ml); }
 .playbook-card-title { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
+.playbook-drag-handle { flex: none; margin-left: calc(-1 * var(--space-sm)); color: var(--muted); cursor: grab; }
+.playbook-drag-handle + .playbook-card-title { flex: 1 1 auto; }
+.playbook-card[data-dragging="true"] { opacity: 0.5; }
+.playbook-card[data-drop="before"]::after,
+.playbook-card[data-drop="after"]::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); }
+.playbook-card[data-drop="before"]::after { top: calc(-1 * var(--space-sm) - 1px); }
+.playbook-card[data-drop="after"]::after { bottom: calc(-1 * var(--space-sm) - 1px); }
 .playbook-card-name, .playbook-card-when { overflow-wrap: anywhere; }
 .playbook-card[data-enabled="false"] .playbook-card-name { color: var(--muted); }
 .playbook-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm) var(--space-ml); }

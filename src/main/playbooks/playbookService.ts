@@ -69,6 +69,19 @@ export class PlaybookService {
     return saved
   }
 
+  /**
+   * Puts the playbooks in the order of `ids`: what Settings, the chip and the MCP tool list them in.
+   * An id that names no playbook is ignored, and a playbook it does not name keeps its place after
+   * the named ones, so a reorder racing another window's save or delete loses nothing.
+   */
+  reorder(ids: readonly string[]): void {
+    const byId = new Map(this.file.playbooks.map((p) => [p.id, p]))
+    const named = [...new Set(ids)].flatMap((id) => byId.get(id) ?? [])
+    const playbooks = [...named, ...this.file.playbooks.filter((p) => !named.includes(p))]
+    if (playbooks.every((p, i) => p === this.file.playbooks[i])) return
+    this.write({ ...this.file, playbooks })
+  }
+
   remove(id: string): void {
     if (!this.file.playbooks.some((p) => p.id === id)) return
     const follows = { ...this.file.follows }

@@ -112,6 +112,20 @@ export function EllipsisIcon({ className }: IconProps): JSX.Element {
   )
 }
 
+/** Two columns of dots: a handle that drags the row it is on. */
+export function GripIcon({ className }: IconProps): JSX.Element {
+  return (
+    <svg className={className} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      {[4, 8, 12].map((y) => (
+        <g key={y}>
+          <circle cx="6" cy={y} r="1.1" fill="currentColor" />
+          <circle cx="10" cy={y} r="1.1" fill="currentColor" />
+        </g>
+      ))}
+    </svg>
+  )
+}
+
 export function PencilIcon({ className }: IconProps): JSX.Element {
   return (
     <svg className={className} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">

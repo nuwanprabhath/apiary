@@ -65,6 +65,21 @@ export function definePlaybooksClauses(ctx: Ctx): void {
       await expect(ctx.api.playbooksSetDefaultProjects([1])).rejects.toThrow()
     })
 
+    it('a reorder puts them in the order given, ignoring an unknown id, and tells every window once per change', async () => {
+      await ctx.api.playbooksSave(draft({ name: 'One' }))
+      await ctx.api.playbooksSave(draft({ name: 'Two' }))
+      const [one, two, three] = await ctx.api.playbooksSave(draft({ name: 'Three' }))
+      await expect.poll(() => ctx.heard.count('playbooksChanged')).toBe(3)
+      const listed = await ctx.api.playbooksReorder([three?.id ?? '', GHOST_ID, one?.id ?? ''])
+      expect(listed.map((p) => p.name)).toEqual(['Three', 'One', 'Two'])
+      expect((await ctx.api.playbooksList()).map((p) => p.id)).toEqual([three?.id, one?.id, two?.id])
+      await expect.poll(() => ctx.heard.count('playbooksChanged')).toBe(4)
+      await ctx.api.playbooksReorder([three?.id ?? '', one?.id ?? '', two?.id ?? ''])
+      // @ts-expect-error -- a malformed call: the guard refuses a list that is not all text.
+      await expect(ctx.api.playbooksReorder([7])).rejects.toThrow()
+      expect(ctx.heard.count('playbooksChanged')).toBe(4)
+    })
+
     it('a session outside a GitLab project has no playbooks to show', async () => {
       await ctx.api.playbooksSave(draft())
       const none = { launchedWith: false, project: null, playbooks: [], paused: false, lastFollowed: null }

@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.107.8] - 2026-12-11
+
+### Added
+
+- Playbooks: drag a playbook by its handle, or press Alt+Up/Down, to put them in the order you work in. Sessions, the agent and the Playbooks button list them in that order.
+
 ## [1.107.7] - 2026-12-11
 
 ### Added

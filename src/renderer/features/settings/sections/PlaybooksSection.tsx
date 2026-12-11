@@ -9,6 +9,8 @@ import { treeStore } from '../../../state/treeStore'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Modal } from '../../../ui/Modal'
 import { Switch } from '../../../ui/Switch'
+import { GripIcon } from '../../../ui/icons'
+import { usePlaybookReorder, type ReorderProps } from './usePlaybookReorder'
 import { useOpenEdit } from '../openEdits'
 import { draftToSave, EMPTY_DRAFT, openEditor, PlaybookEditor, type EditorState } from './PlaybookEditor'
 import { DefaultProjects } from './PlaybookDefaultProjects'
@@ -93,8 +95,8 @@ function FollowsLine({ playbook, open, onToggle }: { playbook: PlaybookListItem;
 }
 
 function PlaybookCard(
-  { playbook, all, onEdit, onDelete }: {
-    playbook: PlaybookListItem; all: readonly PlaybookListItem[]; onEdit: () => void; onDelete: () => void
+  { playbook, all, reorder, onEdit, onDelete }: {
+    playbook: PlaybookListItem; all: readonly PlaybookListItem[]; reorder: ReorderProps | null; onEdit: () => void; onDelete: () => void
   },
 ): JSX.Element {
   const [error, setError] = useState<string | null>(null)
@@ -106,8 +108,18 @@ function PlaybookCard(
   }
   const id = playbook.id
   return (
-    <section className="playbook-card" data-testid={`playbook-card-${id}`} data-enabled={playbook.enabled}>
+    <section className="playbook-card" data-testid={`playbook-card-${id}`} data-enabled={playbook.enabled} {...reorder?.card}>
       <div className="playbook-card-head">
+        {reorder !== null && (
+          <button
+            type="button" className="icon-button playbook-drag-handle" data-testid={`playbook-move-${id}`}
+            aria-label={`Move ${playbook.name}: drag it, or press Alt and the up or down arrow`}
+            title="Drag to reorder, or Alt+↑ / Alt+↓"
+            {...reorder.handle}
+          >
+            <GripIcon />
+          </button>
+        )}
         <span className="playbook-card-title">
           <strong className="playbook-card-name">{playbook.name}</strong>
           <span className="settings-help playbook-card-when">{playbook.when}</span>
@@ -164,6 +176,7 @@ const opened = openEditor
 export function PlaybooksSection({ openPlaybook = null }: { openPlaybook?: string | null }): JSX.Element {
   const playbooks = usePlaybooks()
   const editor = useOpenEdit<EditorState>('playbook-editor', 'playbooks', commitEditor)
+  const reorderOf = usePlaybookReorder((playbooks ?? []).map((p) => p.id))
   const editing = editor.value
   // Opened from the chip's pencil: that playbook's editor, once, unless an editor is already open.
   const asked = useRef(openPlaybook)
@@ -211,7 +224,10 @@ export function PlaybooksSection({ openPlaybook = null }: { openPlaybook?: strin
         <>
           <div className="playbooks-toolbar">{newButton}</div>
           {playbooks.map((p) => (
-            <PlaybookCard key={p.id} playbook={p} all={playbooks} onEdit={() => { editor.hold(opened(toDraft(p)), false) }} onDelete={() => { setDeleting(p) }} />
+            <PlaybookCard
+              key={p.id} playbook={p} all={playbooks} reorder={playbooks.length > 1 ? reorderOf(p.id) : null}
+              onEdit={() => { editor.hold(opened(toDraft(p)), false) }} onDelete={() => { setDeleting(p) }}
+            />
           ))}
         </>
       )}

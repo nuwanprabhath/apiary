@@ -298,6 +298,7 @@ export const CHANNEL_SCOPES = {
   playbooksSave: 'remote',
   playbooksDelete: 'remote',
   playbooksSetPaused: 'remote',
+  playbooksReorder: 'remote',
   playbooksDefaultProjects: 'remote',
   playbooksSetDefaultProjects: 'remote',
   playbooksChanged: 'remote',

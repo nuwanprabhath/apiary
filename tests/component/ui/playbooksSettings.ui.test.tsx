@@ -5,7 +5,7 @@ import { renderApp } from '../renderApp'
 import { until } from '../helpers'
 import type { FakeApiary } from '../fakeApiary'
 import { FIXTURE_PROJECTS } from '../fakeApiary'
-import { MAINTAINER_PLAYBOOKS, PARATOO, READY, REVIEW, withFollows } from '../playbookFixtures'
+import { MAINTAINER_PLAYBOOKS, PARATOO, READY, REVIEW, WATCH, withFollows } from '../playbookFixtures'
 import { reviewUi, type UiWidth } from './review'
 
 const WIDTHS: UiWidth[] = [620, 1000]
@@ -82,5 +82,25 @@ describe('UI: Settings → Playbooks', () => {
     await userEvent.click(page.getByTestId('playbook-new'))
     await until(() => document.querySelector('[data-testid="playbook-projects-default"]') !== null)
     await reviewUi('playbooks editor default projects', { widths: WIDTHS })
+  })
+
+  it('playbooks: a card dragged over the top of the first', async () => {
+    await openPlaybooks(MAINTAINER_PLAYBOOKS)
+    const transfer = new DataTransfer()
+    const at = (id: string): HTMLElement => document.querySelector<HTMLElement>(`[data-testid="${id}"]`) ?? document.body
+    await reviewUi('playbooks drag in progress', {
+      widths: WIDTHS,
+      open: async () => {
+        at(`playbook-move-${WATCH.id}`).dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: transfer }))
+        await until(() => at(`playbook-card-${WATCH.id}`).dataset.dragging === 'true')
+        const r = at(`playbook-card-${READY.id}`).getBoundingClientRect()
+        at(`playbook-card-${READY.id}`).dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: transfer, clientX: r.x + 20, clientY: r.y + 4 }))
+        await until(() => at(`playbook-card-${READY.id}`).dataset.drop === 'before')
+      },
+      close: async () => {
+        at(`playbook-move-${WATCH.id}`).dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: transfer }))
+        await until(() => document.querySelector('[data-dragging="true"]') === null)
+      },
+    })
   })
 })

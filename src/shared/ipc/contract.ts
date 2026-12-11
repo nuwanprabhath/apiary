@@ -531,6 +531,8 @@ export const IPC = {
   /** Creates (`id` null) or replaces a playbook; main runs `checkPlaybook` and refuses with its sentences. The list after. */
   playbooksSave: invoke<[draft: PlaybookDraft], PlaybookListItem[]>('apiary:playbooks-save', tuple(isPlaybookDraft)),
   /** Removes a playbook and its follows; an unknown id changes nothing. The list after. */
+  /** Puts the playbooks in this order (Settings' drag); an unknown id is ignored, one not named keeps its place after the rest. The list after. */
+  playbooksReorder: invoke<[ids: string[]], PlaybookListItem[]>('apiary:playbooks-reorder', tuple(arr(str))),
   playbooksDelete: invoke<[id: string], PlaybookListItem[]>('apiary:playbooks-delete', tuple(isPlaybookId)),
   /** Pauses or resumes playbooks for one session, until Apiary quits. */
   playbooksSetPaused: invoke<[sessionId: SessionId, paused: boolean], void>('apiary:playbooks-set-paused', tuple(sessionIdArg, bool)),

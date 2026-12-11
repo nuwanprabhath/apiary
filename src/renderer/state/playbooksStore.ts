@@ -78,6 +78,11 @@ export const savePlaybook = (draft: PlaybookDraft): Promise<PlaybookListItem[]> 
 /** Replaces the default projects; resolves with them cleaned. Awaited: Settings shows a refusal under the field. */
 export const setPlaybookDefaults = (projects: string[]): Promise<string[]> => window.apiary.playbooksSetDefaultProjects(projects)
 
+/** Puts the playbooks in this order (Settings' drag and Alt+arrows); a failure is surfaced, nobody waits on it. */
+export function reorderPlaybooks(ids: string[]): void {
+  surface(window.apiary.playbooksReorder(ids), 'Could not reorder the playbooks')
+}
+
 export const deletePlaybook = (id: string): Promise<PlaybookListItem[]> => window.apiary.playbooksDelete(id)
 
 /** "Pause in this session" and its undo: until Apiary quits. */

@@ -3,7 +3,7 @@
  * `checkPlaybook` and refuses with its sentences, mints a UUID for a new one, stamps `updatedAt` and
  * keeps the remembered fill-ins the text still has; a replace names a playbook that exists; a delete
  * of an unknown id changes nothing; a pause is per session. Every change tells every window with
- * `playbooksChanged`. A playbook with no projects uses the default projects. A session's chip info comes from `state.playbookSessions` (none: no GitLab
+ * `playbooksChanged`. A reorder ignores an unknown id and keeps an unnamed playbook after the rest. A playbook with no projects uses the default projects. A session's chip info comes from `state.playbookSessions` (none: no GitLab
  * project, as every session of the loopback's world). `tests/contract/clauses/playbooks.ts` pins it.
  */
 import type { ApiaryApi } from '@shared/api'
@@ -12,7 +12,7 @@ import type { Playbook, PlaybookListItem } from '@shared/playbooks/types'
 import type { Env } from './state'
 
 type PlaybooksApi = Pick<ApiaryApi, 'playbooksList' | 'playbooksSave' | 'playbooksDelete' | 'playbooksSetPaused' | 'playbooksSessionInfo'
-  | 'playbooksDefaultProjects' | 'playbooksSetDefaultProjects'>
+  | 'playbooksDefaultProjects' | 'playbooksSetDefaultProjects' | 'playbooksReorder'>
 
 const cleanProjects = (projects: readonly string[]): string[] => [...new Set(projects.map((p) => p.trim()).filter((p) => p !== ''))]
 
@@ -55,6 +55,15 @@ export function playbooksApi(env: Env): PlaybooksApi {
       if (paused) state.playbooksPaused.add(sessionId)
       else state.playbooksPaused.delete(sessionId)
       changed()
+    },
+    playbooksReorder: async (ids) => {
+      const named = [...new Set(ids)].flatMap((id) => state.playbooks.find((p) => p.id === id) ?? [])
+      const next = [...named, ...state.playbooks.filter((p) => !named.includes(p))]
+      if (next.some((p, i) => p !== state.playbooks[i])) {
+        state.playbooks = next
+        changed()
+      }
+      return list()
     },
     playbooksDefaultProjects: async () => [...state.playbookDefaults],
     playbooksSetDefaultProjects: async (projects) => {
