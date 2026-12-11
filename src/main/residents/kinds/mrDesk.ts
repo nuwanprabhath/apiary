@@ -83,7 +83,7 @@ export function createMrDesk(deps: KindDeps): ResidentKind {
     pathFirst: (space) => `${space}/bin`,
     digests: false,
     optionFields: [
-      { key: 'project', label: 'GitLab project', help: 'GitLab project path (group/project) or its URL', input: 'text', required: true },
+      { key: 'project', label: 'GitLab project', help: 'GitLab project path (group/project) or its URL', input: 'text', required: true, linksReferences: true },
       { key: 'repoPath', label: 'Local clone', help: 'Your local clone, used for review worktrees', input: 'folder', required: true },
       { key: 'username', label: 'GitLab username', help: 'Your GitLab username (defaults to glab\'s login)', input: 'text', required: false },
       {

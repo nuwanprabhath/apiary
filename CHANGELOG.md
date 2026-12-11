@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.107.2] - 2026-12-11
+
+### Fixed
+
+- Ticket and MR references in Scout's chat (`#3301`, `!1830`, `group/project#12`) are links to its GitLab project, as they already were in the MR desk's chat.
+
 ## [1.107.1] - 2026-12-11
 
 ### Added

@@ -17,8 +17,9 @@ Read with root CLAUDE.md. Pure code, used by the renderer (`ui/message/mentionMa
   folder against the repository `config` mtime); `files` is whether VS Code can open a file. A
   session whose folder is gone or is no repository gets the project its own file links to most
   (`mostMentionedRepo` in `mentionedRepo.ts`, over the file's last 4 MB, `main/git/mentionedRepoCache.ts`).
-  The MR Desk popup's context is its configured project (`gitlabProjectWebLocation`). No context, no
-  reference links.
+  A resident popup's context is the project in the option its kind marks `linksReferences` (the MR
+  desk's and Scout's `project`, through `gitlabProjectWebLocation`); a project-qualified `#12` there links
+  to its own project on the same host. No context, no reference links.
 - **Pipeline ids** (`gitlab-pipeline`): a number of six or more digits that the same sentence has
   just called a pipeline ("pipeline 3172405588", "pipelines (…) and …"), GitLab only.
 - **Patterns guard their edges.** `REF_BEFORE`/`REF_AFTER`: never glued to a word, a path, a query

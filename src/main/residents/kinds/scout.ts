@@ -84,7 +84,7 @@ export function createScout(deps: KindDeps): ResidentKind {
     pathFirst: (space) => `${space}/bin`,
     digests: false,
     optionFields: [
-      { key: 'project', label: 'GitLab project', help: 'GitLab project path (group/project) or its URL', input: 'text', required: true },
+      { key: 'project', label: 'GitLab project', help: 'GitLab project path (group/project) or its URL', input: 'text', required: true, linksReferences: true },
       { key: 'repoPath', label: 'Local clone', help: 'Your local clone: read for work you started and dropped, and to check whether old bugs still apply', input: 'folder', required: true },
       { key: 'username', label: 'GitLab username', help: 'Your GitLab username (defaults to glab\'s login)', input: 'text', required: false },
       { key: 'leads', label: 'Leads', help: 'GitLab usernames whose tickets weigh more, separated by commas', input: 'text', required: false },

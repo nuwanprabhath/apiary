@@ -3,8 +3,9 @@ import { type JSX, useLayoutEffect, useMemo, useRef } from 'react'
 import type { SessionId } from '@shared/domain/ids'
 import { gitlabProjectWebLocation } from '@shared/mentions/gitlabProject'
 import { RepoMentionsProvider } from '../../ui/message/FileMentions'
-import { MR_DESK_KIND, SESSION_LINK_PREFIX, type ResidentMessage, type ResidentStatus, type SessionHit } from '@shared/domain/residents'
+import { SESSION_LINK_PREFIX, type ResidentMessage, type ResidentStatus, type SessionHit } from '@shared/domain/residents'
 import { useAppSettings } from '../../state/settingsStore'
+import { useResidentKinds } from '../../state/residentSettings'
 import { treeStore } from '../../state/treeStore'
 import { BusyGlyph } from '../../ui/BusyGlyph'
 import { MessageTime } from '../../ui/MessageTime'
@@ -131,7 +132,8 @@ export function ResidentConversation({ resident, messages, hits, onOpen, onExamp
   }), [onOpen])
   const settings = useAppSettings()
   const config = settings.residents.find((c) => c.id === resident.id)
-  const project = config?.kind === MR_DESK_KIND ? (config.options.project ?? '') : ''
+  const projectKey = useResidentKinds().find((k) => k.id === config?.kind)?.optionFields.find((f) => f.linksReferences === true)?.key
+  const project = projectKey === undefined ? '' : (config?.options[projectKey] ?? '')
   const repo = useMemo(() => gitlabProjectWebLocation(project), [project])
   const find = useTranscriptFind({ containerRef: body, visible: true, sessionId: null, contentKey: messages, scope: '.resident-popup' })
   return (

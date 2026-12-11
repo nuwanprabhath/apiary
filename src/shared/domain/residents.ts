@@ -268,6 +268,8 @@ export interface ResidentOptionField {
   required: boolean
   /** A choice's options, the first being what an unset option means. */
   choices?: readonly { value: string; label: string }[]
+  /** Its value is the GitLab project whose `#12` and `!34` the resident's chat links to. */
+  linksReferences?: true
 }
 
 /** What the renderer knows of a kind: enough to offer "Add …" and draw its option fields. */
