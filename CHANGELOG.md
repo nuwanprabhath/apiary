@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.107.14] - 2026-12-11
+
+### Fixed
+
+- The reference card's placement helper has a name of its own (the duplicate-symbols check refused 1.107.13's).
+
 ## [1.107.13] - 2026-12-11
 
 ### Fixed

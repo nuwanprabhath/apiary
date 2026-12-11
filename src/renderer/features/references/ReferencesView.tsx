@@ -30,7 +30,7 @@ function linkOf(target: EventTarget | null): { el: HTMLAnchorElement; ref: Forge
  * The link and its copy button together (the button floats just above the link, or below it), so a
  * card placed against this never covers the button.
  */
-function withCopyButton(link: HTMLAnchorElement): DOMRect {
+function linkAndCopyButton(link: HTMLAnchorElement): DOMRect {
   const a = link.getBoundingClientRect()
   const button = link.closest('.ref-link-wrap')?.querySelector('.ref-copy')
   if (button === null || button === undefined) return a
@@ -114,7 +114,7 @@ export function ReferencesView(): JSX.Element | null {
     if (shown === null || cardRef.current === null) return
     const anchor = shown.anchor.getBoundingClientRect()
     if (!shown.anchor.isConnected || anchor.width === 0) { setShown(null); return }
-    setPos(place(withCopyButton(shown.anchor), cardRef.current.getBoundingClientRect()))
+    setPos(place(linkAndCopyButton(shown.anchor), cardRef.current.getBoundingClientRect()))
   }, [shown, moves])
 
   if (shown === null) return null
