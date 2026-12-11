@@ -3,7 +3,8 @@ import { UUID_RE } from '@shared/domain/ids'
 import { isRecord } from '@shared/guards'
 import { errorMessage } from '@shared/errors'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
-import { NEW_UPDATE, type CardAnswer, type ResidentMessage, type ResidentPermissionRequest, type ResidentTurnOrigin } from '@shared/domain/residents'
+import { updateAttention } from './updateAttention'
+import { type CardAnswer, type ResidentMessage, type ResidentPermissionRequest, type ResidentTurnOrigin } from '@shared/domain/residents'
 import type { ChatPermissionMode } from '@shared/domain/chat'
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { DeathCause, ProcessIsolation } from '../exec/processIsolation'
@@ -462,7 +463,7 @@ export class ResidentChat {
       this.deps.space.saveHistory(this.messages)
       this.deps.onMessage(done)
       // The person did not ask for this answer, so the badge says there is one, unless the resident said itself.
-      if (turn.ownStartAttentionWrites === this.deps.space.attentionWrites) this.deps.space.setAttention(NEW_UPDATE)
+      if (turn.ownStartAttentionWrites === this.deps.space.attentionWrites) this.deps.space.setAttention(updateAttention(this.deps.space.attention(), done.id))
     }
     this.deps.onActivity()
     this.deps.onTurnEnded?.(turn.origin, text)

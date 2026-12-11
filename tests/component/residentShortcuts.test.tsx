@@ -15,7 +15,7 @@ const regent: ResidentConfig = {
 }
 
 let probe: Root | null = null
-let popup: ResidentPopupState = { openId: null, ask: null }
+let popup: ResidentPopupState = { openId: null, ask: null, show: null }
 afterEach(() => { probe?.unmount(); probe = null; closeResidentPopup() })
 
 function Probe(): null {

@@ -546,6 +546,9 @@
   overflow-wrap: anywhere;
 }
 .resident-msg-assistant { align-self: stretch; min-width: 0; overflow-wrap: anywhere; }
+/* The message "Show the update" scrolled to flashes the accent ring the Settings card uses when revealed; drawn still, the ring stays until the highlight ends. */
+.resident-msg-assistant[data-highlighted="true"] { border-radius: var(--radius-row); animation: resident-card-flash 1.6s ease-out; }
+:root[data-motion="reduced"] .resident-msg-assistant[data-highlighted="true"] { animation: none; outline: 2px solid var(--accent); outline-offset: var(--space-xs); }
 .resident-streaming { display: flex; flex: none; gap: var(--space-sm); align-items: center; color: var(--muted); min-width: 0; }
 .resident-streaming-text { min-width: 0; overflow-wrap: anywhere; }
 /* A quick action the person chose: a small muted chip on their side, not a message bubble. */

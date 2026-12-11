@@ -1,10 +1,11 @@
 import { lastPathSegment } from '@shared/text'
-import { type JSX, useLayoutEffect, useMemo, useRef } from 'react'
+import { type JSX, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@shared/domain/ids'
 import { gitlabProjectWebLocation } from '@shared/mentions/gitlabProject'
 import { RepoMentionsProvider } from '../../ui/message/FileMentions'
 import { SESSION_LINK_PREFIX, type ResidentMessage, type ResidentStatus, type SessionHit } from '@shared/domain/residents'
 import { useAppSettings } from '../../state/settingsStore'
+import { takeResidentShow, useResidentPopup } from '../../state/residentPopup'
 import { useResidentKinds } from '../../state/residentSettings'
 import { treeStore } from '../../state/treeStore'
 import { BusyGlyph } from '../../ui/BusyGlyph'
@@ -50,11 +51,12 @@ function HitCards({ hits, onOpen }: { hits: readonly SessionHit[]; onOpen: (id: 
   )
 }
 
-function Message({ message, hits, chips, onOpen }: {
+function Message({ message, hits, chips, onOpen, highlighted }: {
   message: ResidentMessage
   hits: readonly SessionHit[] | undefined
   chips: LinkChips
   onOpen: (id: SessionId) => void
+  highlighted: boolean
 }): JSX.Element | null {
   // When it was said, as the session chat shows it: a line above what the person sent, and floated
   // on the first line of a reply.
@@ -79,7 +81,7 @@ function Message({ message, hits, chips, onOpen }: {
   }
   if (message.text === '') return null
   return (
-    <div className="resident-msg resident-msg-assistant">
+    <div className="resident-msg resident-msg-assistant" data-message-id={message.id} data-highlighted={highlighted ? 'true' : undefined}>
       <MessageTime ms={message.at} inline />
       <MarkdownText text={message.text} chips={chips} />
     </div>
@@ -99,6 +101,38 @@ function WorkingLine({ resident }: { resident: ResidentStatus }): JSX.Element {
       <span className="resident-streaming-text">{resident.activity ?? 'Working…'}</span>
     </div>
   )
+}
+
+/** How long a message "Show the update" scrolled to stays highlighted: the flash's length and a little more. */
+const HIGHLIGHT_MS = 2000
+/** Room above a shown message, so its ring is not cut by the top of the chat. */
+const SHOWN_GAP_PX = 8
+
+/**
+ * The message "Show the update" asked for (`showResidentMessage`): once it is in the history, it is
+ * scrolled to the top of the chat (which then stops following the end) and highlighted for a moment.
+ * Runs after the stick-to-bottom effect, so it wins on the render that shows it.
+ */
+function useShownMessage(
+  residentId: string, messages: readonly ResidentMessage[], body: RefObject<HTMLDivElement | null>, atBottom: RefObject<boolean>,
+): string | null {
+  const { show } = useResidentPopup()
+  const [highlighted, setHighlighted] = useState<string | null>(null)
+  useLayoutEffect(() => {
+    if (show?.residentId !== residentId || !messages.some((m) => m.id === show.messageId)) return
+    const id = takeResidentShow(residentId)
+    const el = id === null ? null : body.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`) ?? null
+    if (id === null || el === null || body.current === null) return
+    atBottom.current = false
+    body.current.scrollTop += el.getBoundingClientRect().top - body.current.getBoundingClientRect().top - SHOWN_GAP_PX
+    setHighlighted(id)
+  }, [show, residentId, messages, body, atBottom])
+  useEffect(() => {
+    if (highlighted === null) return
+    const timer = setTimeout(() => { setHighlighted(null) }, HIGHLIGHT_MS)
+    return () => { clearTimeout(timer) }
+  }, [highlighted])
+  return highlighted
 }
 
 /**
@@ -122,6 +156,7 @@ export function ResidentConversation({ resident, messages, hits, onOpen, onExamp
     if (askedLast) atBottom.current = true
     if (atBottom.current && body.current !== null) body.current.scrollTop = body.current.scrollHeight
   }, [messages, hits, working, askedLast])
+  const highlighted = useShownMessage(resident.id, messages, body, atBottom)
   const { onContextMenu, menu: copyMenu } = useCopyOnSelect(body)
   const chips = useMemo<LinkChips>(() => ({
     prefix: SESSION_LINK_PREFIX,
@@ -160,7 +195,7 @@ export function ResidentConversation({ resident, messages, hits, onOpen, onExamp
             ))}
           </div>
         )
-        : messages.map((m) => <Message key={m.id} message={m} hits={hits.get(m.id)} chips={chips} onOpen={onOpen} />)}
+        : messages.map((m) => <Message key={m.id} message={m} hits={hits.get(m.id)} chips={chips} onOpen={onOpen} highlighted={m.id === highlighted} />)}
       {working && <WorkingLine resident={resident} />}
       {copyMenu}
     </div>

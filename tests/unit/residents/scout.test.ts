@@ -143,6 +143,8 @@ describe('the Scout kind', () => {
     expect(argv('for-you')).toEqual(['python3', `${TKA}/bin/tka`, 'highlights'])
     expect(argv('seen-all')).toEqual(['python3', `${TKA}/bin/tka`, 'seen', '--all'])
     expect(expandArgv([...(kind.pending?.argv ?? [])], ctx)).toEqual(['python3', `${TKA}/bin/tka`, 'highlights', '--pending'])
+    // "Show the update" on the badge runs "What's for me", which lists the comments the count is of.
+    expect(kind.quickActions.find((a) => a.id === kind.pending?.showAction)?.label).toBe('What\'s for me')
     expect(highlightsPending('{"count": 3, "summary": "3 updates for you", "items": ["#12 (2)", "#15"]}'))
       .toEqual({ count: 3, summary: '3 updates for you', items: ['#12 (2)', '#15'] })
     expect(highlightsPending('{"count": 0, "summary": "", "items": []}')).toBeNull()

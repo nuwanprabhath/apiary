@@ -34,6 +34,28 @@ describe('the history file', () => {
   })
 })
 
+describe('the attention', () => {
+  it('keeps the message an update is about across a restart; older state without it still reads', () => {
+    const root = mkdtempSync(join(tmpdir(), 'apiary-space-'))
+    dirs.push(root)
+    const space = new ResidentSpace(root, 'regent')
+    space.setAttention({ count: 1, summary: 'New update', messageId: 'assistant-7' })
+    expect(new ResidentSpace(root, 'regent').attention()).toEqual({ count: 1, summary: 'New update', messageId: 'assistant-7' })
+    space.setAttention({ count: 2, summary: 'Two MRs wait' })
+    expect(new ResidentSpace(root, 'regent').attention()).toEqual({ count: 2, summary: 'Two MRs wait' })
+  })
+
+  it('a message id that is no string is not trusted', async () => {
+    const { writeFileSync } = await import('node:fs')
+    const root = mkdtempSync(join(tmpdir(), 'apiary-space-'))
+    dirs.push(root)
+    const space = new ResidentSpace(root, 'regent')
+    space.setAttention(null)
+    writeFileSync(join(space.dir, 'state.json'), JSON.stringify({ version: 1, claudeSessionId: null, attention: { count: 1, summary: 'New update', messageId: 42 } }))
+    expect(new ResidentSpace(root, 'regent').attention()).toEqual({ count: 1, summary: 'New update' })
+  })
+})
+
 describe('clearing notes and state ("Delete my data")', () => {
   it('empties the MR desk\'s state and the program folders the kind names, keeps the rest, and never leaves the space', async () => {
     const { existsSync, mkdirSync, writeFileSync } = await import('node:fs')

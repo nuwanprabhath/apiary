@@ -110,6 +110,8 @@ export interface ResidentAttention {
   /** How many things wait; 0 with a summary is a single unnumbered thing. */
   count: number
   summary: string
+  /** The history message it is about: the answer of a turn the resident's claude started on its own (the oldest unread, when several were counted). */
+  messageId?: string
 }
 
 /**
@@ -123,6 +125,8 @@ export interface ResidentPending {
   summary: string
   /** Where they are ("!1735", "!1730 (2)"). */
   items: string[]
+  /** The kind's quick action that shows them in the chat (Scout's "What's for me"), for "Show the update". */
+  showAction?: string
 }
 
 /** The attention a resident shows while a tool use waits for Allow or Deny. */

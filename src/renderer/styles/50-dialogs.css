@@ -372,6 +372,17 @@
 }
 /* In a flyout, one line per item: a long label is cut with an ellipsis (its title has the whole of it). */
 .context-menu-flyout .context-menu-item { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* An item with a second line: the label, then what it is about, muted and on one line (its title has the whole of it). */
+.context-menu-label { display: block; }
+.context-menu-detail {
+  display: block;
+  max-width: 34em;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .context-menu-item:disabled { color: var(--muted); cursor: default; }
 .context-menu-item:focus-visible { background: var(--hover); }
 .context-menu-item:hover:not(:disabled) { background: var(--hover); }

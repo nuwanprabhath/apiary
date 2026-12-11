@@ -128,9 +128,9 @@ export interface ResidentKind {
   /**
    * What waits on the user to finish (`ResidentPending`): a command main runs after each answer and
    * every `everyMinutes` while the resident is enabled and set up; `read` turns its stdout into the
-   * count, or null for nothing.
+   * count, or null for nothing. `showAction` is the quick action that shows them in the chat.
    */
-  pending?: { argv: readonly string[]; everyMinutes: number; read: (stdout: string) => ResidentPending | null }
+  pending?: { argv: readonly string[]; everyMinutes: number; read: (stdout: string) => ResidentPending | null; showAction?: string }
   /** Whether a message that looks up a session gets the index's matches at once (`instantMatches.ts`). */
   instantMatches: boolean
   /** What is missing before it can work ("Set the GitLab project in Settings"), or null. Synchronous: it reads what `prepare` last found. */

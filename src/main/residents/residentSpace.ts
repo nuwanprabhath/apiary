@@ -40,6 +40,12 @@ export const ATTENTION_COUNT_MAX = 999
 const isAttention = (v: unknown): v is ResidentAttention =>
   isRecord(v) && typeof v.count === 'number' && Number.isInteger(v.count) && v.count >= 0 && v.count <= ATTENTION_COUNT_MAX
   && typeof v.summary === 'string' && v.summary.length <= ATTENTION_SUMMARY_MAX
+/** The attention as read back, without a message id that is not one. */
+function trustedAttention(a: ResidentAttention): ResidentAttention {
+  const { count, summary, messageId } = a
+  return typeof messageId === 'string' && messageId.length <= MESSAGE_ID_MAX ? { count, summary, messageId } : { count, summary }
+}
+const MESSAGE_ID_MAX = 200
 interface Notes { notes: Record<string, string> }
 
 /**
@@ -71,7 +77,7 @@ export class ResidentSpace {
       version: 1,
       parse: (raw) => ({
         claudeSessionId: isRecord(raw) && typeof raw.claudeSessionId === 'string' ? raw.claudeSessionId : null,
-        attention: isRecord(raw) && isAttention(raw.attention) ? raw.attention : null,
+        attention: isRecord(raw) && isAttention(raw.attention) ? trustedAttention(raw.attention) : null,
       }),
       fallback: () => ({ claudeSessionId: null, attention: null }),
     })

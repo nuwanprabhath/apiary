@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.107.3] - 2026-12-11
+
+### Added
+
+- A resident with an update has **Show the update** as the first item of its right-click menu, with the update's first line under it so you can read it without opening anything. Clicking it, or the "New update" / "1 update for you" words on the badge, opens the chat at that message and highlights it for a moment; for Scout's comments for you, it lists them at once ("What's for me").
+
 ## [1.107.2] - 2026-12-11
 
 ### Fixed

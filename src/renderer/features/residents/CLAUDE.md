@@ -40,7 +40,11 @@ Read with root CLAUDE.md and [`src/main/residents/CLAUDE.md`](../../../main/resi
   the statuses in that order. A click does not open the chat then; Escape, a press outside or Done
   ends it.
 - **Right-click** (and the context-menu key, Shift+F10): `residentMenu.ts`, on the shared
-  `ContextMenu`. "Settings…" goes through `revealResidentCard` (`state/residentSettings.ts`), which
+  `ContextMenu`. With an update (`residentUpdate`: attention with words, or a `pending` whose kind
+  names a `showAction`) the first item is "Show the update", its first line (≤ 80) as the item's
+  `detail`; a click on the pill's words does the same. Attention opens the popup at the message
+  (`showResidentMessage`: scrolled to, highlighted 2 s with `resident-card-flash`, an outline when
+  still); pending runs the action. "Settings…" goes through `revealResidentCard` (`state/residentSettings.ts`), which
   the Settings card takes once to scroll itself into view and flash.
 - **Only the X closes the popup.** It is a `FloatingPanel` (`ui/`), not a `Modal`: no Escape, no
   outside click, no focus trap.

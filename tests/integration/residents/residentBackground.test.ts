@@ -97,7 +97,8 @@ describe('a turn claude starts on its own', () => {
     const saved = JSON.parse(readFileSync(join(space.dir, 'history.json'), 'utf8')) as unknown
     expect(JSON.stringify(saved)).toContain('The background task finished.')
     expect(c.history().map((m) => m.text)).toContain('The background task finished.')
-    expect(space.attention()).toEqual(NEW_UPDATE)
+    const answer = c.history().find((m) => m.text === 'The background task finished.')
+    expect(space.attention()).toEqual({ ...NEW_UPDATE, messageId: answer?.id })
     // Every window hears it, whichever has the popup open: residentMessage is broadcast.
     for (const w of windows) {
       expect(w.heard.some((p) => (p as ResidentMessagePush).message.text === 'The background task finished.')).toBe(true)

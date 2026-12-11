@@ -165,7 +165,12 @@ function ContextMenuEntry({ item, open, onOpen, onClose }: EntryProps): JSX.Elem
       }}
     >
       {item.checked !== undefined && <CheckIcon className="context-menu-check" on={item.checked} />}
-      {item.label}
+      {item.detail === undefined ? item.label : (
+        <>
+          <span className="context-menu-label">{item.label}</span>
+          <span className="context-menu-detail" title={item.detail}>{item.detail}</span>
+        </>
+      )}
       {submenu !== null && <SubmenuArrowIcon className="context-menu-arrow" />}
     </button>
   )

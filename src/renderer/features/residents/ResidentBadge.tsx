@@ -16,7 +16,7 @@ import { moveResident } from '../../state/residentSettings'
 import { startResidentReorder, stopResidentReorder, useResidentReorder } from '../../state/residentReorder'
 import type { ContextMenuItem } from '../../ui/contextMenuItem'
 import { ResidentHoverCard } from './ResidentHoverCard'
-import { residentMenuItems } from './residentMenu'
+import { residentMenuItems, residentUpdate } from './residentMenu'
 import { progressCount, progressPercent } from './residentCard'
 
 const RESIDENT_GLYPHS: Record<ResidentGlyph, (props: { className?: string }) => JSX.Element> = {
@@ -113,6 +113,9 @@ function ResidentBadge({ resident, onOpenSettings, residentCount, reorder }: {
   const pending = resident.pending
   const progress = resident.state === 'working' ? resident.progress : null
   const pill = progress !== null ? progress.label : resident.state === 'working' ? resident.activity ?? 'Working…' : needs?.summary ?? pending?.summary ?? null
+  const update = residentUpdate(resident, useResidentHistory(resident.id))
+  // The pill's words are the update's when it says what is wanted ("New update", "1 update for you"): a click on them shows it.
+  const pillShowsUpdate = update !== null && progress === null && resident.state !== 'working' && pill !== null
   const count = progress === null ? null : <span className="resident-progress-count" data-testid="resident-progress-count">{progressCount(progress)}</span>
   const hover = useHoverCard<HTMLButtonElement>()
   const tall = useStatusBarSize().tier === 'tall'
@@ -157,7 +160,12 @@ function ResidentBadge({ resident, onOpenSettings, residentCount, reorder }: {
         aria-label={`${resident.name}: ${resident.state}${pill === null ? '' : `, ${pill}`}${progress === null ? '' : ` ${progressCount(progress)}`}${pending !== null && pill !== pending.summary ? `, ${pending.summary}` : ''}`}
         aria-expanded={open}
         aria-haspopup="menu"
-        onClick={() => { hover.hideNow(); if (reorder === null) toggleResidentPopup(resident.id) }}
+        onClick={(e) => {
+          hover.hideNow()
+          if (reorder !== null) return
+          if (pillShowsUpdate && e.target instanceof Element && e.target.closest('.resident-activity') !== null) update.show()
+          else toggleResidentPopup(resident.id)
+        }}
         onContextMenu={(e) => { e.preventDefault(); hover.hideNow(); setMenu({ x: e.clientX, y: e.clientY }) }}
         onKeyDown={(e) => {
           if (reorder !== null && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
@@ -191,7 +199,7 @@ function ResidentBadge({ resident, onOpenSettings, residentCount, reorder }: {
         <ResidentHoverCard resident={resident} anchor={hover.anchor} onPointerEnter={hover.keepOpen} onPointerLeave={hover.scheduleClose} />
       )}
       <ContextMenu
-        items={residentMenuItems(resident, onOpenSettings, residentCount)}
+        items={residentMenuItems(resident, onOpenSettings, residentCount, update)}
         position={menu}
         onClose={() => { setMenu(null) }}
         testId="resident-menu"

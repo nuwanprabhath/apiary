@@ -119,7 +119,7 @@ export function createScout(deps: KindDeps): ResidentKind {
       }
     },
     cycle: { everyMinutes: SCOUT_CYCLE_MINUTES, prompt: SCOUT_CYCLE_PROMPT, doing: SCOUT_CYCLE_DOING },
-    pending: { argv: ['{bin:tka}', 'highlights', '--pending'], everyMinutes: HIGHLIGHTS_CHECK_MINUTES, read: highlightsPending },
+    pending: { argv: ['{bin:tka}', 'highlights', '--pending'], everyMinutes: HIGHLIGHTS_CHECK_MINUTES, read: highlightsPending, showAction: 'for-you' },
     instantMatches: false,
     setup: (config: ResidentConfig) => {
       if (optionOf(config.options, 'project') === '') return 'Set the GitLab project in Settings'

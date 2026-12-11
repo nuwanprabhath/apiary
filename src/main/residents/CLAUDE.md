@@ -124,7 +124,9 @@ waiting permission retries a minute later; `setupNeeded` skips a whole cycle. Ea
   claude starts a turn of its own. Output with no turn open (a `stream_event` or an `assistant`
   message without `parent_tool_use_id`) opens one, as `send` does, so its answer is saved and
   pushed. When such a turn ends with text and the resident neither set nor cleared attention during
-  it (`ResidentSpace.attentionWrites`), it sets `NEW_UPDATE` (`{ count: 1, summary: 'New update' }`).
+  it (`ResidentSpace.attentionWrites`), it sets `NEW_UPDATE` (`{ count: 1, summary: 'New update' }`) with the answer's
+  `messageId` (`updateAttention`): a second one while it is unread counts 2 and keeps the first id,
+  so the badge's "Show the update" opens the chat where the person stopped reading.
   `residentMessage` is broadcast to every window, so which windows have the popup open changes nothing.
 - **Background tasks keep it working.** `system`/`background_tasks_changed` (parsed by chat mode's
   `backgroundTasksOf`) is kept until the next list or the process's exit. While it names tasks and no
@@ -147,6 +149,9 @@ is disabled or its `setup` reports something, never for duty, usage or a running
 - `attention` is what a resident needs the user for: `set_attention`/`clear_attention` write it to
   state.json, so it survives a restart, and `residentSeen` (the popup opening) clears it. While a
   permission request waits, the status shows `{ count, summary: 'Waiting for your OK' }` instead.
+  `messageId` (optional, persisted) names the history message it is about; state without it shows
+  the newest answer. A kind's `pending.showAction` names the quick action that lists what is
+  pending (Scout's "What's for me"), carried as `status.pending.showAction`.
 - The renderer adds the common actions (open chat, settings, pause); `status.quickActions` lists only
   the kind's. A command's argv is expanded by `expandArgv` (`{option:<key>}` inside an argument,
   `{bin:<name>}` as a whole one), run with `createExec` (60 s, execFile, no shell) in the space with

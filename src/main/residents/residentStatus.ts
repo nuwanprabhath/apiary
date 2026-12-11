@@ -40,6 +40,12 @@ export interface Resident {
   cycleSkipLogged: string | null
 }
 
+/** What waits on the user, with the quick action that shows it when the kind has one. */
+function pendingOf(r: Resident, pending: ResidentPending | null): ResidentPending | null {
+  const showAction = r.kind.pending?.showAction
+  return pending === null || showAction === undefined ? pending : { ...pending, showAction }
+}
+
 function attentionOf(r: Resident): ResidentAttention | null {
   const waiting = r.chat.permissions().length
   return waiting > 0 ? { count: waiting, summary: WAITING_FOR_OK } : r.space.attention()
@@ -75,7 +81,7 @@ export function residentStatus(
     digest: r.kind.digests && ctx.digest !== null ? ctx.digest.progress() : null,
     digestPaused: r.kind.digests && r.config.enabled ? ctx.digestPaused : null,
     attention: attentionOf(r),
-    pending: r.config.enabled ? ctx.pending : null,
+    pending: r.config.enabled ? pendingOf(r, ctx.pending) : null,
     permissions: r.chat.permissions(),
     quickActions: r.kind.quickActions.map(({ id, label, opensPopup, confirm }) => ({ id, label, opensPopup, confirm: confirm ?? null })),
     setupNeeded: r.kind.setup(r.config),
