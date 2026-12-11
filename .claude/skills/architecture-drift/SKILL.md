@@ -19,20 +19,20 @@ skill repeats that measurement, so drift is caught one release after it starts, 
 1. **Size the change.** Run `git log --oneline <base>..HEAD` and
    `git diff --stat <base>..HEAD -- src tests`. List the new feature folders and modules.
 2. **Debt trend.** Run `npm run lint:debt` now and at the base (`git worktree add` a temporary
-   checkout; never stash). Every baseline should be smaller or equal. Do the same for the
-   dependency-cruiser known violations, `.knip-baseline.json` and the allowlists under
-   `tests/unit/architecture/`. Any growth needs a reason in the commit that grew it.
+   checkout; never stash). The lint baselines must be empty (`baselinesEmpty.test.ts`); trend the
+   allowlists under `tests/unit/architecture/`, which should be smaller or equal. Any growth needs
+   a reason in the commit that grew it.
 3. **Unchecked-pattern counts at both revisions.** These are things no rule covers yet. Use
    `git grep -c`:
    - `fireAndForget(` uses, and catch handlers that only comment;
    - `as` casts in `src` relative to line count;
    - `asSessionId(` and `asPtyId(` outside `state/` and `features/workspace/`;
-   - files over 400 lines and functions over 120 lines (`max-lines` baseline entries);
+   - files over 400 lines and functions over 120 lines (`max-lines` disable comments);
    - `window.apiary` outside `src/renderer/state/`;
    - helpers defined twice (`tests/unit/architecture/duplicateSymbols.test.ts` output with its
      allowlist emptied);
    - new `useState`/`useEffect` in `src/renderer/app/App.tsx`, and new methods on `AppService`.
-4. **Rules with no enforcer.** Read root `CLAUDE.md` "Hard rules" and "Conventions" and each
+4. **Rules with no enforcer.** Read root `CLAUDE.md` "Rules and what enforces them" and "Judgment calls" and each
    nested `CLAUDE.md`. List every rule whose "Enforced by" is empty or prose-only, and check
    whether new code broke it.
 5. **New code without a home.** For each new module, check:

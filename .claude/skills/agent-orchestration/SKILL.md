@@ -212,10 +212,9 @@ committed, and described features that did not exist. For every package:
 - Merge each accepted package into the release branch with `--no-ff`, then run typecheck, lint and
   `npm test` before the next.
 - **Baselines** (`eslint-suppressions.json`, `.dependency-cruiser-known-violations.json`,
-  `.knip-baseline.json`):
-  - Take the release branch's copy (`git checkout --ours`), then run `npm run lint:prune`.
-  - Run `npm run lint:arch:baseline` or `npm run lint:dead:baseline` only when the check reports
-    nothing new, just stale entries.
+  `.knip-baseline.json`) are empty, and `baselinesEmpty.test.ts` keeps them so. A conflict in one
+  means a branch added an entry: take the release branch's (empty) copy and fix the violation on
+  the branch.
 - **After the release workflow has published, clear what shipped.** `git worktree remove` each
   package's worktree and `git branch -D` its branch (`git worktree prune` after that), and delete
   the run's gitignored `.agent-reports/<run>/` only when the maintainer says so.

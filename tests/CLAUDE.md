@@ -1,8 +1,7 @@
 # Testing
 
 Read with root CLAUDE.md; this is the full version of its "Which layer" summary and the single-test
-commands in its "Commands" table. See also [docs/testing.md](../docs/testing.md) for why the
-native-module ABI trap this section used to warn about no longer applies.
+commands in its "Commands" table. Native modules: [docs/testing.md](../docs/testing.md).
 
 Four layers (unit, integration, component, e2e), a contract spec shared by two of them and the
 architecture tests. A test goes in the cheapest one that can prove what it claims:
@@ -106,9 +105,9 @@ architecture tests. A test goes in the cheapest one that can prove what it claim
     `tests/unit/architecture/e2eBudget.test.ts`): a new e2e test moves or removes one, or the
     maintainer raises the budget. Prefer a component test; the `prune-tests` skill finds e2e tests
     that only drive the renderer.
-  - `@smoke` marks a one-minute run through the main paths (`npm run test:e2e:smoke`) — the only
-    part of this suite that runs in CI (`ci.yml`'s `e2e-smoke` job); everything else is a
-    local/manual gate before tagging a release.
+  - `@smoke` marks a one-minute run through the main paths (`npm run test:e2e:smoke`), which
+    `ci.yml`'s `e2e-smoke` job runs on every push. The whole suite runs nightly
+    (`nightly-e2e.yml`) and in `.husky/pre-push` before a `v*` tag leaves.
   - `Harness.close()` closes the *current* app (a relaunch replaces `h.app`) and makes sure the
     process has exited, killing and reporting it by test name if not. Closing the first app
     instead once left every relaunched instance running — 26 at once in a full run.
@@ -139,8 +138,8 @@ architecture tests. A test goes in the cheapest one that can prove what it claim
   ```sh
   npm run build
   npx playwright test tests/e2e/x.spec.ts --project=parallel --no-deps
-  # add -g "test title" to narrow further; only safe once `out/` is fresh and the ABI is Electron's
-  # (see docs/testing.md — this no longer requires a rebuild, just a build).
+  # add -g "test title" to narrow further; run `npm run build` first so `out/` is fresh
+  # (docs/testing.md).
   ```
 
   A test tagged `@serial` needs `--project=serial --no-deps` instead, and runs alone regardless.

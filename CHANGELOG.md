@@ -4,6 +4,16 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.107.17] - 2026-12-12
+
+### Changed
+
+- The agent instructions match the repository again: the `correct`, `agent-orchestration` and
+  `architecture-drift` skills and `AGENTS.md` no longer tell agents to grow the lint baselines (they are
+  empty, and a test keeps them so), skills name root `CLAUDE.md` sections that exist, `tests/CLAUDE.md`
+  says where the full e2e suite runs, `src/renderer/CLAUDE.md` points at `styles/00-tokens.css`, and
+  nested files state current facts instead of what changed.
+
 ## [1.107.16] - 2026-12-11
 
 ### Fixed

@@ -1,7 +1,7 @@
 # src/main/accounts: Claude accounts
 
 Read with root CLAUDE.md. An account is a config folder Claude Code runs under (`CLAUDE_CONFIG_DIR`).
-`main` is the root Apiary already resolves; its `envFor` is `{}`, so it behaves exactly as before.
+`main` is the root Apiary already resolves; its `envFor` is `{}`, so Claude Code uses its default config folder.
 Added accounts live in the `accounts` folder of userData, one folder per id.
 
 - `accountService.ts`: the list and default (the userData accounts file, a `JsonStore`), `envFor`,

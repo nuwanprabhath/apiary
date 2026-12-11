@@ -8,7 +8,7 @@ back to the task's thread.
 
 - `desk.ts`: `DeskParts` (the bridge, the driver, the residents) and `startDesk`, which starts every
   `DeskPiece` in `DESK_PIECES`, then starts the bridge's poller (so no message arrives before a
-  handler exists), and returns one disposer. `index.ts` calls it where it used to start the bridge.
+  handler exists), and returns one disposer. `index.ts` calls it to start the bridge.
 
 - `slackDesk.ts`: Regent's piece. Handler at order 100 sends every message to Regent as `[Slack task <thread>]`;
   session events and other residents' answers reach Regent as notes with their words fenced `<<<UNTRUSTED`;

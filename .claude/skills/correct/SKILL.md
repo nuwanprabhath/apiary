@@ -32,9 +32,10 @@ the mistakes into classes. A class counts once it has happened twice.
    - stylelint (`.stylelintrc.json`), `scripts/check-doc-refs.mjs`, or the knip ratchet;
    - the git hooks (`.husky/`) or the agent hooks (`.claude/hooks/`), and commitlint.
 
-   If the pattern is already common, fail only on new occurrences. Baseline today's sites with
-   `npx eslint . --suppress-rule apiary/<name>` (stylelint: `--suppress`; dependency-cruiser:
-   `npm run lint:arch:baseline`). Every baseline may only shrink.
+   If the pattern is already common, fix today's sites in the same change. The lint baselines are
+   empty and `tests/unit/architecture/baselinesEmpty.test.ts` keeps them so; grandfathering sites
+   is the maintainer's decision, made by changing that test with a plan to empty it, never by
+   `--suppress` or a `:baseline` script.
 4. **A test of the behaviour.** In the cheapest layer that proves it (`tests/CLAUDE.md`). Fix or
    delete any test that would still pass if the code under it returned nothing.
 5. **A rule in `CLAUDE.md`**, last, only for judgment calls. Nothing fails when an agent skips it.
@@ -56,7 +57,7 @@ platform's behaviour or a measurement stays (see that skill's keep list).
 
 ## Keep the rule table
 
-Keep the pairing of each rule with what enforces it in root `CLAUDE.md` ("Never", "Hard rules").
+Keep the pairing of each rule with what enforces it in root `CLAUDE.md` ("Never", "Rules and what enforces them").
 When a rule is already written down and was broken anyway, nothing enforces it: move it up a level
 in the same change. Drop a rule once its mistake can no longer happen.
 

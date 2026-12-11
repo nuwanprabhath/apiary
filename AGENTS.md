@@ -14,9 +14,10 @@ instead:
 - `tests/unit/architecture/` holds the architecture tests.
 - `scripts/check-doc-refs.mjs` fails when a doc names a path, symbol or link that no longer exists.
 
-Each baseline (`eslint-suppressions.json`, `stylelint-suppressions.json`,
-`.dependency-cruiser-known-violations.json`, `.knip-baseline.json` and the architecture tests'
-allowlists) may only shrink. Fix the code; do not grow a baseline.
+The lint baselines (`eslint-suppressions.json`, `stylelint-suppressions.json`,
+`.dependency-cruiser-known-violations.json`, `.knip-baseline.json`) are empty and a test keeps
+them so; the architecture tests' allowlists hold reasoned exceptions and only shrink. Fix the
+code; do not add an entry.
 
 If you are coordinating other agents (headless Haiku or Sonnet sessions in worktrees), read
 `.claude/skills/agent-orchestration/SKILL.md` first: it records how such runs failed and how to set

@@ -260,9 +260,8 @@ Generators write stubs that fail until finished, never ones that are green and w
 
 ## Where the rest lives
 
-- Nested `CLAUDE.md`: `src/main/` (with `chat/`, `pets/`, `statusBar/`, `pty/`, `search/`, `store/`,
-  `update/`, `plugins/`, `log/`), `src/renderer/` (with `state/`, `features/chat/`,
-  `features/pets/`), `src/shared/theme/`, `src/shared/pets/`, `tests/`.
+- Nested `CLAUDE.md`: next to the code under `src/main/`, `src/renderer/` and `src/shared/`, and in
+  `tests/`; the map above links each one.
 - [`docs/architecture/`](docs/architecture/README.md): topics spanning main and renderer.
 - [`docs/environment.md`](docs/environment.md): every `APIARY_*` variable (parsed once in
   `src/main/app/env.ts`, `undefined` when packaged) and every userData file.

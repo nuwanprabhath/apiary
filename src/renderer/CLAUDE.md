@@ -28,9 +28,9 @@ The theme data model, validation and effects live in `src/shared/theme/` — see
 - **Anything floating is solid** on solid themes: dialogs, menus, hover cards, toasts paint the
   panel colour over `--bg`, because a theme's translucent chrome let the transcript show through a
   dialog. On glass they are panes at ≥ 94% tint (`--bg-popover`) — no blur.
-- **Corners come from the theme**: `--radius-sm`/`--radius-row`/`--radius-lg` in `styles.css` are
-  `calc()`s of `--radius-panel` (4/5/10 px at the default 8), `--radius-control` is set by the
-  theme. Never write a literal px radius above 3px in `styles.css` — Stylelint enforces this.
+- **Corners come from the theme**: `--radius-sm`/`--radius-row`/`--radius-lg` in
+  `styles/00-tokens.css` are `calc()`s of `--radius-panel` (4/5/10 px at the default 8),
+  `--radius-control` is set by the theme. Stylelint refuses a literal px radius above 3px.
 - **There is no `backdrop-filter` anywhere, on purpose.** What shows through a glass pane is only
   the window colour and the back effects canvas, so `ThemeEffects` draws that canvas blurred (at a
   fraction of the window's resolution, scaled up) and saturated, rather than filtering per pane live.
@@ -42,9 +42,9 @@ The theme data model, validation and effects live in `src/shared/theme/` — see
 
 ## Conventions
 
-- **`styles.css` uses CSS custom properties for colour *and* for shape.** No literal colours (the
+- **The stylesheets use CSS custom properties for colour *and* for shape.** No literal colours (the
   scrollbar arrow data-URI SVGs are the one documented exception), and no literal control heights,
-  paddings, corner radii or focus rings either — they are tokens at the top of the file for the
+  paddings, corner radii or focus rings either — they are tokens in `styles/00-tokens.css` for the
   same reason: a theme is not only a palette.
 - **Focus is never taken from a text field, and a live region never ticks.** Something that
   appears on its own (a permission prompt) moves focus with `focusUnlessTyping`
@@ -134,9 +134,9 @@ re-renders because the workspace did; a component re-renders when what it **sele
 - **A handler every pane receives reads the store when it runs** (`useWorkspaceStore().getState()`),
   not through a render's closure — `transferFor`, `onResume`, the per-column handlers. A closure over
   `resumed` or `openSessions` was a new function per change and rendered every pane.
-- `dispatch` is applied synchronously and in call order, like `useReducer`'s queue; the reducer and
-  the order of the workspace effects (session following, pending sessions, pty lifecycle, launch
-  restore) are unchanged. Effects run children first, so the `onToggleSidebar` subscription
+- `dispatch` is applied synchronously and in call order, like `useReducer`'s queue; the workspace
+  effects run in a fixed order (session following, pending sessions, pty lifecycle, launch
+  restore). Effects run children first, so the `onToggleSidebar` subscription
   (`AppSidebar`), the GPU probe (`ThemeEffectsLayer`) and the `useActiveTabs`/`usePets`
-  subscriptions (`WindowFooter`) now run before AppWindow's own; `useWindowReady` is still last. `tests/component/appPropStability.test.tsx` counts real renders per pane
+  subscriptions (`WindowFooter`) run before AppWindow's own; `useWindowReady` is last. `tests/component/appPropStability.test.tsx` counts real renders per pane
   (`renderTracker.ts`) so a change in pane A that renders pane B fails.
