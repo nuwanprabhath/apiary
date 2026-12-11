@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.107.15] - 2026-12-11
+
+### Changed
+
+- The comment-trim pass over the source added since its last run (two narrating comments removed; no code changed).
+
 ## [1.107.14] - 2026-12-11
 
 ### Fixed

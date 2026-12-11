@@ -19,7 +19,6 @@ export interface SlackAttachment {
   problem: string | null
 }
 
-/** How often `pruneIfDue` looks. */
 const PRUNE_EVERY_MS = 60 * 60_000
 
 /** Files listed as not saved, where no `SlackFiles` keeps them (a test's bridge). */

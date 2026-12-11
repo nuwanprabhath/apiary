@@ -6,7 +6,6 @@ import { createPlaybookLaunch, type PlaybookLauncher } from '../playbooks/playbo
 import { broadcast } from '../windows/broadcast'
 import type { ContainerPaths } from './containerPaths'
 
-/** What `createPlaybooks` builds. */
 export interface PlaybooksParts {
   service: PlaybookService
   /** The playbooks MCP server; `launch` starts it with the first session given playbooks and stops it with the last. */
