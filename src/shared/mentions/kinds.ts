@@ -3,6 +3,12 @@ import type { RepoWebLocation } from './repoWebLocation'
 /** What a message's text is read against: the session's repository, and whether files can be opened. */
 export interface MentionContext {
   repo: RepoWebLocation | null
+  /**
+   * Where no project is known: the forge Apiary's repositories are on, its `webUrl` only the origin
+   * (`https://gitlab.example.com`). A project-qualified `group/project#12` links on it; a bare `#12`,
+   * `!34` or pipeline id, which needs the project, does not. Ignored when `repo` is set.
+   */
+  host?: RepoWebLocation | null
   /** A file name is a mention only where a click can open it (VS Code is available). */
   files: boolean
 }
@@ -49,6 +55,12 @@ function onForge(context: MentionContext, forge: RepoWebLocation['forge']): Repo
   return context.repo?.forge === forge ? context.repo : null
 }
 
+/** The forge's origin, for a reference that names its own project: the repository's, else the known host's. */
+function originOn(context: MentionContext, forge: RepoWebLocation['forge']): string | null {
+  const known = context.repo ?? context.host ?? null
+  return known?.forge === forge ? forgeOrigin(known) : null
+}
+
 /** `#123456` after `color: ` is a colour, not issue 123456. */
 function looksLikeColour(m: RegExpExecArray): boolean {
   return (m[1] ?? '').length === 6 && CSS_PROPERTY_BEFORE.test(m.input.slice(0, m.index))
@@ -93,18 +105,18 @@ const MENTION_KINDS: Record<MentionKindId, MentionKind> = {
   },
   'gitlab-project-mr': {
     pattern: projectMr,
-    resolve: (m, c) => { const r = onForge(c, 'gitlab'); return r === null ? null : link(`${forgeOrigin(r)}/${m[1]}/-/merge_requests/${m[2]}`) },
+    resolve: (m, c) => { const o = originOn(c, 'gitlab'); return o === null ? null : link(`${o}/${m[1]}/-/merge_requests/${m[2]}`) },
   },
   'gitlab-project-issue': {
     pattern: projectIssue,
-    resolve: (m, c) => { const r = onForge(c, 'gitlab'); return r === null ? null : link(`${forgeOrigin(r)}/${m[1]}/-/issues/${m[2]}`) },
+    resolve: (m, c) => { const o = originOn(c, 'gitlab'); return o === null ? null : link(`${o}/${m[1]}/-/issues/${m[2]}`) },
   },
   'github-repo-ref': {
     pattern: projectIssue,
     resolve: (m, c) => {
-      const r = onForge(c, 'github')
+      const o = originOn(c, 'github')
       // GitHub names a repository `owner/repo`, never deeper.
-      return r === null || (m[1] ?? '').split('/').length !== 2 ? null : link(`${forgeOrigin(r)}/${m[1]}/issues/${m[2]}`)
+      return o === null || (m[1] ?? '').split('/').length !== 2 ? null : link(`${o}/${m[1]}/issues/${m[2]}`)
     },
   },
   // In prose a file name is not part of a longer word, a URL or another path.

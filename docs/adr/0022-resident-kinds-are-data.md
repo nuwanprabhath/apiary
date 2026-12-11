@@ -9,7 +9,8 @@
   the only way in, as `validatePet` is for pets: it is total, reads only allowlisted own
   properties, caps every string (name 40, blurb 200, prompt 20,000), strips control characters,
   chooses the appearance from the closed glyph, palette and animation sets, keeps only known
-  capabilities (never `gitlab.approve`, which needs a kind's own code), `text` option fields,
+  capabilities (never `gitlab.approve`, which needs a kind's own code), `text` option fields
+  (one may carry `"linksReferences": true`, naming the GitLab project its chat's references link to),
   `prompt` quick actions, a cycle at 5, 10, 15, 30 or 60 minutes and a `toolPolicy`, and refuses
   an id a built-in kind uses. It cannot set commands, `bins`, `env`, `prepare` or `digests`.
   `manifestKind` (`src/main/residents/kinds/manifestKind.ts`) turns it into a `ResidentKind` whose

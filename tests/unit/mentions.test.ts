@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { findMentions, type MentionContext } from '@shared/mentions/kinds'
-import { parseRepoWebLocation } from '@shared/mentions/repoWebLocation'
+import { commonForgeHost, parseRepoWebLocation } from '@shared/mentions/repoWebLocation'
 import { gitlabProjectWebLocation } from '@shared/mentions/gitlabProject'
 import { mostMentionedRepo } from '@shared/mentions/mentionedRepo'
 
 const GITLAB: MentionContext = { repo: { forge: 'gitlab', webUrl: 'https://gitlab.com/group/project' }, files: false }
 const GITHUB: MentionContext = { repo: { forge: 'github', webUrl: 'https://github.com/owner/repo' }, files: false }
 const NONE: MentionContext = { repo: null, files: false }
+/** No project, but the GitLab whose projects Apiary's sessions are in. */
+const HOST_ONLY: MentionContext = { repo: null, host: { forge: 'gitlab', webUrl: 'https://gitlab.example.com' }, files: false }
 
 const links = (text: string, context: MentionContext): Array<[string, string]> =>
   findMentions(text, context).flatMap((m) => (m.target.kind === 'link' ? [[m.text, m.target.href] as [string, string]] : []))
@@ -72,11 +74,41 @@ describe('reference mentions', () => {
     expect(links('#12 and !34', NONE)).toEqual([])
   })
 
+  it('links project-qualified references on a known host with no project, never a bare one', () => {
+    expect(links('see team/app!12, team/app#5, !34, #7 and pipeline 3172405588', HOST_ONLY)).toEqual([
+      ['team/app!12', 'https://gitlab.example.com/team/app/-/merge_requests/12'],
+      ['team/app#5', 'https://gitlab.example.com/team/app/-/issues/5'],
+    ])
+  })
+
+  it('reads the project, not the host, where it knows both', () => {
+    expect(links('!34 and team/app!12', { ...HOST_ONLY, repo: GITLAB.repo })).toEqual([
+      ['!34', 'https://gitlab.com/group/project/-/merge_requests/34'],
+      ['team/app!12', 'https://gitlab.com/team/app/-/merge_requests/12'],
+    ])
+  })
+
   it('keeps file mentions as files, only when files can be opened', () => {
     expect(findMentions('open src/app.ts and #3', { ...GITLAB, files: true }).map((m) => [m.kind, m.text])).toEqual([
       ['file', 'src/app.ts'], ['gitlab-issue', '#3'],
     ])
     expect(findMentions('open src/app.ts', GITLAB)).toEqual([])
+  })
+})
+
+describe('the GitLab host Apiary\'s repositories share', () => {
+  const at = (webUrl: string, forge: 'gitlab' | 'github' = 'gitlab') => ({ forge, webUrl })
+
+  it('is the origin most of them are on, GitHub ones aside', () => {
+    expect(commonForgeHost([
+      at('https://gitlab.com/a/b'), at('https://gl.corp.example/x/y'), at('https://gl.corp.example/x/z'),
+      at('https://github.com/o/r', 'github'), at('https://github.com/o/s', 'github'),
+    ], 'gitlab')).toEqual({ forge: 'gitlab', webUrl: 'https://gl.corp.example' })
+  })
+
+  it('breaks a tie by name, and is null with no repository on that forge', () => {
+    expect(commonForgeHost([at('https://gl.b.example/x/y'), at('https://gl.a.example/x/y')], 'gitlab')?.webUrl).toBe('https://gl.a.example')
+    expect(commonForgeHost([at('https://github.com/o/r', 'github')], 'gitlab')).toBeNull()
   })
 })
 

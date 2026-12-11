@@ -57,7 +57,8 @@ kind's own `options`). Regent is the first kind, the MR desk the second, Scout t
 - **A user's kind is data, never code** (ADR-0022). `userData/resident-kinds/<id>/kind.json` plus an
   optional PROMPT.md, read once at start by `readManifestKinds` (`kinds/manifestKind.ts`); no file
   watching. `validateResidentKindManifest` (`src/shared/residentKindManifest.ts`) is the only way
-  in: name, blurb, appearance, capabilities (not `gitlab.approve`), `text` option fields, `prompt`
+  in: name, blurb, appearance, capabilities (not `gitlab.approve`), `text` option fields (one may say
+  `"linksReferences": true`: its value is the GitLab project the chat's bare `#12`/`!34` link to), `prompt`
   quick actions, a cycle and a `toolPolicy`; never commands, `bins`, `env`, `prepare` or `digests`,
   and never a built-in's id. `manifestKind` gives it `setup: () => null`, no bins, a `manual`
   permission mode and Apiary's preamble before the author's prompt. A refused folder is logged by

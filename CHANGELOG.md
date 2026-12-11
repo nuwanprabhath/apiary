@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.107.12] - 2026-12-11
+
+### Added
+
+- References qualified by their project (`group/project!12`) link wherever Apiary knows your GitLab: in Regent's chat, your own residents' chats, and sessions in folders with no repository. Plain `!12` and `#5` still link only where the project is known. A resident kind you define (`kind.json`) can mark a text option `"linksReferences": true` to link plain references to the project it names, like the MR desk.
+
 ## [1.107.11] - 2026-12-11
 
 ### Fixed

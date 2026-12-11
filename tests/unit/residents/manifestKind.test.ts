@@ -145,3 +145,19 @@ describe('a data kind in the registry', () => {
     expect(kindInfos().map((i) => i.id)).toContain('scribe')
   })
 })
+
+describe('a text option field that names the project its references link to', () => {
+  it('keeps linksReferences: true on a text field, and drops anything else', () => {
+    const kind = manifestKind(valid({
+      id: 'tracker',
+      optionFields: [
+        { key: 'project', label: 'GitLab project', input: 'text', linksReferences: true },
+        { key: 'topic', label: 'Topic', input: 'text', linksReferences: 'yes' },
+        { key: 'notes', label: 'Notes', input: 'text' },
+      ],
+    }), '')
+    showDataKinds([kind])
+    const fields = kindInfos().find((i) => i.id === 'tracker')?.optionFields ?? []
+    expect(fields.map((f) => [f.key, f.linksReferences ?? false])).toEqual([['project', true], ['topic', false], ['notes', false]])
+  })
+})

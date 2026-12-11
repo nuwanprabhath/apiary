@@ -48,3 +48,19 @@ export function parseRepoWebLocation(remote: string): RepoWebLocation | null {
   // The port is how git reaches the host over ssh, not where its web pages are.
   return locationOf(url.hostname, url.pathname)
 }
+
+/**
+ * The origin most of these repositories on `forge` share (a tie goes to the first by name), as a
+ * location whose `webUrl` is that origin: where `group/project#12` can link when no project is
+ * known. Null when none is on `forge`.
+ */
+export function commonForgeHost(locations: readonly RepoWebLocation[], forge: Forge): RepoWebLocation | null {
+  const counts = new Map<string, number>()
+  for (const l of locations) {
+    if (l.forge !== forge) continue
+    const origin = new URL(l.webUrl).origin
+    counts.set(origin, (counts.get(origin) ?? 0) + 1)
+  }
+  const [best] = [...counts].sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+  return best === undefined ? null : { forge, webUrl: best[0] }
+}

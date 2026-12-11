@@ -14,16 +14,17 @@ import { must } from './must'
  * project it belongs to, and every reference link, however it was made, has its copy button and
  * its hover card.
  */
-const TEXT = 'Merged !1830 and [!1744](https://gitlab.example.com/team/app/-/merge_requests/1744) is next.'
+const TEXT = 'Merged !1830; group/project!12 is upstream, and [!1744](https://gitlab.example.com/team/app/-/merge_requests/1744) is next.'
 const PROJECT = 'https://gitlab.example.com/team/app'
 const BARE: [string, string] = ['!1830', `${PROJECT}/-/merge_requests/1830`]
+const QUALIFIED: [string, string] = ['group/project!12', 'https://gitlab.example.com/group/project/-/merge_requests/12']
 const MARKDOWN: [string, string] = ['!1744', `${PROJECT}/-/merge_requests/1744`]
 
 const mr = (iid: number): ForgeRefDetails => ({
   kind: 'mr', iid, title: `MR ${String(iid)}`, state: 'open', draft: false, author: 'nuwan', assignees: [], reviewers: [], labels: [], milestone: null,
   updatedAt: null, comments: 0, sourceBranch: null, targetBranch: null, pipeline: null, summary: '',
 })
-const MRS = [1830, 1744].map(mr)
+const MRS = [1830, 12, 1744].map(mr)
 const GITLAB = { forge: 'gitlab', webUrl: PROJECT } as const
 const ALWAYS = { days: [0, 1, 2, 3, 4, 5, 6], start: '00:00', end: '00:00' }
 
@@ -89,27 +90,37 @@ async function expectCopyAndCard(root: Element): Promise<void> {
     const copy = a.closest('.ref-link-wrap')?.querySelector('button[data-ref-copy]') ?? null
     expect(copy?.getAttribute('data-ref-copy'), `copy button of ${a.textContent}`).toBe(a.textContent)
     await hover(a)
-    await expect.poll(() => document.querySelector('[data-testid="reference-card-title"]')?.textContent).toBe(`MR ${a.textContent.slice(1)}`)
+    await expect.poll(() => document.querySelector('[data-testid="reference-card-title"]')?.textContent).toBe(`MR ${a.textContent.split('!')[1] ?? ''}`)
+    // Away first, so the next link is hovered itself and not through this one's card.
+    await mouse.move(1, window.innerHeight - 1)
+    await until(() => document.querySelector('[data-testid="reference-card"]') === null)
   }
 }
 
 interface Place { name: string; open: () => Promise<Element>; links: Array<[string, string]> }
 
 const PLACES: Place[] = [
-  { name: 'a session in a GitLab repository', open: () => openSession(true), links: [BARE, MARKDOWN] },
-  { name: 'a session in a folder that is no repository', open: () => openSession(false), links: [MARKDOWN] },
+  { name: 'a session in a GitLab repository', open: () => openSession(true), links: [BARE, QUALIFIED, MARKDOWN] },
+  { name: 'a session in a folder that is no repository', open: () => openSession(false), links: [QUALIFIED, MARKDOWN] },
   {
-    name: 'the MR desk', links: [BARE, MARKDOWN],
+    name: 'the MR desk', links: [BARE, QUALIFIED, MARKDOWN],
     open: () => openResident('mr-desk', (f) => { withMrDesk(f); withProject(f, 'mr-desk', PROJECT) }),
   },
   {
-    name: 'Scout', links: [BARE, MARKDOWN],
+    name: 'Scout', links: [BARE, QUALIFIED, MARKDOWN],
     open: () => openResident('scout', (f) => { withScout(f); withProject(f, 'scout', PROJECT) }),
   },
-  { name: 'Regent', links: [MARKDOWN], open: () => openResident('regent', (f) => { withRegent(f) }) },
+  { name: 'Regent', links: [QUALIFIED, MARKDOWN], open: () => openResident('regent', (f) => { withRegent(f) }) },
   {
-    name: 'a user\'s own kind', links: [MARKDOWN],
+    name: 'a user\'s own kind', links: [QUALIFIED, MARKDOWN],
     open: () => openResident('notes', (f) => { withUserKind(f, 'notes', [{ key: 'topic', label: 'Topic', help: '', input: 'text', required: false }]) }),
+  },
+  {
+    name: 'a user\'s own kind whose field names its project (linksReferences)', links: [BARE, QUALIFIED, MARKDOWN],
+    open: () => openResident('tracker', (f) => {
+      withUserKind(f, 'tracker', [{ key: 'repo', label: 'GitLab project', help: '', input: 'text', required: true, linksReferences: true }])
+      f.state.settings = { ...f.state.settings, residents: f.state.settings.residents.map((c) => (c.id === 'tracker' ? { ...c, options: { repo: PROJECT } } : c)) }
+    }),
   },
 ]
 

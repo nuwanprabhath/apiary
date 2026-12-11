@@ -23,7 +23,11 @@ const KIND_ANIMATIONS = ['halo', 'stir', 'seek'] as const satisfies readonly Res
 
 export const MANIFEST_LIMITS = { name: 40, blurb: 200, prompt: 20_000, doing: 40, label: 60, help: 200, key: 40, list: 20 } as const
 
-export interface ManifestOptionField { key: string; label: string; help: string; required: boolean }
+export interface ManifestOptionField {
+  key: string; label: string; help: string; required: boolean
+  /** `"linksReferences": true`: its value is the GitLab project whose `#12` and `!34` the resident's chat links to, as the MR desk's. */
+  linksReferences?: true
+}
 export interface ManifestQuickAction { id: string; label: string; doing: string; text: string }
 
 export interface ResidentKindManifest {
@@ -61,6 +65,7 @@ function optionFields(v: unknown): ManifestOptionField[] {
     label: manifestText(own(f, 'label'), MANIFEST_LIMITS.label),
     help: manifestText(own(f, 'help'), MANIFEST_LIMITS.help),
     required: own(f, 'required') === true,
+    ...(own(f, 'linksReferences') === true ? { linksReferences: true as const } : {}),
   }))
 }
 

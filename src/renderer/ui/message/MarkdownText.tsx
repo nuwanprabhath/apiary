@@ -144,6 +144,7 @@ export function MarkdownText({ text, chips }: { text: string; chips?: LinkChips 
   const mentions = useFileMentions()
   const files = mentions?.files ?? false
   const repo = mentions?.repo ?? null
+  const host = mentions?.host ?? null
   const html = useMemo(() => {
     installSanitizeHooks()
     const rendered = marked.parse(text, { async: false })
@@ -152,9 +153,9 @@ export function MarkdownText({ text, chips }: { text: string; chips?: LinkChips 
       : DOMPurify.sanitize(chipLinks(rendered, chips), {
         ALLOWED_TAGS: [...ALLOWED_TAGS, 'button'], ALLOWED_ATTR: [...ALLOWED_ATTR, 'data-testid', CHIP_ID_ATTR], ALLOWED_URI_REGEXP, ADD_URI_SAFE_ATTR,
       })
-    const mentioned = files || repo !== null ? markMentions(clean, { files, repo }) : clean
+    const mentioned = files || repo !== null || host !== null ? markMentions(clean, { files, repo, host }) : clean
     return withCodeCopyButtons(withReferenceCopyButtons(mentioned))
-  }, [text, files, repo, chips])
+  }, [text, files, repo, host, chips])
 
   const handlers = mentionHandlers(mentions)
   const onClick = (e: MouseEvent<HTMLElement>): void => {

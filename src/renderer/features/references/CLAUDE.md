@@ -14,9 +14,11 @@ Read with root CLAUDE.md.
   handled in `MarkdownText.tsx`: one Apiary linked, and one Claude wrote as a markdown link
   (`withReferenceCopyButtons`, run on every rendered message whatever its context).
 - **The rule, everywhere alike** (every session view and every resident chat): a reference links
-  wherever Apiary knows which project it belongs to, and every reference link, however it was
-  made, has its copy button and its hover card. `tests/component/referenceConsistency.test.tsx`
-  checks it place by place.
+  wherever Apiary knows which project it belongs to (a bare `!34` with a project, one qualified by its
+  project path with just the GitLab host; how each is known: the "Context" bullet of
+  [`shared/mentions/CLAUDE.md`](../../../shared/mentions/CLAUDE.md)), and every reference link,
+  however it was made, has its copy button and its hover card.
+  `tests/component/referenceConsistency.test.tsx` checks it place by place.
 - Tests: `tests/component/referencesFeature.test.tsx` (a real pointer), `tests/component/refCopy.test.tsx`, `tests/component/ui/referenceCard.ui.test.tsx`,
   `tests/unit/forgeRefDetails.test.ts`.
 

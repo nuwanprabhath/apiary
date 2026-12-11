@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@shared/domain/ids'
-import type { ProjectNode } from '@shared/domain/session'
 import type { PlaybookDraft, PlaybookListItem, PlaybookSessionInfo } from '@shared/playbooks/types'
 import { createIpcStore } from './createIpcStore'
 import { createLocalStore } from './createLocalStore'
-import { background, bestEffort, surface } from './policy'
-import { treeStore } from './treeStore'
+import { background, surface } from './policy'
+import { useKnownRepos } from './knownRepos'
 
 /**
  * The playbooks as main has them (`main/playbooks/`), with who followed each. Main signals
@@ -90,49 +89,16 @@ export function setPlaybooksPaused(sessionId: SessionId, paused: boolean): void 
   surface(window.apiary.playbooksSetPaused(sessionId, paused), paused ? 'Could not pause playbooks' : 'Could not resume playbooks')
 }
 
-/** At most this many repositories are asked for their web page when the editor opens. */
-const MAX_ASKED = 60
-
-/** One session per repository in the tree (a worktree shares its repository's remote, so it is skipped). */
-function oneSessionPerRepo(projects: readonly ProjectNode[], out: SessionId[] = []): SessionId[] {
-  const first = (p: ProjectNode): SessionId | null => p.sessions[0]?.sessionId ?? p.children.map(first).find((id) => id !== null) ?? null
-  for (const p of projects) {
-    if (out.length >= MAX_ASKED) break
-    if (!p.isWorktree) {
-      const id = first(p)
-      if (id !== null) out.push(id)
-    }
-    oneSessionPerRepo(p.children.filter((c) => !c.isWorktree), out)
-  }
-  return [...new Set(out)]
-}
-
 /** A GitLab project path as a playbook keeps it: no surrounding spaces or slashes. */
 export const cleanProjectPath = (raw: string): string => raw.trim().replace(/^\/+|\/+$/g, '')
 
 const gitlabPath = (webUrl: string): string => cleanProjectPath(new URL(webUrl).pathname)
 
-/** The GitLab project paths, sorted, of the repositories these sessions are in. */
-async function gitlabProjectsOf(ids: readonly SessionId[]): Promise<string[]> {
-  const locations = await Promise.all(ids.map((id) => bestEffort(window.apiary.repoWebLocation({ kind: 'session', id }), 'playbooks')))
-  const paths = locations.flatMap((l) => (l?.forge === 'gitlab' ? [gitlabPath(l.webUrl)] : []))
-  return [...new Set(paths)].sort()
-}
-
 /**
  * The GitLab project paths of the repositories Apiary's sessions are in, sorted: what the playbook
- * editor offers. Read from each repository's `origin` through `repoWebLocation`, which main caches
- * per folder; a repository on GitHub or with no remote offers nothing. Empty until main answers.
+ * editor offers. A repository on GitHub or with no remote offers nothing. Empty until main answers.
  */
 export function useKnownGitlabProjects(): string[] {
-  const tree = treeStore.useTree()
-  const asked = useMemo(() => oneSessionPerRepo(tree).join('\n'), [tree])
-  const [found, setFound] = useState<string[]>([])
-  useEffect(() => {
-    let live = true
-    const ids = asked === '' ? [] : asked.split('\n') as SessionId[]
-    background(gitlabProjectsOf(ids).then((paths) => { if (live) setFound(paths) }), 'playbooks')
-    return () => { live = false }
-  }, [asked])
-  return found
+  const repos = useKnownRepos()
+  return useMemo(() => [...new Set(repos.flatMap((l) => (l.forge === 'gitlab' ? [gitlabPath(l.webUrl)] : [])))].sort(), [repos])
 }
