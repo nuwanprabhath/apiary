@@ -105,6 +105,10 @@ export class PlaybookService {
     return p.projects.length > 0 ? p.projects : this.file.defaultProjects
   }
 
+  anyApplies(): boolean {
+    return this.file.playbooks.some((p) => p.enabled && this.projectsOf(p).length > 0)
+  }
+
   /** The enabled playbooks of a GitLab project path, compared ignoring case; one with no projects of its own uses the defaults. */
   forProject(project: string): Playbook[] {
     return this.file.playbooks.filter((p) => p.enabled && this.projectsOf(p).some((q) => sameText(q, project)))

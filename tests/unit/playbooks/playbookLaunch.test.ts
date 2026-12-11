@@ -37,6 +37,7 @@ function setup(origins: Record<string, string | null>, list: Playbook[] = [playb
     server, dir, originOf, now: () => clock, keysOn: (id) => keys[id] ?? [],
     playbooks: {
       forProject: (p) => list.filter((x) => x.enabled && x.projects.includes(p)),
+      anyApplies: () => list.some((x) => x.enabled && x.projects.length > 0),
       isPaused: (id) => paused.has(id),
       lastFollowedIn: (id) => followed[id] ?? null,
     },
@@ -58,7 +59,7 @@ describe('createPlaybookLaunch', () => {
     const dir = join(mkdtempSync(join(tmpdir(), 'pb-launch-')), 'sessions')
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'stale.json'), '{}')
-    createPlaybookLaunch({ server: fakeServer(), dir, playbooks: { forProject: () => [], isPaused: () => false, lastFollowedIn: () => null }, originOf: () => Promise.resolve(null) })
+    createPlaybookLaunch({ server: fakeServer(), dir, playbooks: { forProject: () => [], anyApplies: () => false, isPaused: () => false, lastFollowedIn: () => null }, originOf: () => Promise.resolve(null) })
     expect(existsSync(join(dir, 'stale.json'))).toBe(false)
   })
 
@@ -107,6 +108,13 @@ describe('createPlaybookLaunch', () => {
     expect(existsSync(first?.mcpConfigPath ?? '')).toBe(false)
     expect(existsSync(second?.mcpConfigPath ?? '')).toBe(true)
     expect(server.issued.size).toBe(1)
+  })
+
+  it('asks git nothing, and gives nothing, while no enabled playbook applies anywhere', async () => {
+    const { launch, originOf, server } = setup({ '/w': 'git@gitlab.com:group/repo.git' }, [])
+    expect(await launch.prepare('/w', 'a')).toBeNull()
+    expect(originOf).not.toHaveBeenCalled()
+    expect(server.starts).toBe(0)
   })
 
   it('reads a folder\'s remote once a minute', async () => {

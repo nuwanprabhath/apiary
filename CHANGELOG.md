@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.107.16] - 2026-12-11
+
+### Fixed
+
+- Starting a session no longer waits on a git lookup when no playbook could apply: 1.107.0 asked git for the folder's
+  project before every start, which on a busy machine held a new session's tab back for seconds. New sessions also
+  start in the order they were asked for, so two started quickly never finish the wrong way round.
+
 ## [1.107.15] - 2026-12-11
 
 ### Changed

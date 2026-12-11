@@ -8,6 +8,7 @@ import type { WorktreeResolver } from '../git/worktreeResolver'
 import { buildResumeCommand, buildNewSessionCommand, type LaunchExtra, type LaunchPlaybooks } from '../pty/resumeCommand'
 import { promptPathEnv, type PromptPathOptions } from '../pty/promptPath'
 import { forkLabel } from '@shared/forkLabel'
+import { ignoreErrorsAsync } from '@shared/ignoreErrors'
 import { stripPasteControls } from '@shared/pasteSafe'
 import { newPendingPtyId, shellPtyId } from '@shared/domain/ptyId'
 import { asSessionId, type AccountId, type PtyId, type SessionId } from '@shared/domain/ids'
@@ -63,6 +64,8 @@ export class TerminalService {
   private readonly store: SessionStore
   private readonly worktrees: WorktreeResolver
   private claudeBin: string | undefined
+  /** The new session being started; the next waits for it (`startNewSession`). */
+  private newSessionTurn: Promise<unknown> = Promise.resolve()
   private promptPath: PromptPathOptions
   private readonly zshPromptShim: string | undefined
   private readonly accounts: LaunchAccounts
@@ -296,7 +299,16 @@ export class TerminalService {
    * id yet). Also sets the project's `auto_import` flag so the session the watcher discovers, and
    * later ones in this folder, show up in the sidebar.
    */
-  private async startNewSession(cwd: string): Promise<NewSessionInfo> {
+  private startNewSession(cwd: string): Promise<NewSessionInfo> {
+    // One at a time, in the order asked: the playbook lookup before each spawn can take seconds on
+    // a busy machine, and the window shows the newest pending session, so a later one must never
+    // finish first.
+    const turn = this.newSessionTurn.then(() => this.spawnNewSession(cwd))
+    this.newSessionTurn = ignoreErrorsAsync(() => turn, 'its caller hears the failure; the next start only waits for it to end')
+    return turn
+  }
+
+  private async spawnNewSession(cwd: string): Promise<NewSessionInfo> {
     if (!existsSync(cwd)) throw new Error(`Working directory does not exist: ${cwd}`)
     this.store.setAutoImport(cwd, true)
     const ptyId = newPendingPtyId(randomUUID())

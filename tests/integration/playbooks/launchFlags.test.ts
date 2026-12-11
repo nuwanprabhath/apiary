@@ -30,6 +30,7 @@ const playbook = (over: Partial<Playbook> = {}): Playbook => ({
 class Source implements PlaybookSource {
   playbooks: Playbook[] = [playbook()]
   forProject(project: string): Playbook[] { return this.playbooks.filter((p) => p.enabled && p.projects.includes(project)) }
+  anyApplies(): boolean { return this.playbooks.some((p) => p.enabled && p.projects.length > 0) }
   byName(project: string, name: string): Playbook | null { return this.forProject(project).find((p) => p.name === name) ?? null }
   rememberFillIns(): void {}
   noteFollow(): void {}

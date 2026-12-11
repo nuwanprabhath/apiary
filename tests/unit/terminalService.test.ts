@@ -219,6 +219,23 @@ describe('TerminalService', () => {
       expect(pb.prepare).toHaveBeenCalledWith(realDir, SID)
     })
 
+    it('new sessions start, and answer, in the order they were asked for, however long each lookup takes', async () => {
+      const releases: Array<() => void> = []
+      const slow = { prepare: vi.fn<Prepare>(() => new Promise((resolve) => { releases.push(() => { resolve(null) }) })) }
+      const { terminals, spawned } = build(new Set(), slow)
+      const answered: string[] = []
+      const first = terminals.newSessionInFolder(realDir).then((info) => { answered.push(info.ptyId) })
+      const second = terminals.newSessionInFolder(realDir).then((info) => { answered.push(info.ptyId) })
+      await vi.waitFor(() => { expect(releases.length).toBeGreaterThan(0) })
+      // The second's lookup has not even begun: it waits its turn behind the first.
+      expect(releases).toHaveLength(1)
+      releases[0]?.()
+      await vi.waitFor(() => { expect(releases).toHaveLength(2) })
+      releases[1]?.()
+      await Promise.all([first, second])
+      expect(spawned.map((s) => s.id)).toEqual(answered)
+    })
+
     it('a login gets none: nothing is asked', () => {
       const pb = asked()
       const { terminals, spawned } = build(new Set(), pb)

@@ -34,6 +34,8 @@ export interface PlaybookLaunchDeps {
   server: PlaybookServer
   playbooks: {
     forProject(project: string): Playbook[]
+    /** Whether any enabled playbook applies in some project: with none, a launch asks git nothing. */
+    anyApplies(): boolean
     isPaused(sessionId: string): boolean
     lastFollowedIn(sessionId: string): string | null
   }
@@ -133,6 +135,8 @@ export function createPlaybookLaunch(deps: PlaybookLaunchDeps): PlaybookLauncher
     async prepare(cwd, key) {
       // A process started again under the same key (a respawn) replaces what the old one had.
       drop(key)
+      // Every claude start waits for this: with nothing that could apply, it costs no git call.
+      if (!playbooks.anyApplies()) { stopWhenIdle(); return null }
       preparing += 1
       try {
         return await give(cwd, key)
