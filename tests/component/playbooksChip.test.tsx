@@ -86,4 +86,37 @@ describe('the playbooks chip', () => {
     expect(fake.callsTo('chatSend')[0]?.[1]).toBe('Follow the playbook "Review my MR": call following.')
     expect(document.querySelector('[data-testid="playbooks-menu"]')).toBeNull()
   })
+
+  it('"Refresh playbooks" reads them again, asking main for a fresh answer', async () => {
+    const fake = await open()
+    await openMenu()
+    expect(document.querySelectorAll('[data-testid="playbooks-menu-row"]')).toHaveLength(2)
+    // A playbook main has now but never announced (another machine's file, a missed signal).
+    fake.state.playbooks = MAINTAINER_PLAYBOOKS.map((p) => ({ ...p, enabled: true }))
+    await userEvent.click(page.getByTestId('playbooks-refresh'))
+    await until(() => document.querySelectorAll('[data-testid="playbooks-menu-row"]').length === 3)
+    expect(fake.callsTo('playbooksSessionInfo')).toContainEqual([SESSION, true])
+    expect(document.querySelector('[data-testid="playbooks-menu"]')).not.toBeNull()
+  })
+
+  it('lists a playbook saved while the menu was closed when it opens, with no Refresh', async () => {
+    const fake = await open()
+    await expect.poll(chipText).toBe('Playbooks 2')
+    await fake.playbooksSave({ id: null, name: 'Close the ticket', when: 'After the MR merges', text: 'Move the ticket to Done.', mode: 'follow', projects: [PARATOO], enabled: true })
+    await openMenu()
+    await until(() => document.querySelectorAll('[data-testid="playbooks-menu-row"]').length === 3)
+    expect(document.querySelector('[data-testid="playbooks-menu"]')?.textContent).toContain('Close the ticket')
+  })
+
+  it('offers only Refresh, under the restart note, when the running claude started without playbooks', async () => {
+    await open({ chat: false })
+    await userEvent.click(page.getByTestId('resume-button'))
+    await userEvent.click(page.getByTestId('view-transcript'))
+    await expect.poll(chipText).toBe('Playbooks apply after a restart')
+    await openMenu()
+    await expect.element(page.getByTestId('playbooks-restart-note')).toBeVisible()
+    await expect.element(page.getByTestId('playbooks-refresh')).toBeVisible()
+    expect(document.querySelector('[data-testid="playbooks-pause"]')).toBeNull()
+    expect(document.querySelector('[data-testid="playbooks-start"]')).toBeNull()
+  })
 })

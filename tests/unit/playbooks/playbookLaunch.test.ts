@@ -119,6 +119,16 @@ describe('createPlaybookLaunch', () => {
     expect(originOf).toHaveBeenCalledTimes(2)
   })
 
+  it('a fresh info reads the folder\'s remote again within the minute (the chip\'s Refresh)', async () => {
+    const origins: Record<string, string | null> = { '/w': null }
+    const { launch, originOf } = setup(origins)
+    expect((await launch.info('a', '/w')).project).toBeNull()
+    origins['/w'] = 'git@gitlab.com:group/repo.git'
+    expect((await launch.info('a', '/w')).project).toBeNull()
+    expect((await launch.info('a', '/w', true)).project).toBe('group/repo')
+    expect(originOf).toHaveBeenCalledTimes(2)
+  })
+
   it('a git failure launches without playbooks', async () => {
     const { launch, originOf } = setup({})
     originOf.mockRejectedValueOnce(new Error('git broke'))

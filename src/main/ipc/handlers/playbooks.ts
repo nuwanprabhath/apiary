@@ -17,6 +17,6 @@ export function playbooksHandlers({ service: playbooks, launch }: PlaybooksIpc):
     playbooksSave: (_e, draft) => { playbooks.save(draft); return playbooks.list() },
     playbooksDelete: (_e, id) => { playbooks.remove(id); return playbooks.list() },
     playbooksSetPaused: (_e, sessionId, paused) => { playbooks.setPaused(sessionId, paused) },
-    playbooksSessionInfo: (_e, sessionId) => launch.sessionInfo(sessionId),
+    playbooksSessionInfo: (_e, sessionId, fresh) => launch.sessionInfo(sessionId, fresh),
   }
 }

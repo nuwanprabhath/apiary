@@ -96,4 +96,21 @@ describe('UI: the "Following" row and the playbooks chip', () => {
     await until(() => document.querySelector('[data-testid="playbooks-chip"]')?.textContent === 'Playbooks apply after a restart')
     await reviewUi('playbooks chip restart note', { widths: [900, 1400] })
   })
+
+  it('the chip menu of a session whose claude started before its playbooks: the note and Refresh', async () => {
+    await open({ chat: false, launchedWith: false, messages: [] })
+    await userEvent.click(page.getByTestId('resume-button'))
+    await userEvent.click(page.getByTestId('view-transcript'))
+    await until(() => document.querySelector('[data-testid="playbooks-chip"]')?.textContent === 'Playbooks apply after a restart')
+    await reviewUi('playbooks chip restart menu', {
+      widths: [900, 1400],
+      open: async () => {
+        if (document.querySelector('[data-testid="playbooks-menu"]') !== null) return
+        const chip = document.querySelector<HTMLElement>('[data-testid="playbooks-chip"]')
+        if (chip?.checkVisibility() !== true) return
+        chip.click()
+        await until(() => document.querySelector('[data-testid="playbooks-refresh"]') !== null)
+      },
+    })
+  })
 })

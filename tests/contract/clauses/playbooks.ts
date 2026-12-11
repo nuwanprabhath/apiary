@@ -54,13 +54,15 @@ export function definePlaybooksClauses(ctx: Ctx): void {
 
     it('a session outside a GitLab project has no playbooks to show', async () => {
       await ctx.api.playbooksSave(draft())
-      expect(await ctx.api.playbooksSessionInfo(STD.csv.id)).toEqual({ launchedWith: false, project: null, playbooks: [], paused: false, lastFollowed: null })
+      const none = { launchedWith: false, project: null, playbooks: [], paused: false, lastFollowed: null }
+      expect(await ctx.api.playbooksSessionInfo(STD.csv.id, false)).toEqual(none)
+      expect(await ctx.api.playbooksSessionInfo(STD.csv.id, true)).toEqual(none)
     })
 
     it('a pause tells every window once per change', async () => {
       await ctx.api.playbooksSetPaused(STD.csv.id, true)
       await expect.poll(() => ctx.heard.count('playbooksChanged')).toBe(1)
-      expect((await ctx.api.playbooksSessionInfo(STD.csv.id)).paused).toBe(true)
+      expect((await ctx.api.playbooksSessionInfo(STD.csv.id, false)).paused).toBe(true)
       await ctx.api.playbooksSetPaused(STD.csv.id, true)
       await ctx.api.playbooksSetPaused(STD.csv.id, false)
       await expect.poll(() => ctx.heard.count('playbooksChanged')).toBe(2)

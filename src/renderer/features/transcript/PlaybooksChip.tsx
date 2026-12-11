@@ -1,11 +1,11 @@
 import { type JSX, useRef, useState } from 'react'
 import type { SessionId } from '@shared/domain/ids'
 import { PLAYBOOK_MODE_LABELS } from '@shared/playbooks/types'
-import { CheckIcon, ListIcon, SubmenuArrowIcon } from '../../ui/icons'
+import { CheckIcon, ListIcon, RefreshIcon, SubmenuArrowIcon } from '../../ui/icons'
 import { Menu } from '../../ui/Menu'
 import { useEscape } from '../../ui/useEscape'
 import { useOutsideDismiss } from '../../ui/useOutsideDismiss'
-import { setPlaybooksPaused, usePlaybookSessionInfo } from '../../state/playbooksStore'
+import { refreshPlaybooks, setPlaybooksPaused, usePlaybookSessionInfo } from '../../state/playbooksStore'
 
 const RESTART_NOTE = 'Playbooks apply after a restart'
 
@@ -22,9 +22,10 @@ interface Props {
 
 /**
  * The playbooks of the session's project, beside the model button; shown only when there are any.
- * Its menu lists them with the one followed last marked, pauses them in this session, and asks
- * Claude to start one now. A session whose claude started before its project had playbooks has no
- * server to call, so the chip says they apply after a restart.
+ * Its menu lists them with the one followed last marked, pauses them in this session, asks
+ * Claude to start one now, and reads them again (Refresh). A session whose claude started before
+ * its project had playbooks has no server to call, so the chip says they apply after a restart and
+ * its menu offers neither a pause nor a start, which would do nothing.
  */
 export function PlaybooksChip({ sessionId, running, send }: Props): JSX.Element | null {
   const info = usePlaybookSessionInfo(sessionId, running)
@@ -69,6 +70,17 @@ export function PlaybooksChip({ sessionId, running, send }: Props): JSX.Element 
           <div className="playbooks-menu-divider" role="separator" />
           <button
             type="button"
+            role="menuitem"
+            className="chat-menu-option"
+            data-testid="playbooks-refresh"
+            title="Read the playbooks again, with any added or changed since"
+            onClick={() => { refreshPlaybooks(sessionId) }}
+          >
+            <span className="chat-menu-option-text">Refresh playbooks</span>
+            <RefreshIcon />
+          </button>
+          {!stale && <button
+            type="button"
             role="menuitemcheckbox"
             aria-checked={info.paused}
             className="chat-menu-option"
@@ -77,8 +89,8 @@ export function PlaybooksChip({ sessionId, running, send }: Props): JSX.Element 
           >
             <span className="chat-menu-option-text">Pause in this session</span>
             {info.paused && <CheckIcon />}
-          </button>
-          <button
+          </button>}
+          {!stale && <button
             type="button"
             role="menuitem"
             aria-haspopup="menu"
@@ -89,8 +101,8 @@ export function PlaybooksChip({ sessionId, running, send }: Props): JSX.Element 
           >
             <span className="chat-menu-option-text">Start one now…</span>
             <SubmenuArrowIcon />
-          </button>
-          {starting && (
+          </button>}
+          {starting && !stale && (
             <Menu className="playbooks-start-menu" testId="playbooks-start-menu">
               {info.playbooks.map((p) => (
                 <button

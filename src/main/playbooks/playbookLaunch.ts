@@ -16,8 +16,8 @@ export interface PlaybookLaunch {
   prepare(cwd: string, sessionKey: string): Promise<{ mcpConfigPath: string } | null>
   /** Called when that process exits: revokes the token, deletes the file, stops the server when none is left. */
   release(sessionKey: string): void
-  /** For the chip: whether the running process got playbooks, and the project's playbooks. */
-  info(sessionKey: string, cwd: string | null): Promise<PlaybookSessionInfo>
+  /** For the chip: whether the running process got playbooks, and the project's playbooks. `fresh` reads the folder's remote again. */
+  info(sessionKey: string, cwd: string | null, fresh?: boolean): Promise<PlaybookSessionInfo>
 }
 
 /** What the container holds: the launch, plus following a chat onto the session `/clear` moved it to, and quitting. */
@@ -25,7 +25,7 @@ export interface PlaybookLauncher extends PlaybookLaunch {
   /** The process now answers to `to` (a chat moved by `/clear`); its token and file stay. */
   rekey(from: string, to: string): void
   /** `info` for a session by id alone, its folder looked up (`playbooksSessionInfo`). */
-  sessionInfo(sessionId: string): Promise<PlaybookSessionInfo>
+  sessionInfo(sessionId: string, fresh?: boolean): Promise<PlaybookSessionInfo>
   /** Revokes every token, deletes every file and stops the server (quit). */
   dispose(): Promise<void>
 }
@@ -73,15 +73,15 @@ export function createPlaybookLaunch(deps: PlaybookLaunchDeps): PlaybookLauncher
   const { server, playbooks, dir, originOf = (cwd) => originUrl(cwd), keysOn = () => [], cwdOf = () => null, now = Date.now } = deps
   /** Session key (pty id or session id) → what it was given. */
   const entries = new Map<string, Entry>()
-  /** Invalidated by age: an entry older than `PROJECT_TTL_MS` is read from git again. */
+  /** Invalidated by age: an entry older than `PROJECT_TTL_MS` is read from git again; a fresh read (the chip's Refresh) skips it. */
   const projectCache = new Map<string, { project: string | null; at: number }>()
   /** Prepares between their first await and their entry, so the server is not stopped under them. */
   let preparing = 0
   rmSync(dir, { recursive: true, force: true })
 
-  const projectOf = async (cwd: string): Promise<string | null> => {
+  const projectOf = async (cwd: string, fresh = false): Promise<string | null> => {
     const cached = projectCache.get(cwd)
-    if (cached !== undefined && now() - cached.at < PROJECT_TTL_MS) return cached.project
+    if (!fresh && cached !== undefined && now() - cached.at < PROJECT_TTL_MS) return cached.project
     const project = gitlabProjectOf(await originOf(cwd))
     projectCache.set(cwd, { project, at: now() })
     return project
@@ -120,9 +120,9 @@ export function createPlaybookLaunch(deps: PlaybookLaunchDeps): PlaybookLauncher
     stopWhenIdle()
   }
 
-  const info = async (key: string, cwd: string | null): Promise<PlaybookSessionInfo> => {
+  const info = async (key: string, cwd: string | null, fresh = false): Promise<PlaybookSessionInfo> => {
     const entry = entries.get(key) ?? keysOn(key).map((k) => entries.get(k)).find((e) => e !== undefined)
-    const project = cwd === null ? (entry?.project ?? null) : await projectOf(cwd).catch(() => entry?.project ?? null)
+    const project = cwd === null ? (entry?.project ?? null) : await projectOf(cwd, fresh).catch(() => entry?.project ?? null)
     const list = project === null ? [] : playbooks.forProject(project).map((p) => ({ name: p.name, mode: p.mode }))
     // A follow is recorded under the caller's key, which for a new session is its `new:` pty id.
     const lastFollowed = [key, ...keysOn(key)].map((k) => playbooks.lastFollowedIn(k)).find((n) => n !== null) ?? null
@@ -146,7 +146,7 @@ export function createPlaybookLaunch(deps: PlaybookLaunchDeps): PlaybookLauncher
     },
     release,
     info,
-    sessionInfo: (sessionId) => info(sessionId, cwdOf(sessionId)),
+    sessionInfo: (sessionId, fresh = false) => info(sessionId, cwdOf(sessionId), fresh),
     rekey(from, to) {
       const entry = entries.get(from)
       if (entry === undefined || from === to) return
