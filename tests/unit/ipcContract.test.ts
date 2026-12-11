@@ -91,6 +91,8 @@ describe('the IPC contract', () => {
       playbooksSetPaused: 'apiary:playbooks-set-paused',
       playbooksChanged: 'apiary:playbooks-changed',
       playbooksSessionInfo: 'apiary:playbooks-session-info',
+      playbooksDefaultProjects: 'apiary:playbooks-default-projects',
+      playbooksSetDefaultProjects: 'apiary:playbooks-set-default-projects',
       slackStatus: 'apiary:slack-status',
       slackConfigure: 'apiary:slack-configure',
       slackTest: 'apiary:slack-test',

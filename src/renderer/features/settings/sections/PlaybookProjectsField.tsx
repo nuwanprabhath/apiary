@@ -1,32 +1,48 @@
-import { type JSX, useState } from 'react'
+import type { JSX } from 'react'
 import { cleanProjectPath } from '../../../state/playbooksStore'
 import { CloseIcon, PlusIcon } from '../../../ui/icons'
 
 const MAX_OFFERED = 8
 
 
+/** The test ids and the field's id: the editor's own by default, the default projects' in the section. */
+export interface ProjectsFieldIds { field: string; chip: string; suggestion: string }
+
+const EDITOR_IDS: ProjectsFieldIds = { field: 'playbook-projects', chip: 'playbook-project-chip', suggestion: 'playbook-project-suggestion' }
+
+/** `projects` with the path typed and not yet added, as Save takes it: typing a path and saving keeps it. */
+export function withTypedProject(projects: readonly string[], typed: string): string[] {
+  const path = cleanProjectPath(typed)
+  return path === '' || projects.includes(path) ? [...projects] : [...projects, path]
+}
+
 /**
- * The GitLab projects a playbook is turned on in: chips that can be removed, a field for a typed
- * path (Enter or Add), and the known projects not yet chosen as buttons, narrowed by what is typed.
+ * GitLab projects: chips that can be removed, a field for a typed path (Enter or Add), and the
+ * known projects not yet chosen as buttons, narrowed by what is typed. The typed text is the
+ * caller's, so a Save can add what was typed and not yet added (`withTypedProject`).
  */
 export function PlaybookProjectsField(
-  { projects, suggestions, onChange }: { projects: readonly string[]; suggestions: readonly string[]; onChange: (projects: string[]) => void },
+  { projects, suggestions, typed, onTyped, onChange, label = 'Projects', help, ids = EDITOR_IDS }: {
+    projects: readonly string[]; suggestions: readonly string[]
+    typed: string; onTyped: (typed: string) => void
+    onChange: (projects: string[]) => void
+    label?: string; help?: string; ids?: ProjectsFieldIds
+  },
 ): JSX.Element {
-  const [typed, setTyped] = useState('')
   const add = (raw: string): void => {
     const path = cleanProjectPath(raw)
-    setTyped('')
+    onTyped('')
     if (path !== '' && !projects.includes(path)) onChange([...projects, path])
   }
   const needle = cleanProjectPath(typed).toLowerCase()
   const offered = suggestions.filter((s) => !projects.includes(s) && s.toLowerCase().includes(needle)).slice(0, MAX_OFFERED)
   return (
     <div className="playbook-field">
-      <label className="settings-field-label" htmlFor="playbook-projects">Projects</label>
+      <label className="settings-field-label" htmlFor={ids.field}>{label}</label>
       {projects.length > 0 && (
         <div className="playbook-chips">
           {projects.map((p) => (
-            <span key={p} className="playbook-chip" data-testid={`playbook-project-chip-${p}`}>
+            <span key={p} className="playbook-chip" data-testid={`${ids.chip}-${p}`}>
               <span className="playbook-chip-text" title={p}>{p}</span>
               <button
                 type="button"
@@ -42,17 +58,17 @@ export function PlaybookProjectsField(
       )}
       <div className="playbook-projects-add">
         <input
-          id="playbook-projects"
+          id={ids.field}
           className="search playbook-input"
-          data-testid="playbook-projects-input"
+          data-testid={`${ids.field}-input`}
           placeholder="group/sub/project"
           value={typed}
-          onChange={(e) => { setTyped(e.target.value) }}
+          onChange={(e) => { onTyped(e.target.value) }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') { e.preventDefault(); add(typed) }
           }}
         />
-        <button type="button" className="btn" data-testid="playbook-projects-add" disabled={cleanProjectPath(typed) === ''} onClick={() => { add(typed) }}>Add</button>
+        <button type="button" className="btn" data-testid={`${ids.field}-add`} disabled={cleanProjectPath(typed) === ''} onClick={() => { add(typed) }}>Add</button>
       </div>
       {offered.length > 0 && (
         <div className="playbook-chips">
@@ -61,7 +77,7 @@ export function PlaybookProjectsField(
               key={s}
               type="button"
               className="playbook-chip playbook-suggestion"
-              data-testid={`playbook-project-suggestion-${s}`}
+              data-testid={`${ids.suggestion}-${s}`}
               title={s}
               onClick={() => { add(s) }}
             >
@@ -71,7 +87,7 @@ export function PlaybookProjectsField(
           ))}
         </div>
       )}
-      <span className="settings-help">A project covers all of its worktrees. Pick one Apiary knows, or type its GitLab path.</span>
+      <span className="settings-help">{help ?? 'A project covers all of its worktrees. Pick one Apiary knows, or type its GitLab path.'}</span>
     </div>
   )
 }

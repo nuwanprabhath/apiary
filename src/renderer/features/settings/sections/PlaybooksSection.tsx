@@ -2,13 +2,16 @@ import { type JSX, useEffect, useRef, useState } from 'react'
 import { errorMessage } from '@shared/errors'
 import { checkPlaybook, PLAYBOOK_LIMITS } from '@shared/playbooks/fillIns'
 import { PLAYBOOK_MODE_LABELS, type PlaybookDraft, type PlaybookListItem } from '@shared/playbooks/types'
-import { deletePlaybook, playbooksStore, savePlaybook, usePlaybooks } from '../../../state/playbooksStore'
+import {
+  deletePlaybook, playbookDefaultsStore, playbooksStore, savePlaybook, usePlaybookDefaults, usePlaybooks,
+} from '../../../state/playbooksStore'
 import { treeStore } from '../../../state/treeStore'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Modal } from '../../../ui/Modal'
 import { Switch } from '../../../ui/Switch'
 import { useOpenEdit } from '../openEdits'
-import { EMPTY_DRAFT, PlaybookEditor, type EditorState } from './PlaybookEditor'
+import { draftToSave, EMPTY_DRAFT, openEditor, PlaybookEditor, type EditorState } from './PlaybookEditor'
+import { DefaultProjects } from './PlaybookDefaultProjects'
 
 const MINUTE = 60_000
 
@@ -96,6 +99,7 @@ function PlaybookCard(
 ): JSX.Element {
   const [error, setError] = useState<string | null>(null)
   const [followsOpen, setFollowsOpen] = useState(false)
+  const defaults = usePlaybookDefaults()
   const run = (draft: PlaybookDraft): void => {
     setError(null)
     savePlaybook(draft).catch((e: unknown) => { setError(errorMessage(e)) })
@@ -118,7 +122,9 @@ function PlaybookCard(
         {playbook.projects.map((p) => (
           <span key={p} className="playbook-chip"><span className="playbook-chip-text" title={p}>{p}</span></span>
         ))}
-        {playbook.projects.length === 0 && <span className="settings-help">In no project yet</span>}
+        {playbook.projects.length === 0 && (defaults.length > 0
+          ? <span className="settings-help" data-testid={`playbook-uses-defaults-${id}`}>The default projects</span>
+          : <span className="settings-help remote-pairing-error" data-testid={`playbook-no-project-${id}`}>Applies to no project yet</span>)}
       </div>
       <div className="playbook-card-foot">
         <FollowsLine playbook={playbook} open={followsOpen} onToggle={() => { setFollowsOpen((o) => !o) }} />
@@ -141,12 +147,13 @@ function PlaybookCard(
 
 /** What the dialog's Save does with an open editor: the editor's own Save, refused with the first thing wrong. */
 async function commitEditor(state: EditorState): Promise<void> {
-  const errors = checkPlaybook(state.draft, playbooksStore.getSnapshot() ?? [])
+  const draft = draftToSave(state)
+  const errors = checkPlaybook(draft, playbooksStore.getSnapshot() ?? [], playbookDefaultsStore.getSnapshot())
   if (errors[0] !== undefined) throw new Error(errors[0])
-  await savePlaybook(state.draft)
+  await savePlaybook(draft)
 }
 
-const opened = (draft: PlaybookDraft): EditorState => ({ initial: draft, draft, touched: false })
+const opened = openEditor
 
 /**
  * Settings → Playbooks: ways the person wants certain work done, which Apiary's sessions in a
@@ -170,9 +177,11 @@ export function PlaybooksSection({ openPlaybook = null }: { openPlaybook?: strin
   const [error, setError] = useState<string | null>(null)
 
   if (playbooks === null) return <p className="settings-help" data-testid="playbooks-section">Loading playbooks…</p>
+  const projectsUsed = playbooks.flatMap((p) => p.projects)
   if (editing !== null) {
     return (
       <div className="playbooks-section" data-testid="playbooks-section">
+        <DefaultProjects suggestions={projectsUsed} />
         <PlaybookEditor
           state={editing} error={editor.error} playbooks={playbooks}
           onChange={(next) => { editor.hold(next, next.touched) }} onDone={editor.drop}
@@ -190,6 +199,7 @@ export function PlaybooksSection({ openPlaybook = null }: { openPlaybook?: strin
   )
   return (
     <div className="playbooks-section" data-testid="playbooks-section">
+      <DefaultProjects suggestions={projectsUsed} />
       {playbooks.length === 0 ? (
         <div className="playbooks-empty" data-testid="playbooks-empty">
           <p className="settings-help">

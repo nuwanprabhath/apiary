@@ -52,6 +52,19 @@ export function definePlaybooksClauses(ctx: Ctx): void {
       expect(ctx.heard.count('playbooksChanged')).toBe(2)
     })
 
+    it('a playbook with no projects is refused until there are default projects, which tell every window once per change', async () => {
+      await expect(ctx.api.playbooksSave(draft({ projects: [] }))).rejects.toThrow()
+      expect(await ctx.api.playbooksDefaultProjects()).toEqual([])
+      expect(await ctx.api.playbooksSetDefaultProjects([' group/repo ', 'group/repo', ''])).toEqual(['group/repo'])
+      await expect.poll(() => ctx.heard.count('playbooksChanged')).toBe(1)
+      await ctx.api.playbooksSetDefaultProjects(['group/repo'])
+      expect(await ctx.api.playbooksDefaultProjects()).toEqual(['group/repo'])
+      expect((await ctx.api.playbooksSave(draft({ projects: [] })))[0]?.projects).toEqual([])
+      await expect.poll(() => ctx.heard.count('playbooksChanged')).toBe(2)
+      // @ts-expect-error -- a malformed call: the guard refuses a list that is not all text.
+      await expect(ctx.api.playbooksSetDefaultProjects([1])).rejects.toThrow()
+    })
+
     it('a session outside a GitLab project has no playbooks to show', async () => {
       await ctx.api.playbooksSave(draft())
       const none = { launchedWith: false, project: null, playbooks: [], paused: false, lastFollowed: null }

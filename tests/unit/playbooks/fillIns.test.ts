@@ -20,6 +20,12 @@ describe('parseFillIns', () => {
 })
 
 describe('checkPlaybook', () => {
+  it('refuses a playbook with no project only when there are no default projects either', () => {
+    const none = 'Pick a project, or set default projects above: a playbook applies only in its projects.'
+    expect(checkPlaybook(draft({ projects: [] }), [])).toEqual([none])
+    expect(checkPlaybook(draft({ projects: [] }), [], ['paratoo/core'])).toEqual([])
+    expect(checkPlaybook(draft(), [], [])).toEqual([])
+  })
   it('accepts a valid draft', () => {
     expect(checkPlaybook(draft(), [])).toEqual([])
   })

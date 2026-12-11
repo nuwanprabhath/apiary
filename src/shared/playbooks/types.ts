@@ -20,7 +20,7 @@ export interface Playbook {
   /** The instructions, word for word, with `{{fill-ins}}`. */
   text: string
   mode: PlaybookMode
-  /** GitLab project paths (`group/sub/repo`); a project covers all of its worktrees. */
+  /** GitLab project paths (`group/sub/repo`); a project covers all of its worktrees. Empty: the default projects. */
   projects: string[]
   enabled: boolean
   /** The last value given for each fill-in. Main writes it, never the editor. */

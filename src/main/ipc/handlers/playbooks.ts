@@ -3,6 +3,7 @@ import type { PlaybookLauncher } from '../../playbooks/playbookLaunch'
 import type { Handlers } from '../registrar'
 
 type HandledKeys = 'playbooksList' | 'playbooksSave' | 'playbooksDelete' | 'playbooksSetPaused' | 'playbooksSessionInfo'
+  | 'playbooksDefaultProjects' | 'playbooksSetDefaultProjects'
 
 /** What the playbooks calls need: the service, and the launch for a session's chip. */
 export interface PlaybooksIpc {
@@ -18,5 +19,7 @@ export function playbooksHandlers({ service: playbooks, launch }: PlaybooksIpc):
     playbooksDelete: (_e, id) => { playbooks.remove(id); return playbooks.list() },
     playbooksSetPaused: (_e, sessionId, paused) => { playbooks.setPaused(sessionId, paused) },
     playbooksSessionInfo: (_e, sessionId, fresh) => launch.sessionInfo(sessionId, fresh),
+    playbooksDefaultProjects: () => playbooks.defaultProjects(),
+    playbooksSetDefaultProjects: (_e, projects) => playbooks.setDefaultProjects(projects),
   }
 }

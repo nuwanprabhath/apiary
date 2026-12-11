@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.107.7] - 2026-12-11
+
+### Added
+
+- Playbooks: default projects. A playbook with no projects of its own applies in them, so a new one needs only a name, a moment and its words. Playbooks saved with no project start working once a default is set, and one that applies nowhere says so on its card. A project path typed but not added is kept on save.
+
 ## [1.107.6] - 2026-12-11
 
 ### Added

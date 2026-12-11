@@ -23,6 +23,18 @@ export function usePlaybooks(): PlaybookListItem[] | null {
   return playbooksStore.useStore()
 }
 
+/** Where a playbook with no projects of its own applies; read again on every `playbooksChanged`. Empty until main answers. */
+export const playbookDefaultsStore = createIpcStore<string[]>({
+  scope: 'playbooks',
+  initial: [],
+  fetch: () => window.apiary.playbooksDefaultProjects(),
+  subscribe: (_push, invalidate) => window.apiary.onPlaybooksChanged(invalidate),
+})
+
+export function usePlaybookDefaults(): string[] {
+  return playbookDefaultsStore.useStore()
+}
+
 /** The chip's "Refresh playbooks": which session asked last, and a count, so its info reads again. */
 const refreshes = createLocalStore<{ sessionId: SessionId | null; n: number }>({ sessionId: null, n: 0 })
 
@@ -62,6 +74,9 @@ export function usePlaybookSessionInfo(sessionId: SessionId, running: boolean): 
 
 /** Creates (`id` null) or replaces a playbook; rejects with `checkPlaybook`'s sentences. */
 export const savePlaybook = (draft: PlaybookDraft): Promise<PlaybookListItem[]> => window.apiary.playbooksSave(draft)
+
+/** Replaces the default projects; resolves with them cleaned. Awaited: Settings shows a refusal under the field. */
+export const setPlaybookDefaults = (projects: string[]): Promise<string[]> => window.apiary.playbooksSetDefaultProjects(projects)
 
 export const deletePlaybook = (id: string): Promise<PlaybookListItem[]> => window.apiary.playbooksDelete(id)
 

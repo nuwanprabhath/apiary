@@ -2,9 +2,9 @@ import { type JSX, useState } from 'react'
 import { errorMessage } from '@shared/errors'
 import { checkPlaybook, PLAYBOOK_LIMITS } from '@shared/playbooks/fillIns'
 import { PLAYBOOK_MODE_LABELS, PLAYBOOK_MODES, type PlaybookDraft, type PlaybookListItem, type PlaybookMode } from '@shared/playbooks/types'
-import { savePlaybook, useKnownGitlabProjects } from '../../../state/playbooksStore'
+import { savePlaybook, useKnownGitlabProjects, usePlaybookDefaults } from '../../../state/playbooksStore'
 import { focusAskedFor } from '../../../ui/focusUnlessTyping'
-import { PlaybookProjectsField } from './PlaybookProjectsField'
+import { PlaybookProjectsField, withTypedProject } from './PlaybookProjectsField'
 import { PlaybookTextField } from './PlaybookTextField'
 
 const MODE_HELP: Record<PlaybookMode, string> = {
@@ -32,11 +32,58 @@ function ModeCards({ mode, onChange }: { mode: PlaybookMode; onChange: (mode: Pl
   )
 }
 
-/** An open editor: the playbook as it was opened, as it is now, and whether anything was typed. */
+/**
+ * An open editor: the playbook as it was opened, as it is now, whether anything was typed, a
+ * project path typed and not yet added, and whether it chose its own projects rather than the defaults.
+ */
 export interface EditorState {
   initial: PlaybookDraft
   draft: PlaybookDraft
   touched: boolean
+  typed: string
+  choosing: boolean
+}
+
+/** A playbook opened in the editor: one with projects of its own has chosen them; a new one starts on the defaults. */
+export const openEditor = (draft: PlaybookDraft): EditorState => ({ initial: draft, draft, touched: false, typed: '', choosing: draft.projects.length > 0 })
+
+/** The draft a Save sends: with the project path typed and not yet added. */
+export const draftToSave = (s: EditorState): PlaybookDraft => ({ ...s.draft, projects: withTypedProject(s.draft.projects, s.typed) })
+
+/** "Uses the default projects (…)" with a way to choose its own, or the projects field with a way back. */
+function EditorProjects({ state, defaults, suggestions, onChange }: {
+  state: EditorState; defaults: readonly string[]; suggestions: readonly string[]; onChange: (patch: Partial<EditorState>) => void
+}): JSX.Element {
+  const { draft, choosing } = state
+  if (defaults.length > 0 && draft.projects.length === 0 && !choosing) {
+    return (
+      <div className="playbook-field" data-testid="playbook-projects-default">
+        <span className="settings-field-label">Projects</span>
+        <span className="playbook-projects-default-line">
+          <span className="settings-help playbook-projects-default-text" title={defaults.join(', ')}>Uses the default projects ({defaults.join(', ')})</span>
+          <button type="button" className="btn quiet small" data-testid="playbook-projects-choose" onClick={() => { onChange({ choosing: true }) }}>
+            Choose projects for this one
+          </button>
+        </span>
+      </div>
+    )
+  }
+  return (
+    <>
+      <PlaybookProjectsField
+        projects={draft.projects} suggestions={suggestions} typed={state.typed}
+        onTyped={(typed) => { onChange({ typed }) }} onChange={(projects) => { onChange({ draft: { ...draft, projects } }) }}
+      />
+      {defaults.length > 0 && (
+        <button
+          type="button" className="btn quiet small playbook-projects-use-default" data-testid="playbook-projects-use-default"
+          onClick={() => { onChange({ draft: { ...draft, projects: [] }, typed: '', choosing: false }) }}
+        >
+          Use the default projects instead
+        </button>
+      )}
+    </>
+  )
 }
 
 /**
@@ -59,16 +106,18 @@ export function PlaybookEditor(
   const [refusal, setRefusal] = useState<string | null>(null)
   const known = useKnownGitlabProjects()
   const suggestions = [...new Set([...known, ...playbooks.flatMap((p) => p.projects)])].sort()
-  const errors = checkPlaybook(draft, playbooks)
+  const defaults = usePlaybookDefaults()
+  const errors = checkPlaybook(draftToSave(state), playbooks, defaults)
   const isNew = initial.id === null
-  const change = (patch: Partial<PlaybookDraft>): void => {
-    onChange({ ...state, draft: { ...draft, ...patch }, touched: true })
+  const changeState = (patch: Partial<EditorState>): void => {
+    onChange({ ...state, ...patch, touched: true })
     setRefusal(null)
   }
+  const change = (patch: Partial<PlaybookDraft>): void => { changeState({ draft: { ...draft, ...patch } }) }
   const save = async (): Promise<void> => {
     setSaving(true)
     try {
-      await savePlaybook(draft)
+      await savePlaybook(draftToSave(state))
       onDone()
     } catch (e) {
       setRefusal(errorMessage(e))
@@ -131,7 +180,7 @@ export function PlaybookEditor(
         <span className="settings-help">The moment it is for, in your words. The session matches its work against it.</span>
       </label>
       <ModeCards mode={draft.mode} onChange={(mode) => { change({ mode }) }} />
-      <PlaybookProjectsField projects={draft.projects} suggestions={suggestions} onChange={(projects) => { change({ projects }) }} />
+      <EditorProjects state={state} defaults={defaults} suggestions={suggestions} onChange={changeState} />
       <PlaybookTextField text={draft.text} onChange={(text) => { change({ text }) }} />
     </div>
   )

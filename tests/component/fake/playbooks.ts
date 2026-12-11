@@ -3,7 +3,7 @@
  * `checkPlaybook` and refuses with its sentences, mints a UUID for a new one, stamps `updatedAt` and
  * keeps the remembered fill-ins the text still has; a replace names a playbook that exists; a delete
  * of an unknown id changes nothing; a pause is per session. Every change tells every window with
- * `playbooksChanged`. A session's chip info comes from `state.playbookSessions` (none: no GitLab
+ * `playbooksChanged`. A playbook with no projects uses the default projects. A session's chip info comes from `state.playbookSessions` (none: no GitLab
  * project, as every session of the loopback's world). `tests/contract/clauses/playbooks.ts` pins it.
  */
 import type { ApiaryApi } from '@shared/api'
@@ -11,7 +11,10 @@ import { checkPlaybook, parseFillIns } from '@shared/playbooks/fillIns'
 import type { Playbook, PlaybookListItem } from '@shared/playbooks/types'
 import type { Env } from './state'
 
-type PlaybooksApi = Pick<ApiaryApi, 'playbooksList' | 'playbooksSave' | 'playbooksDelete' | 'playbooksSetPaused' | 'playbooksSessionInfo'>
+type PlaybooksApi = Pick<ApiaryApi, 'playbooksList' | 'playbooksSave' | 'playbooksDelete' | 'playbooksSetPaused' | 'playbooksSessionInfo'
+  | 'playbooksDefaultProjects' | 'playbooksSetDefaultProjects'>
+
+const cleanProjects = (projects: readonly string[]): string[] => [...new Set(projects.map((p) => p.trim()).filter((p) => p !== ''))]
 
 export function playbooksApi(env: Env): PlaybooksApi {
   const { state, emit } = env
@@ -24,7 +27,7 @@ export function playbooksApi(env: Env): PlaybooksApi {
   return {
     playbooksList: async () => list(),
     playbooksSave: async (draft) => {
-      const errors = checkPlaybook(draft, state.playbooks)
+      const errors = checkPlaybook(draft, state.playbooks, state.playbookDefaults)
       if (errors.length > 0) throw new Error(errors.join(' '))
       const existing = state.playbooks.find((p) => p.id === draft.id)
       if (draft.id !== null && existing === undefined) throw new Error('That playbook no longer exists.')
@@ -32,7 +35,7 @@ export function playbooksApi(env: Env): PlaybooksApi {
       const saved: Playbook = {
         id: existing?.id ?? crypto.randomUUID(),
         name: draft.name.trim(), when: draft.when.trim(), text: draft.text, mode: draft.mode,
-        projects: [...new Set(draft.projects.map((p) => p.trim()).filter((p) => p !== ''))], enabled: draft.enabled,
+        projects: cleanProjects(draft.projects), enabled: draft.enabled,
         fillIns: Object.fromEntries(Object.entries(existing?.fillIns ?? {}).filter(([n]) => names.has(n))),
         updatedAt: new Date().toISOString(),
       }
@@ -53,10 +56,20 @@ export function playbooksApi(env: Env): PlaybooksApi {
       else state.playbooksPaused.delete(sessionId)
       changed()
     },
+    playbooksDefaultProjects: async () => [...state.playbookDefaults],
+    playbooksSetDefaultProjects: async (projects) => {
+      const next = cleanProjects(projects)
+      if (next.join('\n') !== state.playbookDefaults.join('\n')) {
+        state.playbookDefaults = next
+        changed()
+      }
+      return [...state.playbookDefaults]
+    },
     playbooksSessionInfo: async (sessionId) => {
       const known = state.playbookSessions.get(sessionId)
       const project = known?.project ?? null
-      const enabled = project === null ? [] : state.playbooks.filter((p) => p.enabled && p.projects.some((q) => q.toLowerCase() === project.toLowerCase()))
+      const projectsOf = (p: Playbook): string[] => (p.projects.length > 0 ? p.projects : state.playbookDefaults)
+      const enabled = project === null ? [] : state.playbooks.filter((p) => p.enabled && projectsOf(p).some((q) => q.toLowerCase() === project.toLowerCase()))
       const mine = state.playbooks.flatMap((p) => (state.playbookFollows.get(p.id) ?? []).filter((f) => f.sessionId === sessionId).map((f) => ({ name: p.name, at: f.at })))
       const lastFollowed = mine.sort((a, b) => a.at.localeCompare(b.at)).at(-1)?.name ?? null
       return {

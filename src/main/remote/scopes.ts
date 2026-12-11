@@ -298,6 +298,8 @@ export const CHANNEL_SCOPES = {
   playbooksSave: 'remote',
   playbooksDelete: 'remote',
   playbooksSetPaused: 'remote',
+  playbooksDefaultProjects: 'remote',
+  playbooksSetDefaultProjects: 'remote',
   playbooksChanged: 'remote',
   playbooksSessionInfo: 'remote',
   // A remote window sets the work machine's Slack connection.

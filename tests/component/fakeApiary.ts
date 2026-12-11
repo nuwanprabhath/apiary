@@ -146,6 +146,7 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     scheduleSent: [],
     playbooks: opts.playbooks ?? [],
     playbookFollows: new Map(),
+    playbookDefaults: opts.playbookDefaults ?? [],
     playbooksPaused: new Set(),
     playbookSessions: new Map(),
     usageConsent: 'unasked',

@@ -921,6 +921,10 @@ button.folder-crumb:hover:not(:disabled) { background: var(--selected); color: v
 /* Settings → Playbooks: a card per playbook, and the editor in place of the list. */
 .playbooks-section { display: flex; flex-direction: column; gap: var(--space-lg); }
 .playbooks-toolbar { display: flex; justify-content: flex-end; }
+.playbook-defaults { display: flex; flex-direction: column; gap: var(--space-xs); padding-bottom: var(--space-lg); border-bottom: 1px solid var(--border); }
+.playbook-projects-default-line { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; min-width: 0; }
+.playbook-projects-default-text { min-width: 0; overflow-wrap: anywhere; }
+.playbook-projects-use-default { align-self: flex-start; }
 .playbooks-empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-md); }
 .playbooks-empty p { margin: 0; }
 .playbook-card { display: flex; flex-direction: column; gap: var(--space-md); padding: var(--space-lg); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--control-bg); min-width: 0; }

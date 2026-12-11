@@ -5,7 +5,7 @@ import { renderApp } from '../renderApp'
 import { until } from '../helpers'
 import type { FakeApiary } from '../fakeApiary'
 import { FIXTURE_PROJECTS } from '../fakeApiary'
-import { MAINTAINER_PLAYBOOKS, REVIEW, withFollows } from '../playbookFixtures'
+import { MAINTAINER_PLAYBOOKS, PARATOO, READY, REVIEW, withFollows } from '../playbookFixtures'
 import { reviewUi, type UiWidth } from './review'
 
 const WIDTHS: UiWidth[] = [620, 1000]
@@ -69,5 +69,18 @@ describe('UI: Settings → Playbooks', () => {
     await userEvent.click(page.getByTestId('settings-save'))
     await until(() => document.querySelector('[data-testid="playbook-errors"]') !== null)
     await reviewUi('playbooks dialog save refused', { widths: WIDTHS })
+  })
+
+  it('playbooks: one that applies to no project, with no default projects', async () => {
+    await openPlaybooks([READY, { ...REVIEW, projects: [] }])
+    await until(() => document.querySelector(`[data-testid="playbook-no-project-${REVIEW.id}"]`) !== null)
+    await reviewUi('playbooks no project warning', { widths: WIDTHS })
+  })
+
+  it('playbooks: a new one on the default projects, with a long project path', async () => {
+    await openPlaybooks(MAINTAINER_PLAYBOOKS, (f) => { f.state.playbookDefaults = [PARATOO, 'paratoo/apps/a-much-longer-project-name-for-the-field-app-exports'] })
+    await userEvent.click(page.getByTestId('playbook-new'))
+    await until(() => document.querySelector('[data-testid="playbook-projects-default"]') !== null)
+    await reviewUi('playbooks editor default projects', { widths: WIDTHS })
   })
 })

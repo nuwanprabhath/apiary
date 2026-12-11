@@ -535,6 +535,10 @@ export const IPC = {
   /** Pauses or resumes playbooks for one session, until Apiary quits. */
   playbooksSetPaused: invoke<[sessionId: SessionId, paused: boolean], void>('apiary:playbooks-set-paused', tuple(sessionIdArg, bool)),
   playbooksChanged: event<[]>('apiary:playbooks-changed'),
+  /** The projects a playbook with none of its own applies in. */
+  playbooksDefaultProjects: invoke<[], string[]>('apiary:playbooks-default-projects', tuple()),
+  /** Replaces the default projects (trimmed, without repeats) and tells every window (`playbooksChanged`); the defaults after. */
+  playbooksSetDefaultProjects: invoke<[projects: string[]], string[]>('apiary:playbooks-set-default-projects', tuple(arr(str))),
   /** For the chip: whether the session's running claude was given playbooks, and its project's enabled ones. `fresh` (the chip's Refresh) reads the folder's remote again rather than main's minute-old answer. */
   playbooksSessionInfo: invoke<[sessionId: SessionId, fresh: boolean], PlaybookSessionInfo>('apiary:playbooks-session-info', tuple(sessionIdArg, bool)),
   slackStatus: invoke<[], SlackStatus>('apiary:slack-status', tuple()),

@@ -3,9 +3,11 @@ import { str as isText } from '@shared/ipc/guards'
 import { PLAYBOOK_MODES, type Playbook, type PlaybookFollow } from '@shared/playbooks/types'
 import { JsonStore } from '../fs/jsonStore'
 
-/** `playbooks.json`: the playbooks, and the sessions that followed each (by playbook id). */
+/** `playbooks.json`: the playbooks, the default projects, and the sessions that followed each (by playbook id). */
 export interface PlaybookFile {
   playbooks: Playbook[]
+  /** Where a playbook with no projects of its own applies. Version 1 files have none. */
+  defaultProjects: string[]
   follows: Record<string, PlaybookFollow[]>
 }
 
@@ -38,18 +40,20 @@ function parseFollows(v: unknown): Record<string, PlaybookFollow[]> {
   return out
 }
 
-const empty = (): PlaybookFile => ({ playbooks: [], follows: {} })
+const empty = (): PlaybookFile => ({ playbooks: [], defaultProjects: [], follows: {} })
 
 export function createPlaybookStore(file: string): JsonStore<PlaybookFile> {
   return new JsonStore<PlaybookFile>({
     file,
-    version: 1,
+    // 2: `defaultProjects`; a version 1 file reads as having none, and its project-less playbooks then use them.
+    version: 2,
     // It holds the person's instructions and the values they filled in.
     private: true,
     parse: (raw) => {
       if (!isRecord(raw)) return empty()
       const playbooks = Array.isArray(raw.playbooks) ? raw.playbooks.map(parsePlaybook).filter((p): p is Playbook => p !== null) : []
-      return { playbooks, follows: parseFollows(raw.follows) }
+      const defaultProjects = Array.isArray(raw.defaultProjects) ? raw.defaultProjects.filter(isText) : []
+      return { playbooks, defaultProjects, follows: parseFollows(raw.follows) }
     },
     fallback: empty,
   })

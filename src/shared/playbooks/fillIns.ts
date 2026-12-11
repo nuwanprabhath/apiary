@@ -25,8 +25,11 @@ export function parseFillIns(text: string): FillIn[] {
   return [...found.values()]
 }
 
-/** What is wrong with a draft, as sentences for the editor; empty when it can be saved. */
-export function checkPlaybook(draft: PlaybookDraft, others: readonly Pick<Playbook, 'id' | 'name'>[]): string[] {
+/**
+ * What is wrong with a draft, as sentences for the editor; empty when it can be saved. A draft with
+ * no projects of its own uses `defaultProjects`, so it is refused only when there are none either.
+ */
+export function checkPlaybook(draft: PlaybookDraft, others: readonly Pick<Playbook, 'id' | 'name'>[], defaultProjects: readonly string[] = []): string[] {
   const errors: string[] = []
   const name = draft.name.trim()
   if (name === '') errors.push('Give it a name.')
@@ -44,6 +47,7 @@ export function checkPlaybook(draft: PlaybookDraft, others: readonly Pick<Playbo
   }
   if (parseFillIns(draft.text).length > PLAYBOOK_LIMITS.fillIns) errors.push(`Use at most ${String(PLAYBOOK_LIMITS.fillIns)} different fill-ins.`)
   if (!PLAYBOOK_MODES.includes(draft.mode)) errors.push('Choose a mode.')
+  if (draft.projects.length === 0 && defaultProjects.length === 0) errors.push('Pick a project, or set default projects above: a playbook applies only in its projects.')
   return errors
 }
 

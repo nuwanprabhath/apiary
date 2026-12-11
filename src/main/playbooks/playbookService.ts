@@ -16,6 +16,9 @@ export interface PlaybookServiceDeps {
 
 const sameText = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase()
 
+/** Trimmed, without empties or repeats, in the order given. */
+const cleanProjects = (projects: readonly string[]): string[] => [...new Set(projects.map((p) => p.trim()).filter((p) => p !== ''))]
+
 /**
  * The playbooks (`playbooks.json`) and who followed them. Main owns them: the editor sends a draft,
  * this checks it with the same `checkPlaybook` the editor runs, mints the id and stamps `updatedAt`.
@@ -47,7 +50,7 @@ export class PlaybookService {
   }
 
   save(d: PlaybookDraft): Playbook {
-    const errors = checkPlaybook(d, this.file.playbooks)
+    const errors = checkPlaybook(d, this.file.playbooks, this.file.defaultProjects)
     if (errors.length > 0) throw new Error(errors.join(' '))
     const existing = d.id === null ? undefined : this.file.playbooks.find((p) => p.id === d.id)
     if (d.id !== null && existing === undefined) throw new Error('That playbook no longer exists.')
@@ -56,7 +59,7 @@ export class PlaybookService {
     const saved: Playbook = {
       id: existing?.id ?? this.newId(),
       name: d.name.trim(), when: d.when.trim(), text: d.text, mode: d.mode,
-      projects: [...new Set(d.projects.map((p) => p.trim()).filter((p) => p !== ''))],
+      projects: cleanProjects(d.projects),
       enabled: d.enabled, fillIns, updatedAt: this.now(),
     }
     const playbooks = existing === undefined
@@ -70,12 +73,28 @@ export class PlaybookService {
     if (!this.file.playbooks.some((p) => p.id === id)) return
     const follows = { ...this.file.follows }
     delete follows[id]
-    this.write({ playbooks: this.file.playbooks.filter((p) => p.id !== id), follows })
+    this.write({ ...this.file, playbooks: this.file.playbooks.filter((p) => p.id !== id), follows })
   }
 
-  /** The enabled playbooks of a GitLab project path, compared ignoring case. */
+  defaultProjects(): string[] {
+    return [...this.file.defaultProjects]
+  }
+
+  /** Replaces the default projects; the cleaned list. Tells every window, as their playbooks may now apply elsewhere. */
+  setDefaultProjects(projects: readonly string[]): string[] {
+    const defaultProjects = cleanProjects(projects)
+    if (defaultProjects.join('\n') !== this.file.defaultProjects.join('\n')) this.write({ ...this.file, defaultProjects })
+    return this.defaultProjects()
+  }
+
+  /** Where a playbook applies: its own projects, or the default ones when it has none. */
+  private projectsOf(p: Playbook): readonly string[] {
+    return p.projects.length > 0 ? p.projects : this.file.defaultProjects
+  }
+
+  /** The enabled playbooks of a GitLab project path, compared ignoring case; one with no projects of its own uses the defaults. */
   forProject(project: string): Playbook[] {
-    return this.file.playbooks.filter((p) => p.enabled && p.projects.some((q) => sameText(q, project)))
+    return this.file.playbooks.filter((p) => p.enabled && this.projectsOf(p).some((q) => sameText(q, project)))
   }
 
   byName(project: string, name: string): Playbook | null {

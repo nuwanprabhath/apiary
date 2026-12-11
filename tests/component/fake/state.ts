@@ -101,6 +101,8 @@ export interface FakeOptions {
   scheduleDefault?: ScheduleDefault | null
   /** Main's playbooks. Default: none. */
   playbooks?: Playbook[]
+  /** Where a playbook with no projects of its own applies. Default: none. */
+  playbookDefaults?: string[]
   /** Main's Slack connection. Default: not set up, on a machine with a keychain. */
   slack?: Partial<SlackStatus>
 }
@@ -178,6 +180,8 @@ export interface FakeState {
   /** Main's playbooks, and the sessions that followed each (by playbook id). */
   playbooks: Playbook[]
   playbookFollows: Map<string, { sessionId: string; at: string }[]>
+  /** The default projects (`playbooksDefaultProjects`). */
+  playbookDefaults: string[]
   /** Per session: its GitLab project and whether its claude got playbooks (`playbooksSessionInfo`). Default: none. */
   playbookSessions: Map<string, { project: string | null; launchedWith: boolean }>
   /** The sessions whose playbooks are paused. */
