@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.107.13] - 2026-12-11
+
+### Fixed
+
+- A reference's copy button sits just above the reference again, where it covers no other reference on the line
+  (beside it, it covered the next one in "!2113; #404"), and the reference's card now opens clear of the button
+  instead of over it.
+
 ## [1.107.12] - 2026-12-11
 
 ### Added

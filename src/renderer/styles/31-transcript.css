@@ -42,20 +42,19 @@
   color: var(--muted);
 }
 .markdown a { color: var(--accent); }
-/* A reference link (`#12`, `!34`) and its copy button. The button floats just after the link's end,
-   centred on the line, over the next characters while the reference is hovered: it takes no room
-   in the line (the text reads as it did) and stays clear of the hover card, which opens above or
-   below. Before the link instead (`data-left`) where after would be clipped (`placeRefCopy`). Flush
-   on the link, so the pointer can move onto it without leaving the reference. Hidden by opacity,
-   not visibility, so Tab still reaches it, and it takes no pointer while hidden. No text and no
-   selection, so a copied message leaves it out. Its surface is the floating one (60-themes.css,
-   90-glass.css). */
+/* A reference link (`#12`, `!34`) and its copy button. The button floats just above the link, its
+   right edge on the link's end, like a tooltip: it takes no room in the line (the text reads as it
+   did), never covers the next word on the line, and sits flush on the link so the pointer can go
+   up to it without leaving the reference. Below instead (`data-below`) where above would be clipped
+   by the scroll container (`placeRefCopy`). The reference card leaves room for it (`ReferencesView`'s anchor is
+   the link and its button together), so it never covers the button on either side. Hidden by opacity, not visibility, so Tab still reaches
+   it, and it takes no pointer while hidden. No text and no selection, so a copied message leaves it out.
+   Its surface is the floating one (60-themes.css, 90-glass.css). */
 .markdown .ref-link-wrap { position: relative; white-space: nowrap; }
 .markdown .ref-copy {
   position: absolute;
-  left: 100%;
-  top: 50%;
-  transform: translateY(-50%);
+  right: 0;
+  bottom: 100%;
   z-index: var(--z-popover);
   display: flex;
   align-items: center;
@@ -85,7 +84,7 @@
 .markdown .ref-copy[data-copied="true"]::before {
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
 }
-.markdown .ref-link-wrap[data-left] .ref-copy { right: 100%; left: auto; }
+.markdown .ref-link-wrap[data-below] .ref-copy { top: 100%; bottom: auto; }
 .markdown .ref-link-wrap:hover .ref-copy,
 .markdown .ref-link-wrap:focus-within .ref-copy,
 .markdown .ref-copy[data-copied="true"] { opacity: 1; pointer-events: auto; }

@@ -31,8 +31,8 @@ Pitfalls:
   Copy link button, and a tooltip is never interactive. The pointer reaches it across the gap
   (`CLOSE_DELAY_MS`); focus never moves into it, so from the keyboard the link's own copy button is
   the way to copy.
-- The copy button of a reference floats just after the link's end, centred on its line, over the
-  next characters while hovered (on the floating surface), so the line reads exactly as without it;
-  `placeRefCopy` moves it before the link when a clipping ancestor would cut it off. Above the link,
-  the reference card (which opens above the link when there is no room below) covered it; a slot
-  after the link left a gap after every reference.
+- The copy button of a reference floats just above the link (right edges aligned, on the floating
+  surface), so the line reads exactly as without it; `placeRefCopy` flips it below when a clipping
+  ancestor would cut it off. The card is placed against the link and its button together
+  (`ReferencesView`), so it opens clear of the button on either side. Beside the link, the button
+  covered the next reference in `!2113; #404`; a slot after the link left a gap after every reference.
