@@ -963,6 +963,7 @@ button.folded-message-head:focus-visible { outline: none; box-shadow: var(--focu
 .playbooks-menu-row { display: flex; gap: var(--space-ml); align-items: center; padding: var(--row-padding-y-lg) var(--space-md); }
 .playbooks-menu-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .playbooks-menu-last { flex: none; color: var(--accent); font-size: 12px; }
+.playbooks-menu-edit { flex: none; margin-left: auto; }
 .playbooks-menu-divider { margin: var(--space-xs) 0; border-top: 1px solid var(--border); }
 /* Inline under its item, on the menu's own surface. */
 .playbooks-menu .playbooks-start-menu { padding: 0 0 0 var(--space-md); border: 0; background: var(--bg-popover, var(--bg-panel)); box-shadow: none; }

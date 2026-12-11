@@ -140,7 +140,7 @@ describe('createPlaybookLaunch', () => {
     await launch.prepare('/w', 'new:1')
     keys.sid = ['new:1']
     expect(await launch.info('sid', '/w')).toEqual({
-      launchedWith: true, project: 'group/repo', playbooks: [{ name: 'Review my MR', mode: 'follow' }, { name: 'Ask', mode: 'ask' }],
+      launchedWith: true, project: 'group/repo', playbooks: [{ id: 'pb-1', name: 'Review my MR', mode: 'follow' }, { id: 'pb-2', name: 'Ask', mode: 'ask' }],
       paused: false, lastFollowed: null,
     })
     expect((await launch.info('other', '/w')).launchedWith).toBe(false)

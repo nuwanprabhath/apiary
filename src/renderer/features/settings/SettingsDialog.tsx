@@ -27,9 +27,11 @@ import { remoteHost } from '../../state/windowParams'
  * about how this screen looks.
  */
 export function SettingsDialog(
-  { onClose: close, initialSection, update, onSessionStarted }: {
+  { onClose: close, initialSection, initialPlaybook = null, update, onSessionStarted }: {
     onClose: () => void
     initialSection?: string
+    /** Playbooks opens this playbook's editor (the chip's pencil). */
+    initialPlaybook?: string | null
     /** App's one shared `useUpdate()` subscription, so the banner and this dialog agree. */
     update: UpdateStatusPayload | null
     /** Opens a session this dialog started (an account's login) as a tab. */
@@ -132,7 +134,7 @@ export function SettingsDialog(
                 <active.Component
                   draft={draft} patch={patch} update={update} plugins={plugins}
                   indexed={indexed} notesIndexed={notesIndexed} rebuilding={rebuilding}
-                  onRebuild={onRebuild} machineHost={machineHost} onOpenSection={setSection}
+                  onRebuild={onRebuild} machineHost={machineHost} onOpenSection={setSection} openPlaybook={initialPlaybook}
                   // Closed so the login tab is what the person sees; accounts apply at once, not on Save.
                   onLoginStarted={(info) => { onSessionStarted(info); onClose() }}
                 />

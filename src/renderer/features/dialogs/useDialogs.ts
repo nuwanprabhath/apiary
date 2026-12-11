@@ -18,8 +18,8 @@ export type DialogRequest =
   /** A sidebar folder's "Change branch…". */
   | { kind: 'changeBranch'; path: string; label: string }
   | { kind: 'import' }
-  /** The dialog cannot open without saying which section to land on. */
-  | { kind: 'settings'; section: string }
+  /** The dialog cannot open without saying which section to land on; Playbooks can also open one playbook's editor. */
+  | { kind: 'settings'; section: string; playbookId?: string }
   /** The layout picker opened from a context menu's "Arrange…", which has no button to hang it from. */
   | { kind: 'arrange'; target: PlaceTarget; at: { x: number; y: number } }
 
@@ -33,6 +33,8 @@ interface DialogState {
   changeBranchFor: { path: string; label: string } | null
   importOpen: boolean
   settingsSection: string | null
+  /** The playbook whose editor Settings → Playbooks opens on, or null. */
+  settingsPlaybook: string | null
   requestedPicker: { target: PlaceTarget; at: DOMRect } | null
 }
 
@@ -53,6 +55,7 @@ export function useDialogs(): DialogsApi {
   const [changeBranchFor, setChangeBranchFor] = useState<DialogState['changeBranchFor']>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [settingsSection, setSettingsSection] = useState<string | null>(null)
+  const [settingsPlaybook, setSettingsPlaybook] = useState<string | null>(null)
   const [requestedPicker, setRequestedPicker] = useState<DialogState['requestedPicker']>(null)
 
   const open = useCallback((request: DialogRequest) => {
@@ -64,7 +67,7 @@ export function useDialogs(): DialogsApi {
       case 'newWorktree': setNewWorktreeFor({ folderPath: request.path, folderLabel: request.label, startOn: request.startOn ?? 'name' }); break
       case 'changeBranch': setChangeBranchFor({ path: request.path, label: request.label }); break
       case 'import': setImportOpen(true); break
-      case 'settings': setSettingsSection(request.section); break
+      case 'settings': setSettingsSection(request.section); setSettingsPlaybook(request.playbookId ?? null); break
       case 'arrange':
         setRequestedPicker({ target: request.target, at: new DOMRect(request.at.x, request.at.y, 0, 0) })
         break
@@ -80,13 +83,13 @@ export function useDialogs(): DialogsApi {
       case 'newWorktree': setNewWorktreeFor(null); break
       case 'changeBranch': setChangeBranchFor(null); break
       case 'import': setImportOpen(false); break
-      case 'settings': setSettingsSection(null); break
+      case 'settings': setSettingsSection(null); setSettingsPlaybook(null); break
       case 'arrange': setRequestedPicker(null); break
     }
   }, [])
 
   useEffect(() => onOpenImportDialog(() => { setImportOpen(true) }), [])
-  useEffect(() => onOpenSettingsDialog(() => { setSettingsSection('sessions') }), [])
+  useEffect(() => onOpenSettingsDialog(() => { setSettingsSection('sessions'); setSettingsPlaybook(null) }), [])
 
   // A picker opened from a context menu has no button to anchor an outside-click handler to.
   useOutsideDismiss(() => { setRequestedPicker(null) }, {
@@ -95,8 +98,8 @@ export function useDialogs(): DialogsApi {
   })
 
   const state = useMemo<DialogState>(() => ({
-    conflict, deleteTarget, moveTarget, noteTarget, newWorktreeFor, changeBranchFor, importOpen, settingsSection, requestedPicker,
-  }), [conflict, deleteTarget, moveTarget, noteTarget, newWorktreeFor, changeBranchFor, importOpen, settingsSection, requestedPicker])
+    conflict, deleteTarget, moveTarget, noteTarget, newWorktreeFor, changeBranchFor, importOpen, settingsSection, settingsPlaybook, requestedPicker,
+  }), [conflict, deleteTarget, moveTarget, noteTarget, newWorktreeFor, changeBranchFor, importOpen, settingsSection, settingsPlaybook, requestedPicker])
 
   return useMemo(() => ({ state, open, close }), [state, open, close])
 }
@@ -113,6 +116,15 @@ export interface DialogActions {
   /** `existing` opens on the worktrees the sidebar does not list. */
   newWorktree: (path: string, label: string, startOn?: 'name' | 'existing') => void
   changeBranch: (path: string, label: string) => void
+}
+
+/**
+ * Opens Settings → Playbooks with the playbook's editor open (the chip's pencil), or null outside
+ * a window's dialog provider.
+ */
+export function useEditPlaybook(): ((id: string) => void) | null {
+  const open = use(DialogOpenContext)
+  return useMemo(() => (open === null ? null : (id: string) => { open({ kind: 'settings', section: 'playbooks', playbookId: id }) }), [open])
 }
 
 /** Named, stable shortcuts over `open` for the dialogs the sidebar asks for. */

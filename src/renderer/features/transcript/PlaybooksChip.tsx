@@ -1,10 +1,11 @@
 import { type JSX, useRef, useState } from 'react'
 import type { SessionId } from '@shared/domain/ids'
 import { PLAYBOOK_MODE_LABELS } from '@shared/playbooks/types'
-import { CheckIcon, ListIcon, RefreshIcon, SubmenuArrowIcon } from '../../ui/icons'
+import { CheckIcon, ListIcon, PencilIcon, RefreshIcon, SubmenuArrowIcon } from '../../ui/icons'
 import { Menu } from '../../ui/Menu'
 import { useEscape } from '../../ui/useEscape'
 import { useOutsideDismiss } from '../../ui/useOutsideDismiss'
+import { useEditPlaybook } from '../dialogs'
 import { refreshPlaybooks, setPlaybooksPaused, usePlaybookSessionInfo } from '../../state/playbooksStore'
 
 const RESTART_NOTE = 'Playbooks apply after a restart'
@@ -29,6 +30,7 @@ interface Props {
  */
 export function PlaybooksChip({ sessionId, running, send }: Props): JSX.Element | null {
   const info = usePlaybookSessionInfo(sessionId, running)
+  const editPlaybook = useEditPlaybook()
   const [open, setOpen] = useState(false)
   const [starting, setStarting] = useState(false)
   const root = useRef<HTMLDivElement | null>(null)
@@ -59,12 +61,24 @@ export function PlaybooksChip({ sessionId, running, send }: Props): JSX.Element 
           <div className="chat-menu-heading">Playbooks</div>
           {stale && <div className="playbooks-menu-note" data-testid="playbooks-restart-note">{RESTART_NOTE}: this session’s Claude started before they were set up.</div>}
           {info.playbooks.map((p) => (
-            <div key={p.name} className="playbooks-menu-row" data-testid="playbooks-menu-row" data-last={p.name === info.lastFollowed}>
+            <div key={p.id} className="playbooks-menu-row" data-testid="playbooks-menu-row" data-last={p.name === info.lastFollowed}>
               <span className="chat-menu-option-text">
                 <span className="playbooks-menu-name" title={p.name}>{p.name}</span>
                 <span className="chat-menu-option-desc">{PLAYBOOK_MODE_LABELS[p.mode]}</span>
               </span>
               {p.name === info.lastFollowed && <span className="playbooks-menu-last">Followed last</span>}
+              {editPlaybook !== null && (
+                <button
+                  type="button"
+                  className="icon-button playbooks-menu-edit"
+                  data-testid={`playbooks-edit-${p.id}`}
+                  aria-label={`Edit ${p.name}`}
+                  title={`Edit ${p.name} in Settings`}
+                  onClick={() => { close(); editPlaybook(p.id) }}
+                >
+                  <PencilIcon />
+                </button>
+              )}
             </div>
           ))}
           <div className="playbooks-menu-divider" role="separator" />
@@ -106,7 +120,7 @@ export function PlaybooksChip({ sessionId, running, send }: Props): JSX.Element 
             <Menu className="playbooks-start-menu" testId="playbooks-start-menu">
               {info.playbooks.map((p) => (
                 <button
-                  key={p.name}
+                  key={p.id}
                   type="button"
                   role="menuitem"
                   className="chat-menu-option"

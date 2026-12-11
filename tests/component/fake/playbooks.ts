@@ -60,7 +60,7 @@ export function playbooksApi(env: Env): PlaybooksApi {
       const mine = state.playbooks.flatMap((p) => (state.playbookFollows.get(p.id) ?? []).filter((f) => f.sessionId === sessionId).map((f) => ({ name: p.name, at: f.at })))
       const lastFollowed = mine.sort((a, b) => a.at.localeCompare(b.at)).at(-1)?.name ?? null
       return {
-        launchedWith: known?.launchedWith ?? false, project, playbooks: enabled.map((p) => ({ name: p.name, mode: p.mode })),
+        launchedWith: known?.launchedWith ?? false, project, playbooks: enabled.map((p) => ({ id: p.id, name: p.name, mode: p.mode })),
         paused: state.playbooksPaused.has(sessionId), lastFollowed,
       }
     },

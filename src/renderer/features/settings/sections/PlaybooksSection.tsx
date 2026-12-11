@@ -1,4 +1,4 @@
-import { type JSX, useState } from 'react'
+import { type JSX, useEffect, useRef, useState } from 'react'
 import { errorMessage } from '@shared/errors'
 import { checkPlaybook, PLAYBOOK_LIMITS } from '@shared/playbooks/fillIns'
 import { PLAYBOOK_MODE_LABELS, type PlaybookDraft, type PlaybookListItem } from '@shared/playbooks/types'
@@ -154,10 +154,18 @@ const opened = (draft: PlaybookDraft): EditorState => ({ initial: draft, draft, 
  * switch, Duplicate, Delete) or on the editor's own Save; none is part of the dialog's draft. An
  * open editor is an open edit (`openEdits.ts`): the dialog's Save saves it, its Cancel asks first.
  */
-export function PlaybooksSection(): JSX.Element {
+export function PlaybooksSection({ openPlaybook = null }: { openPlaybook?: string | null }): JSX.Element {
   const playbooks = usePlaybooks()
   const editor = useOpenEdit<EditorState>('playbook-editor', 'playbooks', commitEditor)
   const editing = editor.value
+  // Opened from the chip's pencil: that playbook's editor, once, unless an editor is already open.
+  const asked = useRef(openPlaybook)
+  useEffect(() => {
+    if (asked.current === null || playbooks === null) return
+    const p = playbooks.find((x) => x.id === asked.current)
+    asked.current = null
+    if (p !== undefined && editing === null) editor.hold(opened(toDraft(p)), false)
+  }, [playbooks, editing, editor])
   const [deleting, setDeleting] = useState<PlaybookListItem | null>(null)
   const [error, setError] = useState<string | null>(null)
 

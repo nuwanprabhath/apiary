@@ -37,6 +37,8 @@ interface SectionProps {
   /** The work machine's name while the dialog edits its settings from a remote window; null on this machine's. */
   machineHost: string | null
   onOpenSection: (id: string) => void
+  /** The playbook whose editor Playbooks opens on arrival, or null. */
+  openPlaybook: string | null
 }
 
 export interface Section {
@@ -67,7 +69,7 @@ export const SECTIONS: Section[] = [
     machineOnly: true,
     label: 'Playbooks',
     blurb: 'Ways you want certain work done, word for word. Sessions in a playbook\'s projects follow it when their work reaches the moment it is for.',
-    Component: () => <PlaybooksSection />,
+    Component: ({ openPlaybook }) => <PlaybooksSection openPlaybook={openPlaybook} />,
   },
   {
     id: 'search',

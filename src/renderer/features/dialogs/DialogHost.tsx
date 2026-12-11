@@ -50,7 +50,7 @@ export function DialogHost({
 }): JSX.Element {
   const { state, close } = dialogs
   const closeChangeBranch = useCallback(() => { close('changeBranch') }, [close])
-  const { requestedPicker, conflict, newWorktreeFor, changeBranchFor, deleteTarget, moveTarget, importOpen, settingsSection, noteTarget } = state
+  const { requestedPicker, conflict, newWorktreeFor, changeBranchFor, deleteTarget, moveTarget, importOpen, settingsSection, settingsPlaybook, noteTarget } = state
   return (
     <>
       <AccountSwitchHost />
@@ -134,6 +134,7 @@ export function DialogHost({
       {settingsSection !== null && (
         <SettingsDialog
           initialSection={settingsSection}
+          initialPlaybook={settingsPlaybook}
           onClose={() => { close('settings'); onSettingsClosed() }}
           update={settingsUpdate}
           onSessionStarted={onSessionStarted}

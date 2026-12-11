@@ -123,7 +123,7 @@ export function createPlaybookLaunch(deps: PlaybookLaunchDeps): PlaybookLauncher
   const info = async (key: string, cwd: string | null, fresh = false): Promise<PlaybookSessionInfo> => {
     const entry = entries.get(key) ?? keysOn(key).map((k) => entries.get(k)).find((e) => e !== undefined)
     const project = cwd === null ? (entry?.project ?? null) : await projectOf(cwd, fresh).catch(() => entry?.project ?? null)
-    const list = project === null ? [] : playbooks.forProject(project).map((p) => ({ name: p.name, mode: p.mode }))
+    const list = project === null ? [] : playbooks.forProject(project).map((p) => ({ id: p.id, name: p.name, mode: p.mode }))
     // A follow is recorded under the caller's key, which for a new session is its `new:` pty id.
     const lastFollowed = [key, ...keysOn(key)].map((k) => playbooks.lastFollowedIn(k)).find((n) => n !== null) ?? null
     return { launchedWith: entry !== undefined, project, playbooks: list, paused: playbooks.isPaused(key), lastFollowed }

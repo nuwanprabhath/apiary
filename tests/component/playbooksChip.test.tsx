@@ -119,4 +119,14 @@ describe('the playbooks chip', () => {
     expect(document.querySelector('[data-testid="playbooks-pause"]')).toBeNull()
     expect(document.querySelector('[data-testid="playbooks-start"]')).toBeNull()
   })
+
+  it('the pencil on a row opens Settings → Playbooks with that playbook\'s editor', async () => {
+    await open()
+    await openMenu()
+    await userEvent.click(page.getByTestId(`playbooks-edit-${REVIEW.id}`))
+    await expect.element(page.getByTestId('playbook-editor')).toBeVisible()
+    await expect.element(page.getByTestId('playbook-name')).toHaveValue('Review my MR')
+    await expect.element(page.getByTestId('settings-nav-playbooks')).toHaveAttribute('data-active', 'true')
+    expect(document.querySelector('[data-testid="playbooks-menu"]')).toBeNull()
+  })
 })

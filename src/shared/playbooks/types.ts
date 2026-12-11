@@ -42,7 +42,8 @@ export interface PlaybookSessionInfo {
   launchedWith: boolean
   /** The GitLab project path of the session's folder, or null (no remote, not GitLab). */
   project: string | null
-  playbooks: { name: string; mode: PlaybookMode }[]
+  /** Each with its id, so the chip's pencil can open it in Settings. */
+  playbooks: { id: string; name: string; mode: PlaybookMode }[]
   /** "Pause in this session" is on. */
   paused: boolean
   /** The name of the playbook this session followed last, or null. */
