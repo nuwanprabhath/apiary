@@ -64,12 +64,12 @@ describe('the copy button beside a reference', () => {
     // The line does not reflow when it shows.
     expect(link('#2592').getBoundingClientRect().left).toBe(nextWord.left)
     expect(paragraph.getBoundingClientRect().height).toBe(before.height)
-    // It floats just above the reference, its right edge on the reference's end, clear of the next word.
+    // It floats just after the reference's end, centred on its line, so the hover card (above or
+    // below the link) never covers it.
     const r = button.getBoundingClientRect()
     const l = link('!1830').getBoundingClientRect()
-    expect(Math.abs(r.right - l.right)).toBeLessThanOrEqual(1)
-    expect(Math.abs(r.bottom - l.top)).toBeLessThanOrEqual(1)
-    expect(r.right).toBeLessThanOrEqual(link('#2592').getBoundingClientRect().left)
+    expect(Math.abs(r.left - l.right)).toBeLessThanOrEqual(1)
+    expect(Math.abs((r.top + r.bottom) / 2 - (l.top + l.bottom) / 2)).toBeLessThanOrEqual(1)
     await mouse.move(2, 2, 2)
     await expect.poll(() => getComputedStyle(button).opacity).toBe('0')
     button.focus()
@@ -87,22 +87,22 @@ describe('the copy button beside a reference', () => {
     expect(range.getClientRects()[0]!.left).toBeCloseTo(a.getBoundingClientRect().right, 0)
   })
 
-  it('flips below the reference when above would be cut off by the scroller it sits at the top of', async () => {
+  it('moves before the reference when after it would be cut off by the box it sits in', async () => {
     await openChat()
     const scroller = document.createElement('div')
     scroller.style.cssText = 'position: fixed; left: 40px; top: 200px; width: 300px; height: 80px; overflow: auto'
-    scroller.innerHTML = '<div class="markdown text-block"><p>' + link('!1830').parentElement!.outerHTML + ' first</p><p style="height: 200px"></p></div>'
+    scroller.innerHTML = '<div class="markdown text-block"><p style="text-align: right; margin: 0">' + link('!1830').parentElement!.outerHTML + '</p></div>'
     document.body.append(scroller)
     const wrap = must(scroller.querySelector<HTMLElement>('.ref-link-wrap'))
     placeRefCopy(wrap)
-    expect(wrap.hasAttribute('data-below')).toBe(true)
-    scroller.querySelector('p')!.style.paddingTop = '40px'
+    expect(wrap.hasAttribute('data-left')).toBe(true)
+    scroller.querySelector('p')!.style.textAlign = 'left'
     placeRefCopy(wrap)
-    expect(wrap.hasAttribute('data-below')).toBe(false)
+    expect(wrap.hasAttribute('data-left')).toBe(false)
     scroller.remove()
   })
 
-  it('stays while the pointer goes up from the reference to it', async () => {
+  it('stays while the pointer moves from the reference onto it', async () => {
     const fake = await openChat()
     const l = link('!1830').getBoundingClientRect()
     await mouse.move(l.x + l.width - 4, l.y + l.height / 2, 2)
@@ -113,6 +113,21 @@ describe('the copy button beside a reference', () => {
     await mouse.down()
     await mouse.up()
     await expect.poll(() => fake.callsTo('copyToClipboard')).toEqual([['!1830']])
+  })
+
+  it('stays on the line of its reference, which the reference card never covers, above or below', async () => {
+    await openChat()
+    await hover(link('!1830'))
+    await expect.poll(() => document.querySelector('[data-testid="reference-card-title"]') !== null, { timeout: 5000 }).toBe(true)
+    const l = link('!1830').getBoundingClientRect()
+    const r = copyButton('!1830').getBoundingClientRect()
+    const card = must(document.querySelector('[data-testid="reference-card-title"]')?.closest<HTMLElement>('.hover-card')).getBoundingClientRect()
+    // The card opens off the reference's line (below it, or above when there is no room below)...
+    expect(card.top >= l.bottom || card.bottom <= l.top).toBe(true)
+    // ...and the button sits within that line, so the card cannot cover it whichever side it opens.
+    expect(r.top).toBeGreaterThanOrEqual(l.top - 4)
+    expect(r.bottom).toBeLessThanOrEqual(l.bottom + 4)
+    expect(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button')).toBe(copyButton('!1830'))
   })
 
   it('copies the reference as written and does not open the link', async () => {

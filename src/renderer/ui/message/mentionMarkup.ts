@@ -54,19 +54,19 @@ function clips(el: Element): boolean {
 }
 
 /**
- * Before a reference's copy button shows: above the link, or below it (`data-below`) when above
- * would be cut off by the box that clips it or by the window (a reference on a scroller's first line).
+ * Before a reference's copy button shows: after the link's end, or before its start (`data-left`)
+ * when after would be cut off by the box that clips it or by the window (a reference at a line's end).
  */
 export function placeRefCopy(target: EventTarget | null): void {
   const wrap = target instanceof Element ? target.closest<HTMLElement>('.ref-link-wrap') : null
   const button = wrap?.querySelector<HTMLElement>('.ref-copy') ?? null
   if (wrap === null || button === null) return
-  let clipTop = 0
+  let clipRight = window.innerWidth
   for (let el = wrap.parentElement; el !== null; el = el.parentElement) {
-    if (clips(el)) { clipTop = Math.max(clipTop, el.getBoundingClientRect().top); break }
+    if (clips(el)) { clipRight = Math.min(clipRight, el.getBoundingClientRect().right); break }
   }
-  const above = wrap.getBoundingClientRect().top - button.offsetHeight
-  wrap.toggleAttribute('data-below', above < clipTop)
+  const after = wrap.getBoundingClientRect().right + button.offsetWidth
+  wrap.toggleAttribute('data-left', after > clipRight)
 }
 
 function markProse(node: Text, context: MentionContext): void {
