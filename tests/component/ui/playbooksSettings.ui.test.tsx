@@ -52,4 +52,22 @@ describe('UI: Settings → Playbooks', () => {
     document.querySelector('[data-testid="playbook-fill-ins"]')?.scrollIntoView({ block: 'end' })
     await reviewUi('playbooks editor fill-ins', { widths: WIDTHS })
   })
+
+  it('playbooks: Cancel with an open playbook asks before discarding it', async () => {
+    await openPlaybooks(MAINTAINER_PLAYBOOKS)
+    await userEvent.click(page.getByTestId('playbook-new'))
+    await userEvent.fill(page.getByTestId('playbook-name'), 'Working on a ticket')
+    await userEvent.click(page.getByTestId('settings-cancel'))
+    await until(() => document.querySelector('[data-testid="settings-discard-dialog"]') !== null)
+    await reviewUi('playbooks discard question', { widths: WIDTHS })
+  })
+
+  it('playbooks: the dialog\'s Save refused an open playbook', async () => {
+    await openPlaybooks(MAINTAINER_PLAYBOOKS)
+    await userEvent.click(page.getByTestId('playbook-new'))
+    await userEvent.fill(page.getByTestId('playbook-name'), 'Working on a ticket')
+    await userEvent.click(page.getByTestId('settings-save'))
+    await until(() => document.querySelector('[data-testid="playbook-errors"]') !== null)
+    await reviewUi('playbooks dialog save refused', { widths: WIDTHS })
+  })
 })

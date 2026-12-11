@@ -9,6 +9,7 @@ import {
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Modal } from '../../../ui/Modal'
 import { focusAskedFor } from '../../../ui/focusUnlessTyping'
+import { useOpenEdit } from '../openEdits'
 
 const MAX_LABEL = 40
 
@@ -39,9 +40,16 @@ function RemoveDialog({ label, onCancel, onConfirm }: { label: string; onCancel:
   )
 }
 
+interface Renaming { id: AccountId; label: string }
+
+/** What the dialog's Save does with an open rename or an open "Add account" name. */
+const commitRename = (r: Renaming): Promise<void> => renameAccount(r.id, r.label.trim())
+const commitAdd = async (name: string): Promise<void> => { await addAccount(name.trim()) }
+
 /** An account's name as an input, saved with Enter or Rename and dropped with Escape or Cancel. */
-function RenameLine({ account, onSave, onCancel }: { account: AccountInfo; onSave: (label: string) => void; onCancel: () => void }): JSX.Element {
-  const [label, setLabel] = useState(account.label)
+function RenameLine({ account, label, setLabel, onSave, onCancel }: {
+  account: AccountInfo; label: string; setLabel: (label: string) => void; onSave: (label: string) => void; onCancel: () => void
+}): JSX.Element {
   const save = (): void => { if (label.trim() !== '') onSave(label.trim()) }
   return (
     <span className="account-add-line account-rename">
@@ -64,19 +72,77 @@ function RenameLine({ account, onSave, onCancel }: { account: AccountInfo; onSav
   )
 }
 
+/** "Add account…": a name, then Add starts the new account's login as a tab. */
+function AddAccountRow({ onLoginStarted }: { onLoginStarted: (info: NewSessionInfo) => void }): JSX.Element {
+  const addEdit = useOpenEdit<string>('account-add', 'accounts', commitAdd)
+  const adding = addEdit.value !== null
+  const name = addEdit.value ?? ''
+  const setName = (next: string): void => { addEdit.hold(next, next.trim() !== '') }
+  const [addError, setAddError] = useState<string | null>(null)
+  const add = async (): Promise<void> => {
+    const label = name.trim()
+    if (label === '') return
+    setAddError(null)
+    try {
+      const id = await addAccount(label)
+      addEdit.drop()
+      onLoginStarted(await startAccountLogin(id))
+    } catch (e) { setAddError(errorMessage(e)) }
+  }
+  const cancelAdd = (): void => { addEdit.drop(); setAddError(null) }
+  return (
+    <div className="settings-row settings-row-stacked">
+      {adding ? (
+        <div className="account-add" data-testid="account-add-row">
+          <label className="settings-field-label" htmlFor="account-name">Account name</label>
+          <div className="account-add-line">
+            <input
+              id="account-name" className="search account-add-input"
+                data-testid="account-name"
+                value={name}
+                maxLength={MAX_LABEL}
+                placeholder="e.g. Work"
+                ref={focusAskedFor}
+                onChange={(e) => { setName(e.target.value) }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') { e.preventDefault(); void add() }
+                  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelAdd() }
+                }}
+              />
+            <button className="btn primary" data-testid="account-add-confirm" disabled={name.trim() === ''} onClick={() => { void add() }}>Add</button>
+            <button className="btn" data-testid="account-add-cancel" onClick={cancelAdd}>Cancel</button>
+          </div>
+        </div>
+      ) : (
+        <div>
+          <button className="btn small" data-testid="account-add" onClick={() => { addEdit.hold('', false) }}>Add account…</button>
+        </div>
+      )}
+      {(addError ?? addEdit.error) !== null && (
+        <span className="settings-help remote-pairing-error" role="alert" data-testid="account-add-error">{addError ?? addEdit.error}</span>
+      )}
+    </div>
+
+  )
+}
+
 /**
  * Settings → Accounts. Changes here are not part of the dialog's draft: main applies each at once
  * and every window hears `accountsChanged`, so an email appears by itself after a login.
- * `onLoginStarted` opens the login session as a tab, the way "New session" does.
+ * `onLoginStarted` opens the login session as a tab, the way "New session" does. An open rename and
+ * an open "Add account" name are open edits (`openEdits.ts`): the dialog's Save renames or adds
+ * (without starting the login, which would open a tab as the dialog closes), its Cancel asks first.
  */
 export function AccountsSection({ onLoginStarted }: { onLoginStarted: (info: NewSessionInfo) => void }): JSX.Element {
   const { accounts, defaultId } = useAccounts()
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [removing, setRemoving] = useState<AccountInfo | null>(null)
-  const [renaming, setRenaming] = useState<AccountId | null>(null)
-  const [adding, setAdding] = useState(false)
-  const [name, setName] = useState('')
-  const [addError, setAddError] = useState<string | null>(null)
+  const renameEdit = useOpenEdit<Renaming>('account-rename', 'accounts', commitRename)
+  const renaming = renameEdit.value?.id ?? null
+  const setRenaming = (id: AccountId | null): void => {
+    const a = accounts.find((x) => x.id === id)
+    if (a === undefined) renameEdit.drop(); else renameEdit.hold({ id: a.id, label: a.label }, false)
+  }
 
   const fail = (key: string, e: unknown): void => { setErrors((prev) => ({ ...prev, [key]: errorMessage(e) })) }
   const clear = (key: string): void => { setErrors((prev) => ({ ...prev, [key]: '' })) }
@@ -95,18 +161,6 @@ export function AccountsSection({ onLoginStarted }: { onLoginStarted: (info: New
     clear(id)
     try { await renameAccount(id, label) } catch (e) { fail(id, e) }
   }
-  const add = async (): Promise<void> => {
-    const label = name.trim()
-    if (label === '') return
-    setAddError(null)
-    try {
-      const id = await addAccount(label)
-      setAdding(false)
-      setName('')
-      onLoginStarted(await startAccountLogin(id))
-    } catch (e) { setAddError(errorMessage(e)) }
-  }
-  const cancelAdd = (): void => { setAdding(false); setName(''); setAddError(null) }
 
   return (
     <div data-testid="accounts-section">
@@ -115,7 +169,10 @@ export function AccountsSection({ onLoginStarted }: { onLoginStarted: (info: New
           <div className="account-line">
             <span className="account-who">
               {renaming === a.id
-                ? <RenameLine account={a} onSave={(label) => { void rename(a.id, label) }} onCancel={() => { setRenaming(null) }} />
+                ? <RenameLine
+                    account={a} label={renameEdit.value?.label ?? a.label}
+                    setLabel={(label) => { renameEdit.hold({ id: a.id, label }, label.trim() !== '' && label.trim() !== a.label) }}
+                    onSave={(label) => { void rename(a.id, label) }} onCancel={() => { setRenaming(null) }} />
                 : <strong className="account-label">{a.label}</strong>}
               <span className="settings-help account-detail">{detail(a)}</span>
             </span>
@@ -129,6 +186,9 @@ export function AccountsSection({ onLoginStarted }: { onLoginStarted: (info: New
           </div>
           {(errors[a.id] ?? '') !== '' && (
             <span className="settings-help remote-pairing-error" role="alert" data-testid={`account-error-${a.id}`}>{errors[a.id]}</span>
+          )}
+          {renaming === a.id && renameEdit.error !== null && (
+            <span className="settings-help remote-pairing-error" role="alert" data-testid={`account-error-${a.id}`}>{renameEdit.error}</span>
           )}
         </div>
       ))}
@@ -153,37 +213,7 @@ export function AccountsSection({ onLoginStarted }: { onLoginStarted: (info: New
         )}
       </label>
 
-      <div className="settings-row settings-row-stacked">
-        {adding ? (
-          <div className="account-add" data-testid="account-add-row">
-            <label className="settings-field-label" htmlFor="account-name">Account name</label>
-            <div className="account-add-line">
-              <input
-                id="account-name" className="search account-add-input"
-                  data-testid="account-name"
-                  value={name}
-                  maxLength={MAX_LABEL}
-                  placeholder="e.g. Work"
-                  ref={focusAskedFor}
-                  onChange={(e) => { setName(e.target.value) }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') { e.preventDefault(); void add() }
-                    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelAdd() }
-                  }}
-                />
-              <button className="btn primary" data-testid="account-add-confirm" disabled={name.trim() === ''} onClick={() => { void add() }}>Add</button>
-              <button className="btn" data-testid="account-add-cancel" onClick={cancelAdd}>Cancel</button>
-            </div>
-          </div>
-        ) : (
-          <div>
-            <button className="btn small" data-testid="account-add" onClick={() => { setAdding(true) }}>Add account…</button>
-          </div>
-        )}
-        {addError !== null && (
-          <span className="settings-help remote-pairing-error" role="alert" data-testid="account-add-error">{addError}</span>
-        )}
-      </div>
+      <AddAccountRow onLoginStarted={onLoginStarted} />
 
       {removing !== null && (
         <RemoveDialog label={removing.label} onCancel={() => { setRemoving(null) }} onConfirm={() => { void remove(removing) }} />

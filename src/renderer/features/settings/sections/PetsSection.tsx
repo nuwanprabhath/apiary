@@ -7,6 +7,7 @@ import { windowNumber } from '../../../state/windowParams'
 import { describeError } from '../../../ui/errors'
 import { TrashIcon } from '../../../ui/icons'
 import { PET_MODEL_LABELS } from '../../../ui/modelLabels'
+import { useHeldText } from '../openEdits'
 
 /**
  * Settings → Pets. Like Themes, everything here takes effect at once (main's `pets.json`), not on
@@ -144,7 +145,10 @@ function PetCard({ pet, canComeOut, window, confirming, onConfirm, run }: {
   onConfirm: (on: boolean) => void
   run: (p: Promise<unknown>) => void
 }): JSX.Element {
-  const [name, setName] = useState(pet.spec.name)
+  // Saved on blur; until then an open edit (`openEdits.ts`), so the dialog's Escape asks and its Save keeps it.
+  const { text: name, setText: setName, release } = useHeldText(`pet-name-${pet.id}`, 'pets', pet.spec.name, async (t) => {
+    if (t.trim() !== '') await updatePet(pet.id, { name: t })
+  })
   return (
     <div className="pet-card" data-testid="pet-card" data-pet-id={pet.id} data-active={pet.active}>
       <div className="pet-card-stage">
@@ -157,7 +161,7 @@ function PetCard({ pet, canComeOut, window, confirming, onConfirm, run }: {
         value={name}
         maxLength={24}
         onChange={(e) => { setName(e.target.value) }}
-        onBlur={() => { if (name.trim() !== '' && name !== pet.spec.name) run(updatePet(pet.id, { name })) }}
+        onBlur={() => { release(); if (name.trim() !== '' && name !== pet.spec.name) run(updatePet(pet.id, { name })) }}
       />
       {pet.spec.tagline !== '' && <span className="settings-help pet-card-tagline">{pet.spec.tagline}</span>}
       <label className="pet-card-row" title={canComeOut ? undefined : `Up to ${String(MAX_ACTIVE_PETS)} pets can be out at once. Put one away first.`}>

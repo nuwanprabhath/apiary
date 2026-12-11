@@ -5,6 +5,7 @@ import { configureSlack, testSlack, useSlack } from '../../../state/slackStore'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { usePrivacy } from '../../../state/privacyStore'
 import { Switch } from '../../../ui/Switch'
+import { useHeldText } from '../openEdits'
 
 const SETUP_DOC = 'https://github.com/nuwanprabhath/apiary/blob/main/docs/slack.md'
 
@@ -28,9 +29,14 @@ function StatusLine({ status }: { status: SlackStatus }): JSX.Element {
   )
 }
 
-/** A text field saved on Enter or blur, and only when it differs from what main has. */
+const fieldChange = (id: 'channel' | 'owner', text: string): SlackConfigChange => (id === 'channel' ? { channel: text } : { ownerId: text })
+
+/**
+ * A text field saved on Enter or blur, and only when it differs from what main has. Until then it
+ * is an open edit (`openEdits.ts`), so the dialog's Escape asks and its Save sends it.
+ */
 function SavedField({ id, label, value, placeholder, hint, error, onSave }: {
-  id: string
+  id: 'channel' | 'owner'
   label: string
   value: string
   placeholder: string
@@ -38,11 +44,13 @@ function SavedField({ id, label, value, placeholder, hint, error, onSave }: {
   error: string | undefined
   onSave: (text: string) => void
 }): JSX.Element {
-  const [text, setText] = useState(value)
   const sent = useRef(value)
-  useEffect(() => { setText(value); sent.current = value }, [value])
+  useEffect(() => { sent.current = value }, [value])
+  const held = useHeldText(`slack-${id}`, 'slack', value, async (t) => { if (t.trim() !== '') await configureSlack(fieldChange(id, t.trim())) })
+  const { text, setText } = held
   const save = (): void => {
     const next = text.trim()
+    held.release()
     if (next === '' || next === sent.current) return
     sent.current = next
     onSave(next)
@@ -58,15 +66,19 @@ function SavedField({ id, label, value, placeholder, hint, error, onSave }: {
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save() } }}
       />
       <span className="settings-help">{hint}</span>
-      {error !== undefined && <span className="settings-help remote-pairing-error" role="alert" data-testid={`slack-${id}-error`}>{error}</span>}
+      {(error ?? held.error) !== null && (error ?? held.error) !== undefined && (
+        <span className="settings-help remote-pairing-error" role="alert" data-testid={`slack-${id}-error`}>{error ?? held.error}</span>
+      )}
     </div>
   )
 }
 
+/** A typed token not yet sent is an open edit: the dialog's Save stores it, its Cancel asks first. */
 function TokenRow({ status, error, onSave }: { status: SlackStatus; error: string | undefined; onSave: (token: string) => void }): JSX.Element {
   const [replacing, setReplacing] = useState(false)
-  const [token, setToken] = useState('')
-  const showField = !status.hasToken || replacing
+  const held = useHeldText('slack-token', 'slack', '', async (t) => { if (t.trim() !== '') await configureSlack({ token: t.trim() }) })
+  const { text: token, setText: setToken } = held
+  const showField = !status.hasToken || replacing || token !== ''
   const save = (): void => {
     const t = token.trim()
     if (t === '') return
@@ -98,7 +110,7 @@ function TokenRow({ status, error, onSave }: { status: SlackStatus; error: strin
       {!status.canStoreToken && (
         <span className="settings-help" data-testid="slack-no-keychain">This machine has no keychain, so Apiary cannot keep the token safely.</span>
       )}
-      {error !== undefined && <span className="settings-help remote-pairing-error" role="alert" data-testid="slack-token-error">{error}</span>}
+      {(error ?? held.error ?? null) !== null && <span className="settings-help remote-pairing-error" role="alert" data-testid="slack-token-error">{error ?? held.error}</span>}
     </div>
   )
 }

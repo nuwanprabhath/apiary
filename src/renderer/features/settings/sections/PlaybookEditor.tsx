@@ -32,16 +32,29 @@ function ModeCards({ mode, onChange }: { mode: PlaybookMode; onChange: (mode: Pl
   )
 }
 
+/** An open editor: the playbook as it was opened, as it is now, and whether anything was typed. */
+export interface EditorState {
+  initial: PlaybookDraft
+  draft: PlaybookDraft
+  touched: boolean
+}
+
 /**
  * One playbook's fields, with its own Save and Cancel: Save calls `savePlaybook` and closes, or
  * shows main's refusal. `checkPlaybook` runs on every change; its sentences show under the fields
- * once something was typed, and Save stays disabled while there are any.
+ * once something was typed, and Save stays disabled while there are any. Its state is held by the
+ * section as an open edit, so `error` is why the dialog's Save could not save it.
  */
 export function PlaybookEditor(
-  { initial, playbooks, onDone }: { initial: PlaybookDraft; playbooks: readonly PlaybookListItem[]; onDone: () => void },
+  { state, error, playbooks, onChange, onDone }: {
+    state: EditorState
+    error: string | null
+    playbooks: readonly PlaybookListItem[]
+    onChange: (state: EditorState) => void
+    onDone: () => void
+  },
 ): JSX.Element {
-  const [draft, setDraft] = useState(initial)
-  const [touched, setTouched] = useState(false)
+  const { initial, draft, touched } = state
   const [saving, setSaving] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
   const known = useKnownGitlabProjects()
@@ -49,8 +62,7 @@ export function PlaybookEditor(
   const errors = checkPlaybook(draft, playbooks)
   const isNew = initial.id === null
   const change = (patch: Partial<PlaybookDraft>): void => {
-    setDraft((d) => ({ ...d, ...patch }))
-    setTouched(true)
+    onChange({ ...state, draft: { ...draft, ...patch }, touched: true })
     setRefusal(null)
   }
   const save = async (): Promise<void> => {
@@ -63,7 +75,8 @@ export function PlaybookEditor(
       setSaving(false)
     }
   }
-  const shown = refusal !== null ? [refusal] : touched ? errors : []
+  const failed = refusal ?? error
+  const shown = failed !== null && errors.length === 0 ? [failed] : touched || failed !== null ? errors : []
   return (
     <div className="playbook-editor" data-testid="playbook-editor">
       <div className="playbook-editor-head">

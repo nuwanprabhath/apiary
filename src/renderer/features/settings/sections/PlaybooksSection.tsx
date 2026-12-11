@@ -1,13 +1,14 @@
 import { type JSX, useState } from 'react'
 import { errorMessage } from '@shared/errors'
-import { PLAYBOOK_LIMITS } from '@shared/playbooks/fillIns'
+import { checkPlaybook, PLAYBOOK_LIMITS } from '@shared/playbooks/fillIns'
 import { PLAYBOOK_MODE_LABELS, type PlaybookDraft, type PlaybookListItem } from '@shared/playbooks/types'
-import { deletePlaybook, savePlaybook, usePlaybooks } from '../../../state/playbooksStore'
+import { deletePlaybook, playbooksStore, savePlaybook, usePlaybooks } from '../../../state/playbooksStore'
 import { treeStore } from '../../../state/treeStore'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Modal } from '../../../ui/Modal'
 import { Switch } from '../../../ui/Switch'
-import { EMPTY_DRAFT, PlaybookEditor } from './PlaybookEditor'
+import { useOpenEdit } from '../openEdits'
+import { EMPTY_DRAFT, PlaybookEditor, type EditorState } from './PlaybookEditor'
 
 const MINUTE = 60_000
 
@@ -138,14 +139,25 @@ function PlaybookCard(
   )
 }
 
+/** What the dialog's Save does with an open editor: the editor's own Save, refused with the first thing wrong. */
+async function commitEditor(state: EditorState): Promise<void> {
+  const errors = checkPlaybook(state.draft, playbooksStore.getSnapshot() ?? [])
+  if (errors[0] !== undefined) throw new Error(errors[0])
+  await savePlaybook(state.draft)
+}
+
+const opened = (draft: PlaybookDraft): EditorState => ({ initial: draft, draft, touched: false })
+
 /**
  * Settings → Playbooks: ways the person wants certain work done, which Apiary's sessions in a
  * playbook's projects follow. Each change goes to main through the playbook commands at once (the
- * switch, Duplicate, Delete) or on the editor's own Save; none is part of the dialog's draft.
+ * switch, Duplicate, Delete) or on the editor's own Save; none is part of the dialog's draft. An
+ * open editor is an open edit (`openEdits.ts`): the dialog's Save saves it, its Cancel asks first.
  */
 export function PlaybooksSection(): JSX.Element {
   const playbooks = usePlaybooks()
-  const [editing, setEditing] = useState<PlaybookDraft | null>(null)
+  const editor = useOpenEdit<EditorState>('playbook-editor', 'playbooks', commitEditor)
+  const editing = editor.value
   const [deleting, setDeleting] = useState<PlaybookListItem | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -153,7 +165,10 @@ export function PlaybooksSection(): JSX.Element {
   if (editing !== null) {
     return (
       <div className="playbooks-section" data-testid="playbooks-section">
-        <PlaybookEditor initial={editing} playbooks={playbooks} onDone={() => { setEditing(null) }} />
+        <PlaybookEditor
+          state={editing} error={editor.error} playbooks={playbooks}
+          onChange={(next) => { editor.hold(next, next.touched) }} onDone={editor.drop}
+        />
       </div>
     )
   }
@@ -163,7 +178,7 @@ export function PlaybooksSection(): JSX.Element {
     deletePlaybook(p.id).catch((e: unknown) => { setError(errorMessage(e)) })
   }
   const newButton = (
-    <button className="btn primary small" data-testid="playbook-new" onClick={() => { setEditing(EMPTY_DRAFT) }}>New playbook…</button>
+    <button className="btn primary small" data-testid="playbook-new" onClick={() => { editor.hold(opened(EMPTY_DRAFT), false) }}>New playbook…</button>
   )
   return (
     <div className="playbooks-section" data-testid="playbooks-section">
@@ -178,7 +193,7 @@ export function PlaybooksSection(): JSX.Element {
         <>
           <div className="playbooks-toolbar">{newButton}</div>
           {playbooks.map((p) => (
-            <PlaybookCard key={p.id} playbook={p} all={playbooks} onEdit={() => { setEditing(toDraft(p)) }} onDelete={() => { setDeleting(p) }} />
+            <PlaybookCard key={p.id} playbook={p} all={playbooks} onEdit={() => { editor.hold(opened(toDraft(p)), false) }} onDelete={() => { setDeleting(p) }} />
           ))}
         </>
       )}

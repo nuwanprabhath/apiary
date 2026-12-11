@@ -5,7 +5,8 @@ import {
 } from '@shared/domain/residents'
 import { clockText, dayClock } from '@shared/residentSchedule'
 import { runQuickAction } from '../../../state/residentChat'
-import { pickResidentFolder, setResidentFolderFromBrowse } from '../../../state/residentSettings'
+import { pickResidentFolder, setResidentFolderFromBrowse, updateResident } from '../../../state/residentSettings'
+import { useHeldText } from '../openEdits'
 import { remoteHost } from '../../../state/windowParams'
 import { ChooseFolderDialog } from '../../folderBrowser'
 import { useAppSettings } from '../../../state/settingsStore'
@@ -125,14 +126,18 @@ export function LookbackField({ config, save }: { config: ResidentConfig; save: 
   const stored = config.digestLookback
   const [custom, setCustom] = useState(() => presetOf(stored) === CUSTOM)
   const current = stored ?? { amount: 1, unit: 'months' }
-  const [amount, setAmount] = useState(String(current.amount))
-  useEffect(() => { setAmount(String(current.amount)) }, [current.amount])
+  const parsed = (text: string): number | null => {
+    const n = Math.round(Number(text))
+    return text === '' || !Number.isFinite(n) || n < 1 ? null : Math.min(MAX_AMOUNT, n)
+  }
+  const { text: amount, setText: setAmount, release } = useHeldText(`resident-lookback-${config.id}`, 'residents', String(current.amount), async (t) => {
+    const n = parsed(t)
+    if (n !== null) await updateResident(config.id, { digestLookback: { amount: n, unit: current.unit } })
+  })
   const commitAmount = (): void => {
-    const n = Math.round(Number(amount))
-    if (!Number.isFinite(n) || n < 1) { setAmount(String(current.amount)); return }
-    const next = Math.min(MAX_AMOUNT, n)
-    setAmount(String(next))
-    if (stored === null || next !== stored.amount) save({ digestLookback: { amount: next, unit: current.unit } })
+    const next = parsed(amount)
+    release()
+    if (next !== null && (stored === null || next !== stored.amount)) save({ digestLookback: { amount: next, unit: current.unit } })
   }
   return (
     <div className="resident-lookback">
@@ -185,8 +190,10 @@ export function LookbackField({ config, save }: { config: ResidentConfig; save: 
 /** A text option, saved on blur or Enter. */
 function TextOption({ config, field, save }: { config: ResidentConfig; field: ResidentOptionField; save: Save }): JSX.Element {
   const saved = config.options[field.key] ?? ''
-  const [text, setText] = useState(saved)
-  useEffect(() => { setText(saved) }, [saved])
+  const options = { ...config.options }
+  const { text, setText, release } = useHeldText(`resident-option-${config.id}-${field.key}`, 'residents', saved, async (t) => {
+    await updateResident(config.id, { options: { ...options, [field.key]: t.trim() } })
+  })
   return (
     <input
       className="search"
@@ -194,7 +201,7 @@ function TextOption({ config, field, save }: { config: ResidentConfig; field: Re
       aria-label={field.label}
       value={text}
       onChange={(e) => { setText(e.target.value) }}
-      onBlur={() => { const next = text.trim(); if (next !== saved) save({ options: { ...config.options, [field.key]: next } }) }}
+      onBlur={() => { const next = text.trim(); release(); if (next !== saved) save({ options: { ...config.options, [field.key]: next } }) }}
       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
     />
   )

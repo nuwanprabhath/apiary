@@ -10,6 +10,8 @@ import { useSearchIndexStatus } from './useSearchIndexStatus'
 import { SettingsResults } from './SettingsSearch'
 import { SettingsNav } from './SettingsNav'
 import { useSettingsSearch } from './useSettingsSearch'
+import { commitOpenEdits, discardOpenEdits, useUnsavedSection } from './openEdits'
+import { DiscardEditsDialog } from './DiscardEditsDialog'
 import {
   listSettingsPlugins, readSettings, saveSettingsDraft, setSettingsTarget, thisComputerName, useSettingsTarget,
   type SettingsDraft,
@@ -39,9 +41,13 @@ export function SettingsDialog(
   const target = useSettingsTarget()
   const machineHost = host !== null && target === 'machine' ? host : null
   const sections = host === null ? SECTIONS : SECTIONS.filter((s) => (machineHost === null ? s.machineOnly !== true : s.screen !== true))
-  // The next opening starts on the machine the window shows again.
+  // The next opening starts on the machine the window shows again, with no section's edit left over.
   const onClose = (): void => { setSettingsTarget('machine'); close() }
-  useEffect(() => () => { setSettingsTarget('machine') }, [])
+  useEffect(() => () => { setSettingsTarget('machine'); discardOpenEdits() }, [])
+  // A section with an unsaved edit of its own (`openEdits.ts`): Cancel, Escape and closing ask first.
+  const unsavedSection = useUnsavedSection()
+  const [asking, setAsking] = useState<string | null>(null)
+  const requestClose = (): void => { if (unsavedSection === null) onClose(); else setAsking(unsavedSection) }
   // An unknown id falls back to the first section.
   const known = SECTIONS.some((s) => s.id === initialSection)
   const [section, setSection] = useState<string>(known && initialSection !== undefined
@@ -78,6 +84,13 @@ export function SettingsDialog(
     if (draft === null) return
     setSaving(true)
     try {
+      // Each section's own open edit first; a refusal keeps the dialog open on that section.
+      const refused = await commitOpenEdits()
+      if (refused !== null) {
+        setQuery('')
+        setSection(refused)
+        return
+      }
       await saveSettingsDraft({
         ...draft,
         claudeBin: draft.claudeBin?.trim() === '' ? null : draft.claudeBin,
@@ -98,7 +111,7 @@ export function SettingsDialog(
 
   return (
     <ErrorBoundary label="This dialog">
-      <Modal testId="settings-dialog" titleId="settings-dialog-title" onClose={onClose} className="settings-dialog" initialFocusSelector=".settings-nav-item">
+      <Modal testId="settings-dialog" titleId="settings-dialog-title" onClose={requestClose} className="settings-dialog" initialFocusSelector=".settings-nav-item">
         <h2 id="settings-dialog-title">{title}</h2>
         {host !== null && <MachineSwitch host={host} target={target} onChange={setSettingsTarget} />}
 
@@ -130,7 +143,7 @@ export function SettingsDialog(
         </div>
 
         <div className="modal-actions">
-          <button className="btn" data-testid="settings-cancel" onClick={onClose}>Cancel</button>
+          <button className="btn" data-testid="settings-cancel" onClick={requestClose}>Cancel</button>
           <button
             className="btn primary"
             data-testid="settings-save"
@@ -141,6 +154,13 @@ export function SettingsDialog(
           </button>
         </div>
       </Modal>
+      {asking !== null && (
+        <DiscardEditsDialog
+          section={SECTIONS.find((s) => s.id === asking)?.label ?? 'this section'}
+          onKeep={() => { setSection(asking); setAsking(null) }}
+          onDiscard={() => { discardOpenEdits(); onClose() }}
+        />
+      )}
     </ErrorBoundary>
   )
 }

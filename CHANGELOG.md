@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.107.4] - 2026-12-11
+
+### Fixed
+
+- Settings: Save also saves what you were in the middle of in a section, such as a new or edited playbook, an account name, a Slack token, or a resident's or pet's name. If it cannot be saved, the dialog stays open on that section and says why. Cancel, Escape or closing asks before throwing those changes away, and switching sections keeps them.
+
 ## [1.107.3] - 2026-12-11
 
 ### Added

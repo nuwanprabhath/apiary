@@ -14,6 +14,7 @@ import { describeError } from '../../../ui/errors'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Modal } from '../../../ui/Modal'
 import { Switch } from '../../../ui/Switch'
+import { useHeldText } from '../openEdits'
 
 const MAX_NAME = 40
 const WEEK = [['Mon', 1], ['Tue', 2], ['Wed', 3], ['Thu', 4], ['Fri', 5], ['Sat', 6], ['Sun', 0]] as const
@@ -71,14 +72,16 @@ function ConfirmDialog({ confirming, onCancel, onOk }: { confirming: Confirming;
   )
 }
 
-/** A name saved on blur or Enter; an empty one goes back to the saved name. */
+/** A name saved on blur or Enter; an empty one goes back to the saved name. Until then an open edit (`openEdits.ts`). */
 function NameField({ config, save }: { config: ResidentConfig; save: (patch: Partial<ResidentConfig>) => void }): JSX.Element {
-  const [text, setText] = useState(config.name)
-  useEffect(() => { setText(config.name) }, [config.name])
+  const { text, setText, release } = useHeldText(`resident-name-${config.id}`, 'residents', config.name, async (t) => {
+    if (t.trim() !== '') await updateResident(config.id, { name: t.trim() })
+  })
   const commit = (): void => {
     const next = text.trim()
-    if (next === '') { setText(config.name); return }
-    if (next !== config.name) save({ name: next })
+    if (next === '' || next === config.name) { setText(config.name); return }
+    release()
+    save({ name: next })
   }
   return (
     <input
