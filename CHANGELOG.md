@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.107.18] - 2026-12-12
+
+### Fixed
+
+- The working-tab test waits for main to report a newly opened chat tab instead of reading the window's
+  default before main answers; on a slow machine main answered first and the nightly slow run failed (#64).
+
 ## [1.107.17] - 2026-12-12
 
 ### Changed

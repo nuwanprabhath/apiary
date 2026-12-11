@@ -19,11 +19,13 @@ function reducedMotionRules(): CSSStyleRule[] {
 }
 
 describe('a working session is obvious', () => {
-  it('a tab whose session is running says so, with a ring and a bar; an idle tab has neither', async () => {
+  it('a tab whose session is running says so, with a ring and a bar; a tab with no turn running has neither', async () => {
     await renderApp({ settings: { transcriptChat: true } })
     await userEvent.click(sidebarSession('Fix CSV export bug'))
     await until(() => tab() !== null)
-    expect(tab()?.dataset.activity).toBe('idle')
+    // Until main answers the window's tab report the tab reads the renderer's default, 'idle'; main then
+    // says 'stopped', since no chat process runs before the first send. Wait for main's word, not the default.
+    await expect.poll(() => tab()?.dataset.activity, { timeout: 5000 }).toBe('stopped')
     expect(tab()?.querySelector('.session-tab-ring')).toBeNull()
     expect(tab()?.dataset.glow).toBeUndefined()
     await expect.element(page.getByTestId('chat-timeline')).toBeVisible()
