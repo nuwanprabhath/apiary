@@ -101,6 +101,23 @@ function markProse(node: Text, context: MentionContext): void {
 }
 
 /**
+ * A copy button on every reference Claude wrote as a markdown link (`[!1744](…/merge_requests/1744)`),
+ * the same as on one Apiary linked in running text. It needs no project: the link already says
+ * where it goes, so every rendered message gets it, wherever it is shown.
+ */
+export function withReferenceCopyButtons(html: string): string {
+  if (!html.includes('<a')) return html
+  const root = document.createElement('div')
+  root.innerHTML = html
+  let changed = false
+  for (const a of root.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+    const text = a.textContent.trim()
+    if (REFERENCE_TEXT.test(text) && a.closest('pre, .ref-link-wrap') === null) { withCopyButton(a, text); changed = true }
+  }
+  return changed ? root.innerHTML : html
+}
+
+/**
  * Marks the mentions in already-sanitised markdown HTML: file names (inline code and links that
  * are only a file name, and file names in running text) and references such as `#12` and `!34`
  * in running text. Code blocks, inline code and real links are left alone. Only text is wrapped,
@@ -113,12 +130,6 @@ export function markMentions(html: string, context: MentionContext): string {
   const texts: Text[] = []
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) texts.push(n as Text)
-  // A reference Claude wrote as a markdown link (`[!1744](…/merge_requests/1744)`) gets the same
-  // copy button as one found in running text.
-  for (const a of root.querySelectorAll<HTMLAnchorElement>('a[href]')) {
-    const text = a.textContent.trim()
-    if (REFERENCE_TEXT.test(text) && a.closest('pre, .ref-link-wrap') === null) withCopyButton(a, text)
-  }
   for (const node of texts) {
     const parent = node.parentElement
     if (parent === null || parent.closest('pre, a[href]') !== null) continue

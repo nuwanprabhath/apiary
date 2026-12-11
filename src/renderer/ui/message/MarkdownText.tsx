@@ -2,7 +2,7 @@ import { type JSX, type MouseEvent, useMemo } from 'react'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { mentionHandlers, useFileMentions } from './FileMentions'
-import { markMentions, placeRefCopy, refCopyOf } from './mentionMarkup'
+import { markMentions, placeRefCopy, refCopyOf, withReferenceCopyButtons } from './mentionMarkup'
 import { COPIED_MS, copyText } from '../../state/clipboard'
 
 // A single newline inside a paragraph becomes <br>: Claude's messages are written like chat, where
@@ -152,7 +152,8 @@ export function MarkdownText({ text, chips }: { text: string; chips?: LinkChips 
       : DOMPurify.sanitize(chipLinks(rendered, chips), {
         ALLOWED_TAGS: [...ALLOWED_TAGS, 'button'], ALLOWED_ATTR: [...ALLOWED_ATTR, 'data-testid', CHIP_ID_ATTR], ALLOWED_URI_REGEXP, ADD_URI_SAFE_ATTR,
       })
-    return withCodeCopyButtons(files || repo !== null ? markMentions(clean, { files, repo }) : clean)
+    const mentioned = files || repo !== null ? markMentions(clean, { files, repo }) : clean
+    return withCodeCopyButtons(withReferenceCopyButtons(mentioned))
   }, [text, files, repo, chips])
 
   const handlers = mentionHandlers(mentions)

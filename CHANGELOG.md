@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.107.11] - 2026-12-11
+
+### Fixed
+
+- A reference Claude wrote as a markdown link (`[!1744](…)`) has its copy button in every chat: Regent's, your own residents', and a session whose folder has no repository, not only chats that know a project.
+
 ## [1.107.10] - 2026-12-11
 
 ### Fixed

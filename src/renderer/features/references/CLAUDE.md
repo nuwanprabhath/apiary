@@ -9,9 +9,14 @@ Read with root CLAUDE.md.
 - `ReferenceCard.tsx`: what the card says; a pipeline's facts are `PipelineCard.tsx` (its jobs come
   from a second `glab`/`gh` call, and the card still answers when that one fails). Data comes from `forgeRefDetails` (`state/mentions.ts`),
   which main answers through `glab`/`gh` (`main/git/forgeRefDetails.ts`, cached a minute).
-- `CopyLink.tsx`: the card's one action, "Copy link" (the full URL). The `#12`/`!34` Apiary linked
-  also carry a copy button of their own (the reference as written), drawn by `mentionMarkup.ts`
-  and handled in `MarkdownText.tsx`.
+- `CopyLink.tsx`: the card's one action, "Copy link" (the full URL). Every reference link also
+  carries a copy button of its own (the reference as written), drawn by `mentionMarkup.ts` and
+  handled in `MarkdownText.tsx`: one Apiary linked, and one Claude wrote as a markdown link
+  (`withReferenceCopyButtons`, run on every rendered message whatever its context).
+- **The rule, everywhere alike** (every session view and every resident chat): a reference links
+  wherever Apiary knows which project it belongs to, and every reference link, however it was
+  made, has its copy button and its hover card. `tests/component/referenceConsistency.test.tsx`
+  checks it place by place.
 - Tests: `tests/component/referencesFeature.test.tsx` (a real pointer), `tests/component/refCopy.test.tsx`, `tests/component/ui/referenceCard.ui.test.tsx`,
   `tests/unit/forgeRefDetails.test.ts`.
 
