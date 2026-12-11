@@ -9,7 +9,10 @@ Read with root CLAUDE.md.
 - `ReferenceCard.tsx`: what the card says; a pipeline's facts are `PipelineCard.tsx` (its jobs come
   from a second `glab`/`gh` call, and the card still answers when that one fails). Data comes from `forgeRefDetails` (`state/mentions.ts`),
   which main answers through `glab`/`gh` (`main/git/forgeRefDetails.ts`, cached a minute).
-- Tests: `tests/component/referencesFeature.test.tsx` (a real pointer), `tests/component/ui/referenceCard.ui.test.tsx`,
+- `CopyLink.tsx`: the card's one action, "Copy link" (the full URL). The `#12`/`!34` Apiary linked
+  also carry a copy button of their own (the reference as written), drawn by `mentionMarkup.ts`
+  and handled in `MarkdownText.tsx`.
+- Tests: `tests/component/referencesFeature.test.tsx` (a real pointer), `tests/component/refCopy.test.tsx`, `tests/component/ui/referenceCard.ui.test.tsx`,
   `tests/unit/forgeRefDetails.test.ts`.
 
 Pitfalls:
@@ -17,4 +20,11 @@ Pitfalls:
 - The card is placed against the link's live rectangle on every scroll and resize; a stored rectangle
   left it off the window after a resize. It closes when the link leaves the page.
 - A reference link carries no `title`: the native tooltip sat over the card.
-- The card is a `role="tooltip"` with nothing to press, so the pointer may cross it and nothing needs focus.
+- The card is a `role="group"` (with `data-popup` for the UI audit), not a tooltip: it holds the
+  Copy link button, and a tooltip is never interactive. The pointer reaches it across the gap
+  (`CLOSE_DELAY_MS`); focus never moves into it, so from the keyboard the link's own copy button is
+  the way to copy.
+- The copy button of a reference floats just above the link (right edges aligned, on the floating
+  surface), so the line reads exactly as without it; `placeRefCopy` flips it below when a clipping
+  ancestor would cut it off. A slot after the link left a gap after every reference; an absolute
+  button beside the link covered the next reference in `!2113; #404`.

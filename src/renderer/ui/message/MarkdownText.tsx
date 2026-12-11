@@ -2,8 +2,8 @@ import { type JSX, type MouseEvent, useMemo } from 'react'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { mentionHandlers, useFileMentions } from './FileMentions'
-import { markMentions } from './mentionMarkup'
-import { copyText } from '../../state/clipboard'
+import { markMentions, placeRefCopy, refCopyOf } from './mentionMarkup'
+import { COPIED_MS, copyText } from '../../state/clipboard'
 
 // A single newline inside a paragraph becomes <br>: Claude's messages are written like chat, where
 // a hard-wrapped line is meant to stay a line break.
@@ -98,6 +98,21 @@ function codeOf(button: Element): string | null {
   return code === null ? null : (code.textContent ?? '').replace(/\n$/, '')
 }
 
+/** Copies a reference as written (`!1830`) and says so on its button for a moment. */
+function copyReference(button: HTMLElement, text: string): void {
+  void copyText(text).then((ok) => {
+    if (!ok) return
+    button.setAttribute('data-copied', 'true')
+    button.setAttribute('aria-label', 'Copied')
+    button.title = 'Copied'
+    setTimeout(() => {
+      button.removeAttribute('data-copied')
+      button.setAttribute('aria-label', `Copy ${text}`)
+      button.title = `Copy ${text}`
+    }, COPIED_MS)
+  })
+}
+
 /** Turns the chips' links into buttons before sanitising, which drops an href it does not allow. */
 function chipLinks(html: string, chips: LinkChips): string {
   const doc = new DOMParser().parseFromString(html, 'text/html')
@@ -143,6 +158,14 @@ export function MarkdownText({ text, chips }: { text: string; chips?: LinkChips 
   const handlers = mentionHandlers(mentions)
   const onClick = (e: MouseEvent<HTMLElement>): void => {
     const target = e.target instanceof Element ? e.target : null
+    const refCopy = refCopyOf(target)
+    if (refCopy !== null) {
+      // Beside the link, never in it: the click copies and goes no further, so the link stays shut.
+      e.preventDefault()
+      e.stopPropagation()
+      copyReference(refCopy.button, refCopy.text)
+      return
+    }
     const copyButton = target?.closest('.code-copy') ?? null
     if (copyButton !== null) {
       const code = codeOf(copyButton)
@@ -150,7 +173,7 @@ export function MarkdownText({ text, chips }: { text: string; chips?: LinkChips 
         void copyText(code).then((ok) => {
           if (!ok) return
           copyButton.textContent = 'Copied'
-          setTimeout(() => { copyButton.textContent = 'Copy' }, 1500)
+          setTimeout(() => { copyButton.textContent = 'Copy' }, COPIED_MS)
         })
       }
       return
@@ -160,5 +183,5 @@ export function MarkdownText({ text, chips }: { text: string; chips?: LinkChips 
     else handlers.onClick?.(e)
   }
   // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- html is DOMPurify-sanitised above
-  return <div className="markdown text-block" {...handlers} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
+  return <div className="markdown text-block" {...handlers} onClick={onClick} onPointerOver={(e) => { placeRefCopy(e.target) }} onFocus={(e) => { placeRefCopy(e.target) }} dangerouslySetInnerHTML={{ __html: html }} />
 }

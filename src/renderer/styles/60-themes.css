@@ -62,7 +62,7 @@
  * let the transcript behind it show through too. The panel colour is laid over the (always opaque)
  * --bg, so floating surfaces keep the theme's tint without the transparency.
  */
-.modal, .context-menu, .git-menu, .hover-card, .notification, .layout-picker, .branch-switcher {
+.modal, .context-menu, .git-menu, .hover-card, .notification, .layout-picker, .branch-switcher, .ref-copy {
   background: linear-gradient(var(--bg-panel), var(--bg-panel)), var(--bg);
 }
 .theme-describe { display: flex; flex-direction: column; gap: var(--space-sm); }

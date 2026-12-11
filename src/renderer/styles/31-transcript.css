@@ -42,6 +42,51 @@
   color: var(--muted);
 }
 .markdown a { color: var(--accent); }
+/* A reference link (`#12`, `!34`) and its copy button. The button floats just above the link, its
+   right edge on the link's end, like a tooltip: it takes no room in the line (the text reads as it
+   did), never covers the next word on the line, and sits flush on the link so the pointer can go
+   up to it without leaving the reference. Below instead (`data-below`) where above would be clipped
+   by the scroll container (`placeRefCopy`). Hidden by opacity, not visibility, so Tab still reaches
+   it, and it takes no pointer while hidden. No text and no selection, so a copied message leaves it out.
+   Its surface is the floating one (60-themes.css, 90-glass.css). */
+.markdown .ref-link-wrap { position: relative; white-space: nowrap; }
+.markdown .ref-copy {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  z-index: var(--z-popover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-button-size-sm);
+  height: var(--icon-button-size-sm);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  box-shadow: var(--shadow-overlay);
+  cursor: pointer;
+  user-select: none;
+  opacity: 0;
+  pointer-events: none;
+}
+.markdown .ref-copy::before {
+  content: '';
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.2'%3E%3Crect x='5.5' y='5.5' width='7' height='8' rx='1'/%3E%3Cpath d='M3.5 10.5v-7a1 1 0 0 1 1-1h7'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.markdown .ref-copy:hover { color: var(--text); border-color: var(--muted); }
+.markdown .ref-copy:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.markdown .ref-copy[data-copied="true"] { color: var(--accent); }
+.markdown .ref-copy[data-copied="true"]::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+}
+.markdown .ref-link-wrap[data-below] .ref-copy { top: 100%; bottom: auto; }
+.markdown .ref-link-wrap:hover .ref-copy,
+.markdown .ref-link-wrap:focus-within .ref-copy,
+.markdown .ref-copy[data-copied="true"] { opacity: 1; pointer-events: auto; }
 .markdown hr { border: 0; border-top: 1px solid var(--border); margin: var(--space-ml) 0; }
 .markdown table { border-collapse: collapse; margin: 0 0 var(--space-md); }
 .markdown th, .markdown td { border: 1px solid var(--border); padding: var(--space-xs) var(--space-md); }

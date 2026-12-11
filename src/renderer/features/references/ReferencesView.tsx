@@ -5,6 +5,7 @@ import { forgeRefDetails } from '../../state/mentions'
 import { HOVER_DELAY_MS } from '../../ui/HoverCard'
 import { clampLeft, POPOVER_GAP, POPOVER_MARGIN } from '../../ui/popoverPlacement'
 import { ReferenceCard } from './ReferenceCard'
+import { CopyLink } from './CopyLink'
 
 /** How long the card waits after the pointer leaves link or card, so it can cross the gap between them. */
 const CLOSE_DELAY_MS = 250
@@ -108,10 +109,14 @@ export function ReferencesView(): JSX.Element | null {
       ref={cardRef}
       className="hover-card reference-card"
       data-testid="reference-card"
-      role="tooltip"
+      // Not a tooltip: a tooltip is never interactive, and the card has its Copy link button.
+      role="group"
+      aria-label="Issue or merge request details"
+      data-popup=""
       style={pos === null ? { visibility: 'hidden', left: 0, top: 0 } : { left: pos.left, top: pos.top }}
     >
       <ReferenceCard refInfo={shown.ref} details={shown.details} />
+      <CopyLink key={shown.url} url={shown.url} />
     </div>,
     document.body,
   )

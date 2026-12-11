@@ -2,6 +2,14 @@ import { findMentions, WHOLE_FILE_NAME, type MentionContext } from '@shared/ment
 
 const MENTION_ATTR = 'data-file-mention'
 const REF_ATTR = 'data-ref-link'
+const REF_COPY_ATTR = 'data-ref-copy'
+
+/** The copy button beside a reference link an element is in, and the reference as written, if it is one. */
+export function refCopyOf(el: Element | null): { button: HTMLElement; text: string } | null {
+  const button = el?.closest<HTMLElement>(`button[${REF_COPY_ATTR}]`) ?? null
+  const text = button?.getAttribute(REF_COPY_ATTR) ?? null
+  return button === null || text === null ? null : { button, text }
+}
 
 /** The text of the file mention an element carries, if it is one. */
 export function mentionOf(el: Element | null): string | null {
@@ -18,6 +26,47 @@ function markFile(el: HTMLElement, text: string): void {
   el.setAttribute('role', 'link')
   el.tabIndex = 0
   el.classList.add('file-mention')
+}
+
+/**
+ * The link and a copy button for its text, together: the button shows while either is hovered or
+ * focused, floating above the link (CSS), so the text never moves when it shows. It has no text of
+ * its own, so a selection of the message copies none of it.
+ */
+function withCopyButton(a: HTMLAnchorElement, text: string): HTMLElement {
+  const wrap = document.createElement('span')
+  wrap.classList.add('ref-link-wrap')
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.classList.add('ref-copy')
+  button.setAttribute('data-testid', 'ref-copy')
+  button.setAttribute(REF_COPY_ATTR, text)
+  button.setAttribute('aria-label', `Copy ${text}`)
+  button.title = `Copy ${text}`
+  wrap.append(a, button)
+  return wrap
+}
+
+/** True for an element that clips what is drawn outside it (a scrolling transcript, a popup's body). */
+function clips(el: Element): boolean {
+  const s = getComputedStyle(el)
+  return s.overflowY !== 'visible' || s.overflowX !== 'visible'
+}
+
+/**
+ * Before a reference's copy button shows: above the link, or below it (`data-below`) when above
+ * would be cut off by the box that clips it or by the window (a reference on a scroller's first line).
+ */
+export function placeRefCopy(target: EventTarget | null): void {
+  const wrap = target instanceof Element ? target.closest<HTMLElement>('.ref-link-wrap') : null
+  const button = wrap?.querySelector<HTMLElement>('.ref-copy') ?? null
+  if (wrap === null || button === null) return
+  let clipTop = 0
+  for (let el = wrap.parentElement; el !== null; el = el.parentElement) {
+    if (clips(el)) { clipTop = Math.max(clipTop, el.getBoundingClientRect().top); break }
+  }
+  const above = wrap.getBoundingClientRect().top - button.offsetHeight
+  wrap.toggleAttribute('data-below', above < clipTop)
 }
 
 function markProse(node: Text, context: MentionContext): void {
@@ -39,7 +88,7 @@ function markProse(node: Text, context: MentionContext): void {
       a.href = m.target.href
       a.setAttribute(REF_ATTR, m.kind)
       a.classList.add('ref-link')
-      parts.append(a)
+      parts.append(withCopyButton(a, m.text))
     }
     from = m.index + m.text.length
   }

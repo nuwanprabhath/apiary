@@ -37,7 +37,7 @@ html[data-material="glass"] :is(.sidebar-frame, .sidebar-rail, .session-card)::a
   z-index: var(--z-glass-rim);
   box-shadow: var(--glass-rim);
 }
-html[data-material="glass"] :is(.modal, .context-menu, .chat-command-menu, .git-menu, .hover-card, .notification, .layout-picker, .branch-switcher, .find-bar, .chat-sticky-prompt, .chat-jump) {
+html[data-material="glass"] :is(.modal, .context-menu, .chat-command-menu, .git-menu, .hover-card, .notification, .layout-picker, .branch-switcher, .find-bar, .chat-sticky-prompt, .chat-jump, .ref-copy) {
   background: var(--glass-sheen), var(--bg-popover);
 }
 /* The pinned prompt and "Jump to latest" float over the conversation as it scrolls under them: at

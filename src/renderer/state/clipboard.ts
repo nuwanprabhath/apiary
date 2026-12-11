@@ -1,5 +1,8 @@
 import { attempt, reportFailure } from './policy'
 
+/** How long a copy button says "Copied" before it goes back to offering the copy. */
+export const COPIED_MS = 1500
+
 /**
  * Puts text on the clipboard — the one way a component does it. Resolves to whether it worked, and
  * never rejects: a refused write is shown to the user as "Could not copy" (policy 2, `policy.ts`),

@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.107.1] - 2026-12-11
+
+### Added
+
+- A small copy button appears just above a ticket or merge request reference in a message (`#2592`, `!1830`,
+  `group/project#12`) when you hover or tab to it, and copies the reference as written, so you no longer have to
+  highlight it. The reference's hover card also has a "Copy link" button that copies its web address.
+
 ## [1.107.0] - 2026-12-10
 
 ### Added
