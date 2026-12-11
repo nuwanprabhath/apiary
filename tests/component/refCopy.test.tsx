@@ -34,7 +34,7 @@ async function openChat(chat = false): Promise<FakeApiary> {
   return fake
 }
 
-const link = (text: string): HTMLElement => must([...document.querySelectorAll<HTMLElement>('a.ref-link')].find((a) => a.textContent === text))
+const link = (text: string): HTMLElement => must([...document.querySelectorAll<HTMLElement>('.ref-link-wrap > a')].find((a) => a.textContent === text))
 const copyButton = (text: string): HTMLButtonElement => must(document.querySelector<HTMLButtonElement>(`button[aria-label="Copy ${text}"]`))
 async function hover(el: Element): Promise<void> {
   const r = el.getBoundingClientRect()
@@ -128,6 +128,22 @@ describe('the copy button beside a reference', () => {
     expect(r.top).toBeGreaterThanOrEqual(l.top - 4)
     expect(r.bottom).toBeLessThanOrEqual(l.bottom + 4)
     expect(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button')).toBe(copyButton('!1830'))
+  })
+
+  it('is on a reference Claude wrote as a markdown link too, and copies the reference as written', async () => {
+    const written: FakeSession = {
+      ...SESSION, sessionId: '00000000-0000-4000-8000-0000000000f8', title: 'Written links',
+      messages: [message('u1', 'user', 'Status?'), message('a1', 'assistant', `I approved [!1744](${MR_URL.replace('1830', '1744')}) at head cff88c5; see [the docs](https://example.com/docs).`)],
+    }
+    const { fake } = await renderApp({ sessions: [written], forgeRefs: [MR] }, (f) => {
+      must(f.state.projects.find((p) => p.path === SESSION.projectPath)).webLocation = { forge: 'gitlab', webUrl: 'https://gitlab.com/group/project' }
+    })
+    await userEvent.click(sidebarSession('Written links'))
+    await until(() => document.querySelector('button[aria-label="Copy !1744"]') !== null)
+    expect(document.querySelectorAll('button[data-testid="ref-copy"]')).toHaveLength(1)
+    await pressCopy('!1744')
+    await expect.poll(() => fake.callsTo('copyToClipboard')).toEqual([['!1744']])
+    expect(fake.callsTo('openTerminalLink')).toEqual([])
   })
 
   it('copies the reference as written and does not open the link', async () => {

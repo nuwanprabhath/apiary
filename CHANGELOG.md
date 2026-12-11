@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.107.10] - 2026-12-11
+
+### Fixed
+
+- The copy button is also on a reference Claude wrote as a markdown link (`[!1744](…)`), as the MR desk's answers do,
+  not only on references Apiary links in plain text.
+
 ## [1.107.9] - 2026-12-11
 
 ### Fixed

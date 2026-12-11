@@ -43,9 +43,13 @@ function withCopyButton(a: HTMLAnchorElement, text: string): HTMLElement {
   button.setAttribute(REF_COPY_ATTR, text)
   button.setAttribute('aria-label', `Copy ${text}`)
   button.title = `Copy ${text}`
+  a.replaceWith(wrap)
   wrap.append(a, button)
   return wrap
 }
+
+/** Link text that is a reference as written: `!34`, `#12`, `group/project!34`. */
+const REFERENCE_TEXT = /^(?:[\w.-]+(?:\/[\w.-]+)+)?[!#]\d+$/
 
 /** True for an element that clips what is drawn outside it (a scrolling transcript, a popup's body). */
 function clips(el: Element): boolean {
@@ -109,6 +113,12 @@ export function markMentions(html: string, context: MentionContext): string {
   const texts: Text[] = []
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) texts.push(n as Text)
+  // A reference Claude wrote as a markdown link (`[!1744](…/merge_requests/1744)`) gets the same
+  // copy button as one found in running text.
+  for (const a of root.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+    const text = a.textContent.trim()
+    if (REFERENCE_TEXT.test(text) && a.closest('pre, .ref-link-wrap') === null) withCopyButton(a, text)
+  }
   for (const node of texts) {
     const parent = node.parentElement
     if (parent === null || parent.closest('pre, a[href]') !== null) continue
