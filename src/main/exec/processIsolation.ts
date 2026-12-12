@@ -51,10 +51,11 @@ export interface ProcessIsolation {
   live(): LiveProcess[]
   /**
    * Call before signalling `pid`: records what it started (its scope is enough on Linux). The
-   * returned `reap` ends whatever of that still runs once `pid` has gone or been SIGKILLed; it
-   * never rejects, and its work runs once however often it is called.
+   * returned `reap` ends whatever of that still runs once `pid` has gone or been SIGKILLed, giving
+   * it `graceMs` between SIGTERM and SIGKILL (the default when omitted); it never rejects, and its
+   * work runs once however often it is called (the first call's grace holds).
    */
-  beforeKill(pid: number, unit: string | null, rule: ReapRule): Promise<() => Promise<void>>
+  beforeKill(pid: number, unit: string | null, rule: ReapRule): Promise<(graceMs?: number) => Promise<void>>
 }
 
 export interface ProcessIsolationDeps {
@@ -206,11 +207,11 @@ export class ProcessIsolationService implements ProcessIsolation {
 
   live(): LiveProcess[] { return [...this.processes.values()] }
 
-  async beforeKill(pid: number, unit: string | null, rule: ReapRule): Promise<() => Promise<void>> {
+  async beforeKill(pid: number, unit: string | null, rule: ReapRule): Promise<(graceMs?: number) => Promise<void>> {
     const scoped = rule === 'agent' && this.scoped && unit !== null
     const snap: TreeSnapshot | null = scoped ? null : await this.snapshotFor(pid, rule)
-    const work = async (): Promise<void> => {
-      if (snap !== null) { await this.tree.reap(snap); return }
+    const work = async (graceMs?: number): Promise<void> => {
+      if (snap !== null) { await this.tree.reap(snap, graceMs); return }
       if (!scoped) return
       // The scope's cgroup holds everything the child started, in whatever session or group.
       try {
@@ -220,8 +221,8 @@ export class ProcessIsolationService implements ProcessIsolation {
       }
     }
     let reaping: Promise<void> | null = null
-    return () => {
-      reaping ??= work().catch((e: unknown) => { log.warn('exec', 'reap failed', { error: errorMessage(e).slice(0, 120) }) })
+    return (graceMs) => {
+      reaping ??= work(graceMs).catch((e: unknown) => { log.warn('exec', 'reap failed', { error: errorMessage(e).slice(0, 120) }) })
       return reaping
     }
   }

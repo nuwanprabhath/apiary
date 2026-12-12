@@ -50,6 +50,12 @@ const PTY_SIGKILL_WAIT_MS = 1000
  */
 const PTY_KILL_TIMEOUT_MS = 1500
 
+/**
+ * On quit, what an agent left running gets this long between SIGTERM and SIGKILL, so the SIGKILL
+ * is sent inside `killAll`'s bound: main exits right after, and a pending timer dies with it.
+ */
+const QUIT_REAP_GRACE_MS = 500
+
 /** Switch to the alternate screen: a full-screen program emits it once the tty is in raw mode, so input written now arrives as keystrokes. */
 const ALT_SCREEN = '\x1b[?1049h'
 
@@ -428,7 +434,7 @@ export class PtyManager {
    * Records what the child started, then signals it; once it has exited, ends what it left running.
    * Resolves with that `reap` (also for an escalation to call), or null when there was no child.
    */
-  private end(id: string): { reap: Promise<() => Promise<void>>; exited: Promise<void> } | null {
+  private end(id: string, reapGraceMs?: number): { reap: Promise<(graceMs?: number) => Promise<void>>; exited: Promise<void> } | null {
     const entry = this.entries.get(id)
     const child = entry?.child
     if (entry === undefined || !child) return null
@@ -441,7 +447,7 @@ export class PtyManager {
     const exited = new Promise<void>((resolve) => { child.onExit(() => resolve()) })
     const reap = this.isolation.beforeKill(child.pid, entry.life.unit, entry.life.reap).then((r) => {
       ignoreErrors(() => child.kill(), 'already gone')
-      fireAndForget(exited.then(r), 'pty')
+      fireAndForget(exited.then(() => r(reapGraceMs)), 'pty')
       return r
     })
     return { reap, exited }
@@ -457,7 +463,7 @@ export class PtyManager {
    */
   async killAll(timeoutMs = PTY_KILL_TIMEOUT_MS): Promise<void> {
     await Promise.all([...this.entries.keys()].map(async (id) => {
-      const { result, reaped } = this.stopAndWait(id, timeoutMs)
+      const { result, reaped } = this.stopAndWait(id, timeoutMs, QUIT_REAP_GRACE_MS)
       await result
       // What an agent left running is ended within the same bound, so quit cannot hang on it.
       let timer: ReturnType<typeof setTimeout> | undefined
@@ -474,9 +480,9 @@ export class PtyManager {
     return this.stopAndWait(id, timeoutMs).result
   }
 
-  private stopAndWait(id: string, timeoutMs: number): { result: Promise<KillResult>; reaped: Promise<void> } {
+  private stopAndWait(id: string, timeoutMs: number, reapGraceMs?: number): { result: Promise<KillResult>; reaped: Promise<void> } {
     const child = this.entries.get(id)?.child
-    const ending = this.end(id)
+    const ending = this.end(id, reapGraceMs)
     if (!child || ending === null) return { result: Promise.resolve('exited'), reaped: Promise.resolve() }
     const result = new Promise<KillResult>((resolve) => {
       let settled = false
@@ -488,8 +494,7 @@ export class PtyManager {
         clearTimeout(timer)
         resolve(result)
       }
-      child.onExit(() => done(escalated ? 'killed' : 'exited'))
-      timer = setTimeout(() => {
+      const escalate = (): void => {
         escalated = true
         log.warn('pty', 'did not stop, sending SIGKILL', { id })
         try {
@@ -497,11 +502,14 @@ export class PtyManager {
         } catch {
           ignoreErrors(() => process.kill(child.pid, 'SIGKILL'), 'already gone')
         }
-        fireAndForget(ending.reap.then((r) => r()), 'pty')
+        fireAndForget(ending.reap.then((r) => r(reapGraceMs)), 'pty')
         timer = setTimeout(() => done('alive'), PTY_SIGKILL_WAIT_MS)
-      }, timeoutMs)
+      }
+      child.onExit(() => done(escalated ? 'killed' : 'exited'))
+      // `timeoutMs` counts from the hangup, which is sent once the tree has been recorded.
+      fireAndForget(ending.reap.then(() => { if (!settled) timer = setTimeout(escalate, timeoutMs) }), 'pty')
     })
-    const reaped = ending.reap.then(async (r) => { await ending.exited; await r() })
+    const reaped = ending.reap.then(async (r) => { await ending.exited; await r(reapGraceMs) })
     return { result, reaped }
   }
 }

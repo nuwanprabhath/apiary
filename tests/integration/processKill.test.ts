@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -10,6 +11,7 @@ import { launchDetached } from '../../src/main/exec/launchDetached'
 import { spawnLoginShell } from '../../src/main/exec/spawnLoginShell'
 import { PtyManager } from '../../src/main/pty/ptyManager'
 import { stubAccounts } from '../fixtures/launchAccounts'
+import { stays } from '../fixtures/stays'
 
 /**
  * Real processes killed the way systemd-oomd kills them (SIGKILL from outside): the exit says so,
@@ -85,20 +87,27 @@ describe('a process killed from outside', () => {
 /**
  * A stand-in agent that starts one child in a session of its own (as Claude Code starts its tool
  * commands) and one in its own group, writes both pids to its pid file, and with `stubborn` ignores
- * the signals a kill sends first.
+ * the signals a kill sends first; with `tool-ignores-term` its own-session child ignores SIGTERM.
  */
 const AGENT = `const { spawn } = require('node:child_process')
-const own = spawn('sleep', ['60'], { detached: true, stdio: 'ignore' })
+const own = process.argv.includes('tool-ignores-term')
+  ? spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); setInterval(() => {}, 1e6)"], { detached: true, stdio: 'ignore' })
+  : spawn('sleep', ['60'], { detached: true, stdio: 'ignore' })
 const same = spawn('sleep', ['60'], { stdio: 'ignore' })
-if (process.argv[3] === 'stubborn') { process.on('SIGHUP', () => {}); process.on('SIGTERM', () => {}) }
+if (process.argv.includes('stubborn')) { process.on('SIGHUP', () => {}); process.on('SIGTERM', () => {}) }
 require('node:fs').writeFileSync(process.argv[2], JSON.stringify([own.pid, same.pid]))
 setInterval(() => {}, 1e6)
 `
+/** Alive and not a zombie. */
+const running = (pid: number): boolean => {
+  if (!alive(pid)) return false
+  try { return !execFileSync('ps', ['-o', 'stat=', '-p', String(pid)]).toString().trim().startsWith('Z') } catch { return false }
+}
 const alive = (pid: number): boolean => {
   try { process.kill(pid, 0); return true } catch { return false }
 }
 
-function agentIn(dir: string, stubborn = false): { command: string; script: string; pidFile: string; pids: () => number[] } {
+function agentIn(dir: string, stubborn = false, toolIgnoresTerm = false): { command: string; script: string; pidFile: string; pids: () => number[] } {
   const script = join(dir, 'agent.cjs')
   const pidFile = join(dir, 'pids.json')
   writeFileSync(script, AGENT)
@@ -107,14 +116,15 @@ function agentIn(dir: string, stubborn = false): { command: string; script: stri
     cleanups.push(() => { for (const p of found) if (alive(p)) process.kill(p, 'SIGKILL') })
     return found
   }
-  return { command: `exec '${process.execPath}' '${script}' '${pidFile}'${stubborn ? ' stubborn' : ''}`, script, pidFile, pids }
+  const extra = `${stubborn ? ' stubborn' : ''}${toolIgnoresTerm ? ' tool-ignores-term' : ''}`
+  return { command: `exec '${process.execPath}' '${script}' '${pidFile}'${extra}`, script, pidFile, pids }
 }
 
-async function runningAgent(stubborn = false): Promise<{ ptys: PtyManager; pids: number[]; dir: string }> {
+async function runningAgent(stubborn = false, toolIgnoresTerm = false): Promise<{ ptys: PtyManager; pids: number[]; dir: string }> {
   const ptys = new PtyManager(undefined, null, unscopedIsolation())
   cleanups.push(() => ptys.killAll(1000))
   const dir = tempDir()
-  const agent = agentIn(dir, stubborn)
+  const agent = agentIn(dir, stubborn, toolIgnoresTerm)
   ptys.spawn({ id: 'agent', cwd: dir, command: agent.command, tui: true })
   await expect.poll(() => agent.pids().length, { timeout: 10_000 }).toBe(2)
   return { ptys, pids: agent.pids(), dir }
@@ -131,6 +141,38 @@ describe('ending an agent ends what it started', { timeout: 20_000 }, () => {
     const { ptys, pids } = await runningAgent(true)
     expect(await ptys.killAndWait('agent', 300)).toBe('killed')
     await expect.poll(() => pids.filter(alive), { timeout: 5000 }).toEqual([])
+  })
+
+  it('on quit, killAll has ended a tool command that ignores SIGTERM by the time it resolves', async () => {
+    const { ptys, pids } = await runningAgent(false, true)
+    await ptys.killAll(1000)
+    // Main exits right after killAll on quit, taking any pending SIGKILL timer with it. A zombie
+    // waiting for init to collect it runs nothing.
+    expect(pids.filter(running)).toEqual([])
+  })
+
+  it('killAndWait gives the agent its whole grace after the hangup, however long recording its tree took', async () => {
+    const isolation = unscopedIsolation()
+    const record = isolation.beforeKill.bind(isolation)
+    // A slow `ps`: the tree is recorded, and the hangup sent, only when the test says so.
+    let recorded = (): void => {}
+    const gate = new Promise<void>((r) => { recorded = r })
+    isolation.beforeKill = async (...args) => { await gate; return record(...args) }
+    const ptys = new PtyManager(undefined, null, isolation)
+    cleanups.push(() => ptys.killAll(1000))
+    const dir = tempDir()
+    const script = join(dir, 'slowHup.cjs')
+    const ready = join(dir, 'ready')
+    // Exits 300 ms after its hangup, well inside an 800 ms grace.
+    writeFileSync(script, `process.on('SIGHUP', () => setTimeout(() => process.exit(0), 300)); require('node:fs').writeFileSync(process.argv[2], ''); setInterval(() => {}, 1e6)`)
+    ptys.spawn({ id: 'agent', cwd: dir, command: `exec '${process.execPath}' '${script}' '${ready}'`, tui: true })
+    await expect.poll(() => existsSync(ready), { timeout: 10_000 }).toBe(true)
+    const pid = ptys.tuiProcesses().get('agent')?.pid ?? -1
+    const result = ptys.killAndWait('agent', 800)
+    // Longer than the grace: nothing is signalled before the hangup.
+    await stays(() => alive(pid), 1000, 'the agent left alone until its hangup')
+    recorded()
+    expect(await result).toBe('exited')
   })
 
   it('a chat or resident stopped through spawnLoginShell leaves nothing behind', async () => {

@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.21] - 2026-12-12
+
+### Fixed
+
+- Quitting Apiary now ends a command an agent left running even if it ignores the polite stop
+  signal: the forced stop is sent before Apiary exits, where it used to be scheduled after.
+- Stopping a terminal gives its program the full grace period after the hangup, counted from when
+  the hangup is sent rather than from before Apiary recorded what the program had started.
+
 ## [1.108.20] - 2026-12-12
 
 ### Fixed

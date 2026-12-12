@@ -96,6 +96,8 @@ export interface ProcessTreeDeps {
 /** How long a group has between SIGTERM and SIGKILL. */
 const REAP_GRACE_MS = 2000
 const REAP_POLL_MS = 50
+/** How long a SIGKILLed group gets to be torn down and collected by init before `reap` resolves. */
+const REAP_KILL_WAIT_MS = 500
 /** `ps -A` took 33 ms on an M4 Mac with 620 processes. */
 const SNAPSHOT_MAX_MS = 1000
 
@@ -133,14 +135,15 @@ export class ProcessTree {
     }
   }
 
-  /** SIGTERM to each recorded group still there, then SIGKILL after `graceMs` to those that stayed. Resolves with how many were signalled. */
+  /** SIGTERM to each recorded group still there, then SIGKILL after `graceMs` to those that stayed; resolves once they are gone (or `REAP_KILL_WAIT_MS` later), with how many were signalled. */
   async reap(snap: TreeSnapshot, graceMs = REAP_GRACE_MS): Promise<number> {
     const targets = [...snap.groups.map((g) => -g), ...snap.ownGroupPids]
     const live = targets.filter((t) => this.signal(t, 'SIGTERM'))
     if (live.length === 0) return 0
     log.info('exec', 'ending what a stopped process left running', { groups: snap.groups.length, processes: snap.pids.length })
     for (let waited = 0; waited < graceMs && live.some((t) => this.signal(t, 0)); waited += REAP_POLL_MS) await this.sleep(REAP_POLL_MS)
-    for (const t of live) if (this.signal(t, 0)) this.signal(t, 'SIGKILL')
+    const killed = live.filter((t) => this.signal(t, 0) && this.signal(t, 'SIGKILL'))
+    for (let waited = 0; waited < REAP_KILL_WAIT_MS && killed.some((t) => this.signal(t, 0)); waited += REAP_POLL_MS) await this.sleep(REAP_POLL_MS)
     return live.length
   }
 
