@@ -1,6 +1,9 @@
+import { errorMessage } from '@shared/errors'
 import { isRecord } from '@shared/guards'
+import { log } from '../../log/logger'
 import type { SessionId } from '@shared/domain/ids'
-import type { CardAnswer, CardPolicy, ResidentAttention } from '@shared/domain/residents'
+import type { GatedCall, NewOfferInput, Offer } from '@shared/domain/proactive'
+import type { CardAnswer, CardPolicy, ResidentAttention, ResidentTurnOrigin } from '@shared/domain/residents'
 import type { SessionKnowledge } from '../../knowledge/types'
 import type { ResidentCapability } from '../kinds'
 import type { ResidentApproval, ResidentUserActions } from '../kindTypes'
@@ -29,6 +32,29 @@ export interface ToolDeps {
   approval?: ApprovalControl
   /** The session driver and Slack, once the desk has started; null (or absent) before and after. */
   desk?: () => DeskControls | null
+  /** Proactive mode's gate, offers and reads; null (or absent) while the mode is off. */
+  proactive?: () => ProactiveControl | null
+}
+
+/** What the offer tools and the write-tool gate reach; the container's adapter implements it. */
+export interface ProactiveControl {
+  /**
+   * Checks and consumes: implemented by `gateAndConsume` in `proactive/gateKeeper.ts`. An approved
+   * offer is spent by the call it allows, so `offerId` names the offer this call spent (null when
+   * a rule allowed it or the origin is ungated: user, slack). The caller then owes that offer a
+   * `report`, whether the action worked or not.
+   */
+  gate(call: GatedCall): { ok: true; offerId: string | null } | { ok: false; why: string }
+  offer(input: NewOfferInput): Offer
+  /** Adds a report to an offer (the `report` transition); the answer says so when there is no such offer. */
+  report(offerId: string, text: string): string
+  list(): Offer[]
+  /** Runs a CI job op. `skipCard` is true when an approved offer or a rule already allows it; null when the user denied. */
+  ciCard(op: 'retry' | 'cancel', project: string, jobId: number, skipCard: boolean): Promise<string | null>
+  /** An allowlisted GET through glab, as text. */
+  gitlabRead(path: string): Promise<string>
+  /** What started the turn now running for the calling resident. */
+  turnOrigin(): ResidentTurnOrigin | 'proactive'
 }
 
 /** What the status and attention tools do to the calling resident. */
@@ -93,6 +119,22 @@ export function tool<A>(spec: ToolSpec<A>): Tool {
       if (typeof parsed === 'string') return fail(parsed)
       return run(parsed, call, deps)
     },
+  }
+}
+
+const REPORT_MAX = 500
+
+/**
+ * Tells the offer a gated call spent how it went (no-op when it spent none). The text is cut at
+ * `REPORT_MAX`; a report that cannot be written is logged and never changes what the caller returns.
+ */
+export function reportSpent(control: ProactiveControl, offerId: string | null, worked: boolean, what: string): void {
+  if (offerId === null) return
+  const line = `${worked ? 'Done' : 'Could not act'}: ${what}`
+  try {
+    control.report(offerId, line.length > REPORT_MAX ? `${line.slice(0, REPORT_MAX - 1)}…` : line)
+  } catch (e) {
+    log.warn('proactive', 'could not report a spent offer', { error: errorMessage(e) })
   }
 }
 

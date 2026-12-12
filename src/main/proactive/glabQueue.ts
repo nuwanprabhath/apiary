@@ -1,3 +1,4 @@
+import { GITLAB_PROJECT_SEGMENT } from '@shared/domain/proactive'
 import type { GlabRunner, PipelineReads } from './ports'
 import { pipelinesQuery, rec, restJob, toPipelineNow, type PipelineNow } from './glabQueries'
 
@@ -12,7 +13,7 @@ const READ_TIMEOUT_MS = 15_000
 const CI_TIMEOUT_MS = 30_000
 const OWN_RETRIES_KEPT = 200
 
-const ID = '(?:\\d+|[A-Za-z0-9_.%-]+)'
+const ID = GITLAB_PROJECT_SEGMENT
 const QUERY_STRING = '(?:\\?[A-Za-z0-9_=&%.,\\[\\]-]*)?'
 /** The only REST reads the feature makes. */
 const READ_PATHS: RegExp[] = [
@@ -20,6 +21,8 @@ const READ_PATHS: RegExp[] = [
   new RegExp(`^/projects/${ID}/pipeline_schedules/\\d+/pipelines${QUERY_STRING}$`),
   new RegExp(`^/projects/${ID}/jobs(?:/\\d+)?${QUERY_STRING}$`),
   new RegExp(`^/projects/${ID}/runners${QUERY_STRING}$`),
+  new RegExp(`^/projects/${ID}/pipelines${QUERY_STRING}$`),
+  new RegExp(`^/projects/${ID}/merge_requests/\\d+${QUERY_STRING}$`),
 ]
 const METHOD_TRICK = /(^|\s)-(X|-method|f|F|-field|-raw-field)\b/
 const CLIMBING = /\.\.|%2e/i

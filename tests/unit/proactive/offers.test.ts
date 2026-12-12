@@ -38,6 +38,7 @@ describe('offer transitions', () => {
     expect(transition(base(), { kind: 'expire' }, 20_000).offer.state).toBe('expired')
     expect(transition(base({ state: 'reported' }), { kind: 'withdraw' }, 2000).offer.state).toBe('reported')
     expect(transition(base({ state: 'approved', chosen: 0 }), { kind: 'supersede', why: 'retried by you' }, 2000).offer.state).toBe('superseded')
+    expect(transition(base({ state: 'delegated', chosen: 0 }), { kind: 'supersede', why: 'retried by you' }, 2000).offer).toMatchObject({ state: 'superseded', reports: [{ text: 'retried by you' }] })
   })
   it('the book keeps one copy per id and refuses an unknown id', () => {
     const book = new OfferBook([base()])

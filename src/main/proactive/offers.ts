@@ -49,7 +49,7 @@ export function transition(offer: Offer, event: OfferEvent, now: number): Transi
     case 'withdraw':
       return LIVE.includes(offer.state) ? { offer: { ...offer, state: 'withdrawn' }, effect: 'none' } : keep()
     case 'supersede':
-      return offer.state === 'approved' || offer.state === 'offered'
+      return offer.state === 'approved' || offer.state === 'offered' || offer.state === 'delegated'
         ? { offer: { ...offer, state: 'superseded', reports: [...offer.reports, { at: now, text: event.why }] }, effect: 'none' }
         : keep()
   }

@@ -230,6 +230,9 @@ export function isRuleAction(v: unknown): v is RuleAction {
 
 export const isProactiveId = isId
 
+/** The project segment of a GitLab REST path that `glab api` is given: a numeric id, or a path with only `%2F` escaped. */
+export const GITLAB_PROJECT_SEGMENT = '(?:\\d+|[A-Za-z0-9_.-]+(?:%2[Ff][A-Za-z0-9_.-]+)+)'
+
 /** What the gate judges: the action, the offer it claims (if any), and whose turn asked. */
 export interface GatedCall { action: OfferAction; offerId: string | null; origin: 'user' | 'slack' | 'note' | 'cycle' | 'own' | 'proactive' }
 
