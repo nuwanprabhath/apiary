@@ -5,7 +5,7 @@ import type { SearchService } from '../search/searchService'
 import type { SessionStore, StoredSession } from '../store/sessionStore'
 import { renderLine } from './digester'
 import type { KnowledgeStore } from './knowledgeStore'
-import { BestWindows, countNewlines, forwardLines, readTail, withSource } from './readWindow'
+import { BestWindows, countNewlines, forwardLines, readTranscriptTail, withSource } from './readWindow'
 import type { ReadOptions, SessionKnowledge, SessionTopic } from './types'
 
 /** A message read for a person (or a model answering one) is not cut as short as one read for a digest. */
@@ -133,7 +133,7 @@ async function bestLines(file: string, tokens: string[], maxChars: number): Prom
 function tailLines(file: string, maxChars: number): Promise<NumberedLine[]> {
   return withSource(file, async (source) => {
     // renderLine writes `<n>: ` first, and n is unknown until the lines before the tail are counted.
-    const tail = await readTail(source, maxChars, (line) => renderLine(0, line, READ_MESSAGE_CHARS)?.slice(3) ?? null)
+    const tail = await readTranscriptTail(source, maxChars, (line) => renderLine(0, line, READ_MESSAGE_CHARS)?.slice(3) ?? null)
     const first = (await countNewlines(source, tail.startOffset)) + 1
     return tail.lines.map((l) => ({ n: first + l.index, text: `${String(first + l.index)}: ${l.text}` }))
   })

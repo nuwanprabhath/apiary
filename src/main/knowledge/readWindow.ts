@@ -4,9 +4,9 @@ import { createInterface } from 'node:readline'
 import { MAX_LINE_CHARS, readExact } from '../transcript/jsonlLines'
 
 const STEP_BYTES = 1024 * 1024
-const NEWLINE = 0x0a
+const LF_BYTE = 0x0a
 /** `renderLine` puts `<n>: ` before the text, and n has at least one digit. */
-const MIN_PREFIX_CHARS = 3
+const LEAST_NUMBER_PREFIX = 3
 
 export interface ByteSource {
   size: number
@@ -40,7 +40,7 @@ export interface Tail {
  * Reads backwards from the end in 1 MB steps until the rendered lines held reach `maxChars`. A line
  * cut by a step's start is completed by the next step. A line over `MAX_LINE_CHARS` is skipped.
  */
-export async function readTail(
+export async function readTranscriptTail(
   source: ByteSource, maxChars: number, render: (line: string) => string | null,
 ): Promise<Tail> {
   const held: TailLine[] = []
@@ -57,7 +57,7 @@ export async function readTail(
     const buf = Buffer.concat([fresh.subarray(0, got), carry])
     let from = 0
     if (start > 0) {
-      const first = buf.indexOf(NEWLINE)
+      const first = buf.indexOf(LF_BYTE)
       if (first === -1) {
         dropping = dropping || buf.length > MAX_LINE_CHARS
         carry = dropping ? Buffer.alloc(0) : buf
@@ -73,7 +73,7 @@ export async function readTail(
     startOffset = start + from
     const pieces: Buffer[] = []
     for (let lo = from; ; ) {
-      const nl = buf.indexOf(NEWLINE, lo)
+      const nl = buf.indexOf(LF_BYTE, lo)
       pieces.push(buf.subarray(lo, nl === -1 ? buf.length : nl))
       if (nl === -1) break
       lo = nl + 1
@@ -87,7 +87,7 @@ export async function readTail(
       const text = render(piece.toString('utf8').replace(/\r$/, ''))
       if (text === null) continue
       held.push({ index: at, text })
-      heldChars += text.length + MIN_PREFIX_CHARS + 1
+      heldChars += text.length + LEAST_NUMBER_PREFIX + 1
     }
     end = start
   }
@@ -103,7 +103,7 @@ export async function countNewlines(source: ByteSource, end: number): Promise<nu
     const want = Math.min(buffer.length, end - at)
     const got = await source.read(buffer.subarray(0, want), at)
     if (got === 0) break
-    for (let from = buffer.indexOf(NEWLINE); from !== -1 && from < got; from = buffer.indexOf(NEWLINE, from + 1)) count++
+    for (let from = buffer.indexOf(LF_BYTE); from !== -1 && from < got; from = buffer.indexOf(LF_BYTE, from + 1)) count++
   }
   return count
 }

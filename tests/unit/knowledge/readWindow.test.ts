@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { countNewlines, readTail, type ByteSource } from '../../../src/main/knowledge/readWindow'
+import { countNewlines, readTranscriptTail, type ByteSource } from '../../../src/main/knowledge/readWindow'
 
 const MB = 1024 * 1024
 
@@ -27,10 +27,10 @@ function countingSource(lines: number, width: number): ByteSource & { readBytes:
 
 const render = (line: string): string | null => line
 
-describe('readTail', () => {
+describe('readTranscriptTail', () => {
   it('reads the last few megabytes of a 50 MB file, not the file', async () => {
     const source = countingSource(500_000, 99)
-    const tail = await readTail(source, 5_000, render)
+    const tail = await readTranscriptTail(source, 5_000, render)
     expect(source.size).toBeGreaterThan(40 * MB)
     expect(source.readBytes).toBeLessThanOrEqual(2 * MB)
     expect(source.lowest).toBeGreaterThan(source.size - 2 * MB)
@@ -39,14 +39,14 @@ describe('readTail', () => {
 
   it('completes a line that straddles a step boundary', async () => {
     const source = countingSource(30_000, 99)
-    const tail = await readTail(source, 2.5 * MB, render)
+    const tail = await readTranscriptTail(source, 2.5 * MB, render)
     for (const l of tail.lines) expect(l.text).toHaveLength(99)
     expect(source.readBytes).toBeGreaterThan(MB)
   })
 
   it('indexes the rows from the start of the held region', async () => {
     const source = countingSource(10, 20)
-    const tail = await readTail(source, 1_000_000, render)
+    const tail = await readTranscriptTail(source, 1_000_000, render)
     expect(tail.startOffset).toBe(0)
     expect(tail.lines.map((l) => l.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
     expect(await countNewlines(source, 21 * 4)).toBe(4)
