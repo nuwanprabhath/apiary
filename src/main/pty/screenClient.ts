@@ -24,6 +24,7 @@ export interface ScreenWorkerPort {
   on(event: 'error', listener: (error: unknown) => void): unknown
   on(event: 'exit', listener: (code: number) => void): unknown
   terminate(): unknown
+  unref(): unknown
 }
 
 interface PtyRecord {
@@ -72,6 +73,9 @@ export class ScreenClient {
     worker.on('message', (m) => { this.receive(m) })
     worker.on('error', (e) => { this.fail(errorMessage(e)) })
     worker.on('exit', (code) => { this.fail(`exit ${String(code)}`) })
+    // The screens never keep the process alive on their own. After the listeners: a Worker that
+    // gains a `message` listener is held again.
+    worker.unref()
   }
 
   private pty(id: string): PtyRecord {

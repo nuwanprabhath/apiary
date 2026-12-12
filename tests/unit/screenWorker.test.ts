@@ -11,8 +11,11 @@ import { log } from '../../src/main/log/logger'
 class FakeWorker extends EventEmitter implements ScreenWorkerPort {
   posted: ToScreenWorker[] = []
   terminated = false
+  /** The `message` listeners attached when `unref` was called. */
+  listenersAtUnref: number | null = null
   postMessage(message: ToScreenWorker): void { this.posted.push(structuredClone(message)) }
   terminate(): void { this.terminated = true }
+  unref(): void { this.listenersAtUnref = this.listenerCount('message') }
   reply(message: FromScreenWorker): void { this.emit('message', message) }
 }
 
@@ -27,6 +30,12 @@ const turn = (): Promise<void> => new Promise((resolve) => { setImmediate(resolv
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('ScreenBuffers with a screen worker', () => {
+  it('lets go of the worker only after listening to it', () => {
+    const { worker } = withFake()
+    // A Worker that gains a `message` listener after `unref` is held again, and keeps Node running.
+    expect(worker.listenersAtUnref).toBe(1)
+  })
+
   it('posts one message per turn, each pty\'s chunks joined, and parses nothing on main', async () => {
     const { screens, worker } = withFake()
     for (let i = 0; i < 300; i += 1) screens.write(`p${String(i % 3)}`, 'x')

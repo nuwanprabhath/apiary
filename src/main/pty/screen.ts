@@ -214,10 +214,7 @@ function bundledWorkerPath(): string | null {
 }
 
 function startThread(path: string): ScreenWorkerPort {
-  const worker = new Worker(path)
-  // The screens never keep the process alive on their own.
-  worker.unref()
-  return worker
+  return new Worker(path)
 }
 
 /**

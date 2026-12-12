@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.25] - 2026-12-12
+
+### Fixed
+
+- The terminal-screen worker no longer keeps a process alive on its own: it was let go of before
+  Apiary started listening to it, and listening held it again.
+
 ## [1.108.24] - 2026-12-12
 
 ### Fixed
