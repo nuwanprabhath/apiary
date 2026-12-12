@@ -46,12 +46,17 @@ export class ScreenClient {
   private failed = false
   /** Everything posted before the worker said it was running, to replay in-process if it never does. */
   private journal: ToScreenWorker[] = []
-  private pending = new Map<string, string[]>()
+  /**
+   * Every pty written to or sized since its last dispose: its size, the chunks not yet posted, and
+   * the worker's last published screen (invalidated by a newer publish, or by `dispose`, which drops
+   * the record). A publish for an id with no record is stale.
+   */
+  private ptys = new Map<string, {
+    size: { cols: number; rows: number } | null
+    unposted: string[]
+    published: { text: string; typed: string | null } | null
+  }>()
   private flushQueued = false
-  /** The worker's last published screens. Invalidated by a newer publish for the id, or by `dispose`. */
-  private published = new Map<string, { text: string; typed: string | null }>()
-  /** Every pty written to or sized since its last dispose, with its size; a publish for any other id is stale. */
-  private known = new Map<string, { cols: number; rows: number } | null>()
   private waiting = new Map<number, WaitingSnapshot>()
   private nextReq = 1
 
@@ -61,11 +66,17 @@ export class ScreenClient {
     worker.on('exit', (code) => { this.fail(`exit ${String(code)}`) })
   }
 
+  private pty(id: string): { size: { cols: number; rows: number } | null; unposted: string[]; published: { text: string; typed: string | null } | null } {
+    let pty = this.ptys.get(id)
+    if (pty === undefined) {
+      pty = { size: null, unposted: [], published: null }
+      this.ptys.set(id, pty)
+    }
+    return pty
+  }
+
   write(id: string, data: string): void {
-    if (!this.known.has(id)) this.known.set(id, null)
-    const parts = this.pending.get(id)
-    if (parts === undefined) this.pending.set(id, [data])
-    else parts.push(data)
+    this.pty(id).unposted.push(data)
     if (this.flushQueued) return
     this.flushQueued = true
     setImmediate(() => { this.flush() })
@@ -73,14 +84,13 @@ export class ScreenClient {
 
   resize(id: string, cols: number, rows: number): void {
     this.flush()
-    this.known.set(id, { cols, rows })
+    this.pty(id).size = { cols, rows }
     this.post({ t: 'resize', id, cols, rows })
   }
 
   dispose(id: string): void {
     this.flush()
-    this.known.delete(id)
-    this.published.delete(id)
+    this.ptys.delete(id)
     this.post({ t: 'dispose', id })
   }
 
@@ -94,19 +104,23 @@ export class ScreenClient {
   }
 
   read(id: string): string {
-    return this.published.get(id)?.text ?? ''
+    return this.ptys.get(id)?.published?.text ?? ''
   }
 
   typedInput(id: string): string | null {
-    return this.published.get(id)?.typed ?? null
+    return this.ptys.get(id)?.published?.typed ?? null
   }
 
   private flush(): void {
     this.flushQueued = false
-    if (this.pending.size === 0 || this.failed) return
-    const batch: [string, string][] = [...this.pending].map(([id, parts]) => [id, parts.join('')])
-    this.pending.clear()
-    this.post({ t: 'write', batch })
+    if (this.failed) return
+    const batch: [string, string][] = []
+    for (const [id, pty] of this.ptys) {
+      if (pty.unposted.length === 0) continue
+      batch.push([id, pty.unposted.join('')])
+      pty.unposted = []
+    }
+    if (batch.length > 0) this.post({ t: 'write', batch })
   }
 
   private post(message: ToScreenWorker): void {
@@ -120,7 +134,10 @@ export class ScreenClient {
       this.ready = true
       this.journal = []
     } else if (m.t === 'screens') {
-      for (const s of m.screens) if (this.known.has(s.id)) this.published.set(s.id, { text: s.text, typed: s.typed })
+      for (const s of m.screens) {
+        const pty = this.ptys.get(s.id)
+        if (pty) pty.published = { text: s.text, typed: s.typed }
+      }
     } else {
       const waiting = this.waiting.get(m.req)
       this.waiting.delete(m.req)
@@ -134,7 +151,7 @@ export class ScreenClient {
     this.failed = true
     log.warn('pty', 'screen worker stopped; terminal screens are emulated on the main thread', { why })
     const replay: ToScreenWorker[] = this.ready
-      ? [...this.known].flatMap(([id, size]) => (size === null ? [] : [{ t: 'resize' as const, id, ...size }]))
+      ? [...this.ptys].flatMap(([id, { size }]) => (size === null ? [] : [{ t: 'resize' as const, id, ...size }]))
       : this.journal
     this.journal = []
     const waiting = [...this.waiting.values()]

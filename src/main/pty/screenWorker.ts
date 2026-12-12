@@ -11,7 +11,7 @@ import type { FromScreenWorker, PublishedScreen, ToScreenWorker } from './screen
  */
 const PUBLISH_MS = 100
 
-const post = (message: FromScreenWorker): void => { parentPort?.postMessage(message) }
+const toMain = (message: FromScreenWorker): void => { parentPort?.postMessage(message) }
 const dirty = new Set<string>()
 let lastPublish = 0
 let publishTimer: ReturnType<typeof setTimeout> | null = null
@@ -28,7 +28,7 @@ function publish(): void {
   const published: PublishedScreen[] = []
   for (const id of dirty) if (screens.has(id)) published.push({ id, text: screens.read(id), typed: screens.typedInput(id) })
   dirty.clear()
-  if (published.length > 0) post({ t: 'screens', screens: published })
+  if (published.length > 0) toMain({ t: 'screens', screens: published })
 }
 
 parentPort?.on('message', (message: ToScreenWorker) => {
@@ -36,7 +36,7 @@ parentPort?.on('message', (message: ToScreenWorker) => {
     screens.apply(message)
     return
   }
-  void screens.snapshot(message.id).then((snap) => { post({ t: 'snapshot', req: message.req, snap }) })
+  void screens.snapshot(message.id).then((snap) => { toMain({ t: 'snapshot', req: message.req, snap }) })
 })
 
-post({ t: 'ready' })
+toMain({ t: 'ready' })
