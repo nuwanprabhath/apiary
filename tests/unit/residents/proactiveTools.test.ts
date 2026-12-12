@@ -6,7 +6,10 @@ import type { ResidentSpace } from '../../../src/main/residents/residentSpace'
 import { toolsFor } from '../../../src/main/residents/mcp/tools'
 import type { ProactiveControl, ToolDeps } from '../../../src/main/residents/mcp/toolKit'
 
-const SID = '11111111-1111-4111-8111-111111111111'
+const warn = vi.hoisted(() => vi.fn())
+vi.mock('../../../src/main/log/logger', () => ({ log: { warn, info: () => {}, debug: () => {}, error: () => {} } }))
+
+const SID ='11111111-1111-4111-8111-111111111111'
 const stored: Offer = {
   id: 'o1', createdAt: 0, expiresAt: 1, group: 'ciWrite', importance: 'minor', signalIds: [], subject: { type: 'job', project: 'g/p', id: 1 },
   summary: 's', why: 'w', choices: [{ kind: 'ciJob', op: 'retry', project: 'g/p', jobId: 1 }], state: 'offered', chosen: null, answers: [], reports: [], autonomous: false,
@@ -85,7 +88,7 @@ describe('proactive tools', () => {
   })
   it('gitlab_read allows only the listed paths and never a method', async () => {
     const c = control()
-    for (const p of ['/projects/12/pipelines', '/projects/group/proj/pipelines/5/jobs', '/projects/12/jobs/3', '/projects/12/pipeline_schedules/4/pipelines', '/projects/12/runners', '/projects/12/merge_requests/9']) {
+    for (const p of ['/projects/12/pipelines', '/projects/g%2Fp/pipelines/5/jobs', '/projects/g%2Fsub%2Fp/runners', '/projects/g%2fp/jobs/3','/projects/12/jobs/3', '/projects/12/pipeline_schedules/4/pipelines', '/projects/12/runners', '/projects/12/merge_requests/9']) {
       expect((await call('gitlab_read', { path: p }, deps(c))).isError).toBe(false)
     }
     for (const p of ['/projects/12/jobs/3/retry', '/user', '/projects/12/pipelines/../../user', '/projects/12/repository/files/a']) {
@@ -130,6 +133,24 @@ describe('proactive tools', () => {
     await call('send_to_session', { sessionId: 'nope', text: 'go' }, deps(ungated))
     expect(ungated.report).not.toHaveBeenCalled()
   })
+  it('caps the report text at 500 characters', async () => {
+    const report = vi.fn((_id: string, _text: string) => 'Reported.')
+    const c = control({ gate: () => ({ ok: true, offerId: 'o1' }), report })
+    await call('start_session', { folderId: 'f', text: 'x', offerId: 'o1' }, deps(c, { start: async () => ({ sessionId: asSessionId(SID), folderName: 'n'.repeat(900) }) }))
+    const text = report.mock.calls[0]?.[1] ?? ''
+    expect(text.length).toBe(500)
+    expect(text.endsWith('…')).toBe(true)
+  })
+  it('a throw reading the desk is reported, and a failing report never turns success into failure', async () => {
+    const c = control({ gate: () => ({ ok: true, offerId: 'o1' }) })
+    const brokenDesk: ToolDeps = { ...deps(c), desk: () => { throw new Error('desk down') } }
+    expect((await call('send_to_session', { sessionId: SID, text: 'go', offerId: 'o1' }, brokenDesk)).isError).toBe(true)
+    expect(c.report).toHaveBeenCalledWith('o1', 'Could not act: desk down')
+    const failing = control({ gate: () => ({ ok: true, offerId: 'o1' }), report: vi.fn((): string => { throw new Error('store full') }) })
+    expect(await call('send_to_session', { sessionId: SID, text: 'go', offerId: 'o1' }, deps(failing))).toMatchObject({ isError: false })
+    expect(failing.report).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith('proactive', expect.any(String), expect.objectContaining({ error: 'store full' }))
+  })
   it('start_session gates on the worktree it will create', async () => {
     const c = control()
     await call('start_session', { folderId: 'f', text: 'x', worktree: { name: 'w', branch: 'b', newBranch: false } }, deps(c))
@@ -139,7 +160,7 @@ describe('proactive tools', () => {
   })
   it('gitlab_read refuses encoded dots and a percent in the project segment', async () => {
     const c = control()
-    for (const p of ['/projects/g%2Fp/runners', '/projects/%252e%252e/runners', '/projects/%2e%2e/runners','/projects/12%2E/runners', '/projects/g%2Fp/jobs/%2e', '/projects/12/runners%']) {
+    for (const p of ['/projects/g/p/runners', '/projects/g%2F../runners', '/projects/g%2Fp%2F/runners', '/projects/g%20p/runners', '/projects/%252e%252e/runners', '/projects/%2e%2e/runners', '/projects/12%2E/runners', '/projects/g%2Fp/jobs/%2e', '/projects/12/runners%']) {
       expect((await call('gitlab_read', { path: p }, deps(c))).isError).toBe(true)
     }
     expect(c.gitlabRead).not.toHaveBeenCalled()

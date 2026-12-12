@@ -1,7 +1,7 @@
 import { errorMessage } from '@shared/errors'
-import { IMPORTANCES, isActionGroup, isOfferAction, isSubjectRef, type NewOfferInput, type OfferAction } from '@shared/domain/proactive'
+import { GITLAB_PROJECT_SEGMENT, IMPORTANCES, isActionGroup, isOfferAction, isSubjectRef, type NewOfferInput, type OfferAction } from '@shared/domain/proactive'
 import { isOneOf } from '@shared/guards'
-import { fail, ok, text, tool, type ProactiveControl, type Tool, type ToolDeps, type ToolResult } from './toolKit'
+import { fail, ok, reportSpent, text, tool, type ProactiveControl, type Tool, type ToolDeps, type ToolResult } from './toolKit'
 
 const OFF = 'Proactive mode is off. Nothing was done.'
 const OFFER = 'proactive.offer' as const
@@ -18,8 +18,8 @@ async function withProactive(deps: ToolDeps, body: (c: ProactiveControl) => Prom
 }
 
 /** The only GitLab reads `gitlab_read` makes: each is a GET of one of these shapes. */
-const SEG = '(?:\\d+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)'
-const READ_PATHS: readonly RegExp[] = [
+const SEG = GITLAB_PROJECT_SEGMENT
+const READ_SHAPES: readonly RegExp[] = [
   `/projects/${SEG}/pipelines`,
   `/projects/${SEG}/pipelines/\\d+/jobs`,
   `/projects/${SEG}/jobs/\\d+`,
@@ -28,7 +28,7 @@ const READ_PATHS: readonly RegExp[] = [
   `/projects/${SEG}/merge_requests/\\d+`,
 ].map((p) => new RegExp(`^${p}(\\?[A-Za-z0-9_=&.%,-]*)?$`))
 
-const isAllowedReadPath = (path: string): boolean => !path.includes('..') && !/%2e/i.test(path) && !/%(?![0-9A-Fa-f]{2})/.test(path) && READ_PATHS.some((re) => re.test(path))
+const isAllowedReadPath = (path: string): boolean => !path.includes('..') && !/%2e/i.test(path) && !/%(?![0-9A-Fa-f]{2})/.test(path) && READ_SHAPES.some((re) => re.test(path))
 
 function parseOffer(a: Record<string, unknown>): NewOfferInput | string {
   const summary = text(a.summary, 200)
@@ -113,10 +113,10 @@ export const PROACTIVE_TOOLS: Tool[] = [
       const spent = gate.offerId
       try {
         const done = await c.ciCard(a.op, a.project, a.jobId, spent !== null)
-        if (spent !== null) c.report(spent, done === null ? 'Could not act: the user said no.' : `Done: ${done}`)
+        reportSpent(c, spent, done !== null, done ?? 'the user said no.')
         return ok(done ?? 'The user said no. Nothing was done.')
       } catch (e) {
-        if (spent !== null) c.report(spent, `Could not act: ${errorMessage(e)}`)
+        reportSpent(c, spent, false, errorMessage(e))
         throw e
       }
     }),

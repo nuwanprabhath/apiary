@@ -1,4 +1,6 @@
+import { errorMessage } from '@shared/errors'
 import { isRecord } from '@shared/guards'
+import { log } from '../../log/logger'
 import type { SessionId } from '@shared/domain/ids'
 import type { GatedCall, NewOfferInput, Offer } from '@shared/domain/proactive'
 import type { CardAnswer, CardPolicy, ResidentAttention, ResidentTurnOrigin } from '@shared/domain/residents'
@@ -117,6 +119,22 @@ export function tool<A>(spec: ToolSpec<A>): Tool {
       if (typeof parsed === 'string') return fail(parsed)
       return run(parsed, call, deps)
     },
+  }
+}
+
+const REPORT_MAX = 500
+
+/**
+ * Tells the offer a gated call spent how it went (no-op when it spent none). The text is cut at
+ * `REPORT_MAX`; a report that cannot be written is logged and never changes what the caller returns.
+ */
+export function reportSpent(control: ProactiveControl, offerId: string | null, worked: boolean, what: string): void {
+  if (offerId === null) return
+  const line = `${worked ? 'Done' : 'Could not act'}: ${what}`
+  try {
+    control.report(offerId, line.length > REPORT_MAX ? `${line.slice(0, REPORT_MAX - 1)}…` : line)
+  } catch (e) {
+    log.warn('proactive', 'could not report a spent offer', { error: errorMessage(e) })
   }
 }
 

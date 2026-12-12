@@ -115,7 +115,7 @@ describe('Executor', () => {
     const { service, executor, run } = build({ job: { id: 1, name: 'j', status: 'running', userName: null, pipelineId: 1 } })
     service.addOffer(mk('o1'))
     expect(await executor.execute('o1')).toMatch(/already running/)
-    expect(service.offers.get('o1')).toMatchObject({ state: 'reported', reports: [{ text: expect.stringMatching(/already running/) as string }] })
+    expect(service.offers.get('o1')).toMatchObject({ state: 'superseded', reports: [{ text: expect.stringMatching(/already running/) as string }] })
     expect(run).not.toHaveBeenCalled()
   })
 
@@ -130,7 +130,7 @@ describe('Executor', () => {
     const { service, executor, run } = build({ lastTurnAt: 2000 })
     service.addOffer(mk('o1', { kind: 'sendToSession', sessionId: 's', message: 'hi' }))
     await executor.execute('o1')
-    expect(service.offers.get('o1')?.state).toBe('reported')
+    expect(service.offers.get('o1')?.state).toBe('superseded')
     expect(run).not.toHaveBeenCalled()
   })
 

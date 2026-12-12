@@ -27,14 +27,14 @@ function sameAction(a: OfferAction, b: OfferAction): boolean {
     }
   }
 }
-const projectOf = (a: OfferAction): string | undefined => (a.kind === 'ciJob' ? a.project : undefined)
+const ciProjectOf = (a: OfferAction): string | undefined => (a.kind === 'ciJob' ? a.project : undefined)
 const folderOf = (a: OfferAction): string | undefined => (a.kind === 'startSession' ? a.folderId : undefined)
 
 function ruleCovers(r: LearnedRule, a: OfferAction): boolean {
   if (r.mode !== 'act' || r.group !== groupOf(a)) return false
   // Job name and failure kind are known only to the engine, which checks them on offers.
   if (r.scope.jobPattern !== undefined || r.scope.failureKind !== undefined) return false
-  if (r.scope.project !== undefined && r.scope.project !== projectOf(a)) return false
+  if (r.scope.project !== undefined && r.scope.project !== ciProjectOf(a)) return false
   if (r.scope.folderId !== undefined && r.scope.folderId !== folderOf(a)) return false
   return true
 }

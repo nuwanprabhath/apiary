@@ -82,7 +82,7 @@ export class Executor {
       const stale = await this.preflight(offer, action)
       if (stale !== null) {
         slot.release()
-        service.apply(offerId, { kind: 'report', text: stale })
+        service.apply(offerId, { kind: 'supersede', why: stale })
         return stale
       }
       const result = await this.deps.runner.run(action, offer)

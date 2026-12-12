@@ -3,7 +3,7 @@ import { asSessionId, type SessionId } from '@shared/domain/ids'
 import { errorMessage } from '@shared/errors'
 import type { OfferAction } from '@shared/domain/proactive'
 import type { DeskControls } from './deskControl'
-import { fail, ok, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
+import { fail, ok, reportSpent, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
 
 const NOT_CONNECTED = 'Slack is not connected on this machine.'
 const TASK_ID = /^\d{9,12}\.\d{1,8}$/
@@ -16,9 +16,9 @@ const sessionIdSchema = { sessionId: { type: 'string', description: 'A session i
 
 /** Runs `body` with the desk's controls, or says Slack is not connected. Any throw becomes an error result. */
 async function withDesk(deps: ToolDeps, body: (desk: DeskControls) => Promise<ToolResult> | ToolResult): Promise<ToolResult> {
-  const desk = deps.desk?.() ?? null
-  if (desk === null) return fail(NOT_CONNECTED)
   try {
+    const desk = deps.desk?.() ?? null
+    if (desk === null) return fail(NOT_CONNECTED)
     return await body(desk)
   } catch (e) {
     return fail(errorMessage(e).slice(0, 300))
@@ -41,7 +41,7 @@ async function withWrite(deps: ToolDeps, action: OfferAction, offerId: string | 
   const verdict = control.gate({ action, offerId, origin: control.turnOrigin() })
   if (!verdict.ok) return fail(verdict.why)
   const result = await withDesk(deps, body)
-  if (verdict.offerId !== null) control.report(verdict.offerId, result.isError ? `Could not act: ${result.text}` : `Done: ${result.text}`)
+  reportSpent(control, verdict.offerId, !result.isError, result.text)
   return result
 }
 

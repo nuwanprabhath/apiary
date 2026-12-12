@@ -40,8 +40,9 @@ describe('gateAndConsume', () => {
   })
   it('counts the approval as spent only when the transition changed the offer', () => {
     const service = build()
-    const apply = vi.spyOn(service, 'apply')
-    apply.mockImplementation((id) => ({ found: true, offer: service.offers.get(id) as Offer, effect: 'none' }))
+    const spent: Offer = { ...offer(), state: 'delegated' }
+    vi.spyOn(service.offers, 'get').mockReturnValue(spent)
+    vi.spyOn(service, 'apply').mockReturnValue({ found: true, offer: spent, effect: 'none' })
     expect(gateAndConsume(call, service, [], PROACTIVE_DEFAULTS.groups, ctx)).toMatchObject({ ok: false, why: 'This offer was already used.' })
   })
   it('a rule-allowed call spends no offer', () => {
