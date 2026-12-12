@@ -245,7 +245,8 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   const historyRunner = makeRunner()
   const proactive = createProactive({
     paths, settings: settingsService,
-    history: () => scanHistory({
+    history: (cancelled) => scanHistory({
+      cancelled,
       allows: () => privacyGate.allows('backgroundDigest'),
       sessions: async () => (await withoutResidentSessions(store.visibleSessions(), paths.residentsDir))
         .map((s) => ({ sessionId: s.sessionId, lastActive: s.lastActiveAtMs ?? s.fileMtimeMs })),

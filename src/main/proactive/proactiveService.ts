@@ -1,4 +1,4 @@
-import type { ActivityEntry, GoalAction, HistorySuggestion, Offer, OfferAnswer, ProactiveState, RuleAction, RuleSuggestion } from '@shared/domain/proactive'
+import { hasEnforcedScope, type ActivityEntry, type GoalAction, type HistorySuggestion, type Offer, type OfferAnswer, type ProactiveState, type RuleAction, type RuleSuggestion } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { AgentToken } from './agentToken'
 import { OfferBook, type Applied, type OfferEvent, type Transition } from './offers'
@@ -11,7 +11,7 @@ export interface ProactiveServiceDeps {
   now: () => number
   agentToken: Pick<AgentToken, 'set' | 'clear' | 'isSet'>
   /** The history scan (`historyScan.ts` with its inputs); absent where there is no knowledge index. */
-  history?: () => Promise<HistorySuggestion[]>
+  history?: (cancelled: () => boolean) => Promise<HistorySuggestion[]>
   /** Ends the model call a scan is waiting on. */
   cancelHistory?: () => void
   /** Broadcasts `proactiveChanged`. */
@@ -106,7 +106,7 @@ export class ProactiveService {
   async scanHistory(): Promise<HistorySuggestion[]> {
     if (this.deps.history === undefined) throw new Error('Learning from your history is not available.')
     const turn = ++this.historyTurn
-    const found = await this.deps.history()
+    const found = await this.deps.history(() => turn !== this.historyTurn)
     if (turn !== this.historyTurn) throw new Error('Cancelled.')
     this.historySuggestions = found
     return found
@@ -126,7 +126,7 @@ export class ProactiveService {
     const s = this.deps.settings()
     const rules = [...s.rules], routines = [...s.routines]
     for (const h of picked) {
-      if (h.kind === 'rule' && h.rule && Object.keys(h.rule.scope).length > 0) rules.push({ ...h.rule, mode: 'ask', id: h.id, createdAt: this.deps.now(), source: 'suggested' })
+      if (h.kind === 'rule' && h.rule && hasEnforcedScope(h.rule.scope)) rules.push({ ...h.rule, mode: 'ask', id: h.id, createdAt: this.deps.now(), source: 'suggested' })
       else if (h.kind === 'routine' && h.routine && !routines.some((r) => r.id === h.routine?.id)) routines.push({ ...h.routine, enabled: false })
     }
     if (picked.length > 0) this.deps.saveSettings({ ...s, rules, routines })

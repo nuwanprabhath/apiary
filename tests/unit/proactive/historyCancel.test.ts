@@ -49,6 +49,14 @@ describe('cancelling and keeping a history scan', () => {
     expect(saved).toHaveLength(0)
   })
 
+  it('a rule scoped only by scheduleId is not kept, since nothing enforces it', async () => {
+    const byId: HistorySuggestion = { ...rule, id: 'h3', rule: { ...rule.rule!, scope: { scheduleId: 12 } } }
+    const { service, saved } = build(async () => [byId])
+    await service.scanHistory()
+    service.keepHistory(['h3'])
+    expect(saved[0]?.rules ?? []).toHaveLength(0)
+  })
+
   it('a kept rule asks first, and a rule with an empty scope is not kept', async () => {
     const { service, saved } = build(async () => [rule, emptyScope])
     await service.scanHistory()

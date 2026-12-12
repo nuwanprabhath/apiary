@@ -65,6 +65,15 @@ describe('Learn from my history', () => {
     expect(el('history-scan-item-h1')).toBeNull()
   })
 
+  it('Escape cancels a scan in progress too', async () => {
+    const fake = await open({ historyScanHeld: true })
+    await userEvent.click(page.getByTestId('history-scan-continue'))
+    await until(() => el('history-scan-busy') !== null)
+    await userEvent.keyboard('{Escape}')
+    await until(() => el('history-scan-dialog') === null)
+    expect(fake.calls.some((c) => c.name === 'proactiveHistoryCancel')).toBe(true)
+  })
+
   it('a refused scan says why', async () => {
     await open({ historyScanRefusal: 'needs the background digest consent' })
     await userEvent.click(page.getByTestId('history-scan-continue'))

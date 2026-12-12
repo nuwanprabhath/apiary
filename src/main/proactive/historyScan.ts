@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { isRecord } from '@shared/guards'
-import { isActionGroup, isFailureKind, type HistorySuggestion, type RuleScope, type Routine } from '@shared/domain/proactive'
+import { hasEnforcedScope, isActionGroup, isFailureKind, type HistorySuggestion, type RuleScope, type Routine } from '@shared/domain/proactive'
 import { TIME_RE } from '@shared/settings/residents'
 import { extractThemeJson } from '@shared/theme/prompt'
 import { realPathInside } from '../fs/confine'
@@ -22,6 +22,8 @@ export interface HistoryScanDeps {
   allows: () => boolean
   sessions: () => { sessionId: string; lastActive: number }[] | Promise<{ sessionId: string; lastActive: number }[]>
   now?: () => number
+  /** True once the person has cancelled: nothing more is read and nothing is sent. */
+  cancelled?: () => boolean
   knowledge: { topics(sessionId: string): Promise<{ title: string; summary: string }[]> }
   runner: { run(req: HistoryRequest): Promise<string> }
   /** The account the call runs under. */
@@ -61,6 +63,7 @@ async function promptFor(deps: HistoryScanDeps): Promise<{ prompt: string; ids: 
   const since = (deps.now ?? Date.now)() - HISTORY_LOOKBACK_DAYS * HISTORY_DAY_MS
   const recent = [...(await deps.sessions())].filter((s) => s.lastActive >= since).sort((a, b) => b.lastActive - a.lastActive).slice(0, HISTORY_MAX_SESSIONS)
   for (const s of recent) {
+    if (deps.cancelled?.() === true) throw new Error('Cancelled.')
     const topics = await deps.knowledge.topics(s.sessionId)
     if (topics.length === 0) continue
     const block = `session ${s.sessionId}\n<<<UNTRUSTED\n${topics.map((t) => `- ${oneLine(`${t.title}: ${t.summary}`, TOPIC_LINE_MAX)}`).join('\n')}\n>>>\n`
@@ -86,7 +89,7 @@ function ruleOf(v: unknown): HistorySuggestion['rule'] | null {
   if (!isRecord(v) || !isActionGroup(v.group) || typeof v.mode !== 'string' || !HISTORY_MODES.includes(v.mode)) return null
   const scope = historyScopeOf(v.scope)
   // An empty scope would cover the whole group, and a kept rule starts by asking, never acting.
-  if (scope === null || Object.keys(scope).length === 0) return null
+  if (scope === null || !hasEnforcedScope(scope)) return null
   return { group: v.group, mode: 'ask' as const, scope, evidence: { offerIds: [], actionIds: [] } }
 }
 
@@ -128,6 +131,7 @@ export async function scanHistory(deps: HistoryScanDeps): Promise<HistorySuggest
   }
   const { prompt, ids } = await promptFor(deps)
   if (ids.size === 0) return []
+  if (deps.cancelled?.() === true) throw new Error('Cancelled.')
   const stdout = await deps.runner.run({
     prompt, model: deps.model, jsonSchema: HISTORY_SCHEMA, env: deps.env, timeoutMs: 180_000, maxStdout: 256 * 1024, what: 'a history scan', tag: 'history',
   })

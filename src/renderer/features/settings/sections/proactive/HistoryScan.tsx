@@ -58,7 +58,8 @@ export function HistoryScan(): JSX.Element {
     }
   }
   const keep = async (): Promise<void> => {
-    if (ticked.size > 0 && !(await keepHistory([...ticked]))) return
+    if (ticked.size === 0) cancelHistoryScan()
+    else if (!(await keepHistory([...ticked]))) return
     run.current += 1
     setStep({ at: 'closed' })
   }

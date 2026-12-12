@@ -15,7 +15,7 @@ export const EMPTY_PROACTIVE: ProactiveState = { enabled: false, shadow: true, o
 export function proactiveApi(env: Env): ProactiveApi {
   const { state, emit } = env
   let abortScan: (() => void) | null = null
-  const changed =(): void => { emit('proactiveChanged', state.proactive) }
+  const changed = (): void => { emit('proactiveChanged', state.proactive) }
   return {
     proactiveState: async () => state.proactive,
     proactiveAnswer: async (offerId, answer) => {
