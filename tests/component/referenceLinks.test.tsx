@@ -59,3 +59,16 @@ describe('references in a message', () => {
     await stays(() => refLinks().length === 0, 300, 'no reference links without a repository')
   })
 })
+
+describe('references in the pane title', () => {
+  it('link without a native tooltip, which would sit over the hover card', async () => {
+    const titled: FakeSession = { ...SESSION, sessionId: '00000000-0000-4000-8000-0000000000f3', title: 'Review !1713' }
+    await renderApp({ sessions: [titled], vsCode: true }, (f) => {
+      must(f.state.projects.find((p) => p.path === titled.projectPath)).webLocation = GITLAB
+    })
+    await userEvent.click(sidebarSession('Review !1713'))
+    const link = page.getByTestId('session-title-link')
+    await expect.element(link).toHaveAttribute('href', 'https://gitlab.com/group/project/-/merge_requests/1713')
+    expect(link.element().getAttribute('title')).toBeNull()
+  })
+})

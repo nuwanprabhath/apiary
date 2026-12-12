@@ -25,7 +25,7 @@ export function LinkedTitle({ sessionId, title, statuses }: {
     parts.push(<MrRefText key={`t${String(i)}`} text={title.slice(cursor, m.index)} statuses={statuses} />)
     parts.push(
       <a
-        key={`l${String(i)}`} className="ref-link" data-testid="session-title-link" href={href} title={href}
+        key={`l${String(i)}`} className="ref-link" data-testid="session-title-link" href={href}
         onClick={(e) => { e.preventDefault(); openReferenceLink(href) }}
       >
         <MrRefText text={m.text} statuses={statuses} />
