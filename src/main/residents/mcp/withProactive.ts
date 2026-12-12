@@ -1,7 +1,8 @@
 import { errorMessage } from '@shared/errors'
 import { fail, type ProactiveControl, type ToolDeps, type ToolResult } from './toolKit'
 
-const OFF = 'Proactive mode is off. Nothing was done.'
+export const OFFER = 'proactive.offer' as const
+const OFF ='Proactive mode is off. Nothing was done.'
 
 /** Runs `body` with the proactive control, or says the mode is off. A throw becomes an error result. */
 export async function withProactive(deps: ToolDeps, body: (c: ProactiveControl) => Promise<ToolResult> | ToolResult): Promise<ToolResult> {

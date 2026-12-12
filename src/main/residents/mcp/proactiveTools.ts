@@ -3,9 +3,8 @@ import { GITLAB_PROJECT_SEGMENT, IMPORTANCES, isActionGroup, isOfferAction, isSu
 import { isOneOf } from '@shared/guards'
 import { GOAL_TOOLS } from './goalTools'
 import { fail, ok, reportSpent, text, tool, type Tool } from './toolKit'
-import { withProactive } from './withProactive'
+import { OFFER, withProactive } from './withProactive'
 
-const OFFER = 'proactive.offer' as const
 
 /** The only GitLab reads `gitlab_read` makes: each is a GET of one of these shapes. */
 const SEG = GITLAB_PROJECT_SEGMENT

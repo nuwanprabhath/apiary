@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { subjectKey, type Goal, type SubjectRef } from '@shared/domain/proactive'
+import { MAX_WATCHING, subjectKey, type Goal, type SubjectRef } from '@shared/domain/proactive'
 import type { GoalBoard } from './ports'
 
 export interface TrackInput {
@@ -17,7 +17,6 @@ export interface GoalStore {
   update(fn: <D extends { goals: Goal[] }>(d: D) => D): void
 }
 
-const MAX_WATCHING = 20
 
 const isOpen = (g: Goal): boolean => g.status === 'inferred' || g.status === 'confirmed'
 const sameTitle = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -32,7 +31,7 @@ const byKey = ([x]: [string, unknown], [y]: [string, unknown]): number => x.loca
 const sameGoal = (a: Goal, b: Goal): boolean => JSON.stringify(Object.entries(a).sort(byKey)) === JSON.stringify(Object.entries(b).sort(byKey))
 
 /** The same goal again: same title, and both watch nothing or they share a subject. */
-function matches(g: Goal, title: string, watching: SubjectRef[]): boolean {
+function matchesGoal(g: Goal, title: string, watching: SubjectRef[]): boolean {
   if (!sameTitle(g.title, title)) return false
   if (g.watching.length === 0 || watching.length === 0) return g.watching.length === watching.length
   const keys = new Set(watching.map(subjectKey))
@@ -45,7 +44,7 @@ export class GoalBoardImpl implements GoalBoard {
   all(): Goal[] { return this.store.read().goals }
 
   track(i: TrackInput): Goal {
-    const existing = this.all().find((g) => g.status !== 'done' && matches(g, i.title, i.watching))
+    const existing = this.all().find((g) => g.status !== 'done' && matchesGoal(g, i.title, i.watching))
     if (existing?.status === 'dismissed') return existing
     if (existing !== undefined) return this.write(existing.id, (g) => ({ ...g, watching: union(g.watching, i.watching), sources: union(g.sources, i.sources) })) ?? existing
     const goal: Goal = {

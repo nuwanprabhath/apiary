@@ -1,10 +1,8 @@
-import { isSubjectRef, type SubjectRef } from '@shared/domain/proactive'
+import { MAX_WATCHING, isSubjectRef, type SubjectRef } from '@shared/domain/proactive'
 import { fail, ok, text, tool, type Tool } from './toolKit'
-import { withProactive } from './withProactive'
+import { OFFER, withProactive } from './withProactive'
 
-const OFFER = 'proactive.offer' as const
-const MAX_WATCHING = 20
-const DAY = 86_400_000
+const GOAL_DAY_MS = 86_400_000
 
 /** An ISO time string as epoch ms; NaN for anything else. */
 const isoMs = (v: unknown): number => (typeof v === 'string' ? Date.parse(v) : Number.NaN)
@@ -24,7 +22,7 @@ function subjects(v: unknown): SubjectRef[] | string {
 /** A deadline at most a year ahead; a past one is allowed (a goal can be overdue). */
 function deadlineOf(v: unknown): number | string {
   const ms = isoMs(v)
-  return Number.isNaN(ms) ? 'deadline is an ISO time.' : ms > Date.now() + 365 * DAY ? 'deadline is at most a year away.' : ms
+  return Number.isNaN(ms) ? 'deadline is an ISO time.' : ms > Date.now() + 365 * GOAL_DAY_MS ? 'deadline is at most a year away.' : ms
 }
 
 export const GOAL_TOOLS: Tool[] = [
@@ -103,7 +101,7 @@ export const GOAL_TOOLS: Tool[] = [
       const at = isoMs(a.at)
       if (bad !== null) return bad
       if (about === null) return 'about is 1 to 300 characters.'
-      if (Number.isNaN(at) || at <= Date.now() || at > Date.now() + 7 * DAY) return 'at is an ISO time in the future, at most 7 days away.'
+      if (Number.isNaN(at) || at <= Date.now() || at > Date.now() + 7 * GOAL_DAY_MS) return 'at is an ISO time in the future, at most 7 days away.'
       if (a.subject !== undefined && !isSubjectRef(a.subject)) return 'subject is a subject reference.'
       return { at, about, ...(a.subject === undefined ? {} : { subject: a.subject }) }
     },
