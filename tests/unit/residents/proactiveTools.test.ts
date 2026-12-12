@@ -24,6 +24,8 @@ function control(over: Partial<ProactiveControl> = {}) {
     ciCard: vi.fn(async (): Promise<string | null> => 'Retried.'),
     gitlabRead: vi.fn(async () => '{}'),
     turnOrigin: vi.fn((): ReturnType<ProactiveControl['turnOrigin']> => 'proactive'),
+    goals: { all: () => [], track: vi.fn(), update: vi.fn(), watch: vi.fn() },
+    remindAt: vi.fn(),
     ...over,
   } satisfies ProactiveControl
 }
