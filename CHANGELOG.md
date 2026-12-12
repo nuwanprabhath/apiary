@@ -9,6 +9,7 @@ All notable changes to Apiary are documented here. Format follows
 ### Added
 
 - Proactive Regent's foundation: offers, goals and settings (off by default). Six channels (`proactiveState`, `proactiveAnswer`, `proactiveGoalAction`, `proactiveRuleAction`, `proactiveUndo`, `proactiveChanged`), two private files (`proactive.json`, `proactive-actions.json`) and a `proactive` setting.
+- Regent's popup has Offers, Goals and Activity tabs: answer offers, confirm or dismiss goals Regent inferred, and see what it did on its own.
 
 ## [1.108.35] - 2026-12-12
 

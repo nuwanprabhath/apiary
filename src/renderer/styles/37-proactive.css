@@ -1,0 +1,95 @@
+/* Regent's popup tabs: Offers, Goals and Activity (features/residents/proactive). */
+.proactive-tabs {
+  display: flex;
+  gap: var(--space-xs);
+  padding: 0 var(--space-lg);
+  border-bottom: 1px solid var(--border);
+}
+.proactive-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.proactive-tab:hover { color: var(--text); }
+.proactive-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.proactive-tab-count {
+  min-width: 1.6em;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-pill);
+  background: var(--selected);
+  color: var(--text);
+  text-align: center;
+}
+.proactive-chat { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.proactive-chat[hidden] { display: none; }
+.proactive-panel { flex: 1; min-height: 0; padding: var(--space-md) var(--space-lg); overflow-y: auto; }
+.proactive-list { display: flex; flex-direction: column; gap: var(--space-md); }
+.proactive-empty { margin: 0; color: var(--muted); }
+.proactive-offer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-md);
+  border: 1px solid var(--border);
+  border-left-width: 3px;
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+}
+.proactive-offer[data-importance="urgent"] { border-left-color: var(--danger); }
+.proactive-offer[data-importance="important"] { border-left-color: var(--warning); }
+.proactive-offer[data-importance="minor"] { border-left-color: var(--muted); }
+.proactive-offer-summary { overflow-wrap: anywhere; font-weight: 600; }
+.proactive-offer-state, .proactive-entry-text, .proactive-why, .proactive-refusal { margin: 0; overflow-wrap: anywhere; }
+.proactive-offer-state, .proactive-why { color: var(--muted); }
+.proactive-refusal { color: var(--danger); }
+.proactive-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+.proactive-input {
+  min-width: 0;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--control-bg);
+  color: var(--text);
+  font: inherit;
+}
+.proactive-disclosure-toggle {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.proactive-disclosure-toggle:hover { color: var(--text); }
+.proactive-entry-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); color: var(--muted); }
+.proactive-entry-kind { min-width: 0; overflow-wrap: anywhere; }
+.proactive-entry-time { flex-shrink: 0; }
+.proactive-entry[data-kind="shadow"] { border-style: dashed; }
+.proactive-goal[data-status="confirmed"] { border-left-color: var(--accent); }
+.proactive-goal[data-status="inferred"] { border-left-color: var(--muted); }
+.proactive-suggestion { border-left-color: var(--accent); }
+.proactive-disclosure { display: flex; flex-direction: column; gap: var(--space-xs); }
+
+/* The badge's open-offer count, tinted by the most important offer waiting. */
+.resident-offers {
+  position: absolute;
+  top: calc(-1 * var(--space-xs));
+  right: calc(-1 * var(--space-sm));
+  min-width: 1.4em;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--muted);
+  color: var(--bg);
+  text-align: center;
+}
+.resident-badge[data-importance="important"] .resident-offers { background: var(--warning); }
+.resident-badge[data-importance="urgent"] .resident-offers { background: var(--danger); }

@@ -51,6 +51,12 @@ Read with root CLAUDE.md and [`src/main/residents/CLAUDE.md`](../../../main/resi
 - **Sessions open through `useOpenSession`** (`features/workspace`), the path a resident's own
   `open_session` takes, for the chips (`MarkdownText`'s `chips` option turns
   `SESSION_LINK_PREFIX` links into buttons) and the instant-match cards.
-- **Tests.** `tests/component/residentBadge.test.tsx`, `tests/component/residentReorder.test.tsx`, `tests/component/residentPopup.test.tsx`,
+- **Regent's tabs** (`proactive/`): `PopupTabs` puts Chat, Offers, Goals and Activity above Regent's
+  popup body (any other kind gets the chat alone; the chat stays mounted, hidden, behind the others).
+  The selected tab is a `createLocalStore`. Data is `state/proactiveStore.ts` (`useProactive`,
+  `openOfferCount`), answers go through `state/proactiveCommands.ts`; an answer's refusal text shows
+  on the card. The badge shows the open-offer count (`.resident-offers`) and `data-importance` of the
+  most important one, coloured from `--danger`, `--warning`, `--muted`. Styles: `styles/37-proactive.css`.
+- **Tests.** `tests/component/proactiveTabs.test.tsx`, `tests/component/ui/proactiveTabs.ui.test.tsx`, `tests/component/residentBadge.test.tsx`, `tests/component/residentReorder.test.tsx`, `tests/component/residentPopup.test.tsx`,
   `tests/component/residentHoverCard.test.tsx`, and the UI scenarios in
   `tests/component/ui/residents.ui.test.tsx` and `tests/component/ui/residentStatus.ui.test.tsx`.
