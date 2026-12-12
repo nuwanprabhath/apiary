@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.18] - 2026-12-12
+
+### Added
+
+- The performance and resilience audit this release implements, in `docs/reviews/`.
+
 ## [1.108.17] - 2026-12-12
 
 ### Changed
