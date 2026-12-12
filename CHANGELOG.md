@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.5] - 2026-12-12
+
+### Fixed
+
+- A very long line of chat-mode output, such as a pasted image, no longer slows the chat down while
+  it arrives: each piece is searched once instead of the whole line again on every piece.
+
 ## [1.108.4] - 2026-12-12
 
 ### Added
