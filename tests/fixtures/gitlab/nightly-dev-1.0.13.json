@@ -1,0 +1,39 @@
+{
+ "id": 3181677892,
+ "iid": 36656,
+ "project_id": 20904682,
+ "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+ "ref": "dev/1.0.13",
+ "status": "failed",
+ "source": "schedule",
+ "created_at": "2026-12-10T16:36:07.972Z",
+ "updated_at": "2026-12-10T22:27:45.786Z",
+ "web_url": "redacted",
+ "before_sha": "0000000000000000000000000000000000000000",
+ "tag": false,
+ "yaml_errors": null,
+ "user": {
+  "id": 0,
+  "username": "user-1",
+  "name": "user-1"
+ },
+ "started_at": "2026-12-10T16:36:18.073Z",
+ "finished_at": "2026-12-10T22:27:45.759Z",
+ "committed_at": null,
+ "duration": 7334,
+ "queued_duration": 10,
+ "coverage": "35.69",
+ "detailed_status": {
+  "icon": "status_failed",
+  "text": "Failed",
+  "label": "failed",
+  "group": "failed",
+  "tooltip": "failed",
+  "has_details": true,
+  "details_path": "/ternandsparrow/paratoo-fdcp/-/pipelines/3181677892",
+  "illustration": null,
+  "favicon": "/assets/ci_favicons/favicon_status_failed-9ed167f3b1cba76c526b65b612016a8b0d974b29d7dcf624cde08f72c9306385.png"
+ },
+ "archived": false,
+ "name": "e2e-full [setup & priority & run + offline] @perentie-runner"
+}

@@ -1,0 +1,94 @@
+[
+ {
+  "id": 18902186102,
+  "status": "failed",
+  "stage": "publish",
+  "name": "release-pages",
+  "ref": "release-dashboard",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": false,
+  "created_at": "2026-12-11T22:35:52.633Z",
+  "started_at": "2026-12-11T22:35:54.631Z",
+  "finished_at": "2026-12-12T03:35:54.631Z",
+  "erased_at": null,
+  "duration": 18000.0,
+  "queued_duration": 1.634375,
+  "user": {
+   "id": 0,
+   "username": "user-2",
+   "name": "user-2"
+  },
+  "commit": {
+   "id": "da681cc287610f1fe67393ae60c1048c77fb983e",
+   "short_id": "da681cc2",
+   "created_at": "2026-12-12T07:08:04.000+10:30",
+   "parent_ids": [
+    "f128b739a6e3df1f0becc675ed2b2d73d0a6bf84"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-12T07:08:04.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-12T07:08:04.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3188134984,
+   "iid": 36813,
+   "project_id": 20904682,
+   "sha": "da681cc287610f1fe67393ae60c1048c77fb983e",
+   "ref": "release-dashboard",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-11T22:35:52.530Z",
+   "updated_at": "2026-12-12T04:00:25.178Z",
+   "web_url": "redacted"
+  },
+  "failure_reason": "server_timeout_running",
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts": [
+   {
+    "file_type": "trace",
+    "size": 603,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 35144716,
+   "description": "redacted",
+   "ip_address": null,
+   "active": false,
+   "paused": true,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": false,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-04-23T08:21:46.328Z",
+   "status": "paused",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": null,
+  "archived": false,
+  "tag_list": []
+ }
+]

@@ -1,0 +1,38 @@
+[
+ {
+  "id": 3181677892,
+  "iid": 36656,
+  "project_id": 20904682,
+  "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+  "ref": "dev/1.0.13",
+  "status": "failed",
+  "source": "schedule",
+  "created_at": "2026-12-10T16:36:07.972Z",
+  "updated_at": "2026-12-10T22:27:45.786Z",
+  "web_url": "redacted"
+ },
+ {
+  "id": 3176091696,
+  "iid": 36515,
+  "project_id": 20904682,
+  "sha": "2dd1de79aafce2d8a01349a622b764ac3ca5a1a4",
+  "ref": "dev/1.0.13",
+  "status": "failed",
+  "source": "schedule",
+  "created_at": "2026-12-09T16:35:59.968Z",
+  "updated_at": "2026-12-09T18:31:02.743Z",
+  "web_url": "redacted"
+ },
+ {
+  "id": 3170681065,
+  "iid": 36231,
+  "project_id": 20904682,
+  "sha": "45b6562fe790a10f6ad89d999e092f2529311132",
+  "ref": "dev/1.0.13",
+  "status": "failed",
+  "source": "schedule",
+  "created_at": "2026-12-08T16:37:08.425Z",
+  "updated_at": "2026-12-08T21:26:22.328Z",
+  "web_url": "redacted"
+ }
+]
