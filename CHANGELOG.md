@@ -13,6 +13,10 @@ All notable changes to Apiary are documented here. Format follows
 - Regent notices a session waiting on an obvious go-ahead, a pipeline run its session never followed up, and a session that died or stalled.
 - Regent learns from your answers and from what you do yourself (actions only, no text), and offers to stop asking once you have said yes to the same thing three times.
 
+### Fixed
+
+- The contract clause on a chat running while a background task is in flight failed on a loaded machine: its waits gave the chat process 5 s to start through a login shell and finish its turn, where it was heard from after 4 s; they now wait 20 s, as the other chat clauses do.
+
 ## [1.108.35] - 2026-12-12
 
 ### Changed

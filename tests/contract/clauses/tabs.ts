@@ -12,6 +12,9 @@ const LAYOUT: WindowLayoutReport = {
   live: [],
 }
 
+/** How long a clause waits on a real chat process: started through a login shell, it can take seconds to be heard from on a loaded machine (as in `chat.ts`). */
+const STARTUP_MS = 20_000
+
 export function defineTabClauses(ctx: Ctx): void {
   describe('tabs and layout', () => {
     it('lists nothing open until a window reports its tabs, then what it reported, with an activity for each, and says when that changes', async (t) => {
@@ -29,20 +32,23 @@ export function defineTabClauses(ctx: Ctx): void {
       skipOnRemote(t, ctx.bridge, "the remote window has no window number on the work machine")
       await ctx.api.chatStart(STD.csv.id, { takeOver: false })
       ctx.api.reportTabs([tab(STD.csv.id)])
+      // The chat's process starts through a login shell, and nothing is heard of it until it is up:
+      // on a loaded machine that alone took 4 s of a 5 s wait (seq 1, nothing yet from claude), so
+      // the waits on the chat get the 20 s the other chat clauses give theirs, `STARTUP_MS`.
       // A held task stays in flight until `/report-back`: one that finished on its own after a
       // second and a half could be gone before a loaded machine's first poll saw it.
       await ctx.api.chatSend(STD.csv.id, 'run a held background task')
       await expect.poll(async () => {
         const chat = await ctx.api.chatState(STD.csv.id)
         return chat?.status === 'idle' && (chat.backgroundTasks?.length ?? 0) === 1
-      }, { timeout: 5000 }).toBe(true)
+      }, { timeout: STARTUP_MS }).toBe(true)
       expect((await ctx.api.activeTabs()).find((t) => t.key === STD.csv.id)?.status).toBe('running')
       await ctx.api.chatSend(STD.csv.id, '/report-back')
       await expect.poll(async () => {
         const chat = await ctx.api.chatState(STD.csv.id)
         return chat?.status === 'idle' && (chat.backgroundTasks?.length ?? 0) === 0
-      }, { timeout: 5000 }).toBe(true)
-      await expect.poll(async () => (await ctx.api.activeTabs()).find((t) => t.key === STD.csv.id)?.status, { timeout: 5000 }).toBe('idle')
+      }, { timeout: STARTUP_MS }).toBe(true)
+      await expect.poll(async () => (await ctx.api.activeTabs()).find((t) => t.key === STD.csv.id)?.status, { timeout: STARTUP_MS }).toBe('idle')
     })
 
     it('each report replaces the last: a tab left out of it is closed', async (t) => {
