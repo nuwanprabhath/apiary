@@ -20,8 +20,9 @@ function howLong(ms: number): string {
 
 /** `status` in the channel lists what runs and waits; `stop` in a task's thread interrupts its sessions and residents. */
 export const commands: DeskPiece = ({ bridge, driver, residents, proactive }: DeskParts) => {
+  /** A proactive command's answer: final Slack text, so stored words such as a goal's title are never read as Markdown. */
   const reply = async (thread: string, text: string): Promise<void> => {
-    try { await bridge.post(thread, text) } finally { await bridge.finish(thread) }
+    try { await bridge.post(thread, text, { plain: true }) } finally { await bridge.finish(thread) }
   }
 
   /** The proactive commands; null when the text is none of them. */

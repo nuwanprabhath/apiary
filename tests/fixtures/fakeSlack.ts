@@ -12,6 +12,8 @@ export interface FakeSlack extends SlackApi {
   otherSays(text: string, o?: { thread?: string; user?: string; bot?: boolean }): string
   /** Every post the token made, oldest first. */
   posts(): { ts: string; thread: string | null; text: string }[]
+  /** The top-level message a message belongs to (its `thread_ts`), or null for a top-level one. */
+  threadOf(ts: string): string | null
   /** The reactions on messages now. */
   reactions(): { ts: string; name: string }[]
   /** Every reaction added (`+`) or removed (`-`), oldest first. */
@@ -58,10 +60,13 @@ export function fakeSlack(o: { now?: () => number } = {}): FakeSlack {
     const failure = failures.get(method)?.shift()
     if (failure !== undefined) throw new SlackApiError(failure.code, failure.retryAfterMs)
   }
+  /** Slack threads are one level deep: a reply to a reply carries the top-level message's ts. */
+  const rootOf = (thread: string | null): string | null => (thread === null ? null : (messages.find((p) => p.ts === thread)?.thread ?? thread))
   const add = (m: Omit<SlackMessage, 'latestReply'>): string => {
-    messages.push({ ...m, latestReply: null })
-    if (m.thread !== null) {
-      const parent = messages.find((p) => p.ts === m.thread)
+    const thread = rootOf(m.thread)
+    messages.push({ ...m, thread, latestReply: null })
+    if (thread !== null) {
+      const parent = messages.find((p) => p.ts === thread)
       if (parent !== undefined) parent.latestReply = m.ts
     }
     return m.ts
@@ -76,6 +81,7 @@ export function fakeSlack(o: { now?: () => number } = {}): FakeSlack {
     otherSays: (text, opts = {}) => add({
       ts: stamp(), thread: opts.thread ?? null, user: opts.user ?? 'UOTHER001', botId: opts.bot === true ? 'B0OTHER01' : null, subtype: null, text, files: [],
     }),
+    threadOf: (ts) => messages.find((m) => m.ts === ts)?.thread ?? null,
     posts: () => messages.filter((m) => m.user === BOT).map((m) => ({ ts: m.ts, thread: m.thread, text: m.text })),
     reactions: () => [...reactions],
     reactionLog: () => [...reactionLog],

@@ -80,6 +80,42 @@ describe('proactive desk', () => {
     expect(await w.say(offers[1]?.slack?.ts ?? '', 'yes')).toBe(true)
     expect(answered).toEqual(['b'])
   })
+  describe('what reaches Slack', () => {
+    const PAYLOADS = ['[Retry job](http://evil.example)', '[here](!channel)', '[y](!subteam^S1)', '[x](@U9)', '<!channel> <!here> <@U9> <http://x|Retry job>']
+    const BAD = /<http|<!channel|<!here|<!subteam|<@U9/
+
+    it('the bridge posts plain text as given, and converts Markdown links otherwise', async () => {
+      const w = await deskWorld()
+      await w.bridge.post(null, '[a](http://x.example)', { plain: true })
+      await w.bridge.post(null, '[a](http://x.example)')
+      expect(w.slack.posts().map((p) => p.text)).toEqual(['[a](http://x.example)', '<http://x.example|a>'])
+    })
+    it.each(PAYLOADS)('an offer carrying %s posts no link or ping, and keeps the owner mention', async (payload) => {
+      const w = await deskWorld()
+      const { c } = control()
+      const offer = anOffer({ summary: payload, why: payload, choices: [{ kind: 'sendToSession', sessionId: 's', message: payload }] })
+      await postOffer(w.bridge, c, offer, { ownerId: 'U1', nameUsers: true })
+      const text = w.slack.posts().at(-1)?.text ?? ''
+      expect(text).not.toMatch(BAD)
+      expect(text).toContain('<@U1>')
+    })
+    it.each(PAYLOADS)('a brief carrying %s posts no link or ping in any post', async (payload) => {
+      const w = await deskWorld()
+      const { c } = control()
+      const offer = anOffer({ summary: payload, why: payload })
+      await postBrief(w.bridge, c, { nightlies: [payload], doneForYou: [payload], goalsAtRisk: [payload], offers: [offer] }, { ownerId: 'U1', nameUsers: true })
+      const posts = w.slack.posts()
+      expect(posts).toHaveLength(2)
+      for (const p of posts) { expect(p.text).not.toMatch(BAD); expect(p.text).toContain('<@U1>') }
+    })
+    it('a reply to the owner is posted as given', async () => {
+      const w = await deskWorld()
+      const { c } = control([anOffer({ slack: { channel: 'C0FAKE001', ts: '5.1' } })], 'See [here](http://x.example)')
+      proactiveDesk({ ...w.parts, proactive: c })
+      await w.say('5.1', 'yes')
+      expect(w.slack.posts().at(-1)?.text).toBe('See [here](http://x.example)')
+    })
+  })
   it('an empty channel id on a recorded post is logged', async () => {
     const w = await deskWorld()
     const { c, recorded } = control()

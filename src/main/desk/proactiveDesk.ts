@@ -4,8 +4,8 @@ import { briefText, offerText, parseAnswer, type Brief, type SlackTextOptions } 
 import type { SlackBridge } from '../slack/slackBridge'
 import type { DeskParts, DeskPiece, ProactiveDeskControl } from './deskPiece'
 
-/** Apiary asking, not answering what the owner wrote: it ticks no receipt. */
-const ASKING_NOT_ANSWERING = { answers: false }
+/** Apiary asking, not answering what the owner wrote: it ticks no receipt. The text is final Slack text, never Markdown-converted. */
+const ASKING_NOT_ANSWERING = { answers: false, plain: true }
 
 /** One offer as a top-level message, remembered by its ts so a reply in its thread answers it. */
 export async function postOffer(bridge: SlackBridge, control: ProactiveDeskControl, offer: Offer, opts: SlackTextOptions): Promise<void> {
@@ -35,7 +35,7 @@ export const proactiveDesk: DeskPiece = ({ bridge, proactive }: DeskParts) => {
     if (answer === null) return false
     const reply = proactive.answer(offer.id, answer)
     if (reply === null) await bridge.actioned(m.thread, m.ts)
-    else await bridge.post(m.thread, reply, { answers: true })
+    else await bridge.post(m.thread, reply, { answers: true, plain: true })
     return true
   })
 }

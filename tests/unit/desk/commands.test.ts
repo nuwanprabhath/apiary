@@ -94,6 +94,15 @@ describe('commands', () => {
       const text = w.slack.posts().at(-1)?.text
       expect(text).toContain('&lt;!channel&gt; ask a reviewer')
     })
+    it.each(['[Retry job](http://evil.example)', '[here](!channel)', '[y](!subteam^S1)', '[x](@U9)'])('a goal titled %s posts no link or ping', async (title) => {
+      const w = await deskWorld()
+      const p = proactive()
+      commands({ ...w.parts, proactive: { ...p.c, nameUsers: () => true, goals: () => [{ id: 'g', title, status: 'confirmed', createdAt: 1, sources: [], watching: [] }] } })
+      await w.say('', 'goals', 'task')
+      const text = w.slack.posts().at(-1)?.text ?? ''
+      expect(text).not.toMatch(/<http|<!channel|<!here|<!subteam|<@U9/)
+      expect(text).toContain(title)
+    })
     it('off today says what it holds', async () => {
       const w = await deskWorld()
       commands({ ...w.parts, proactive: proactive().c })
