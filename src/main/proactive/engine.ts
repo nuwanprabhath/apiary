@@ -141,7 +141,6 @@ export class Engine {
     if (!awayCardEmpty(card)) this.d.deliver.awayCard(awayCardText(card))
   }
 
-  /** A turn Regent was woken for has ended. */
   turnEnded(): void {
     this.inFlight = Math.max(0, this.inFlight - 1)
     if (this.inFlight === 0) this.routine = null
