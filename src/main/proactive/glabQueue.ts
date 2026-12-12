@@ -1,7 +1,16 @@
 import type { GlabRunner, PipelineReads } from './ports'
-import { pipelinesQuery, restJob, toPipelineNow, type PipelineNow } from './glabQueries'
+import { pipelinesQuery, rec, restJob, toPipelineNow, type PipelineNow } from './glabQueries'
 
-export type GlabExec = (bin: string, args: string[], o?: { env?: Record<string, string> }) => Promise<{ stdout: string }>
+export interface GlabExecOptions {
+  env?: Record<string, string>
+  timeoutMs?: number
+}
+export type GlabExec = (bin: string, args: string[], o?: GlabExecOptions) => Promise<{ stdout: string }>
+
+const POLL_TIMEOUT_MS = 30_000
+const READ_TIMEOUT_MS = 15_000
+const CI_TIMEOUT_MS = 30_000
+const OWN_RETRIES_KEPT = 200
 
 const ID = '(?:\\d+|[A-Za-z0-9_.%-]+)'
 const QUERY_STRING = '(?:\\?[A-Za-z0-9_=&%.,\\[\\]-]*)?'
@@ -13,42 +22,54 @@ const READ_PATHS: RegExp[] = [
   new RegExp(`^/projects/${ID}/runners${QUERY_STRING}$`),
 ]
 const METHOD_TRICK = /(^|\s)-(X|-method|f|F|-field|-raw-field)\b/
+const CLIMBING = /\.\.|%2e/i
 
-interface Batch<T> {
+interface Batch {
   ids: number[]
-  waiters: Array<{ resolve: (v: T) => void; reject: (e: unknown) => void }>
+  waiters: Array<{ resolve: (v: PipelineNow[] | null) => void; reject: (e: unknown) => void }>
 }
 
-/** Every glab process the feature starts: at most `maxProcs` at once, one batched poll per project. */
+interface GqlBatch {
+  project: string
+  query: string
+  vars: Record<string, string | number>
+  waiters: Array<{ resolve: (v: unknown) => void; reject: (e: unknown) => void }>
+}
+
+/**
+ * Every glab process the feature starts: at most `maxProcs` at once, one batched poll per project.
+ * `get` reads under the maintainer's login; `agentGet` is the one that runs under the agents'
+ * read-only token (`readEnv`), for Regent's `gitlab_read` tool.
+ */
 export class GlabQueue implements GlabRunner, PipelineReads {
   private active = 0
   private readonly waiting: Array<() => void> = []
-  private readonly pending = new Map<string, Batch<PipelineNow[] | null>>()
+  private readonly pending = new Map<string, Batch>()
   private readonly running = new Set<string>()
-  private readonly pendingGql = new Map<string, { project: string; query: string; vars: Record<string, string | number>; waiters: Array<{ resolve: (v: unknown) => void; reject: (e: unknown) => void }> }>()
+  private readonly pendingGql = new Map<string, GqlBatch>()
+  /** Invalidated by: never stale, bounded to the last OWN_RETRIES_KEPT retries (oldest dropped). */
+  private readonly ownRetries = new Set<string>()
   private readonly maxProcs: number
 
   constructor(private readonly o: { exec: GlabExec; glabPath: string; maxProcs?: number; now?: () => number; readEnv?: Record<string, string> }) {
     this.maxProcs = o.maxProcs ?? 2
   }
 
+  /** A freed slot goes straight to the first waiter, so nobody arriving in between can take it. */
   private async slot<T>(run: () => Promise<T>): Promise<T> {
     if (this.active >= this.maxProcs) await new Promise<void>((r) => this.waiting.push(r))
-    this.active += 1
+    else this.active += 1
     try {
       return await run()
     } finally {
-      this.active -= 1
-      this.waiting.shift()?.()
+      const next = this.waiting.shift()
+      if (next === undefined) this.active -= 1
+      else next()
     }
   }
 
-  private readOpts(): { env?: Record<string, string> } | undefined {
-    return this.o.readEnv === undefined ? undefined : { env: this.o.readEnv }
-  }
-
-  private async json(args: string[]): Promise<unknown> {
-    const { stdout } = await this.slot(() => this.o.exec(this.o.glabPath, args, this.readOpts()))
+  private async json(args: string[], timeoutMs: number, env?: Record<string, string>): Promise<unknown> {
+    const { stdout } = await this.slot(() => this.o.exec(this.o.glabPath, args, env === undefined ? { timeoutMs } : { env, timeoutMs }))
     return JSON.parse(stdout) as unknown
   }
 
@@ -73,7 +94,7 @@ export class GlabQueue implements GlabRunner, PipelineReads {
     try {
       const args = ['api', 'graphql', '-f', `query=${entry.query}`]
       for (const [k, v] of Object.entries(entry.vars)) args.push('-F', `${k}=${String(v)}`)
-      const result = await this.json(args)
+      const result = await this.json(args, POLL_TIMEOUT_MS)
       for (const w of entry.waiters) w.resolve(result)
     } catch (e) {
       for (const w of entry.waiters) w.reject(e)
@@ -105,8 +126,8 @@ export class GlabQueue implements GlabRunner, PipelineReads {
     this.running.add(project)
     try {
       const args = ['api', 'graphql', '-f', `query=${pipelinesQuery(batch.ids)}`, '-F', `path=${project}`]
-      const data = (await this.json(args)) as { data?: { project?: Record<string, unknown> | null } } | null
-      const nodes = data?.data?.project ?? {}
+      const answer = rec(await this.json(args, POLL_TIMEOUT_MS))
+      const nodes = rec(rec(answer?.data)?.project) ?? {}
       const found = Object.values(nodes).flatMap((n) => toPipelineNow(project, n) ?? [])
       for (const w of batch.waiters) w.resolve(found)
     } catch (e) {
@@ -116,14 +137,36 @@ export class GlabQueue implements GlabRunner, PipelineReads {
     }
   }
 
+  private read(path: string, env?: Record<string, string>): Promise<unknown> {
+    if (METHOD_TRICK.test(path) || CLIMBING.test(path) || !READ_PATHS.some((re) => re.test(path))) return Promise.reject(new Error(`glab read refused: ${path}`))
+    return this.json(['api', path], READ_TIMEOUT_MS, env)
+  }
+
+  /** Regent's own reads, under the maintainer's login. */
   get(path: string): Promise<unknown> {
-    if (METHOD_TRICK.test(path) || !READ_PATHS.some((re) => re.test(path))) return Promise.reject(new Error(`glab read refused: ${path}`))
-    return this.json(['api', path])
+    return this.read(path)
+  }
+
+  /** The `gitlab_read` tool's reads, under the agents' read-only token. */
+  agentGet(path: string): Promise<unknown> {
+    return this.read(path, this.o.readEnv)
   }
 
   async ciJob(op: 'retry' | 'cancel', project: string, jobId: number): Promise<string> {
-    const { stdout } = await this.slot(() => this.o.exec(this.o.glabPath, ['ci', op, String(jobId), '-R', project]))
+    const { stdout } = await this.slot(() => this.o.exec(this.o.glabPath, ['ci', op, String(jobId), '-R', project], { timeoutMs: CI_TIMEOUT_MS }))
+    if (op === 'retry') {
+      this.ownRetries.add(`${project}\u0000${String(jobId)}`)
+      if (this.ownRetries.size > OWN_RETRIES_KEPT) {
+        const oldest = this.ownRetries.values().next()
+        if (oldest.done !== true) this.ownRetries.delete(oldest.value)
+      }
+    }
     return stdout
+  }
+
+  /** True when Apiary itself retried this job (so the retry is not the person's). */
+  isOwnRetry(project: string, jobId: number): boolean {
+    return this.ownRetries.has(`${project}\u0000${String(jobId)}`)
   }
 
   async job(project: string, jobId: number): Promise<{ id: number; name: string; status: string; userName: string | null; pipelineId: number } | null> {

@@ -23,6 +23,19 @@ describe('Baselines', () => {
     await b.warm('p', 'j')
     expect(load).toHaveBeenCalledTimes(2)
   })
+  it('does not reload a job with no history on every poll, for 30 minutes', async () => {
+    let t = 0
+    const load = vi.fn(() => Promise.resolve([[], []]))
+    const b = new Baselines(load, () => t)
+    await b.warm('p', 'j')
+    await b.warm('p', 'j')
+    t = 30 * 60_000 - 1
+    await b.warm('p', 'j')
+    expect(load).toHaveBeenCalledTimes(1)
+    t = 30 * 60_000
+    await b.warm('p', 'j')
+    expect(load).toHaveBeenCalledTimes(2)
+  })
   it('keeps no baseline for a job with no history', async () => {
     const b = new Baselines(() => Promise.resolve([[], []]), () => 0)
     await b.warm('p', 'j')

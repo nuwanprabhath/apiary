@@ -12,6 +12,12 @@ export interface Detected {
 const ENDED = ['success', 'failed', 'canceled', 'skipped']
 const min = (ms: number): number => Math.round(ms / 60_000)
 
+/** Pending jobs GitLab has not given a queued time yet are measured from when they were queued. */
+export function withQueuedFor(p: PipelineNow, nowMs: number): PipelineNow {
+  if (!p.jobs.some((j) => j.status === 'pending' && j.queuedMs === null)) return p
+  return { ...p, jobs: p.jobs.map((j) => (j.status === 'pending' && j.queuedMs === null ? { ...j, queuedMs: Math.max(0, nowMs - (j.queuedAt ?? p.createdAt)) } : j)) }
+}
+
 /** What changed between two looks at a pipeline; each anomaly fires once, on the change. */
 export function detect(
   prev: PipelineNow | null,
@@ -20,6 +26,7 @@ export function detect(
   runnersOnline: (job: JobNow) => boolean | null,
   nowMs: number,
 ): Detected[] {
+  now = withQueuedFor(now, nowMs)
   const out: Detected[] = []
   const was = (id: number): JobNow | undefined => prev?.jobs.find((j) => j.id === id)
   for (const job of now.jobs) {
@@ -38,9 +45,11 @@ export function detect(
       out.push({ kind: 'pipelineOverrun', job, facts: { job: job.name, runMin: min(job.runMs), medianMin: min(b.medianRunMs) } })
     }
   }
-  const manual = now.jobs.find((j) => j.manual && j.status === 'manual')
-  if (manual !== undefined && now.status === 'manual' && prev?.status !== 'manual') {
-    out.push({ kind: 'pipelineBlocked', job: manual, facts: { job: manual.name, stage: manual.stage } })
+  const manual = now.jobs.filter((j) => j.manual && j.status === 'manual')
+  const first = manual[0]
+  const holdsLater = first !== undefined && now.jobs.some((j) => (j.status === 'created' || j.status === 'manual') && j.stage !== first.stage)
+  if (first !== undefined && holdsLater && now.status === 'manual' && prev?.status !== 'manual') {
+    out.push({ kind: 'pipelineBlocked', job: first, facts: { job: first.name, stage: first.stage, jobs: manual.map((j) => j.name).join(',') } })
   }
   const finished = ENDED.includes(now.status) && prev !== null && !ENDED.includes(prev.status)
   if (finished && now.status === 'failed') {

@@ -30,8 +30,35 @@ describe('pipeline anomalies', () => {
     const later = { ...firstJob(p), id: firstJob(p).id + 1, status: 'created', manual: false, stage: 'release' }
     const now = { ...p, status: 'manual', finishedAt: null, jobs: [manual, later] }
     const d = detect({ ...now, status: 'running' }, now, base, () => null, p.createdAt)
-    expect(d).toEqual([expect.objectContaining({ kind: 'pipelineBlocked', facts: { job: manual.name, stage: 'deploy' } })])
+    expect(d).toEqual([expect.objectContaining({ kind: 'pipelineBlocked', facts: { job: manual.name, stage: 'deploy', jobs: manual.name } })])
     expect(detect(now, now, base, () => null, p.createdAt)).toEqual([])
+  })
+  it('every manual job is named, comma-joined', () => {
+    const p = loadPipeline('release-board-failed')
+    const a = { ...firstJob(p), status: 'manual', manual: true, stage: 'deploy', name: 'deploy-a' }
+    const b = { ...a, id: a.id + 1, name: 'deploy-b' }
+    const later = { ...a, id: a.id + 2, status: 'created', manual: false, stage: 'release', name: 'rel' }
+    const now = { ...p, status: 'manual', finishedAt: null, jobs: [a, b, later] }
+    const d = detect({ ...now, status: 'running' }, now, base, () => null, p.createdAt)
+    expect(d[0]?.facts).toMatchObject({ job: 'deploy-a', jobs: 'deploy-a,deploy-b' })
+  })
+  it('a manual job with nothing after it blocks nothing', () => {
+    const p = loadPipeline('release-board-failed')
+    const manual = { ...firstJob(p), status: 'manual', manual: true, stage: 'deploy' }
+    const done = { ...firstJob(p), id: manual.id + 1, status: 'success', manual: false, stage: 'build' }
+    const now = { ...p, status: 'manual', finishedAt: null, jobs: [manual, done] }
+    expect(detect({ ...now, status: 'running' }, now, base, () => null, p.createdAt)).toEqual([])
+  })
+  it('a pending job whose queued time GitLab has not filled is measured from when it was queued', () => {
+    const p = loadPipeline('stuck')
+    const job = { ...firstJob(p), status: 'pending', queuedMs: null, queuedAt: p.createdAt, tags: [] }
+    const now = { ...p, jobs: [job] }
+    const d = detect(null, now, base, () => null, p.createdAt + 3_600_000)
+    expect(d.map((x) => x.kind)).toEqual(['pipelineStuck'])
+    expect(d[0]?.facts).toMatchObject({ queuedMin: 60, limitMin: 2 })
+    expect(detect(null, now, base, () => null, p.createdAt + 60_000)).toEqual([])
+    const noStamp = { ...now, jobs: [{ ...job, queuedAt: null }] }
+    expect(detect(null, noStamp, base, () => null, p.createdAt + 3_600_000).map((x) => x.kind)).toEqual(['pipelineStuck'])
   })
   it('failed and finished fire once, on the change', () => {
     const failed = loadPipeline('release-board-failed')

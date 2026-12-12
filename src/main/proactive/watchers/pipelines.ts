@@ -4,9 +4,9 @@ import { subjectKey } from '@shared/domain/proactive'
 import { errorMessage } from '@shared/errors'
 import { fireAndForget } from '../../log/fireAndForget'
 import { log } from '../../log/logger'
-import { detect, NO_HISTORY_STUCK_MS, type Detected } from '../anomalies'
+import { detect, NO_HISTORY_STUCK_MS, withQueuedFor, type Detected } from '../anomalies'
 import type { Baselines } from '../baselines'
-import type { JobNow, PipelineNow } from '../glabQueries'
+import { restJob, type JobNow, type PipelineNow } from '../glabQueries'
 import type { SignalSink } from '../ports'
 
 export const DUE_TODAY_MS = 2 * 60_000
@@ -31,6 +31,8 @@ export interface PipelinesDeps {
   setTimer: (fn: () => void, ms: number) => unknown
   clearTimer: (handle: unknown) => void
   allowed: () => boolean
+  /** True when Apiary itself retried that job. */
+  isOwnRetry: (project: string, jobId: number) => boolean
 }
 
 interface Item {
@@ -124,25 +126,36 @@ export class PipelinesWatcher {
   }
 
   private async pollProject(project: string, items: Item[], schedules: Map<string, Promise<number | null>>): Promise<void> {
-    try {
-      const wanted = new Map<number, Item>()
-      for (const item of items) {
-        const s = item.subject
+    const wanted: Array<{ item: Item; id: number }> = []
+    for (const item of items) {
+      const s = item.subject
+      try {
         const id = s.type === 'pipeline' ? s.id : s.type === 'schedule' ? await this.latestOfSchedule(project, s.id, schedules) : null
-        if (id !== null) wanted.set(id, item)
+        if (id === null) item.nextAt = this.d.now() + this.interval(item)
+        else wanted.push({ item, id })
+      } catch (e) {
+        log.warn('proactive', 'schedule lookup failed', { project, error: errorMessage(e) })
+        this.failed(item, this.d.now())
       }
-      const found = wanted.size === 0 ? [] : await this.d.queue.pipelines(project, [...wanted.keys()])
+    }
+    if (wanted.length === 0) return
+    try {
+      const found = await this.d.queue.pipelines(project, [...new Set(wanted.map((w) => w.id))])
       if (found === null) return
       const now = this.d.now()
-      for (const [id, item] of wanted) {
+      for (const { item, id } of wanted) {
         const pipeline = found.find((p) => p.id === id)
-        if (pipeline === undefined) { this.failed(item, now); continue }
-        await this.apply(item, pipeline, now)
+        if (pipeline === undefined) this.failed(item, now)
+        else await this.apply(item, pipeline, now)
       }
     } catch (e) {
       log.warn('proactive', 'pipeline poll failed', { project, error: errorMessage(e) })
-      for (const item of items) this.failed(item, this.d.now())
+      for (const { item } of wanted) this.failed(item, this.d.now())
     }
+  }
+
+  private interval(item: Item): number {
+    return item.dueToday ? DUE_TODAY_MS : OTHER_MS
   }
 
   private failed(item: Item, now: number): void {
@@ -156,25 +169,41 @@ export class PipelinesWatcher {
   private async apply(item: Item, pipeline: PipelineNow, now: number): Promise<void> {
     item.failures = 0
     item.unknown = false
-    item.nextAt = now + (item.dueToday ? DUE_TODAY_MS : OTHER_MS)
+    item.nextAt = now + this.interval(item)
     const prev = item.last
-    item.last = pipeline
+    item.last = withQueuedFor(pipeline, now)
     const project = pipeline.project
-    this.userRetries(prev, pipeline, now)
+    await this.userRetries(prev, pipeline, now)
     await this.warmBaselines(project, pipeline)
-    const online = await this.runnersFor(project, pipeline)
+    const online = await this.runnersFor(project, item.last)
     const found = detect(prev, pipeline, (job) => this.d.baselines.get(project, job), (job) => online(job), now)
     const subject: SubjectRef = { type: 'pipeline', project, id: pipeline.id }
     for (const f of found) this.emit(f.job === undefined ? subject : { type: 'job', project, id: f.job.id }, SIGNAL_KINDS[f.kind], f.facts, now)
   }
 
-  private userRetries(prev: PipelineNow | null, now: PipelineNow, at: number): void {
+  /**
+   * A new job with the name of an earlier retried one is only a candidate: the pipeline's user is its
+   * creator, so the job's own user decides, and a retry Apiary made itself is never the person's.
+   */
+  private async userRetries(prev: PipelineNow | null, now: PipelineNow, at: number): Promise<void> {
     const owner = this.d.owner()
     if (prev === null || owner === null) return
     for (const job of now.jobs) {
-      if (prev.jobs.some((j) => j.id === job.id) || job.userName !== owner) continue
-      if (!prev.jobs.some((j) => j.name === job.name)) continue
+      if (prev.jobs.some((j) => j.id === job.id)) continue
+      const earlier = now.jobs.filter((j) => j.name === job.name && j.id < job.id && j.retried).sort((x, y) => y.id - x.id)[0]
+      if (earlier === undefined || !prev.jobs.some((j) => j.id === earlier.id)) continue
+      if (this.d.isOwnRetry(now.project, earlier.id)) continue
+      if ((await this.jobUser(now.project, job.id)) !== owner) continue
       this.d.onUserAction({ id: randomUUID(), at, kind: 'jobRetried', subject: { type: 'job', project: now.project, id: job.id } })
+    }
+  }
+
+  private async jobUser(project: string, jobId: number): Promise<string | null> {
+    try {
+      return restJob(await this.d.queue.get(`/projects/${encodeURIComponent(project)}/jobs/${String(jobId)}`))?.userName ?? null
+    } catch (e) {
+      log.warn('proactive', 'job lookup failed', { project, error: errorMessage(e) })
+      return null
     }
   }
 

@@ -10,6 +10,8 @@ export interface JobNow {
   userName: string | null
   pipelineId: number
   retried: boolean
+  /** When it began waiting for a runner (queued_at, else created), or null. */
+  queuedAt: number | null
 }
 
 export interface PipelineNow {
@@ -22,7 +24,7 @@ export interface PipelineNow {
   jobs: JobNow[]
 }
 
-const PIPELINE_FRAGMENT = 'fragment P on Pipeline { id status ref createdAt finishedAt user { username } jobs(first: 100) { nodes { id name status stage { name } queuedDuration duration tags manualJob retried createdAt startedAt finishedAt pipeline { id } } } }'
+const PIPELINE_FRAGMENT = 'fragment P on Pipeline { id status ref createdAt finishedAt user { username } jobs(first: 100) { nodes { id name status stage { name } queuedDuration duration tags manualJob retried queuedAt createdAt startedAt finishedAt pipeline { id } } } }'
 
 /** One aliased `pN: pipeline(id: …)` per watched pipeline, so a project costs one call. */
 export function pipelinesQuery(ids: number[]): string {
@@ -30,7 +32,7 @@ export function pipelinesQuery(ids: number[]): string {
   return `query($path: ID!) { project(fullPath: $path) { ${fields} } }\n${PIPELINE_FRAGMENT}`
 }
 
-function rec(v: unknown): Record<string, unknown> | null {
+export function rec(v: unknown): Record<string, unknown> | null {
   return typeof v === 'object' && v !== null && !Array.isArray(v) ? Object.fromEntries(Object.entries(v)) : null
 }
 
@@ -76,7 +78,7 @@ function gqlJob(raw: unknown, fallbackPipeline: number, userName: string | null)
     id, name: j.name, status, stage: typeof stage?.name === 'string' ? stage.name : '',
     queuedMs: seconds(j.queuedDuration), runMs: seconds(j.duration), tags: tagStrings(j.tags),
     manual: j.manualJob === true, userName, pipelineId: numericId(rec(j.pipeline)?.id) ?? fallbackPipeline,
-    retried: j.retried === true,
+    retried: j.retried === true, queuedAt: ms(j.queuedAt) ?? ms(j.createdAt),
   }
 }
 
@@ -106,6 +108,7 @@ export function restJob(raw: unknown, fallbackPipeline = 0): JobNow | null {
     queuedMs: seconds(j.queued_duration), runMs: seconds(j.duration), tags: tagStrings(j.tag_list),
     manual: j.when === 'manual' || status === 'manual', userName: userOf(j.user),
     pipelineId: numericId(rec(j.pipeline)?.id) ?? fallbackPipeline, retried: j.retried === true,
+    queuedAt: ms(j.queued_at) ?? ms(j.created_at),
   }
 }
 
