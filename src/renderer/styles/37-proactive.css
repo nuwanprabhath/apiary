@@ -93,7 +93,6 @@
 .resident-badge[data-importance="important"] .resident-offers { background: var(--warning); }
 .resident-badge[data-importance="urgent"] .resident-offers { background: var(--danger); }
 
-/* Settings → Regent → Proactive. */
 .proactive-section { display: flex; flex-direction: column; gap: var(--space-lg); margin-top: var(--space-lg); }
 .proactive-groups { display: flex; flex-direction: column; }
 .proactive-group-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-sm) 0; border-top: 1px solid var(--border); }

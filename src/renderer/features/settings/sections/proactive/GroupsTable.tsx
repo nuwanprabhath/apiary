@@ -13,7 +13,6 @@ export const GROUP_LABELS: Record<ActionGroup, { label: string; help: string }> 
 
 const MODE_CHOICES: [GroupMode, string][] = [['act', 'Act'], ['ask', 'Ask'], ['off', 'Off']]
 
-/** How much Regent may do alone, per kind of action. Each change saves at once. */
 export function GroupsTable({ groups }: { groups: ProactiveSettings['groups'] }): JSX.Element {
   return (
     <div className="proactive-groups" data-testid="proactive-groups" role="table" aria-label="How much Regent may do alone">

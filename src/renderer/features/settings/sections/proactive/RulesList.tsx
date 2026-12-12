@@ -18,7 +18,6 @@ function scopeText(scope: RuleScope): string {
 
 const evidenceCount = (r: LearnedRule): number => r.evidence.offerIds.length + r.evidence.actionIds.length
 
-/** What Regent learned from your answers: where it applies, what it does, what it is based on. */
 export function RulesList({ rules }: { rules: readonly LearnedRule[] }): JSX.Element {
   if (rules.length === 0) {
     return <span className="settings-help" data-testid="proactive-rules-empty">Nothing learned yet. After you answer similar offers the same way, Regent asks whether to stop asking.</span>

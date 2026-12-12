@@ -15,7 +15,6 @@ import { ProactiveConsentDialog } from './proactive/ProactiveConsentDialog'
 import { RoutinesEditor } from './proactive/RoutinesEditor'
 import { RulesList } from './proactive/RulesList'
 
-/** The five kinds of processing proactive mode asks about, in the order the dialog lists them. */
 const CONSENT_FEATURES: readonly string[] = ['proactiveRegent', 'proactiveSlack', 'gitlabWatching', 'presenceDetection', 'learningFromActions']
 
 const REACH: [Exclude<Importance, 'minor'>, string][] = [['important', 'Important and urgent'], ['urgent', 'Urgent only']]
@@ -125,7 +124,7 @@ function LimitsCard({ p }: { p: ProactiveSettings }): JSX.Element {
   )
 }
 
-/** Settings → Regent → Proactive. Every control saves at once; turning the mode on asks for consent first. */
+/** Every control saves at once; turning the mode on asks for consent first. */
 export function ProactiveSection(): JSX.Element {
   const p = useAppSettings().proactive
   const state = useProactive()
