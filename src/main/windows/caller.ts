@@ -10,6 +10,7 @@ export interface Caller {
   isDestroyed(): boolean
   once(event: 'destroyed', listener: () => void): unknown
   on(event: 'did-navigate', listener: () => void): unknown
+  on(event: 'render-process-gone', listener: (event: unknown, details: { reason: string; exitCode: number }) => void): unknown
 }
 
 export interface RemoteEvent { sender: Caller }

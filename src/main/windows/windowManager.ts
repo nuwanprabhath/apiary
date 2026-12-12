@@ -7,6 +7,7 @@ import { minimumWidth, widenedBounds } from './windowWidth'
 import { guardNavigation } from './navigationGuard'
 import { watchContextMenu } from './contextMenu'
 import { log } from '../log/logger'
+import { reloadOnCrash } from './rendererCrash'
 import { closeGraceMs } from './closeGrace'
 import { fireAndForget } from '../log/fireAndForget'
 import type { SessionLayoutStore, WindowLayoutRecord, WindowShape } from './sessionLayoutStore'
@@ -231,6 +232,11 @@ export class WindowManager {
     if (chrome === 'custom') win.setMenuBarVisibility(false)
     guardNavigation(win.webContents, (url) => shell.openExternal(url))
     watchContextMenu(win.webContents)
+    reloadOnCrash(win.webContents, {
+      reload: () => { if (!win.isDestroyed()) win.webContents.reload() },
+      now: Date.now,
+      log: (message, data) => { log.warn('window', message, data) },
+    })
     // Captured now: by the time `closed` fires the webContents is destroyed, and touching it throws
     // `Object has been destroyed`, uncaught in an emitter callback.
     const webContentsId = win.webContents.id
