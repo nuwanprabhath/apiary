@@ -20,6 +20,7 @@ export interface ExecutorDeps {
 }
 
 export interface Reservation { release(): void }
+export interface ExecOutcome { ran: boolean; text: string }
 
 const chosenAction = (offer: Offer): OfferAction | undefined => (offer.chosen === null ? undefined : offer.choices[offer.chosen])
 /** The action's own job, never the subject the agent wrote on the offer. */
@@ -62,37 +63,41 @@ export class Executor {
 
   investigationEnded(offerId: string): void { this.investigations.delete(offerId) }
 
-  async execute(offerId: string): Promise<string> {
+  async execute(offerId: string): Promise<string> { return (await this.executeOutcome(offerId)).text }
+
+  /** `ran` is true only when the action itself ran and succeeded. */
+  async executeOutcome(offerId: string): Promise<ExecOutcome> {
     const { service } = this.deps
-    if (this.running.has(offerId)) return 'Already running.'
+    const refused = (text: string): ExecOutcome => ({ ran: false, text })
+    if (this.running.has(offerId)) return refused('Already running.')
     const offer = service.offers.get(offerId)
     const action = offer === null ? undefined : chosenAction(offer)
-    if (offer === null || offer.state !== 'approved' || action === undefined) return 'Nothing to run.'
+    if (offer === null || offer.state !== 'approved' || action === undefined) return refused('Nothing to run.')
     const group = groupOf(action)
     if (this.deps.settings().groups[group] === 'off') {
       const why = `${group} is switched off in Settings → Regent → Proactive.`
       service.apply(offerId, { kind: 'report', text: why })
-      return why
+      return refused(why)
     }
     const slot = this.reserve(offer)
-    if (typeof slot === 'string') { service.apply(offerId, { kind: 'report', text: slot }); return slot }
+    if (typeof slot === 'string') { service.apply(offerId, { kind: 'report', text: slot }); return refused(slot) }
     this.running.add(offerId)
     try {
-      if (!spendApproval(service, offerId)) { slot.release(); return 'This offer was already used.' }
+      if (!spendApproval(service, offerId)) { slot.release(); return refused('This offer was already used.') }
       const stale = await this.preflight(offer, action)
       if (stale !== null) {
         slot.release()
         service.apply(offerId, { kind: 'supersede', why: stale })
-        return stale
+        return refused(stale)
       }
       const result = await this.deps.runner.run(action, offer)
       service.apply(offerId, { kind: 'report', text: result })
-      return result
+      return { ran: true, text: result }
     } catch (e) {
       slot.release()
       const text = `Failed: ${errorMessage(e)}`
       service.apply(offerId, { kind: 'report', text })
-      return text
+      return refused(text)
     } finally {
       this.running.delete(offerId)
     }

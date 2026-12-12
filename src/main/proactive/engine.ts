@@ -1,49 +1,19 @@
-import type { ActivityEntry, Importance, Offer, Presence, Reach, Routine, Signal } from '@shared/domain/proactive'
-import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
+import type { ActivityEntry, Importance, Offer, Presence, Reach, Routine, Signal, SubjectRef } from '@shared/domain/proactive'
+import { errorMessage } from '@shared/errors'
 import { fireAndForget } from '../log/fireAndForget'
+import { log } from '../log/logger'
 import { awayCardEmpty, awayCardText } from './awayCard'
+import { mayActAlone } from './engineAutonomy'
+import type { Deliver, EngineDeps } from './engineTypes'
 import { checkBackWake, editWake, highestReach, reviewWake, routineWake, signalsWake } from './engineWake'
-import { allows } from './gate'
-import { backOff, suggest, scopeKeyOf } from './learning'
+import { backOff, suggest } from './learning'
 import { BASE_IMPORTANCE, decide } from './policy'
 import { ReachLimiter } from './reach'
-import { buildSnapshot, snapshotChanged, type ItemState } from './snapshot'
-import type { ActionLog } from './actionLog'
-import type { GoalBoardImpl } from './goals'
-import type { Executor } from './executor'
-import type { PresenceSource } from './ports'
-import type { ProactiveService } from './proactiveService'
+import { buildSnapshot, snapshotChanged } from './snapshot'
 import type { Transition } from './offers'
 import type { Brief } from './slackFormat'
 
-export interface Deliver {
-  inApp(offer: Offer, notify: boolean): void
-  slack(offer: Offer): Promise<void>
-  slackBatch(offers: Offer[]): Promise<void>
-  brief(b: Brief, reach: Reach): Promise<void>
-  awayCard(text: string): void
-}
-
-export interface EngineDeps {
-  service: ProactiveService
-  executor: Pick<Executor, 'execute'>
-  goals: GoalBoardImpl
-  actions: ActionLog
-  presence: PresenceSource
-  seenAt: (sessionId: string) => number | null
-  settings: () => ProactiveSettings
-  /** Sends one proactive turn to Regent; resolves when it is queued. Gated by `proactiveRegent` at the call site. */
-  wake: (text: string) => Promise<void>
-  deliver: Deliver
-  itemStates: () => ItemState[]
-  sessions: () => { id: string; title: string; status: string }[]
-  allows: (feature: 'proactiveRegent' | 'proactiveSlack') => boolean
-  /** True while the 5-hour usage is at or above Regent's `pauseAboveUsagePercent`; the situation review waits. */
-  usagePaused: () => boolean
-  now: () => number
-  setTimer: (fn: () => void, ms: number) => unknown
-  clearTimer: (t: unknown) => void
-}
+export type { Deliver, EngineDeps }
 
 interface Pending { signal: Signal; firstSeenAt: number; importance: Importance }
 interface Batched { signal: Signal; reach: Reach }
@@ -51,6 +21,7 @@ interface Batched { signal: Signal; reach: Reach }
 const BATCH_MS = 30_000
 const ENGINE_TICK_MS = 60_000
 const KEPT_MAX = 50
+const BRIEF_SUBJECT: SubjectRef = { type: 'routine', id: 'brief' }
 
 const isGone = (p: Presence): boolean => p.kind === 'away' || p.kind === 'outsideHours'
 
@@ -58,15 +29,19 @@ const isGone = (p: Presence): boolean => p.kind === 'away' || p.kind === 'outsid
 export class Engine {
   private readonly pending = new Map<string, Pending>()
   private batch: Batched[] = []
-  /** Signals a wake could not take (`proactiveRegent` off); the next allowed wake carries them. */
+  /** Signals a wake could not take (privacy gate, a pause or a failed send); the next wake carries them. */
   private kept: Batched[] = []
   private batchTimer: unknown = null
   private tickTimer: unknown = null
+  private pauseTimer: unknown = null
+  private pausedUntil: number | null = null
   private readonly recheckTimers = new Set<unknown>()
   private held: Offer[] = []
   private readonly reachOf = new Map<string, Reach>()
   private readonly limiter: ReachLimiter
   private routine: Routine | null = null
+  /** Wakes sent whose turn has not ended. The routine marker is trusted only when the routine's is the one turn. */
+  private inFlight = 0
   private lastReview: string | null = null
   private leftAt: number | null = null
   private seq = 0
@@ -80,6 +55,7 @@ export class Engine {
   }
 
   ingest(signal: Signal): void {
+    if (this.disposed) return
     const importance = BASE_IMPORTANCE[signal.kind]
     const s: Signal = { ...signal, baseImportance: importance }
     if (s.kind === 'routineDue' || s.kind === 'checkBackDue' || s.kind === 'reviewDue') {
@@ -91,10 +67,11 @@ export class Engine {
 
   /** Called by the offer tool after `service.addOffer`. */
   offered(offer: Offer): void {
+    if (this.disposed) return
     const s = this.d.settings()
     if (!s.enabled) return
     if (s.shadow) { this.activity('shadow', `Would have offered: ${offer.summary}`, false, offer.id); return }
-    if (this.mayActAlone(offer)) {
+    if (!this.paused() && mayActAlone({ offer, settings: s, routine: this.currentRoutine(), executor: this.d.executor })) {
       this.d.service.markAutonomous(offer.id)
       this.d.service.answer(offer.id, { kind: 'yes' }, 'apiary')
       return
@@ -102,16 +79,38 @@ export class Engine {
     fireAndForget(this.deliver(offer), 'proactive')
   }
 
-  /** Called by `send_brief`. */
+  /** Called by `send_brief`: it follows the reach ladder but not the Slack rate limit. */
   async brief(b: Brief): Promise<void> {
+    if (this.disposed) return
     const s = this.d.settings()
     if (!s.enabled) return
     if (s.shadow) { this.activity('shadow', 'Would have sent the brief', false); return }
-    if (isGone(this.d.presence()) && this.d.allows('proactiveSlack') && this.limiter.admit('slack', 'important', 'brief') === 'send') {
-      await this.d.deliver.brief(b, 'slack')
-      return
+    if (!this.paused() && this.ladder(BRIEF_SUBJECT, 'important') === 'slack' && this.d.allows('proactiveSlack')) {
+      this.limiter.admit('slack', 'important', 'brief')
+      try {
+        await this.d.deliver.brief(b, 'slack')
+        return
+      } catch (e) {
+        this.limiter.refund()
+        log.warn('proactive', 'brief to Slack failed; showing it in the app', { error: errorMessage(e) })
+      }
     }
     await this.d.deliver.brief(b, 'inApp')
+  }
+
+  /** Until the pause ends nothing wakes Regent, posts or acts on its own; signals keep collecting. Held in memory only. */
+  pause(ms: number): void {
+    if (this.disposed) return
+    if (this.pauseTimer !== null) this.d.clearTimer(this.pauseTimer)
+    this.pausedUntil = this.d.now() + ms
+    this.pauseTimer = this.d.setTimer(() => { this.resume() }, ms)
+  }
+
+  resume(): void {
+    if (this.pauseTimer !== null) this.d.clearTimer(this.pauseTimer)
+    this.pauseTimer = null
+    this.pausedUntil = null
+    if (!this.disposed && this.kept.length > 0) fireAndForget(this.flush(), 'proactive')
   }
 
   presenceChanged(prev: Presence, next: Presence): void {
@@ -132,21 +131,27 @@ export class Engine {
     if (!awayCardEmpty(card)) this.d.deliver.awayCard(awayCardText(card))
   }
 
-  turnEnded(): void { this.routine = null }
+  /** A turn Regent was woken for has ended. */
+  turnEnded(): void {
+    this.inFlight = Math.max(0, this.inFlight - 1)
+    if (this.inFlight === 0) this.routine = null
+  }
 
-  /** The routine whose turn is running, for the gate's `routineAllowsInvestigate`. */
-  currentRoutine(): Routine | null { return this.routine }
+  /** The routine whose turn is running, for the gate's `routineAllowsInvestigate`; null when another turn may overlap it. */
+  currentRoutine(): Routine | null { return this.inFlight === 1 ? this.routine : null }
 
   dispose(): void {
     this.disposed = true
     this.unsubscribe()
     for (const t of this.recheckTimers) this.d.clearTimer(t)
     this.recheckTimers.clear()
-    if (this.batchTimer !== null) this.d.clearTimer(this.batchTimer)
-    if (this.tickTimer !== null) this.d.clearTimer(this.tickTimer)
+    for (const t of [this.batchTimer, this.tickTimer, this.pauseTimer]) if (t !== null) this.d.clearTimer(t)
     this.batchTimer = null
     this.tickTimer = null
+    this.pauseTimer = null
   }
+
+  private paused(): boolean { return this.pausedUntil !== null && this.d.now() < this.pausedUntil }
 
   private consider(p: Pending): void {
     const sessionId = p.signal.subject.type === 'session' ? p.signal.subject.id : null
@@ -177,7 +182,12 @@ export class Engine {
     this.batch = []
     if (items.length === 0) return
     const reach = highestReach(items.map((i) => i.reach))
-    const sent = await this.wakeWith(() => signalsWake(reach, this.snapshot(items.map((i) => i.signal))))
+    let sent = false
+    try {
+      sent = await this.wakeWith(() => signalsWake(reach, this.snapshot(items.map((i) => i.signal))))
+    } catch (e) {
+      log.warn('proactive', 'waking Regent failed; the signals wait for the next wake', { error: errorMessage(e) })
+    }
     if (!sent) this.kept = items.slice(-KEPT_MAX)
   }
 
@@ -187,7 +197,7 @@ export class Engine {
     if (s.kind === 'routineDue') {
       const routineId = s.subject.type === 'routine' ? s.subject.id : null
       const r = settings.routines.find((x) => x.id === routineId)
-      if (r === undefined) return
+      if (r === undefined || !r.enabled) return
       this.routine = r
       let sent = false
       try { sent = await this.wakeWith(() => routineWake(r, this.snapshot([]))) } finally { if (!sent) this.routine = null }
@@ -206,8 +216,14 @@ export class Engine {
   }
 
   private async wakeWith(text: () => string): Promise<boolean> {
-    if (!this.d.allows('proactiveRegent')) return false
-    await this.d.wake(text())
+    if (this.disposed || this.paused() || !this.d.allows('proactiveRegent')) return false
+    this.inFlight += 1
+    try {
+      await this.d.wake(text())
+    } catch (e) {
+      this.inFlight -= 1
+      throw e
+    }
     return true
   }
 
@@ -218,33 +234,32 @@ export class Engine {
     })
   }
 
-  /** An `act` group or rule allows the offer's first choice; a rule's failure kind is read off the offer. */
-  private mayActAlone(offer: Offer): boolean {
-    const action = offer.choices[0]
-    if (action === undefined) return false
-    const s = this.d.settings()
-    const failureKind = scopeKeyOf(offer).split('|')[2] ?? ''
-    const rules = s.rules.flatMap((r) => {
-      const { failureKind: wanted, ...scope } = r.scope
-      if (r.scope.jobPattern !== undefined || (wanted !== undefined && wanted !== failureKind)) return []
-      return [{ ...r, scope }]
-    })
-    return allows({ action, offerId: null, origin: 'cycle' }, [], rules, s.groups, { routineAllowsInvestigate: this.routine?.allowsInvestigate ?? false }).ok
-  }
-
-  private reachFor(offer: Offer): Reach {
-    const signal: Signal = { id: offer.id, kind: 'reviewDue', at: offer.createdAt, subject: offer.subject, baseImportance: offer.importance, facts: {} }
-    const d = decide({ signal, importance: offer.importance, presence: this.d.presence(), seenAt: null, firstSeenAt: 0, settings: this.d.settings(), now: this.d.now() })
+  /** Where the ladder sends something of this importance now; a person at the machine sees it in the app. */
+  private ladder(subject: SubjectRef, importance: Importance): Reach {
+    const signal: Signal = { id: 'ladder', kind: 'reviewDue', at: this.d.now(), subject, baseImportance: importance, facts: {} }
+    const d = decide({ signal, importance, presence: this.d.presence(), seenAt: null, firstSeenAt: 0, settings: this.d.settings(), now: this.d.now() })
     return d.route === 'wake' ? d.reach : 'inApp'
   }
 
+  private notifyOnFailure(offer: Offer): boolean { return this.d.settings().desktopNotifications && offer.importance !== 'minor' }
+
   private async deliver(offer: Offer): Promise<void> {
-    const reach = this.reachFor(offer)
+    const reach = this.ladder(offer.subject, offer.importance)
     this.reachOf.set(offer.id, reach)
+    if (this.paused()) {
+      this.d.deliver.inApp(offer, offer.importance === 'urgent' && this.d.settings().desktopNotifications)
+      return
+    }
     if (reach === 'none') { this.held.push(offer); return }
     if (reach === 'slack' && this.d.allows('proactiveSlack')) {
       if (this.limiter.admit('slack', offer.importance, 'offer') === 'batch') { this.limiter.queue(offer.id); return }
-      await this.d.deliver.slack(offer)
+      try {
+        await this.d.deliver.slack(offer)
+      } catch (e) {
+        this.limiter.refund()
+        log.warn('proactive', 'offer to Slack failed; showing it in the app', { error: errorMessage(e) })
+        this.d.deliver.inApp(offer, this.notifyOnFailure(offer))
+      }
       return
     }
     this.d.deliver.inApp(offer, this.d.presence().kind !== 'here' && this.d.settings().desktopNotifications)
@@ -254,15 +269,24 @@ export class Engine {
     const offers = ids.flatMap((id) => { const o = this.d.service.offers.get(id); return o?.state === 'offered' ? [o] : [] })
     if (offers.length === 0) return
     if (this.d.allows('proactiveSlack')) {
-      await this.d.deliver.slackBatch(offers)
-      return
+      try {
+        await this.d.deliver.slackBatch(offers)
+        return
+      } catch (e) {
+        this.limiter.refund()
+        log.warn('proactive', 'offers to Slack failed; showing them in the app', { error: errorMessage(e) })
+      }
     }
-    for (const o of offers) this.d.deliver.inApp(o, this.d.settings().desktopNotifications)
+    for (const o of offers) this.d.deliver.inApp(o, this.notifyOnFailure(o))
   }
 
   private answered(offer: Offer, t: Transition): void {
     if (offer.state === 'declined') this.declined(offer)
-    if (t.effect === 'execute') fireAndForget(this.run(offer), 'proactive')
+    if (t.effect === 'execute') {
+      const s = this.d.settings()
+      if (!s.enabled || s.shadow) this.activity('shadow', `Would have run: ${offer.summary}`, false, offer.id)
+      else fireAndForget(this.run(offer), 'proactive')
+    }
     const answer = offer.answers.at(-1)?.answer
     if (t.effect === 'toRegent' && answer?.kind === 'edit') {
       const text = answer.text
@@ -283,9 +307,12 @@ export class Engine {
     this.activity('report', note, false, offer.id)
   }
 
+  /** Only a run that did something is listed as done (and undoable); a refusal or failure is reported as what it was. */
   private async run(offer: Offer): Promise<void> {
-    const result = await this.d.executor.execute(offer.id)
-    if (offer.autonomous) this.activity('autonomous', `${offer.summary}: ${result}`, true, offer.id)
+    const out = await this.d.executor.executeOutcome(offer.id)
+    if (!offer.autonomous) return
+    if (out.ran) this.activity('autonomous', `${offer.summary}: ${out.text}`, true, offer.id)
+    else this.activity('report', `Could not act: ${offer.summary}: ${out.text}`, false, offer.id)
   }
 
   private minute(): void {
@@ -295,6 +322,7 @@ export class Engine {
       this.d.service.apply(o.id, { kind: 'expire' })
       this.held = this.held.filter((h) => h.id !== o.id)
     }
+    if (this.paused()) return
     const ids = this.limiter.drain()
     if (ids.length > 0) fireAndForget(this.deliverBatch(ids), 'proactive')
   }
