@@ -4,7 +4,7 @@ import { forEachLine, MAX_LINE_CHARS, readExact } from '../transcript/jsonlLines
 import { extractLineText } from './extractText'
 import { extractRefs, type Ref } from './refs'
 import { yieldToLoop } from '../util/yieldToLoop'
-import { CHUNK_CHARS, MAX_TEXT_PER_SESSION, type SearchIndex } from './searchIndex'
+import { CHUNK_CHARS, MAX_TEXT_PER_SESSION, WRITE_BATCH_CHUNKS, type SearchIndex } from './searchIndex'
 
 /** A longer line (a base64 blob, a pasted log) is skipped unparsed: `JSON.parse` would freeze the main thread. */
 export const MAX_LINE_LENGTH = MAX_LINE_CHARS
@@ -140,7 +140,17 @@ export async function runIndexPass(
       const reset = state === undefined || size <= state.size || !(await endsAtLineBoundary(session.file, state.upto))
       const from = reset ? 0 : state.upto
       const { chunks, refs, upto } = await readSearchChunks(session.file, from, reset)
-      index.write(session.sessionId, { chunks, refs, size, mtimeMs, upto, reset })
+      // The delete rides with the first slice, so a reader never sees a session half-deleted.
+      let at = 0
+      do {
+        const last = at + WRITE_BATCH_CHUNKS >= chunks.length
+        index.write(session.sessionId, {
+          chunks: chunks.slice(at, at + WRITE_BATCH_CHUNKS), refs: last ? refs : [], size, mtimeMs, upto,
+          reset: reset && at === 0, partial: !last,
+        })
+        at += WRITE_BATCH_CHUNKS
+        if (!last) await yieldToLoop()
+      } while (at < chunks.length)
       indexed += 1
     }, 'one unreadable session must not stop the rest of the pass')
     await yieldToLoop()

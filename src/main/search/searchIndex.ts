@@ -41,7 +41,18 @@ export interface IndexWrite {
   upto: number
   /** True: forget what the session had and start from these chunks. */
   reset: boolean
+  /**
+   * More slices of this session follow. The row is left marked as not indexed (size -1, `upto` 0),
+   * so a pass abandoned between slices starts the session again instead of resuming a gap.
+   */
+  partial?: boolean
 }
+
+/**
+ * The most chunks one write transaction holds. A session keeps at most `MAX_TEXT_PER_SESSION`
+ * (eight chunks of 256 KB), so one chunk is the unit worth yielding after.
+ */
+export const WRITE_BATCH_CHUNKS = 1
 
 function splitChunks(text: string): string[] {
   const out: string[] = []
@@ -183,14 +194,15 @@ export class SearchIndex {
         textLength += chunk.length
       }
       this.db.prepare('INSERT OR REPLACE INTO indexed (session_id, size, mtime, upto, next_seq) VALUES (?, ?, ?, ?, ?)')
-        .run(sessionId, entry.size, Math.floor(entry.mtimeMs), entry.upto, seq)
+        .run(sessionId, entry.partial === true ? -1 : entry.size, entry.partial === true ? 0 : Math.floor(entry.mtimeMs),
+          entry.partial === true ? 0 : entry.upto, seq)
       const have = new Set((this.db.prepare('SELECT kind, value FROM refs WHERE session_id = ?').all(sessionId) as Ref[])
         .map((r) => `${r.kind}|${r.value}`))
       const addRef = this.db.prepare('INSERT INTO refs (session_id, kind, value) VALUES (?, ?, ?)')
       for (const ref of entry.refs) {
         if (!have.has(`${ref.kind}|${ref.value}`)) addRef.run(sessionId, ref.kind, ref.value)
       }
-      this.trim(sessionId)
+      if (entry.partial !== true) this.trim(sessionId)
     })
     const started = Date.now()
     run()
