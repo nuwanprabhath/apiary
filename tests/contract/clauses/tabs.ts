@@ -32,9 +32,6 @@ export function defineTabClauses(ctx: Ctx): void {
       skipOnRemote(t, ctx.bridge, "the remote window has no window number on the work machine")
       await ctx.api.chatStart(STD.csv.id, { takeOver: false })
       ctx.api.reportTabs([tab(STD.csv.id)])
-      // The chat's process starts through a login shell, and nothing is heard of it until it is up:
-      // on a loaded machine that alone took 4 s of a 5 s wait (seq 1, nothing yet from claude), so
-      // the waits on the chat get the 20 s the other chat clauses give theirs, `STARTUP_MS`.
       // A held task stays in flight until `/report-back`: one that finished on its own after a
       // second and a half could be gone before a loaded machine's first poll saw it.
       await ctx.api.chatSend(STD.csv.id, 'run a held background task')
