@@ -167,10 +167,10 @@ export class TokenAggregator {
 
   private async readNew(file: string, state: FileState, size: number, windowMs: number): Promise<void> {
     const sessionId = basename(file, '.jsonl')
-    const take = (text: string): 'skipped' | 'counted' | 'unparsed' => {
-      if (text.length > MAX_LINE || !text.includes('"usage"')) return 'skipped'
+    const take = (line: string): 'skipped' | 'counted' | 'unparsed' => {
+      if (line.length > MAX_LINE || !line.includes('"usage"')) return 'skipped'
       let obj: Record<string, unknown>
-      try { obj = JSON.parse(text) as Record<string, unknown> } catch { return 'unparsed' }
+      try { obj = JSON.parse(line) as Record<string, unknown> } catch { return 'unparsed' }
       this.count(file, state, obj, sessionId, windowMs)
       return 'counted'
     }
