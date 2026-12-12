@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.8] - 2026-12-12
+
+### Fixed
+
+- A session Claude writes to without pause now refreshes in the sidebar at least every 3 seconds,
+  instead of only after it goes quiet.
+
 ## [1.108.7] - 2026-12-12
 
 ### Fixed

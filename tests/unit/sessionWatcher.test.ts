@@ -14,6 +14,7 @@ function fakeWatch(): { watchFn: WatchFn; emit: (event: string, path: string) =>
         return fakeWatcher
       },
       close: async () => { state.closed = true },
+      getWatched: () => ({ '/fake': ['a'], '/fake/a': ['1.jsonl'], '/fake/b': [] }),
     }
     return fakeWatcher as never
   }
@@ -51,6 +52,25 @@ describe('SessionWatcher', () => {
     expect(onChange).toHaveBeenCalledWith(['/fake/a/1.jsonl', '/fake/b/2.jsonl'])
 
     watcher.dispose()
+  })
+
+  it('fires at least every maxWait while a file changes without pause', () => {
+    const fake = fakeWatch()
+    const onChange = vi.fn()
+    const watcher = started({ dir: '/fake', onChange, watch: fake.watchFn, debounceMs: 1000 })
+
+    for (let t = 0; t < 10_000; t += 200) {
+      fake.emit('change', '/fake/a/1.jsonl')
+      vi.advanceTimersByTime(200)
+    }
+    expect(onChange.mock.calls.length).toBeGreaterThanOrEqual(3)
+    watcher.dispose()
+  })
+
+  it('does not ask chokidar to wait for writes to finish', () => {
+    const fake = fakeWatch()
+    started({ dir: '/fake', onChange: vi.fn(), watch: fake.watchFn })
+    expect(fake.opts).not.toHaveProperty('awaitWriteFinish')
   })
 
   it('starts a fresh batch after a call has fired', () => {
