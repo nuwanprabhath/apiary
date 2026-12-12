@@ -25,3 +25,11 @@ export function addProactiveFeatures(): void {
     disclosures[id] = DISCLOSURES[id]
   }
 }
+
+/** Takes the five disclosures away, as the real app has them until the privacy module lists them; returns how to put them back. */
+export function hideProactiveDisclosures(): () => void {
+  const disclosures: Record<string, PrivacyDisclosure | undefined> = PRIVACY_DISCLOSURES
+  const kept = PROACTIVE_FEATURE_IDS.map((id) => [id, disclosures[id]] as const)
+  for (const id of PROACTIVE_FEATURE_IDS) delete disclosures[id]
+  return () => { for (const [id, d] of kept) disclosures[id] = d }
+}

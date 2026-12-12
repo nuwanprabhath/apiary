@@ -60,7 +60,7 @@ function RoutineCard({ routine, save }: { routine: Routine; save: (patch: Partia
 /** The routines Regent runs on a schedule; each edit saves at once, instructions when the box loses focus. */
 export function RoutinesEditor({ routines }: { routines: readonly Routine[] }): JSX.Element {
   const saveOne = (id: string) => (patch: Partial<Routine>): void => {
-    saveProactive({ routines: routines.map((r) => (r.id === id ? { ...r, ...patch } : r)) })
+    saveProactive((s) => ({ routines: s.routines.map((r) => (r.id === id ? { ...r, ...patch } : r)) }))
   }
   return (
     <div className="proactive-routines" data-testid="proactive-routines">

@@ -3,9 +3,10 @@ import { page, userEvent } from 'vitest/browser'
 import type { LearnedRule } from '@shared/domain/proactive'
 import { PROACTIVE_DEFAULTS, type ProactiveSettings } from '@shared/settings/proactiveSettings'
 import { renderApp } from './renderApp'
-import { until } from './helpers'
+import { nextFrames, until } from './helpers'
 import type { FakeApiary } from './fakeApiary'
-import { addProactiveFeatures, PROACTIVE_FEATURE_IDS } from './proactivePrivacy'
+import { addProactiveFeatures, hideProactiveDisclosures, PROACTIVE_FEATURE_IDS } from './proactivePrivacy'
+import { saveProactive } from '../../src/renderer/state/proactiveCommands'
 
 beforeAll(addProactiveFeatures)
 
@@ -118,8 +119,10 @@ describe('Settings → Regent → Proactive', () => {
     const minutes = must('proactive-away-minutes') as HTMLInputElement
     await until(() => !minutes.disabled)
     await userEvent.fill(minutes, '900')
+    await userEvent.keyboard('{Enter}')
     await until(() => saved(fake).awayDetection.awayAfterMinutes === 240)
     await userEvent.fill(minutes, '2')
+    await userEvent.keyboard('{Enter}')
     await until(() => saved(fake).awayDetection.awayAfterMinutes === 5)
   })
 
@@ -144,5 +147,83 @@ describe('Settings → Regent → Proactive', () => {
     await userEvent.click(must('proactive-token-clear'))
     await until(() => fake.callsTo('proactiveSetAgentToken').length === 2)
     expect(fake.callsTo('proactiveSetAgentToken')[1]).toEqual([null])
+  })
+})
+
+describe('Proactive settings: review fixes', () => {
+  it('two saves fired back to back on different fields both land', async () => {
+    const fake = await open()
+    saveProactive({ shadow: false })
+    saveProactive({ unseenWaitMinutes: 45 })
+    await until(() => saved(fake).unseenWaitMinutes === 45 && !saved(fake).shadow)
+    expect(saved(fake).shadow).toBe(false)
+  })
+
+  it("editing a routine's instructions and toggling its day in one go keeps both", async () => {
+    const fake = await open()
+    await userEvent.fill(must('proactive-routine-instructions-morning-triage'), 'Only main.')
+    await userEvent.click(must('proactive-routine-day-morning-triage-3'))
+    await until(() => {
+      const r = saved(fake).routines.find((x) => x.id === 'morning-triage')
+      return r?.instructions === 'Only main.' && !r.days.includes(3)
+    })
+    expect(saved(fake).routines.find((x) => x.id === 'morning-triage')?.days).toEqual([1, 2, 4, 5])
+  })
+
+  it('without disclosures Continue is disabled, the dialog says so and nothing is saved', async () => {
+    const restore = hideProactiveDisclosures()
+    try {
+      const fake = await open()
+      await userEvent.click(page.getByRole('switch', { name: 'Proactive mode' }))
+      await until(() => el('proactive-consent-dialog') !== null)
+      expect((must('proactive-consent-continue') as HTMLButtonElement).disabled).toBe(true)
+      expect(must('proactive-consent-dialog').textContent).toContain('cannot be turned on yet')
+      expect(saved(fake).enabled).toBe(false)
+      expect(fake.callsTo('privacyGrant')).toEqual([])
+    } finally { restore() }
+  })
+
+  it('a grant that fails keeps the dialog open with the error and does not enable', async () => {
+    const fake = await open()
+    fake.override('privacyGrant', () => Promise.reject(new Error('the settings file is locked')))
+    await userEvent.click(page.getByRole('switch', { name: 'Proactive mode' }))
+    await until(() => el('proactive-consent-dialog') !== null)
+    await userEvent.click(must('proactive-consent-proactiveRegent'))
+    await userEvent.click(must('proactive-consent-continue'))
+    const alert = (): Element | null => document.querySelector('[data-testid="proactive-consent-dialog"] [role="alert"]')
+    await until(() => alert() !== null)
+    expect(alert()?.textContent).toContain('the settings file is locked')
+    expect(saved(fake).enabled).toBe(false)
+  })
+
+  it('Continue with nothing ticked still switches the mode on', async () => {
+    const fake = await open()
+    await userEvent.click(page.getByRole('switch', { name: 'Proactive mode' }))
+    await until(() => el('proactive-consent-dialog') !== null)
+    await userEvent.click(must('proactive-consent-continue'))
+    await until(() => saved(fake).enabled)
+    expect(fake.callsTo('privacyGrant')).toEqual([])
+  })
+
+  it('away minutes are saved when Enter is pressed or the field is left, clamped, not per keystroke', async () => {
+    const fake = await open({ awayDetection: { enabled: true, awayAfterMinutes: 30, lockCountsAsAway: true } })
+    const minutes = must('proactive-away-minutes') as HTMLInputElement
+    await userEvent.fill(minutes, '900')
+    expect(saved(fake).awayDetection.awayAfterMinutes).toBe(30)
+    await userEvent.keyboard('{Enter}')
+    await until(() => saved(fake).awayDetection.awayAfterMinutes === 240)
+    await userEvent.fill(minutes, '2')
+    minutes.blur()
+    await until(() => saved(fake).awayDetection.awayAfterMinutes === 5)
+  })
+
+  it('a failed token save keeps what was typed', async () => {
+    const fake = await open()
+    fake.override('proactiveSetAgentToken', () => Promise.reject(new Error('cannot keep it')))
+    await userEvent.fill(must('proactive-token-input'), 'glpat-abcdefghij')
+    await userEvent.click(must('proactive-token-set'))
+    await until(() => fake.callsTo('proactiveSetAgentToken').length === 1)
+    await nextFrames(5)
+    expect((must('proactive-token-input') as HTMLInputElement).value).toBe('glpat-abcdefghij')
   })
 })

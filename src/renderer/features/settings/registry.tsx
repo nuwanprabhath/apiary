@@ -121,10 +121,10 @@ export const SECTIONS: Section[] = [
     label: 'Residents',
     blurb: 'Always-on helpers that live in Apiary. Each has its own name, hours and model.',
     Component: ({ onOpenSection }) => (
-      <div className="residents-section">
+      <>
         <ResidentsSection onOpenSection={onOpenSection} />
         <ProactiveSection />
-      </div>
+      </>
     ),
   },
   {

@@ -31,7 +31,7 @@ export function GroupsTable({ groups }: { groups: ProactiveSettings['groups'] })
               value={groups[g]}
               onChange={(e) => {
                 const mode = MODE_CHOICES.find(([v]) => v === e.target.value)
-                if (mode !== undefined) saveProactive({ groups: { ...groups, [g]: mode[0] } })
+                if (mode !== undefined) saveProactive((s) => ({ groups: { ...s.groups, [g]: mode[0] } }))
               }}
             >
               {MODE_CHOICES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}

@@ -8,12 +8,15 @@ import { setAgentToken } from '../../../../state/proactiveCommands'
  */
 export function AgentTokenField({ isSet }: { isSet: boolean }): JSX.Element {
   const [text, setText] = useState('')
-  const valid = isAgentTokenOrNull(text.trim()) && text.trim() !== ''
+  const valid = isAgentTokenOrNull(text.trim())
+  const save = async (): Promise<void> => {
+    if (await setAgentToken(text.trim())) setText('')
+  }
   if (isSet) {
     return (
       <div className="proactive-token" data-testid="proactive-token">
         <span data-testid="proactive-token-state">Set</span>
-        <button className="btn small" data-testid="proactive-token-clear" onClick={() => { setAgentToken(null) }}>Clear</button>
+        <button className="btn small" data-testid="proactive-token-clear" onClick={() => { void setAgentToken(null) }}>Clear</button>
       </div>
     )
   }
@@ -37,7 +40,7 @@ export function AgentTokenField({ isSet }: { isSet: boolean }): JSX.Element {
           className="btn small primary"
           data-testid="proactive-token-set"
           disabled={!valid}
-          onClick={() => { setAgentToken(text.trim()); setText('') }}
+          onClick={() => { void save() }}
         >
           Set
         </button>

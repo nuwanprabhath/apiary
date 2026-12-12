@@ -1,4 +1,4 @@
-import { type JSX, useState } from 'react'
+import { type JSX, type ReactNode, useState } from 'react'
 import type { Importance } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import { useAppSettings } from '../../../state/settingsStore'
@@ -7,7 +7,7 @@ import { saveProactive } from '../../../state/proactiveCommands'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Switch } from '../../../ui/Switch'
 import { CheckboxSetting } from '../fields/CheckboxSetting'
-import { NumberSetting } from '../fields/NumberSetting'
+import { clampInt, NumberSetting } from '../fields/NumberSetting'
 import { DayToggles, TimeSelect } from '../fields/ScheduleControls'
 import { AgentTokenField } from './proactive/AgentTokenField'
 import { GroupsTable } from './proactive/GroupsTable'
@@ -20,7 +20,12 @@ const CONSENT_FEATURES: readonly string[] = ['proactiveRegent', 'proactiveSlack'
 
 const REACH: [Exclude<Importance, 'minor'>, string][] = [['important', 'Important and urgent'], ['urgent', 'Urgent only']]
 
-function Card({ title, help, children, testId }: { title: string; help?: string; children: React.ReactNode; testId: string }): JSX.Element {
+type Away = ProactiveSettings['awayDetection']
+const setAway = (patch: Partial<Away>): void => { saveProactive((s) => ({ awayDetection: { ...s.awayDetection, ...patch } })) }
+const setWork = (patch: Partial<ProactiveSettings['workHours']>): void => { saveProactive((s) => ({ workHours: { ...s.workHours, ...patch } })) }
+const setQuiet = (patch: Partial<ProactiveSettings['quietHours']>): void => { saveProactive((s) => ({ quietHours: { ...s.quietHours, ...patch } })) }
+
+function Card({ title, help, children, testId }: { title: string; help?: string; children: ReactNode; testId: string }): JSX.Element {
   return (
     <section className="resident-card" data-testid={testId}>
       <div className="resident-field">
@@ -48,37 +53,52 @@ function ReachSelect(
   )
 }
 
+/** Minutes without input before "away": typed freely, clamped and saved when the field is left or Enter is pressed. */
+function AwayMinutes({ value, disabled }: { value: number; disabled: boolean }): JSX.Element {
+  const [text, setText] = useState<string | null>(null)
+  const commit = (): void => {
+    if (text === null) return
+    setText(null)
+    const minutes = clampInt(text, 5, 240)
+    if (minutes !== value) setAway({ awayAfterMinutes: minutes })
+  }
+  return (
+    <label className="settings-inline">
+      <span>Away after</span>
+      <input
+        className="search settings-number" type="number" min={5} max={240} disabled={disabled}
+        data-testid="proactive-away-minutes" value={text ?? value}
+        onChange={(e) => { setText(e.target.value) }}
+        onBlur={commit}
+        onKeyDown={(e) => { if (e.key === 'Enter') commit() }}
+      />
+      <span>minutes without input</span>
+    </label>
+  )
+}
+
 function HoursCard({ p }: { p: ProactiveSettings }): JSX.Element {
   const away = p.awayDetection
-  const setAway = (patch: Partial<ProactiveSettings['awayDetection']>): void => { saveProactive({ awayDetection: { ...away, ...patch } }) }
   return (
     <Card title="Hours and being away" help="Outside work hours Regent holds what is not urgent. Quiet hours hold everything but urgent." testId="proactive-hours">
       <div className="resident-field">
         <strong>Work days</strong>
-        <DayToggles days={p.workHours.days} testId={(d) => `proactive-day-${String(d)}`} onChange={(days) => { saveProactive({ workHours: { ...p.workHours, days } }) }} />
+        <DayToggles days={p.workHours.days} testId={(d) => `proactive-day-${String(d)}`} onChange={(days) => { setWork({ days }) }} />
       </div>
       <div className="resident-hours">
-        <TimeSelect label="Work from" value={p.workHours.start} testId="proactive-work-start" onChange={(start) => { saveProactive({ workHours: { ...p.workHours, start } }) }} />
-        <TimeSelect label="to" value={p.workHours.end} testId="proactive-work-end" onChange={(end) => { saveProactive({ workHours: { ...p.workHours, end } }) }} />
+        <TimeSelect label="Work from" value={p.workHours.start} testId="proactive-work-start" onChange={(start) => { setWork({ start }) }} />
+        <TimeSelect label="to" value={p.workHours.end} testId="proactive-work-end" onChange={(end) => { setWork({ end }) }} />
       </div>
       <div className="resident-hours">
-        <TimeSelect label="Quiet from" value={p.quietHours.start} testId="proactive-quiet-start" onChange={(start) => { saveProactive({ quietHours: { ...p.quietHours, start } }) }} />
-        <TimeSelect label="to" value={p.quietHours.end} testId="proactive-quiet-end" onChange={(end) => { saveProactive({ quietHours: { ...p.quietHours, end } }) }} />
+        <TimeSelect label="Quiet from" value={p.quietHours.start} testId="proactive-quiet-start" onChange={(start) => { setQuiet({ start }) }} />
+        <TimeSelect label="to" value={p.quietHours.end} testId="proactive-quiet-end" onChange={(end) => { setQuiet({ end }) }} />
       </div>
       <div className="resident-field resident-enabled">
         <strong>Detect when I am away</strong>
         <Switch checked={away.enabled} label="Detect when I am away" testId="proactive-away-enabled" onChange={(enabled) => { setAway({ enabled }) }} />
       </div>
       <div className="settings-row-indent" data-testid="proactive-away-controls" data-disabled={!away.enabled}>
-        <label className="settings-inline">
-          <span>Away after</span>
-          <input
-            className="search settings-number" type="number" min={5} max={240} disabled={!away.enabled}
-            data-testid="proactive-away-minutes" value={away.awayAfterMinutes}
-            onChange={(e) => { const n = Math.round(Number(e.target.value)); if (Number.isFinite(n)) setAway({ awayAfterMinutes: Math.min(240, Math.max(5, n)) }) }}
-          />
-          <span>minutes without input</span>
-        </label>
+        <AwayMinutes value={away.awayAfterMinutes} disabled={!away.enabled} />
         <CheckboxSetting
           testId="proactive-away-lock" label="Locking the screen counts as away" help="Otherwise only no keyboard or mouse for that long does."
           checked={away.lockCountsAsAway} disabled={!away.enabled} onChange={(lockCountsAsAway) => { setAway({ lockCountsAsAway }) }}
@@ -112,7 +132,7 @@ export function ProactiveSection(): JSX.Element {
   const [asking, setAsking] = useState(false)
   return (
     <ErrorBoundary label="Proactive settings" compact>
-      <div className="residents-section" data-testid="proactive-section">
+      <div className="proactive-section" data-testid="proactive-section">
         <Card title="Proactive Regent" help="Regent notices what needs you and offers the next step." testId="proactive-mode">
           <div className="resident-field resident-enabled">
             <strong>Proactive mode</strong>
