@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.19] - 2026-12-12
+
+### Fixed
+
+- Terminal screens now really are emulated off the main thread in the built app. The screen worker
+  was looked for in the wrong folder of the bundle, so every screen was still parsed on the main
+  process, with no message saying so; it is now found, and a missing worker is logged.
+
 ## [1.108.18] - 2026-12-12
 
 ### Added

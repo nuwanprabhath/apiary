@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync, existsSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
 import { test, expect } from '@playwright/test'
 import { launchApiary, type Harness } from './helpers'
 
@@ -22,4 +24,21 @@ test.afterEach(async () => { await h.close() })
 test('the main process boots and renders a window', { tag: '@smoke' }, async () => {
   h = await launchApiary()
   await expect(h.page.getByTestId('sidebar')).toBeVisible()
+  // A worker is started by path from the module that names it, so it must be emitted beside that
+  // module: from a shared chunk in a subfolder the screen worker was never found, and every terminal
+  // screen was quietly emulated on main.
+  const outMain = join(process.cwd(), 'out', 'main')
+  const misplaced: string[] = []
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const file = join(dir, entry.name)
+      if (entry.isDirectory()) { walk(file); continue }
+      if (!file.endsWith('.js')) continue
+      for (const worker of readFileSync(file, 'utf8').match(/\b\w+Worker\.js\b/g) ?? []) {
+        if (!existsSync(join(dirname(file), worker))) misplaced.push(`${relative(outMain, file)} names ${worker}`)
+      }
+    }
+  }
+  walk(outMain)
+  expect(misplaced).toEqual([])
 })

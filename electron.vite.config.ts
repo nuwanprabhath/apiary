@@ -33,7 +33,9 @@ export default defineConfig({
           // Every pty's headless terminal, off the main thread; see `ScreenBuffers` in pty/screen.ts.
           screenWorker: resolve('src/main/pty/screenWorker.ts'),
         },
-        output: { entryFileNames: '[name].js' },
+        // Shared chunks sit beside the entries: a worker is started by a path beside the module that
+        // names it, and from `chunks/` the screen worker was never found.
+        output: { entryFileNames: '[name].js', chunkFileNames: '[name]-[hash].js' },
       },
     },
   },

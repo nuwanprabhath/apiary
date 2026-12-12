@@ -237,6 +237,7 @@ export class ScreenBuffers {
     const path = options.workerPath === undefined ? bundledWorkerPath() : options.workerPath
     const start = options.startWorker ?? startThread
     if (path === null || (options.startWorker === undefined && !existsSync(path))) {
+      if (path !== null) log.warn('pty', 'screen worker not found; terminal screens are emulated on the main thread', { path })
       this.local = new LocalScreens()
       return
     }
