@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.3] - 2026-12-12
+
+### Fixed
+
+- The code-size guard test no longer times out on a busy machine: like the other tests that read
+  every source file, it has a 60-second limit.
+
 ## [1.108.2] - 2026-12-12
 
 ### Fixed
