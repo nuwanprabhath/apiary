@@ -78,6 +78,19 @@ describe('Executor', () => {
     expect(executor.reserve(mk('b'))).toMatch(/already retried/)
   })
 
+  it('the retry cap keys on the action, not on the subject the agent wrote', () => {
+    const { executor } = build()
+    expect(typeof executor.reserve(mk('a', retry, { subject: { type: 'job', project: 'g/p', id: 100 } }))).not.toBe('string')
+    expect(executor.reserve(mk('b', retry, { subject: { type: 'job', project: 'g/p', id: 200 } }))).toMatch(/already retried/)
+  })
+
+  it('refuses at run time when the group was switched off since the approval', async () => {
+    const { service, executor, run } = build({ settings: { groups: { ...PROACTIVE_DEFAULTS.groups, ciWrite: 'off' } } })
+    service.addOffer(mk('o1'))
+    expect(await executor.execute('o1')).toMatch(/switched off/)
+    expect(run).not.toHaveBeenCalled()
+  })
+
   it('a job that is running by now supersedes the offer', async () => {
     const { service, executor, run } = build({ job: { id: 1, name: 'j', status: 'running', userName: null, pipelineId: 1 } })
     service.addOffer(mk('o1'))

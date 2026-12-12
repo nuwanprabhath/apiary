@@ -23,9 +23,10 @@ default; shadow mode (offers recorded, nothing sent or run) on by default.
   answered first.
 - Untrusted session text is fenced `<<<UNTRUSTED` … `>>>` wherever it reaches Regent, and the log never
   gets conversation content.
-- `gate.ts` matches only what the action itself carries (project, folder). A rule's `jobPattern` and
-  `failureKind` are matched by the rule learning that proposes rules and by the executor's
-  pre-flight, which know the job's name and failure kind.
+- `gate.ts` matches only what the action itself carries (project, folder). A rule with `jobPattern` or
+  `failureKind` never allows a direct tool call; the engine checks those on offers, where the job's
+  name and failure kind are known. Only `user` and `slack` turns pass ungated; every other origin is
+  gated. `gateKeeper.ts` spends an offer's approval (`delegated`) in the call it allows, once.
 - The write tools in `main/residents/mcp/` reach the gate through `ToolDeps.proactive` (`ProactiveControl`),
   never by importing this folder.
 - Settings live in `shared/settings/proactiveSettings.ts`; the types in `shared/domain/proactive.ts`.

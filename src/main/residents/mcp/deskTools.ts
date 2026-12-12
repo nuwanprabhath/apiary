@@ -43,7 +43,11 @@ function gated(deps: ToolDeps, action: OfferAction, offerId: string | null): Too
 const withWrite = (deps: ToolDeps, action: OfferAction, offerId: string | null, body: (desk: DeskControls) => Promise<ToolResult> | ToolResult): Promise<ToolResult> | ToolResult =>
   gated(deps, action, offerId) ?? withDesk(deps, body)
 
-const offerIdOf =(a: Record<string, unknown>): string | null => text(a.offerId, 64)
+/** The resident's id for the name the agent gave; the name itself when none matches (the call then fails on its own). */
+const residentIdOf = (deps: ToolDeps, name: string): string =>
+  deps.residents.names().find((r) => r.name.toLowerCase() === name.toLowerCase())?.id ?? name
+
+const offerIdOf = (a: Record<string, unknown>): string | null => text(a.offerId, 64)
 const offerIdSchema = { offerId: { type: 'string', description: 'The approved offer this carries out, when you act on your own.' } }
 
 function sessionOf(a: Record<string, unknown>): string | null {
@@ -206,7 +210,7 @@ export const DESK_TOOLS: Tool[] = [
       if (name === null || body === null) return `name and text (1 to ${String(DESK_TEXT_MAX)} characters) are required.`
       return typeof task === 'object' && task !== null ? task.problem : { name, text: body, taskId: task, offerId: offerIdOf(a) }
     },
-    run: (a, call, deps) => delegate(deps, a.taskId, { kind: 'askResident', residentId: a.name, message: a.text }, a.offerId, () => deps.residents.ask(call.residentId, a.name, a.text), (n) => `Asked ${n}.`),
+    run: (a, call, deps) => delegate(deps, a.taskId, { kind: 'askResident', residentId: residentIdOf(deps, a.name), message: a.text }, a.offerId, () => deps.residents.ask(call.residentId, a.name, a.text), (n) => `Asked ${n}.`),
   }),
   tool<{ name: string; taskId: string | null; offerId: string | null }>({
     name: 'run_resident_check', capability: DELEGATE,
@@ -218,7 +222,7 @@ export const DESK_TOOLS: Tool[] = [
       if (name === null) return 'name is required.'
       return typeof task === 'object' && task !== null ? task.problem : { name, taskId: task, offerId: offerIdOf(a) }
     },
-    run: (a, call, deps) => delegate(deps, a.taskId, { kind: 'askResident', residentId: a.name, message: '<run check>' }, a.offerId, () => deps.residents.check(call.residentId, a.name), (n) => `${n} is running its check.`),
+    run: (a, call, deps) => delegate(deps, a.taskId, { kind: 'askResident', residentId: residentIdOf(deps, a.name), message: '<run check>' }, a.offerId, () => deps.residents.check(call.residentId, a.name), (n) => `${n} is running its check.`),
   }),
   tool<{ taskId: string; text: string }>({
     name: 'slack_post', capability: SLACK,

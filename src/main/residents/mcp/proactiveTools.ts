@@ -28,7 +28,7 @@ const READ_PATHS: readonly RegExp[] = [
   `/projects/${SEG}/merge_requests/\\d+`,
 ].map((p) => new RegExp(`^${p}(\\?[A-Za-z0-9_=&.%,-]*)?$`))
 
-const isAllowedReadPath = (path: string): boolean => !path.includes('..') && READ_PATHS.some((re) => re.test(path))
+const isAllowedReadPath = (path: string): boolean => !path.includes('..') && !/%2e/i.test(path) && !/%(?![0-9A-Fa-f]{2})/.test(path) && READ_PATHS.some((re) => re.test(path))
 
 function parseOffer(a: Record<string, unknown>): NewOfferInput | string {
   const summary = text(a.summary, 200)

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { NewOfferInput, Offer } from '@shared/domain/proactive'
+import { asSessionId } from '@shared/domain/ids'
 import type { ResidentSpace } from '../../../src/main/residents/residentSpace'
 import { toolsFor } from '../../../src/main/residents/mcp/tools'
 import type { ProactiveControl, ToolDeps } from '../../../src/main/residents/mcp/toolKit'
@@ -25,8 +26,15 @@ function control(over: Partial<ProactiveControl> = {}) {
 function deps(c: ProactiveControl | null): ToolDeps {
   return {
     knowledge: null, session: (id) => (id === SID ? { title: 'T' } : null), openSession: () => {}, openTabs: () => [], focusedWindow: () => null,
-    residents: { statusText: () => '', setAttention: () => {}, setActivity: () => {}, names: () => [], ask: () => ({ id: 'm', name: 'M' }), check: () => ({ id: 'm', name: 'M' }) },
+    residents: { statusText: () => '', setAttention: () => {}, setActivity: () => {}, names: () => [{ id: 'res-1', name: 'MR desk', kindId: 'mr-desk', state: 'idle', setupNeeded: null }], ask: () => ({ id: 'res-1', name: 'MR desk' }), check: () => ({ id: 'res-1', name: 'MR desk' }) },
     ...(c === null ? {} : { proactive: () => c }),
+    desk: () => ({
+      drive: {
+        folders: () => [], send: async () => 'sent' as const, start: async () => ({ sessionId: asSessionId(SID), folderName: 'f' }),
+        interrupt: () => {}, watch: () => {}, unwatch: () => {}, watching: () => [],
+      },
+      slack: { post: async () => {}, finish: async () => {}, openTasks: () => [], addResident: () => {} },
+    }),
   }
 }
 const ALL = toolsFor(['proactive.offer', 'gitlab.read', 'gitlab.ci', 'sessions.drive', 'residents.delegate'])
@@ -86,5 +94,27 @@ describe('proactive tools', () => {
     const c = control({ gate: () => ({ ok: false, why: 'Not allowed without a yes.' }) })
     const r = await call('send_to_session', { sessionId: SID, text: 'go' }, deps(c))
     expect(r).toEqual({ text: 'Not allowed without a yes.', isError: true })
+  })
+  const WRITES: [string, Record<string, unknown>, unknown][] = [
+    ['send_to_session', { sessionId: SID, text: 'go' }, { kind: 'sendToSession', sessionId: SID, message: 'go' }],
+    ['start_session', { folderId: 'f', text: 'look', investigate: true }, { kind: 'startSession', folderId: 'f', message: 'look', investigate: true }],
+    ['interrupt_session', { sessionId: SID }, { kind: 'sendToSession', sessionId: SID, message: '<interrupt>' }],
+    ['ask_resident', { name: 'mr desk', text: 'hi' }, { kind: 'askResident', residentId: 'res-1', message: 'hi' }],
+    ['run_resident_check', { name: 'MR desk' }, { kind: 'askResident', residentId: 'res-1', message: '<run check>' }],
+  ]
+  it.each(WRITES)('%s is refused with the gate sentence and allowed when the gate says yes', async (name, args, action) => {
+    const refused = control({ gate: vi.fn((): { ok: true } | { ok: false; why: string } => ({ ok: false, why: 'No yes yet.' })) })
+    expect(await call(name, { ...args, offerId: 'o1' }, deps(refused))).toEqual({ text: 'No yes yet.', isError: true })
+    expect(refused.gate).toHaveBeenCalledWith({ action, offerId: 'o1', origin: 'proactive' })
+    const allowed = control()
+    expect((await call(name, args, deps(allowed))).isError).toBe(false)
+    expect(allowed.gate).toHaveBeenCalledWith({ action, offerId: null, origin: 'proactive' })
+  })
+  it('gitlab_read refuses encoded dots and a percent in the project segment', async () => {
+    const c = control()
+    for (const p of ['/projects/%2e%2e/runners', '/projects/12%2E/runners', '/projects/g%2Fp/jobs/%2e', '/projects/12/runners%']) {
+      expect((await call('gitlab_read', { path: p }, deps(c))).isError).toBe(true)
+    }
+    expect(c.gitlabRead).not.toHaveBeenCalled()
   })
 })

@@ -2,7 +2,7 @@ import type { ActionGroup, GatedCall, GroupMode, LearnedRule, Offer, OfferAction
 
 export type GateResult = { ok: true; via: 'offer' | 'rule' | 'reactive' } | { ok: false; why: string }
 
-function groupOf(a: OfferAction): ActionGroup {
+export function groupOf(a: OfferAction): ActionGroup {
   switch (a.kind) {
     case 'ciJob': return 'ciWrite'
     case 'startSession': return a.investigate ? 'investigate' : 'startWork'
@@ -11,16 +11,29 @@ function groupOf(a: OfferAction): ActionGroup {
   }
 }
 
-/** A start's worktree is how it is made, not what it does: only the folder, message and kind of start must match. */
+/** Field by field per kind. A call naming a worktree needs an action that names the same one. */
 function sameAction(a: OfferAction, b: OfferAction): boolean {
-  if (a.kind === 'startSession' && b.kind === 'startSession') return a.folderId === b.folderId && a.message === b.message && a.investigate === b.investigate
-  return JSON.stringify(a) === JSON.stringify(b)
+  switch (a.kind) {
+    case 'ciJob': return b.kind === 'ciJob' && a.op === b.op && a.project === b.project && a.jobId === b.jobId
+    case 'askResident': return b.kind === 'askResident' && a.residentId === b.residentId && a.message === b.message
+    case 'sendToSession':
+      return b.kind === 'sendToSession' && a.sessionId === b.sessionId && a.message === b.message && (a.resumeFirst ?? false) === (b.resumeFirst ?? false)
+    case 'startSession': {
+      if (b.kind !== 'startSession') return false
+      const sameTree = a.worktree === undefined || b.worktree === undefined
+        ? a.worktree === b.worktree
+        : a.worktree.name === b.worktree.name && a.worktree.branch === b.worktree.branch
+      return a.folderId === b.folderId && a.message === b.message && a.investigate === b.investigate && sameTree
+    }
+  }
 }
 const projectOf = (a: OfferAction): string | undefined => (a.kind === 'ciJob' ? a.project : undefined)
 const folderOf = (a: OfferAction): string | undefined => (a.kind === 'startSession' ? a.folderId : undefined)
 
 function ruleCovers(r: LearnedRule, a: OfferAction): boolean {
   if (r.mode !== 'act' || r.group !== groupOf(a)) return false
+  // Job name and failure kind are known only to the engine, which checks them on offers.
+  if (r.scope.jobPattern !== undefined || r.scope.failureKind !== undefined) return false
   if (r.scope.project !== undefined && r.scope.project !== projectOf(a)) return false
   if (r.scope.folderId !== undefined && r.scope.folderId !== folderOf(a)) return false
   return true
@@ -28,19 +41,17 @@ function ruleCovers(r: LearnedRule, a: OfferAction): boolean {
 
 const REFUSED = 'Not allowed without a yes. Call offer with this action as a choice; it runs once the user approves.'
 
-/** Whether a write may run now. Only a proactive turn is gated; a person's own request is not. */
+/** Whether a write may run now. Only a person's own request (`user`, `slack`) is ungated; every other origin fails closed. */
 export function allows(call: GatedCall, offers: readonly Offer[], rules: readonly LearnedRule[], modes: Record<ActionGroup, GroupMode>, ctx: { routineAllowsInvestigate: boolean }): GateResult {
-  if (call.origin !== 'proactive') return { ok: true, via: 'reactive' }
+  if (call.origin === 'user' || call.origin === 'slack') return { ok: true, via: 'reactive' }
   const group = groupOf(call.action)
   if (modes[group] === 'off') return { ok: false, why: `${group} is switched off in Settings → Regent → Proactive.` }
   if (call.offerId !== null) {
     const o = offers.find((x) => x.id === call.offerId)
     const chosen = o?.chosen ?? null
     const choice = o !== undefined && chosen !== null ? o.choices[chosen] : undefined
-    if (o !== undefined && (o.state === 'approved' || o.state === 'delegated') && choice !== undefined && sameAction(choice, call.action)) {
-      return { ok: true, via: 'offer' }
-    }
-    return { ok: false, why: `Offer ${call.offerId} is not approved for this action. ${REFUSED}` }
+    if (o !== undefined && o.state === 'approved' && choice !== undefined && sameAction(choice, call.action)) return { ok: true, via: 'offer' }
+    return { ok: false, why: `Offer ${call.offerId} is not approved for this action, or was already used. ${REFUSED}` }
   }
   if (group === 'investigate' && ctx.routineAllowsInvestigate) return { ok: true, via: 'rule' }
   if (modes[group] === 'act' || rules.some((r) => ruleCovers(r, call.action))) return { ok: true, via: 'rule' }

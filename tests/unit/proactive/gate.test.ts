@@ -35,6 +35,34 @@ describe('act only after yes', () => {
   it('a reactive call passes the gate (ci_job still shows its card)', () => {
     expect(allows({ action: retry, offerId: null, origin: 'user' }, [], [], modes, ctx)).toMatchObject({ ok: true, via: 'reactive' })
   })
+  it('only user and slack turns pass ungated; cycle, note and own are gated', () => {
+    expect(allows({ action: retry, offerId: null, origin: 'slack' }, [], [], modes, ctx)).toMatchObject({ ok: true, via: 'reactive' })
+    for (const origin of ['cycle', 'note', 'own'] as const) {
+      expect(allows({ action: retry, offerId: null, origin }, [], [], modes, ctx).ok).toBe(false)
+    }
+  })
+  it('a delegated offer no longer allows the action (single use)', () => {
+    expect(allows({ action: retry, offerId: 'o1', origin: 'proactive' }, [offer('delegated')], [], modes, ctx).ok).toBe(false)
+  })
+  it('a rule scoped by job pattern or failure kind never allows a direct call', () => {
+    expect(allows({ action: retry, offerId: null, origin: 'proactive' }, [], [{ ...rule, scope: { project: 'g/p', jobPattern: 'e2e' } }], modes, ctx).ok).toBe(false)
+    expect(allows({ action: retry, offerId: null, origin: 'proactive' }, [], [{ ...rule, scope: { failureKind: 'timeout' } }], modes, ctx).ok).toBe(false)
+  })
+  it('a start must carry the offer\'s worktree, compared by name and branch', () => {
+    const wt = { name: 'w', branch: 'b' }
+    const base = { kind: 'startSession', folderId: 'f', message: 'm', investigate: false } as const
+    const o = (a: Offer['choices'][number]): Offer => ({ ...offer('approved'), choices: [a] })
+    const call = (a: Offer['choices'][number]) => allows({ action: a, offerId: 'o1', origin: 'proactive' }, [o(base)], [], modes, ctx).ok
+    expect(call(base)).toBe(true)
+    expect(call({ ...base, worktree: wt })).toBe(false)
+    expect(allows({ action: base, offerId: 'o1', origin: 'proactive' }, [o({ ...base, worktree: wt })], [], modes, ctx).ok).toBe(false)
+    expect(allows({ action: { ...base, worktree: { ...wt } }, offerId: 'o1', origin: 'proactive' }, [o({ ...base, worktree: wt })], [], modes, ctx).ok).toBe(true)
+    expect(allows({ action: { ...base, worktree: { name: 'w', branch: 'x' } }, offerId: 'o1', origin: 'proactive' }, [o({ ...base, worktree: wt })], [], modes, ctx).ok).toBe(false)
+  })
+  it('compares fields, so key order does not matter', () => {
+    const reordered = { jobId: 7, project: 'g/p', op: 'retry', kind: 'ciJob' } as const
+    expect(allows({ action: reordered, offerId: 'o1', origin: 'proactive' }, [offer('approved')], [], modes, ctx)).toMatchObject({ ok: true, via: 'offer' })
+  })
   it('investigate acts inside a routine that allows it', () => {
     const start = { kind: 'startSession', folderId: 'f', message: 'look', investigate: true } as const
     expect(allows({ action: start, offerId: null, origin: 'proactive' }, [], [], modes, { routineAllowsInvestigate: true })).toMatchObject({ ok: true, via: 'rule' })

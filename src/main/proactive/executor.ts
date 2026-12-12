@@ -1,6 +1,7 @@
 import { errorMessage } from '@shared/errors'
 import { subjectKey, type Offer, type OfferAction } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
+import { groupOf } from './gate'
 import type { ActionRunner, PipelineReads, SessionReads } from './ports'
 import type { ProactiveService } from './proactiveService'
 
@@ -19,6 +20,8 @@ export interface ExecutorDeps {
 export interface Reservation { release(): void }
 
 const chosenAction = (offer: Offer): OfferAction | undefined => (offer.chosen === null ? undefined : offer.choices[offer.chosen])
+/** The action's own job, never the subject the agent wrote on the offer. */
+const retryKeyOf = (action: OfferAction, offer: Offer): string => (action.kind === 'ciJob' ? `ciJob:${action.project}:${String(action.jobId)}` : subjectKey(offer.subject))
 const timeOfDayAt = (at: number): string => new Date(at).toTimeString().slice(0, 5)
 
 /** Reserves caps synchronously, re-reads the subject, then runs the chosen action once. */
@@ -41,7 +44,7 @@ export class Executor {
     if (offer.autonomous && this.autonomousToday >= s.maxAutonomousPerDay) return `Daily limit of ${String(s.maxAutonomousPerDay)} actions without asking reached.`
     const isInvestigation = action.kind === 'startSession' && action.investigate
     if (isInvestigation && this.investigations.size >= s.maxInvestigations) return `Already ${String(s.maxInvestigations)} investigations running.`
-    const retryKey = action.kind === 'ciJob' && action.op === 'retry' ? subjectKey(offer.subject) : null
+    const retryKey = action.kind === 'ciJob' && action.op === 'retry' ? retryKeyOf(action, offer) : null
     if (retryKey !== null && this.retried.has(retryKey)) return 'This job was already retried once.'
     if (offer.autonomous) this.autonomousToday += 1
     if (isInvestigation) this.investigations.add(offer.id)
@@ -64,6 +67,12 @@ export class Executor {
     const offer = service.offers.get(offerId)
     const action = offer === null ? undefined : chosenAction(offer)
     if (offer === null || offer.state !== 'approved' || action === undefined) return 'Nothing to run.'
+    const group = groupOf(action)
+    if (this.deps.settings().groups[group] === 'off') {
+      const why = `${group} is switched off in Settings → Regent → Proactive.`
+      service.apply(offerId, { kind: 'report', text: why })
+      return why
+    }
     const slot = this.reserve(offer)
     if (typeof slot === 'string') { service.apply(offerId, { kind: 'report', text: slot }); return slot }
     this.running.add(offerId)
