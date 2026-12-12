@@ -26,6 +26,7 @@ function control(over: Partial<ProactiveControl> = {}) {
     turnOrigin: vi.fn((): ReturnType<ProactiveControl['turnOrigin']> => 'proactive'),
     goals: { all: () => [], track: vi.fn(), update: vi.fn(), watch: vi.fn() },
     remindAt: vi.fn(),
+    brief: vi.fn(() => Promise.resolve('')),
     ...over,
   } satisfies ProactiveControl
 }
