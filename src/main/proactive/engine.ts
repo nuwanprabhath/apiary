@@ -42,6 +42,9 @@ export class Engine {
   private routine: Routine | null = null
   /** Wakes sent whose turn has not ended. The routine marker is trusted only when the routine's is the one turn. */
   private inFlight = 0
+  /** Routines and check-backs that fell due, and edit answers given, during a pause; sent once when it ends. */
+  private dueDuringPause: Signal[] = []
+  private editsDuringPause: { offerId: string; text: string }[] = []
   private lastReview: string | null = null
   private leftAt: number | null = null
   private seq = 0
@@ -110,7 +113,14 @@ export class Engine {
     if (this.pauseTimer !== null) this.d.clearTimer(this.pauseTimer)
     this.pauseTimer = null
     this.pausedUntil = null
-    if (!this.disposed && this.kept.length > 0) fireAndForget(this.flush(), 'proactive')
+    if (this.disposed) return
+    if (this.kept.length > 0) fireAndForget(this.flush(), 'proactive')
+    const dueSignals = this.dueDuringPause
+    const edits = this.editsDuringPause
+    this.dueDuringPause = []
+    this.editsDuringPause = []
+    for (const sig of dueSignals) fireAndForget(this.special(sig), 'proactive')
+    for (const e of edits) fireAndForget(this.wakeWith(() => editWake(e.offerId, e.text)), 'proactive')
   }
 
   presenceChanged(prev: Presence, next: Presence): void {
@@ -194,13 +204,12 @@ export class Engine {
   private async special(s: Signal): Promise<void> {
     const settings = this.d.settings()
     if (!settings.enabled) return
+    if (this.paused() && (s.kind === 'routineDue' || s.kind === 'checkBackDue')) { this.dueDuringPause.push(s); return }
     if (s.kind === 'routineDue') {
       const routineId = s.subject.type === 'routine' ? s.subject.id : null
       const r = settings.routines.find((x) => x.id === routineId)
       if (r === undefined || !r.enabled) return
-      this.routine = r
-      let sent = false
-      try { sent = await this.wakeWith(() => routineWake(r, this.snapshot([]))) } finally { if (!sent) this.routine = null }
+      await this.wakeWith(() => routineWake(r, this.snapshot([])), r)
       return
     }
     if (s.kind === 'checkBackDue') {
@@ -215,13 +224,16 @@ export class Engine {
     if (await this.wakeWith(() => reviewWake(snap))) this.lastReview = snap
   }
 
-  private async wakeWith(text: () => string): Promise<boolean> {
+  /** Any wake that is not the routine's own clears the routine marker; the routine's sets it only when it is the one wake in flight. */
+  private async wakeWith(text: () => string, routine: Routine | null = null): Promise<boolean> {
     if (this.disposed || this.paused() || !this.d.allows('proactiveRegent')) return false
+    this.routine = routine !== null && this.inFlight === 0 ? routine : null
     this.inFlight += 1
     try {
       await this.d.wake(text())
     } catch (e) {
       this.inFlight -= 1
+      if (this.inFlight === 0) this.routine = null
       throw e
     }
     return true
@@ -267,7 +279,8 @@ export class Engine {
 
   private async deliverBatch(ids: string[]): Promise<void> {
     const offers = ids.flatMap((id) => { const o = this.d.service.offers.get(id); return o?.state === 'offered' ? [o] : [] })
-    if (offers.length === 0) return
+    const s = this.d.settings()
+    if (offers.length === 0 || !s.enabled || s.shadow) return
     if (this.d.allows('proactiveSlack')) {
       try {
         await this.d.deliver.slackBatch(offers)
@@ -290,7 +303,8 @@ export class Engine {
     const answer = offer.answers.at(-1)?.answer
     if (t.effect === 'toRegent' && answer?.kind === 'edit') {
       const text = answer.text
-      fireAndForget(this.wakeWith(() => editWake(offer.id, text)), 'proactive')
+      if (this.paused()) this.editsDuringPause.push({ offerId: offer.id, text })
+      else fireAndForget(this.wakeWith(() => editWake(offer.id, text)), 'proactive')
     }
     if (offer.autonomous) return
     this.d.actions.add({ kind: 'answeredOffer', subject: offer.subject })

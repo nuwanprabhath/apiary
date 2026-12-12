@@ -412,11 +412,22 @@ describe('Engine wake hygiene', () => {
     expect(h.calls.execute).toHaveLength(0)
     expect(h.service.offers.get(first.id)?.state).toBe('offered')
     h.engine.turnEnded()
-    expect(h.engine.currentRoutine()?.id).toBe('triage')
-    const second = investigate()
-    h.engine.offered(second)
+    expect(h.engine.currentRoutine()).toBeNull()
+    h.engine.turnEnded()
+  })
+
+  it('a routine turn that is the only wake holds the marker; any other wake after it clears it, even once the routine ends', async () => {
+    const routine: Routine = { id: 'triage', name: 'Triage', enabled: true, days: [1], time: '06:00', instructions: 'x', allowsInvestigate: true }
+    const h = harness({ presence: AWAY, settings: { routines: [routine] } })
+    h.engine.ingest(h.signal({ kind: 'routineDue', subject: { type: 'routine', id: 'triage' } }))
     await h.settle()
-    expect(h.calls.execute).toEqual([second.id])
+    expect(h.engine.currentRoutine()?.id).toBe('triage')
+    h.engine.ingest(h.signal({ kind: 'pipelineStuck', subject: jobSubject(1) }))
+    await h.advance(30_000)
+    expect(h.woken).toHaveLength(2)
+    expect(h.engine.currentRoutine()).toBeNull()
+    h.engine.turnEnded()
+    expect(h.engine.currentRoutine()).toBeNull()
     h.engine.turnEnded()
     expect(h.engine.currentRoutine()).toBeNull()
   })
@@ -446,6 +457,34 @@ describe('Engine pause', () => {
     h.engine.offered(after)
     await h.settle()
     expect(h.calls.execute).toEqual([after.id])
+  })
+
+  it('a check-back, a routine and an edit that fall due during a pause arrive once after it, and not before', async () => {
+    const routine: Routine = { id: 'triage', name: 'Triage', enabled: true, days: [1], time: '06:00', instructions: 'Do it', allowsInvestigate: false }
+    const h = harness({ settings: { routines: [routine] } })
+    h.engine.pause(60 * MIN)
+    h.engine.ingest(h.signal({ kind: 'checkBackDue', subject: { type: 'checkBack', id: 'cb1' }, facts: { about: 'the run' } }))
+    h.engine.ingest(h.signal({ kind: 'routineDue', subject: { type: 'routine', id: 'triage' } }))
+    const o = h.offer()
+    h.service.answer(o.id, { kind: 'edit', text: 'other branch' }, 'slack')
+    await h.advance(59 * MIN)
+    expect(h.woken).toHaveLength(0)
+    await h.advance(2 * MIN)
+    expect(h.woken.map((w) => w.split('\n')[0]).sort()).toEqual(['[Check-back cb1] the run', '[Routine Triage]', `[Offer answer ${o.id}] edit: other branch`].sort())
+    await h.advance(10 * MIN)
+    expect(h.woken).toHaveLength(3)
+  })
+
+  it('offers already queued for a Slack batch are not posted once shadow mode is on', async () => {
+    const h = harness({ presence: AWAY })
+    h.engine.offered(h.offer())
+    await h.settle()
+    h.engine.offered(h.offer())
+    await h.settle()
+    h.set({ shadow: true })
+    await h.advance(30 * MIN)
+    expect(h.calls.slackBatch).toHaveLength(0)
+    expect(h.calls.inApp).toHaveLength(0)
   })
 
   it('resume ends it early and sends what was kept', async () => {
