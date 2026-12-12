@@ -22,7 +22,6 @@ interface PtyEntry {
   chunks: string[] | null
   /** The pending flush; null when nothing is scheduled. */
   pending: { cancel: () => void } | null
-  /** When this pty last flushed. */
   lastFlush: number
 }
 
