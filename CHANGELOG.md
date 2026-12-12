@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.24] - 2026-12-12
+
+### Fixed
+
+- A tab closed just before quitting no longer leaves a command its agent started running when that
+  command ignores the polite stop signal: quit finishes the stop already under way.
+
 ## [1.108.23] - 2026-12-12
 
 ### Fixed

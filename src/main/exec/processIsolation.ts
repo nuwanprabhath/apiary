@@ -53,7 +53,8 @@ export interface ProcessIsolation {
    * Call before signalling `pid`: records what it started (its scope is enough on Linux). The
    * returned `reap` ends whatever of that still runs once `pid` has gone or been SIGKILLed, giving
    * it `graceMs` between SIGTERM and SIGKILL (the default when omitted); it never rejects, and its
-   * work runs once however often it is called (the first call's grace holds).
+   * work runs once however often it is called; a later call can only shorten the grace, counted
+   * from that call.
    */
   beforeKill(pid: number, unit: string | null, rule: ReapRule): Promise<(graceMs?: number) => Promise<void>>
 }
@@ -210,8 +211,9 @@ export class ProcessIsolationService implements ProcessIsolation {
   async beforeKill(pid: number, unit: string | null, rule: ReapRule): Promise<(graceMs?: number) => Promise<void>> {
     const scoped = rule === 'agent' && this.scoped && unit !== null
     const snap: TreeSnapshot | null = scoped ? null : await this.snapshotFor(pid, rule)
+    const hurry = { now: false }
     const work = async (graceMs?: number): Promise<void> => {
-      if (snap !== null) { await this.tree.reap(snap, graceMs); return }
+      if (snap !== null) { await this.tree.reap(snap, graceMs, hurry); return }
       if (!scoped) return
       // The scope's cgroup holds everything the child started, in whatever session or group.
       try {
@@ -222,7 +224,8 @@ export class ProcessIsolationService implements ProcessIsolation {
     }
     let reaping: Promise<void> | null = null
     return (graceMs) => {
-      reaping ??= work(graceMs).catch((e: unknown) => { log.warn('exec', 'reap failed', { error: errorMessage(e).slice(0, 120) }) })
+      if (reaping === null) reaping = work(graceMs).catch((e: unknown) => { log.warn('exec', 'reap failed', { error: errorMessage(e).slice(0, 120) }) })
+      else if (graceMs !== undefined) setTimeout(() => { hurry.now = true }, graceMs).unref()
       return reaping
     }
   }

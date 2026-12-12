@@ -151,6 +151,16 @@ describe('ending an agent ends what it started', { timeout: 20_000 }, () => {
     expect(pids.filter(running)).toEqual([])
   })
 
+  it('a tab closed just before quit has what its agent left ended by the time killAll resolves', async () => {
+    const { ptys, pids } = await runningAgent(false, true)
+    let exited = false
+    ptys.onExit(() => { exited = true })
+    ptys.kill('agent')
+    await expect.poll(() => exited, { timeout: 5000 }).toBe(true)
+    await ptys.killAll(1000)
+    expect(pids.filter(running)).toEqual([])
+  })
+
   it('killAndWait gives the agent its whole grace after the hangup, however long recording its tree took', async () => {
     const isolation = unscopedIsolation()
     const record = isolation.beforeKill.bind(isolation)

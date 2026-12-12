@@ -135,13 +135,13 @@ export class ProcessTree {
     }
   }
 
-  /** SIGTERM to each recorded group still there, then SIGKILL after `graceMs` to those that stayed; resolves once they are gone (or `REAP_KILL_WAIT_MS` later), with how many were signalled. */
-  async reap(snap: TreeSnapshot, graceMs = REAP_GRACE_MS): Promise<number> {
+  /** SIGTERM to each recorded group still there, then SIGKILL after `graceMs` (or once `hurry.now` is set) to those that stayed; resolves once they are gone (or `REAP_KILL_WAIT_MS` later), with how many were signalled. */
+  async reap(snap: TreeSnapshot, graceMs = REAP_GRACE_MS, hurry: { now: boolean } = { now: false }): Promise<number> {
     const targets = [...snap.groups.map((g) => -g), ...snap.ownGroupPids]
     const live = targets.filter((t) => this.signal(t, 'SIGTERM'))
     if (live.length === 0) return 0
     log.info('exec', 'ending what a stopped process left running', { groups: snap.groups.length, processes: snap.pids.length })
-    for (let waited = 0; waited < graceMs && live.some((t) => this.signal(t, 0)); waited += REAP_POLL_MS) await this.sleep(REAP_POLL_MS)
+    for (let waited = 0; waited < graceMs && !hurry.now && live.some((t) => this.signal(t, 0)); waited += REAP_POLL_MS) await this.sleep(REAP_POLL_MS)
     const killed = live.filter((t) => this.signal(t, 0) && this.signal(t, 'SIGKILL'))
     for (let waited = 0; waited < REAP_KILL_WAIT_MS && killed.some((t) => this.signal(t, 0)); waited += REAP_POLL_MS) await this.sleep(REAP_POLL_MS)
     return live.length

@@ -56,6 +56,13 @@ const PTY_KILL_TIMEOUT_MS = 1500
  */
 const QUIT_REAP_GRACE_MS = 500
 
+/** Waits for `work`, or `ms`, whichever is first. */
+async function within(work: Promise<unknown>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([work, new Promise<void>((r) => { timer = setTimeout(r, ms) })])
+  clearTimeout(timer)
+}
+
 /** Switch to the alternate screen: a full-screen program emits it once the tty is in raw mode, so input written now arrives as keystrokes. */
 const ALT_SCREEN = '\x1b[?1049h'
 
@@ -132,6 +139,8 @@ export class PtyManager {
   private dataHandlers: DataHandler[] = []
   private linkHandlers: DataHandler[] = []
   private exitHandlers: ExitHandler[] = []
+  /** Reaps recorded and not yet finished, including a closed tab's: quit finishes them within its bound. */
+  private reaping = new Set<Promise<(graceMs?: number) => Promise<void>>>()
 
   onData(handler: DataHandler): void { this.dataHandlers.push(handler) }
   /** A link a program in the pty asked to open (`$BROWSER`, `linkHelper.ts`). */
@@ -447,9 +456,10 @@ export class PtyManager {
     const exited = new Promise<void>((resolve) => { child.onExit(() => resolve()) })
     const reap = this.isolation.beforeKill(child.pid, entry.life.unit, entry.life.reap).then((r) => {
       ignoreErrors(() => child.kill(), 'already gone')
-      fireAndForget(exited.then(() => r(reapGraceMs)), 'pty')
+      fireAndForget(exited.then(() => r(reapGraceMs)).finally(() => { this.reaping.delete(reap) }), 'pty')
       return r
     })
+    this.reaping.add(reap)
     return { reap, exited }
   }
 
@@ -462,14 +472,15 @@ export class PtyManager {
    * after the timeout so `app.quit()` cannot hang, and its late `onExit` can still hit it.
    */
   async killAll(timeoutMs = PTY_KILL_TIMEOUT_MS): Promise<void> {
+    // What an agent left running is ended within the same bound, so quit cannot hang on it; a tab
+    // closed just before has its reap hurried to the quit grace.
+    const earlier = within(Promise.all([...this.reaping].map((reap) => reap.then((r) => r(QUIT_REAP_GRACE_MS)))), timeoutMs)
     await Promise.all([...this.entries.keys()].map(async (id) => {
       const { result, reaped } = this.stopAndWait(id, timeoutMs, QUIT_REAP_GRACE_MS)
       await result
-      // What an agent left running is ended within the same bound, so quit cannot hang on it.
-      let timer: ReturnType<typeof setTimeout> | undefined
-      await Promise.race([reaped, new Promise<void>((r) => { timer = setTimeout(r, timeoutMs) })])
-      clearTimeout(timer)
+      await within(reaped, timeoutMs)
     }))
+    await earlier
   }
 
   /**
