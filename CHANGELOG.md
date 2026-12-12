@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.30] - 2026-12-12
+
+### Changed
+
+- A test now turns a resident off and straight back on through its setting while its claude is still
+  stopping, and checks that a message sent then reaches the restarted claude.
+
 ## [1.108.29] - 2026-12-12
 
 ### Fixed

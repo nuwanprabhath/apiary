@@ -81,6 +81,22 @@ describe('ResidentService', () => {
     expect(statSync(join(dir, 'regent')).mode & 0o777).toBe(0o700)
   })
 
+  it('turned off and straight back on while its claude is still stopping, a message sent then reaches the next claude', async () => {
+    vi.setSystemTime(FRIDAY(12))
+    const { service, settings } = build([regent()])
+    service.start()
+    await vi.waitFor(() => { expect(spawned).toHaveLength(1) })
+    // The fake claude exits on the next timer tick after its kill, so the stop is still running here.
+    settings.change([regent({ enabled: false })])
+    settings.change([regent()])
+    const sent = service.send('regent', 'back on')
+    await vi.advanceTimersByTimeAsync(100)
+    await sent
+    await vi.waitFor(() => { expect(spawned).toHaveLength(2) })
+    expect(at(children, 1).written.join('\n')).toContain('back on')
+    expect(service.history('regent').map((m) => m.text)).not.toContain('Regent was stopped before it could answer.')
+  })
+
   it('adds a resident with the kind\'s defaults and a fresh id', () => {
     vi.setSystemTime(FRIDAY(12))
     const { service, settings } = build([])
