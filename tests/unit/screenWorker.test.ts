@@ -55,15 +55,32 @@ describe('ScreenBuffers with a screen worker', () => {
     const { screens, worker } = withFake()
     screens.write('p', 'hello')
     worker.reply({ t: 'ready' })
-    worker.reply({ t: 'screens', screens: [{ id: 'p', text: 'hello', typed: 'draft' }] })
+    worker.reply({ t: 'screens', seen: worker.posted.length, screens: [{ id: 'p', text: 'hello', typed: 'draft' }] })
     expect(screens.read('p')).toBe('hello')
     expect(screens.typedInput('p')).toBe('draft')
 
     screens.dispose('p')
     // A publish already on its way when the pty went is stale.
-    worker.reply({ t: 'screens', screens: [{ id: 'p', text: 'hello', typed: 'draft' }] })
+    worker.reply({ t: 'screens', seen: worker.posted.length, screens: [{ id: 'p', text: 'hello', typed: 'draft' }] })
     expect(screens.read('p')).toBe('')
     expect(screens.typedInput('p')).toBeNull()
+  })
+
+  it('drops a screen the worker published for a pty before it applied that pty\'s dispose', async () => {
+    const { screens, worker } = withFake()
+    screens.resize('p', 80, 24)
+    screens.write('p', 'old claude')
+    await turn()
+    worker.reply({ t: 'ready' })
+    const seenBeforeRespawn = worker.posted.length
+    // A respawn on the same id: the kill disposes the screen, the new pty sizes it again.
+    screens.dispose('p')
+    screens.resize('p', 80, 24)
+    worker.reply({ t: 'screens', seen: seenBeforeRespawn, screens: [{ id: 'p', text: 'Do you want to proceed?', typed: 'half-typed' }] })
+    expect(screens.read('p')).toBe('')
+    expect(screens.typedInput('p')).toBeNull()
+    worker.reply({ t: 'screens', seen: worker.posted.length, screens: [{ id: 'p', text: 'new claude', typed: '' }] })
+    expect(screens.read('p')).toBe('new claude')
   })
 
   it('asks the worker for a snapshot, after posting the writes before it', async () => {

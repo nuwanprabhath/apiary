@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.20] - 2026-12-12
+
+### Fixed
+
+- A terminal restarted in the same tab (switching its account, a respawn) no longer briefly shows
+  the previous program's screen and half-typed input to the activity indicator and the input check.
+
 ## [1.108.19] - 2026-12-12
 
 ### Fixed

@@ -14,6 +14,7 @@ const PUBLISH_MS = 100
 const toMain = (message: FromScreenWorker): void => { parentPort?.postMessage(message) }
 const dirty = new Set<string>()
 let lastPublish = 0
+let seen = 0
 let publishTimer: ReturnType<typeof setTimeout> | null = null
 
 const screens = new LocalScreens((id) => {
@@ -28,10 +29,11 @@ function publish(): void {
   const published: PublishedScreen[] = []
   for (const id of dirty) if (screens.has(id)) published.push({ id, text: screens.read(id), typed: screens.typedInput(id) })
   dirty.clear()
-  if (published.length > 0) toMain({ t: 'screens', screens: published })
+  if (published.length > 0) toMain({ t: 'screens', seen, screens: published })
 }
 
 parentPort?.on('message', (message: ToScreenWorker) => {
+  seen += 1
   if (message.t !== 'snapshot') {
     screens.apply(message)
     return

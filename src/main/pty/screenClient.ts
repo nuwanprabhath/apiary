@@ -13,7 +13,8 @@ export interface PublishedScreen { id: string; text: string; typed: string | nul
 
 export type FromScreenWorker =
   | { t: 'ready' }
-  | { t: 'screens'; screens: PublishedScreen[] }
+  /** `seen`: how many of main's messages the worker had applied when it took these screens. */
+  | { t: 'screens'; seen: number; screens: PublishedScreen[] }
   | { t: 'snapshot'; req: number; snap: PtySnapshot | null }
 
 /** The part of a `worker_threads` Worker the client uses, so a test can stand one in. */
@@ -23,6 +24,13 @@ export interface ScreenWorkerPort {
   on(event: 'error', listener: (error: unknown) => void): unknown
   on(event: 'exit', listener: (code: number) => void): unknown
   terminate(): unknown
+}
+
+interface PtyRecord {
+  size: { cols: number; rows: number } | null
+  unposted: string[]
+  published: { text: string; typed: string | null } | null
+  since: number
 }
 
 export interface WaitingSnapshot { id: string; resolve: (snap: PtySnapshot | null) => void }
@@ -49,13 +57,13 @@ export class ScreenClient {
   /**
    * Every pty written to or sized since its last dispose: its size, the chunks not yet posted, and
    * the worker's last published screen (invalidated by a newer publish, or by `dispose`, which drops
-   * the record). A publish for an id with no record is stale.
+   * the record). A publish for an id with no record is stale, and so is one the worker took before
+   * it had applied every message posted when the record was made (`since`): a respawn on the same
+   * id would otherwise show the old program's screen.
    */
-  private ptys = new Map<string, {
-    size: { cols: number; rows: number } | null
-    unposted: string[]
-    published: { text: string; typed: string | null } | null
-  }>()
+  private ptys = new Map<string, PtyRecord>()
+  /** Messages posted to the worker so far. */
+  private posted = 0
   private flushQueued = false
   private waiting = new Map<number, WaitingSnapshot>()
   private nextReq = 1
@@ -66,10 +74,10 @@ export class ScreenClient {
     worker.on('exit', (code) => { this.fail(`exit ${String(code)}`) })
   }
 
-  private pty(id: string): { size: { cols: number; rows: number } | null; unposted: string[]; published: { text: string; typed: string | null } | null } {
+  private pty(id: string): PtyRecord {
     let pty = this.ptys.get(id)
     if (pty === undefined) {
-      pty = { size: null, unposted: [], published: null }
+      pty = { size: null, unposted: [], published: null, since: this.posted }
       this.ptys.set(id, pty)
     }
     return pty
@@ -126,6 +134,7 @@ export class ScreenClient {
   private post(message: ToScreenWorker): void {
     if (this.failed) return
     if (!this.ready) this.journal.push(message)
+    this.posted += 1
     this.worker.postMessage(message)
   }
 
@@ -136,7 +145,7 @@ export class ScreenClient {
     } else if (m.t === 'screens') {
       for (const s of m.screens) {
         const pty = this.ptys.get(s.id)
-        if (pty) pty.published = { text: s.text, typed: s.typed }
+        if (pty && m.seen >= pty.since) pty.published = { text: s.text, typed: s.typed }
       }
     } else {
       const waiting = this.waiting.get(m.req)
