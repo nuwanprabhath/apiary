@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { FLUSH_CAP, PtyDataCoalescer, WINDOW_MS } from '../../src/main/terminals/ptyDataCoalescer'
+import { FLUSH_CAP, PtyDataCoalescer, PTY_FLUSH_WINDOW_MS as WINDOW_MS } from '../../src/main/terminals/ptyDataCoalescer'
 import { PTY_HIGH_WATER, PTY_LOW_WATER, WindowAttachments } from '../../src/main/windows/windowAttachments'
 
 /** A manually-driven `schedule`: `run()` fires every callback scheduled since the last run, in
