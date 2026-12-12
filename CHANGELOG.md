@@ -8,6 +8,7 @@ All notable changes to Apiary are documented here. Format follows
 
 ### Added
 
+- Investigation sessions can read, test and debug but cannot commit, push or open MRs, even after a restart; messages Regent sends into a session are labelled From Regent, and a session Regent nudged says when.
 - The MR desk reports conflicts, failed MR pipelines, reviewers asking for a pipeline run and stale drafts to Regent.
 - Proactive Regent's foundation: offers, goals and settings (off by default). Six channels (`proactiveState`, `proactiveAnswer`, `proactiveGoalAction`, `proactiveRuleAction`, `proactiveUndo`, `proactiveChanged`), two private files (`proactive.json`, `proactive-actions.json`) and a `proactive` setting.
 - Regent's write tools refuse to act on their own unless you approved an offer or taught it a rule; CI retries and cancels go through a card in GitLab's own words.

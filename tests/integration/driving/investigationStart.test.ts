@@ -1,0 +1,81 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, join, resolve } from 'node:path'
+import { createDriving } from '../../../src/main/app/drivingContainer'
+import type { AgentToken } from '../../../src/main/proactive/agentToken'
+import { INVESTIGATION_DISALLOWED, Investigations, startInvestigation } from '../../../src/main/proactive/investigations'
+import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
+import { buildServices } from '../../fixtures/buildService'
+import { makeSession } from '../../fixtures/makeSession'
+import { asSessionId } from '@shared/domain/ids'
+import type { Services } from '../../../src/main/app/servicesContainer'
+
+const FAKE = resolve(__dirname, '../../fixtures/fake-claude-chat.mjs')
+const token = { env: async () => ({ GITLAB_TOKEN: 'glpat-fake-token' }) } as unknown as AgentToken
+
+let home: string
+let workdir: string
+let built: Services
+let driver: ReturnType<typeof createDriving>
+let launches: string
+let savedRoot: string | undefined
+
+const EXISTING = asSessionId('11111111-1111-4111-8111-111111111111')
+
+beforeEach(async () => {
+  home = mkdtempSync(join(tmpdir(), 'apiary-invest-'))
+  workdir = realpathSync(mkdtempSync(join(tmpdir(), 'apiary-investwork-')))
+  const configRoot = join(home, '.claude')
+  mkdirSync(join(configRoot, 'projects'), { recursive: true })
+  savedRoot = process.env.APIARY_CONFIG_ROOT
+  process.env.APIARY_CONFIG_ROOT = configRoot
+  launches = join(home, 'launches.log')
+  // Records each launch's argv and token, then becomes the chat fixture.
+  const wrapper = join(home, 'claude-wrapper.sh')
+  writeFileSync(wrapper, `#!/bin/sh\necho "ARGS $* TOKEN=$GITLAB_TOKEN" >> '${launches}'\nexec node '${FAKE}' "$@"\n`)
+  chmodSync(wrapper, 0o755)
+  const investigations = new Investigations(new ProactiveStore({ main: join(home, 'p.json'), actions: join(home, 'a.json') }), token)
+  built = buildServices({
+    configRoot, dbPath: join(home, 'apiary.db'), detectLive: async () => new Map(), claudeBin: wrapper, homeDir: home,
+    accountsOutside: { exec: async () => '', platform: 'linux' },
+    launchPolicy: (id) => investigations.launchPolicy(id),
+  })
+  makeSession(join(configRoot, 'projects'), '-w', { sessionId: EXISTING, cwd: workdir, title: 'Existing work' })
+  await built.service.refresh()
+  await built.service.importSessions([EXISTING], [])
+  driver = createDriving({
+    store: built.store, chat: built.service.chat, git: built.git, catalog: built.catalog,
+    tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] },
+  })
+  investigated = investigations
+})
+let investigated: Investigations
+afterEach(async () => {
+  driver.dispose()
+  await built.service.dispose()
+  if (savedRoot === undefined) delete process.env.APIARY_CONFIG_ROOT
+  else process.env.APIARY_CONFIG_ROOT = savedRoot
+  rmSync(home, { recursive: true, force: true })
+  rmSync(workdir, { recursive: true, force: true })
+})
+
+const lines = (): string[] => readFileSync(launches, 'utf8').trim().split('\n')
+
+describe('an investigation session', () => {
+  it('launches without the write tools and with the token, and keeps both when restarted', async () => {
+    const folder = driver.folders().find((f) => f.name === basename(workdir))
+    const action = { kind: 'startSession' as const, folderId: folder?.id ?? '', message: 'look into it', investigate: true }
+    const sessionId = await startInvestigation(driver, investigated, action, { id: 'offer-1' })
+    await vi.waitFor(() => { expect(lines()).toHaveLength(1) }, { timeout: 15_000 })
+    for (const tool of INVESTIGATION_DISALLOWED) expect(lines()[0]).toContain(tool)
+    expect(lines()[0]).toContain('TOKEN=glpat-fake-token')
+    expect(lines()[0]).toContain('--session-id')
+
+    await built.service.chat.reload(sessionId as never, null)
+    await vi.waitFor(() => { expect(lines()).toHaveLength(2) }, { timeout: 15_000 })
+    expect(lines()[1]).toContain('--resume')
+    expect(lines()[1]).toContain('Bash(git push:*)')
+    expect(lines()[1]).toContain('TOKEN=glpat-fake-token')
+  }, 40_000)
+})

@@ -1,5 +1,6 @@
 import { createContext, type JSX, memo, use, useMemo, useState } from 'react'
 import type { TranscriptMessage } from '@shared/types'
+import { textFromRegent } from '@shared/domain/chat'
 import { FOLLOWING_TOOL, parseFollowingHeader } from '@shared/playbooks/followingHeader'
 import { MessageTime } from '../MessageTime'
 import { ToolBlock } from './ToolBlock'
@@ -86,6 +87,9 @@ export const MessageRow = memo(function MessageRow(
   const drawsFollowing = use(FollowingCallContext) !== null
   if (drawsFollowing && message.blocks.every((b) => b.type === 'tool_result' && parseFollowingHeader(b.content) !== null)) return null
 
+  const first = message.blocks[0]
+  const fromRegent = message.role === 'user' && first?.type === 'text' && textFromRegent(first.text) !== null
+
   return (
     <article
       className="message"
@@ -95,14 +99,14 @@ export const MessageRow = memo(function MessageRow(
       data-index={message.index}
     >
       {message.role === 'user' && <MessageTime ms={message.timestampMs} />}
-      <div className="message-role">{message.role === 'user' ? 'You' : 'Claude'}</div>
+      <div className="message-role">{message.role === 'user' ? (fromRegent ? 'From Regent' : 'You') : 'Claude'}</div>
       <div className="message-body">
         {message.role !== 'user' && message.blocks.some((b) => b.type === 'text') && <MessageTime ms={message.timestampMs} inline />}
         {message.blocks.map((block, i) => {
           switch (block.type) {
             case 'text':
               // eslint-disable-next-line @eslint-react/no-array-index-key -- blocks have no identity; this message's block order is fixed
-              return <TextBlock key={i} text={block.text} onOpenImage={onOpenImage} />
+              return <TextBlock key={i} text={(message.role === 'user' && i === 0 ? textFromRegent(block.text) : null) ?? block.text} onOpenImage={onOpenImage} />
             case 'image':
               // eslint-disable-next-line @eslint-react/no-array-index-key -- blocks have no identity; this message's block order is fixed
               return <ImageThumbnail key={i} src={block.dataUrl} onOpen={onOpenImage} />

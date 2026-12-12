@@ -2,6 +2,7 @@ import { IPC } from '@shared/api'
 import type { SettingsService } from '../settings/settingsService'
 import { safeStorageCipher } from '../remote/safeStorageCipher'
 import { AgentToken } from '../proactive/agentToken'
+import { Investigations } from '../proactive/investigations'
 import { ProactiveService } from '../proactive/proactiveService'
 import { ProactiveStore } from '../proactive/proactiveStore'
 import { broadcast } from '../windows/broadcast'
@@ -12,6 +13,8 @@ export interface ProactiveParts {
   store: ProactiveStore
   /** The read-only GitLab token Regent's and investigation shells get as `GITLAB_TOKEN` (`env()`). */
   agentToken: AgentToken
+  /** The sessions started to investigate an offer, launched read-only (`launchPolicy`). */
+  investigations: Investigations
   /** Writes what is pending; called at quit. */
   dispose(): void
 }
@@ -34,5 +37,6 @@ export function createProactive(o: {
     now: Date.now,
     emit: (state) => { broadcast(IPC.proactiveChanged, state) },
   })
-  return { service, store, agentToken, dispose: () => { store.flush() } }
+  const investigations = new Investigations(store, agentToken)
+  return { service, store, agentToken, investigations, dispose: () => { store.flush() } }
 }

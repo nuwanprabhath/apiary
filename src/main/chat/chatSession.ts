@@ -29,11 +29,14 @@ export const INTERRUPT_SETTLE_MS = 2000
 /** The end of a turn claude never ended, applied as its own `result` would be. */
 const SETTLED_BY_STOP = { type: 'result', subtype: 'error_during_execution', is_error: true } as const
 
+/** Restrictions and env a session launches with every time, fresh or resumed (investigations). */
+export interface LaunchPolicy { disallowedTools: readonly string[]; env: Record<string, string> }
+
 /** What a chat was started with, kept so it can be started again under another account. */
 export interface ChatLaunch {
   cwd: string
   /** `extra`: the playbook flags it was started with (`PlaybookLaunch.prepare`). */
-  opts: { model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort; fresh?: true; extra?: LaunchExtra }
+  opts: { model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort; fresh?: true; extra?: LaunchExtra; policy?: LaunchPolicy }
   account: AccountId
 }
 

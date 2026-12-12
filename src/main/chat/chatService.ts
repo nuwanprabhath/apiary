@@ -21,6 +21,7 @@ import type { TerminalService } from '../terminals/terminalService'
 import type { WindowAttachments } from '../windows/windowAttachments'
 import type { TranscriptService } from '../sessions/transcriptService'
 import type { ChatManager } from './chatManager'
+import type { LaunchPolicy } from './chatSession'
 import { chatStartMode } from './startMode'
 
 const MAX_ASIDE_CHARS = 4000
@@ -70,6 +71,8 @@ export interface ChatServiceDeps {
   terminalsOn: (sessionId: SessionId) => string[]
   /** Asked before every chat starts: the playbook flags, if the session's project has any. */
   playbooks: LaunchPlaybooks
+  /** Asked on every start, fresh or resumed: the restrictions and env a session always launches with (investigations), or null. */
+  launchPolicy: (sessionId: SessionId) => Promise<LaunchPolicy | null>
 }
 
 /**
@@ -149,7 +152,10 @@ export class ChatService {
     }
     const permissionMode = opts.permissionMode ?? chatStartMode(configRoot, cwd)
     const extra = await this.deps.playbooks.prepare(cwd, sessionId)
-    return chats.start(sessionId, cwd, { model: opts.model, permissionMode, effort: opts.effort, ...(extra !== null ? { extra } : {}) })
+    const policy = await this.deps.launchPolicy(sessionId)
+    return chats.start(sessionId, cwd, {
+      model: opts.model, permissionMode, effort: opts.effort, ...(extra !== null ? { extra } : {}), ...(policy !== null ? { policy } : {}),
+    })
   }
 
   /**
@@ -159,7 +165,11 @@ export class ChatService {
    */
   async startNew(
     folder: string,
-    opts: { model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort } = {},
+    opts: {
+      model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort
+      /** An investigation: `onSessionId` hears the new id before claude launches, so the policy finds it marked. */
+      investigate?: boolean; onSessionId?: (sessionId: SessionId) => void
+    } = {},
   ): Promise<ChatState> {
     const { chats, resolver, accounts, configRoot } = this.deps
     const cwd = resolver.isKnownWorktree(folder) ? folder : resolver.requireFolder(folder)
@@ -169,7 +179,11 @@ export class ChatService {
     accounts.setAccountOf(sessionId, account)
     const permissionMode = opts.permissionMode ?? chatStartMode(configRoot, cwd)
     const extra = await this.deps.playbooks.prepare(cwd, sessionId)
-    return chats.start(sessionId, cwd, { model: opts.model, permissionMode, effort: opts.effort, fresh: true, ...(extra !== null ? { extra } : {}) }, account)
+    if (opts.investigate === true) opts.onSessionId?.(sessionId)
+    const policy = await this.deps.launchPolicy(sessionId)
+    return chats.start(sessionId, cwd, {
+      model: opts.model, permissionMode, effort: opts.effort, fresh: true, ...(extra !== null ? { extra } : {}), ...(policy !== null ? { policy } : {}),
+    }, account)
   }
 
   /** Hears every state `onChanged` is given (observation only); returns how to stop. */
@@ -243,7 +257,9 @@ export class ChatService {
     // Asked again rather than reusing `launch.opts.extra`: the exit released that token, and a
     // playbook added since applies from this restart.
     const extra = await this.deps.playbooks.prepare(launch.cwd, sessionId)
+    const policy = await this.deps.launchPolicy(sessionId)
     chats.start(sessionId, launch.cwd, {
+      ...(policy !== null ? { policy } : {}),
       model: live?.model ?? launch.opts.model,
       permissionMode: isChatPermissionMode(live?.permissionMode) ? live.permissionMode : launch.opts.permissionMode,
       effort: live?.effort ?? launch.opts.effort,

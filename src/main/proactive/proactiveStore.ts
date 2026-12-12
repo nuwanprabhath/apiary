@@ -18,10 +18,15 @@ export interface ProactiveData {
   routineRuns: Record<string, number>
   /** The agents' read_api token, sealed by `CodeCipher`. Never sent to a renderer. */
   agentToken: string | null
+  /** Sessions Regent started to investigate an offer; they launch read-only (`investigations.ts`). */
+  investigations: InvestigationMark[]
 }
+export interface InvestigationMark { sessionId: string; offerId: string; startedAt: number }
 export interface ActionData { events: ActionEvent[] }
 
-const nothingStored = (): ProactiveData => ({ offers: [], evidence: [], goals: [], checkBacks: [], activity: [], routineRuns: {}, agentToken: null })
+const nothingStored = (): ProactiveData => ({ offers: [], evidence: [], goals: [], checkBacks: [], activity: [], routineRuns: {}, agentToken: null, investigations: [] })
+const isMark = (v: unknown): v is InvestigationMark =>
+  isRecord(v) && typeof v.sessionId === 'string' && typeof v.offerId === 'string' && typeof v.startedAt === 'number'
 const runs = (v: unknown): Record<string, number> =>
   (isRecord(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, number] => typeof e[1] === 'number')) : {})
 const entries = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
@@ -52,6 +57,7 @@ export class ProactiveStore {
         checkBacks: entries(raw.checkBacks).filter(isCheckBack), activity: entries(raw.activity).filter(isActivityEntry),
         routineRuns: runs(raw.routineRuns),
         agentToken: typeof raw.agentToken === 'string' ? raw.agentToken : null,
+        investigations: entries(raw.investigations).filter(isMark),
       } : nothingStored()),
     })
     this.actions = new JsonStore<ActionData>({

@@ -78,6 +78,7 @@ function setup(overrides: Partial<ChatServiceDeps> = {}) {
   const prepare = vi.fn((_cwd: string, _key: string): Promise<{ mcpConfigPath: string } | null> => Promise.resolve(null))
   const deps = {
     playbooks: { prepare },
+    launchPolicy: () => Promise.resolve(null),
     chats, pty, resolver, store, attachments, configRoot: dir, activityChanged, accounts, sessionAccountsChanged,
     announce: (c: ChatLifecycle) => { announced.push(c) },
     terminals: { resume, respawn },

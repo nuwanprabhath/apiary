@@ -167,8 +167,10 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     paths, version: inputs.appVersion, keysOn: (sessionId) => ptysOnSession(service.pty, paths.configRoot, accounts, sessionId),
     cwdOf: (sessionId) => store.getSession(sessionId)?.cwd ?? null,
   })
+  const proactive = createProactive({ paths, settings: settingsService })
   const { service, source, activeTabs, vscode, accounts, knowledge, store, git, catalog } = createServices({
-    remoteClients: remoteServer, configRoot: paths.configRoot, playbooks: playbooks.launch, dbPath: paths.dbPath, claudeBin: settings.claudeBin ?? undefined,
+    remoteClients: remoteServer, configRoot: paths.configRoot, playbooks: playbooks.launch,
+    launchPolicy: (sessionId) => proactive.investigations.launchPolicy(sessionId), dbPath: paths.dbPath, claudeBin: settings.claudeBin ?? undefined,
     accountsFile: paths.accountsFile, accountsDir: paths.accountsDir, homeDir: inputs.homeDir, knowledge: paths,
     onAccountsChanged: () => { broadcast(IPC.accountsChanged, accounts.list()) },
     onSessionAccountsChanged: () => { broadcast(IPC.sessionAccountsChanged, service.chat.liveSessionAccounts()) },
@@ -241,7 +243,6 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     model: env.scheduleModel,
   })
   const slack = createAppSlack(paths, env, privacyGate)
-  const proactive = createProactive({ paths, settings: settingsService })
   return withPrivacyTargets({
     paths, settingsService, sessionLayoutStore, layoutFlushCoordinator, tabRegistry, windowManager, service,
     chat: service.chat, plugins: service.plugins, spelling, folderBrowser, ipcState, sessionWatcher, updater,

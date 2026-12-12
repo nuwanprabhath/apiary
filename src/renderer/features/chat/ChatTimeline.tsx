@@ -1,5 +1,5 @@
 import { Fragment, type JSX, memo, useCallback, useEffect, useRef, useState } from 'react'
-import type { ChatDecision, ChatState, QueuedMessage } from '@shared/domain/chat'
+import { textFromRegent, type ChatDecision, type ChatState, type QueuedMessage } from '@shared/domain/chat'
 import type { SessionId } from '@shared/domain/ids'
 import { lastPrompt, type ChatItem } from '@shared/chatTimeline'
 import { formatDuration } from '@shared/time'
@@ -141,8 +141,9 @@ const Item = memo(function Item(
       return (
         <>
           <MessageTime ms={item.timestampMs} />
-          <div className="chat-user" data-testid="chat-user" data-key={item.key}>
-            <TextBlock text={item.text} onOpenImage={onOpenImage} />
+          <div className="chat-user" data-testid="chat-user" data-key={item.key} data-from-regent={textFromRegent(item.text) !== null ? 'true' : undefined}>
+            {textFromRegent(item.text) !== null && <div className="chat-from-regent" data-testid="from-regent">From Regent</div>}
+            <TextBlock text={textFromRegent(item.text) ?? item.text} onOpenImage={onOpenImage} />
             {item.images.map((src) => <ImageThumbnail key={src.slice(-32)} src={src} onOpen={onOpenImage} />)}
           </div>
         </>

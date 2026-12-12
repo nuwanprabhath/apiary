@@ -305,3 +305,11 @@ export interface AsideTurn {
   question: string
   answer: string
 }
+
+/** Messages Regent sends into a session start with this; the chat draws them as its own. */
+const FROM_REGENT_PREFIX = '[From Regent]'
+
+/** The text after the `[From Regent]` prefix, or null when the message is not from Regent. */
+export function textFromRegent(text: string): string | null {
+  return text.startsWith(FROM_REGENT_PREFIX) ? text.slice(FROM_REGENT_PREFIX.length).trimStart() : null
+}

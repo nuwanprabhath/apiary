@@ -64,3 +64,16 @@ describe('the playbook flags (`extra`)', () => {
     expect(command.endsWith(`--session-id ${ID}`)).toBe(true)
   })
 })
+
+describe('disallowed tools in a chat command', () => {
+  it('quotes each entry after --disallowedTools', () => {
+    expect(buildChatCommand(ID, { disallowedTools: ['Bash(git push:*)'] })).toContain("--disallowedTools 'Bash(git push:*)'")
+  })
+  it('quotes an entry with a single quote safely', () => {
+    expect(buildChatCommand(ID, { disallowedTools: ["Bash(echo 'x':*)"] })).toContain("--disallowedTools 'Bash(echo '\\''x'\\'':*)'")
+  })
+  it('adds no flag for no entries', () => {
+    expect(buildChatCommand(ID, { disallowedTools: [] })).not.toContain('--disallowedTools')
+    expect(buildChatCommand(ID, {})).not.toContain('--disallowedTools')
+  })
+})

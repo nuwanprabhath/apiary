@@ -58,7 +58,7 @@ export function buildNewSessionCommand(opts: { claudeBin?: string } = {}, extra?
  */
 export function buildChatCommand(
   sessionId: string,
-  opts: { claudeBin?: string; model?: string; permissionMode?: string; effort?: string; fresh?: true } = {},
+  opts: { claudeBin?: string; model?: string; permissionMode?: string; effort?: string; fresh?: true; disallowedTools?: readonly string[] } = {},
   extra?: LaunchExtra,
 ): string {
   if (!UUID_RE.test(sessionId)) throw new Error(`Invalid session id: ${sessionId}`)
@@ -81,6 +81,9 @@ export function buildChatCommand(
   if (opts.permissionMode !== undefined) {
     if (!SAFE.test(opts.permissionMode)) throw new Error(`Invalid permission mode: ${opts.permissionMode}`)
     flags.push(`--permission-mode ${opts.permissionMode}`)
+  }
+  if (opts.disallowedTools !== undefined && opts.disallowedTools.length > 0) {
+    flags.push(`--disallowedTools ${opts.disallowedTools.map(shellQuote).join(' ')}`)
   }
   // `fresh` starts a session that does not exist yet under this id.
   return `exec ${bin} ${flags.join(' ')}${playbookFlags(extra)} ${opts.fresh === true ? '--session-id' : '--resume'} ${sessionId}`
