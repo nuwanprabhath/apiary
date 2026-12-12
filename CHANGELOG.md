@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.9] - 2026-12-12
+
+### Fixed
+
+- The Claude usage meter no longer re-reads whole transcripts on every refresh: it reads only what
+  each session appended since the last refresh and keeps daily totals instead of every message, so a
+  large library costs far less CPU and memory.
+
 ## [1.108.8] - 2026-12-12
 
 ### Fixed
