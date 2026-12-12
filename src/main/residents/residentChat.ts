@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { UUID_RE } from '@shared/domain/ids'
 import { isRecord } from '@shared/guards'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
-import { ChatClosings, startFailureNote } from './chatClosings'
+import { ChatClosings, startFailureNote, turnEndText } from './chatClosings'
 import { namedByUser } from './namedByUser'
 import { exitReason } from './residentExit'
 import { updateAttention } from './updateAttention'
@@ -116,7 +116,7 @@ export class ResidentChat {
   private messages: ResidentMessage[]
   private turn: Turn | null = null
   /** What started the last turn Apiary sent a message for; a turn claude opens itself after a background task reports it. */
-  private lastOrigin: Exclude<ResidentTurnOrigin, 'own'> | null = null
+  private lastOrigin: ResidentTurnOrigin | null = null
   private activityText: string | null = null
   private emitTimer: NodeJS.Timeout | null = null
   private interruptId: string | null = null
@@ -131,7 +131,8 @@ export class ResidentChat {
     this.messages = deps.space.loadHistory()
   }
 
-  history(): ResidentMessage[] { return this.messages }  get running(): boolean { return this.proc !== null || this.starting !== null }
+  history(): ResidentMessage[] { return this.messages }
+  get running(): boolean { return this.proc !== null || this.starting !== null }
   /** A turn runs. Background tasks alone do not make it busy: claude takes a message then. */
   get busy(): boolean { return this.turn !== null }
   /** A turn runs, or claude's background tasks do. */
@@ -227,15 +228,16 @@ export class ResidentChat {
       id: randomUUID(), role: 'user', text: shape.shown ?? text, at: Date.now(), streaming: false,
       ...(shape.via !== undefined ? { via: shape.via } : {}), ...(shape.note === true ? { note: true as const } : {}),
     })
-    const opened = this.turn === null
     const origin = shape.origin ?? 'user'
+    // A proactive message that joins a user's or Slack's turn closes that turn's guard for the rest of it.
+    const reopen = this.turn === null || (origin === 'proactive' && this.turn.origin !== 'proactive')
     this.turn ??= newTurn(null, origin)
-    if (opened && origin !== 'own') this.lastOrigin = origin
+    if (reopen) { this.turn.origin = origin; this.lastOrigin = origin }
     this.activityText = doing === null ? null : clipActivity(doing)
     this.deps.onActivity()
     try {
       const proc = await this.ensureRunning()
-      if (opened) this.deps.onTurnStarting?.(origin)
+      if (reopen) this.deps.onTurnStarting?.(origin)
       proc.child.stdin.write(`${JSON.stringify(userLine(text))}\n`)
     } catch (e) {
       this.endTurn(startFailureNote(this.deps.name(), e))
@@ -326,6 +328,8 @@ export class ResidentChat {
   private async spawn(): Promise<PipedLoginShell> {
     const launch = await this.deps.launch()
     this.deps.space.ensure()
+    // A new claude starts closed: it reads no earlier run's origin until a turn of its own opens it.
+    this.deps.onTurnStarting?.('proactive')
     const stored = this.deps.space.claudeSessionId()
     const resume = stored !== null && UUID_RE.test(stored) ? stored : null
     const proc = spawnLoginShell({
@@ -477,7 +481,7 @@ export class ResidentChat {
     this.turn = null
     this.activityText = null
     if (this.emitTimer !== null) { clearTimeout(this.emitTimer); this.emitTimer = null }
-    const text = note !== null && turn.message.text !== '' ? `${turn.message.text}\n\n${note}` : turn.message.text || (note ?? '')
+    const text = turnEndText(turn.message.text, note)
     this.lastActive = Date.now()
     if (text !== '') {
       const done: ResidentMessage = { ...turn.message, text, streaming: false }

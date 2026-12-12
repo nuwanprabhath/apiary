@@ -23,6 +23,7 @@ export function pathFirstSettings(dir: string): unknown {
  * `<space>/turn.json` (what started the turn) and refuses what a proactive turn may not do.
  */
 export function turnGuardSettings(spaceDir: string, hookPath: string): unknown {
-  const command = `node ${shellQuote(hookPath)} ${shellQuote(`${spaceDir}/turn.json`)}`
+  // Claude Code runs the tool after any exit but 2, so a missing `node` (127) or a crash (1) must become 2.
+  const command = `node ${shellQuote(hookPath)} ${shellQuote(`${spaceDir}/turn.json`)} || exit 2`
   return { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command }] }] } }
 }

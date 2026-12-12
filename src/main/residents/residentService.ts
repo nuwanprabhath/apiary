@@ -70,8 +70,8 @@ export interface ResidentServiceDeps {
   privacyGate?: ResidentGate
   now?: () => Date
   spawn?: LoginShellSpawn
-  /** Writes what starts each turn into a guarded kind's space (`writeTurnOrigin`); absent: nothing is guarded. */
-  writeTurnOrigin?: (spaceDir: string, origin: ResidentTurnOrigin) => void
+  /** Writes what starts each turn into a guarded kind's space (`writeTurnOrigin`). Required, so a missing one cannot leave a guarded kind open. */
+  writeTurnOrigin: (spaceDir: string, origin: ResidentTurnOrigin) => void
   /** Runs each resident's claude apart from Apiary (`exec/processIsolation.ts`); a killed one is started again (`residentRecovery.ts`). */
   isolation?: ProcessIsolation
   run?: RunCommand

@@ -11,6 +11,11 @@ export function startFailureNote(name: string, e: unknown): string {
   return e instanceof StartDropped ? `${name} was stopped before it could answer.` : `${name} could not be started: ${errorMessage(e)}`
 }
 
+/** What a finished turn says: its text, with `note` (an error) after it, or alone when there is no text. */
+export function turnEndText(text: string, note: string | null): string {
+  return note !== null && text !== '' ? `${text}\n\n${note}` : text || (note ?? '')
+}
+
 /**
  * The order of a resident chat's stops and starts. A message sent while a stop or clear runs waits
  * for all of it, not only the old process's exit, then starts claude again, unless that stop was

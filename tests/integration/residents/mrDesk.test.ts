@@ -90,7 +90,7 @@ describe.runIf(hasPython)('"Show the desk" against a fake glab (needs python3)',
     const settings: ResidentSettings = { get: () => list, set: (l) => { list = l }, onChange: () => () => {} }
     const service = new ResidentService({
       settings, root: join(dir, 'residents'), knowledge: null, digest: null, usagePercent: () => null, weeklyUsagePercent: () => null,
-      claudeBin: () => 'claude', launchEnv: () => ({}),
+      writeTurnOrigin: () => undefined, claudeBin: () => 'claude', launchEnv: () => ({}),
       tools: { session: () => null, openSession: () => {}, openTabs: () => [], focusedWindow: () => null },
       onChanged: () => {}, onMessage: () => {}, version: '0.0.0',
       kindOf: kindLookup({ resourceDir: () => mraDir, exec: createExec({ env: { PATH: path } }), searchPath: () => path, files: nodeKindFiles }),

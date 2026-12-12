@@ -15,7 +15,7 @@ All notable changes to Apiary are documented here. Format follows
 - Regent learns from your answers and from what you do yourself (actions only, no text), and offers to stop asking once you have said yes to the same thing three times.
 - Regent's popup has Offers, Goals and Activity tabs: answer offers, confirm or dismiss goals Regent inferred, and see what it did on its own.
 - Regent watches the pipelines your goals and routines depend on, with one batched GitLab call per project, and notices stuck, overrunning, blocked, failed and finished runs.
-- Proactive turns have no shell: Regent can act only through Apiary's own tools while it works on its own (a hook reads what started each turn), and a turn claude starts itself after a background task now reports the turn that started the task (a proactive one stays proactive). Regent's claude also refuses CI and merge-request writes and `git push` in every permission mode.
+- Proactive turns have no shell: Regent can act only through Apiary's own tools while it works on its own (a hook reads what started each turn), and a turn claude starts itself after a background task now reports the turn that started the task (a proactive one stays proactive). The same hook never pre-approves a tool (it only denies; Claude Code's permission flow still decides everything else), fails closed when it errors or `node` is missing, and refuses `git push` and common GitLab CI and merge-request writes in Regent's shell however they are spelled (flags after the path, `-C`, `env` prefixes, `glab api` with fields). It guards against Regent's own mistakes; it is not a sandbox.
 
 ### Fixed
 

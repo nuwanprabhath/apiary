@@ -12,8 +12,13 @@ export function hookDecision(origin: string | null, toolName: string): 'allow' |
   return effective !== 'proactive' || proactiveAllowed(toolName) ? 'allow' : 'deny'
 }
 
-/** CI and merge-request writes Regent's claude is refused in every permission mode. */
+/**
+ * Plain spellings of CI and merge-request writes Regent's claude is refused outright. A guard against
+ * its own mistakes, not a sandbox: the hook's tokenising check (`bash-guard.mjs`) catches the other
+ * spellings, and only the read-only token stops a determined write.
+ */
 export const REGENT_DISALLOWED: readonly string[] = [
+  'Bash(glab mr create:*)', 'Bash(glab mr update:*)', 'Bash(glab mr revoke:*)', 'Bash(glab mr reopen:*)',
   'Bash(glab ci retry:*)', 'Bash(glab ci cancel:*)', 'Bash(glab ci run:*)', 'Bash(glab ci delete:*)', 'Bash(glab ci trigger:*)',
   'Bash(glab mr merge:*)', 'Bash(glab mr approve:*)', 'Bash(glab mr note:*)', 'Bash(glab mr close:*)',
   'Bash(glab api -X:*)', 'Bash(glab api --method:*)', 'Bash(git push:*)',

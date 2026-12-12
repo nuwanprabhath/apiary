@@ -25,7 +25,7 @@ export interface ResidentHost {
   isolation: ProcessIsolation | undefined
   onKilled: (r: Resident, cause: DeathCause) => void
   /** Records what starts a turn where a kind's turn guard reads it (`main/proactive/turnGuard.ts`); undefined where nothing guards. */
-  writeTurnOrigin: ((spaceDir: string, origin: ResidentTurnOrigin) => void) | undefined
+  writeTurnOrigin: (spaceDir: string, origin: ResidentTurnOrigin) => void
   onMessage: (r: Resident, message: ResidentMessage) => void
   onActivity: (r: Resident) => void
   onTurnEnded: (r: Resident, origin: ResidentTurnOrigin, text: string) => void
@@ -58,7 +58,7 @@ export function createResident(config: ResidentConfig, host: ResidentHost): Resi
     onMessage: (message) => { host.onMessage(created, message) },
     onActivity: () => { host.onActivity(created) },
     onTurnEnded: (origin, text) => { host.onTurnEnded(created, origin, text) },
-    onTurnStarting: (origin) => { if (kind.turnGuard === true) host.writeTurnOrigin?.(space.dir, origin) },
+    onTurnStarting: (origin) => { if (kind.turnGuard === true) host.writeTurnOrigin(space.dir, origin) },
     onKilled: (cause) => { host.onKilled(created, cause) },
     ...(host.spawn !== undefined ? { spawn: host.spawn } : {}),
     ...(host.isolation !== undefined ? { isolation: { isolation: host.isolation, residentId: config.id } } : {}),
