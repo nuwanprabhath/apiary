@@ -1,3 +1,6 @@
+import { readdir } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { errorMessage } from '@shared/errors'
 import { log } from '../log/logger'
 import type { ExecFn } from './run'
@@ -44,6 +47,44 @@ export function descendants(rows: ProcessRow[], root: number, selfPid: number): 
   return { root, pids, groups: [...groups], ownGroupPids }
 }
 
+/**
+ * Only the subtrees rooted at an agent (a pid in `agents`) below `root`. A group any other process
+ * under `root` is in (the shell's, a job the user left in it) is never signalled whole: its members
+ * from an agent's subtree are listed alone instead.
+ */
+function agentSubtrees(rows: ProcessRow[], root: number, agents: ReadonlySet<number>, selfPid: number): TreeSnapshot {
+  const all = descendants(rows, root, selfPid)
+  const inside = new Set<number>()
+  for (const agent of all.pids.filter((p) => agents.has(p))) {
+    inside.add(agent)
+    for (const p of descendants(rows, agent, selfPid).pids) inside.add(p)
+  }
+  const byPid = new Map(rows.map((r) => [r.pid, r]))
+  const selfGroup = byPid.get(selfPid)?.pgid ?? selfPid
+  const shared = new Set([root, ...all.pids].filter((p) => !inside.has(p)).map((p) => byPid.get(p)?.pgid))
+  const groups = new Set<number>()
+  const alone: number[] = []
+  for (const pid of inside) {
+    const pgid = byPid.get(pid)?.pgid
+    if (pgid === undefined) continue
+    if (pgid === selfGroup || pgid <= 1 || shared.has(pgid)) alone.push(pid)
+    else groups.add(pgid)
+  }
+  return { root, pids: [...inside], groups: [...groups], ownGroupPids: alone }
+}
+
+/** The pids Claude Code keeps a `<pid>.json` for in `~/.claude/sessions`: its running claude processes. None when unreadable. */
+export async function recordedClaudePids(dir = join(homedir(), '.claude', 'sessions')): Promise<number[]> {
+  try {
+    return (await readdir(dir)).flatMap((f) => {
+      const m = /^(\d+)\.json$/.exec(f)
+      return m?.[1] === undefined ? [] : [Number(m[1])]
+    })
+  } catch {
+    return []
+  }
+}
+
 export interface ProcessTreeDeps {
   exec: ExecFn
   selfPid?: number
@@ -76,13 +117,14 @@ export class ProcessTree {
   }
 
   /** One `ps` of the whole machine; null when it failed or took over `SNAPSHOT_MAX_MS`, so a kill is never held up by it. */
-  async snapshot(root: number): Promise<TreeSnapshot | null> {
+  async snapshot(root: number, agents?: ReadonlySet<number>): Promise<TreeSnapshot | null> {
     let timer: ReturnType<typeof setTimeout> | undefined
     const late = new Promise<null>((r) => { timer = setTimeout(() => r(null), SNAPSHOT_MAX_MS); timer.unref() })
     try {
       const text = await Promise.race([this.deps.exec('ps', ['-A', '-o', 'pid=,ppid=,pgid='], '/'), late])
       if (text === null) throw new Error('ps took too long')
-      return descendants(parsePs(text), root, this.selfPid)
+      const rows = parsePs(text)
+      return agents === undefined ? descendants(rows, root, this.selfPid) : agentSubtrees(rows, root, agents, this.selfPid)
     } catch (e) {
       log.warn('exec', 'could not record a process tree before a kill', { error: errorMessage(e).slice(0, 120) })
       return null

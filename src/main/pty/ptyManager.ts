@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import * as pty from 'node-pty'
 import { ignoreErrors } from '@shared/ignoreErrors'
 import { loginShellInvocation } from '../exec/loginShell'
-import { unscopedIsolation, type ProcessIsolation, type ProcessOwner } from '../exec/processIsolation'
+import { reapRule, unscopedIsolation, type ProcessIsolation, type ProcessOwner, type ReapRule } from '../exec/processIsolation'
 import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import type { AccountId } from '@shared/domain/ids'
@@ -20,7 +20,7 @@ export interface SpawnOptions {
   command: string
   cols?: number
   rows?: number
-  /** A full-screen program that reads keys itself (Claude Code), not a plain shell: see `whenQuiet()`. */
+  /** A full-screen program that reads keys itself (Claude Code), not a plain shell: see `whenQuiet()`. Set only when the command starts claude, so it also picks what a kill ends (`reapRule`). */
   tui?: boolean
   /** Extra environment for this child, merged over the inherited environment. */
   env?: Record<string, string>
@@ -103,7 +103,7 @@ interface PtyEntry {
   /** The start of a link sequence (`linkHelper.ts`) the last chunk ended in. */
   linkHeld: string
   /** This child's scope, and whether Apiary killed it, so its exit can tell a memory kill from our own. */
-  life: { unit: string | null; own: boolean }
+  life: { unit: string | null; own: boolean; reap: ReapRule }
 }
 
 export class PtyManager {
@@ -188,7 +188,7 @@ export class PtyManager {
       accountId: opts.account ?? null,
       asked: null,
       linkHeld: '',
-      life: { unit: shell.unit, own: false },
+      life: { unit: shell.unit, own: false, reap: reapRule(owner, opts.tui ?? false) },
     }
     const life = entry.life
     this.isolation.started(child.pid, owner, shell.unit)
@@ -439,7 +439,7 @@ export class PtyManager {
     entry.life.own = true
     this.screens.dispose(id)
     const exited = new Promise<void>((resolve) => { child.onExit(() => resolve()) })
-    const reap = this.isolation.beforeKill(child.pid, entry.life.unit).then((r) => {
+    const reap = this.isolation.beforeKill(child.pid, entry.life.unit, entry.life.reap).then((r) => {
       ignoreErrors(() => child.kill(), 'already gone')
       fireAndForget(exited.then(r), 'pty')
       return r

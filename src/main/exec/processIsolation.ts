@@ -5,7 +5,7 @@ import { ignoreErrorsAsync } from '@shared/ignoreErrors'
 import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import type { LoginShellInvocation } from './loginShell'
-import { ProcessTree, type TreeSnapshot } from './processTree'
+import { ProcessTree, recordedClaudePids, type TreeSnapshot } from './processTree'
 import { createExec, type ExecFn } from './run'
 
 /** What a long-lived process Apiary starts belongs to: a terminal (its pty id), a chat (its session id), a resident (its id). */
@@ -23,6 +23,18 @@ export interface LiveProcess { pid: number; owner: ProcessOwner; unit: string | 
 
 /** A login-shell invocation, wrapped in its own scope when isolation is on; `unit` names the scope (without `.scope`). */
 export interface IsolatedLaunch extends LoginShellInvocation { unit: string | null }
+
+/**
+ * What a kill ends besides the child. `agent`: the child runs claude, so all it started is an
+ * agent's (its whole scope on Linux). `shell`: a person's shell, whose detached jobs are theirs and
+ * outlive it as in any terminal; only the subtrees of the claude processes in it are ended.
+ */
+export type ReapRule = 'agent' | 'shell'
+
+/** Chats and residents run claude alone; a terminal is an agent's only when its command starts claude. */
+export function reapRule(owner: ProcessOwner, runsClaude: boolean): ReapRule {
+  return owner.kind !== 'terminal' || runsClaude ? 'agent' : 'shell'
+}
 
 export interface ProcessIsolation {
   /** The command to start for `owner`: in a scope of its own when isolation is on, else `inv` as it is. */
@@ -42,7 +54,7 @@ export interface ProcessIsolation {
    * returned `reap` ends whatever of that still runs once `pid` has gone or been SIGKILLed; it
    * never rejects, and its work runs once however often it is called.
    */
-  beforeKill(pid: number, unit: string | null): Promise<() => Promise<void>>
+  beforeKill(pid: number, unit: string | null, rule: ReapRule): Promise<() => Promise<void>>
 }
 
 export interface ProcessIsolationDeps {
@@ -58,6 +70,8 @@ export interface ProcessIsolationDeps {
   sleep?: (ms: number) => Promise<void>
   /** Records and ends an unscoped child's tree; built on `exec` when omitted. */
   tree?: ProcessTree
+  /** The pids Claude Code has recorded as running claude; read from `~/.claude/sessions` when omitted. */
+  claudePids?: () => Promise<number[]>
 }
 
 /**
@@ -192,9 +206,9 @@ export class ProcessIsolationService implements ProcessIsolation {
 
   live(): LiveProcess[] { return [...this.processes.values()] }
 
-  async beforeKill(pid: number, unit: string | null): Promise<() => Promise<void>> {
-    const scoped = this.scoped && unit !== null
-    const snap: TreeSnapshot | null = scoped ? null : await this.tree.snapshot(pid)
+  async beforeKill(pid: number, unit: string | null, rule: ReapRule): Promise<() => Promise<void>> {
+    const scoped = rule === 'agent' && this.scoped && unit !== null
+    const snap: TreeSnapshot | null = scoped ? null : await this.snapshotFor(pid, rule)
     const work = async (): Promise<void> => {
       if (snap !== null) { await this.tree.reap(snap); return }
       if (!scoped) return
@@ -210,6 +224,12 @@ export class ProcessIsolationService implements ProcessIsolation {
       reaping ??= work().catch((e: unknown) => { log.warn('exec', 'reap failed', { error: errorMessage(e).slice(0, 120) }) })
       return reaping
     }
+  }
+
+  private async snapshotFor(pid: number, rule: ReapRule): Promise<TreeSnapshot | null> {
+    if (rule === 'agent') return this.tree.snapshot(pid)
+    const agents = await (this.deps.claudePids ?? recordedClaudePids)()
+    return agents.length === 0 ? null : this.tree.snapshot(pid, new Set(agents))
   }
 
   /**

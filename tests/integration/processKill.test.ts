@@ -115,7 +115,7 @@ async function runningAgent(stubborn = false): Promise<{ ptys: PtyManager; pids:
   cleanups.push(() => ptys.killAll(1000))
   const dir = tempDir()
   const agent = agentIn(dir, stubborn)
-  ptys.spawn({ id: 'agent', cwd: dir, command: agent.command })
+  ptys.spawn({ id: 'agent', cwd: dir, command: agent.command, tui: true })
   await expect.poll(() => agent.pids().length, { timeout: 10_000 }).toBe(2)
   return { ptys, pids: agent.pids(), dir }
 }
@@ -145,6 +145,20 @@ describe('ending an agent ends what it started', { timeout: 20_000 }, () => {
     const pids = agent.pids()
     await proc.stop(1000)
     await expect.poll(() => pids.filter(alive), { timeout: 5000 }).toEqual([])
+  })
+
+  it('a plain shell terminal killed leaves the job its user detached (nohup, setsid) running', async () => {
+    const ptys = new PtyManager(undefined, null, unscopedIsolation())
+    cleanups.push(() => ptys.killAll(1000))
+    const dir = tempDir()
+    const marker = join(dir, 'job.pid')
+    ptys.spawn({ id: 'shell', cwd: dir, command: `nohup sleep 60 >/dev/null 2>&1 & echo $! > '${marker}'; exec sleep 60` })
+    await expect.poll(() => existsSync(marker) && readFileSync(marker, 'utf8') !== '', { timeout: 10_000 }).toBe(true)
+    const job = Number(readFileSync(marker, 'utf8'))
+    cleanups.push(() => { if (alive(job)) process.kill(job, 'SIGKILL') })
+    expect(await ptys.killAndWait('shell', 1000)).not.toBe('alive')
+    await ptys.killAll(1000)
+    expect(alive(job)).toBe(true)
   })
 
   it('a program launched detached (VS Code) is not touched when an agent is killed', async () => {

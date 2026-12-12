@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { log } from '../../src/main/log/logger'
 import { ProcessTree, type TreeSnapshot } from '../../src/main/exec/processTree'
 import {
-  CHILD_OOM_SCORE, ProcessIsolationService, parseShow, scopeUnit, unscopedIsolation, type ProcessKill,
+  CHILD_OOM_SCORE, ProcessIsolationService, parseShow, reapRule, scopeUnit, unscopedIsolation, type ProcessKill,
 } from '../../src/main/exec/processIsolation'
 import { loginShellInvocation } from '../../src/main/exec/loginShell'
 import { spawnLoginShell } from '../../src/main/exec/spawnLoginShell'
@@ -137,7 +137,7 @@ describe('ending what a killed child started', () => {
     const { isolation, calls } = linux()
     await isolation.probe()
     calls.length = 0
-    const reap = await isolation.beforeKill(4242, 'apiary-chat-x-abc')
+    const reap = await isolation.beforeKill(4242, 'apiary-chat-x-abc', 'agent')
     expect(calls).toEqual([])
     await Promise.all([reap(), reap()])
     expect(calls).toEqual([['systemctl', '--user', 'kill', '--signal=SIGKILL', 'apiary-chat-x-abc.scope']])
@@ -151,11 +151,56 @@ describe('ending what a killed child started', () => {
     }
     const tree = new RecordingTree({ exec: () => Promise.resolve('') })
     const iso = new ProcessIsolationService({ platform: 'darwin', exec: () => Promise.reject(new Error('no systemctl here')), setOomScore: null, tree })
-    const reap = await iso.beforeKill(4242, null)
+    const reap = await iso.beforeKill(4242, null, 'agent')
     expect(order).toEqual(['snapshot 4242'])
     await reap()
     await reap()
     expect(order).toEqual(['snapshot 4242', 'reap'])
+  })
+
+  it('a plain shell terminal on Linux is never killed by scope: only the subtree of the claude recorded in it is reaped', async () => {
+    // Shell 4242 (group 4242) runs claude 500 (group 500) with a tool command 600 (own session), and a
+    // job the user left with nohup, 700, still in the shell's group.
+    const ps = ['1 0 1', '100 1 100', '4242 100 4242', '500 4242 500', '600 500 600', '700 4242 4242'].join('\n')
+    const calls: string[][] = []
+    const signalled: number[] = []
+    const tree = new ProcessTree({
+      exec: (file, args) => { calls.push([file, ...args]); return Promise.resolve(ps) },
+      selfPid: 100,
+      kill: (pid, sig) => { if (sig === 'SIGTERM') signalled.push(pid); if (sig === 0) throw new Error('ESRCH') },
+      sleep: () => Promise.resolve(),
+    })
+    const isolation = new ProcessIsolationService({
+      platform: 'linux',
+      exec: (file, args) => { calls.push([file, ...args]); return Promise.resolve('') },
+      setOomScore: null,
+      probeSpawn: () => Promise.resolve({ pid: 4242, stdout: '4242\n', code: 0 }),
+      sleep: () => Promise.resolve(),
+      tree,
+      claudePids: () => Promise.resolve([500, 9999]),
+    })
+    await isolation.probe()
+    calls.length = 0
+    const reap = await isolation.beforeKill(4242, 'apiary-terminal-t1-aa11', reapRule({ kind: 'terminal', ref: 't1' }, false))
+    await reap()
+    expect(calls.some((c) => c[0] === 'systemctl' && c[2] === 'kill')).toBe(false)
+    expect(signalled.sort((a, b) => a - b)).toEqual([-600, -500])
+  })
+
+  it('a plain shell with no claude recorded takes no snapshot and reaps nothing', async () => {
+    const calls: string[][] = []
+    const iso = new ProcessIsolationService({
+      platform: 'darwin', exec: (file, args) => { calls.push([file, ...args]); return Promise.resolve('') }, setOomScore: null, claudePids: () => Promise.resolve([]),
+    })
+    await (await iso.beforeKill(4242, null, 'shell'))()
+    expect(calls).toEqual([])
+  })
+
+  it('a terminal running claude, a chat and a resident are reaped whole; a plain shell terminal is not', () => {
+    expect(reapRule({ kind: 'terminal', ref: 't' }, true)).toBe('agent')
+    expect(reapRule({ kind: 'chat', ref: 'c' }, false)).toBe('agent')
+    expect(reapRule({ kind: 'resident', ref: 'r' }, false)).toBe('agent')
+    expect(reapRule({ kind: 'terminal', ref: 't' }, false)).toBe('shell')
   })
 
   it('at start on Linux, logs each scope an earlier run left: kind, age, process count and memory, and stops none', async () => {
