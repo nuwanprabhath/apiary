@@ -34,12 +34,12 @@ import type { RemoteClientService } from '../remote/remoteClientService'
 import type { HostDirectory } from '../remote/hostDirectory'
 import { createRemoteConnecting, createRemoteServing, realConnectingOutside } from './remoteContainer'
 import { createDriving } from './drivingContainer'
-import { createResidents } from './residentsContainer'
+import { createResidents, frontWindow } from './residentsContainer'
 import { createAppPrivacy,  type PrivacyParts } from './privacyContainer'
 import { withPrivacyTargets } from './privacyTargetsContainer'
 import { createAppSlack } from './slackContainer'
 import { createSchedules, osJobsWanted, type ScheduleParts } from './scheduleContainer'
-import { createProactive, type ProactiveParts } from './proactiveContainer'
+import { createProactive, createProactiveRuntime, type ProactiveParts, type ProactiveRuntime } from './proactiveContainer'
 import { createPlaybooks, type PlaybooksParts } from './playbooksContainer'
 import { ptysOnSession } from '../claude/trackerAccounts'
 import type { VirtualContentsRegistry } from '../remote/virtualContents'
@@ -137,6 +137,8 @@ export interface Container {
   slack: ReturnType<typeof createAppSlack>
   /** Proactive Regent's offers, goals and activity (`proactiveContainer.ts`). */
   proactive: ProactiveParts
+  /** What runs while proactive mode is on (`backgroundWork.ts` starts it). */
+  proactiveRuntime: ProactiveRuntime
   /** Every long-lived child in a scope of its own, and the memory watch (`memoryContainer.ts`). */
   memory: MemoryParts
 }
@@ -242,11 +244,20 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   })
   const slack = createAppSlack(paths, env, privacyGate)
   const proactive = createProactive({ paths, settings: settingsService })
+  const proactiveRuntime = createProactiveRuntime(proactive, {
+    settings: settingsService, privacyGate, residents, driver: driving, bridge: slack, chat: service.chat, sessions: store,
+    frontSession: () => {
+      const front = frontWindow(ipcState.tabMover)
+      const number = front === null ? null : windowManager.windowNumberFor(front.id)
+      return tabRegistry.list().find((t) => t.windowNumber === number)?.key ?? null
+    },
+    usagePercent: () => service.plugins.usage.fiveHourPercent(accounts.defaultId()), glabPath: env.glabPath === '' ? undefined : env.glabPath,
+  })
   return withPrivacyTargets({
     paths, settingsService, sessionLayoutStore, layoutFlushCoordinator, tabRegistry, windowManager, service,
     chat: service.chat, plugins: service.plugins, spelling, folderBrowser, ipcState, sessionWatcher, updater,
     themeStore, themeGenerator, petStore, petService, petPlacement, activeTabs, remoteServer, remotePairing,
     virtualContents, remoteWindows, remoteClient, hostDirectory, library, accounts, knowledge, privacy,
-    residents, driving, schedules, slack, proactive, memory, playbooks,
+    residents, driving, schedules, slack, proactive, proactiveRuntime, memory, playbooks,
   }, store)
 }

@@ -15,6 +15,7 @@ export interface ResidentName {
 const ASK_LABEL_QUOTE = 80
 const NOTE_LABEL_MAX = 120
 const TEXT_MAX = 8000
+const PROACTIVE_TEXT_MAX = 40_000
 
 /** Throws, in words a person can read, unless the resident is enabled and set up. */
 function requireWorking(r: Resident): void {
@@ -64,6 +65,20 @@ export class ResidentOutside {
     if (o.text.trim() === '' || o.text.length > TEXT_MAX || o.shown.trim() === '') throw new Error(`A message is 1 to ${String(TEXT_MAX)} characters`)
     r.turnSeq = this.deps.nextSeq()
     fireAndForget(r.chat.send(o.text, null, { shown: o.shown, via: o.via, origin: o.via }), 'residents')
+  }
+
+  /**
+   * Regent's own wake: claude is sent `text` as a turn with origin `proactive`, which the turn guard
+   * holds to the read-only tools. Refused only when the resident is disabled or its setup reports
+   * something; not held back by duty, usage or a running turn.
+   */
+  async sendProactive(id: string, text: string): Promise<void> {
+    const r = this.deps.require(id)
+    requireWorking(r)
+    if (text.trim() === '' || text.length > PROACTIVE_TEXT_MAX) throw new Error(`A proactive message is 1 to ${String(PROACTIVE_TEXT_MAX)} characters`)
+    r.turnSeq = this.deps.nextSeq()
+    const head = text.trim().split('\n', 1)[0] ?? ''
+    await r.chat.send(text, null, { shown: head.slice(0, NOTE_LABEL_MAX), note: true, origin: 'proactive' })
   }
 
   /** claude is sent `text`; the chat shows `label` as a chip. */

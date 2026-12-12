@@ -1,5 +1,5 @@
 import type {
-  ResidentAttention, ResidentConfig, ResidentKindId, ResidentKindInfo, ResidentMessage, ResidentMessagePush, ResidentPermissionRequest, ResidentStatus, ResidentTurn, ResidentTurnOrigin, SessionHit,
+  CardAnswer, ResidentAttention, ResidentConfig, ResidentKindId, ResidentKindInfo, ResidentMessage, ResidentMessagePush, ResidentPermissionRequest, ResidentStatus, ResidentTurn, ResidentTurnOrigin, SessionHit,
 } from '@shared/domain/residents'
 import type { PrivacyFeature } from '@shared/domain/privacy'
 import { beforeCycle, overLimit } from './residentUsage'
@@ -17,7 +17,7 @@ import { approvalControlFor } from './approvalControl'
 import { kindInfos, kindOf, newResident, unknownKindFilter, type ResidentKind } from './kinds'
 import { McpServer } from './mcp/server'
 import type { DeskControls } from './mcp/deskControl'
-import type { ResidentControl, ToolDeps } from './mcp/toolKit'
+import type { ProactiveControl, ResidentControl, ToolDeps } from './mcp/toolKit'
 import { expandArgv } from './quickActions'
 import { runCommand, type RunCommand } from './quickActionCommand'
 import { requireFolderOption, runKindAction, withFolderOption } from './residentQuickAction'
@@ -111,6 +111,7 @@ export class ResidentService {
     cycle: (r, origin) => { this.sendCycle(r, origin) },
   })
   private desk: DeskControls | null = null
+  private proactive: ProactiveControl | null = null
   private readonly digest: ResidentDigest
   private readonly turnEnded = new Listeners<[ResidentTurn]>()
   private readonly kindSignals = new Listeners<[string, string]>()
@@ -130,7 +131,7 @@ export class ResidentService {
     this.runnable = unknownKindFilter(this.kindOf, (c) => { log.warn('residents', 'unknown resident kind, not running it', { resident: c.id, kind: c.kind }) })
     this.server = new McpServer({
       version: deps.version,
-      tools: { ...deps.tools, knowledge: deps.knowledge, residents: this.control(), desk: () => this.desk, approval: approvalControlFor((id) => this.require(id), (r, argv, extraEnv) => this.runIn(r, argv, extraEnv)) },
+      tools: { ...deps.tools, knowledge: deps.knowledge, residents: this.control(), desk: () => this.desk, proactive: () => this.proactive, approval: approvalControlFor((id) => this.require(id), (r, argv, extraEnv) => this.runIn(r, argv, extraEnv)) },
       capabilitiesOf: (id) => this.residents.get(id)?.kind.capabilities ?? null,
       spaceOf: (id) => this.require(id).space,
       onToolCall: (id, tool, args) => { this.residents.get(id)?.chat.toolCalled(tool, args) },
@@ -215,6 +216,21 @@ export class ResidentService {
 
   /** The session driver and Slack the desk tools reach; the desk piece sets them on start and null on stop. */
   setDesk(desk: DeskControls | null): void { this.desk = desk }
+
+  /** Proactive mode's gate and offers for the tools; null while the mode is off. */
+  setProactive(control: ProactiveControl | null): void { this.proactive = control }
+
+  /** Shows the person a permission card in the resident's chat (a tool of Apiary's own, so the person sees what is about to run). */
+  askCard(id: string, tool: string, summary: string, waitMs: number | null): Promise<CardAnswer> { return this.require(id).chat.askUser(tool, summary, waitMs) }
+
+  /** What started the resident's turn now running, or its last one. */
+  currentOrigin(id: string): ResidentTurnOrigin { return this.require(id).chat.currentOrigin() }
+
+  /** Sets (null clears) what the resident needs the person for, as its own tools do. */
+  attend(id: string, attention: ResidentAttention | null): void { this.setAttention(id, attention) }
+
+  /** Regent's own wake: a turn with origin `proactive` (see `ResidentOutside.sendProactive`). */
+  sendProactive(id: string, text: string): Promise<void> { return this.outside.sendProactive(id, text) }
 
   names(): ResidentName[] { return this.outside.names() }
 
@@ -306,6 +322,7 @@ export class ResidentService {
       names: () => this.names(),
       ask: (fromId, toName, text) => this.ask(fromId, toName, text),
       check: (fromId, toName) => this.check(fromId, toName),
+      currentOrigin: (id) => this.require(id).chat.currentOrigin(),
     }
   }
 

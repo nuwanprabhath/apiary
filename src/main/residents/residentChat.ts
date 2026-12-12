@@ -244,6 +244,9 @@ export class ResidentChat {
     }
   }
 
+  /** What started the turn now running, or the last one that did; `own` before any. */
+  currentOrigin(): ResidentTurnOrigin { return this.turn?.origin ?? this.lastOrigin ?? 'own' }
+
   /** Stops the turn; if claude ends nothing (no turn was running), the turn is ended here. */
   interrupt(): void {
     if (this.proc === null || this.turn === null) { if (this.turn !== null) this.endTurn(null); return }

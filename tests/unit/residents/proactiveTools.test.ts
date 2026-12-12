@@ -32,7 +32,7 @@ function control(over: Partial<ProactiveControl> = {}) {
 function deps(c: ProactiveControl | null, driveOver: Partial<DeskControls['drive']> = {}): ToolDeps {
   return {
     knowledge: null, session: (id) => (id === SID ? { title: 'T' } : null), openSession: () => {}, openTabs: () => [], focusedWindow: () => null,
-    residents: { statusText: () => '', setAttention: () => {}, setActivity: () => {}, names: () => [{ id: 'res-1', name: 'MR desk', kindId: 'mr-desk', state: 'idle', setupNeeded: null }], ask: () => ({ id: 'res-1', name: 'MR desk' }), check: () => ({ id: 'res-1', name: 'MR desk' }) },
+    residents: { statusText: () => '', setAttention: () => {}, setActivity: () => {}, names: () => [{ id: 'res-1', name: 'MR desk', kindId: 'mr-desk', state: 'idle', setupNeeded: null }], ask: () => ({ id: 'res-1', name: 'MR desk' }), check: () => ({ id: 'res-1', name: 'MR desk' }), currentOrigin: () => 'user' },
     ...(c === null ? {} : { proactive: () => c }),
     desk: () => ({
       drive: {

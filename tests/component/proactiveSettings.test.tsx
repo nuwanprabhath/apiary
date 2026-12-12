@@ -1,14 +1,13 @@
-import { beforeAll, describe, it, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import type { LearnedRule } from '@shared/domain/proactive'
 import { PROACTIVE_DEFAULTS, type ProactiveSettings } from '@shared/settings/proactiveSettings'
 import { renderApp } from './renderApp'
 import { nextFrames, until } from './helpers'
 import type { FakeApiary } from './fakeApiary'
-import { addProactiveFeatures, hideProactiveDisclosures, PROACTIVE_FEATURE_IDS, unlistFeature } from './proactivePrivacy'
+import { hideProactiveDisclosures, PROACTIVE_FEATURE_IDS, unlistFeature } from './proactivePrivacy'
 import { saveProactive } from '../../src/renderer/state/proactiveCommands'
 
-beforeAll(addProactiveFeatures)
 
 /** Settings → Regent → Proactive: every control saves at once; turning the mode on asks for consent. */
 const el = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)

@@ -79,6 +79,8 @@ export interface ResidentControl {
   ask(fromId: string, toName: string, text: string): { id: string; name: string }
   /** Runs the other resident's cycle now; throws, in words, when it cannot. */
   check(fromId: string, toName: string): { id: string; name: string }
+  /** What started the turn the resident is in, or its last one (`own` before any). */
+  currentOrigin(residentId: string): ResidentTurnOrigin
 }
 
 /** What `approve_mr` and `request_user_action` reach for the resident the token names. */

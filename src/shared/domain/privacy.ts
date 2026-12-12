@@ -8,6 +8,11 @@ export const PRIVACY_FEATURES = [
   'slackBridge',
   'gitlabLookups',
   'spellDictionaries',
+  'proactiveRegent',
+  'proactiveSlack',
+  'gitlabWatching',
+  'presenceDetection',
+  'learningFromActions',
 ] as const
 export type PrivacyFeature = (typeof PRIVACY_FEATURES)[number]
 
@@ -57,6 +62,36 @@ export const PRIVACY_DISCLOSURES: Record<PrivacyFeature, PrivacyDisclosure> = {
     recipient: 'Google',
     sends: "a request for your language's dictionary, which reveals your IP address and language",
     when: 'once, the first time spelling is checked on Linux',
+  },
+  proactiveRegent: {
+    label: 'Proactive Regent',
+    recipient: 'Anthropic',
+    sends: 'snapshots of your goals, the state of watched pipelines, jobs and merge requests, session topic summaries, and fenced excerpts of session turns when an offer needs them',
+    when: 'when something changes, on your routines and on the situation review, without you starting it',
+  },
+  proactiveSlack: {
+    label: 'Proactive Slack messages',
+    recipient: 'Slack',
+    sends: 'offer summaries, ids and links, the morning brief and follow-up reports',
+    when: 'when you are away or outside your hours and something is worth telling you',
+  },
+  gitlabWatching: {
+    label: 'Watching pipelines and merge requests',
+    recipient: 'your GitLab server',
+    sends: 'requests for the state of the pipelines, jobs, runners and merge requests your goals and routines name',
+    when: 'every 2 to 10 minutes while something is watched',
+  },
+  presenceDetection: {
+    label: 'Away detection',
+    recipient: 'Nobody: it stays on this computer',
+    sends: 'nothing; reads how long since your last input, whether the screen is locked, and whether Apiary is in front',
+    when: 'every 30 seconds, keeping only the current state',
+  },
+  learningFromActions: {
+    label: 'Learning from what you do',
+    recipient: 'Nobody: it stays on this computer',
+    sends: 'nothing; keeps a log of actions (what, when, which item, never text), whose labels reach Anthropic only under Proactive Regent',
+    when: 'as you act in Apiary or on a watched pipeline',
   },
 }
 
