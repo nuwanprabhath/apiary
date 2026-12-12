@@ -8,7 +8,8 @@ const MIN_STALL_MS = 10 * 60_000
 export interface SessionsWatcherDeps {
   sink: SignalSink
   now: () => number
-  watchPipeline: (sessionId: string, ref: { project: string; id: number }) => void
+  /** A null project is resolved by the caller from the session's origin remote before watching. */
+  watchPipeline: (sessionId: string, ref: { project: string | null; id: number }) => void
   mrFollowUp: (sessionId: string, mrIid: number, pipelineId: number) => Promise<{
     descriptionHasPipeline: boolean
     draftsMentionPipeline: boolean
@@ -27,8 +28,7 @@ export class SessionsWatcher {
       this.emit('sessionQuestion', e.sessionId, e.at, 'important', { asks: true, durationMs: e.durationMs }, lastParagraphOf(e.text))
     }
     for (const ref of pipelineRefs(e.text, e.toolInputs)) {
-      // A null project is resolved from the session's origin remote by the caller's watchPipeline.
-      this.deps.watchPipeline(e.sessionId, ref as { project: string; id: number })
+      this.deps.watchPipeline(e.sessionId, ref)
     }
   }
 
@@ -44,6 +44,7 @@ export class SessionsWatcher {
     this.emit('sessionStalled', e.sessionId, e.now, 'important', { silentMs: e.now - e.lastOutputAt, startedAt: e.startedAt })
   }
 
+  /** Resolves after `mrFollowUp` answers; the caller handles a rejection (`fireAndForget`). */
   async onPipelineFinished(e: { sessionId: string; project: string; pipelineId: number; mrIid: number | null }): Promise<void> {
     if (e.mrIid === null) return
     const f = await this.deps.mrFollowUp(e.sessionId, e.mrIid, e.pipelineId)

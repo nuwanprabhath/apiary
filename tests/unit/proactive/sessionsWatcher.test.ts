@@ -15,8 +15,10 @@ const turn = (text: string, toolInputs: string[] = []) => ({ sessionId: 's1', at
 describe('SessionsWatcher', () => {
   it('emits one sessionQuestion with the last paragraph as untrusted text', () => {
     const { w, signals } = setup()
-    w.onTurnEnded(turn(`Intro\n\n${'x'.repeat(2000)} Should I fix it?`))
+    w.onTurnEnded(turn(`Earlier paragraph about the plan.\n\n${'x'.repeat(2000)} Should I fix it?`))
     expect(signals).toHaveLength(1)
+    expect(signals[0]?.untrustedText?.startsWith('xxxx')).toBe(true)
+    expect(signals[0]?.untrustedText).not.toContain('Earlier paragraph')
     expect(signals[0]).toMatchObject({ kind: 'sessionQuestion', subject: { type: 'session', id: 's1' }, facts: { asks: true } })
     expect(signals[0]?.untrustedText?.length).toBeLessThanOrEqual(1200)
   })
@@ -25,6 +27,11 @@ describe('SessionsWatcher', () => {
     w.onTurnEnded(turn('Done. See https://gitlab.com/g/p/-/pipelines/42'))
     expect(signals).toEqual([])
     expect(watchPipeline).toHaveBeenCalledWith('s1', { project: 'g/p', id: 42 })
+  })
+  it('passes a pipeline named without a project through with a null project', () => {
+    const { w, watchPipeline } = setup()
+    w.onTurnEnded(turn('Started it.', ['Created pipeline (id: 987654)']))
+    expect(watchPipeline).toHaveBeenCalledWith('s1', { project: null, id: 987654 })
   })
   it('emits pipelineNotFollowedUp only when a follow-up is missing', async () => {
     const missing = setup({ descriptionHasPipeline: false, draftsMentionPipeline: true, reviewerAskedForPipeline: false })
