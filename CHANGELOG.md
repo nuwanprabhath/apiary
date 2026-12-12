@@ -9,6 +9,7 @@ All notable changes to Apiary are documented here. Format follows
 ### Added
 
 - Proactive Regent's foundation: offers, goals and settings (off by default). Six channels (`proactiveState`, `proactiveAnswer`, `proactiveGoalAction`, `proactiveRuleAction`, `proactiveUndo`, `proactiveChanged`), two private files (`proactive.json`, `proactive-actions.json`) and a `proactive` setting.
+- Regent works out whether you are at the machine, away or outside your hours (away detection is off unless you turn it on), and picks Apiary or Slack accordingly.
 
 ## [1.108.35] - 2026-12-12
 
