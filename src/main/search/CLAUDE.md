@@ -49,4 +49,7 @@ yields between files. It is deliberately *not* a worker thread: the renderer is 
 process, so indexing cannot freeze the UI, and yielding costs far less than a second bundled entry
 point would.
 
-A session is written one chunk per transaction (`WRITE_BATCH_CHUNKS`), with a yield between: the delete rides with the first slice, so a reader never sees a session half-deleted, and the slices before the last mark the row not indexed (`size` -1, `upto` 0) so an abandoned pass starts the session again.
+A session is written one chunk per transaction (`WRITE_BATCH_CHUNKS`), with a yield between: the
+delete rides with the first slice, so a reader never sees a session half-deleted, and the slices
+before the last mark the row not indexed (`size` -1, `upto` 0) so an abandoned pass starts the
+session again.
