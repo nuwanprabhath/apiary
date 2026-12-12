@@ -1,6 +1,9 @@
 /** The most one flush sends for one pty, in UTF-16 units; the rest waits for the next tick. */
 export const FLUSH_CAP = 256 * 1024
 
+/** A pty that flushed within this many ms has its next flush held to the end of the window. */
+export const WINDOW_MS = 8
+
 function isHighSurrogate(code: number): boolean { return code >= 0xd800 && code <= 0xdbff }
 
 export interface PtyDataCoalescerOptions {
@@ -8,19 +11,22 @@ export interface PtyDataCoalescerOptions {
   onFlush: (id: string, data: string) => void
   /** Injectable for tests; defaults to `setImmediate`. */
   schedule?: (cb: () => void) => { cancel: () => void }
+  /** Injectable for tests; defaults to `setTimeout`. */
+  timer?: (cb: () => void, ms: number) => { cancel: () => void }
+  /** Injectable for tests; defaults to `performance.now`. */
+  now?: () => number
 }
 
 /**
- * Coalesces pty output into at most one broadcast per pty per tick.
+ * Coalesces pty output into at most one broadcast per pty per `WINDOW_MS`.
  *
  * `node-pty` emits many small chunks for a single TUI repaint (the chunking is an artifact of its
  * read buffer size); sending each one as a `broadcast()` is one `webContents.send` per open window,
  * per chunk.
  *
- * Buffering per pty id and flushing on `setImmediate` keeps chunks that arrive within one
- * microtask-queue drain together, without a visible delay: `setImmediate` runs before the next I/O
- * callback, well under a frame. Chunks are joined in arrival order, so nothing is reordered or
- * dropped; xterm parses a pty's output as one continuous stream.
+ * A pty quiet for a window flushes on the next `setImmediate`, so an isolated chunk (a key echo)
+ * is not delayed. A pty that flushed within the window has its next flush held to the window's
+ * end. Chunks are joined in arrival order, so nothing is reordered or dropped.
  */
 export class PtyDataCoalescer {
   private readonly buffers = new Map<string, string[]>()
@@ -28,6 +34,9 @@ export class PtyDataCoalescer {
   private readonly onFlush: (id: string, data: string) => void
   private readonly observers: Array<(id: string, data: string) => void> = []
   private readonly schedule: (cb: () => void) => { cancel: () => void }
+  private readonly timer: (cb: () => void, ms: number) => { cancel: () => void }
+  private readonly now: () => number
+  private readonly lastFlush = new Map<string, number>()
 
   constructor(options: PtyDataCoalescerOptions) {
     this.onFlush = options.onFlush
@@ -35,6 +44,11 @@ export class PtyDataCoalescer {
       const handle = setImmediate(cb)
       return { cancel: () => { clearImmediate(handle) } }
     })
+    this.timer = options.timer ?? ((cb, ms) => {
+      const handle = setTimeout(cb, ms)
+      return { cancel: () => { clearTimeout(handle) } }
+    })
+    this.now = options.now ?? (() => performance.now())
   }
 
   /** Call on every pty data chunk. */
@@ -45,7 +59,10 @@ export class PtyDataCoalescer {
       return
     }
     this.buffers.set(id, [chunk])
-    this.scheduled.set(id, this.schedule(() => this.flush(id)))
+    const last = this.lastFlush.get(id)
+    const wait = last === undefined ? 0 : WINDOW_MS - (this.now() - last)
+    const run = (): void => this.flush(id)
+    this.scheduled.set(id, wait > 0 ? this.timer(run, wait) : this.schedule(run))
   }
 
   /** Also told what each flush sent, after it was sent (flow control counts it). */
@@ -53,6 +70,11 @@ export class PtyDataCoalescer {
 
   private flush(id: string): void {
     this.scheduled.delete(id)
+    const at = this.now()
+    if (this.lastFlush.size > 64) {
+      for (const [k, t] of this.lastFlush) if (at - t >= WINDOW_MS) this.lastFlush.delete(k)
+    }
+    this.lastFlush.set(id, at)
     const chunks = this.buffers.get(id)
     this.buffers.delete(id)
     if (chunks === undefined || chunks.length === 0) return
@@ -74,5 +96,6 @@ export class PtyDataCoalescer {
     for (const handle of this.scheduled.values()) handle.cancel()
     this.scheduled.clear()
     this.buffers.clear()
+    this.lastFlush.clear()
   }
 }
