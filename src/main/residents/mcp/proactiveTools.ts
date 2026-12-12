@@ -1,21 +1,10 @@
 import { errorMessage } from '@shared/errors'
 import { GITLAB_PROJECT_SEGMENT, IMPORTANCES, isActionGroup, isOfferAction, isSubjectRef, type NewOfferInput, type OfferAction } from '@shared/domain/proactive'
 import { isOneOf } from '@shared/guards'
-import { fail, ok, reportSpent, text, tool, type ProactiveControl, type Tool, type ToolDeps, type ToolResult } from './toolKit'
+import { GOAL_TOOLS } from './goalTools'
+import { fail, ok, reportSpent, text, tool, type Tool } from './toolKit'
+import { OFFER, withProactive } from './withProactive'
 
-const OFF = 'Proactive mode is off. Nothing was done.'
-const OFFER = 'proactive.offer' as const
-
-/** Runs `body` with the proactive control, or says the mode is off. A throw becomes an error result. */
-async function withProactive(deps: ToolDeps, body: (c: ProactiveControl) => Promise<ToolResult> | ToolResult): Promise<ToolResult> {
-  const control = deps.proactive?.() ?? null
-  if (control === null) return fail(OFF)
-  try {
-    return await body(control)
-  } catch (e) {
-    return fail(errorMessage(e).slice(0, 300))
-  }
-}
 
 /** The only GitLab reads `gitlab_read` makes: each is a GET of one of these shapes. */
 const SEG = GITLAB_PROJECT_SEGMENT
@@ -132,4 +121,5 @@ export const PROACTIVE_TOOLS: Tool[] = [
     },
     run: (a, _c, deps) => withProactive(deps, async (c) => ok(await c.gitlabRead(a.path))),
   }),
+  ...GOAL_TOOLS,
 ]

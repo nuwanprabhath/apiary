@@ -1,6 +1,8 @@
 import { isOneOf, isRecord } from '../guards'
 
 export type Importance = 'minor' | 'important' | 'urgent'
+/** The most subjects one goal watches. */
+export const MAX_WATCHING = 20
 export const IMPORTANCES: readonly Importance[] = ['minor', 'important', 'urgent']
 export const IMPORTANCE_RANK: Record<Importance, number> = { minor: 0, important: 1, urgent: 2 }
 

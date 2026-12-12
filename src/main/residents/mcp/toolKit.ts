@@ -2,7 +2,7 @@ import { errorMessage } from '@shared/errors'
 import { isRecord } from '@shared/guards'
 import { log } from '../../log/logger'
 import type { SessionId } from '@shared/domain/ids'
-import type { GatedCall, NewOfferInput, Offer } from '@shared/domain/proactive'
+import type { CheckBack, GatedCall, Goal, NewOfferInput, Offer, SubjectRef } from '@shared/domain/proactive'
 import type { CardAnswer, CardPolicy, ResidentAttention, ResidentTurnOrigin } from '@shared/domain/residents'
 import type { SessionKnowledge } from '../../knowledge/types'
 import type { ResidentCapability } from '../kinds'
@@ -55,6 +55,16 @@ export interface ProactiveControl {
   gitlabRead(path: string): Promise<string>
   /** What started the turn now running for the calling resident. */
   turnOrigin(): ResidentTurnOrigin | 'proactive'
+  goals: GoalControl
+  /** Regent's own check-back at `at`; the clock wakes it then. */
+  remindAt(at: number, about: string, subject?: SubjectRef): CheckBack
+}
+
+export interface GoalControl {
+  all(): Goal[]
+  track(i: { title: string; deadline?: number; sources: SubjectRef[]; watching: SubjectRef[]; inferred: boolean }): Goal
+  update(id: string, patch: { title?: string; deadline?: number | null; status?: Goal['status'] }): Goal | string
+  watch(id: string, subject: SubjectRef): Goal | string
 }
 
 /** What the status and attention tools do to the calling resident. */

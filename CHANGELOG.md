@@ -15,6 +15,7 @@ All notable changes to Apiary are documented here. Format follows
 - Regent notices a session waiting on an obvious go-ahead, a pipeline run its session never followed up, and a session that died or stalled.
 - Regent learns from your answers and from what you do yourself (actions only, no text), and offers to stop asking once you have said yes to the same thing three times.
 - Regent's popup has Offers, Goals and Activity tabs: answer offers, confirm or dismiss goals Regent inferred, and see what it did on its own.
+- Regent keeps a board of your goals, inferred ones marked as such, and the pipelines, MRs and sessions each depends on.
 - Regent watches the pipelines your goals and routines depend on, with one batched GitLab call per project, and notices stuck, overrunning, blocked, failed and finished runs.
 - Routines run at their time on their days; Regent can set itself a check-back; after the machine wakes, overdue items run once each, in order.
 - On Slack, each offer is a message with numbered choices; reply in its thread. `off today`, `back`, `pause 2h`, `brief` and `goals` work in the channel.
