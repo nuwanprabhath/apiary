@@ -278,6 +278,19 @@ describe('ResidentChat', () => {
     expect(pushed.at(-1)?.text).toBe('Regent was stopped before it could answer.')
   })
 
+  it('turned back on while its turn-off stop still runs, a message sent then is answered by the next claude', async () => {
+    const { chat: c, pushed } = chat(root())
+    await c.send('hello')
+    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('You said: hello') }, 5000)
+    const stopped = c.stop({ final: true })
+    c.reopen()
+    const late = c.send('back on')
+    await stopped
+    await late
+    await vi.waitFor(() => { expect(pushed.some((m) => m.role === 'assistant' && m.text === 'You said: back on')).toBe(true) }, 5000)
+    expect(pushed.some((m) => m.text === 'Regent was stopped before it could answer.')).toBe(false)
+  })
+
   it('a message sent while it is being cleared neither brings back the old conversation nor starts a claude', async () => {
     const { chat: c, pushed, space } = chat(root())
     await c.send('hello')

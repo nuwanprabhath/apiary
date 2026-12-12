@@ -21,9 +21,14 @@ export class ChatClosings {
   /** Moved as a final stop finishes: a start that waited across it is dropped. */
   private epoch = 0
   private closedForGood = false
+  /** When the last final stop was asked for and the chat last turned back on, in call order. */
+  private seq = 0
+  private lastFinal = 0
+  private lastReopen = 0
 
   /** Runs a stop or clear as the one under way. */
   run(work: () => Promise<void>, final: boolean): Promise<void> {
+    if (final) this.lastFinal = ++this.seq
     const run: Promise<void> = (async () => {
       await work()
       if (final) this.epoch += 1
@@ -31,6 +36,9 @@ export class ChatClosings {
     this.current = run
     return run
   }
+
+  /** The resident turned back on: a start waiting across the stop that turned it off runs after all. */
+  reopen(): void { this.lastReopen = ++this.seq }
 
   /** Quit, or the resident removed: no start ever runs again. */
   closeForGood(): void { this.closedForGood = true }
@@ -45,6 +53,6 @@ export class ChatClosings {
     const current = this.current
     if (current !== null) await ignoreErrorsAsync(() => current, 'the stop reports its own failure')
     else if (exited !== null) await exited
-    if (this.closedForGood || this.epoch !== epoch) throw new StartDropped()
+    if (this.closedForGood || (this.epoch !== epoch && this.lastReopen < this.lastFinal)) throw new StartDropped()
   }
 }

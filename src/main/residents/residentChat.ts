@@ -4,6 +4,7 @@ import { isRecord } from '@shared/guards'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
 import { ChatClosings, startFailureNote } from './chatClosings'
 import { namedByUser } from './namedByUser'
+import { exitReason } from './residentExit'
 import { updateAttention } from './updateAttention'
 import { type CardAnswer, type ResidentMessage, type ResidentPermissionRequest, type ResidentTurnOrigin } from '@shared/domain/residents'
 import type { ChatPermissionMode } from '@shared/domain/chat'
@@ -250,6 +251,9 @@ export class ResidentChat {
     await this.closings.run(() => this.stopProcess(), opts.final === true)
   }
 
+  /** The resident turned back on after a final stop: a message sent meanwhile is answered. */
+  reopen(): void { this.closings.reopen() }
+
   /** A final stop after which this chat never starts claude again: quit, or the resident removed. */
   async close(): Promise<void> {
     this.closings.closeForGood()
@@ -335,15 +339,9 @@ export class ResidentChat {
     proc.child.stderr.setEncoding('utf8')
     proc.child.stderr.on('data', (chunk: string) => { this.stderr = (this.stderr + chunk).slice(-STDERR_TAIL) })
     proc.child.stdin.on('error', () => {})
-    void proc.exited.then(({ code, signal, error, cause }) => {
-      this.exited(proc, error?.message ?? (killReason(cause) ?? (this.stderrReason() || `exit ${String(code ?? signal)}`)), cause ?? null)
-    })
+    void proc.exited.then((exit) => { this.exited(proc, exitReason(exit, this.stderr), exit.cause ?? null) })
     log.info('residents', 'started', { pid: proc.child.pid ?? null, resumed: resume !== null })
     return proc
-  }
-
-  private stderrReason(): string {
-    return this.stderr.trim().split('\n').slice(-1)[0]?.slice(0, 200) ?? ''
   }
 
   private exited(proc: PipedLoginShell, reason: string, cause: DeathCause | null): void {
@@ -485,11 +483,4 @@ export class ResidentChat {
     this.deps.onActivity()
     this.deps.onTurnEnded?.(turn.origin, text)
   }
-}
-
-/** Why a resident's claude stopped, when the system killed it rather than it failing on its own. */
-function killReason(cause: DeathCause | null | undefined): string | null {
-  if (cause === 'memory') return 'the system killed it to free memory'
-  if (cause === 'outside') return 'it was killed from outside Apiary (SIGKILL)'
-  return null
 }

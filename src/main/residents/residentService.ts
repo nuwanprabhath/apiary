@@ -348,6 +348,7 @@ export class ResidentService {
   private reconcileOne(config: ResidentConfig, now: Date): void {
     const r = this.residents.get(config.id) ?? this.create(config)
     const turnedOn = !r.config.enabled && config.enabled
+    if (turnedOn) r.chat.reopen()
     r.config = config
     prepareResident(r, () => { this.statusChanged() })
     const onDuty = isOnDuty(config.schedule, now)

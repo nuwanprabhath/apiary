@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.29] - 2026-12-12
+
+### Fixed
+
+- A resident turned back on while it is still stopping from being turned off answers a message sent
+  in that moment, instead of saying it was stopped before it could answer.
+
 ## [1.108.28] - 2026-12-12
 
 ### Fixed
