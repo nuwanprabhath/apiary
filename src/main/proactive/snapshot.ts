@@ -28,7 +28,7 @@ const hhmm = (ms: number): string => new Date(ms).toISOString().slice(11, 16)
  * One line of safe text: control characters and line breaks become spaces, and every `>` becomes
  * `›`, so no run of `>` can appear inside the text and close the fence around it.
  */
-function oneLine(s: string, max: number): string {
+export function oneLine(s: string, max: number): string {
   return s.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/>/g, '›').slice(0, max)
 }
 const field = (s: string): string => oneLine(s, FIELD_CUT)
