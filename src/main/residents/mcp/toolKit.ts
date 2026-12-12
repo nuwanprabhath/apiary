@@ -36,10 +36,15 @@ export interface ToolDeps {
 
 /** What the offer tools and the write-tool gate reach; the container's adapter implements it. */
 export interface ProactiveControl {
-  /** Whether a write may run now (`proactive/gate.ts`). */
-  gate(call: GatedCall): { ok: true } | { ok: false; why: string }
+  /**
+   * Checks and consumes: implemented by `gateAndConsume` in `proactive/gateKeeper.ts`. An approved
+   * offer is spent by the call it allows, so `offerId` names the offer this call spent (null when
+   * a rule allowed it or the origin is ungated: user, slack). The caller then owes that offer a
+   * `report`, whether the action worked or not.
+   */
+  gate(call: GatedCall): { ok: true; offerId: string | null } | { ok: false; why: string }
   offer(input: NewOfferInput): Offer
-  /** Adds a report to an offer; says so when there is no such offer. */
+  /** Adds a report to an offer (the `report` transition); the answer says so when there is no such offer. */
   report(offerId: string, text: string): string
   list(): Offer[]
   /** Runs a CI job op. `skipCard` is true when an approved offer or a rule already allows it; null when the user denied. */

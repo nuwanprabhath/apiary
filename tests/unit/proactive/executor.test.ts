@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Offer, OfferAction } from '@shared/domain/proactive'
 import { PROACTIVE_DEFAULTS, type ProactiveSettings } from '@shared/settings/proactiveSettings'
+import { gateAndConsume } from '../../../src/main/proactive/gateKeeper'
 import { Executor } from '../../../src/main/proactive/executor'
 import type { PipelineReads } from '../../../src/main/proactive/ports'
 import { ProactiveService } from '../../../src/main/proactive/proactiveService'
@@ -18,7 +19,7 @@ const other = (id: string, jobId: number, extra: Partial<Offer> = {}): Offer =>
   mk(id, { kind: 'ciJob', op: 'retry', project: 'g/p', jobId }, { subject: { type: 'job', project: 'g/p', id: jobId }, ...extra })
 
 type Job = Awaited<ReturnType<PipelineReads['job']>>
-interface Opts { settings?: Partial<ProactiveSettings>; run?: () => Promise<string>; job?: Job; lastTurnAt?: number | null; owner?: string | null }
+interface Opts { settings?: Partial<ProactiveSettings>; run?: () => Promise<string>; job?: Job; lastTurnAt?: number | null; owner?: string | null; duringPreflight?: (s: ProactiveService) => Promise<void> | void }
 
 function build(opts: Opts = {}) {
   vi.useFakeTimers()
@@ -30,7 +31,7 @@ function build(opts: Opts = {}) {
   const onUserSuperseded = vi.fn()
   const job: Job = opts.job === undefined ? { id: 1, name: 'j', status: 'failed', userName: null, pipelineId: 1 } : opts.job
   const executor = new Executor({
-    service, settings: () => settings, runner: { run }, pipelines: { job: async () => job },
+    service, settings: () => settings, runner: { run }, pipelines: { job: async () => { await opts.duringPreflight?.(service); return job } },
     sessions: { exists: () => true, lastTurnAt: () => opts.lastTurnAt ?? null }, ownerGitlab: () => opts.owner ?? null,
     now: () => 5000, onUserSuperseded,
   })
@@ -91,11 +92,30 @@ describe('Executor', () => {
     expect(run).not.toHaveBeenCalled()
   })
 
+  it('a tool call that races the pre-flight is refused and the action runs once', async () => {
+    let raced: ReturnType<typeof gateAndConsume> | null = null
+    const { service, executor, run } = build({
+      duringPreflight: (s) => { raced = gateAndConsume({ action: retry, offerId: 'o1', origin: 'proactive' }, s, [], PROACTIVE_DEFAULTS.groups, { routineAllowsInvestigate: false }) },
+    })
+    service.addOffer(mk('o1'))
+    await executor.execute('o1')
+    expect(raced).toMatchObject({ ok: false })
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops when the offer was spent before it could be delegated', async () => {
+    const { service, executor, run } = build()
+    service.addOffer(mk('o1'))
+    vi.spyOn(service, 'apply').mockImplementationOnce((id) => ({ found: true, offer: service.offers.get(id) as Offer, effect: 'none' }))
+    expect(await executor.execute('o1')).toMatch(/already/i)
+    expect(run).not.toHaveBeenCalled()
+  })
+
   it('a job that is running by now supersedes the offer', async () => {
     const { service, executor, run } = build({ job: { id: 1, name: 'j', status: 'running', userName: null, pipelineId: 1 } })
     service.addOffer(mk('o1'))
     expect(await executor.execute('o1')).toMatch(/already running/)
-    expect(service.offers.get('o1')?.state).toBe('superseded')
+    expect(service.offers.get('o1')).toMatchObject({ state: 'reported', reports: [{ text: expect.stringMatching(/already running/) as string }] })
     expect(run).not.toHaveBeenCalled()
   })
 
@@ -110,7 +130,7 @@ describe('Executor', () => {
     const { service, executor, run } = build({ lastTurnAt: 2000 })
     service.addOffer(mk('o1', { kind: 'sendToSession', sessionId: 's', message: 'hi' }))
     await executor.execute('o1')
-    expect(service.offers.get('o1')?.state).toBe('superseded')
+    expect(service.offers.get('o1')?.state).toBe('reported')
     expect(run).not.toHaveBeenCalled()
   })
 

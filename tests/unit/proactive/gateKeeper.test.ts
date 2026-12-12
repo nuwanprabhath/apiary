@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Offer } from '@shared/domain/proactive'
+import type { LearnedRule, Offer } from '@shared/domain/proactive'
 import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
 import { gateAndConsume } from '../../../src/main/proactive/gateKeeper'
 import { ProactiveService } from '../../../src/main/proactive/proactiveService'
@@ -29,7 +29,7 @@ afterEach(() => { vi.useRealTimers() })
 describe('gateAndConsume', () => {
   it('spends the approval: the second call with the same offer is refused', () => {
     const service = build()
-    expect(gateAndConsume(call, service, [], PROACTIVE_DEFAULTS.groups, ctx)).toEqual({ ok: true })
+    expect(gateAndConsume(call, service, [], PROACTIVE_DEFAULTS.groups, ctx)).toEqual({ ok: true, offerId: 'o1' })
     expect(service.offers.get('o1')?.state).toBe('delegated')
     expect(gateAndConsume(call, service, [], PROACTIVE_DEFAULTS.groups, ctx)).toMatchObject({ ok: false })
   })
@@ -38,9 +38,20 @@ describe('gateAndConsume', () => {
     service.apply('o1', { kind: 'delegated' })
     expect(gateAndConsume(call, service, [], PROACTIVE_DEFAULTS.groups, ctx).ok).toBe(false)
   })
+  it('counts the approval as spent only when the transition changed the offer', () => {
+    const service = build()
+    const apply = vi.spyOn(service, 'apply')
+    apply.mockImplementation((id) => ({ found: true, offer: service.offers.get(id) as Offer, effect: 'none' }))
+    expect(gateAndConsume(call, service, [], PROACTIVE_DEFAULTS.groups, ctx)).toMatchObject({ ok: false, why: 'This offer was already used.' })
+  })
+  it('a rule-allowed call spends no offer', () => {
+    const service = build()
+    const rule: LearnedRule = { id: 'r', group: 'ciWrite', mode: 'act', scope: {}, source: 'user', createdAt: 0, evidence: { offerIds: [], actionIds: [] } }
+    expect(gateAndConsume({ ...call, offerId: null }, service, [rule], PROACTIVE_DEFAULTS.groups, ctx)).toEqual({ ok: true, offerId: null })
+  })
   it('a reactive call consumes nothing', () => {
     const service = build()
-    expect(gateAndConsume({ ...call, origin: 'user' }, service, [], PROACTIVE_DEFAULTS.groups, ctx)).toEqual({ ok: true })
+    expect(gateAndConsume({ ...call, origin: 'user' }, service, [], PROACTIVE_DEFAULTS.groups, ctx)).toEqual({ ok: true, offerId: null })
     expect(service.offers.get('o1')?.state).toBe('approved')
   })
 })

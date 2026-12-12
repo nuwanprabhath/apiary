@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { NewOfferInput, Offer } from '@shared/domain/proactive'
 import { asSessionId } from '@shared/domain/ids'
+import type { DeskControls } from '../../../src/main/residents/mcp/deskControl'
 import type { ResidentSpace } from '../../../src/main/residents/residentSpace'
 import { toolsFor } from '../../../src/main/residents/mcp/tools'
 import type { ProactiveControl, ToolDeps } from '../../../src/main/residents/mcp/toolKit'
@@ -13,7 +14,7 @@ const stored: Offer = {
 
 function control(over: Partial<ProactiveControl> = {}) {
   return {
-    gate: vi.fn((): { ok: true } | { ok: false; why: string } => ({ ok: true })),
+    gate: vi.fn((): ReturnType<ProactiveControl['gate']> => ({ ok: true, offerId: null })),
     offer: vi.fn((i: NewOfferInput): Offer => ({ ...stored, ...i, id: 'o9' })),
     report: vi.fn((id: string) => (id === 'o1' ? 'Reported.' : `There is no offer ${id}.`)),
     list: vi.fn(() => [stored]),
@@ -23,7 +24,7 @@ function control(over: Partial<ProactiveControl> = {}) {
     ...over,
   } satisfies ProactiveControl
 }
-function deps(c: ProactiveControl | null): ToolDeps {
+function deps(c: ProactiveControl | null, driveOver: Partial<DeskControls['drive']> = {}): ToolDeps {
   return {
     knowledge: null, session: (id) => (id === SID ? { title: 'T' } : null), openSession: () => {}, openTabs: () => [], focusedWindow: () => null,
     residents: { statusText: () => '', setAttention: () => {}, setActivity: () => {}, names: () => [{ id: 'res-1', name: 'MR desk', kindId: 'mr-desk', state: 'idle', setupNeeded: null }], ask: () => ({ id: 'res-1', name: 'MR desk' }), check: () => ({ id: 'res-1', name: 'MR desk' }) },
@@ -31,7 +32,7 @@ function deps(c: ProactiveControl | null): ToolDeps {
     desk: () => ({
       drive: {
         folders: () => [], send: async () => 'sent' as const, start: async () => ({ sessionId: asSessionId(SID), folderName: 'f' }),
-        interrupt: () => {}, watch: () => {}, unwatch: () => {}, watching: () => [],
+        interrupt: () => {}, watch: () => {}, unwatch: () => {}, watching: () => [], ...driveOver,
       },
       slack: { post: async () => {}, finish: async () => {}, openTasks: () => [], addResident: () => {} },
     }),
@@ -75,13 +76,16 @@ describe('proactive tools', () => {
   it('ci_job in a proactive turn needs the gate, and skips the card when allowed', async () => {
     const refused = control({ gate: () => ({ ok: false, why: 'Make an offer first.' }) })
     expect(await call('ci_job', { op: 'retry', project: 'g/p', jobId: 1 }, deps(refused))).toEqual({ text: 'Make an offer first.', isError: true })
-    const c = control()
-    await call('ci_job', { op: 'cancel', project: 'g/p', jobId: 2, offerId: 'o1' }, deps(c))
-    expect(c.ciCard).toHaveBeenCalledWith('cancel', 'g/p', 2, true)
+    const spent = control({ gate: () => ({ ok: true, offerId: 'o1' }) })
+    await call('ci_job', { op: 'cancel', project: 'g/p', jobId: 2, offerId: 'o1' }, deps(spent))
+    expect(spent.ciCard).toHaveBeenCalledWith('cancel', 'g/p', 2, true)
+    const byRule = control()
+    await call('ci_job', { op: 'cancel', project: 'g/p', jobId: 2 }, deps(byRule))
+    expect(byRule.ciCard).toHaveBeenCalledWith('cancel', 'g/p', 2, false)
   })
   it('gitlab_read allows only the listed paths and never a method', async () => {
     const c = control()
-    for (const p of ['/projects/12/pipelines', '/projects/g%2Fp/pipelines/5/jobs', '/projects/12/jobs/3', '/projects/12/pipeline_schedules/4/pipelines', '/projects/12/runners', '/projects/12/merge_requests/9']) {
+    for (const p of ['/projects/12/pipelines', '/projects/group/proj/pipelines/5/jobs', '/projects/12/jobs/3', '/projects/12/pipeline_schedules/4/pipelines', '/projects/12/runners', '/projects/12/merge_requests/9']) {
       expect((await call('gitlab_read', { path: p }, deps(c))).isError).toBe(false)
     }
     for (const p of ['/projects/12/jobs/3/retry', '/user', '/projects/12/pipelines/../../user', '/projects/12/repository/files/a']) {
@@ -103,16 +107,39 @@ describe('proactive tools', () => {
     ['run_resident_check', { name: 'MR desk' }, { kind: 'askResident', residentId: 'res-1', message: '<run check>' }],
   ]
   it.each(WRITES)('%s is refused with the gate sentence and allowed when the gate says yes', async (name, args, action) => {
-    const refused = control({ gate: vi.fn((): { ok: true } | { ok: false; why: string } => ({ ok: false, why: 'No yes yet.' })) })
+    const refused = control({ gate: vi.fn((): ReturnType<ProactiveControl['gate']> => ({ ok: false, why: 'No yes yet.' })) })
     expect(await call(name, { ...args, offerId: 'o1' }, deps(refused))).toEqual({ text: 'No yes yet.', isError: true })
     expect(refused.gate).toHaveBeenCalledWith({ action, offerId: 'o1', origin: 'proactive' })
     const allowed = control()
     expect((await call(name, args, deps(allowed))).isError).toBe(false)
     expect(allowed.gate).toHaveBeenCalledWith({ action, offerId: null, origin: 'proactive' })
   })
+  it('a spent approval is reported when the body fails or throws, and on success', async () => {
+    const spent = (over: Partial<ProactiveControl> = {}) => control({ gate: () => ({ ok: true, offerId: 'o1' }), ...over })
+    const unknown = spent()
+    expect((await call('send_to_session', { sessionId: 'nope', text: 'go', offerId: 'o1' }, deps(unknown))).isError).toBe(true)
+    expect(unknown.report).toHaveBeenCalledWith('o1', expect.stringMatching(/^Could not act: .*Unknown session/))
+    const throwing = spent()
+    const r = await call('start_session', { folderId: 'f', text: 'x', offerId: 'o1' }, deps(throwing, { start: async () => { throw new Error('no folder') } }))
+    expect(r.isError).toBe(true)
+    expect(throwing.report).toHaveBeenCalledWith('o1', 'Could not act: no folder')
+    const fine = spent()
+    expect((await call('send_to_session', { sessionId: SID, text: 'go', offerId: 'o1' }, deps(fine))).isError).toBe(false)
+    expect(fine.report).toHaveBeenCalledWith('o1', expect.stringMatching(/^Done: /))
+    const ungated = control()
+    await call('send_to_session', { sessionId: 'nope', text: 'go' }, deps(ungated))
+    expect(ungated.report).not.toHaveBeenCalled()
+  })
+  it('start_session gates on the worktree it will create', async () => {
+    const c = control()
+    await call('start_session', { folderId: 'f', text: 'x', worktree: { name: 'w', branch: 'b', newBranch: false } }, deps(c))
+    expect(c.gate).toHaveBeenCalledWith({
+      action: { kind: 'startSession', folderId: 'f', message: 'x', investigate: false, worktree: { name: 'w', branch: 'b' } }, offerId: null, origin: 'proactive',
+    })
+  })
   it('gitlab_read refuses encoded dots and a percent in the project segment', async () => {
     const c = control()
-    for (const p of ['/projects/%2e%2e/runners', '/projects/12%2E/runners', '/projects/g%2Fp/jobs/%2e', '/projects/12/runners%']) {
+    for (const p of ['/projects/g%2Fp/runners', '/projects/%252e%252e/runners', '/projects/%2e%2e/runners','/projects/12%2E/runners', '/projects/g%2Fp/jobs/%2e', '/projects/12/runners%']) {
       expect((await call('gitlab_read', { path: p }, deps(c))).isError).toBe(true)
     }
     expect(c.gitlabRead).not.toHaveBeenCalled()

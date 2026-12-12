@@ -2,6 +2,7 @@ import { errorMessage } from '@shared/errors'
 import { subjectKey, type Offer, type OfferAction } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import { groupOf } from './gate'
+import { spendApproval } from './gateKeeper'
 import type { ActionRunner, PipelineReads, SessionReads } from './ports'
 import type { ProactiveService } from './proactiveService'
 
@@ -77,13 +78,13 @@ export class Executor {
     if (typeof slot === 'string') { service.apply(offerId, { kind: 'report', text: slot }); return slot }
     this.running.add(offerId)
     try {
+      if (!spendApproval(service, offerId)) { slot.release(); return 'This offer was already used.' }
       const stale = await this.preflight(offer, action)
       if (stale !== null) {
         slot.release()
-        service.apply(offerId, { kind: 'supersede', why: stale })
+        service.apply(offerId, { kind: 'report', text: stale })
         return stale
       }
-      service.apply(offerId, { kind: 'delegated' })
       const result = await this.deps.runner.run(action, offer)
       service.apply(offerId, { kind: 'report', text: result })
       return result

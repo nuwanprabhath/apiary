@@ -18,7 +18,7 @@ async function withProactive(deps: ToolDeps, body: (c: ProactiveControl) => Prom
 }
 
 /** The only GitLab reads `gitlab_read` makes: each is a GET of one of these shapes. */
-const SEG = '[A-Za-z0-9_%.-]+'
+const SEG = '(?:\\d+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)'
 const READ_PATHS: readonly RegExp[] = [
   `/projects/${SEG}/pipelines`,
   `/projects/${SEG}/pipelines/\\d+/jobs`,
@@ -110,8 +110,15 @@ export const PROACTIVE_TOOLS: Tool[] = [
       const origin = c.turnOrigin()
       const gate = c.gate({ action, offerId: a.offerId, origin })
       if (!gate.ok) return fail(gate.why)
-      const done = await c.ciCard(a.op, a.project, a.jobId, origin === 'proactive')
-      return ok(done ?? 'The user said no. Nothing was done.')
+      const spent = gate.offerId
+      try {
+        const done = await c.ciCard(a.op, a.project, a.jobId, spent !== null)
+        if (spent !== null) c.report(spent, done === null ? 'Could not act: the user said no.' : `Done: ${done}`)
+        return ok(done ?? 'The user said no. Nothing was done.')
+      } catch (e) {
+        if (spent !== null) c.report(spent, `Could not act: ${errorMessage(e)}`)
+        throw e
+      }
     }),
   }),
   tool<{ path: string }>({

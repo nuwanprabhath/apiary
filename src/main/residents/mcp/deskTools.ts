@@ -31,17 +31,24 @@ function optionalTask(v: unknown): string | null | { problem: string } {
   return typeof v === 'string' && TASK_ID.test(v) ? v : { problem: TASK_HELP }
 }
 
-/** In a proactive turn a write needs an approved offer or a rule: the gate's sentence as an error, else null. */
-function gated(deps: ToolDeps, action: OfferAction, offerId: string | null): ToolResult | null {
+/**
+ * A tool that acts. In a proactive turn the gate comes first (it spends the offer it allows);
+ * whatever then happens is reported on that offer, so an approval is never left `delegated`.
+ */
+async function withWrite(deps: ToolDeps, action: OfferAction, offerId: string | null, body: (desk: DeskControls) => Promise<ToolResult> | ToolResult): Promise<ToolResult> {
   const control = deps.proactive?.() ?? null
-  if (control === null) return null
+  if (control === null) return withDesk(deps, body)
   const verdict = control.gate({ action, offerId, origin: control.turnOrigin() })
-  return verdict.ok ? null : fail(verdict.why)
+  if (!verdict.ok) return fail(verdict.why)
+  const result = await withDesk(deps, body)
+  if (verdict.offerId !== null) control.report(verdict.offerId, result.isError ? `Could not act: ${result.text}` : `Done: ${result.text}`)
+  return result
 }
 
-/** A tool that acts: the gate first, then the desk. */
-const withWrite = (deps: ToolDeps, action: OfferAction, offerId: string | null, body: (desk: DeskControls) => Promise<ToolResult> | ToolResult): Promise<ToolResult> | ToolResult =>
-  gated(deps, action, offerId) ?? withDesk(deps, body)
+/** The branch name an offer's worktree carries. */
+function optionalWorktree(w: WorktreeCreateRequest | null): { worktree?: { name: string; branch: string } } {
+  return w === null || (w.branch.kind !== 'new' && w.branch.kind !== 'local') ? {} : { worktree: { name: w.name, branch: w.branch.branch } }
+}
 
 /** The resident's id for the name the agent gave; the name itself when none matches (the call then fails on its own). */
 const residentIdOf = (deps: ToolDeps, name: string): string =>
@@ -146,7 +153,7 @@ export const DESK_TOOLS: Tool[] = [
       if (typeof task === 'object' && task !== null) return task.problem
       return { folderId, text: body, worktree, taskId: task, offerId: offerIdOf(a), investigate: a.investigate === true }
     },
-    run: (a, _c, deps) => withWrite(deps, { kind: 'startSession', folderId: a.folderId, message: a.text, investigate: a.investigate }, a.offerId, async (d) => {
+    run: (a, _c, deps) => withWrite(deps, { kind: 'startSession', folderId: a.folderId, message: a.text, investigate: a.investigate, ...optionalWorktree(a.worktree) }, a.offerId, async (d) => {
       const started = await d.drive.start(a.folderId, a.text, a.worktree, a.taskId)
       return ok(`Started a new session in ${started.folderName} (id: ${started.sessionId}).`)
     }),
