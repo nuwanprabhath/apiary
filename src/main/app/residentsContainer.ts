@@ -23,6 +23,7 @@ import type { TabRegistry } from '../windows/tabRegistry'
 import type { ContainerPaths } from './containerPaths'
 import type { KnowledgeParts } from './knowledgeContainer'
 import type { PrivacyGate } from '../privacy/privacyGate'
+import { writeTurnOrigin } from '../proactive/turnGuard'
 
 /** The window last in front (or the first, before any was focused): where "open this session" goes. */
 export function frontWindow(tabMover: { recentFirst(): readonly number[] }): WebContents | null {
@@ -92,6 +93,7 @@ export function createResidents(o: {
       onChange: (fn) => o.settingsService.onChange((next, prev) => { if (next.residents !== prev.residents) fn() }),
     },
     root: o.paths.residentsDir,
+    writeTurnOrigin,
     knowledge: scoped.knowledge,
     digest: o.knowledge.digester,
     usagePercent: () => o.service.plugins.usage.fiveHourPercent(o.accounts.defaultId()),

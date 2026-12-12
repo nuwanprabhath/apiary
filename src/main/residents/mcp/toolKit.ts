@@ -54,7 +54,7 @@ export interface ProactiveControl {
   /** An allowlisted GET through glab, as text. */
   gitlabRead(path: string): Promise<string>
   /** What started the turn now running for the calling resident. */
-  turnOrigin(): ResidentTurnOrigin | 'proactive'
+  turnOrigin(): ResidentTurnOrigin
   goals: GoalControl
   /** Regent's own check-back at `at`; the clock wakes it then. */
   remindAt(at: number, about: string, subject?: SubjectRef): CheckBack

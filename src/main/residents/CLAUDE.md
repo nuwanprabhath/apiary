@@ -147,7 +147,11 @@ waiting permission retries a minute later; `setupNeeded` skips a whole cycle. Ea
 (history shows a `label` with `note: true`), `keepAwake` (holds stop the 20-minute off-duty idle stop;
 in memory; shown by `apiary_status`), `names`, `ask` and `check`. They are refused only when the resident
 is disabled or its `setup` reports something, never for duty, usage or a running turn.
-`onTurnEnded` carries a turn's `origin` (`user`, `slack`, `note`, `cycle`, or `own` for claude's own turn);
+`onTurnEnded` carries a turn's `origin` (`user`, `slack`, `note`, `cycle`, `proactive`, or `own` for claude's own turn when no
+earlier turn is known; after a background task the turn claude opens itself reports the last non-own origin). A kind with
+`turnGuard` (Regent) gets `<space>/turn.json` written by `onTurnStarting` before a turn's first message, and a PreToolUse hook
+in the space's settings file that refuses everything but Apiary's tools and reads in a proactive turn (`proactive/CLAUDE.md`);
+
 `onPermissions` hears each change of the waiting requests.
 
 ## Attention and quick actions

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { UUID_RE } from '@shared/domain/ids'
 import { isRecord } from '@shared/guards'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
-import { ChatClosings, startFailureNote } from './chatClosings'
+import { ChatClosings, startFailureNote, turnEndText } from './chatClosings'
 import { namedByUser } from './namedByUser'
 import { exitReason } from './residentExit'
 import { updateAttention } from './updateAttention'
@@ -46,6 +46,8 @@ export interface ResidentChatDeps {
   onActivity: () => void
   /** A turn ended: what started it and its final assistant text ('' for none). */
   onTurnEnded?: (origin: ResidentTurnOrigin, text: string) => void
+  /** A turn is about to start with `origin`: called before its first message is written to claude, never for a turn claude opens itself. */
+  onTurnStarting?: (origin: ResidentTurnOrigin) => void
   spawn?: LoginShellSpawn
   /** Runs its claude apart from Apiary, named by the resident's id, so a memory kill takes it alone. */
   isolation?: { isolation: ProcessIsolation; residentId: string }
@@ -113,6 +115,8 @@ export class ResidentChat {
   private stderr = ''
   private messages: ResidentMessage[]
   private turn: Turn | null = null
+  /** What started the last turn Apiary sent a message for; a turn claude opens itself after a background task reports it. */
+  private lastOrigin: ResidentTurnOrigin | null = null
   private activityText: string | null = null
   private emitTimer: NodeJS.Timeout | null = null
   private interruptId: string | null = null
@@ -224,11 +228,16 @@ export class ResidentChat {
       id: randomUUID(), role: 'user', text: shape.shown ?? text, at: Date.now(), streaming: false,
       ...(shape.via !== undefined ? { via: shape.via } : {}), ...(shape.note === true ? { note: true as const } : {}),
     })
-    this.turn ??= newTurn(null, shape.origin ?? 'user')
+    const origin = shape.origin ?? 'user'
+    // A proactive message that joins a user's or Slack's turn closes that turn's guard for the rest of it.
+    const reopen = this.turn === null || (origin === 'proactive' && this.turn.origin !== 'proactive')
+    this.turn ??= newTurn(null, origin)
+    if (reopen) { this.turn.origin = origin; this.lastOrigin = origin }
     this.activityText = doing === null ? null : clipActivity(doing)
     this.deps.onActivity()
     try {
       const proc = await this.ensureRunning()
+      if (reopen) this.deps.onTurnStarting?.(origin)
       proc.child.stdin.write(`${JSON.stringify(userLine(text))}\n`)
     } catch (e) {
       this.endTurn(startFailureNote(this.deps.name(), e))
@@ -319,6 +328,8 @@ export class ResidentChat {
   private async spawn(): Promise<PipedLoginShell> {
     const launch = await this.deps.launch()
     this.deps.space.ensure()
+    // A new claude starts closed: it reads no earlier run's origin until a turn of its own opens it.
+    this.deps.onTurnStarting?.('proactive')
     const stored = this.deps.space.claudeSessionId()
     const resume = stored !== null && UUID_RE.test(stored) ? stored : null
     const proc = spawnLoginShell({
@@ -394,7 +405,7 @@ export class ResidentChat {
   /** Output with no turn open is a turn claude started on its own (a background task ended): it opens one, as `send` does. */
   private openOwnTurn(): void {
     if (this.turn !== null) return
-    this.turn = newTurn(this.deps.space.attentionWrites, 'own')
+    this.turn = newTurn(this.deps.space.attentionWrites, this.lastOrigin ?? 'own')
     this.activityText = null
     this.deps.onActivity()
   }
@@ -470,7 +481,7 @@ export class ResidentChat {
     this.turn = null
     this.activityText = null
     if (this.emitTimer !== null) { clearTimeout(this.emitTimer); this.emitTimer = null }
-    const text = note !== null && turn.message.text !== '' ? `${turn.message.text}\n\n${note}` : turn.message.text || (note ?? '')
+    const text = turnEndText(turn.message.text, note)
     this.lastActive = Date.now()
     if (text !== '') {
       const done: ResidentMessage = { ...turn.message, text, streaming: false }

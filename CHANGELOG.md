@@ -17,6 +17,7 @@ All notable changes to Apiary are documented here. Format follows
 - Regent's popup has Offers, Goals and Activity tabs: answer offers, confirm or dismiss goals Regent inferred, and see what it did on its own.
 - Regent keeps a board of your goals, inferred ones marked as such, and the pipelines, MRs and sessions each depends on.
 - Regent watches the pipelines your goals and routines depend on, with one batched GitLab call per project, and notices stuck, overrunning, blocked, failed and finished runs.
+- Proactive turns have no shell: Regent can act only through Apiary's own tools while it works on its own (a hook reads what started each turn), and a turn claude starts itself after a background task now reports the turn that started the task (a proactive one stays proactive). The same hook never pre-approves a tool (it only denies; Claude Code's permission flow still decides everything else), fails closed when it errors or `node` is missing, and blocks the common spellings of `git push` and of GitLab CI and merge-request writes in Regent's shell (flags after the path, `-C`, `env` prefixes, `bash -lc`, shell keywords, glab aliases, line continuations, `glab api` with fields). It is a guard against mistakes, not a sandbox.
 - Routines run at their time on their days; Regent can set itself a check-back; after the machine wakes, overdue items run once each, in order.
 - On Slack, each offer is a message with numbered choices; reply in its thread. `off today`, `back`, `pause 2h`, `brief` and `goals` work in the channel.
 - Settings → Regent → Proactive: hours, away detection, how much Regent may do alone, learned rules, routines (with Run now), shadow mode, and a consent box per kind of processing. Two channels (`proactiveRunRoutine`, `proactiveSetAgentToken`) back Run now and the read-only GitLab token field.
@@ -25,6 +26,10 @@ All notable changes to Apiary are documented here. Format follows
 
 - The chat clause on a message sent while the chat is being stopped failed on a loaded machine: it waits for a full turn from a chat process started through a login shell under the default 5 s; it now waits 20 s, as the other chat clauses do. `ChatSession` was not at fault: `stopping` is set synchronously, before any later `send`.
 - The contract clause on a chat running while a background task is in flight failed on a loaded machine: its waits gave the chat process 5 s to start through a login shell and finish its turn, where it was heard from after 4 s; they now wait 20 s, as the other chat clauses do.
+
+### Security
+
+- An optional read-only GitLab token for Regent and investigation sessions makes any GitLab write from their shells fail at the server. It is kept sealed by the keychain and never shown to a window (`proactiveSetAgentToken`).
 
 ## [1.108.35] - 2026-12-12
 

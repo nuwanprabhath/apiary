@@ -71,6 +71,8 @@ export interface ResidentServiceDeps {
   privacyGate?: ResidentGate
   now?: () => Date
   spawn?: LoginShellSpawn
+  /** Writes what starts each turn into a guarded kind's space (`writeTurnOrigin`). Required, so a missing one cannot leave a guarded kind open. */
+  writeTurnOrigin: (spaceDir: string, origin: ResidentTurnOrigin) => void
   /** Runs each resident's claude apart from Apiary (`exec/processIsolation.ts`); a killed one is started again (`residentRecovery.ts`). */
   isolation?: ProcessIsolation
   run?: RunCommand
@@ -392,6 +394,7 @@ export class ResidentService {
       now: this.now,
       spawn: this.deps.spawn,
       isolation: this.deps.isolation,
+      writeTurnOrigin: this.deps.writeTurnOrigin,
       onKilled: (r, cause) => { this.recovery.killed(r.config.id, r.config.name, cause) },
       onMessage: (r, message) => {
         this.deps.onMessage({ residentId: r.config.id, message })

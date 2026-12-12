@@ -2,6 +2,8 @@ import {
   REGENT_KIND, SESSION_LINK_PREFIX, type ResidentConfig, type ResidentKindId, type ResidentKindInfo,
 } from '@shared/domain/residents'
 import { RESIDENT_FIELD_DEFAULTS } from '@shared/settings/residents'
+import { REGENT_DISALLOWED } from '@shared/turnGuard'
+import { CLAUDE_SETTINGS_FILE, turnGuardSettings } from './claudeSettings'
 import { type KindDeps, UNWIRED_KIND_DEPS } from './kinds/kindDeps'
 import { createMrDesk } from './kinds/mrDesk'
 import { createScout } from './kinds/scout'
@@ -10,8 +12,15 @@ import type { ResidentKind } from './kindTypes'
 export type { ResidentCapability, ResidentKind } from './kindTypes'
 export type { KindDeps } from './kinds/kindDeps'
 
-const regent: ResidentKind = {
+function createRegent(deps: KindDeps): ResidentKind {
+  return {
   id: REGENT_KIND,
+  toolPolicy: { disallowedTools: REGENT_DISALLOWED },
+  turnGuard: true,
+  prepare: async (_config, space) => {
+    deps.files.writePrivateJson(`${space}/${CLAUDE_SETTINGS_FILE}`, turnGuardSettings(space, `${deps.resourceDir(REGENT_KIND)}/turn-guard.mjs`))
+    await Promise.resolve()
+  },
   defaults: {
     name: 'Regent',
     enabled: false,
@@ -59,11 +68,12 @@ const regent: ResidentKind = {
     '- Run heavy work (test suites, builds, several agents at once) in sessions of their own with start_session or send_to_session, never as your own subagents or background shell commands. Each session runs apart from you, so when memory runs out the system stops that one session, not you.',
     '- A message that begins [Apiary memory] is Apiary telling you about memory: something the system killed to free it, or memory running short. Do what it says: resume what was lost, free memory when it is short, and tell the owner in the affected Slack task threads.',
   ].join('\n'),
+  }
 }
 
 /** Every built-in kind, with the outside world (where the bundled programs are, which tools exist) in `deps`. */
 export function builtinKinds(deps: KindDeps): readonly ResidentKind[] {
-  return [regent, createMrDesk(deps), createScout(deps)]
+  return [createRegent(deps), createMrDesk(deps), createScout(deps)]
 }
 
 export class KindRegistry {

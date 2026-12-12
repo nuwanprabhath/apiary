@@ -125,7 +125,7 @@ describe('listeners', () => {
     expect(heard[2]).toMatchObject({ text: 'checked', origin: 'cycle' })
   })
 
-  it('a turn claude starts itself after a background task has the origin own', async () => {
+  it('a turn claude starts itself after a background task has the origin of the turn that started the task', async () => {
     vi_time(FRIDAY(12))
     const { service } = build([regent()])
     const heard: ResidentTurn[] = []
@@ -137,7 +137,7 @@ describe('listeners', () => {
     await vi.waitFor(() => { expect(heard).toHaveLength(1) })
     answer(0, 'the task finished')
     await vi.waitFor(() => { expect(heard).toHaveLength(2) })
-    expect(heard[1]).toEqual({ residentId: 'regent', text: 'the task finished', origin: 'own' })
+    expect(heard[1]).toEqual({ residentId: 'regent', text: 'the task finished', origin: 'user' })
   })
 
   it('onPermissions hears a request arrive and leave', async () => {

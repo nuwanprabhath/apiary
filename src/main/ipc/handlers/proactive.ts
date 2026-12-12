@@ -12,6 +12,6 @@ export function proactiveHandlers(proactive: ProactiveService): Pick<Handlers, H
     proactiveRuleAction: (_e, ruleId, action) => { proactive.ruleAction(ruleId, action) },
     proactiveUndo: (_e, entryId) => proactive.undo(entryId),
     proactiveRunRoutine: (_e, routineId) => { proactive.runRoutine(routineId) },
-    proactiveSetAgentToken: (_e, token) => { proactive.setAgentToken(token) },
+    proactiveSetAgentToken: (_e, token) => proactive.setAgentToken(token),
   }
 }

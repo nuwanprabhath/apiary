@@ -86,7 +86,7 @@ beforeEach(async () => {
   const settings: ResidentSettings = { get: () => list, set: (l) => { list = l }, onChange: () => () => {} }
   residents = new ResidentService({
     settings, root: join(home, 'residents'), knowledge: built.knowledge.service, digest: null, usagePercent: () => null, weeklyUsagePercent: () => null,
-    claudeBin: () => bin, launchEnv: () => ({ FAKE_RESIDENT_SCENARIOS: scenarioFile }),
+    writeTurnOrigin: () => undefined, claudeBin: () => bin, launchEnv: () => ({ FAKE_RESIDENT_SCENARIOS: scenarioFile }),
     tools: {
       session: (id) => { const s = built.store.getSession(id); return s === null || s.archived ? null : { title: s.title ?? s.firstPrompt ?? 'Untitled session' } },
       openSession: () => {}, openTabs: () => [], focusedWindow: () => null,

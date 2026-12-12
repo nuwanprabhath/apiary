@@ -26,7 +26,7 @@ function build(opts: Opts = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'proactive-exec-'))
   const store = new ProactiveStore({ main: join(dir, 'p.json'), actions: join(dir, 'a.json') })
   const settings = { ...PROACTIVE_DEFAULTS, ...opts.settings }
-  const service = new ProactiveService({ store, settings: () => settings, saveSettings: () => {}, now: () => 5000, emit: () => {}, sealToken: null })
+  const service = new ProactiveService({ store, settings: () => settings, saveSettings: () => {}, now: () => 5000, emit: () => {}, agentToken: { set: async () => {}, clear: () => {}, isSet: () => false } })
   const run = vi.fn(opts.run ?? (async () => 'done'))
   const onUserSuperseded = vi.fn()
   const job: Job = opts.job === undefined ? { id: 1, name: 'j', status: 'failed', userName: null, pipelineId: 1 } : opts.job

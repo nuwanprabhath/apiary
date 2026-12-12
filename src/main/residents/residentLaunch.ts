@@ -13,7 +13,7 @@ export function residentLaunch(kind: ResidentKind, config: ResidentConfig, space
       mcpConfig,
       systemPrompt: kind.systemPrompt(config.name, cycleMinutesOf(kind, config) ?? undefined),
       model: config.model, permissionMode: config.permissionMode, disallowedTools,
-      ...(kind.pathFirst !== undefined ? { settingsFile: `${spaceDir}/${CLAUDE_SETTINGS_FILE}` } : {}),
+      ...(kind.pathFirst !== undefined || kind.turnGuard === true ? { settingsFile: `${spaceDir}/${CLAUDE_SETTINGS_FILE}` } : {}),
     },
     permissions: { mode: config.permissionMode, allowedTools: RESIDENT_ALLOWED_TOOLS, disallowedTools, settingsLoadedAt: now.toISOString() },
   }

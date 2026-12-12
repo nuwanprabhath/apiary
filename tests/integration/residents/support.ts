@@ -92,7 +92,7 @@ export function build(configs: ResidentConfig[], opts: { usage?: number | null; 
   const digest = fakeDigest()
   const changes: ResidentStatus[][] = []
   const service = new ResidentService({
-    settings, root: dir, knowledge: opts.knowledge ?? null, digest,
+    writeTurnOrigin: () => undefined, settings, root: dir, knowledge: opts.knowledge ?? null, digest,
     usagePercent: () => opts.usage ?? null,
     weeklyUsagePercent: () => opts.weekly ?? null,
     claudeBin: () => 'claude',

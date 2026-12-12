@@ -1,5 +1,6 @@
 import type { ActivityEntry, GoalAction, Offer, OfferAnswer, ProactiveState, RuleAction, RuleSuggestion } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
+import type { AgentToken } from './agentToken'
 import { OfferBook, type Applied, type OfferEvent, type Transition } from './offers'
 import type { ProactiveStore } from './proactiveStore'
 
@@ -8,10 +9,9 @@ export interface ProactiveServiceDeps {
   settings: () => ProactiveSettings
   saveSettings: (next: ProactiveSettings) => void
   now: () => number
+  agentToken: Pick<AgentToken, 'set' | 'clear' | 'isSet'>
   /** Broadcasts `proactiveChanged`. */
   emit: (state: ProactiveState) => void
-  /** Seals a token for the file (`CodeCipher`); null where nothing can keep a secret safely. */
-  sealToken: ((plain: string) => string) | null
 }
 
 export type RunRoutineListener = (routineId: string) => void
@@ -32,7 +32,7 @@ export class ProactiveService {
     const s = this.deps.settings(), d = this.deps.store.read()
     return {
       enabled: s.enabled, shadow: s.shadow, offers: this.offers.all(), goals: d.goals,
-      activity: d.activity.slice(-200), suggestions: this.suggestions, agentTokenSet: d.agentToken !== null,
+      activity: d.activity.slice(-200), suggestions: this.suggestions, agentTokenSet: this.deps.agentToken.isSet(),
     }
   }
 
@@ -62,14 +62,6 @@ export class ProactiveService {
   }
 
   onRunRoutine(l: RunRoutineListener): () => void { this.runRoutineListeners.add(l); return () => { this.runRoutineListeners.delete(l) } }
-
-  setAgentToken(token: string | null): void {
-    const seal = this.deps.sealToken
-    if (token !== null && seal === null) throw new Error('This computer cannot keep the token safely.')
-    const sealed = token === null || seal === null ? null : seal(token)
-    this.deps.store.update((d) => ({ ...d, agentToken: sealed }))
-    this.changed()
-  }
 
   goalAction(id: string, action: GoalAction): void {
     const now = this.deps.now()
@@ -117,6 +109,13 @@ export class ProactiveService {
   }
 
   changed(): void { this.deps.emit(this.state()) }
+
+  /** Stores the agents' read-only GitLab token sealed, or removes it (null). Windows hear only whether one is set. */
+  async setAgentToken(token: string | null): Promise<void> {
+    if (token === null) this.deps.agentToken.clear()
+    else await this.deps.agentToken.set(token)
+    this.changed()
+  }
 
   private persist(): void {
     const offers = this.offers.all()

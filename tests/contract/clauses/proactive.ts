@@ -37,17 +37,16 @@ export function defineProactiveClauses(ctx: Ctx): void {
       await expect(ctx.api.proactiveRunRoutine('')).rejects.toThrow()
     })
 
-    it('a token with spaces or too short is refused before it is kept', async () => {
+    it('a malformed token is refused; null forgets it and tells every window; a remote window may not touch it', async () => {
       await expect(ctx.api.proactiveSetAgentToken('two words here')).rejects.toThrow()
       await expect(ctx.api.proactiveSetAgentToken('short')).rejects.toThrow()
-    })
-
-    it('forgetting the token leaves it not set; a remote window may not touch it', async () => {
       if (ctx.bridge.remote?.unavailable.has('proactiveSetAgentToken') === true) {
         await expect(ctx.api.proactiveSetAgentToken(null)).rejects.toThrow(/remote window/)
         return
       }
+      const heard = ctx.heard.count('proactiveChanged')
       await ctx.api.proactiveSetAgentToken(null)
+      await expect.poll(() => ctx.heard.count('proactiveChanged')).toBeGreaterThan(heard)
       expect((await ctx.api.proactiveState()).agentTokenSet).toBe(false)
     })
 

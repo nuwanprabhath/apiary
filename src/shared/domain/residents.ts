@@ -205,8 +205,8 @@ export interface ResidentMessage {
   note?: true
 }
 
-/** What started a resident's turn: the popup, Slack, a note main gave it, its cycle or a quick action, or claude itself (a background task ended). */
-export type ResidentTurnOrigin = 'user' | 'slack' | 'note' | 'cycle' | 'own'
+/** What started a resident's turn: the popup, Slack, a note main gave it, its cycle or a quick action, a turn proactive mode opens on its own, or claude itself (a background task ended). */
+export type ResidentTurnOrigin = 'user' | 'slack' | 'note' | 'cycle' | 'own' | 'proactive'
 
 /** A finished turn of a resident, with its final assistant text ('' for none). */
 export interface ResidentTurn {
