@@ -222,7 +222,7 @@ export class ChatSession {
   }
 
   private startSendNow(state: ChatState, texts: string[]): ChatState {
-    if (texts.length === 0 || !this.running) return state
+    if (texts.length === 0 || !this.writable) return state
     for (const text of texts) this.write(userLine(text))
     return { ...state, status: 'busy', error: null, turnStartedAt: Date.now() }
   }
@@ -319,8 +319,11 @@ export class ChatSession {
     await this.exited
   }
 
+  /** False from the moment `stop` ends stdin: a line written then would reach no claude. */
+  private get writable(): boolean { return this.running && !this.stopping }
+
   private write(line: Line): void {
-    if (!this.running) throw new Error('This chat has stopped')
+    if (!this.writable) throw new Error('This chat has stopped')
     this.proc.child.stdin.write(`${JSON.stringify(line)}\n`)
   }
 

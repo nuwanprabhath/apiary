@@ -69,6 +69,15 @@ describe('ChatManager', () => {
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(100)
     manager!.interrupt(SESSION)
   }, 20000)
+  it('a message sent while the chat is being stopped is refused, not written to a claude that will never read it', async () => {
+    const { until } = start()
+    manager!.send(SESSION, 'hello')
+    await until((s) => s.status === 'idle' && s.live.length >= 2)
+    const stopped = manager!.stop(SESSION)
+    expect(() => { manager!.send(SESSION, 'late') }).toThrow(/stopped/)
+    await stopped
+  })
+
   it('sends a message and streams the reply into live messages, ending idle', async () => {
     const { states, until } = start()
     // Long enough that the reply is still being written when a 120 ms emit comes round.

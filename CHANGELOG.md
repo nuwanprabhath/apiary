@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.31] - 2026-12-12
+
+### Fixed
+
+- A chat message sent while the chat is being stopped is refused with "This chat has stopped" instead of being written to a claude that has already stopped reading and lost. A message held by Send now is not written during a stop either.
+
 ## [1.108.30] - 2026-12-12
 
 ### Changed
