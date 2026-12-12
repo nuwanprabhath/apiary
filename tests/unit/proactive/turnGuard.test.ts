@@ -61,6 +61,11 @@ describe('the proactive turn guard', () => {
       'glab api x -f a=b', 'glab api x -F a=b', 'glab api x --field a=b', 'glab api x --raw-field a=b', 'glab api x --input body.json', 'glab api graphql',
       'git -C dir push', 'git -c a=b push origin main', 'git --git-dir=/x push', 'env glab ci retry 5', 'FOO=1 BAR=2 git push', '/opt/homebrew/bin/glab ci cancel 3',
       'glab mr create', 'glab mr update 4', 'glab mr merge 4', 'glab mr approve 4', 'glab mr note 4 -m x', 'glab ci run', 'glab ci retry', 'glab ci cancel', 'glab ci delete 1',
+      "bash -lc 'git push'", "sh -ec 'glab ci retry 1'", "bash -xc 'git push'", 'zsh -c "env glab mr merge 4"',
+      'if true; then git push; fi', 'for x in a; do glab ci retry 1; done', 'while true; do git push; done', '! git push', '{ git push; }', '( git push )', 'time git push',
+      'if false; then :; else git push; fi', 'until false; do glab ci cancel 2; done',
+      'glab mr accept 4', 'glab mr new', 'glab mr for 4',
+      'git \\\npush', 'glab ci \\\n  retry 1', 'git push \\\n origin',
       'echo hi && glab ci retry 3', 'ls | git push', 'bash -c "git push"', 'glab -R g/p mr merge 4', 'echo $(git push)',
     ])('denies the shell command %s whatever the turn', (command) => {
       writeFileSync(file, JSON.stringify({ origin: 'user' }))
@@ -68,6 +73,8 @@ describe('the proactive turn guard', () => {
     })
     it.each([
       'glab api projects/1/jobs/2', 'glab api -X GET projects/1', 'glab api --method=get x', 'glab ci status', 'glab ci view', 'glab mr list', 'glab mr view 4',
+      "bash -lc 'git status'", "sh -ec 'glab ci status'", 'if true; then git log; fi', 'for x in a; do glab mr view 1; done', '! git diff', '( git status )', 'time git log',
+      'git \\\nstatus', 'glab mr list \\\n --all',
       'git status', 'git log -1', 'git -C dir diff', 'echo "git push is a word"', 'grep push file', 'ls && git fetch',
     ])('lets the shell command %s through to the normal permission flow', (command) => {
       writeFileSync(file, JSON.stringify({ origin: 'user' }))
