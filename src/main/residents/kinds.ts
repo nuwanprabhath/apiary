@@ -24,7 +24,7 @@ const regent: ResidentKind = {
   },
   blurb: 'A chief of staff over every Claude session: finds, opens and answers from them.',
   appearance: { glyph: 'bee', palette: 'gold', animation: 'halo' },
-  capabilities: ['sessions.read', 'workspace.read', 'workspace.open', 'space.notes', 'apiary.status', 'resident.attention', 'sessions.drive', 'residents.delegate', 'slack.post'],
+  capabilities: ['sessions.read', 'workspace.read', 'workspace.open', 'space.notes', 'apiary.status', 'resident.attention', 'sessions.drive', 'residents.delegate', 'slack.post', 'proactive.offer', 'gitlab.read', 'gitlab.ci'],
   digests: true,
   optionFields: [],
   quickActions: [],

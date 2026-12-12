@@ -1,6 +1,7 @@
 import { isRecord } from '@shared/guards'
 import type { SessionId } from '@shared/domain/ids'
-import type { CardAnswer, CardPolicy, ResidentAttention } from '@shared/domain/residents'
+import type { GatedCall, NewOfferInput, Offer } from '@shared/domain/proactive'
+import type { CardAnswer, CardPolicy, ResidentAttention, ResidentTurnOrigin } from '@shared/domain/residents'
 import type { SessionKnowledge } from '../../knowledge/types'
 import type { ResidentCapability } from '../kinds'
 import type { ResidentApproval, ResidentUserActions } from '../kindTypes'
@@ -29,6 +30,24 @@ export interface ToolDeps {
   approval?: ApprovalControl
   /** The session driver and Slack, once the desk has started; null (or absent) before and after. */
   desk?: () => DeskControls | null
+  /** Proactive mode's gate, offers and reads; null (or absent) while the mode is off. */
+  proactive?: () => ProactiveControl | null
+}
+
+/** What the offer tools and the write-tool gate reach; the container's adapter implements it. */
+export interface ProactiveControl {
+  /** Whether a write may run now (`proactive/gate.ts`). */
+  gate(call: GatedCall): { ok: true } | { ok: false; why: string }
+  offer(input: NewOfferInput): Offer
+  /** Adds a report to an offer; says so when there is no such offer. */
+  report(offerId: string, text: string): string
+  list(): Offer[]
+  /** Runs a CI job op. `skipCard` is true when an approved offer or a rule already allows it; null when the user denied. */
+  ciCard(op: 'retry' | 'cancel', project: string, jobId: number, skipCard: boolean): Promise<string | null>
+  /** An allowlisted GET through glab, as text. */
+  gitlabRead(path: string): Promise<string>
+  /** What started the turn now running for the calling resident. */
+  turnOrigin(): ResidentTurnOrigin | 'proactive'
 }
 
 /** What the status and attention tools do to the calling resident. */

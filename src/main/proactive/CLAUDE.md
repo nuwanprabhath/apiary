@@ -11,6 +11,8 @@ default; shadow mode (offers recorded, nothing sent or run) on by default.
 | `offers.ts` | `transition`, the only way an offer changes state, and `OfferBook`, the offers in memory |
 | `proactiveStore.ts` | the two private userData files (listed in `docs/environment.md`); saves coalesced to one per 2 s |
 | `proactiveService.ts` | offers, goals, rule actions and undo for the IPC surface; tells every window after a change |
+| `gate.ts` | `allows`: whether a write may run in a proactive turn (an approved offer whose chosen action matches, an `act` rule, or an investigation inside a routine that allows it); a person's own request is never gated |
+| `executor.ts` | `Executor`: reserves the caps in one synchronous step, re-reads the subject (pre-flight), then runs the approved action once |
 | `ports.ts` | interfaces for everything outside this folder (glab, sessions, actions, presence, check-backs, goals) |
 
 ## Rules
@@ -21,4 +23,9 @@ default; shadow mode (offers recorded, nothing sent or run) on by default.
   answered first.
 - Untrusted session text is fenced `<<<UNTRUSTED` … `>>>` wherever it reaches Regent, and the log never
   gets conversation content.
+- `gate.ts` matches only what the action itself carries (project, folder). A rule's `jobPattern` and
+  `failureKind` are matched by the rule learning that proposes rules and by the executor's
+  pre-flight, which know the job's name and failure kind.
+- The write tools in `main/residents/mcp/` reach the gate through `ToolDeps.proactive` (`ProactiveControl`),
+  never by importing this folder.
 - Settings live in `shared/settings/proactiveSettings.ts`; the types in `shared/domain/proactive.ts`.

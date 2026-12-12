@@ -1,6 +1,7 @@
 import type { WorktreeCreateRequest } from '@shared/domain/git'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
 import { errorMessage } from '@shared/errors'
+import type { OfferAction } from '@shared/domain/proactive'
 import type { DeskControls } from './deskControl'
 import { fail, ok, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
 
@@ -30,6 +31,21 @@ function optionalTask(v: unknown): string | null | { problem: string } {
   return typeof v === 'string' && TASK_ID.test(v) ? v : { problem: TASK_HELP }
 }
 
+/** In a proactive turn a write needs an approved offer or a rule: the gate's sentence as an error, else null. */
+function gated(deps: ToolDeps, action: OfferAction, offerId: string | null): ToolResult | null {
+  const control = deps.proactive?.() ?? null
+  if (control === null) return null
+  const verdict = control.gate({ action, offerId, origin: control.turnOrigin() })
+  return verdict.ok ? null : fail(verdict.why)
+}
+
+/** A tool that acts: the gate first, then the desk. */
+const withWrite = (deps: ToolDeps, action: OfferAction, offerId: string | null, body: (desk: DeskControls) => Promise<ToolResult> | ToolResult): Promise<ToolResult> | ToolResult =>
+  gated(deps, action, offerId) ?? withDesk(deps, body)
+
+const offerIdOf =(a: Record<string, unknown>): string | null => text(a.offerId, 64)
+const offerIdSchema = { offerId: { type: 'string', description: 'The approved offer this carries out, when you act on your own.' } }
+
 function sessionOf(a: Record<string, unknown>): string | null {
   return typeof a.sessionId === 'string' && a.sessionId !== '' ? a.sessionId : null
 }
@@ -48,7 +64,7 @@ function parseSessionTask(a: Record<string, unknown>): SessionArgs | string {
   return typeof task === 'object' && task !== null ? task.problem : { sessionId, taskId: task }
 }
 
-interface StartArgs { folderId: string; text: string; worktree: WorktreeCreateRequest | null; taskId: string | null }
+interface StartArgs { folderId: string; text: string; worktree: WorktreeCreateRequest | null; taskId: string | null; offerId: string | null; investigate: boolean }
 
 function parseWorktree(v: unknown): WorktreeCreateRequest | null | string {
   if (v === undefined || v === null) return null
@@ -82,17 +98,17 @@ export const DESK_TOOLS: Tool[] = [
       return ok(folders.length === 0 ? 'No folders.' : folders.map(folderLine).join('\n'))
     }),
   }),
-  tool<SessionArgs & { text: string }>({
+  tool<SessionArgs & { text: string; offerId: string | null }>({
     name: 'send_to_session', capability: DRIVE,
     description: 'Send a message to an existing session as the user would. With taskId, Apiary watches the session for that Slack task and tells you what it does.',
-    inputSchema: { type: 'object', properties: { ...sessionIdSchema, text: { type: 'string' }, ...taskIdSchema }, required: ['sessionId', 'text'] },
+    inputSchema: { type: 'object', properties: { ...sessionIdSchema, text: { type: 'string' }, ...taskIdSchema, ...offerIdSchema }, required: ['sessionId', 'text'] },
     parse: (a) => {
       const base = parseSessionTask(a)
       const body = text(a.text, DESK_TEXT_MAX)
       if (typeof base === 'string') return base
-      return body === null ? `text is 1 to ${String(DESK_TEXT_MAX)} characters.` : { ...base, text: body }
+      return body === null ? `text is 1 to ${String(DESK_TEXT_MAX)} characters.` : { ...base, text: body, offerId: offerIdOf(a) }
     },
-    run: (a, _c, deps) => withDesk(deps, async (d) => {
+    run: (a, _c, deps) => withWrite(deps, { kind: 'sendToSession', sessionId: a.sessionId, message: a.text }, a.offerId, async (d) => {
       const s = known(a.sessionId, deps)
       if (typeof s === 'string') return fail(s)
       const how = await d.drive.send(s.id, a.text, a.taskId)
@@ -105,7 +121,8 @@ export const DESK_TOOLS: Tool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        folderId: { type: 'string' }, text: { type: 'string' }, ...taskIdSchema,
+        folderId: { type: 'string' }, text: { type: 'string' }, ...taskIdSchema, ...offerIdSchema,
+        investigate: { type: 'boolean', description: 'True when the session only looks into a problem.' },
         worktree: {
           type: 'object',
           properties: { name: { type: 'string' }, branch: { type: 'string' }, newBranch: { type: 'boolean' }, from: { type: 'string' } },
@@ -123,19 +140,20 @@ export const DESK_TOOLS: Tool[] = [
       if (body === null) return `text is 1 to ${String(DESK_TEXT_MAX)} characters.`
       if (typeof worktree === 'string') return worktree
       if (typeof task === 'object' && task !== null) return task.problem
-      return { folderId, text: body, worktree, taskId: task }
+      return { folderId, text: body, worktree, taskId: task, offerId: offerIdOf(a), investigate: a.investigate === true }
     },
-    run: (a, _c, deps) => withDesk(deps, async (d) => {
+    run: (a, _c, deps) => withWrite(deps, { kind: 'startSession', folderId: a.folderId, message: a.text, investigate: a.investigate }, a.offerId, async (d) => {
       const started = await d.drive.start(a.folderId, a.text, a.worktree, a.taskId)
       return ok(`Started a new session in ${started.folderName} (id: ${started.sessionId}).`)
     }),
   }),
-  tool<{ sessionId: string }>({
+  tool<{ sessionId: string; offerId: string | null }>({
     name: 'interrupt_session', capability: DRIVE,
     description: 'Stop the session\'s current turn.',
-    inputSchema: { type: 'object', properties: sessionIdSchema, required: ['sessionId'] },
-    parse: (a) => { const id = sessionOf(a); return id === null ? 'sessionId is required.' : { sessionId: id } },
-    run: (a, _c, deps) => withDesk(deps, (d) => {
+    inputSchema: { type: 'object', properties: { ...sessionIdSchema, ...offerIdSchema }, required: ['sessionId'] },
+    parse: (a) => { const id = sessionOf(a); return id === null ? 'sessionId is required.' : { sessionId: id, offerId: offerIdOf(a) } },
+    // For the gate only, an interrupt counts as a nudge: a `sendToSession` whose message is `<interrupt>`.
+    run: (a, _c, deps) => withWrite(deps, { kind: 'sendToSession', sessionId: a.sessionId, message: '<interrupt>' }, a.offerId, (d) => {
       const s = known(a.sessionId, deps)
       if (typeof s === 'string') return fail(s)
       d.drive.interrupt(s.id)
@@ -177,30 +195,30 @@ export const DESK_TOOLS: Tool[] = [
       return ok(lines.length === 0 ? 'No other residents.' : lines.join('\n'))
     }),
   }),
-  tool<{ name: string; text: string; taskId: string | null }>({
+  tool<{ name: string; text: string; taskId: string | null; offerId: string | null }>({
     name: 'ask_resident', capability: DELEGATE,
     description: 'Send another resident a message. With taskId, its answer comes back to you as a "[Resident event]" for that Slack task.',
-    inputSchema: { type: 'object', properties: { name: { type: 'string' }, text: { type: 'string' }, ...taskIdSchema }, required: ['name', 'text'] },
+    inputSchema: { type: 'object', properties: { name: { type: 'string' }, text: { type: 'string' }, ...taskIdSchema, ...offerIdSchema }, required: ['name', 'text'] },
     parse: (a) => {
       const name = text(a.name, NAME_MAX)
       const body = text(a.text, DESK_TEXT_MAX)
       const task = optionalTask(a.taskId)
       if (name === null || body === null) return `name and text (1 to ${String(DESK_TEXT_MAX)} characters) are required.`
-      return typeof task === 'object' && task !== null ? task.problem : { name, text: body, taskId: task }
+      return typeof task === 'object' && task !== null ? task.problem : { name, text: body, taskId: task, offerId: offerIdOf(a) }
     },
-    run: (a, call, deps) => delegate(deps, a.taskId, () => deps.residents.ask(call.residentId, a.name, a.text), (n) => `Asked ${n}.`),
+    run: (a, call, deps) => delegate(deps, a.taskId, { kind: 'askResident', residentId: a.name, message: a.text }, a.offerId, () => deps.residents.ask(call.residentId, a.name, a.text), (n) => `Asked ${n}.`),
   }),
-  tool<{ name: string; taskId: string | null }>({
+  tool<{ name: string; taskId: string | null; offerId: string | null }>({
     name: 'run_resident_check', capability: DELEGATE,
     description: 'Make another resident run its check now (the MR desk: check the MRs). With taskId, its answer comes back as a "[Resident event]".',
-    inputSchema: { type: 'object', properties: { name: { type: 'string' }, ...taskIdSchema }, required: ['name'] },
+    inputSchema: { type: 'object', properties: { name: { type: 'string' }, ...taskIdSchema, ...offerIdSchema }, required: ['name'] },
     parse: (a) => {
       const name = text(a.name, NAME_MAX)
       const task = optionalTask(a.taskId)
       if (name === null) return 'name is required.'
-      return typeof task === 'object' && task !== null ? task.problem : { name, taskId: task }
+      return typeof task === 'object' && task !== null ? task.problem : { name, taskId: task, offerId: offerIdOf(a) }
     },
-    run: (a, call, deps) => delegate(deps, a.taskId, () => deps.residents.check(call.residentId, a.name), (n) => `${n} is running its check.`),
+    run: (a, call, deps) => delegate(deps, a.taskId, { kind: 'askResident', residentId: a.name, message: '<run check>' }, a.offerId, () => deps.residents.check(call.residentId, a.name), (n) => `${n} is running its check.`),
   }),
   tool<{ taskId: string; text: string }>({
     name: 'slack_post', capability: SLACK,
@@ -243,8 +261,8 @@ export const DESK_TOOLS: Tool[] = [
 ]
 
 /** Asks or checks another resident; with a task, that resident then works for it. */
-function delegate(deps: ToolDeps, taskId: string | null, act: () => { id: string; name: string }, said: (name: string) => string): Promise<ToolResult> {
-  return withDesk(deps, (d) => {
+function delegate(deps: ToolDeps, taskId: string | null, action: OfferAction, offerId: string | null, act: () => { id: string; name: string }, said: (name: string) => string): Promise<ToolResult> | ToolResult {
+  return withWrite(deps, action, offerId, (d) => {
     const other = act()
     if (taskId !== null) d.slack.addResident(taskId, other.id)
     return ok(said(other.name))

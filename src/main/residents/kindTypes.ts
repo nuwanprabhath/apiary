@@ -4,6 +4,7 @@ import type { ResidentAppearance, ResidentConfig, ResidentKindId, ResidentOption
 export type ResidentCapability =
   | 'sessions.read' | 'workspace.read' | 'workspace.open' | 'space.notes' | 'apiary.status' | 'resident.attention'
   | 'gitlab.approve' | 'sessions.drive' | 'residents.delegate' | 'slack.post'
+  | 'proactive.offer' | 'gitlab.read' | 'gitlab.ci'
 
 /**
  * What a quick action does. A prompt is sent to the resident's chat as if typed; a command runs
