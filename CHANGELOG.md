@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.0] - 2026-12-12
+
+### Fixed
+
+- On macOS, a terminal that has ended no longer keeps its pseudo-terminal open until Apiary quits.
+  node-pty 1.1.0 held three descriptors per terminal, the terminal device among them, and macOS allows
+  511 terminals for the whole Mac, so a long Apiary run could leave every app unable to open a new
+  terminal. node-pty is now 1.2.0-beta.19, the first release without the leak (no stable 1.2 yet).
+
 ## [1.107.18] - 2026-12-12
 
 ### Fixed

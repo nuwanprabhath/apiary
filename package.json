@@ -1,6 +1,6 @@
 {
   "name": "apiary",
-  "version": "1.107.18",
+  "version": "1.108.0",
   "private": true,
   "type": "module",
   "description": "Browse, search and resume Claude Code sessions across folders and worktrees.",
@@ -76,7 +76,7 @@
     "better-sqlite3": "^13.2.0",
     "chokidar": "^6.0.0",
     "electron-updater": "^6.8.11",
-    "node-pty": "^1.1.0"
+    "node-pty": "1.2.0-beta.19"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
