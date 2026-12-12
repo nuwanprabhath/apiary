@@ -1,0 +1,1460 @@
+{
+ "data": {
+  "project": {
+   "p0": {
+    "id": "gid://gitlab/Ci::Pipeline/3181677892",
+    "status": "FAILED",
+    "ref": "dev/1.0.13",
+    "createdAt": "2026-12-10T16:36:07Z",
+    "finishedAt": "2026-12-10T22:27:45Z",
+    "user": {
+     "id": 0,
+     "username": "user-1",
+     "name": "user-1"
+    },
+    "jobs": {
+     "nodes": [
+      {
+       "id": "gid://gitlab/Ci::Bridge/18863283591",
+       "name": "cypress-offline-node-2",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-offline"
+       },
+       "queuedDuration": 0.355181,
+       "duration": 1299,
+       "tags": null,
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T22:01:04Z",
+       "startedAt": "2026-12-10T22:01:05Z",
+       "finishedAt": "2026-12-10T22:22:44Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922940",
+       "name": "merge-into-develop",
+       "status": "FAILED",
+       "stage": {
+        "name": "merge"
+       },
+       "queuedDuration": 0.872752,
+       "duration": 102,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T22:26:01Z",
+       "finishedAt": "2026-12-10T22:27:44Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922939",
+       "name": "cleanup-test-stack",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "report"
+       },
+       "queuedDuration": 1.06972,
+       "duration": 151,
+       "tags": [
+        "cypress",
+        "perentie-runner"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T21:20:28Z",
+       "finishedAt": "2026-12-10T21:23:00Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922938",
+       "name": "notify-slack",
+       "status": "CANCELED",
+       "stage": {
+        "name": "report"
+       },
+       "queuedDuration": 15.143464,
+       "duration": null,
+       "tags": [
+        "nectar"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": null,
+       "finishedAt": "2026-12-10T21:20:27Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922937",
+       "name": "diagnose-pipeline",
+       "status": "CANCELED",
+       "stage": {
+        "name": "notify"
+       },
+       "queuedDuration": 4469.86315,
+       "duration": null,
+       "tags": [
+        "nectar"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": null,
+       "finishedAt": "2026-12-10T21:20:12Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922936",
+       "name": "agent-inputs",
+       "status": "FAILED",
+       "stage": {
+        "name": "notify"
+       },
+       "queuedDuration": 6956.565005,
+       "duration": null,
+       "tags": [
+        "nectar"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": null,
+       "finishedAt": "2026-12-10T20:05:42Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922935",
+       "name": "sonarcloud-check",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "notify"
+       },
+       "queuedDuration": 1.381112,
+       "duration": 193,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T22:22:46Z",
+       "finishedAt": "2026-12-10T22:25:59Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922934",
+       "name": "spec-impact-shadow",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "sonar"
+       },
+       "queuedDuration": 2.346336,
+       "duration": 174,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T18:04:55Z",
+       "finishedAt": "2026-12-10T18:07:49Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922933",
+       "name": "allure-pipeline",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "sonar"
+       },
+       "queuedDuration": 1.804115,
+       "duration": 118,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T18:04:54Z",
+       "finishedAt": "2026-12-10T18:06:53Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922932",
+       "name": "coverage-report",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "sonar"
+       },
+       "queuedDuration": 1.542605,
+       "duration": 289,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T18:04:54Z",
+       "finishedAt": "2026-12-10T18:09:43Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922931",
+       "name": "semgrep-sast",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "sonar"
+       },
+       "queuedDuration": 3.002935,
+       "duration": 68,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:36:20Z",
+       "finishedAt": "2026-12-10T16:37:28Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922930",
+       "name": "secret_detection",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "sonar"
+       },
+       "queuedDuration": 2.524122,
+       "duration": 13,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:36:20Z",
+       "finishedAt": "2026-12-10T16:36:33Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Bridge/18852922929",
+       "name": "cypress-offline-node-4",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-offline"
+       },
+       "queuedDuration": 0.392704,
+       "duration": 2470,
+       "tags": null,
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:53:43Z",
+       "finishedAt": "2026-12-10T17:34:54Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Bridge/18852922928",
+       "name": "cypress-offline-node-3",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-offline"
+       },
+       "queuedDuration": 1.181011,
+       "duration": 2653,
+       "tags": null,
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:53:44Z",
+       "finishedAt": "2026-12-10T17:37:57Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Bridge/18852922927",
+       "name": "cypress-offline-node-2",
+       "status": "FAILED",
+       "stage": {
+        "name": "test-cypress-offline"
+       },
+       "queuedDuration": 0.413788,
+       "duration": 970,
+       "tags": null,
+       "manualJob": false,
+       "retried": true,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:53:43Z",
+       "finishedAt": "2026-12-10T17:09:53Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Bridge/18852922926",
+       "name": "cypress-offline-node-1",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-offline"
+       },
+       "queuedDuration": 0.484215,
+       "duration": 4083,
+       "tags": null,
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:53:43Z",
+       "finishedAt": "2026-12-10T18:01:47Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922925",
+       "name": "cypress-run 16/16",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-run"
+       },
+       "queuedDuration": 4.393828,
+       "duration": 2128,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:27:57Z",
+       "finishedAt": "2026-12-10T18:03:25Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922924",
+       "name": "cypress-run 15/16",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-run"
+       },
+       "queuedDuration": 4.206644,
+       "duration": 2129,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:27:56Z",
+       "finishedAt": "2026-12-10T18:03:25Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922923",
+       "name": "cypress-run 14/16",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-run"
+       },
+       "queuedDuration": 3.874681,
+       "duration": 2149,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:27:56Z",
+       "finishedAt": "2026-12-10T18:03:45Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922922",
+       "name": "cypress-run 13/16",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-run"
+       },
+       "queuedDuration": 3.897171,
+       "duration": 2113,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:27:56Z",
+       "finishedAt": "2026-12-10T18:03:09Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922921",
+       "name": "cypress-run 12/16",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-run"
+       },
+       "queuedDuration": 3.648294,
+       "duration": 2153,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:27:55Z",
+       "finishedAt": "2026-12-10T18:03:48Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922920",
+       "name": "cypress-run 11/16",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-run"
+       },
+       "queuedDuration": 3.092235,
+       "duration": 2215,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:27:55Z",
+       "finishedAt": "2026-12-10T18:04:50Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922919",
+       "name": "cypress-run 10/16",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-run"
+       },
+       "queuedDuration": 2.844579,
+       "duration": 2151,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:27:54Z",
+       "finishedAt": "2026-12-10T18:03:46Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922918",
+       "name": "cypress-run 9/16",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-run"
+       },
+       "queuedDuration": 3.002468,
+       "duration": 2115,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:27:54Z",
+       "finishedAt": "2026-12-10T18:03:10Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922917",
+       "name": "cypress-run 8/16",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-run"
+       },
+       "queuedDuration": 2.939047,
+       "duration": 2154,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:27:54Z",
+       "finishedAt": "2026-12-10T18:03:48Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922916",
+       "name": "cypress-run 7/16",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-run"
+       },
+       "queuedDuration": 3.111474,
+       "duration": 2120,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:27:54Z",
+       "finishedAt": "2026-12-10T18:03:14Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922915",
+       "name": "cypress-run 6/16",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-run"
+       },
+       "queuedDuration": 2.423483,
+       "duration": 2213,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:27:53Z",
+       "finishedAt": "2026-12-10T18:04:47Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922914",
+       "name": "cypress-run 5/16",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-run"
+       },
+       "queuedDuration": 2.506118,
+       "duration": 2151,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:27:53Z",
+       "finishedAt": "2026-12-10T18:03:45Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922913",
+       "name": "cypress-run 4/16",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-run"
+       },
+       "queuedDuration": 1.712302,
+       "duration": 2171,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:27:53Z",
+       "finishedAt": "2026-12-10T18:04:05Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922912",
+       "name": "cypress-run 3/16",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-run"
+       },
+       "queuedDuration": 1.175897,
+       "duration": 2136,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:27:53Z",
+       "finishedAt": "2026-12-10T18:03:29Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922911",
+       "name": "cypress-run 2/16",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-run"
+       },
+       "queuedDuration": 0.790566,
+       "duration": 2161,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:27:52Z",
+       "finishedAt": "2026-12-10T18:03:54Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922910",
+       "name": "cypress-run 1/16",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-run"
+       },
+       "queuedDuration": 0.571459,
+       "duration": 2218,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:27:52Z",
+       "finishedAt": "2026-12-10T18:04:50Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922909",
+       "name": "cypress-priority 10/10",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-priority"
+       },
+       "queuedDuration": 4.11981,
+       "duration": 1354,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:05:15Z",
+       "finishedAt": "2026-12-10T17:27:49Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922908",
+       "name": "cypress-priority 9/10",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-priority"
+       },
+       "queuedDuration": 3.990533,
+       "duration": 1347,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:05:15Z",
+       "finishedAt": "2026-12-10T17:27:43Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922907",
+       "name": "cypress-priority 8/10",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-priority"
+       },
+       "queuedDuration": 3.241683,
+       "duration": 83,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:05:14Z",
+       "finishedAt": "2026-12-10T17:06:38Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922906",
+       "name": "cypress-priority 7/10",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-priority"
+       },
+       "queuedDuration": 2.916167,
+       "duration": 90,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:05:14Z",
+       "finishedAt": "2026-12-10T17:06:44Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922905",
+       "name": "cypress-priority 6/10",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-priority"
+       },
+       "queuedDuration": 2.993863,
+       "duration": 1314,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:05:14Z",
+       "finishedAt": "2026-12-10T17:27:08Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922904",
+       "name": "cypress-priority 5/10",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-priority"
+       },
+       "queuedDuration": 2.885338,
+       "duration": 1211,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:05:13Z",
+       "finishedAt": "2026-12-10T17:25:25Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922903",
+       "name": "cypress-priority 4/10",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-priority"
+       },
+       "queuedDuration": 2.684909,
+       "duration": 1214,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:05:13Z",
+       "finishedAt": "2026-12-10T17:25:28Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922902",
+       "name": "cypress-priority 3/10",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-priority"
+       },
+       "queuedDuration": 2.144039,
+       "duration": 1259,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:05:13Z",
+       "finishedAt": "2026-12-10T17:26:12Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922901",
+       "name": "cypress-priority 2/10",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-priority"
+       },
+       "queuedDuration": 1.963749,
+       "duration": 1237,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:05:12Z",
+       "finishedAt": "2026-12-10T17:25:49Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922900",
+       "name": "cypress-priority 1/10",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-priority"
+       },
+       "queuedDuration": 1.941159,
+       "duration": 1315,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T17:05:12Z",
+       "finishedAt": "2026-12-10T17:27:08Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922899",
+       "name": "cypress-setup",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "test-cypress-setup"
+       },
+       "queuedDuration": 0.73204,
+       "duration": 685,
+       "tags": [
+        "cypress",
+        "cypress-pool"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:53:43Z",
+       "finishedAt": "2026-12-10T17:05:09Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922898",
+       "name": "cypress-smoke-test",
+       "status": "MANUAL",
+       "stage": {
+        "name": "test-cypress-setup"
+       },
+       "queuedDuration": null,
+       "duration": null,
+       "tags": [
+        "cypress",
+        "perentie-runner"
+       ],
+       "manualJob": true,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": null,
+       "finishedAt": null,
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922897",
+       "name": "create-db-snapshots",
+       "status": "MANUAL",
+       "stage": {
+        "name": "test-cypress-setup"
+       },
+       "queuedDuration": null,
+       "duration": null,
+       "tags": [
+        "cypress",
+        "perentie-runner"
+       ],
+       "manualJob": true,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": null,
+       "finishedAt": null,
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922896",
+       "name": "deploy-test-stack",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "deploy-test-stack"
+       },
+       "queuedDuration": 3.093129,
+       "duration": 309,
+       "tags": [
+        "cypress",
+        "perentie-runner"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:48:31Z",
+       "finishedAt": "2026-12-10T16:53:41Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922895",
+       "name": "xlsx-unit-test",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "unit-test"
+       },
+       "queuedDuration": 2.24586,
+       "duration": 81,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:43:48Z",
+       "finishedAt": "2026-12-10T16:45:10Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922894",
+       "name": "webapp-backend-test",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "unit-test"
+       },
+       "queuedDuration": 3.298846,
+       "duration": 33,
+       "tags": [
+        "perentie-runner"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:43:49Z",
+       "finishedAt": "2026-12-10T16:44:23Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922893",
+       "name": "org-unit-test",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "unit-test"
+       },
+       "queuedDuration": 0.357257,
+       "duration": 309,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:41:13Z",
+       "finishedAt": "2026-12-10T16:46:22Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922892",
+       "name": "core-unit-test: [filter-cached]",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "unit-test"
+       },
+       "queuedDuration": 0.614908,
+       "duration": 33,
+       "tags": [
+        "fast-cpu"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:38:58Z",
+       "finishedAt": "2026-12-10T16:39:32Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922891",
+       "name": "core-unit-test: [filter]",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "unit-test"
+       },
+       "queuedDuration": 0.306934,
+       "duration": 441,
+       "tags": [
+        "fast-cpu"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:38:57Z",
+       "finishedAt": "2026-12-10T16:46:19Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922890",
+       "name": "core-unit-test: [validators]",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "unit-test"
+       },
+       "queuedDuration": 0.355995,
+       "duration": 180,
+       "tags": [
+        "fast-cpu"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:38:57Z",
+       "finishedAt": "2026-12-10T16:41:57Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922889",
+       "name": "core-unit-test: [records]",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "unit-test"
+       },
+       "queuedDuration": 0.272975,
+       "duration": 100,
+       "tags": [
+        "fast-cpu"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:38:57Z",
+       "finishedAt": "2026-12-10T16:40:38Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922888",
+       "name": "data-export-unit-test",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "unit-test"
+       },
+       "queuedDuration": 0.163435,
+       "duration": 280,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:43:46Z",
+       "finishedAt": "2026-12-10T16:48:27Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922887",
+       "name": "helper-scripts-test",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "unit-test"
+       },
+       "queuedDuration": 2.62328,
+       "duration": 192,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:36:20Z",
+       "finishedAt": "2026-12-10T16:39:32Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922886",
+       "name": "cypress-harness-test",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "unit-test"
+       },
+       "queuedDuration": 0.839569,
+       "duration": 112,
+       "tags": [
+        "cypress"
+       ],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:39:50Z",
+       "finishedAt": "2026-12-10T16:41:43Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922885",
+       "name": "webapp-unit-test",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "unit-test"
+       },
+       "queuedDuration": 2.466938,
+       "duration": 94,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:39:52Z",
+       "finishedAt": "2026-12-10T16:41:26Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922884",
+       "name": "agent-docs-check",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "build"
+       },
+       "queuedDuration": 1.889724,
+       "duration": 13,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:36:19Z",
+       "finishedAt": "2026-12-10T16:36:33Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922883",
+       "name": "cypress-lint-gate",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "build"
+       },
+       "queuedDuration": 2.468892,
+       "duration": 73,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:39:52Z",
+       "finishedAt": "2026-12-10T16:41:05Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922882",
+       "name": "webapp-build-lint",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "build"
+       },
+       "queuedDuration": 2.959316,
+       "duration": 171,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:36:57Z",
+       "finishedAt": "2026-12-10T16:39:48Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922881",
+       "name": "xlsx-build-lint",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "build"
+       },
+       "queuedDuration": 2.894102,
+       "duration": 26,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:36:57Z",
+       "finishedAt": "2026-12-10T16:37:23Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922880",
+       "name": "org-build-lint",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "build"
+       },
+       "queuedDuration": 2.689137,
+       "duration": 251,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:36:56Z",
+       "finishedAt": "2026-12-10T16:41:08Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922879",
+       "name": "core-build-lint",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "build"
+       },
+       "queuedDuration": 1.973995,
+       "duration": 119,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:36:56Z",
+       "finishedAt": "2026-12-10T16:38:55Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922878",
+       "name": "pnpm-store",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "build"
+       },
+       "queuedDuration": 1.380961,
+       "duration": 24,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:36:55Z",
+       "finishedAt": "2026-12-10T16:37:19Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922877",
+       "name": "commitlint",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "build"
+       },
+       "queuedDuration": 1.256599,
+       "duration": 409,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:36:55Z",
+       "finishedAt": "2026-12-10T16:43:44Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922876",
+       "name": "package-version-check",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "build"
+       },
+       "queuedDuration": 1.330209,
+       "duration": 9,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:36:18Z",
+       "finishedAt": "2026-12-10T16:36:28Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922875",
+       "name": "platform-build-lint",
+       "status": "SUCCESS",
+       "stage": {
+        "name": "build"
+       },
+       "queuedDuration": 0.198091,
+       "duration": 42,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:36:53Z",
+       "finishedAt": "2026-12-10T16:37:36Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      },
+      {
+       "id": "gid://gitlab/Ci::Build/18852922874",
+       "name": "pipeline-inputs",
+       "status": "SUCCESS",
+       "stage": {
+        "name": ".pre"
+       },
+       "queuedDuration": 0.623245,
+       "duration": 34,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-10T16:36:11Z",
+       "startedAt": "2026-12-10T16:36:17Z",
+       "finishedAt": "2026-12-10T16:36:52Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3181677892"
+       }
+      }
+     ]
+    }
+   },
+   "p1": {
+    "id": "gid://gitlab/Ci::Pipeline/3188134984",
+    "status": "FAILED",
+    "ref": "release-dashboard",
+    "createdAt": "2026-12-11T22:35:52Z",
+    "finishedAt": "2026-12-12T04:00:25Z",
+    "user": {
+     "id": 0,
+     "username": "user-2",
+     "name": "user-2"
+    },
+    "jobs": {
+     "nodes": [
+      {
+       "id": "gid://gitlab/Ci::Build/18902186102",
+       "name": "release-pages",
+       "status": "FAILED",
+       "stage": {
+        "name": "publish"
+       },
+       "queuedDuration": 1.634375,
+       "duration": 18000,
+       "tags": [],
+       "manualJob": false,
+       "retried": false,
+       "createdAt": "2026-12-11T22:35:52Z",
+       "startedAt": "2026-12-11T22:35:54Z",
+       "finishedAt": "2026-12-12T03:35:54Z",
+       "pipeline": {
+        "id": "gid://gitlab/Ci::Pipeline/3188134984"
+       }
+      }
+     ]
+    }
+   }
+  }
+ }
+}

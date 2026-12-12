@@ -10,6 +10,11 @@ All notable changes to Apiary are documented here. Format follows
 
 - Proactive Regent's foundation: offers, goals and settings (off by default). Six channels (`proactiveState`, `proactiveAnswer`, `proactiveGoalAction`, `proactiveRuleAction`, `proactiveUndo`, `proactiveChanged`), two private files (`proactive.json`, `proactive-actions.json`) and a `proactive` setting.
 - Regent's write tools refuse to act on their own unless you approved an offer or taught it a rule; CI retries and cancels go through a card in GitLab's own words.
+- Regent works out whether you are at the machine, away or outside your hours (away detection is off unless you turn it on), and picks Apiary or Slack accordingly.
+- Regent notices a session waiting on an obvious go-ahead, a pipeline run its session never followed up, and a session that died or stalled.
+- Regent learns from your answers and from what you do yourself (actions only, no text), and offers to stop asking once you have said yes to the same thing three times.
+- Regent's popup has Offers, Goals and Activity tabs: answer offers, confirm or dismiss goals Regent inferred, and see what it did on its own.
+- Regent watches the pipelines your goals and routines depend on, with one batched GitLab call per project, and notices stuck, overrunning, blocked, failed and finished runs.
 
 ## [1.108.35] - 2026-12-12
 

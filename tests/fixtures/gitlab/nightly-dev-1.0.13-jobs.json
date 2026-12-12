@@ -1,0 +1,6712 @@
+[
+ {
+  "id": 18852922940,
+  "status": "failed",
+  "stage": "merge",
+  "name": "merge-into-develop",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T22:26:01.769Z",
+  "finished_at": "2026-12-10T22:27:44.223Z",
+  "erased_at": null,
+  "duration": 102.453316,
+  "queued_duration": 0.872752,
+  "user": {
+   "id": 0,
+   "username": "user-2",
+   "name": "user-2"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "failure_reason": "script_failure",
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts": [
+   {
+    "file_type": "trace",
+    "size": 6873,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 57303367,
+   "description": "redacted",
+   "ip_address": null,
+   "active": false,
+   "paused": true,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2026-10-12T04:58:55.213Z",
+   "status": "paused",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": null,
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922939,
+  "status": "success",
+  "stage": "report",
+  "name": "cleanup-test-stack",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T21:20:28.769Z",
+  "finished_at": "2026-12-10T21:23:00.538Z",
+  "erased_at": null,
+  "duration": 151.768965,
+  "queued_duration": 1.06972,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 4015
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 4015,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 316,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 20241,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 35144716,
+   "description": "redacted",
+   "ip_address": null,
+   "active": false,
+   "paused": true,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": false,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-04-23T08:21:46.328Z",
+   "status": "paused",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-24T21:22:58.315Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "perentie-runner"
+  ]
+ },
+ {
+  "id": 18852922938,
+  "status": "canceled",
+  "stage": "report",
+  "name": "notify-slack",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": null,
+  "finished_at": "2026-12-10T21:20:27.547Z",
+  "erased_at": null,
+  "duration": null,
+  "queued_duration": 15.143464,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts": [],
+  "runner": null,
+  "runner_manager": null,
+  "artifacts_expire_at": null,
+  "archived": false,
+  "tag_list": [
+   "nectar"
+  ]
+ },
+ {
+  "id": 18852922937,
+  "status": "canceled",
+  "stage": "notify",
+  "name": "diagnose-pipeline",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": null,
+  "finished_at": "2026-12-10T21:20:12.215Z",
+  "erased_at": null,
+  "duration": null,
+  "queued_duration": 4469.86315,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts": [],
+  "runner": null,
+  "runner_manager": null,
+  "artifacts_expire_at": null,
+  "archived": false,
+  "tag_list": [
+   "nectar"
+  ]
+ },
+ {
+  "id": 18852922936,
+  "status": "failed",
+  "stage": "notify",
+  "name": "agent-inputs",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": null,
+  "finished_at": "2026-12-10T20:05:42.177Z",
+  "erased_at": null,
+  "duration": null,
+  "queued_duration": 6956.565005,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "failure_reason": "stuck_pending_no_matching_runners",
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts": [],
+  "runner": null,
+  "runner_manager": null,
+  "artifacts_expire_at": null,
+  "archived": false,
+  "tag_list": [
+   "nectar"
+  ]
+ },
+ {
+  "id": 18852922935,
+  "status": "success",
+  "stage": "notify",
+  "name": "sonarcloud-check",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T22:22:46.080Z",
+  "finished_at": "2026-12-10T22:25:59.350Z",
+  "erased_at": null,
+  "duration": 193.27025,
+  "queued_duration": 1.381112,
+  "user": {
+   "id": 0,
+   "username": "user-2",
+   "name": "user-2"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts": [
+   {
+    "file_type": "trace",
+    "size": 56018,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 35144716,
+   "description": "redacted",
+   "ip_address": null,
+   "active": false,
+   "paused": true,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": false,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-04-23T08:21:46.328Z",
+   "status": "paused",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": null,
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922934,
+  "status": "success",
+  "stage": "sonar",
+  "name": "spec-impact-shadow",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T18:04:55.213Z",
+  "finished_at": "2026-12-10T18:07:49.641Z",
+  "erased_at": null,
+  "duration": 174.42845,
+  "queued_duration": 2.346336,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 13251278
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 13251278,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 195,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 21293,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 55913027,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-4",
+    "name": "user-4"
+   },
+   "created_at": "2026-09-03T23:30:59.450Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2027-01-09T18:07:47.433Z",
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922933,
+  "status": "success",
+  "stage": "sonar",
+  "name": "allure-pipeline",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T18:04:54.487Z",
+  "finished_at": "2026-12-10T18:06:53.478Z",
+  "erased_at": null,
+  "duration": 118.991931,
+  "queued_duration": 1.804115,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 154870237
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 154870237,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 309,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 13410,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 35144716,
+   "description": "redacted",
+   "ip_address": null,
+   "active": false,
+   "paused": true,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": false,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-04-23T08:21:46.328Z",
+   "status": "paused",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T18:06:51.238Z",
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922932,
+  "status": "success",
+  "stage": "sonar",
+  "name": "coverage-report",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T18:04:54.137Z",
+  "finished_at": "2026-12-10T18:09:43.784Z",
+  "erased_at": null,
+  "duration": 289.647374,
+  "queued_duration": 1.542605,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 33252623
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 33252623,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 416782,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 79797,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 56847545,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-6",
+    "name": "user-6"
+   },
+   "created_at": "2026-09-29T04:02:07.611Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-17T18:09:39.611Z",
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922931,
+  "status": "success",
+  "stage": "sonar",
+  "name": "semgrep-sast",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:36:20.672Z",
+  "finished_at": "2026-12-10T16:37:28.885Z",
+  "erased_at": null,
+  "duration": 68.213748,
+  "queued_duration": 3.002935,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 138763
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 138763,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 185,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 16868,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "sast",
+    "size": 2737091,
+    "filename": "gl-sast-report.json",
+    "file_format": "raw"
+   }
+  ],
+  "runner": {
+   "id": 35144716,
+   "description": "redacted",
+   "ip_address": null,
+   "active": false,
+   "paused": true,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": false,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-04-23T08:21:46.328Z",
+   "status": "paused",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2027-01-09T16:37:26.966Z",
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922930,
+  "status": "success",
+  "stage": "sonar",
+  "name": "secret_detection",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:36:20.120Z",
+  "finished_at": "2026-12-10T16:36:33.418Z",
+  "erased_at": null,
+  "duration": 13.298211,
+  "queued_duration": 2.524122,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 724
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 724,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 191,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 8969,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "secret_detection",
+    "size": 1319,
+    "filename": "gl-secret-detection-report.json",
+    "file_format": "raw"
+   }
+  ],
+  "runner": {
+   "id": 56847545,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-6",
+    "name": "user-6"
+   },
+   "created_at": "2026-09-29T04:02:07.611Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2027-01-09T16:36:32.167Z",
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922925,
+  "status": "success",
+  "stage": "test-cypress-run",
+  "name": "cypress-run 16/16",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 39.59,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:27:57.044Z",
+  "finished_at": "2026-12-10T18:03:25.914Z",
+  "erased_at": null,
+  "duration": 2128.870172,
+  "queued_duration": 4.393828,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 57087973
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 57087973,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 4261,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 436392,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 6553,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 56699249,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-4",
+    "name": "user-4"
+   },
+   "created_at": "2026-09-24T07:21:26.248Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T18:03:24.132Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922924,
+  "status": "success",
+  "stage": "test-cypress-run",
+  "name": "cypress-run 15/16",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 29.02,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:27:56.773Z",
+  "finished_at": "2026-12-10T18:03:25.832Z",
+  "erased_at": null,
+  "duration": 2129.058428,
+  "queued_duration": 4.206644,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 36554085
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 36554085,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 2867,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 265792,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 4999,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 32139971,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-02-01T02:02:55.895Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T18:03:22.644Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922923,
+  "status": "success",
+  "stage": "test-cypress-run",
+  "name": "cypress-run 14/16",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 33.84,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:27:56.368Z",
+  "finished_at": "2026-12-10T18:03:45.486Z",
+  "erased_at": null,
+  "duration": 2149.117941,
+  "queued_duration": 3.874681,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 57039391
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 57039391,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 3520,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 334413,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 6712,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 35144716,
+   "description": "redacted",
+   "ip_address": null,
+   "active": false,
+   "paused": true,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": false,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-04-23T08:21:46.328Z",
+   "status": "paused",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T18:03:43.491Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922922,
+  "status": "success",
+  "stage": "test-cypress-run",
+  "name": "cypress-run 13/16",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 38.03,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:27:56.308Z",
+  "finished_at": "2026-12-10T18:03:09.522Z",
+  "erased_at": null,
+  "duration": 2113.214829,
+  "queued_duration": 3.897171,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 55646264
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 55646264,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 4253,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 335197,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 8221,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 56699249,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-4",
+    "name": "user-4"
+   },
+   "created_at": "2026-09-24T07:21:26.248Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T18:03:07.743Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922921,
+  "status": "success",
+  "stage": "test-cypress-run",
+  "name": "cypress-run 12/16",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 33.54,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:27:55.976Z",
+  "finished_at": "2026-12-10T18:03:48.995Z",
+  "erased_at": null,
+  "duration": 2153.018734,
+  "queued_duration": 3.648294,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 52298536
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 52298536,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 3318,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 322782,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 6660,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 55913027,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-4",
+    "name": "user-4"
+   },
+   "created_at": "2026-09-03T23:30:59.450Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T18:03:45.524Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922920,
+  "status": "success",
+  "stage": "test-cypress-run",
+  "name": "cypress-run 11/16",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 29.74,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:27:55.328Z",
+  "finished_at": "2026-12-10T18:04:50.783Z",
+  "erased_at": null,
+  "duration": 2215.454132,
+  "queued_duration": 3.092235,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 28035854
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 28035854,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 2514,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 217393,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 3219,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 56847545,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-6",
+    "name": "user-6"
+   },
+   "created_at": "2026-09-29T04:02:07.611Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T18:04:42.919Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922919,
+  "status": "success",
+  "stage": "test-cypress-run",
+  "name": "cypress-run 10/16",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 38.9,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:27:54.976Z",
+  "finished_at": "2026-12-10T18:03:46.214Z",
+  "erased_at": null,
+  "duration": 2151.238861,
+  "queued_duration": 2.844579,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 72111104
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 72111104,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 4468,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 348273,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 8612,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 35144716,
+   "description": "redacted",
+   "ip_address": null,
+   "active": false,
+   "paused": true,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": false,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-04-23T08:21:46.328Z",
+   "status": "paused",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T18:03:44.190Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922918,
+  "status": "success",
+  "stage": "test-cypress-run",
+  "name": "cypress-run 9/16",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 38.74,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:27:54.712Z",
+  "finished_at": "2026-12-10T18:03:10.625Z",
+  "erased_at": null,
+  "duration": 2115.912438,
+  "queued_duration": 3.002468,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 68811647
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 68811647,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 4091,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 303946,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 6221,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 56699249,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-4",
+    "name": "user-4"
+   },
+   "created_at": "2026-09-24T07:21:26.248Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T18:03:08.762Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922917,
+  "status": "success",
+  "stage": "test-cypress-run",
+  "name": "cypress-run 8/16",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 36.04,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:27:54.563Z",
+  "finished_at": "2026-12-10T18:03:48.984Z",
+  "erased_at": null,
+  "duration": 2154.420651,
+  "queued_duration": 2.939047,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 44751739
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 44751739,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 3174,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 345572,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 5618,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 55913027,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-4",
+    "name": "user-4"
+   },
+   "created_at": "2026-09-03T23:30:59.450Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T18:03:45.516Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922916,
+  "status": "success",
+  "stage": "test-cypress-run",
+  "name": "cypress-run 7/16",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 38.81,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:27:54.649Z",
+  "finished_at": "2026-12-10T18:03:14.968Z",
+  "erased_at": null,
+  "duration": 2120.319286,
+  "queued_duration": 3.111474,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 53258212
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 53258212,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 3384,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 317081,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 7240,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 32139971,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-02-01T02:02:55.895Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T18:03:12.385Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922915,
+  "status": "success",
+  "stage": "test-cypress-run",
+  "name": "cypress-run 6/16",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 33.02,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:27:53.880Z",
+  "finished_at": "2026-12-10T18:04:47.469Z",
+  "erased_at": null,
+  "duration": 2213.589425,
+  "queued_duration": 2.423483,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 31222378
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 31222378,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 2512,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 206608,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 4404,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 56847545,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-6",
+    "name": "user-6"
+   },
+   "created_at": "2026-09-29T04:02:07.611Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T18:04:41.402Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922914,
+  "status": "success",
+  "stage": "test-cypress-run",
+  "name": "cypress-run 5/16",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 38.02,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:27:53.844Z",
+  "finished_at": "2026-12-10T18:03:45.788Z",
+  "erased_at": null,
+  "duration": 2151.944773,
+  "queued_duration": 2.506118,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 52527629
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 52527629,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 3947,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 354062,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 6942,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 35144716,
+   "description": "redacted",
+   "ip_address": null,
+   "active": false,
+   "paused": true,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": false,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-04-23T08:21:46.328Z",
+   "status": "paused",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T18:03:43.615Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922913,
+  "status": "success",
+  "stage": "test-cypress-run",
+  "name": "cypress-run 4/16",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 37.39,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:27:53.768Z",
+  "finished_at": "2026-12-10T18:04:05.121Z",
+  "erased_at": null,
+  "duration": 2171.352404,
+  "queued_duration": 1.712302,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 62704782
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 62704782,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 4004,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 386633,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 7170,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 57303450,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2026-10-12T05:02:10.485Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T18:04:02.250Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922912,
+  "status": "success",
+  "stage": "test-cypress-run",
+  "name": "cypress-run 3/16",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 37.64,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:27:53.151Z",
+  "finished_at": "2026-12-10T18:03:29.367Z",
+  "erased_at": null,
+  "duration": 2136.215898,
+  "queued_duration": 1.175897,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 74199061
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 74199061,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 4652,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 441277,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 10090,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 56699249,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-4",
+    "name": "user-4"
+   },
+   "created_at": "2026-09-24T07:21:26.248Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T18:03:27.436Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922911,
+  "status": "success",
+  "stage": "test-cypress-run",
+  "name": "cypress-run 2/16",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 37.3,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:27:52.680Z",
+  "finished_at": "2026-12-10T18:03:54.647Z",
+  "erased_at": null,
+  "duration": 2161.96693,
+  "queued_duration": 0.790566,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 63607651
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 63607651,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 3996,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 405006,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 8323,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 57303450,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2026-10-12T05:02:10.485Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T18:03:49.233Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922910,
+  "status": "success",
+  "stage": "test-cypress-run",
+  "name": "cypress-run 1/16",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 29.87,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:27:52.374Z",
+  "finished_at": "2026-12-10T18:04:50.955Z",
+  "erased_at": null,
+  "duration": 2218.580457,
+  "queued_duration": 0.571459,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 26309266
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 26309266,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 2558,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 199027,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 3182,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 56847545,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-6",
+    "name": "user-6"
+   },
+   "created_at": "2026-09-29T04:02:07.611Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T18:04:42.647Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922909,
+  "status": "success",
+  "stage": "test-cypress-priority",
+  "name": "cypress-priority 10/10",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 24.77,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:05:15.601Z",
+  "finished_at": "2026-12-10T17:27:49.708Z",
+  "erased_at": null,
+  "duration": 1354.106886,
+  "queued_duration": 4.11981,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 20920188
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 20920188,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 1898,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 85795,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 1722,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 55913027,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-4",
+    "name": "user-4"
+   },
+   "created_at": "2026-09-03T23:30:59.450Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T17:27:48.030Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922908,
+  "status": "success",
+  "stage": "test-cypress-priority",
+  "name": "cypress-priority 9/10",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 31.27,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:05:15.406Z",
+  "finished_at": "2026-12-10T17:27:43.039Z",
+  "erased_at": null,
+  "duration": 1347.632974,
+  "queued_duration": 3.990533,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 42268962
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 42268962,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 2955,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 256404,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 5762,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 56699249,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-4",
+    "name": "user-4"
+   },
+   "created_at": "2026-09-24T07:21:26.248Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T17:27:41.409Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922907,
+  "status": "success",
+  "stage": "test-cypress-priority",
+  "name": "cypress-priority 8/10",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:05:14.593Z",
+  "finished_at": "2026-12-10T17:06:38.103Z",
+  "erased_at": null,
+  "duration": 83.510347,
+  "queued_duration": 3.241683,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 12698
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 12698,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 532,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 24187,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 57303450,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2026-10-12T05:02:10.485Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T17:06:35.131Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922906,
+  "status": "success",
+  "stage": "test-cypress-priority",
+  "name": "cypress-priority 7/10",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:05:14.119Z",
+  "finished_at": "2026-12-10T17:06:44.243Z",
+  "erased_at": null,
+  "duration": 90.124183,
+  "queued_duration": 2.916167,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 9855
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 9855,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 527,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 23244,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 35144716,
+   "description": "redacted",
+   "ip_address": null,
+   "active": false,
+   "paused": true,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": false,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-04-23T08:21:46.328Z",
+   "status": "paused",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T17:06:41.514Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922905,
+  "status": "success",
+  "stage": "test-cypress-priority",
+  "name": "cypress-priority 6/10",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 26.47,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:05:14.104Z",
+  "finished_at": "2026-12-10T17:27:08.140Z",
+  "erased_at": null,
+  "duration": 1314.035666,
+  "queued_duration": 2.993863,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 15400764
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 15400764,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 1951,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 113118,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 1657,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 55913027,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-4",
+    "name": "user-4"
+   },
+   "created_at": "2026-09-03T23:30:59.450Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T17:27:02.454Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922904,
+  "status": "success",
+  "stage": "test-cypress-priority",
+  "name": "cypress-priority 5/10",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 28.65,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:05:13.924Z",
+  "finished_at": "2026-12-10T17:25:25.368Z",
+  "erased_at": null,
+  "duration": 1211.444049,
+  "queued_duration": 2.885338,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 35458781
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 35458781,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 2552,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 159792,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 4194,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 32139971,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-02-01T02:02:55.895Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T17:25:21.893Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922903,
+  "status": "success",
+  "stage": "test-cypress-priority",
+  "name": "cypress-priority 4/10",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 28.56,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:05:13.657Z",
+  "finished_at": "2026-12-10T17:25:28.260Z",
+  "erased_at": null,
+  "duration": 1214.602684,
+  "queued_duration": 2.684909,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 35345257
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 35345257,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 2642,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 198342,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 4493,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 56699249,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-4",
+    "name": "user-4"
+   },
+   "created_at": "2026-09-24T07:21:26.248Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T17:25:26.488Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922902,
+  "status": "success",
+  "stage": "test-cypress-priority",
+  "name": "cypress-priority 3/10",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 24.16,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:05:13.056Z",
+  "finished_at": "2026-12-10T17:26:12.173Z",
+  "erased_at": null,
+  "duration": 1259.117184,
+  "queued_duration": 2.144039,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 17709920
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 17709920,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 2114,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 95801,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 1581,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 56847545,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-6",
+    "name": "user-6"
+   },
+   "created_at": "2026-09-29T04:02:07.611Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T17:26:10.416Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922901,
+  "status": "success",
+  "stage": "test-cypress-priority",
+  "name": "cypress-priority 2/10",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 27.86,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:05:12.803Z",
+  "finished_at": "2026-12-10T17:25:49.845Z",
+  "erased_at": null,
+  "duration": 1237.041782,
+  "queued_duration": 1.963749,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 30427526
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 30427526,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 2425,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 211656,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 5477,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 57303450,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2026-10-12T05:02:10.485Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T17:25:48.071Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922900,
+  "status": "success",
+  "stage": "test-cypress-priority",
+  "name": "cypress-priority 1/10",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 12.97,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T17:05:12.700Z",
+  "finished_at": "2026-12-10T17:27:08.183Z",
+  "erased_at": null,
+  "duration": 1315.482663,
+  "queued_duration": 1.941159,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 7418667
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 7418667,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 1557,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 75865,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 518,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 55913027,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-4",
+    "name": "user-4"
+   },
+   "created_at": "2026-09-03T23:30:59.450Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T17:27:02.221Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922899,
+  "status": "success",
+  "stage": "test-cypress-setup",
+  "name": "cypress-setup",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 18.97,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:53:43.618Z",
+  "finished_at": "2026-12-10T17:05:09.099Z",
+  "erased_at": null,
+  "duration": 685.480915,
+  "queued_duration": 0.73204,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 10342798
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 10342798,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 1636,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 95612,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "junit",
+    "size": 1326,
+    "filename": "junit.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 32139971,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-02-01T02:02:55.895Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-14T17:05:03.965Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "cypress-pool"
+  ]
+ },
+ {
+  "id": 18852922898,
+  "status": "manual",
+  "stage": "test-cypress-setup",
+  "name": "cypress-smoke-test",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": null,
+  "finished_at": null,
+  "erased_at": null,
+  "duration": null,
+  "queued_duration": null,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts": [],
+  "runner": null,
+  "runner_manager": null,
+  "artifacts_expire_at": null,
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "perentie-runner"
+  ]
+ },
+ {
+  "id": 18852922897,
+  "status": "manual",
+  "stage": "test-cypress-setup",
+  "name": "create-db-snapshots",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": null,
+  "finished_at": null,
+  "erased_at": null,
+  "duration": null,
+  "queued_duration": null,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts": [],
+  "runner": null,
+  "runner_manager": null,
+  "artifacts_expire_at": null,
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "perentie-runner"
+  ]
+ },
+ {
+  "id": 18852922896,
+  "status": "success",
+  "stage": "deploy-test-stack",
+  "name": "deploy-test-stack",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:48:31.712Z",
+  "finished_at": "2026-12-10T16:53:41.156Z",
+  "erased_at": null,
+  "duration": 309.443672,
+  "queued_duration": 3.093129,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 2073111
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 2073111,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 1034,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 112310,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 35144716,
+   "description": "redacted",
+   "ip_address": null,
+   "active": false,
+   "paused": true,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": false,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-04-23T08:21:46.328Z",
+   "status": "paused",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2027-01-09T16:53:39.030Z",
+  "archived": false,
+  "tag_list": [
+   "cypress",
+   "perentie-runner"
+  ]
+ },
+ {
+  "id": 18852922895,
+  "status": "success",
+  "stage": "unit-test",
+  "name": "xlsx-unit-test",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 89.02,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:43:48.527Z",
+  "finished_at": "2026-12-10T16:45:10.360Z",
+  "erased_at": null,
+  "duration": 81.833291,
+  "queued_duration": 2.24586,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 26425307
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 26425307,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 682,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 18237,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "cobertura",
+    "size": 116359,
+    "filename": "cobertura-coverage.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 55913027,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-4",
+    "name": "user-4"
+   },
+   "created_at": "2026-09-03T23:30:59.450Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2027-01-09T16:45:07.273Z",
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922894,
+  "status": "success",
+  "stage": "unit-test",
+  "name": "webapp-backend-test",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 5.29,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:43:49.490Z",
+  "finished_at": "2026-12-10T16:44:23.058Z",
+  "erased_at": null,
+  "duration": 33.567243,
+  "queued_duration": 3.298846,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 654523
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 654523,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 342,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 23226,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "cobertura",
+    "size": 272770,
+    "filename": "cobertura-coverage.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 35144716,
+   "description": "redacted",
+   "ip_address": null,
+   "active": false,
+   "paused": true,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": false,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-04-23T08:21:46.328Z",
+   "status": "paused",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2027-01-09T16:44:20.757Z",
+  "archived": false,
+  "tag_list": [
+   "perentie-runner"
+  ]
+ },
+ {
+  "id": 18852922893,
+  "status": "success",
+  "stage": "unit-test",
+  "name": "org-unit-test",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 67.84,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:41:13.579Z",
+  "finished_at": "2026-12-10T16:46:22.727Z",
+  "erased_at": null,
+  "duration": 309.148051,
+  "queued_duration": 0.357257,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 6504307
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 6504307,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 557,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 17218,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "cobertura",
+    "size": 18053,
+    "filename": "cobertura-coverage.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 56847545,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-6",
+    "name": "user-6"
+   },
+   "created_at": "2026-09-29T04:02:07.611Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2027-01-09T16:46:19.737Z",
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922892,
+  "status": "success",
+  "stage": "unit-test",
+  "name": "core-unit-test: [filter-cached]",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:38:58.353Z",
+  "finished_at": "2026-12-10T16:39:32.329Z",
+  "erased_at": null,
+  "duration": 33.976194,
+  "queued_duration": 0.614908,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 2130277
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 2130277,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 569,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 18054,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "cobertura",
+    "size": 106382,
+    "filename": "cobertura-coverage.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 35144716,
+   "description": "redacted",
+   "ip_address": null,
+   "active": false,
+   "paused": true,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": false,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-04-23T08:21:46.328Z",
+   "status": "paused",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2027-01-09T16:39:30.225Z",
+  "archived": false,
+  "tag_list": [
+   "fast-cpu"
+  ]
+ },
+ {
+  "id": 18852922891,
+  "status": "success",
+  "stage": "unit-test",
+  "name": "core-unit-test: [filter]",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:38:57.984Z",
+  "finished_at": "2026-12-10T16:46:19.445Z",
+  "erased_at": null,
+  "duration": 441.460191,
+  "queued_duration": 0.306934,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 2025998
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 2025998,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 562,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 17600,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "cobertura",
+    "size": 106008,
+    "filename": "cobertura-coverage.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 56847545,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-6",
+    "name": "user-6"
+   },
+   "created_at": "2026-09-29T04:02:07.611Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2027-01-09T16:46:01.601Z",
+  "archived": false,
+  "tag_list": [
+   "fast-cpu"
+  ]
+ },
+ {
+  "id": 18852922890,
+  "status": "success",
+  "stage": "unit-test",
+  "name": "core-unit-test: [validators]",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:38:57.984Z",
+  "finished_at": "2026-12-10T16:41:57.988Z",
+  "erased_at": null,
+  "duration": 180.004076,
+  "queued_duration": 0.355995,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 4334213
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 4334213,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 565,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 17187,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "cobertura",
+    "size": 107123,
+    "filename": "cobertura-coverage.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 55913027,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-4",
+    "name": "user-4"
+   },
+   "created_at": "2026-09-03T23:30:59.450Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2027-01-09T16:41:33.027Z",
+  "archived": false,
+  "tag_list": [
+   "fast-cpu"
+  ]
+ },
+ {
+  "id": 18852922889,
+  "status": "success",
+  "stage": "unit-test",
+  "name": "core-unit-test: [records]",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:38:57.832Z",
+  "finished_at": "2026-12-10T16:40:38.560Z",
+  "erased_at": null,
+  "duration": 100.728009,
+  "queued_duration": 0.272975,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 28476397
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 28476397,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 582,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 17196,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "cobertura",
+    "size": 113372,
+    "filename": "cobertura-coverage.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 32139971,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-02-01T02:02:55.895Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2027-01-09T16:40:33.634Z",
+  "archived": false,
+  "tag_list": [
+   "fast-cpu"
+  ]
+ },
+ {
+  "id": 18852922888,
+  "status": "success",
+  "stage": "unit-test",
+  "name": "data-export-unit-test",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:43:46.509Z",
+  "finished_at": "2026-12-10T16:48:27.096Z",
+  "erased_at": null,
+  "duration": 280.58632,
+  "queued_duration": 0.163435,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 2347475
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 2347475,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 3450,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 81453,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 56847545,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-6",
+    "name": "user-6"
+   },
+   "created_at": "2026-09-29T04:02:07.611Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2027-01-09T16:48:24.727Z",
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922887,
+  "status": "success",
+  "stage": "unit-test",
+  "name": "helper-scripts-test",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:36:20.101Z",
+  "finished_at": "2026-12-10T16:39:32.338Z",
+  "erased_at": null,
+  "duration": 192.236378,
+  "queued_duration": 2.62328,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 22729077
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 22729077,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 420,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 69634,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 32139971,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-02-01T02:02:55.895Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2027-01-09T16:39:24.127Z",
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922886,
+  "status": "success",
+  "stage": "unit-test",
+  "name": "cypress-harness-test",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:39:50.934Z",
+  "finished_at": "2026-12-10T16:41:43.050Z",
+  "erased_at": null,
+  "duration": 112.116126,
+  "queued_duration": 0.839569,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 1642199
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 1642199,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 433,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 122755,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 57303450,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2026-10-12T05:02:10.485Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2026-12-13T16:41:40.340Z",
+  "archived": false,
+  "tag_list": [
+   "cypress"
+  ]
+ },
+ {
+  "id": 18852922885,
+  "status": "success",
+  "stage": "unit-test",
+  "name": "webapp-unit-test",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": 79.79,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:39:52.486Z",
+  "finished_at": "2026-12-10T16:41:26.716Z",
+  "erased_at": null,
+  "duration": 94.229442,
+  "queued_duration": 2.466938,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 50734210
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 50734210,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 29655,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 16453,
+    "filename": "job.log",
+    "file_format": null
+   },
+   {
+    "file_type": "cobertura",
+    "size": 355267,
+    "filename": "cobertura-coverage.xml.gz",
+    "file_format": "gzip"
+   }
+  ],
+  "runner": {
+   "id": 32139971,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-02-01T02:02:55.895Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2027-01-09T16:41:22.096Z",
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922884,
+  "status": "success",
+  "stage": "build",
+  "name": "agent-docs-check",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:36:19.291Z",
+  "finished_at": "2026-12-10T16:36:33.253Z",
+  "erased_at": null,
+  "duration": 13.961878,
+  "queued_duration": 1.889724,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts": [
+   {
+    "file_type": "trace",
+    "size": 4668,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 35144716,
+   "description": "redacted",
+   "ip_address": null,
+   "active": false,
+   "paused": true,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": false,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-04-23T08:21:46.328Z",
+   "status": "paused",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": null,
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922883,
+  "status": "success",
+  "stage": "build",
+  "name": "cypress-lint-gate",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:39:52.389Z",
+  "finished_at": "2026-12-10T16:41:05.579Z",
+  "erased_at": null,
+  "duration": 73.189874,
+  "queued_duration": 2.468892,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts": [
+   {
+    "file_type": "trace",
+    "size": 68297,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 35144716,
+   "description": "redacted",
+   "ip_address": null,
+   "active": false,
+   "paused": true,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": false,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-04-23T08:21:46.328Z",
+   "status": "paused",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": null,
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922882,
+  "status": "success",
+  "stage": "build",
+  "name": "webapp-build-lint",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:36:57.299Z",
+  "finished_at": "2026-12-10T16:39:48.325Z",
+  "erased_at": null,
+  "duration": 171.026696,
+  "queued_duration": 2.959316,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts": [
+   {
+    "file_type": "trace",
+    "size": 427141,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 32139971,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-02-01T02:02:55.895Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": null,
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922881,
+  "status": "success",
+  "stage": "build",
+  "name": "xlsx-build-lint",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:36:57.151Z",
+  "finished_at": "2026-12-10T16:37:23.820Z",
+  "erased_at": null,
+  "duration": 26.669137,
+  "queued_duration": 2.894102,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts": [
+   {
+    "file_type": "trace",
+    "size": 10676,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 35144716,
+   "description": "redacted",
+   "ip_address": null,
+   "active": false,
+   "paused": true,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": false,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-04-23T08:21:46.328Z",
+   "status": "paused",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": null,
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922880,
+  "status": "success",
+  "stage": "build",
+  "name": "org-build-lint",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:36:56.864Z",
+  "finished_at": "2026-12-10T16:41:08.349Z",
+  "erased_at": null,
+  "duration": 251.484141,
+  "queued_duration": 2.689137,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts": [
+   {
+    "file_type": "trace",
+    "size": 12223,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 56847545,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-6",
+    "name": "user-6"
+   },
+   "created_at": "2026-09-29T04:02:07.611Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": null,
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922879,
+  "status": "success",
+  "stage": "build",
+  "name": "core-build-lint",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:36:56.063Z",
+  "finished_at": "2026-12-10T16:38:55.822Z",
+  "erased_at": null,
+  "duration": 119.759139,
+  "queued_duration": 1.973995,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts": [
+   {
+    "file_type": "trace",
+    "size": 12516,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 32139971,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-02-01T02:02:55.895Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": null,
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922878,
+  "status": "success",
+  "stage": "build",
+  "name": "pnpm-store",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:36:55.368Z",
+  "finished_at": "2026-12-10T16:37:19.613Z",
+  "erased_at": null,
+  "duration": 24.244771,
+  "queued_duration": 1.380961,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts": [
+   {
+    "file_type": "trace",
+    "size": 7588,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 35144716,
+   "description": "redacted",
+   "ip_address": null,
+   "active": false,
+   "paused": true,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": false,
+   "created_by": {
+    "id": 0,
+    "username": "user-1",
+    "name": "user-1"
+   },
+   "created_at": "2024-04-23T08:21:46.328Z",
+   "status": "paused",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": null,
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922877,
+  "status": "success",
+  "stage": "build",
+  "name": "commitlint",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:36:55.158Z",
+  "finished_at": "2026-12-10T16:43:44.468Z",
+  "erased_at": null,
+  "duration": 409.310764,
+  "queued_duration": 1.256599,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts": [
+   {
+    "file_type": "trace",
+    "size": 13782,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 56847545,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-6",
+    "name": "user-6"
+   },
+   "created_at": "2026-09-29T04:02:07.611Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": null,
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922876,
+  "status": "success",
+  "stage": "build",
+  "name": "package-version-check",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": false,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:36:18.679Z",
+  "finished_at": "2026-12-10T16:36:28.246Z",
+  "erased_at": null,
+  "duration": 9.566092,
+  "queued_duration": 1.330209,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts": [
+   {
+    "file_type": "trace",
+    "size": 4751,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 56847545,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-6",
+    "name": "user-6"
+   },
+   "created_at": "2026-09-29T04:02:07.611Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": null,
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922875,
+  "status": "success",
+  "stage": "build",
+  "name": "platform-build-lint",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:36:53.987Z",
+  "finished_at": "2026-12-10T16:37:36.264Z",
+  "erased_at": null,
+  "duration": 42.276794,
+  "queued_duration": 0.198091,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts": [
+   {
+    "file_type": "trace",
+    "size": 29415,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 55913027,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-4",
+    "name": "user-4"
+   },
+   "created_at": "2026-09-03T23:30:59.450Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": null,
+  "archived": false,
+  "tag_list": []
+ },
+ {
+  "id": 18852922874,
+  "status": "success",
+  "stage": ".pre",
+  "name": "pipeline-inputs",
+  "ref": "dev/1.0.13",
+  "tag": false,
+  "coverage": null,
+  "allow_failure": true,
+  "created_at": "2026-12-10T16:36:11.145Z",
+  "started_at": "2026-12-10T16:36:17.881Z",
+  "finished_at": "2026-12-10T16:36:52.184Z",
+  "erased_at": null,
+  "duration": 34.302869,
+  "queued_duration": 0.623245,
+  "user": {
+   "id": 0,
+   "username": "user-1",
+   "name": "user-1"
+  },
+  "commit": {
+   "id": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "short_id": "d77e5ed8",
+   "created_at": "2026-12-10T18:58:43.000+10:30",
+   "parent_ids": [
+    "6f7466f8ebd048e019d1d111ed848ad37d35cc5a",
+    "7073dd347b109e7a770982cfb3c99ecea8980033"
+   ],
+   "title": "redacted",
+   "message": "redacted",
+   "author_name": "redacted",
+   "author_email": "redacted",
+   "authored_date": "2026-12-10T18:58:43.000+10:30",
+   "committer_name": "redacted",
+   "committer_email": "redacted",
+   "committed_date": "2026-12-10T18:58:43.000+10:30",
+   "trailers": {},
+   "extended_trailers": {},
+   "web_url": "redacted"
+  },
+  "pipeline": {
+   "id": 3181677892,
+   "iid": 36656,
+   "project_id": 20904682,
+   "sha": "d77e5ed8b1f004d391ba504187e5cc2dd47e2983",
+   "ref": "dev/1.0.13",
+   "status": "failed",
+   "source": "schedule",
+   "created_at": "2026-12-10T16:36:07.972Z",
+   "updated_at": "2026-12-10T22:27:45.786Z",
+   "web_url": "redacted"
+  },
+  "web_url": "redacted",
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 785
+  },
+  "artifacts": [
+   {
+    "file_type": "archive",
+    "size": 785,
+    "filename": "artifacts.zip",
+    "file_format": "zip"
+   },
+   {
+    "file_type": "metadata",
+    "size": 179,
+    "filename": "metadata.gz",
+    "file_format": "gzip"
+   },
+   {
+    "file_type": "trace",
+    "size": 6528,
+    "filename": "job.log",
+    "file_format": null
+   }
+  ],
+  "runner": {
+   "id": 55913027,
+   "description": "redacted",
+   "ip_address": null,
+   "active": true,
+   "paused": false,
+   "is_shared": false,
+   "runner_type": "project_type",
+   "name": null,
+   "online": true,
+   "created_by": {
+    "id": 0,
+    "username": "user-4",
+    "name": "user-4"
+   },
+   "created_at": "2026-09-03T23:30:59.450Z",
+   "status": "online",
+   "job_execution_status": "idle"
+  },
+  "runner_manager": {
+   "id": 0,
+   "username": "user-5",
+   "name": "user-5"
+  },
+  "artifacts_expire_at": "2027-01-09T16:36:50.196Z",
+  "archived": false,
+  "tag_list": []
+ }
+]

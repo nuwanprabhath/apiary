@@ -62,7 +62,7 @@ describe('ProactiveStore', () => {
     vi.useFakeTimers()
     const f = files()
     const s = new ProactiveStore(f)
-    s.updateActions((a) => ({ events: [...a.events, { id: 'e1', at: 1, kind: 'jobRetried', subject: { type: 'job', project: 'g/p', id: 1 } }] }))
+    s.updateActions((a) => ({ events: [...a.events, { id: 'e1', at: Date.now(), kind: 'jobRetried', subject: { type: 'job', project: 'g/p', id: 1 } }] }))
     s.flush()
     expect(statSync(f.actions).mode & 0o777).toBe(0o600)
     expect(() => statSync(f.main)).toThrow()
@@ -74,7 +74,7 @@ describe('ProactiveStore', () => {
     const order: string[] = []
     const f = files()
     const save = vi.spyOn(JsonStore.prototype, 'save').mockImplementation(() => { order.push('save') })
-    const s = new ProactiveStore(f, () => { order.push('compact') })
+    const s = new ProactiveStore(f, { compact: () => { order.push('compact') } })
     s.update((d) => d)
     vi.advanceTimersByTime(SAVE_MS)
     expect(order).toEqual(['compact', 'save'])

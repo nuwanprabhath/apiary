@@ -13,6 +13,10 @@ default; shadow mode (offers recorded, nothing sent or run) on by default.
 | `proactiveService.ts` | offers, goals, rule actions and undo for the IPC surface; tells every window after a change |
 | `gate.ts` | `allows`: whether a write may run in a proactive turn (an approved offer whose chosen action matches, an `act` rule, or an investigation inside a routine that allows it); a person's own request is never gated |
 | `executor.ts` | `Executor`: reserves the caps in one synchronous step, re-reads the subject (pre-flight), then runs the approved action once |
+| `hours.ts` | `inWindow`, `inQuiet`, `localDate`: a window crossing midnight belongs to its start's day |
+| `presence.ts` | `derivePresence`: here, in Apiary, away or outside hours from a probe and the settings |
+| `policy.ts` | `decide`: the reach ladder (drop, wait, wake with a reach) and `BASE_IMPORTANCE` |
+| `reach.ts` | `ReachLimiter`: one non-urgent Slack post per 30 minutes, the rest batched |
 | `ports.ts` | interfaces for everything outside this folder (glab, sessions, actions, presence, check-backs, goals) |
 
 ## Rules
