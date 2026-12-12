@@ -31,7 +31,6 @@ export interface PipelinesDeps {
   setTimer: (fn: () => void, ms: number) => unknown
   clearTimer: (handle: unknown) => void
   allowed: () => boolean
-  /** True when Apiary itself retried that job. */
   isOwnRetry: (project: string, jobId: number) => boolean
 }
 
@@ -87,7 +86,6 @@ export class PipelinesWatcher {
     }, LOOP_MS)
   }
 
-  /** Polls what is due. */
   tick(): Promise<void> {
     return this.poll(false)
   }
