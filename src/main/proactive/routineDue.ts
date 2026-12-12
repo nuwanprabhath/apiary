@@ -16,11 +16,14 @@ export function nextRun(r: Routine, after: Date): Date | null {
   return null
 }
 
-/** The run at or before `now` on its own day, or null. */
+/** The newest run at or before `now`, today's or (across midnight) yesterday's, or null. */
 export function lastSlot(r: Routine, now: Date): Date | null {
   if (!r.enabled) return null
-  const today = routineTimeOn(r, now)
-  return r.days.includes(today.getDay()) && today.getTime() <= now.getTime() ? today : null
+  for (const offset of [0, -1]) {
+    const slot = routineTimeOn(r, now, offset)
+    if (r.days.includes(slot.getDay()) && slot.getTime() <= now.getTime()) return slot
+  }
+  return null
 }
 
 export function dueRoutines(routines: Routine[], lastRun: Record<string, number>, now: Date): { due: Routine[]; missed: Routine[] } {
