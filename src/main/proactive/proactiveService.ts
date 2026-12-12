@@ -1,5 +1,6 @@
 import type { ActivityEntry, GoalAction, Offer, OfferAnswer, ProactiveState, RuleAction, RuleSuggestion } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
+import type { AgentToken } from './agentToken'
 import { OfferBook, type Applied, type OfferEvent, type Transition } from './offers'
 import type { ProactiveStore } from './proactiveStore'
 
@@ -8,6 +9,7 @@ export interface ProactiveServiceDeps {
   settings: () => ProactiveSettings
   saveSettings: (next: ProactiveSettings) => void
   now: () => number
+  agentToken: Pick<AgentToken, 'set' | 'clear'>
   /** Broadcasts `proactiveChanged`. */
   emit: (state: ProactiveState) => void
 }
@@ -97,6 +99,13 @@ export class ProactiveService {
   }
 
   changed(): void { this.deps.emit(this.state()) }
+
+  /** Stores the agents' read-only GitLab token sealed, or removes it (null). Windows hear only whether one is set. */
+  async setAgentToken(token: string | null): Promise<void> {
+    if (token === null) this.deps.agentToken.clear()
+    else await this.deps.agentToken.set(token)
+    this.changed()
+  }
 
   private persist(): void {
     const offers = this.offers.all()

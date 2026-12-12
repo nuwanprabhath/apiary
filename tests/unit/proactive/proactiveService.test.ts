@@ -20,7 +20,7 @@ function build(settings: ProactiveSettings = PROACTIVE_DEFAULTS) {
   const emitted: ProactiveState[] = []
   const saved: ProactiveSettings[] = []
   const service = new ProactiveService({
-    store, settings: () => settings, saveSettings: (s) => { saved.push(s) }, now: () => 50, emit: (s) => { emitted.push(s) },
+    store, settings: () => settings, saveSettings: (s) => { saved.push(s) }, now: () => 50, emit: (s) => { emitted.push(s) }, agentToken: { set: async () => {}, clear: () => {} },
   })
   return { service, store, emitted, saved }
 }

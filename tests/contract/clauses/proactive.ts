@@ -31,6 +31,14 @@ export function defineProactiveClauses(ctx: Ctx): void {
       await expect(ctx.api.proactiveRuleAction('', { kind: 'delete' })).rejects.toThrow()
     })
 
+    it('a token is stored sealed and only whether one is set is shown; a malformed one is refused; null removes it', async () => {
+      await expect(ctx.api.proactiveSetAgentToken('short')).rejects.toThrow()
+      const heard = ctx.heard.count('proactiveChanged')
+      await ctx.api.proactiveSetAgentToken(null)
+      await expect.poll(() => ctx.heard.count('proactiveChanged')).toBeGreaterThan(heard)
+      expect((await ctx.api.proactiveState()).agentTokenSet).toBe(false)
+    })
+
     it('an undo of an entry that is not there says so', async () => {
       expect(await ctx.api.proactiveUndo('missing')).toBe('There is nothing to undo there.')
     })

@@ -59,7 +59,7 @@ import type {
   ResidentConfig, ResidentKindId, ResidentKindInfo, ResidentMessage, ResidentMessagePush, ResidentStatus, SessionHit,
 } from '../domain/residents'
 import {
-  isGoalAction, isOfferAnswer, isProactiveId, isRuleAction,
+  isAgentToken, isGoalAction, isOfferAnswer, isProactiveId, isRuleAction,
   type GoalAction, type OfferAnswer, type ProactiveState, type RuleAction,
 } from '../domain/proactive'
 import { isSlackConfigChange, type SlackConfigChange, type SlackStatus } from '../domain/slack'
@@ -559,6 +559,8 @@ export const IPC = {
   proactiveRuleAction: invoke<[ruleId: string, action: RuleAction], void>('apiary:proactive-rule-action', tuple(isProactiveId, isRuleAction)),
   /** Reverses an autonomous action when it can be; resolves with what happened. */
   proactiveUndo: invoke<[entryId: string], string>('apiary:proactive-undo', tuple(isProactiveId)),
+  /** Stores the read-only GitLab token Regent's shells get (sealed by the keychain), or removes it with null. */
+  proactiveSetAgentToken: invoke<[token: string | null], void>('apiary:proactive-set-agent-token', tuple(nullable(isAgentToken))),
   proactiveChanged: event<[state: ProactiveState]>('apiary:proactive-changed'),
   privacyStatus: invoke<[], PrivacyStatus>('apiary:privacy-status', tuple()),
   privacyGrant: invoke<[feature: PrivacyFeature], void>('apiary:privacy-grant', tuple(isPrivacyFeature)),

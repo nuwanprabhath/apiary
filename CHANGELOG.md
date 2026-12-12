@@ -15,10 +15,15 @@ All notable changes to Apiary are documented here. Format follows
 - Regent learns from your answers and from what you do yourself (actions only, no text), and offers to stop asking once you have said yes to the same thing three times.
 - Regent's popup has Offers, Goals and Activity tabs: answer offers, confirm or dismiss goals Regent inferred, and see what it did on its own.
 - Regent watches the pipelines your goals and routines depend on, with one batched GitLab call per project, and notices stuck, overrunning, blocked, failed and finished runs.
+- Proactive turns have no shell: Regent can act only through Apiary's own tools while it works on its own (a hook reads what started each turn), and a turn claude starts itself after a background task now reports the turn that started the task (a proactive one stays proactive). Regent's claude also refuses CI and merge-request writes and `git push` in every permission mode.
 
 ### Fixed
 
 - The contract clause on a chat running while a background task is in flight failed on a loaded machine: its waits gave the chat process 5 s to start through a login shell and finish its turn, where it was heard from after 4 s; they now wait 20 s, as the other chat clauses do.
+
+### Security
+
+- An optional read-only GitLab token for Regent and investigation sessions makes any GitLab write from their shells fail at the server. It is kept sealed by the keychain and never shown to a window (`proactiveSetAgentToken`).
 
 ## [1.108.35] - 2026-12-12
 

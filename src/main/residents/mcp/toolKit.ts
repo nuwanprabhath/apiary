@@ -54,7 +54,7 @@ export interface ProactiveControl {
   /** An allowlisted GET through glab, as text. */
   gitlabRead(path: string): Promise<string>
   /** What started the turn now running for the calling resident. */
-  turnOrigin(): ResidentTurnOrigin | 'proactive'
+  turnOrigin(): ResidentTurnOrigin
 }
 
 /** What the status and attention tools do to the calling resident. */

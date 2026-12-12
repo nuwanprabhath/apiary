@@ -230,6 +230,9 @@ export function isRuleAction(v: unknown): v is RuleAction {
 
 export const isProactiveId = isId
 
+/** A GitLab access token as typed: 20 to 200 letters, digits, dashes or underscores. */
+export const isAgentToken = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{20,200}$/.test(v)
+
 /** The project segment of a GitLab REST path that `glab api` is given: a numeric id, or a path with only `%2F` escaped. */
 export const GITLAB_PROJECT_SEGMENT = '(?:\\d+|[A-Za-z0-9_.-]+(?:%2[Ff][A-Za-z0-9_.-]+)+)'
 

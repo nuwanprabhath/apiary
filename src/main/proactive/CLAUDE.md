@@ -17,6 +17,8 @@ default; shadow mode (offers recorded, nothing sent or run) on by default.
 | `presence.ts` | `derivePresence`: here, in Apiary, away or outside hours from a probe and the settings |
 | `policy.ts` | `decide`: the reach ladder (drop, wait, wake with a reach) and `BASE_IMPORTANCE` |
 | `reach.ts` | `ReachLimiter`: one non-urgent Slack post per 30 minutes, the rest batched |
+| `turnGuard.ts` | `writeTurnOrigin` (`<space>/turn.json`); the pure `hookDecision` and `REGENT_DISALLOWED` live in `shared/turnGuard.ts`, and `resources/residents/regent/turn-guard.mjs` is the PreToolUse hook that repeats the decision (a test runs both): a proactive turn gets only `mcp__apiary__*`, Read, Grep and Glob |
+| `agentToken.ts` | `AgentToken`: the read-only GitLab token, sealed by `CodeCipher` in the main proactive file, unsealed per call by `env()` (async, because the cipher is) |
 | `ports.ts` | interfaces for everything outside this folder (glab, sessions, actions, presence, check-backs, goals) |
 
 ## Rules

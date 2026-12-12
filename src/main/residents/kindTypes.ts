@@ -150,6 +150,12 @@ export interface ResidentKind {
    * writes `<space>/claude-settings.json` (`pathFirstSettings`) and claude is started with `--settings`.
    */
   pathFirst?: (space: string) => string
+  /**
+   * Its claude refuses tools by what started the turn (`shared/turnGuard.ts`): `prepare` writes
+   * `<space>/claude-settings.json` (`turnGuardSettings`, a PreToolUse hook) and claude is started
+   * with `--settings`; the service writes `<space>/turn.json` before each turn.
+   */
+  turnGuard?: true
   /** Extra environment for its claude and its commands. */
   env?: (config: ResidentConfig, space: string) => Record<string, string>
   /**

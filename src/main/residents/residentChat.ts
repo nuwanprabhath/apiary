@@ -46,6 +46,8 @@ export interface ResidentChatDeps {
   onActivity: () => void
   /** A turn ended: what started it and its final assistant text ('' for none). */
   onTurnEnded?: (origin: ResidentTurnOrigin, text: string) => void
+  /** A turn is about to start with `origin`: called before its first message is written to claude, never for a turn claude opens itself. */
+  onTurnStarting?: (origin: ResidentTurnOrigin) => void
   spawn?: LoginShellSpawn
   /** Runs its claude apart from Apiary, named by the resident's id, so a memory kill takes it alone. */
   isolation?: { isolation: ProcessIsolation; residentId: string }
@@ -113,6 +115,8 @@ export class ResidentChat {
   private stderr = ''
   private messages: ResidentMessage[]
   private turn: Turn | null = null
+  /** What started the last turn Apiary sent a message for; a turn claude opens itself after a background task reports it. */
+  private lastOrigin: Exclude<ResidentTurnOrigin, 'own'> | null = null
   private activityText: string | null = null
   private emitTimer: NodeJS.Timeout | null = null
   private interruptId: string | null = null
@@ -127,8 +131,7 @@ export class ResidentChat {
     this.messages = deps.space.loadHistory()
   }
 
-  history(): ResidentMessage[] { return this.messages }
-  get running(): boolean { return this.proc !== null || this.starting !== null }
+  history(): ResidentMessage[] { return this.messages }  get running(): boolean { return this.proc !== null || this.starting !== null }
   /** A turn runs. Background tasks alone do not make it busy: claude takes a message then. */
   get busy(): boolean { return this.turn !== null }
   /** A turn runs, or claude's background tasks do. */
@@ -224,11 +227,15 @@ export class ResidentChat {
       id: randomUUID(), role: 'user', text: shape.shown ?? text, at: Date.now(), streaming: false,
       ...(shape.via !== undefined ? { via: shape.via } : {}), ...(shape.note === true ? { note: true as const } : {}),
     })
-    this.turn ??= newTurn(null, shape.origin ?? 'user')
+    const opened = this.turn === null
+    const origin = shape.origin ?? 'user'
+    this.turn ??= newTurn(null, origin)
+    if (opened && origin !== 'own') this.lastOrigin = origin
     this.activityText = doing === null ? null : clipActivity(doing)
     this.deps.onActivity()
     try {
       const proc = await this.ensureRunning()
+      if (opened) this.deps.onTurnStarting?.(origin)
       proc.child.stdin.write(`${JSON.stringify(userLine(text))}\n`)
     } catch (e) {
       this.endTurn(startFailureNote(this.deps.name(), e))
@@ -394,7 +401,7 @@ export class ResidentChat {
   /** Output with no turn open is a turn claude started on its own (a background task ended): it opens one, as `send` does. */
   private openOwnTurn(): void {
     if (this.turn !== null) return
-    this.turn = newTurn(this.deps.space.attentionWrites, 'own')
+    this.turn = newTurn(this.deps.space.attentionWrites, this.lastOrigin ?? 'own')
     this.activityText = null
     this.deps.onActivity()
   }
