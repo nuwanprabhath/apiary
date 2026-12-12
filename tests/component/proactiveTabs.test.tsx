@@ -123,6 +123,36 @@ describe("Regent's popup tabs", () => {
     await until(() => document.querySelector('[data-testid="suggestion-s1"]') !== null)
     await userEvent.click(byText('[data-testid="suggestion-s1"] button', 'Yes'))
     expect(fake.callsTo('proactiveRuleAction')).toEqual([['s1', { kind: 'acceptSuggestion', suggestionId: 's1' }]])
+    await until(() => document.querySelector('[data-testid="suggestion-s1"]') === null)
+  })
+
+  it('No on a suggestion rejects it', async () => {
+    const rule = { group: 'ciWrite' as const, mode: 'act' as const, scope: {}, evidence: { offerIds: [], actionIds: [] } }
+    const fake = await open({ suggestions: [{ id: 's2', rule, question: 'Retry timeouts without asking from now on?' }] })
+    await userEvent.click(tab('offers'))
+    await until(() => document.querySelector('[data-testid="suggestion-s2"]') !== null)
+    await userEvent.click(byText('[data-testid="suggestion-s2"] button', 'No'))
+    expect(fake.callsTo('proactiveRuleAction')).toEqual([['s2', { kind: 'rejectSuggestion', suggestionId: 's2' }]])
+  })
+
+  it('Home and End move the tab selection to the first and last tab', async () => {
+    await open({})
+    tab('chat').focus()
+    await userEvent.keyboard('{End}')
+    await until(() => tab('activity').getAttribute('aria-selected') === 'true' && document.activeElement === tab('activity'))
+    await userEvent.keyboard('{Home}')
+    await until(() => tab('chat').getAttribute('aria-selected') === 'true' && document.activeElement === tab('chat'))
+    expect(tab('activity').getAttribute('aria-selected')).toBe('false')
+  })
+
+  it('a failed Undo shows the error and keeps the Undo button for a retry', async () => {
+    const fake = await open({ activity: [entry({ id: 'x' })] })
+    fake.override('proactiveUndo', async () => { throw new Error('Could not reach GitLab') })
+    await userEvent.click(tab('activity'))
+    await until(() => document.querySelector('[data-testid="activity-x"]') !== null)
+    await userEvent.click(byText('[data-testid="activity-x"] button', 'Undo'))
+    await until(() => document.querySelector('[data-testid="activity-x"]')!.textContent.includes('Could not reach GitLab'))
+    expect(byText('[data-testid="activity-x"] button', 'Undo')).toBeTruthy()
   })
 
   it('the badge shows the open-offer count and the most urgent importance', async () => {

@@ -15,7 +15,7 @@ const TABS: readonly { id: TabId; label: string }[] = [
 const selected = createLocalStore<TabId>('chat')
 
 function stepTab(e: KeyboardEvent, index: number): void {
-  const next = e.key === 'ArrowRight' ? index + 1 : e.key === 'ArrowLeft' ? index - 1 : null
+  const next = e.key === 'ArrowRight' ? index + 1 : e.key === 'ArrowLeft' ? index - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : null
   if (next === null) return
   e.preventDefault()
   const target = TABS[(next + TABS.length) % TABS.length]

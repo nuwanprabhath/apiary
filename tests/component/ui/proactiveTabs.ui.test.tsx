@@ -3,7 +3,7 @@ import { userEvent } from 'vitest/browser'
 import type { ActivityEntry, Goal, Offer, ProactiveState } from '@shared/domain/proactive'
 import { renderApp } from '../renderApp'
 import { until } from '../helpers'
-import { withRegent } from '../residentFixtures'
+import { message, withRegent } from '../residentFixtures'
 import { reviewUi } from './review'
 
 const NOW = Date.now()
@@ -50,6 +50,18 @@ describe("Regent's popup tabs", () => {
     await userEvent.click(buttons.find((b) => b.textContent.startsWith('Edit'))!)
     await userEvent.click([...document.querySelectorAll<HTMLElement>('[data-testid="offer-u"] button')].find((b) => b.textContent.startsWith('Why'))!)
     await reviewUi('regent offers tab editing', { widths: [620, 1000], within: popup })
+  })
+
+  it('Chat tab with messages, one long, beside the offers badge', async () => {
+    const long = 'The nightly pipeline failed in three places. '.repeat(12) + 'https://gitlab.example.com/group/project/-/pipelines/4012/with/a/very/long/path/that/cannot/wrap'
+    await renderApp({ proactive: STATE }, (f) => {
+      withRegent(f, { history: [message('user', 'What happened overnight?'), message('assistant', long), message('user', 'Retry the first one.'), message('assistant', 'Done: **job 7** is running again.')] })
+    })
+    await until(() => document.querySelector('[data-testid="resident-badge-regent"]') !== null)
+    await userEvent.click(document.querySelector('[data-testid="resident-badge-regent"]')!)
+    await until(() => document.querySelector('[data-testid="resident-popup"]') !== null)
+    await until(() => popup()!.textContent.includes('Done: '))
+    await reviewUi('regent chat tab', { widths: [620, 1000], within: popup })
   })
 
   it('Goals: inferred and confirmed', async () => {

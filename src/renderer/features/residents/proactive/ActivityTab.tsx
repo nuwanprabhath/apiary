@@ -10,8 +10,10 @@ const KIND_LABEL: Record<ActivityEntry['kind'], string> = {
 
 function Entry({ entry }: { entry: ActivityEntry }): JSX.Element {
   const [said, setSaid] = useState<string | null>(null)
+  const [failed, setFailed] = useState<string | null>(null)
   const undo = (): void => {
-    undoActivity(entry.id).then(setSaid, (e: unknown) => { setSaid(describeError(e).message) })
+    setFailed(null)
+    undoActivity(entry.id).then(setSaid, (e: unknown) => { setFailed(describeError(e).message) })
   }
   return (
     <article className="proactive-offer proactive-entry" data-kind={entry.kind} data-testid={`activity-${entry.id}`}>
@@ -21,6 +23,7 @@ function Entry({ entry }: { entry: ActivityEntry }): JSX.Element {
       </header>
       <p className="proactive-entry-text">{entry.text}</p>
       {entry.undoable && said === null && <div className="proactive-actions"><button type="button" className="btn small" onClick={undo}>Undo</button></div>}
+      {failed !== null && <p className="proactive-refusal" role="alert">{failed}</p>}
       {said !== null && <p className="proactive-offer-state" role="status">{said}</p>}
     </article>
   )
