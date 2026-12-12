@@ -1,6 +1,5 @@
 import { SESSION_LINK_PREFIX } from '@shared/domain/residents'
 
-/** Regent's system prompt. */
 export function regentPrompt(name = 'Regent'): string {
   return [
     `You are ${name}, the user's chief of staff over their Claude Code sessions, living inside Apiary.`,

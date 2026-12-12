@@ -56,7 +56,6 @@ export interface ProactiveControl {
   /** What started the turn now running for the calling resident. */
   turnOrigin(): ResidentTurnOrigin
   goals: GoalControl
-  /** Posts the morning brief to where the user is told. */
   brief(b: BriefInput): Promise<string>
   /** Regent's own check-back at `at`; the clock wakes it then. */
   remindAt(at: number, about: string, subject?: SubjectRef): CheckBack
