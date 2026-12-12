@@ -36,3 +36,9 @@ the knowledge lookups). See `tests/unit/architecture/claudeStartsWithAccount.tes
 titles, branches and folders; a session appears once, at its best tier. Every query goes through
 `toMatchQuery`. Topics are the one place a no-match query is retried with OR between the words,
 because a person describes a topic in words only some of which the digest used.
+
+**`read` never holds the file** (`readWindow.ts`). The tail reads backwards in 1 MB steps until the
+rendered lines held reach `maxChars` (a line cut by a step's start is completed by the next step); the
+line numbers come from `countNewlines` over the bytes before it, counted and not held. A query is one
+forward pass keeping the best `BEST_MATCHES` lines with their context (`BestWindows`; a tie goes to the
+later line), and a topic stops reading at its last line.
