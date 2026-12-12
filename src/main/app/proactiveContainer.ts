@@ -66,6 +66,8 @@ export interface ProactiveInputs {
   settings: SettingsService
   privacyGate: Pick<PrivacyGate, 'allows' | 'onChange'>
   residents: ResidentService
+  /** Hands the tools' gate to the residents while proactive mode is on (null when off). */
+  setControl: (control: ProactiveControlParts | null) => void
   driver: Pick<SessionDriver, 'send' | 'startSession'>
   bridge: SlackBridge
   chat: Pick<ChatService, 'onState'>
@@ -155,12 +157,12 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
   const shadowed = (): boolean => settings().shadow
   const deliver = deliverTo({
     settings, bridge: o.bridge, desk, notify: () => notify, focused: () => focused(),
-    attend: (attention) => { o.residents.attend(regent(), attention) },
+    attend: (attention) => { o.residents.outside.attend(regent(), attention) },
     openOffers: () => service.offers.all().filter((x) => x.state === 'offered'),
   })
   const engine = new Engine({
     allows: regentAllowed, now, usagePaused, presence,
-    wake: (text) => o.residents.sendProactive(regent(), text),
+    wake: (text) => o.residents.outside.sendProactive(regent(), text),
     snapshot: (signals) => buildSnapshot({
       goals: board.all().filter((g) => g.status === 'inferred' || g.status === 'confirmed'), items: [], offers: service.offers.all().filter((x) => x.state === 'offered'),
       sessions: [], signals, presence: presence(), now: now(),
@@ -181,8 +183,8 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
   })
   const control = proactiveControl({
     service, settings, engine, queue, executor, goals: board, checkBacks: clock, now,
-    askCard: (tool, summary, waitMs) => o.residents.askCard(regent(), tool, summary, waitMs),
-    origin: () => o.residents.currentOrigin(regent()),
+    askCard: (tool, summary, waitMs) => o.residents.outside.askCard(regent(), tool, summary, waitMs),
+    origin: () => o.residents.outside.currentOrigin(regent()),
   })
 
   let watched = new Map<string, SubjectRef>()
@@ -205,12 +207,12 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
     if (on === running) return
     running = on
     if (on) {
-      o.residents.setProactive(control)
+      o.setControl(control)
       clock.start()
       syncWatches()
       if (gate.allows('gitlabWatching')) fireAndForget(owner.load().catch((e: unknown) => { log.warn('proactive', 'GitLab user unknown', { error: errorMessage(e) }) }), 'proactive')
     } else {
-      o.residents.setProactive(null)
+      o.setControl(null)
       clock.stop()
       for (const subject of watched.values()) pipelines.unwatch(subject)
       watched = new Map()

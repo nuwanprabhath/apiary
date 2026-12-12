@@ -29,7 +29,7 @@ export interface WatchingDeps {
   activity: (entry: ActivityEntry) => void
 }
 
-export const entryOf = (kind: ActivityEntry['kind'], text: string, at: number, offerId?: string): ActivityEntry =>
+export const activityEntryOf = (kind: ActivityEntry['kind'], text: string, at: number, offerId?: string): ActivityEntry =>
   ({ id: randomUUID(), at, kind, text, undoable: false, ...(offerId !== undefined ? { offerId } : {}) })
 
 const timers = {
@@ -50,13 +50,13 @@ export function createWatching(d: WatchingDeps): { pipelines: PipelinesWatcher; 
     reviewEveryMinutes: () => settings().reviewEveryMinutes, inWorkHours: (at) => inWindow(settings().workHours, at),
     // The situation review has its own periodic signal; listing it here would fire both for one moment.
     routines: () => settings().routines.filter((r) => r.enabled && r.id !== 'situation-review'),
-    onMissed: (r) => { d.activity(entryOf('missedRoutine', `${r.name} did not run: Apiary was not running at its time.`, now())) },
+    onMissed: (r) => { d.activity(activityEntryOf('missedRoutine', `${r.name} did not run: Apiary was not running at its time.`, now())) },
   })
   const executor = new Executor({
     service: d.service, settings, runner: d.runner, pipelines: d.queue, sessions: d.sessions, ownerGitlab: d.owner.read, now,
     onUserSuperseded: (offer, at) => {
       d.actionLog.add({ kind: 'supersededByUser', subject: offer.subject })
-      d.activity(entryOf('superseded', `You did it yourself at ${new Date(at).toTimeString().slice(0, 5)}.`, at, offer.id))
+      d.activity(activityEntryOf('superseded', `You did it yourself at ${new Date(at).toTimeString().slice(0, 5)}.`, at, offer.id))
     },
   })
   return { pipelines, clock, executor }

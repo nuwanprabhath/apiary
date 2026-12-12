@@ -8,6 +8,7 @@ import { REGENT_KIND } from '@shared/domain/residents'
 import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
 import { createDriving } from '../../../src/main/app/drivingContainer'
 import { createProactive, createProactiveRuntime, type ProactiveRuntime } from '../../../src/main/app/proactiveContainer'
+import type { ProactiveControlParts } from '../../../src/main/app/proactiveControl'
 import { createSlack } from '../../../src/main/app/slackContainer'
 import { startDesk } from '../../../src/main/desk/desk'
 import { createPrivacyGate } from '../../../src/main/privacy/privacyGate'
@@ -113,13 +114,14 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
     proactive: { ...PROACTIVE_DEFAULTS, enabled: true, shadow: o.shadow ?? false },
   })
   const gate = createPrivacyGate(settings)
+  let control: ProactiveControlParts | null = null
   const residents = new ResidentService({
     settings: { get: () => settings.get().residents, set: (l) => { settings.patch({ residents: l }) }, onChange: () => () => {} },
     root: join(home, 'residents'), knowledge: built.knowledge.service, digest: null, usagePercent: () => null, weeklyUsagePercent: () => null,
     writeTurnOrigin: () => undefined, claudeBin: () => bin, launchEnv: () => ({ FAKE_RESIDENT_SCENARIOS: scenarioFile }),
     tools: {
       session: (id) => { const s = built.store.getSession(id); return s === null || s.archived ? null : { title: s.title ?? s.firstPrompt ?? 'Untitled session' } },
-      openSession: () => {}, openTabs: () => [], focusedWindow: () => null,
+      openSession: () => {}, openTabs: () => [], focusedWindow: () => null, proactive: () => control,
     },
     onChanged: () => {}, onMessage: () => {}, version: '0.0.0', now: () => NIGHT,
   })
@@ -135,7 +137,7 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
 
   const proactive = createProactive({ paths: { proactiveFile: join(home, 'proactive.json'), proactiveActionsFile: join(home, 'proactive-actions.json') }, settings, cipher: memoryCipher() })
   const runtime = createProactiveRuntime(proactive, {
-    settings, privacyGate: gate, residents, driver, bridge, chat: built.service.chat, sessions: built.store,
+    settings, privacyGate: gate, residents, setControl: (c) => { control = c }, driver, bridge, chat: built.service.chat, sessions: built.store,
     frontSession: () => null, usagePercent: () => null, glabPath: glab, now: () => NIGHT.getTime(),
   })
   const stopDesk = startDesk({

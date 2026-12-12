@@ -39,6 +39,7 @@ import { createAppPrivacy,  type PrivacyParts } from './privacyContainer'
 import { withPrivacyTargets } from './privacyTargetsContainer'
 import { createAppSlack } from './slackContainer'
 import { createSchedules, osJobsWanted, type ScheduleParts } from './scheduleContainer'
+import type { ProactiveControlParts } from './proactiveControl'
 import { createProactive, createProactiveRuntime, type ProactiveParts, type ProactiveRuntime } from './proactiveContainer'
 import { createPlaybooks, type PlaybooksParts } from './playbooksContainer'
 import { ptysOnSession } from '../claude/trackerAccounts'
@@ -233,7 +234,9 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   const library = new LibraryStateService({
     file: paths.libraryStateFile, moved: settingsService.movedToLibrary(), onChanged: (snapshot) => { broadcast(IPC.libraryStateChanged, snapshot) },
   })
+  const proactiveSlot: { control: ProactiveControlParts | null } = { control: null }
   const residents = createResidents({
+    proactive: () => proactiveSlot.control,
     settingsService, paths, store, accounts, knowledge, tabRegistry, service, ipcState, windowManager, virtualContents,
     version: inputs.appVersion, resourcesDir: inputs.resourcesDir, privacyGate, isolation: memory.isolation,
   })
@@ -245,7 +248,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   const slack = createAppSlack(paths, env, privacyGate)
   const proactive = createProactive({ paths, settings: settingsService })
   const proactiveRuntime = createProactiveRuntime(proactive, {
-    settings: settingsService, privacyGate, residents, driver: driving, bridge: slack, chat: service.chat, sessions: store,
+    settings: settingsService, privacyGate, residents, setControl: (c) => { proactiveSlot.control = c }, driver: driving, bridge: slack, chat: service.chat, sessions: store,
     frontSession: () => {
       const front = frontWindow(ipcState.tabMover)
       const number = front === null ? null : windowManager.windowNumberFor(front.id)

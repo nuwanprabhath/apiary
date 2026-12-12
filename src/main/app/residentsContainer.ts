@@ -58,6 +58,8 @@ export function createResidents(o: {
   /** What a resident's digest and cycles ask before they send anything. */
   privacyGate?: PrivacyGate
   isolation?: ProcessIsolation
+  /** Proactive mode's gate and offers for the tools; null while the mode is off. */
+  proactive?: ToolDeps['proactive']
 }): ResidentService {
   const searchPath = (): string => searchPathFrom(process.env.PATH)
   // Kinds the user dropped in as folders: read once at start, never watched (ADR-0022).
@@ -101,6 +103,7 @@ export function createResidents(o: {
     claudeBin: () => o.service.claudeBin ?? undefined,
     launchEnv: () => o.accounts.launchEnv(o.accounts.defaultId()),
     tools: {
+      ...(o.proactive !== undefined ? { proactive: o.proactive } : {}),
       session: scoped.session,
       openSession: (id) => { sendOpenSession(o.virtualContents.list(), front(), id) },
       openTabs: () => o.tabRegistry.list(),

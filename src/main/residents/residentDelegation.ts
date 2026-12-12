@@ -1,4 +1,4 @@
-import type { ResidentStatus, ResidentTurnOrigin } from '@shared/domain/residents'
+import type { CardAnswer, ResidentAttention, ResidentStatus, ResidentTurnOrigin } from '@shared/domain/residents'
 import { fireAndForget } from '../log/fireAndForget'
 import type { Resident } from './residentStatus'
 
@@ -80,6 +80,18 @@ export class ResidentOutside {
     const head = text.trim().split('\n', 1)[0] ?? ''
     await r.chat.send(text, null, { shown: head.slice(0, NOTE_LABEL_MAX), note: true, origin: 'proactive' })
   }
+
+  /** Shows the person a permission card in the resident's chat. */
+  askCard(id: string, tool: string, summary: string, waitMs: number | null): Promise<CardAnswer> { return this.deps.require(id).chat.askUser(tool, summary, waitMs) }
+
+  /** Sets (null clears) what the resident needs the person for. */
+  attend(id: string, attention: ResidentAttention | null): void {
+    this.deps.require(id).space.setAttention(attention)
+    this.deps.statusChanged()
+  }
+
+  /** What started the resident's turn now running, or its last one. */
+  currentOrigin(id: string): ResidentTurnOrigin { return this.deps.require(id).chat.lastOrigin ?? 'own' }
 
   /** claude is sent `text`; the chat shows `label` as a chip. */
   note(id: string, o: { text: string; label: string }): void {

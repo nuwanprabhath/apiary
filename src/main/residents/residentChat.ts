@@ -116,7 +116,8 @@ export class ResidentChat {
   private messages: ResidentMessage[]
   private turn: Turn | null = null
   /** What started the last turn Apiary sent a message for; a turn claude opens itself after a background task reports it. */
-  private lastOrigin: ResidentTurnOrigin | null = null
+  /** What started the latest turn a message opened; null before any. */
+  lastOrigin: ResidentTurnOrigin | null = null
   private activityText: string | null = null
   private emitTimer: NodeJS.Timeout | null = null
   private interruptId: string | null = null
@@ -243,9 +244,6 @@ export class ResidentChat {
       this.endTurn(startFailureNote(this.deps.name(), e))
     }
   }
-
-  /** What started the turn now running, or the last one that did; `own` before any. */
-  currentOrigin(): ResidentTurnOrigin { return this.turn?.origin ?? this.lastOrigin ?? 'own' }
 
   /** Stops the turn; if claude ends nothing (no turn was running), the turn is ended here. */
   interrupt(): void {

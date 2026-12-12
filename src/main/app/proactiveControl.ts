@@ -16,21 +16,21 @@ import type { ProactiveService } from '../proactive/proactiveService'
 import type { Brief } from '../proactive/slackFormat'
 
 const URGENT_EXPIRY_MS = 2 * 3_600_000
-const DAY_MS = 86_400_000
+const WORK_DAY_MS = 86_400_000
 const CARD_WAIT_MS = 10 * 60_000
-const READ_MAX = 20_000
-const AT_RISK_MS = 3 * DAY_MS
+const GITLAB_READ_MAX = 20_000
+const AT_RISK_MS = 3 * WORK_DAY_MS
 
 /** When an offer stops being useful: two hours when urgent, else the end of the next work day. */
 export function offerExpiry(settings: ProactiveSettings, importance: Offer['importance'], now: number): number {
   if (importance === 'urgent') return now + URGENT_EXPIRY_MS
   const [h = 17, m = 0] = settings.workHours.end.split(':').map(Number)
   for (let ahead = 0; ahead < 9; ahead++) {
-    const day = new Date(now + ahead * DAY_MS)
+    const day = new Date(now + ahead * WORK_DAY_MS)
     const end = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m).getTime()
     if (end > now + 3_600_000 && inWindow(settings.workHours, new Date(end - 60_000))) return end
   }
-  return now + DAY_MS
+  return now + WORK_DAY_MS
 }
 
 export interface ControlDeps {
@@ -108,7 +108,7 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
         throw e
       }
     },
-    gitlabRead: async (path) => JSON.stringify(await d.queue.agentGet(path)).slice(0, READ_MAX),
+    gitlabRead: async (path) => JSON.stringify(await d.queue.agentGet(path)).slice(0, GITLAB_READ_MAX),
     turnOrigin: d.origin,
     goals: d.goals,
     remindAt: (at, about, subject) => d.checkBacks.add(at, about, subject),
