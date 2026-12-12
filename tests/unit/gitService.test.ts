@@ -73,6 +73,22 @@ describe('GitService', () => {
     expect(git.lastBranchFor(cwd)).toBeNull()
   })
 
+  it('status() asked twice at once for one folder runs git once, and asks again after it settles', async () => {
+    vi.mocked(branchOps.status).mockResolvedValue({ branch: 'main', ahead: 0, behind: 0, dirty: false })
+    const [a, b] = await Promise.all([git.status(terminalRef('s1', true)), git.status(terminalRef('s2', true))])
+    expect(a).toEqual(b)
+    expect(branchOps.status).toHaveBeenCalledTimes(1)
+    await git.status(terminalRef('s1', true))
+    expect(branchOps.status).toHaveBeenCalledTimes(2)
+  })
+
+  it('status() that failed is not remembered', async () => {
+    vi.mocked(branchOps.status).mockRejectedValueOnce(new Error('boom'))
+    await expect(git.status(terminalRef('s1', true))).rejects.toThrow('boom')
+    vi.mocked(branchOps.status).mockResolvedValue(null)
+    await expect(git.status(terminalRef('s1', true))).resolves.toBeNull()
+  })
+
   it('lastBranchFor() is null for a folder never checked', () => {
     expect(git.lastBranchFor('/never/asked')).toBeNull()
   })

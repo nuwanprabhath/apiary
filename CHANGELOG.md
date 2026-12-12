@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.10] - 2026-12-12
+
+### Fixed
+
+- Two panes on the same folder or worktree now share one git status check instead of running it
+  twice, which cuts the background git work when several panes are open.
+
 ## [1.108.9] - 2026-12-12
 
 ### Fixed
