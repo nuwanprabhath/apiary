@@ -8,6 +8,7 @@ All notable changes to Apiary are documented here. Format follows
 
 ### Added
 
+- The MR desk reports conflicts, failed MR pipelines, reviewers asking for a pipeline run and stale drafts to Regent.
 - Proactive Regent's foundation: offers, goals and settings (off by default). Six channels (`proactiveState`, `proactiveAnswer`, `proactiveGoalAction`, `proactiveRuleAction`, `proactiveUndo`, `proactiveChanged`), two private files (`proactive.json`, `proactive-actions.json`) and a `proactive` setting.
 - Regent works out whether you are at the machine, away or outside your hours (away detection is off unless you turn it on), and picks Apiary or Slack accordingly.
 - Regent notices a session waiting on an obvious go-ahead, a pipeline run its session never followed up, and a session that died or stalled.

@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import diffs, logic, stats as review_stats, worktree
+from . import diffs, logic, signals as desk_signals, stats as review_stats, worktree
 from .config import load_config, load_state, save_state, state_path
 from .gitlab import GitLab, GitLabError
 
@@ -946,6 +946,7 @@ def _draft_reply_to(draft):
 
 def _record_draft(state, iid, did, head):
     state.setdefault('drafts', {}).setdefault(str(iid), {})[str(did)] = head
+    state.setdefault('drafts_at', {}).setdefault(str(iid), {})[str(did)] = logic.iso(now_utc())
 
 
 def _anchor(gl, iid, path, line, old_line):
@@ -1198,6 +1199,12 @@ def cmd_prune(args):
     if state_path(cfg).exists():
         save_state(cfg, state)
     out({'removed': removed, 'older_than_days': args.older_than_days})
+
+
+def cmd_signals(args):
+    """What Regent should hear about, from the stored state only (no network)."""
+    cfg = load_config(args.config)
+    out({'signals': desk_signals.collect(load_state(cfg), cfg['project'], now_utc())})
 
 
 def cmd_export(args):
@@ -1486,6 +1493,10 @@ def main(argv=None):
     p = sub.add_parser('prune', help='forget MRs not seen open for N days (JSON)')
     p.add_argument('--older-than-days', type=int, default=30)
     p.set_defaults(fn=cmd_prune)
+
+    p = sub.add_parser('signals', help='conflicts, failed pipelines, pipeline requests and stale drafts, from stored state')
+    p.add_argument('--json', action='store_true', help='print JSON (the only format)')
+    p.set_defaults(fn=cmd_signals)
 
     sub.add_parser('export', help='everything mra keeps for this project, as JSON').set_defaults(fn=cmd_export)
 
