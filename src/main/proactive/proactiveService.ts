@@ -36,8 +36,9 @@ export class ProactiveService {
 
   /** Applies any offer event; listeners hear answers that changed something. */
   apply(id: string, event: OfferEvent): Applied {
+    const before = this.offers.get(id)
     const t = this.offers.apply(id, event, this.deps.now())
-    if (!t.found) return t
+    if (!t.found || t.offer === before) return t
     this.persist()
     if (event.kind === 'answer' && t.effect !== 'none') for (const l of this.answered) l(t.offer, t)
     return t
@@ -75,7 +76,7 @@ export class ProactiveService {
     else {
       const sug = this.suggestions.find((x) => x.id === action.suggestionId)
       this.suggestions = this.suggestions.filter((x) => x.id !== action.suggestionId)
-      if (sug !== undefined && action.kind === 'acceptSuggestion') {
+      if (sug !== undefined && action.kind === 'acceptSuggestion' && !s.rules.some((r) => r.id === sug.id)) {
         this.deps.saveSettings({ ...s, rules: [...s.rules, { ...sug.rule, id: sug.id, createdAt: this.deps.now(), source: 'suggested' }] })
       }
     }

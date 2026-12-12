@@ -1,0 +1,67 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Offer, ProactiveState } from '@shared/domain/proactive'
+import { PROACTIVE_DEFAULTS, type ProactiveSettings } from '@shared/settings/proactiveSettings'
+import { ProactiveService } from '../../../src/main/proactive/proactiveService'
+import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
+
+const offer = (): Offer => ({
+  id: 'o1', createdAt: 1, expiresAt: 100, group: 'ciWrite', importance: 'minor', signalIds: [], subject: { type: 'job', project: 'g/p', id: 1 },
+  summary: 's', why: 'w', choices: [{ kind: 'ciJob', op: 'retry', project: 'g/p', jobId: 1 }], state: 'offered', chosen: null,
+  answers: [], reports: [], autonomous: false,
+})
+
+function build(settings: ProactiveSettings = PROACTIVE_DEFAULTS) {
+  vi.useFakeTimers()
+  const dir = mkdtempSync(join(tmpdir(), 'proactive-svc-'))
+  const store = new ProactiveStore({ main: join(dir, 'p.json'), actions: join(dir, 'a.json') })
+  const emitted: ProactiveState[] = []
+  const saved: ProactiveSettings[] = []
+  const service = new ProactiveService({
+    store, settings: () => settings, saveSettings: (s) => { saved.push(s) }, now: () => 50, emit: (s) => { emitted.push(s) },
+  })
+  return { service, store, emitted, saved }
+}
+
+afterEach(() => { vi.useRealTimers() })
+
+describe('ProactiveService', () => {
+  it('an answer that changes nothing neither saves nor tells the windows', () => {
+    const { service, store, emitted } = build()
+    service.addOffer(offer())
+    service.answer('o1', { kind: 'yes' }, 'apiary')
+    const update = vi.spyOn(store, 'update')
+    const before = emitted.length
+    expect(service.answer('o1', { kind: 'yes' }, 'slack')).toMatch(/Already approved/)
+    expect(service.answer('nope', { kind: 'yes' }, 'slack')).toMatch(/no offer nope/i)
+    expect(update).not.toHaveBeenCalled()
+    expect(emitted).toHaveLength(before)
+  })
+  it('an answer that changes the offer saves and tells the windows once', () => {
+    const { service, store, emitted } = build()
+    service.addOffer(offer())
+    const update = vi.spyOn(store, 'update')
+    const before = emitted.length
+    expect(service.answer('o1', { kind: 'no' }, 'apiary')).toBeNull()
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(emitted).toHaveLength(before + 1)
+    expect(emitted.at(-1)?.offers[0]?.state).toBe('declined')
+  })
+  it('accepting a suggestion whose id is already a rule adds nothing', () => {
+    const rule = { id: 'r1', group: 'ciWrite' as const, mode: 'act' as const, scope: {}, source: 'user' as const, createdAt: 1, evidence: { offerIds: [], actionIds: [] } }
+    const { service, saved } = build({ ...PROACTIVE_DEFAULTS, rules: [rule] })
+    service.setSuggestions([{ id: 'r1', rule: { group: 'ciWrite', mode: 'off', scope: {}, evidence: { offerIds: [], actionIds: [] } }, question: 'stop asking?' }])
+    service.ruleAction('', { kind: 'acceptSuggestion', suggestionId: 'r1' })
+    expect(saved).toEqual([])
+    expect(service.state().suggestions).toEqual([])
+  })
+  it('accepting a new suggestion adds the rule once', () => {
+    const { service, saved } = build()
+    service.setSuggestions([{ id: 's1', rule: { group: 'ciWrite', mode: 'act', scope: { project: 'g/p' }, evidence: { offerIds: [], actionIds: [] } }, question: 'q' }])
+    service.ruleAction('', { kind: 'acceptSuggestion', suggestionId: 's1' })
+    expect(saved).toHaveLength(1)
+    expect(saved[0]?.rules.map((r) => [r.id, r.source])).toEqual([['s1', 'suggested']])
+  })
+})

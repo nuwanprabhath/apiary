@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Offer } from '@shared/domain/proactive'
+import { JsonStore } from '../../../src/main/fs/jsonStore'
 import { ProactiveStore, SAVE_MS } from '../../../src/main/proactive/proactiveStore'
 
 const offer = (id: string): Offer => ({
@@ -42,6 +43,42 @@ describe('ProactiveStore', () => {
     s.update((d) => ({ ...d, offers: [offer('a')] }))
     s.flush()
     expect(statSync(f.main).mode & 0o777).toBe(0o600)
+  })
+  it('a save that throws does not escape the timer, and the next flush writes the data again', () => {
+    vi.useFakeTimers()
+    const f = files()
+    const s = new ProactiveStore(f)
+    const save = vi.spyOn(JsonStore.prototype, 'save').mockImplementationOnce(() => { throw new Error('disk full') })
+    s.update((d) => ({ ...d, offers: [offer('a')] }))
+    expect(() => vi.advanceTimersByTime(SAVE_MS)).not.toThrow()
+    expect(save).toHaveBeenCalledTimes(1)
+    s.flush()
+    expect(save).toHaveBeenCalledTimes(2)
+    const saved = JSON.parse(readFileSync(f.main, 'utf8')) as { offers: { id: string }[] }
+    expect(saved.offers.map((o) => o.id)).toEqual(['a'])
+    save.mockRestore()
+  })
+  it('the action log is its own private file', () => {
+    vi.useFakeTimers()
+    const f = files()
+    const s = new ProactiveStore(f)
+    s.updateActions((a) => ({ events: [...a.events, { id: 'e1', at: 1, kind: 'jobRetried', subject: { type: 'job', project: 'g/p', id: 1 } }] }))
+    s.flush()
+    expect(statSync(f.actions).mode & 0o777).toBe(0o600)
+    expect(() => statSync(f.main)).toThrow()
+    const saved = JSON.parse(readFileSync(f.actions, 'utf8')) as { events: { id: string }[] }
+    expect(saved.events.map((e) => e.id)).toEqual(['e1'])
+  })
+  it('compacts before it writes', () => {
+    vi.useFakeTimers()
+    const order: string[] = []
+    const f = files()
+    const save = vi.spyOn(JsonStore.prototype, 'save').mockImplementation(() => { order.push('save') })
+    const s = new ProactiveStore(f, () => { order.push('compact') })
+    s.update((d) => d)
+    vi.advanceTimersByTime(SAVE_MS)
+    expect(order).toEqual(['compact', 'save'])
+    save.mockRestore()
   })
   it('a damaged offer is dropped and the rest kept', () => {
     const f = files()

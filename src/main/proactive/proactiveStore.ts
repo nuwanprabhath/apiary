@@ -3,7 +3,9 @@ import {
   isActionEvent, isActivityEntry, isCheckBack, isGoal, isOffer, isOfferEvidence,
   type ActionEvent, type ActivityEntry, type CheckBack, type Goal, type Offer, type OfferEvidence,
 } from '@shared/domain/proactive'
+import { errorMessage } from '@shared/errors'
 import { isRecord } from '@shared/guards'
+import { log } from '../log/logger'
 
 export interface ProactiveData {
   offers: Offer[]
@@ -31,6 +33,8 @@ export class ProactiveStore {
   private data: ProactiveData
   private actionData: ActionData
   private readonly timers: Record<Which, ReturnType<typeof setTimeout> | null> = { main: null, actions: null }
+  /** Set by an update, cleared by a save that worked: a failed save leaves it for the next flush. */
+  private readonly dirty: Record<Which, boolean> = { main: false, actions: false }
 
   constructor(files: { main: string; actions: string }, private readonly compact: (d: ProactiveData, a: ActionData) => void = () => {}) {
     this.main = new JsonStore<ProactiveData>({
@@ -54,22 +58,30 @@ export class ProactiveStore {
   update(fn: (d: ProactiveData) => ProactiveData): void { this.data = fn(this.data); this.schedule('main') }
   updateActions(fn: (a: ActionData) => ActionData): void { this.actionData = fn(this.actionData); this.schedule('actions') }
 
-  /** Writes anything pending now (quit, purge, export). */
+  /** Writes anything not yet saved, now (quit, purge, export). */
   flush(): void {
     for (const k of ['main', 'actions'] as const) {
       const t = this.timers[k]
-      if (t !== null) { clearTimeout(t); this.timers[k] = null; this.write(k) }
+      if (t !== null) { clearTimeout(t); this.timers[k] = null }
+      if (this.dirty[k]) this.write(k)
     }
   }
 
   private schedule(k: Which): void {
+    this.dirty[k] = true
     if (this.timers[k] !== null) return
     this.timers[k] = setTimeout(() => { this.timers[k] = null; this.write(k) }, SAVE_MS)
   }
 
+  /** A failed save is logged and keeps the data; it must never throw out of a timer. */
   private write(k: Which): void {
-    this.compact(this.data, this.actionData)
-    if (k === 'main') this.main.save(this.data)
-    else this.actions.save(this.actionData)
+    try {
+      this.compact(this.data, this.actionData)
+      if (k === 'main') this.main.save(this.data)
+      else this.actions.save(this.actionData)
+      this.dirty[k] = false
+    } catch (e) {
+      log.warn('proactive', 'save failed', { file: k, error: errorMessage(e) })
+    }
   }
 }

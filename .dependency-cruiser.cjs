@@ -34,11 +34,11 @@ const MAIN_EDGES = {
   media: ['fs'],
   pets: ['claude', 'fs', 'log', 'windows'],
   // The store; the log (ids and outcomes only); the MCP transport; the session's GitLab project from git, util and plugins.
-  // Offers and their store; the rest of main is reached through `proactive/ports.ts`.
-  proactive: ['exec', 'fs', 'log'],
   playbooks: ['fs', 'git', 'log', 'mcp', 'plugins', 'util'],
   plugins: ['exec', 'git', 'privacy', 'sessions', 'statusBar'],
   privacy: ['fs', 'log'],
+  // Offers and their store; the rest of main is reached through `proactive/ports.ts`.
+  proactive: ['exec', 'fs', 'log'],
   pty: ['exec', 'log'],
   remote: ['exec', 'fs', 'ipc', 'log', 'vscode', 'windows'],
   residents: ['chat', 'exec', 'fs', 'knowledge', 'log', 'mcp', 'search'],

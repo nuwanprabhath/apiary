@@ -117,6 +117,8 @@ export type FakeApiary = ApiaryApi & {
   calls: FakeCall[]
   /** The arguments of each call to `name`. */
   callsTo(name: keyof ApiaryApi): unknown[][]
+  /** Replaces part of main's proactive Regent state and tells every window, as main does after a change. */
+  seedProactive(state: Partial<ProactiveState>): void
   /** Fires one of the `on…` subscriptions, as the main process would, with that event's payload type. */
   emit<K extends FakeEvent>(event: K, ...args: PayloadOf<K>): void
   /** Replace what a method does, for one test (a rejection, a slow answer, a different result). */
