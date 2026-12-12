@@ -262,7 +262,9 @@ Urgent: a deadline today at risk (a blocked RC, a stuck prod build), a long run 
 - "off today" / "back" (Slack command or toggle) makes the day `outsideHours`.
 - Shadow mode: every reach becomes an Activity entry; nothing is posted or executed.
 
-### 4.4 Settings (`proactive`, machine-scoped, `SETTINGS_VERSION` bump + `migrateSettings`)
+### 4.4 Settings (`proactive`, machine-scoped)
+
+A new key, so no `SETTINGS_VERSION` bump or migration: a missing key takes its default (`src/main/CLAUDE.md`, "A missing setting over IPC means unchanged"). A later change to one of these defaults needs the bump and a migration.
 
 | Field | Default |
 | --- | --- |
@@ -511,7 +513,7 @@ them for parallel subagent work; the dependency shape is:
 
 | Stage | Contents | Depends on |
 | --- | --- | --- |
-| S0 Contracts | `src/shared/domain/proactive.ts`, settings schema and migration, store skeleton (both files built in `app/containerPaths.ts`, listed in `tests/unit/architecture/persistedStores.test.ts`, with rows in `docs/environment.md` so `userDataDocumented.test.ts` passes), IPC contract entries and fakes | — |
+| S0 Contracts | `src/shared/domain/proactive.ts`, settings schema entry (no migration), store skeleton (both files built in `app/containerPaths.ts`, listed in `tests/unit/architecture/persistedStores.test.ts`, with rows in `docs/environment.md` so `userDataDocumented.test.ts` passes), IPC contract entries and fakes | — |
 | S1 Core | presence, policy, reach, offers (compare-and-set, reservations), gate, executor (pre-flight), `ci_job`, `gitlab_read`, turn guard and hook, Regent tool policy, `proactive` origin, the agents' token | S0 |
 | S2 Watchers | sessions, `glabQueue`, baselines, pipelines + anomalies, clock with the post-resume settle pass, `mra signals` | S0 |
 | S3 Brain | goals, snapshot, situation review, routines, Regent tools and prompt, investigation sessions | S0 (wires to S1, S2) |
