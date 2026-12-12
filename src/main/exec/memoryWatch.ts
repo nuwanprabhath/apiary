@@ -18,6 +18,8 @@ export const WARN_COOLDOWN_MS = 10 * 60_000
 /** A calm sample is logged once per this many, so the log shows how memory grew before a kill. */
 const LOG_EVERY = 5
 const HEAVIEST_SHOWN = 5
+/** Main's V8 heap this close to `heap_size_limit` is a warning: past the limit main dies with an out-of-memory abort. */
+const HEAP_WARN_RATIO = 0.85
 
 export interface ProcessMemory { owner: ProcessOwner; mb: number }
 export interface MemorySample {
@@ -28,6 +30,12 @@ export interface MemorySample {
   apiaryMb: number
   /** Each process Apiary started, with everything it started, heaviest first. */
   processes: ProcessMemory[]
+  /** Main's V8 heap in use and its limit, in MB. */
+  mainHeap: { usedMb: number; limitMb: number }
+  /** True when `mainHeap` is at `HEAP_WARN_RATIO` of its limit. */
+  heapNearLimit: boolean
+  /** The working set in MB of each renderer process (one per window), by pid. */
+  windows: { pid: number; mb: number }[]
 }
 
 export interface MemoryWatchDeps {
@@ -36,6 +44,10 @@ export interface MemoryWatchDeps {
   exec: ExecFn
   /** Apiary's own memory in KB (`app.getAppMetrics()`). */
   apiaryKb: () => number
+  /** `v8.getHeapStatistics()`, in bytes. */
+  heap: () => { used_heap_size: number; heap_size_limit: number }
+  /** Each renderer process's working set in KB (`app.getAppMetrics()` entries of type Tab). */
+  windowKb: () => { pid: number; kb: number }[]
   readText?: (path: string) => Promise<string | null>
   now?: () => number
   setTimer?: (fn: () => void, ms: number) => () => void
@@ -136,12 +148,16 @@ export class MemoryWatch {
     if (pressed || this.count++ % LOG_EVERY === 0) {
       log.info('memory', 'sample', {
         pressure: sample.pressure, apiaryMb: sample.apiaryMb,
+        mainHeap: `${String(sample.mainHeap.usedMb)}/${String(sample.mainHeap.limitMb)}MB`,
+        windows: sample.windows.map((w) => `${String(w.pid)}=${String(w.mb)}MB`).join(' '),
         heaviest: sample.processes.slice(0, HEAVIEST_SHOWN).map((p) => `${p.owner.kind}:${p.owner.ref.slice(0, 12)}=${String(p.mb)}MB`).join(' '),
       })
     }
-    if (sample.pressure !== null && sample.pressure >= PRESSURE_WARN && sample.at - this.lastWarn >= WARN_COOLDOWN_MS) {
+    const high = sample.pressure !== null && sample.pressure >= PRESSURE_WARN
+    if ((high || sample.heapNearLimit) && sample.at - this.lastWarn >= WARN_COOLDOWN_MS) {
       this.lastWarn = sample.at
-      log.warn('memory', 'pressure high', { pressure: sample.pressure })
+      if (high) log.warn('memory', 'pressure high', { pressure: sample.pressure })
+      if (sample.heapNearLimit) log.warn('memory', 'main heap near its limit', { usedMb: sample.mainHeap.usedMb, limitMb: sample.mainHeap.limitMb })
       for (const l of [...this.listeners]) {
         try { l(sample) } catch { log.warn('memory', 'a pressure listener failed', {}) }
       }
@@ -167,6 +183,10 @@ export class MemoryWatch {
       for (const pid of unscoped) mbOf.set(pid, Math.round((kb.get(pid) ?? 0) / 1024))
     }
     const processes = live.map((p) => ({ owner: p.owner, mb: mbOf.get(p.pid) ?? 0 })).sort((a, b) => b.mb - a.mb)
-    return { at: this.now(), pressure, apiaryMb: Math.round(this.deps.apiaryKb() / 1024), processes }
+    const h = this.deps.heap()
+    const mainHeap = { usedMb: Math.round(h.used_heap_size / 1048576), limitMb: Math.round(h.heap_size_limit / 1048576) }
+    const windows = this.deps.windowKb().map((w) => ({ pid: w.pid, mb: Math.round(w.kb / 1024) }))
+    const heapNearLimit = h.heap_size_limit > 0 && h.used_heap_size / h.heap_size_limit >= HEAP_WARN_RATIO
+    return { at: this.now(), pressure, apiaryMb: Math.round(this.deps.apiaryKb() / 1024), processes, mainHeap, heapNearLimit, windows }
   }
 }
