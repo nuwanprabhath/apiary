@@ -29,6 +29,7 @@ function setup() {
     turnOrigin: () => 'proactive',
     goals,
     remindAt,
+    brief: () => Promise.resolve(''),
   } satisfies ProactiveControl
   const deps: ToolDeps = {
     knowledge: null, session: () => null, openSession: () => {}, openTabs: () => [], focusedWindow: () => null,
