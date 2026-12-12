@@ -12,7 +12,7 @@
  * short git HEAD. The work is in `tests/fixtures/bench/mainStress.ts`, bundled with esbuild.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { build } from 'esbuild'
@@ -46,17 +46,19 @@ mkdirSync(outDir, { recursive: true })
 // In `test-results/`, which the linters skip; inside the repo so its externals resolve from node_modules.
 const bundleDir = join(repo, 'test-results', 'bench-main-stress')
 mkdirSync(bundleDir, { recursive: true })
-const bundle = join(bundleDir, 'mainStress.bundle.cjs')
-await build({
-  entryPoints: [join(repo, 'tests/fixtures/bench/mainStress.ts')],
-  outfile: bundle,
+// ESM, as main is: the screen worker is found beside the bundle through `import.meta.url`.
+const bundle = join(bundleDir, 'mainStress.bundle.mjs')
+const common = {
   bundle: true,
   platform: 'node',
-  format: 'cjs',
+  format: 'esm',
   target: 'node22',
-  packages: 'external',
+  // Only the native modules stay outside: an ESM named import from a CommonJS package (xterm) throws.
+  external: ['node-pty', 'better-sqlite3'],
   alias: { '@shared': join(repo, 'src/shared') },
   logLevel: 'error',
+  // The CommonJS globals some bundled modules use, as electron-vite provides them to main.
+  banner: { js: "import { createRequire as __cr } from 'node:module'; import { fileURLToPath as __fu } from 'node:url'; import { dirname as __dn } from 'node:path'; const __filename = __fu(import.meta.url); const __dirname = __dn(__filename); const require = __cr(import.meta.url);" },
   plugins: [{
     name: 'electron-stand-in',
     setup(b) {
@@ -67,7 +69,12 @@ await build({
       }))
     },
   }],
-})
+}
+await build({ ...common, entryPoints: [join(repo, 'tests/fixtures/bench/mainStress.ts')], outfile: bundle })
+const screenWorker = join(repo, 'src/main/pty/screenWorker.ts')
+// Absent in a tree from before the worker, which is then measured as it ran: screens on main.
+rmSync(join(bundleDir, 'screenWorker.js'), { force: true })
+if (existsSync(screenWorker)) await build({ ...common, entryPoints: [screenWorker], outfile: join(bundleDir, 'screenWorker.js') })
 
 const bench = mkdtempSync(join(tmpdir(), 'apiary-main-stress-'))
 const env = { ...process.env, APIARY_STRESS_DIR: bench, APIARY_STRESS_SIZE: smoke ? 'smoke' : 'full', APIARY_STRESS_EMIT: join(repo, 'tests/fixtures/bench/emitOutput.mjs') }

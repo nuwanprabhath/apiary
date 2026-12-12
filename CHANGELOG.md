@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.14] - 2026-12-12
+
+### Changed
+
+- The main-process stress benchmark now runs as main does, as ESM with the screen worker beside it,
+  so it measures the worker and not the in-process fallback. It also records main's own event-loop
+  utilisation, since process CPU counts the worker's thread too, and reads the usage totals in
+  their incremental form.
+
 ## [1.108.13] - 2026-12-12
 
 ### Changed

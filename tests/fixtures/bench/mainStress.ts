@@ -54,11 +54,12 @@ async function measure<T>(fn: () => Promise<T>) {
   let peakRss = 0, peakHeap = 0
   const sample = (): void => { const m = process.memoryUsage(); peakRss = Math.max(peakRss, m.rss); peakHeap = Math.max(peakHeap, m.heapUsed) }
   const timer = setInterval(sample, 20)
-  const cpu0 = process.cpuUsage(); const t0 = performance.now()
+  // CPU counts every thread, the screen worker included; ELU is main's event loop alone.
+  const cpu0 = process.cpuUsage(); const elu0 = performance.eventLoopUtilization(); const t0 = performance.now()
   const value = await fn()
-  const wallMs = performance.now() - t0; const cpu = process.cpuUsage(cpu0)
+  const wallMs = performance.now() - t0; const cpu = process.cpuUsage(cpu0); const elu = performance.eventLoopUtilization(elu0)
   sample(); clearInterval(timer); h.disable()
-  return { value, wallMs: ms(wallMs), cpuMs: ms((cpu.user + cpu.system) / 1000), peakRssMb: mb(peakRss), peakHeapMb: mb(peakHeap), eld: { p50: ms(h.percentile(50) / 1e6), p99: ms(h.percentile(99) / 1e6), max: ms(h.max / 1e6) } }
+  return { value, wallMs: ms(wallMs), cpuMs: ms((cpu.user + cpu.system) / 1000), mainBusyMs: ms(elu.active), mainUtilization: ms(elu.utilization), peakRssMb: mb(peakRss), peakHeapMb: mb(peakHeap), eld: { p50: ms(h.percentile(50) / 1e6), p99: ms(h.percentile(99) / 1e6), max: ms(h.max / 1e6) } }
 }
 
 /** A synthetic Claude Code library under <BENCH>/lib/projects/<slug>/<uuid>.jsonl, and its manifest. */
@@ -181,8 +182,12 @@ const scenarios: Record<string, () => Promise<unknown>> = {
     const agg = new TokenAggregator(projects)
     const cold = await measure(() => agg.compute())
     const retained = heapNow() - base
-    const cache = (agg as unknown as { fileCache: Map<string, { entries: unknown[] }> }).fileCache
-    const entries = [...cache.values()].reduce((s, f) => s + f.entries.length, 0)
+    // Before incremental totals: one object per message in `fileCache`; after: per-file `files` with `owned` keys.
+    const inner = agg as unknown as { fileCache?: Map<string, { entries: unknown[] }>; files?: Map<string, { owned: Map<string, number> }> }
+    const cache = inner.fileCache ?? inner.files ?? new Map()
+    const entries = inner.fileCache !== undefined
+      ? [...inner.fileCache.values()].reduce((s, f) => s + f.entries.length, 0)
+      : [...(inner.files?.values() ?? [])].reduce((s, f) => s + f.owned.size, 0)
     const biggest = readdirSync(projects).flatMap((d) => (statSync(join(projects, d)).isDirectory() ? readdirSync(join(projects, d)).filter((f) => f.endsWith('.jsonl')).map((f) => join(projects, d, f)) : []))
       .map((f) => ({ f, size: statSync(f).size })).sort((a, b) => b.size - a.size).at(0)
     const r = new TranscriptReader()
@@ -230,8 +235,12 @@ const scenarios: Record<string, () => Promise<unknown>> = {
     const agg = new TokenAggregator(m.projects)
     const cold = await measure(() => agg.compute())
     const retained = heapNow() - base
-    const cache = (agg as unknown as { fileCache: Map<string, { entries: unknown[] }> }).fileCache
-    const entries = [...cache.values()].reduce((s, f) => s + f.entries.length, 0)
+    // Before incremental totals: one object per message in `fileCache`; after: per-file `files` with `owned` keys.
+    const inner = agg as unknown as { fileCache?: Map<string, { entries: unknown[] }>; files?: Map<string, { owned: Map<string, number> }> }
+    const cache = inner.fileCache ?? inner.files ?? new Map()
+    const entries = inner.fileCache !== undefined
+      ? [...inner.fileCache.values()].reduce((s, f) => s + f.entries.length, 0)
+      : [...(inner.files?.values() ?? [])].reduce((s, f) => s + f.owned.size, 0)
     const unchanged = await measure(() => agg.compute())
     const grown = [...m.m20, ...m.m50.slice(0, 2)]
     for (const e of grown) appendFileSync(e.file, readFileSync(nth(m.small, 1).file, 'utf8').split('\n').slice(0, 3).join('\n') + '\n')
