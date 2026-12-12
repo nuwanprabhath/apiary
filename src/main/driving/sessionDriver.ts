@@ -131,7 +131,9 @@ export class SessionDriver {
     checkText(text)
     const base = this.findFolder(folderId_)
     const target = worktree === undefined ? base : this.deps.describeFolder(await this.deps.createWorktree(base.path, worktree), base.name)
-    const { sessionId } = await this.deps.chat.startNew(target.path, opts?.investigate === true ? { investigate: true, ...(opts.onSessionId !== undefined ? { onSessionId: opts.onSessionId } : {}) } : {})
+    const { sessionId } = opts?.investigate === true
+      ? await this.deps.chat.startNew(target.path, { investigate: true, ...(opts.onSessionId !== undefined ? { onSessionId: opts.onSessionId } : {}) })
+      : await this.deps.chat.startNew(target.path)
     // Watched before the first message goes, so a first turn that ends before the store knows the session is still heard.
     this.track(sessionId)
     this.deps.chat.send(sessionId, text)
