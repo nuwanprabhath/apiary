@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.2] - 2026-12-12
+
+### Fixed
+
+- Apiary now watches its own memory use. The memory log shows how much the main process and each
+  window use, and Regent is warned before the main process nears its memory limit, instead of
+  Apiary crashing with no notice.
+
 ## [1.108.1] - 2026-12-12
 
 ### Fixed

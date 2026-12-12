@@ -17,7 +17,16 @@ function heaviestText(sample: DeskMemorySample, nameOf: (owner: DeskMemoryKill['
   return [...shown, `Apiary itself ${String(sample.apiaryMb)} MB`].join(', ')
 }
 
+function heapNote(sample: DeskMemorySample): string {
+  const { usedMb, limitMb } = sample.mainHeap
+  return [
+    `[Apiary memory] Apiary's main process heap is ${String(usedMb)} MB of its ${String(limitMb)} MB limit. Past the limit Apiary itself crashes and everything it runs stops.`,
+    'Reduce what Apiary holds: stop the least needed sessions, chats or background work, and tell the owner in the affected Slack task threads.',
+  ].join('\n')
+}
+
 function pressureNote(sample: DeskMemorySample, heaviest: string): string {
+  if (sample.heapNearLimit && !sample.pressureHigh) return heapNote(sample)
   return [
     `[Apiary memory] Memory is running short: pressure is ${String(Math.round(sample.pressure ?? 0))}%. The system kills the heaviest process group once it stays above 50% for 20 seconds.`,
     `Heaviest now: ${heaviest}.`,
@@ -84,7 +93,7 @@ export function memoryDesk(parts: DeskParts): () => void {
     tell(`[Apiary memory] ${e.name} was killed at ${clockTime(e.at)} by ${by(e.cause)}. ${e.restarted ? 'Apiary started it again.' : e.tooOften ? 'It was killed too often and Apiary has not started it again.' : 'It is not running now.'} Anything you had asked it is lost: ask again if it still matters.`)
   })
 
-  const offPressure = memory.onPressure((sample) => { tell(pressureNote(sample, heaviestText(sample, nameOf)), 'Memory is running short') })
+  const offPressure = memory.onPressure((sample) => { tell(pressureNote(sample, heaviestText(sample, nameOf)), sample.heapNearLimit ? 'Apiary is nearly out of memory' : 'Memory is running short') })
 
   let disposed = false
   fireAndForget(memory.previousRun().then((run) => {

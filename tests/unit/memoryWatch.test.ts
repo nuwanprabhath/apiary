@@ -8,7 +8,7 @@ const USER = '/user.slice/user-1000.slice/user@1000.service'
 const psi = (full: number): string => `some avg10=${String(full + 5)} avg60=1.00 avg300=0.50 total=1\nfull avg10=${full.toFixed(2)} avg60=0.80 avg300=0.40 total=1\n`
 
 /** A Linux watch over `files` (path to text) and a `ps` table, on a clock the test moves. */
-function watch(o: { files: Record<string, string>; ps?: string; live: LiveProcess[]; platform?: NodeJS.Platform }) {
+function watch(o: { files: Record<string, string>; ps?: string; live: LiveProcess[]; platform?: NodeJS.Platform; heap?: { used_heap_size: number; heap_size_limit: number } }) {
   const clock = { now: 0 }
   const timers: { fn: () => void; ms: number }[] = []
   const w = new MemoryWatch({
@@ -16,6 +16,8 @@ function watch(o: { files: Record<string, string>; ps?: string; live: LiveProces
     live: () => o.live,
     exec: () => Promise.resolve(o.ps ?? ''),
     apiaryKb: () => 800 * 1024,
+    heap: () => o.heap ?? { used_heap_size: 500 * 1048576, heap_size_limit: 4096 * 1048576 },
+    windowKb: () => [{ pid: 77, kb: 300 * 1024 }],
     readText: (path) => Promise.resolve(o.files[path] ?? null),
     now: () => clock.now,
     setTimer: (fn, ms) => { timers.push({ fn, ms }); return () => {} },
@@ -67,6 +69,27 @@ describe('memory watch', () => {
     timers.at(-1)?.fn()
     await expect.poll(() => timers.length).toBe(3)
     expect(timers.at(-1)?.ms).toBe(FAST_MS)
+  })
+
+  it("samples main's heap and each window's memory, and warns once per cooldown when the heap is at 85% of its limit", async () => {
+    const heap = { used_heap_size: 3482 * 1048576, heap_size_limit: 4096 * 1048576 }
+    const { w, clock } = watch({ files: {}, live: [], heap })
+    const warned: MemorySample[] = []
+    w.onPressure((s) => warned.push(s))
+    const first = await w.tick()
+    expect(first?.mainHeap).toEqual({ usedMb: 3482, limitMb: 4096 })
+    expect(first?.windows).toEqual([{ pid: 77, mb: 300 }])
+    expect(warned).toHaveLength(1)
+    clock.now = 60_000
+    await w.tick()
+    expect(warned).toHaveLength(1)
+    clock.now = WARN_COOLDOWN_MS
+    await w.tick()
+    expect(warned).toHaveLength(2)
+    heap.used_heap_size = 1000 * 1048576
+    clock.now = 3 * WARN_COOLDOWN_MS
+    await w.tick()
+    expect(warned).toHaveLength(2)
   })
 
   it('outside a user manager it reads the system pressure; on macOS there is none and process trees come from ps', async () => {
