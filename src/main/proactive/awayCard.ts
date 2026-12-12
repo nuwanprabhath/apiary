@@ -9,7 +9,7 @@ export interface AwayCardInput {
 
 const SHOWN = 5
 
-function section(title: string, items: string[]): string | null {
+function cardSection(title: string, items: string[]): string | null {
   if (items.length === 0) return null
   const lines = items.slice(0, SHOWN).map((t) => `- ${t}`)
   if (items.length > SHOWN) lines.push(`- and ${String(items.length - SHOWN)} more`)
@@ -20,7 +20,7 @@ export const awayCardEmpty = (i: AwayCardInput): boolean => i.done.length + i.wa
 
 /** What happened while the person was away: at most 5 items a section, empty sections skipped. */
 export function awayCardText(i: AwayCardInput): string {
-  const parts = [section('Done for you:', i.done), section('Waiting for you:', i.waiting), section('Held until you came back:', i.held)]
+  const parts = [cardSection('Done for you:', i.done), cardSection('Waiting for you:', i.waiting), cardSection('Held until you came back:', i.held)]
   const text = parts.filter((p): p is string => p !== null).join('\n\n')
   return text === '' ? 'Nothing happened while you were away.' : text
 }

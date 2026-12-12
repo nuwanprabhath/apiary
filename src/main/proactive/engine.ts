@@ -49,7 +49,7 @@ interface Pending { signal: Signal; firstSeenAt: number; importance: Importance 
 interface Batched { signal: Signal; reach: Reach }
 
 const BATCH_MS = 30_000
-const TICK_MS = 60_000
+const ENGINE_TICK_MS = 60_000
 const KEPT_MAX = 50
 
 const isGone = (p: Presence): boolean => p.kind === 'away' || p.kind === 'outsideHours'
@@ -303,7 +303,7 @@ export class Engine {
     this.tickTimer = this.d.setTimer(() => {
       this.minute()
       if (!this.disposed) this.armTick()
-    }, TICK_MS)
+    }, ENGINE_TICK_MS)
   }
 
   private activity(kind: ActivityEntry['kind'], text: string, undoable: boolean, offerId?: string): void {
