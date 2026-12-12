@@ -59,7 +59,6 @@ export class Executor {
     }
   }
 
-  /** An investigation's session ended: its slot is free. */
   investigationEnded(offerId: string): void { this.investigations.delete(offerId) }
 
   async execute(offerId: string): Promise<string> {

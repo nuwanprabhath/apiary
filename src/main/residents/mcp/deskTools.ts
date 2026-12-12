@@ -45,7 +45,6 @@ async function withWrite(deps: ToolDeps, action: OfferAction, offerId: string | 
   return result
 }
 
-/** The branch name an offer's worktree carries. */
 function optionalWorktree(w: WorktreeCreateRequest | null): { worktree?: { name: string; branch: string } } {
   return w === null || (w.branch.kind !== 'new' && w.branch.kind !== 'local') ? {} : { worktree: { name: w.name, branch: w.branch.branch } }
 }
