@@ -36,7 +36,9 @@ export class VirtualContents implements Caller {
     return this
   }
 
-  on(event: 'did-navigate', listener: () => void): this {
+  on(event: 'did-navigate', listener: () => void): this
+  on(event: 'render-process-gone', listener: (event: unknown, details: { reason: string; exitCode: number }) => void): this
+  on(event: 'did-navigate' | 'render-process-gone', listener: (event: unknown, details: { reason: string; exitCode: number }) => void): this {
     this.emitter.on(event, listener)
     return this
   }

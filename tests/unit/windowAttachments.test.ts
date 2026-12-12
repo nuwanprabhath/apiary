@@ -151,6 +151,24 @@ describe('windowLifetimeWatcher', () => {
     expect(gone).toEqual([7])
   })
 
+  it('a window whose renderer process is gone has lost its views', () => {
+    const { wc, gone } = watch()
+    wc.emit('render-process-gone', {}, { reason: 'crashed', exitCode: 1 })
+    expect(gone).toEqual([7])
+  })
+
+  it('a crashed window resumes the pty its unacknowledged output paused', () => {
+    const at = new WindowAttachments(() => null)
+    const calls: string[] = []
+    at.controlFlow({ pause: (k) => calls.push(`pause ${k}`), resume: (k) => calls.push(`resume ${k}`) })
+    const wc = Object.assign(new EventEmitter(), { id: 7 }) as WebContents
+    windowLifetimeWatcher((id) => { at.detachWindow(id) })(wc)
+    at.attach(7, 'p1')
+    at.recordSent('p1', 2 * 1024 * 1024)
+    wc.emit('render-process-gone', {}, { reason: 'crashed', exitCode: 1 })
+    expect(calls).toEqual(['pause p1', 'resume p1'])
+  })
+
   it('a window that closes is gone too', () => {
     const { wc, gone } = watch()
     wc.emit('destroyed')

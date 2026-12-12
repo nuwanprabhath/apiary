@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.1] - 2026-12-12
+
+### Fixed
+
+- When a window's renderer process crashes or is killed, Apiary now frees that window's terminals
+  and chats at once, so a terminal no longer stays paused waiting for a window that is gone, and
+  reloads the window. A window reloads at most once a minute, and not at all when its renderer
+  exits normally.
+
 ## [1.108.0] - 2026-12-12
 
 ### Fixed
