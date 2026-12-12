@@ -1,7 +1,7 @@
 import type { GoalAction, HistorySuggestion, OfferAnswer, RuleAction } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import { readSavedSettings, saveInstantSetting } from './settingsStore'
-import { attempt, surface } from './policy'
+import { attempt, background, surface } from './policy'
 
 type ProactiveUpdate = Partial<ProactiveSettings> | ((saved: ProactiveSettings) => Partial<ProactiveSettings>)
 
@@ -48,6 +48,11 @@ export function ruleAction(ruleId: string, action: RuleAction): void {
 /** Rejects with main's sentence (consent missing, no answer), which the dialog shows. */
 export function runHistoryScan(): Promise<HistorySuggestion[]> {
   return window.apiary.proactiveHistoryScan()
+}
+
+/** Ends the scan in flight and makes main forget what it found. */
+export function cancelHistoryScan(): void {
+  background(window.apiary.proactiveHistoryCancel(), 'proactive')
 }
 
 export function keepHistory(ids: string[]): Promise<boolean> {

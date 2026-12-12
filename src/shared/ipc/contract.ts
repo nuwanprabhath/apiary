@@ -554,13 +554,11 @@ export const IPC = {
   proactiveAnswer: invoke<[offerId: string, answer: OfferAnswer], string | null>('apiary:proactive-answer', tuple(isProactiveId, isOfferAnswer)),
   proactiveGoalAction: invoke<[goalId: string, action: GoalAction], void>('apiary:proactive-goal-action', tuple(isProactiveId, isGoalAction)),
   proactiveRuleAction: invoke<[ruleId: string, action: RuleAction], void>('apiary:proactive-rule-action', tuple(isProactiveId, isRuleAction)),
-  /** Reverses an autonomous action when it can be; resolves with what happened. */
   proactiveUndo: invoke<[entryId: string], string>('apiary:proactive-undo', tuple(isProactiveId)),
-  /** Runs a routine now, whatever its day and time; the engine listens through `ProactiveService.onRunRoutine`. */
   proactiveRunRoutine: invoke<[routineId: string], void>('apiary:proactive-run-routine', tuple(isProactiveId)),
-  /** Keeps (a string) or forgets (null) the agents' read-only GitLab token. It is never sent back. */
   proactiveSetAgentToken: invoke<[token: string | null], void>('apiary:proactive-set-agent-token', tuple(isAgentTokenOrNull)),
   proactiveHistoryScan: invoke<[], HistorySuggestion[]>('apiary:proactive-history-scan', tuple()),
+  proactiveHistoryCancel: invoke<[], void>('apiary:proactive-history-cancel', tuple()),
   proactiveHistoryKeep: invoke<[ids: string[]], void>('apiary:proactive-history-keep', tuple(isHistoryKeepIds)),
   proactiveChanged: event<[state: ProactiveState]>('apiary:proactive-changed'),
   privacyStatus: invoke<[], PrivacyStatus>('apiary:privacy-status', tuple()),

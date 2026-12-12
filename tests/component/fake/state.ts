@@ -110,6 +110,10 @@ export interface FakeOptions {
   proactive?: Partial<ProactiveState>
   /** What a history scan finds. Default: nothing. */
   historyScan?: HistorySuggestion[]
+  /** The scan waits until cancelled. */
+  historyScanHeld?: boolean
+  /** The scan refuses with this sentence. */
+  historyScanRefusal?: string
 }
 
 export interface FakeCall { name: string; args: unknown[] }
@@ -187,6 +191,8 @@ export interface FakeState {
   proactive: ProactiveState
   /** What "Learn from my history" finds next; held until kept. */
   historyScan: HistorySuggestion[]
+  historyScanHeld: boolean
+  historyScanRefusal: string | null
   /** Main's playbooks, and the sessions that followed each (by playbook id). */
   playbooks: Playbook[]
   playbookFollows: Map<string, { sessionId: string; at: string }[]>

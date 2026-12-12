@@ -3,17 +3,25 @@ import { isRecord } from '@shared/guards'
 import { isActionGroup, isFailureKind, type HistorySuggestion, type RuleScope, type Routine } from '@shared/domain/proactive'
 import { TIME_RE } from '@shared/settings/residents'
 import { extractThemeJson } from '@shared/theme/prompt'
+import { realPathInside } from '../fs/confine'
+import { oneLine } from './snapshot'
 
 /** What one scan sends at most: topic summaries, never transcript text. */
 const MAX_PROMPT_CHARS = 40_000
 const MAX_SUGGESTIONS = 10
+/** A scan reads at most this many sessions, the most recent first, none older than the lookback. */
+export const HISTORY_MAX_SESSIONS = 200
+export const HISTORY_LOOKBACK_DAYS = 90
+const HISTORY_DAY_MS = 86_400_000
+const TOPIC_LINE_MAX = 700
 const HISTORY_TEXT_MAX = 300
 const HISTORY_MODES = ['act', 'ask', 'off']
 
 export interface HistoryScanDeps {
   /** Whether the background digest consent is given: the scan sends the same summaries on. */
   allows: () => boolean
-  sessions: () => { sessionId: string; lastActive: number }[]
+  sessions: () => { sessionId: string; lastActive: number }[] | Promise<{ sessionId: string; lastActive: number }[]>
+  now?: () => number
   knowledge: { topics(sessionId: string): Promise<{ title: string; summary: string }[]> }
   runner: { run(req: HistoryRequest): Promise<string> }
   /** The account the call runs under. */
@@ -50,10 +58,12 @@ const HEADER = [
 async function promptFor(deps: HistoryScanDeps): Promise<{ prompt: string; ids: Set<string> }> {
   const ids = new Set<string>()
   let prompt = HEADER
-  for (const s of [...deps.sessions()].sort((a, b) => b.lastActive - a.lastActive)) {
+  const since = (deps.now ?? Date.now)() - HISTORY_LOOKBACK_DAYS * HISTORY_DAY_MS
+  const recent = [...(await deps.sessions())].filter((s) => s.lastActive >= since).sort((a, b) => b.lastActive - a.lastActive).slice(0, HISTORY_MAX_SESSIONS)
+  for (const s of recent) {
     const topics = await deps.knowledge.topics(s.sessionId)
     if (topics.length === 0) continue
-    const block = `session ${s.sessionId}\n<<<UNTRUSTED\n${topics.map((t) => `- ${t.title}: ${t.summary}`).join('\n')}\n>>>\n`
+    const block = `session ${s.sessionId}\n<<<UNTRUSTED\n${topics.map((t) => `- ${oneLine(`${t.title}: ${t.summary}`, TOPIC_LINE_MAX)}`).join('\n')}\n>>>\n`
     if (prompt.length + block.length > MAX_PROMPT_CHARS) break
     prompt += block
     ids.add(s.sessionId)
@@ -75,8 +85,9 @@ function historyScopeOf(v: unknown): RuleScope | null {
 function ruleOf(v: unknown): HistorySuggestion['rule'] | null {
   if (!isRecord(v) || !isActionGroup(v.group) || typeof v.mode !== 'string' || !HISTORY_MODES.includes(v.mode)) return null
   const scope = historyScopeOf(v.scope)
-  if (scope === null) return null
-  return { group: v.group, mode: v.mode as 'act' | 'ask' | 'off', scope, evidence: { offerIds: [], actionIds: [] } }
+  // An empty scope would cover the whole group, and a kept rule starts by asking, never acting.
+  if (scope === null || Object.keys(scope).length === 0) return null
+  return { group: v.group, mode: 'ask' as const, scope, evidence: { offerIds: [], actionIds: [] } }
 }
 
 function routineOf(v: unknown, id: string): Routine | null {
@@ -123,4 +134,11 @@ export async function scanHistory(deps: HistoryScanDeps): Promise<HistorySuggest
   const raw = extractThemeJson(stdout)
   if (raw === null) throw new Error('The model did not answer with suggestions.')
   return validate(raw, ids, deps.newId ?? (() => `h${randomUUID().slice(0, 8)}`))
+}
+
+/** Sessions that are not a resident's own: their text is never sent on, as the digester never reads it. */
+export async function withoutResidentSessions<T extends { cwd: string | null }>(list: readonly T[], residentsDir: string): Promise<T[]> {
+  const out: T[] = []
+  for (const s of list) if (s.cwd === null || (await realPathInside(residentsDir, s.cwd)) === null) out.push(s)
+  return out
 }

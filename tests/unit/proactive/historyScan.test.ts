@@ -15,6 +15,7 @@ function setup(answer: unknown, over: Partial<HistoryScanDeps> = {}) {
     knowledge: { topics: async (id) => [topic(`summary of ${String(id)}`)] },
     runner: { run },
     model: 'haiku',
+    now: () => 10,
     newId: (() => { let n = 0; return () => `h${String(++n)}` })(),
     ...over,
   }

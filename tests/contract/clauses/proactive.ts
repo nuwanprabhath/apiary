@@ -55,6 +55,11 @@ export function defineProactiveClauses(ctx: Ctx): void {
       if (!Array.isArray(out)) expect(out).toBeInstanceOf(Error)
     })
 
+    it('cancelling a history scan with none running resolves, and drops what a scan found', async () => {
+      await expect(ctx.api.proactiveHistoryCancel()).resolves.toBeUndefined()
+      await expect(ctx.api.proactiveHistoryKeep(['anything'])).resolves.toBeUndefined()
+    })
+
     it('keeping suggestions that were never found changes nothing, and a malformed id is refused', async () => {
       await expect(ctx.api.proactiveHistoryKeep(['nothing-found'])).resolves.toBeUndefined()
       await expect(ctx.api.proactiveHistoryKeep([''])).rejects.toThrow()

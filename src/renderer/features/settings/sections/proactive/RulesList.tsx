@@ -3,10 +3,10 @@ import type { GroupMode, LearnedRule, RuleScope } from '@shared/domain/proactive
 import { ruleAction } from '../../../../state/proactiveCommands'
 import { GROUP_LABELS } from './GroupsTable'
 
-const MODE_WORDS: Record<GroupMode, string> = { act: 'Do it without asking', ask: 'Ask first', off: 'Never' }
+export const MODE_WORDS: Record<GroupMode, string> = { act: 'Do it without asking', ask: 'Ask first', off: 'Never' }
 
 /** "g/p · schedule 12 · timeout": the parts of a rule's scope that are set, in plain words. */
-function scopeText(scope: RuleScope): string {
+export function scopeText(scope: RuleScope): string {
   const parts: string[] = []
   if (scope.project !== undefined) parts.push(scope.project)
   if (scope.scheduleId !== undefined) parts.push(`schedule ${String(scope.scheduleId)}`)

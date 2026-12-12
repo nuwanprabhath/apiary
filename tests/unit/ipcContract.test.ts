@@ -107,6 +107,7 @@ describe('the IPC contract', () => {
       proactiveSetAgentToken: 'apiary:proactive-set-agent-token',
       proactiveHistoryScan: 'apiary:proactive-history-scan',
       proactiveHistoryKeep: 'apiary:proactive-history-keep',
+      proactiveHistoryCancel: 'apiary:proactive-history-cancel',
       proactiveChanged: 'apiary:proactive-changed',
       privacyStatus: 'apiary:privacy-status',
       privacyGrant: 'apiary:privacy-grant',

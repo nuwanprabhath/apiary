@@ -24,6 +24,7 @@ export function createProactive(o: {
   paths: Pick<ContainerPaths, 'proactiveFile' | 'proactiveActionsFile'>
   settings: SettingsService
   history?: ProactiveServiceDeps['history']
+  cancelHistory?: ProactiveServiceDeps['cancelHistory']
 }): ProactiveParts {
   const store = new ProactiveStore({ main: o.paths.proactiveFile, actions: o.paths.proactiveActionsFile })
   const agentToken = new AgentToken(store, safeStorageCipher())
@@ -34,6 +35,7 @@ export function createProactive(o: {
     saveSettings: (next) => { o.settings.patch({ proactive: next }) },
     now: Date.now,
     history: o.history,
+    cancelHistory: o.cancelHistory,
     emit: (state) => { broadcast(IPC.proactiveChanged, state) },
   })
   return { service, store, agentToken, dispose: () => { store.flush() } }

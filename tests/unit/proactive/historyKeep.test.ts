@@ -8,7 +8,7 @@ import { ProactiveService } from '../../../src/main/proactive/proactiveService'
 import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
 
 const found: HistorySuggestion[] = [
-  { id: 'h1', kind: 'rule', text: 'r', sessions: ['s'], rule: { group: 'ciWrite', mode: 'act', scope: {}, evidence: { offerIds: [], actionIds: [] } } },
+  { id: 'h1', kind: 'rule', text: 'r', sessions: ['s'], rule: { group: 'ciWrite', mode: 'act', scope: { project: 'g/p' }, evidence: { offerIds: [], actionIds: [] } } },
   { id: 'h2', kind: 'routine', text: 'n', sessions: ['s'], routine: { id: 'history-h2', name: 'N', enabled: true, days: [1], time: '08:00', instructions: '', allowsInvestigate: false } },
 ]
 

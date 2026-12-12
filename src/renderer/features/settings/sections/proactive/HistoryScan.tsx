@@ -1,35 +1,66 @@
-import { type JSX, useState } from 'react'
+import { type JSX, useRef, useState } from 'react'
 import type { HistorySuggestion } from '@shared/domain/proactive'
 import type { SessionId } from '@shared/domain/ids'
-import { keepHistory, runHistoryScan } from '../../../../state/proactiveCommands'
+import { cancelHistoryScan, keepHistory, runHistoryScan } from '../../../../state/proactiveCommands'
 import { describeError } from '../../../../ui/errors'
 import { ErrorBoundary } from '../../../../ui/ErrorBoundary'
 import { Modal } from '../../../../ui/Modal'
 import { focusAskedFor } from '../../../../ui/focusUnlessTyping'
 import { useOpenSession } from '../../../workspace'
 import { CheckboxSetting } from '../../fields/CheckboxSetting'
+import { GROUP_LABELS } from './GroupsTable'
+import { MODE_WORDS, scopeText } from './RulesList'
 
 type Step = { at: 'closed' } | { at: 'disclosure' } | { at: 'busy' } | { at: 'results'; found: HistorySuggestion[] } | { at: 'error'; message: string }
+
+const DAY_WORDS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+/** What a suggestion will store, in the words of the screens that show it afterwards. */
+function Stored({ h }: { h: HistorySuggestion }): JSX.Element {
+  if (h.kind === 'rule' && h.rule) {
+    return (
+      <span data-testid={`history-scan-stored-${h.id}`}>
+        Rule: {GROUP_LABELS[h.rule.group].label} · {scopeText(h.rule.scope)} · {MODE_WORDS[h.rule.mode]}
+      </span>
+    )
+  }
+  const r = h.routine
+  if (!r) return <span />
+  return (
+    <span data-testid={`history-scan-stored-${h.id}`}>
+      Routine “{r.name}”, {r.days.map((d) => DAY_WORDS[d] ?? '').join(' ')} at {r.time}, added switched off. Instructions: {r.instructions === '' ? '(none)' : r.instructions}
+    </span>
+  )
+}
 
 /** "Learn from my history": a disclosure, one scan, then the suggestions to tick. Nothing is kept until Keep. */
 export function HistoryScan(): JSX.Element {
   const [step, setStep] = useState<Step>({ at: 'closed' })
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set())
+  const run = useRef(0)
   const openSession = useOpenSession()
-  const close = (): void => { setStep({ at: 'closed' }) }
-  const run = async (): Promise<void> => {
+  const close = (): void => {
+    run.current += 1
+    if (step.at === 'busy' || step.at === 'results') cancelHistoryScan()
+    setStep({ at: 'closed' })
+  }
+  const start = async (): Promise<void> => {
+    const mine = ++run.current
     setStep({ at: 'busy' })
     try {
       const found = await runHistoryScan()
+      if (mine !== run.current) return
       setTicked(new Set())
       setStep({ at: 'results', found })
     } catch (thrown) {
+      if (mine !== run.current) return
       setStep({ at: 'error', message: describeError(thrown).message })
     }
   }
   const keep = async (): Promise<void> => {
     if (ticked.size > 0 && !(await keepHistory([...ticked]))) return
-    close()
+    run.current += 1
+    setStep({ at: 'closed' })
   }
   const toggle = (id: string, on: boolean): void => {
     setTicked((prev) => {
@@ -53,11 +84,16 @@ export function HistoryScan(): JSX.Element {
                 </p>
                 <div className="modal-actions">
                   <button className="btn" data-testid="history-scan-cancel" ref={focusAskedFor} onClick={close}>Cancel</button>
-                  <button className="btn primary" data-testid="history-scan-continue" onClick={() => { void run() }}>Continue</button>
+                  <button className="btn primary" data-testid="history-scan-continue" onClick={() => { void start() }}>Continue</button>
                 </div>
               </>
             )}
-            {step.at === 'busy' && <p className="settings-help" role="status" data-testid="history-scan-busy">Reading your session summaries…</p>}
+            {step.at === 'busy' && (
+              <>
+                <p className="settings-help" role="status" data-testid="history-scan-busy">Reading your session summaries…</p>
+                <div className="modal-actions"><button className="btn" data-testid="history-scan-cancel" ref={focusAskedFor} onClick={close}>Cancel</button></div>
+              </>
+            )}
             {step.at === 'error' && (
               <>
                 <span className="settings-help remote-pairing-error" role="alert" data-testid="history-scan-error">{step.message}</span>
@@ -77,7 +113,7 @@ export function HistoryScan(): JSX.Element {
                       onChange={(on) => { toggle(h.id, on) }}
                       help={(
                         <>
-                          <span>{h.kind === 'rule' ? 'A rule' : 'A routine, added switched off'}</span>
+                          <Stored h={h} />
                           <span>
                             From:{' '}
                             {h.sessions.map((sid) => (
