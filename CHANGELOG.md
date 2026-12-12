@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.33] - 2026-12-12
+
+### Added
+
+- An architecture drift report for 1.104.0 to 1.108.32 (`docs/reviews/2026-12-12-drift.md`): the checked rules held, the three classes from the last report now have checks, and one class remains: a userData file missing from `docs/environment.md`.
+
 ## [1.108.32] - 2026-12-12
 
 ### Fixed
