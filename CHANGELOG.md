@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.7] - 2026-12-12
+
+### Fixed
+
+- Remote access no longer lets a slow connection pile up chat updates: while the link is backed up,
+  only the latest update per session is kept and sent when it clears, and a connection more than
+  32 MB behind is closed so the client reconnects.
+
 ## [1.108.6] - 2026-12-12
 
 ### Changed
