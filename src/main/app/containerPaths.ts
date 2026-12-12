@@ -24,6 +24,10 @@ export interface ContainerPaths {
   userData: string
   scheduledMessagesFile: string
   slackFile: string
+  /** Proactive Regent's offers, goals, check-backs and activity (`main/proactive/proactiveStore.ts`). */
+  proactiveFile: string
+  /** What Regent did or was asked, with no text (`main/proactive/proactiveStore.ts`). */
+  proactiveActionsFile: string
   /** The files on the owner's Slack messages, a folder per thread. */
   slackFilesDir: string
   playbooksFile: string
@@ -52,6 +56,8 @@ export function containerPaths(
     userData,
     scheduledMessagesFile: join(userData, 'scheduled-messages.json'),
     slackFile: join(userData, 'slack.json'),
+    proactiveFile: join(userData, 'proactive.json'),
+    proactiveActionsFile: join(userData, 'proactive-actions.json'),
     slackFilesDir: join(userData, 'slack-files'),
     playbooksFile: join(userData, 'playbooks.json'),
     playbookSessionsDir: join(userData, 'playbooks', 'sessions'),

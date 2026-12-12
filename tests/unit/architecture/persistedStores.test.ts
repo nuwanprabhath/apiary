@@ -26,6 +26,8 @@ const OWNERS: Record<string, string> = {
   'library-state.json': 'src/main/library/libraryStateService.ts',
   'accounts.json': 'src/main/accounts/accountService.ts',
   'slack.json': 'src/main/slack/slackStore.ts',
+  'proactive.json': 'src/main/proactive/proactiveStore.ts',
+  'proactive-actions.json': 'src/main/proactive/proactiveStore.ts',
   'scheduled-messages.json': 'src/main/schedule/scheduleStore.ts',
   'playbooks.json': 'src/main/playbooks/playbookStore.ts',
 }

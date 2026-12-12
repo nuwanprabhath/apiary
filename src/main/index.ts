@@ -298,7 +298,7 @@ async function start(): Promise<void> {
   const ipc = registerIpc({
     service, chat: container.chat, plugins: container.plugins, spelling: container.spelling,
     folderBrowser: container.folderBrowser, library: container.library, accounts: container.accounts,
-    residents: container.residents, schedules: container.schedules.service, slack: container.slack,
+    residents: container.residents, schedules: container.schedules.service, slack: container.slack, proactive: container.proactive.service,
     playbooks: container.playbooks,
     privacy: container.privacy, state: container.ipcState, settings: settingsService,
     router: container.remoteWindows, remoteClient: container.remoteClient, hostDirectory: container.hostDirectory,

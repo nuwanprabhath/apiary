@@ -134,6 +134,12 @@ export const SEARCH_ENTRIES: readonly SettingEntry[] = [
     testIds: ['resident-*'], keys: ['residents'],
   },
   {
+    id: 'proactive', section: 'residents', label: 'Proactive Regent',
+    description: 'Regent notices what needs you (a question, a failed pipeline, a due routine) and offers the next step. Hours, away detection, how much it may do on its own, learned rules and routines.',
+    keywords: ['offers', 'autonomy', 'away', 'quiet hours', 'routine', 'shadow', 'goals'],
+    testIds: ['proactive-*'], keys: ['proactive'],
+  },
+  {
     id: 'slack', section: 'slack', label: 'Slack',
     description: 'Talk to Regent from a Slack channel. Bot token, channel and member id for this machine, and a connection test.',
     keywords: ['token', 'channel', 'bot', 'member', 'instructions', 'connection'], testIds: ['slack-*'],

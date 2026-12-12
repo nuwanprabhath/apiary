@@ -308,6 +308,13 @@ export const CHANNEL_SCOPES = {
   slackConfigure: 'remote',
   slackTest: 'remote',
   slackChanged: 'remote',
+  // Proactive Regent is the work machine's; a remote window answers its offers there.
+  proactiveState: 'remote',
+  proactiveAnswer: 'remote',
+  proactiveGoalAction: 'remote',
+  proactiveRuleAction: 'remote',
+  proactiveUndo: 'remote',
+  proactiveChanged: 'remote',
   // A remote window reads and sets the work machine's privacy choices; the export opens main's save dialog.
   privacyStatus: 'remote',
   privacyGrant: 'remote',

@@ -17,16 +17,16 @@ const MAIN_APP = '^src/main/app/|^src/main/index\\.ts$'
  */
 const MAIN_EDGES = {
   accounts: ['exec', 'fs', 'log'],
-  app: ['accounts', 'chat', 'claude', 'desk', 'driving', 'exec', 'folders', 'git', 'ipc', 'knowledge', 'library', 'log', 'media', 'pets', 'playbooks', 'plugins', 'privacy', 'pty', 'remote', 'residents', 'schedule', 'search', 'sessions', 'settings', 'slack', 'sources', 'spelling', 'statusBar', 'store', 'terminals', 'theme', 'transcript', 'update', 'vscode', 'windows'],
+  app: ['accounts', 'chat', 'claude', 'desk', 'driving', 'exec', 'folders', 'git', 'ipc', 'knowledge', 'library', 'log', 'media', 'pets', 'playbooks', 'plugins', 'privacy', 'proactive', 'pty', 'remote', 'residents', 'schedule', 'search', 'sessions', 'settings', 'slack', 'sources', 'spelling', 'statusBar', 'store', 'terminals', 'theme', 'transcript', 'update', 'vscode', 'windows'],
   chat: ['accounts', 'claude', 'exec', 'log', 'pty', 'sessions', 'store', 'terminals', 'transcript', 'windows'],
   claude: ['accounts', 'exec', 'log', 'pty'],
-  desk: ['driving', 'log', 'residents', 'slack'],
+  desk: ['driving', 'log', 'proactive', 'residents', 'slack'],
   driving: ['chat', 'log'],
   exec: ['log'],
   folders: ['fs'],
   fs: [],
   git: ['exec', 'log', 'plugins', 'sessions'],
-  ipc: ['accounts', 'chat', 'claude', 'folders', 'library', 'log', 'pets', 'playbooks', 'plugins', 'privacy', 'remote', 'residents', 'schedule', 'settings', 'slack', 'spelling', 'terminals', 'theme', 'update', 'windows'],
+  ipc: ['accounts', 'chat', 'claude', 'folders', 'library', 'log', 'pets', 'playbooks', 'plugins', 'privacy', 'proactive', 'remote', 'residents', 'schedule', 'settings', 'slack', 'spelling', 'terminals', 'theme', 'update', 'windows'],
   knowledge: ['accounts', 'claude', 'fs', 'log', 'search', 'store', 'transcript', 'util'],
   library: ['fs', 'log'],
   log: [],
@@ -37,6 +37,8 @@ const MAIN_EDGES = {
   playbooks: ['fs', 'git', 'log', 'mcp', 'plugins', 'util'],
   plugins: ['exec', 'git', 'privacy', 'sessions', 'statusBar'],
   privacy: ['fs', 'log'],
+  // Offers and their store; the rest of main is reached through `proactive/ports.ts`.
+  proactive: ['exec', 'fs', 'log'],
   pty: ['exec', 'log'],
   remote: ['exec', 'fs', 'ipc', 'log', 'vscode', 'windows'],
   residents: ['chat', 'exec', 'fs', 'knowledge', 'log', 'mcp', 'search'],

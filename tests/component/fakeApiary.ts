@@ -38,6 +38,7 @@ import { residentsApi } from './fake/residents'
 import { scheduleApi } from './fake/schedule'
 import { playbooksApi } from './fake/playbooks'
 import { slackApi } from './fake/slack'
+import { EMPTY_PROACTIVE, proactiveApi } from './fake/proactive'
 import { privacyApi } from './fake/privacy'
 import { remoteApi } from './fake/remote'
 import type { Env, FakeApiary, FakeCall, FakeEvent, FakeOptions, FakeProject, FakeSession, FakeState } from './fake/state'
@@ -151,6 +152,7 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     playbookSessions: new Map(),
     usageConsent: 'unasked',
     slack: { enabled: false, hasToken: false, canStoreToken: true, channel: null, ownerId: null, bot: null, connection: 'off', error: null, ...opts.slack },
+    proactive: { ...EMPTY_PROACTIVE, ...opts.proactive },
     theme: initialThemeState(),
     refs: {
       current: 'main',
@@ -291,6 +293,8 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     onPlaybooksChanged: on('playbooksChanged'),
     ...slackApi(env),
     onSlackChanged: on('slackChanged'),
+    ...proactiveApi(env),
+    onProactiveChanged: on('proactiveChanged'),
     ...privacyApi(env),
     onPrivacyChanged: on('privacyChanged'),
   }
@@ -327,6 +331,10 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     })
   }
   fake.callsTo = (name) => calls.filter((c) => c.name === name).map((c) => c.args)
+  fake.seedProactive = (next) => {
+    state.proactive = { ...state.proactive, ...next }
+    emit('proactiveChanged', state.proactive)
+  }
   fake.override = (name, fn) => { overrides.set(name, fn as (...args: never[]) => unknown) }
   fake.restore = (name) => { overrides.delete(name) }
   return fake

@@ -3,6 +3,7 @@ import { isAbsolute } from 'node:path'
 import {
   SETTINGS, mergePayload, pickPayload, settingsDefaults, type SettingContext, type SettingKey,
 } from '@shared/settings/schema'
+import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
 import { DEFAULT_SETTINGS_PAYLOAD } from '@shared/settingsDefaults'
 import { DEFAULT_SETTINGS, mergeSettingsPayload } from '../../src/main/settings'
 
@@ -36,6 +37,7 @@ function alternate(key: SettingKey): unknown {
       cycleEveryMinutes: 30,
     }]
   }
+  if (key === 'proactive') return { ...PROACTIVE_DEFAULTS, enabled: true, shadow: false, unseenWaitMinutes: 30 }
   throw new Error(`settingsSchema.test.ts cannot build a sample for "${key}": add one to alternate()`)
 }
 
