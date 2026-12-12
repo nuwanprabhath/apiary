@@ -54,6 +54,31 @@ Why a scope per child, and what was ruled out: [ADR-0025](../adr/0025-each-long-
    every 5 minutes, and every sample under pressure, under scope `memory`, with main's heap and each
    window's renderer memory.
 
+6. **End the whole tree** (`src/main/exec/processTree.ts`, `ProcessIsolation.beforeKill`). Claude
+   Code starts each tool command in a session of its own, so a signal to the agent or its process
+   group never reaches it, and a SIGKILLed agent cannot pass one on: a test suite or dev server ran
+   on with no owner, and on Linux kept its scope alive for days. Only what sits below a `claude` is
+   an agent's, and `reapRule` (`processIsolation.ts`) decides which that is. A chat, a resident,
+   and a terminal whose command starts claude (`SpawnOptions.tui`) run claude at their root, so
+   their whole tree goes. A plain shell terminal is the user's: a job they left running in it
+   (`nohup cmd &`, `setsid`, `disown`, a dev server) survives closing the tab or quitting, as in any
+   terminal app. There only the subtrees of the claude processes Claude Code records in
+   `~/.claude/sessions/<pid>.json` that are below the shell at snapshot time are ended; with none
+   recorded no `ps` is taken. Claude is never found by its process name: a native install is named
+   after its version and an npm install runs as `node`. Before Apiary signals the child it records
+   what is to be ended; once the child has exited (or on the SIGKILL escalation) it ends that. For a
+   chat or resident with a scope (Linux) that is one `systemctl --user kill --signal=SIGKILL
+   <unit>.scope`, which takes everything in the cgroup; a terminal's scope is never killed whole,
+   since it holds the user's jobs too. Otherwise one `ps -A -o pid=,ppid=,pgid=` before the kill
+   gives the processes and their groups; each recorded group still there gets SIGTERM, then SIGKILL
+   after 2 s. A group a process outside the agent's subtree is in (the shell's) is never signalled
+   whole; its agent members are signalled alone. Apiary's own group,
+   and pid 1's, are never signalled; a descendant in Apiary's group is signalled alone. A program
+   started with `launchDetached` (VS Code) is Apiary's child, not the agent's, so it is never in a
+   snapshot. `killAll` on quit waits for this within its own timeout. At start on Linux, each
+   `apiary-*` scope an earlier run left is logged with its kind, age, process count and memory, and
+   left alone: what it holds is the user's.
+
 Regent's prompt tells it to run heavy work in sessions of their own rather than its own subagents,
 so that a kill takes that session and not Regent.
 

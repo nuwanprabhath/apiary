@@ -4,6 +4,18 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.15] - 2026-12-12
+
+### Fixed
+
+- Stopping a chat, a resident or a Claude terminal now also ends the commands its agent started
+  (test runs, dev servers, background shells), which Claude Code runs in sessions of their own and
+  which used to keep running with no owner. In a plain shell terminal only what a `claude` run there
+  started is ended: jobs you left running yourself (`nohup`, `setsid`, `disown`) keep running after
+  the tab closes or Apiary quits, as in any terminal app. Programs Apiary opened on purpose, such as
+  VS Code, are left alone. On Linux, Apiary logs at start any scope left by an earlier run, with its
+  age, process count and memory, and leaves it running.
+
 ## [1.108.14] - 2026-12-12
 
 ### Changed

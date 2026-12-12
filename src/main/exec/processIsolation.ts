@@ -5,7 +5,8 @@ import { ignoreErrorsAsync } from '@shared/ignoreErrors'
 import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import type { LoginShellInvocation } from './loginShell'
-import type { ExecFn } from './run'
+import { ProcessTree, recordedClaudePids, type TreeSnapshot } from './processTree'
+import { createExec, type ExecFn } from './run'
 
 /** What a long-lived process Apiary starts belongs to: a terminal (its pty id), a chat (its session id), a resident (its id). */
 export type ProcessKind = 'terminal' | 'chat' | 'resident'
@@ -23,6 +24,18 @@ export interface LiveProcess { pid: number; owner: ProcessOwner; unit: string | 
 /** A login-shell invocation, wrapped in its own scope when isolation is on; `unit` names the scope (without `.scope`). */
 export interface IsolatedLaunch extends LoginShellInvocation { unit: string | null }
 
+/**
+ * What a kill ends besides the child. `agent`: the child runs claude, so all it started is an
+ * agent's (its whole scope on Linux). `shell`: a person's shell, whose detached jobs are theirs and
+ * outlive it as in any terminal; only the subtrees of the claude processes in it are ended.
+ */
+export type ReapRule = 'agent' | 'shell'
+
+/** Chats and residents run claude alone; a terminal is an agent's only when its command starts claude. */
+export function reapRule(owner: ProcessOwner, runsClaude: boolean): ReapRule {
+  return owner.kind !== 'terminal' || runsClaude ? 'agent' : 'shell'
+}
+
 export interface ProcessIsolation {
   /** The command to start for `owner`: in a scope of its own when isolation is on, else `inv` as it is. */
   launch(inv: LoginShellInvocation, owner: ProcessOwner): IsolatedLaunch
@@ -36,6 +49,12 @@ export interface ProcessIsolation {
   onKilled(listener: (kill: ProcessKill) => void): () => void
   /** The processes started and not yet ended. */
   live(): LiveProcess[]
+  /**
+   * Call before signalling `pid`: records what it started (its scope is enough on Linux). The
+   * returned `reap` ends whatever of that still runs once `pid` has gone or been SIGKILLed; it
+   * never rejects, and its work runs once however often it is called.
+   */
+  beforeKill(pid: number, unit: string | null, rule: ReapRule): Promise<() => Promise<void>>
 }
 
 export interface ProcessIsolationDeps {
@@ -49,6 +68,10 @@ export interface ProcessIsolationDeps {
   probeSpawn?: (file: string, args: string[]) => Promise<{ pid: number | undefined; stdout: string; code: number | null }>
   /** Waits between reads of a scope's state while systemd notices it emptied. */
   sleep?: (ms: number) => Promise<void>
+  /** Records and ends an unscoped child's tree; built on `exec` when omitted. */
+  tree?: ProcessTree
+  /** The pids Claude Code has recorded as running claude; read from `~/.claude/sessions` when omitted. */
+  claudePids?: () => Promise<number[]>
 }
 
 /**
@@ -111,10 +134,12 @@ export class ProcessIsolationService implements ProcessIsolation {
   private readonly listeners = new Set<(kill: ProcessKill) => void>()
   private readonly now: () => number
   private readonly sleep: (ms: number) => Promise<void>
+  private readonly tree: ProcessTree
 
   constructor(private readonly deps: ProcessIsolationDeps) {
     this.now = deps.now ?? Date.now
     this.sleep = deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)))
+    this.tree = deps.tree ?? new ProcessTree({ exec: deps.exec })
   }
 
   get isScoped(): boolean { return this.scoped }
@@ -135,6 +160,7 @@ export class ProcessIsolationService implements ProcessIsolation {
     if (this.scoped) {
       log.info('exec', 'process isolation on', {})
       await ignoreErrorsAsync(() => this.deps.exec('systemctl', ['--user', 'reset-failed', `${SCOPE_PREFIX}*`], '/'), 'no failed apiary scopes to reset')
+      await this.logLeftoverScopes()
     }
     return this.scoped
   }
@@ -180,6 +206,58 @@ export class ProcessIsolationService implements ProcessIsolation {
 
   live(): LiveProcess[] { return [...this.processes.values()] }
 
+  async beforeKill(pid: number, unit: string | null, rule: ReapRule): Promise<() => Promise<void>> {
+    const scoped = rule === 'agent' && this.scoped && unit !== null
+    const snap: TreeSnapshot | null = scoped ? null : await this.snapshotFor(pid, rule)
+    const work = async (): Promise<void> => {
+      if (snap !== null) { await this.tree.reap(snap); return }
+      if (!scoped) return
+      // The scope's cgroup holds everything the child started, in whatever session or group.
+      try {
+        await this.deps.exec('systemctl', ['--user', 'kill', '--signal=SIGKILL', `${unit}.scope`], '/')
+      } catch (e) {
+        log.debug('exec', 'scope already gone at reap', { error: errorMessage(e).slice(0, 120) })
+      }
+    }
+    let reaping: Promise<void> | null = null
+    return () => {
+      reaping ??= work().catch((e: unknown) => { log.warn('exec', 'reap failed', { error: errorMessage(e).slice(0, 120) }) })
+      return reaping
+    }
+  }
+
+  private async snapshotFor(pid: number, rule: ReapRule): Promise<TreeSnapshot | null> {
+    if (rule === 'agent') return this.tree.snapshot(pid)
+    const agents = await (this.deps.claudePids ?? recordedClaudePids)()
+    return agents.length === 0 ? null : this.tree.snapshot(pid, new Set(agents))
+  }
+
+  /**
+   * Scopes an earlier Apiary run left running: an agent's tool command outlives its agent and keeps
+   * the scope alive. Logged, never stopped, since what they hold is the user's; counts only.
+   */
+  private async logLeftoverScopes(): Promise<void> {
+    try {
+      const list = await this.deps.exec('systemctl', ['--user', 'list-units', '--type=scope', '--state=active', '--plain', '--no-legend', `${SCOPE_PREFIX}*`], '/')
+      const units = list.split('\n').map((l) => l.trim().split(/\s+/)[0] ?? '')
+        .filter((u) => u.startsWith(SCOPE_PREFIX) && !u.startsWith(`${SCOPE_PREFIX}probe-`))
+      for (const unit of units) {
+        const f = parseShow(await this.deps.exec('systemctl', ['--user', 'show', '--timestamp=unix', '-p', 'ActiveEnterTimestamp', '-p', 'TasksCurrent', '-p', 'MemoryCurrent', unit], '/'))
+        const since = Number((f.ActiveEnterTimestamp ?? '').replace(/^@/, ''))
+        const count = (v: string | undefined): number | null => (v !== undefined && /^\d+$/.test(v) ? Number(v) : null)
+        const memory = count(f.MemoryCurrent)
+        log.info('exec', 'scope left by an earlier run', {
+          kind: unit.slice(SCOPE_PREFIX.length).split('-')[0] ?? '',
+          ageMinutes: since > 0 ? Math.round((this.now() / 1000 - since) / 60) : null,
+          processes: count(f.TasksCurrent),
+          memoryMb: memory === null ? null : Math.round(memory / 1048576),
+        })
+      }
+    } catch (e) {
+      log.debug('exec', 'could not list leftover scopes', { error: errorMessage(e).slice(0, 120) })
+    }
+  }
+
   /** The scope's `Result` once systemd has seen it empty (it may still read `active` for a moment), then the failed scope is reset. */
   private async scopeResult(unit: string): Promise<string | null> {
     let fields: Record<string, string> = {}
@@ -195,7 +273,7 @@ export class ProcessIsolationService implements ProcessIsolation {
 
 /** A process isolation that never scopes: what a test or a caller with none gets. Kills are still classified. */
 export function unscopedIsolation(): ProcessIsolationService {
-  return new ProcessIsolationService({ platform: 'aix', exec: () => Promise.resolve(''), setOomScore: null })
+  return new ProcessIsolationService({ platform: 'aix', exec: createExec({ scope: 'exec', timeoutMs: 5000 }), setOomScore: null })
 }
 
 function spawnForProbe(file: string, args: string[]): Promise<{ pid: number | undefined; stdout: string; code: number | null }> {

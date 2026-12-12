@@ -3,8 +3,9 @@ import {
   type ChildProcess, type ChildProcessByStdio, type ChildProcessWithoutNullStreams, type SpawnOptions,
 } from 'node:child_process'
 import type { Readable } from 'node:stream'
+import { fireAndForget } from '../log/fireAndForget'
 import { loginShellInvocation, type LoginShellCommand } from './loginShell'
-import type { DeathCause, ProcessIsolation, ProcessOwner } from './processIsolation'
+import { reapRule, type DeathCause, type ProcessIsolation, type ProcessOwner } from './processIsolation'
 
 /** `child_process.spawn`'s shape, injectable so tests can hand back a fake child. */
 export type LoginShellSpawn = (file: string, args: string[], options: SpawnOptions) => ChildProcess
@@ -116,9 +117,12 @@ export function spawnLoginShell(
 
   const stop = async (graceMs = DEFAULT_GRACE_MS): Promise<void> => {
     if (done) return
+    const reap = isolate === undefined || child.pid === undefined ? null : await isolate.isolation.beforeKill(child.pid, unit, reapRule(isolate.owner, true))
+    if (done) { await reap?.(); return }
     signal('SIGTERM')
-    const timer = setTimeout(() => { signal('SIGKILL') }, graceMs)
+    const timer = setTimeout(() => { signal('SIGKILL'); fireAndForget(reap?.() ?? Promise.resolve(), 'exec') }, graceMs)
     try { await exited } finally { clearTimeout(timer) }
+    await reap?.()
   }
 
   return { child, exited, signal, stop }
