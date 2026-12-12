@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.6] - 2026-12-12
+
+### Changed
+
+- Busy terminals send their output to the window in 8 ms batches instead of in every small read, so
+  several terminals printing at once load Apiary far less. The first output after a quiet moment,
+  such as a typed key, still appears at once.
+
 ## [1.108.5] - 2026-12-12
 
 ### Fixed
