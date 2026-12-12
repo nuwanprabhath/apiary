@@ -15,6 +15,10 @@ All notable changes to Apiary are documented here. Format follows
 - Regent's popup has Offers, Goals and Activity tabs: answer offers, confirm or dismiss goals Regent inferred, and see what it did on its own.
 - Regent watches the pipelines your goals and routines depend on, with one batched GitLab call per project, and notices stuck, overrunning, blocked, failed and finished runs.
 
+### Fixed
+
+- The contract clause on a chat running while a background task is in flight failed on a loaded machine: its waits gave the chat process 5 s to start through a login shell and finish its turn, where it was heard from after 4 s; they now wait 20 s, as the other chat clauses do.
+
 ## [1.108.35] - 2026-12-12
 
 ### Changed

@@ -12,6 +12,9 @@ const LAYOUT: WindowLayoutReport = {
   live: [],
 }
 
+/** How long a clause waits on a real chat process: started through a login shell, it can take seconds to be heard from on a loaded machine (as in `chat.ts`). */
+const STARTUP_MS = 20_000
+
 export function defineTabClauses(ctx: Ctx): void {
   describe('tabs and layout', () => {
     it('lists nothing open until a window reports its tabs, then what it reported, with an activity for each, and says when that changes', async (t) => {
@@ -35,14 +38,14 @@ export function defineTabClauses(ctx: Ctx): void {
       await expect.poll(async () => {
         const chat = await ctx.api.chatState(STD.csv.id)
         return chat?.status === 'idle' && (chat.backgroundTasks?.length ?? 0) === 1
-      }, { timeout: 5000 }).toBe(true)
+      }, { timeout: STARTUP_MS }).toBe(true)
       expect((await ctx.api.activeTabs()).find((t) => t.key === STD.csv.id)?.status).toBe('running')
       await ctx.api.chatSend(STD.csv.id, '/report-back')
       await expect.poll(async () => {
         const chat = await ctx.api.chatState(STD.csv.id)
         return chat?.status === 'idle' && (chat.backgroundTasks?.length ?? 0) === 0
-      }, { timeout: 5000 }).toBe(true)
-      await expect.poll(async () => (await ctx.api.activeTabs()).find((t) => t.key === STD.csv.id)?.status, { timeout: 5000 }).toBe('idle')
+      }, { timeout: STARTUP_MS }).toBe(true)
+      await expect.poll(async () => (await ctx.api.activeTabs()).find((t) => t.key === STD.csv.id)?.status, { timeout: STARTUP_MS }).toBe('idle')
     })
 
     it('each report replaces the last: a tab left out of it is closed', async (t) => {
