@@ -8,6 +8,7 @@ All notable changes to Apiary are documented here. Format follows
 
 ### Added
 
+- The MR desk reports conflicts, failed MR pipelines, reviewers asking for a pipeline run and stale drafts to Regent.
 - Proactive Regent's foundation: offers, goals and settings (off by default). Six channels (`proactiveState`, `proactiveAnswer`, `proactiveGoalAction`, `proactiveRuleAction`, `proactiveUndo`, `proactiveChanged`), two private files (`proactive.json`, `proactive-actions.json`) and a `proactive` setting.
 - Regent's write tools refuse to act on their own unless you approved an offer or taught it a rule; CI retries and cancels go through a card in GitLab's own words.
 - Regent works out whether you are at the machine, away or outside your hours (away detection is off unless you turn it on), and picks Apiary or Slack accordingly.

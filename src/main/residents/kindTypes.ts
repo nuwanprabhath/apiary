@@ -132,6 +132,8 @@ export interface ResidentKind {
    * count, or null for nothing. `showAction` is the quick action that shows them in the chat.
    */
   pending?: { argv: readonly string[]; everyMinutes: number; read: (stdout: string) => ResidentPending | null; showAction?: string }
+  /** A command main runs after each cycle turn ends; its stdout goes to `ResidentService.onKindSignals` listeners. Argv may use `{bin:<name>}`. */
+  signals?: { argv: readonly string[] }
   /** Whether a message that looks up a session gets the index's matches at once (`instantMatches.ts`). */
   instantMatches: boolean
   /** What is missing before it can work ("Set the GitLab project in Settings"), or null. Synchronous: it reads what `prepare` last found. */

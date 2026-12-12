@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import diffs, logic, stats as review_stats, worktree
+from . import diffs, logic, signals as desk_signals, stats as review_stats, worktree
 from .config import load_config, load_state, save_state, state_path
 from .gitlab import GitLab, GitLabError
 
@@ -304,7 +304,7 @@ def _drafts_outdated(gl, state):
             drafts = gl.drafts(int(key))
         except GitLabError as e:
             if '404' in str(e):
-                state['drafts'].pop(key, None)  # merged or closed: nothing left to anchor
+                _forget_draft(state, key)  # merged or closed: nothing left to anchor
                 continue
             raise
         stale = [d for d in drafts if _draft_head(d, recorded) not in (None, current)]
@@ -944,8 +944,19 @@ def _draft_reply_to(draft):
     return draft.get('in_reply_to_discussion_id') or draft.get('discussion_id') or None
 
 
+def _forget_draft(state, iid, did=None):
+    """Drop what is recorded of one draft, or of every draft on an MR (`did` None), with its timestamp."""
+    for book in ('drafts', 'drafts_at'):
+        mine = state.get(book) or {}
+        if did is None:
+            mine.pop(str(iid), None)
+        else:
+            (mine.get(str(iid)) or {}).pop(str(did), None)
+
+
 def _record_draft(state, iid, did, head):
     state.setdefault('drafts', {}).setdefault(str(iid), {})[str(did)] = head
+    state.setdefault('drafts_at', {}).setdefault(str(iid), {})[str(did)] = logic.iso(now_utc())
 
 
 def _anchor(gl, iid, path, line, old_line):
@@ -1042,7 +1053,7 @@ def cmd_draft_move(args):
     # is a new draft at the line with the same text, then the old one deleted.
     made = gl.create_draft(args.iid, {'note': old.get('note') or '', 'position': pos})
     gl.delete_draft(args.iid, args.draft_id)
-    (state.get('drafts') or {}).get(str(args.iid), {}).pop(str(args.draft_id), None)
+    _forget_draft(state, args.iid, args.draft_id)
     _record_draft(state, args.iid, made['id'], pos['head_sha'])
     save_state(cfg, state)
     out({'id': made['id'], 'moved_from': args.draft_id, 'url': mr['web_url'], 'head_sha': pos['head_sha'],
@@ -1052,7 +1063,7 @@ def cmd_draft_move(args):
 def cmd_draft_delete(args):
     cfg, gl, state = ctx(args)
     gl.delete_draft(args.iid, args.draft_id)
-    (state.get('drafts') or {}).get(str(args.iid), {}).pop(str(args.draft_id), None)
+    _forget_draft(state, args.iid, args.draft_id)
     save_state(cfg, state)
     out({'id': args.draft_id, 'deleted': True})
 
@@ -1072,7 +1083,7 @@ def cmd_drafts(args):
                 raise
             count = 0
         if count == 0:
-            recorded.pop(key, None)
+            _forget_draft(state, key)
         else:
             found.append({'iid': int(key), 'count': count})
     save_state(cfg, state)
@@ -1084,7 +1095,7 @@ def cmd_draft_publish(args):
     _take_nonce(cfg, 'action.nonce', 'MRA_ACTION_NONCE', 'publish drafts')
     count = len(gl.drafts(args.iid))
     gl.publish_drafts(args.iid)
-    (state.get('drafts') or {}).pop(str(args.iid), None)
+    _forget_draft(state, args.iid)
     save_state(cfg, state)
     out({'published': count})
 
@@ -1198,6 +1209,12 @@ def cmd_prune(args):
     if state_path(cfg).exists():
         save_state(cfg, state)
     out({'removed': removed, 'older_than_days': args.older_than_days})
+
+
+def cmd_signals(args):
+    """What Regent should hear about, from the stored state only (no network)."""
+    cfg = load_config(args.config)
+    out({'signals': desk_signals.collect(load_state(cfg), cfg['project'], now_utc())})
 
 
 def cmd_export(args):
@@ -1486,6 +1503,10 @@ def main(argv=None):
     p = sub.add_parser('prune', help='forget MRs not seen open for N days (JSON)')
     p.add_argument('--older-than-days', type=int, default=30)
     p.set_defaults(fn=cmd_prune)
+
+    p = sub.add_parser('signals', help='conflicts, failed pipelines, pipeline requests and stale drafts, from stored state')
+    p.add_argument('--json', action='store_true', help='print JSON (the only format)')
+    p.set_defaults(fn=cmd_signals)
 
     sub.add_parser('export', help='everything mra keeps for this project, as JSON').set_defaults(fn=cmd_export)
 
