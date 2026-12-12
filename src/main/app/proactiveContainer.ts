@@ -5,7 +5,7 @@ import { errorMessage } from '@shared/errors'
 import type { ChatService } from '../chat/chatService'
 import type { SessionDriver } from '../driving/sessionDriver'
 import type { ProactiveDeskControl } from '../desk/deskPiece'
-import type { CodeCipher } from '../fs/codeCipher'
+import type { CodeCipher } from '../slack/slackStore'
 import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import type { PrivacyGate } from '../privacy/privacyGate'
@@ -131,9 +131,8 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
   const settings = (): ReturnType<typeof o.settings.get>['proactive'] => o.settings.get().proactive
 
   const regent = (): string => regentId(o.settings)
-  let pausedUntil = 0
   const watching = (): boolean => settings().enabled && gate.allows('gitlabWatching')
-  const regentAllowed = (f: 'proactiveRegent' | 'proactiveSlack'): boolean => settings().enabled && now() >= pausedUntil && gate.allows(f)
+  const regentAllowed = (f: 'proactiveRegent' | 'proactiveSlack'): boolean => settings().enabled && gate.allows(f)
   const usagePaused = (): boolean => overLimit(o.settings.get().residents.find((r) => r.kind === REGENT_KIND)?.pauseAboveUsagePercent ?? 0, o.usagePercent())
 
   const exec = o.glabExec ?? glabExec()
@@ -151,7 +150,7 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
   let focused = (): boolean => true
   const desk: ProactiveDeskControl = deskControl({
     service, settings, saveSettings: (next) => { o.settings.patch({ proactive: next }) }, now,
-    engine: { brief: (b) => engine.brief(b) }, pause: (ms) => { pausedUntil = now() + ms },
+    engine: { brief: (b) => engine.brief(b) }, pause: (ms) => { engine.pause(ms) },
   })
   const shadowed = (): boolean => settings().shadow
   const deliver = deliverTo({

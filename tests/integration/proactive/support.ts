@@ -1,0 +1,174 @@
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { vi } from 'vitest'
+import { asSessionId } from '@shared/domain/ids'
+import { PRIVACY_FEATURES, type PrivacyFeature } from '@shared/domain/privacy'
+import { REGENT_KIND } from '@shared/domain/residents'
+import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
+import { createDriving } from '../../../src/main/app/drivingContainer'
+import { createProactive, createProactiveRuntime, type ProactiveRuntime } from '../../../src/main/app/proactiveContainer'
+import { createSlack } from '../../../src/main/app/slackContainer'
+import { startDesk } from '../../../src/main/desk/desk'
+import { createPrivacyGate } from '../../../src/main/privacy/privacyGate'
+import { kindOf, newResident } from '../../../src/main/residents/kinds'
+import { ResidentService } from '../../../src/main/residents/residentService'
+import { SettingsService } from '../../../src/main/settings/settingsService'
+import type { SlackBridge } from '../../../src/main/slack/slackBridge'
+import { buildServices } from '../../fixtures/buildService'
+import { fakeSlack, type FakeSlack } from '../../fixtures/fakeSlack'
+import { initRepo } from '../../fixtures/gitRepo'
+import { makeSession } from '../../fixtures/makeSession'
+import { memoryCipher } from '../../fixtures/memoryCipher'
+
+const CHAT_CLAUDE = resolve(__dirname, '../../fixtures/fake-claude-chat.mjs')
+const RESIDENT_CLAUDE = resolve(__dirname, '../../fixtures/fake-claude-resident.mjs')
+export const EXISTING = asSessionId('11111111-1111-4111-8111-111111111111')
+export const PROJECT = 'g/p'
+/** A Saturday at 03:00: outside work hours, so Regent reaches the person on Slack. */
+export const NIGHT = new Date(2026, 9, 31, 3, 0)
+
+/** A `glab` that records every call and answers the few the feature makes: a pending job queued for an hour, its REST twin, the user. */
+const FAKE_GLAB = (log: string): string => `#!/usr/bin/env node
+const fs = require('fs')
+const args = process.argv.slice(2)
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n')
+const say = (v) => { process.stdout.write(typeof v === 'string' ? v : JSON.stringify(v)) }
+const iso = new Date(Date.now() - 3600_000).toISOString()
+const job = { id: 7, name: 'e2e', status: 'pending', stage: 'test', queued_duration: 3600, tag_list: [], user: { username: 'owner' }, pipeline: { id: 5 }, created_at: iso }
+if (args[0] === 'api' && args[1] === 'user') say({ username: 'owner' })
+else if (args[0] === 'api' && args[1] === 'graphql') {
+  say({ data: { project: { p0: { id: 'gid://gitlab/Ci::Pipeline/5', status: 'PENDING', ref: 'main', createdAt: iso, finishedAt: null, user: { username: 'owner' },
+    jobs: { nodes: [{ id: 'gid://gitlab/Ci::Build/7', name: 'e2e', status: 'PENDING', stage: { name: 'test' }, queuedDuration: 3600, duration: null, tags: [], manualJob: false, retried: false, queuedAt: iso, createdAt: iso, pipeline: { id: 'gid://gitlab/Ci::Pipeline/5' } }] } } } } })
+} else if (args[0] === 'api' && /\\/jobs\\/7/.test(args[1])) say(job)
+else if (args[0] === 'api') say([])
+else say('ok')
+`
+
+export interface World {
+  home: string
+  repo: string
+  slack: FakeSlack
+  bridge: SlackBridge
+  residents: ResidentService
+  settings: SettingsService
+  runtime: ProactiveRuntime
+  proactive: ReturnType<typeof createProactive>
+  driver: ReturnType<typeof createDriving>
+  /** Polls Slack once. */
+  poll: () => void
+  /** Every glab call, as argv. */
+  glabCalls: () => string[][]
+  /** What the counting probe was asked: idle-time reads. */
+  idleReads: () => number
+  script: (scenarios: Record<string, unknown[]>) => void
+  stop: () => Promise<void>
+}
+
+/** The consents proactive mode and the Slack bridge need, minus what a test revokes. */
+export function consents(except: PrivacyFeature[] = []): Partial<Record<PrivacyFeature, { grantedAt: number; source: 'user' }>> {
+  const all: PrivacyFeature[] = [...PRIVACY_FEATURES]
+  return Object.fromEntries(all.filter((f) => !except.includes(f)).map((f) => [f, { grantedAt: 1, source: 'user' as const }]))
+}
+
+/**
+ * The app's own proactive wiring over real services (store, driver, chats, residents with their MCP
+ * server, the Slack bridge and desk); the claudes, Slack and glab are stand-ins.
+ */
+export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolean } = {}): Promise<World> {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'apiary-proactive-')))
+  const repo = initRepo(join(home, 'work-repo'))
+  const configRoot = join(home, '.claude')
+  mkdirSync(join(configRoot, 'projects'), { recursive: true })
+  const savedRoot = process.env.APIARY_CONFIG_ROOT
+  process.env.APIARY_CONFIG_ROOT = configRoot
+  const built = buildServices({
+    configRoot, dbPath: join(home, 'apiary.db'), detectLive: async () => new Map(), claudeBin: CHAT_CLAUDE, homeDir: home,
+    accountsOutside: { exec: async () => '', platform: 'linux' },
+  })
+  makeSession(join(configRoot, 'projects'), '-w', { sessionId: EXISTING, cwd: repo, title: 'Existing work' })
+  await built.service.refresh()
+  await built.service.importSessions([EXISTING], [])
+  const driver = createDriving({
+    store: built.store, chat: built.service.chat, git: built.git, catalog: built.catalog,
+    tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] },
+  })
+
+  const bin = join(home, 'claude')
+  writeFileSync(bin, `#!/bin/sh\nexec node ${JSON.stringify(RESIDENT_CLAUDE)} "$@"\n`)
+  chmodSync(bin, 0o755)
+  const scenarioFile = join(home, 'scenarios.json')
+  const script = (scenarios: Record<string, unknown[]>): void => { writeFileSync(scenarioFile, JSON.stringify({ path: '', scenarios })) }
+  script({})
+  const glabLog = join(home, 'glab.log')
+  const glab = join(home, 'glab')
+  writeFileSync(glab, FAKE_GLAB(glabLog))
+  chmodSync(glab, 0o755)
+
+  const settings = new SettingsService(join(home, 'settings.json'))
+  const schedule = { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' }
+  const regent = { ...newResident(kindOf(REGENT_KIND), new Set()), enabled: true, schedule }
+  settings.patch({
+    residents: [regent], gdprStrictMode: true, privacyConsents: consents(o.revoke ?? []),
+    proactive: { ...PROACTIVE_DEFAULTS, enabled: true, shadow: o.shadow ?? false },
+  })
+  const gate = createPrivacyGate(settings)
+  const residents = new ResidentService({
+    settings: { get: () => settings.get().residents, set: (l) => { settings.patch({ residents: l }) }, onChange: () => () => {} },
+    root: join(home, 'residents'), knowledge: built.knowledge.service, digest: null, usagePercent: () => null, weeklyUsagePercent: () => null,
+    writeTurnOrigin: () => undefined, claudeBin: () => bin, launchEnv: () => ({ FAKE_RESIDENT_SCENARIOS: scenarioFile }),
+    tools: {
+      session: (id) => { const s = built.store.getSession(id); return s === null || s.archived ? null : { title: s.title ?? s.firstPrompt ?? 'Untitled session' } },
+      openSession: () => {}, openTabs: () => [], focusedWindow: () => null,
+    },
+    onChanged: () => {}, onMessage: () => {}, version: '0.0.0', now: () => NIGHT,
+  })
+  residents.start()
+
+  const slack = fakeSlack()
+  let poll = (): void => {}
+  const bridge = createSlack({
+    paths: { slackFile: join(home, 'slack.json'), slackFilesDir: join(home, 'slack-files') }, env: { slackApi: undefined }, cipher: memoryCipher(),
+    onResume: (p) => { poll = p; return () => {} }, api: slack, privacyGate: gate,
+  })
+  await bridge.configure({ token: 'xoxb-test-token', channel: 'work', ownerId: slack.owner, enabled: true })
+
+  const proactive = createProactive({ paths: { proactiveFile: join(home, 'proactive.json'), proactiveActionsFile: join(home, 'proactive-actions.json') }, settings, cipher: memoryCipher() })
+  const runtime = createProactiveRuntime(proactive, {
+    settings, privacyGate: gate, residents, driver, bridge, chat: built.service.chat, sessions: built.store,
+    frontSession: () => null, usagePercent: () => null, glabPath: glab, now: () => NIGHT.getTime(),
+  })
+  const stopDesk = startDesk({
+    bridge, driver, residents,
+    repos: { ofSession: () => Promise.resolve(null), mrDesk: () => null },
+    proactive: runtime.desk,
+    memory: { onKilled: () => () => {}, onPressure: () => () => {}, previousRun: () => Promise.resolve(null) },
+  })
+  let idle = 0
+  const stopRuntime = runtime.start({
+    powerMonitor: { getSystemIdleTime: () => { idle += 1; return 0 }, on: () => undefined, off: () => undefined },
+    focus: { focused: () => false, frontSessionId: () => null, onChange: () => () => {} },
+    notify: null,
+  })
+  await vi.waitFor(() => { if ((slack.calls().history ?? 0) === 0) throw new Error('Slack has not been polled yet') })
+
+  return {
+    home, repo, slack, bridge, residents, settings, runtime, proactive, driver, script,
+    poll: () => { poll() },
+    glabCalls: () => {
+      try { return readFileSync(glabLog, 'utf8').split('\n').filter((l) => l !== '').map((l) => JSON.parse(l) as string[]) } catch { return [] }
+    },
+    idleReads: () => idle,
+    stop: async () => {
+      stopRuntime()
+      await stopDesk()
+      runtime.dispose()
+      await residents.dispose()
+      driver.dispose()
+      await built.service.dispose()
+      if (savedRoot === undefined) delete process.env.APIARY_CONFIG_ROOT
+      else process.env.APIARY_CONFIG_ROOT = savedRoot
+      rmSync(home, { recursive: true, force: true })
+    },
+  }
+}

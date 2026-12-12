@@ -33,6 +33,7 @@ export interface EngineDeps {
  */
 export class Engine {
   private routine: Routine | null = null
+  private pausedUntil = 0
 
   constructor(private readonly d: EngineDeps) {}
 
@@ -40,7 +41,7 @@ export class Engine {
   currentRoutine(): Routine | null { return this.routine }
 
   async ingest(signal: Signal): Promise<void> {
-    if (!this.d.allows('proactiveRegent') || this.d.usagePaused()) return
+    if (!this.d.allows('proactiveRegent') || this.d.usagePaused() || this.d.now() < this.pausedUntil) return
     this.routine =signal.kind === 'routineDue' && signal.subject.type === 'routine' ? this.d.routine(signal.subject.id) : null
     const line = `${signal.kind} ${subjectKey(signal.subject)}`
     try {
@@ -71,6 +72,11 @@ export class Engine {
     if (!this.d.allows('proactiveRegent')) return
     await this.d.wake(`[Offer answer ${offer.id}] edit: ${text}`)
   }
+
+  /** Holds every wake for `ms`. */
+  pause(ms: number): void { this.pausedUntil = this.d.now() + ms }
+
+  resume(): void { this.pausedUntil = 0 }
 
   dispose(): void { this.routine = null }
 }

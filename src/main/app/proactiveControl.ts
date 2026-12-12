@@ -90,7 +90,7 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
       const t = d.service.apply(offerId, { kind: 'report', text })
       return t.found ? 'Reported.' : `There is no offer ${offerId}.`
     },
-    list: () => d.service.offers.all().filter((o) => o.state === 'offered' || o.state === 'approved' || o.state === 'delegated'),
+    list: () => d.service.offers.all().filter((o) => o.state === 'offered'),
     ciCard: async (op, project, jobId, skipCard) => {
       const action: OfferAction = { kind: 'ciJob', op, project, jobId }
       if (!skipCard) {
