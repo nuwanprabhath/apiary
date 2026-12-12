@@ -7,8 +7,6 @@ import { log } from '../log/logger'
 import type { DeskMemoryKill, DeskMemorySample, DeskParts, DeskPreviousRun } from './deskPiece'
 
 const LABEL = 'Apiary memory'
-/** The watch's `PRESSURE_WARN`: below it a note is about the heap alone. */
-const PRESSURE_NOTE_FROM = 20
 const by = (cause: 'memory' | 'outside'): string => cause === 'memory'
   ? "the system's out-of-memory killer"
   : 'a kill from outside Apiary (SIGKILL), most likely the system freeing memory'
@@ -28,7 +26,7 @@ function heapNote(sample: DeskMemorySample): string {
 }
 
 function pressureNote(sample: DeskMemorySample, heaviest: string): string {
-  if (sample.heapNearLimit && (sample.pressure ?? 0) < PRESSURE_NOTE_FROM) return heapNote(sample)
+  if (sample.heapNearLimit && !sample.pressureHigh) return heapNote(sample)
   return [
     `[Apiary memory] Memory is running short: pressure is ${String(Math.round(sample.pressure ?? 0))}%. The system kills the heaviest process group once it stays above 50% for 20 seconds.`,
     `Heaviest now: ${heaviest}.`,

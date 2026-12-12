@@ -32,6 +32,8 @@ export interface MemorySample {
   processes: ProcessMemory[]
   /** Main's V8 heap in use and its limit, in MB. */
   mainHeap: { usedMb: number; limitMb: number }
+  /** True when `pressure` is at `PRESSURE_WARN` or above. */
+  pressureHigh: boolean
   /** True when `mainHeap` is at `HEAP_WARN_RATIO` of its limit. */
   heapNearLimit: boolean
   /** The working set in MB of each renderer process (one per window), by pid. */
@@ -153,7 +155,7 @@ export class MemoryWatch {
         heaviest: sample.processes.slice(0, HEAVIEST_SHOWN).map((p) => `${p.owner.kind}:${p.owner.ref.slice(0, 12)}=${String(p.mb)}MB`).join(' '),
       })
     }
-    const high = sample.pressure !== null && sample.pressure >= PRESSURE_WARN
+    const high = sample.pressureHigh
     if ((high || sample.heapNearLimit) && sample.at - this.lastWarn >= WARN_COOLDOWN_MS) {
       this.lastWarn = sample.at
       if (high) log.warn('memory', 'pressure high', { pressure: sample.pressure })
@@ -187,6 +189,7 @@ export class MemoryWatch {
     const mainHeap = { usedMb: Math.round(h.used_heap_size / 1048576), limitMb: Math.round(h.heap_size_limit / 1048576) }
     const windows = this.deps.windowKb().map((w) => ({ pid: w.pid, mb: Math.round(w.kb / 1024) }))
     const heapNearLimit = h.heap_size_limit > 0 && h.used_heap_size / h.heap_size_limit >= HEAP_WARN_RATIO
-    return { at: this.now(), pressure, apiaryMb: Math.round(this.deps.apiaryKb() / 1024), processes, mainHeap, heapNearLimit, windows }
+    const pressureHigh = pressure !== null && pressure >= PRESSURE_WARN
+    return { at: this.now(), pressure, pressureHigh, apiaryMb: Math.round(this.deps.apiaryKb() / 1024), processes, mainHeap, heapNearLimit, windows }
   }
 }

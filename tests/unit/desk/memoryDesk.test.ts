@@ -26,7 +26,7 @@ describe("Regent hears what the system's memory killer did", () => {
     w.states.set('s1', { title: 'Big e2e run', status: 'working', since: null })
     const stop = memoryDesk(w.parts)
     w.pressure({
-      pressure: 27.4, apiaryMb: 900, mainHeap: { usedMb: 100, limitMb: 4096 }, heapNearLimit: false,
+      pressure: 27.4, pressureHigh: true, apiaryMb: 900, mainHeap: { usedMb: 100, limitMb: 4096 }, heapNearLimit: false,
       processes: [{ owner: { kind: 'chat', ref: 's1' }, mb: 12000 }, { owner: { kind: 'resident', ref: 'r1' }, mb: 3000 }, { owner: { kind: 'terminal', ref: 't' }, mb: 0 }],
     })
     expect(w.notes).toHaveLength(1)
@@ -39,7 +39,7 @@ describe("Regent hears what the system's memory killer did", () => {
   it("a main heap near its limit is a note naming the heap and its numbers, not a pressure claim", async () => {
     const w = await deskWorld()
     const stop = memoryDesk(w.parts)
-    w.pressure({ pressure: null, apiaryMb: 900, mainHeap: { usedMb: 3500, limitMb: 4096 }, heapNearLimit: true, processes: [] })
+    w.pressure({ pressure: null, pressureHigh: false, apiaryMb: 900, mainHeap: { usedMb: 3500, limitMb: 4096 }, heapNearLimit: true, processes: [] })
     expect(w.notes).toHaveLength(1)
     expect(w.notes[0]?.text).toContain('main process heap is 3500 MB of its 4096 MB limit')
     expect(w.notes[0]?.text).not.toContain('pressure is')

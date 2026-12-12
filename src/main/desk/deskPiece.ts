@@ -15,7 +15,7 @@ export interface DeskRepos {
 /** A process Apiary started that the system killed (`exec/processIsolation.ts`'s `ProcessKill`). */
 export interface DeskMemoryKill { owner: { kind: 'terminal' | 'chat' | 'resident'; ref: string }; cause: 'memory' | 'outside'; at: number }
 /** A memory sample taken under pressure (`exec/memoryWatch.ts`'s `MemorySample`). */
-export interface DeskMemorySample { pressure: number | null; apiaryMb: number; mainHeap: { usedMb: number; limitMb: number }; heapNearLimit: boolean; processes: { owner: DeskMemoryKill['owner']; mb: number }[] }
+export interface DeskMemorySample { pressure: number | null; apiaryMb: number; mainHeap: { usedMb: number; limitMb: number }; pressureHigh: boolean; heapNearLimit: boolean; processes: { owner: DeskMemoryKill['owner']; mb: number }[] }
 /** The run before this one ended without quitting (`app/previousRun.ts`). */
 export interface DeskPreviousRun { pid: number; endedAt: number | null; cause: 'memory' | 'unknown' }
 
