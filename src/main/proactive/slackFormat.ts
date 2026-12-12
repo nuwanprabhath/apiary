@@ -18,12 +18,12 @@ const ICON = { urgent: ':red_circle:', important: ':large_orange_circle:', minor
 const MESSAGE_MAX = 140
 const EDIT_MAX = 2000
 
-const clean = (t: string, nameUsers: boolean): string => {
+const plainForSlack = (t: string, nameUsers: boolean): string => {
   const noFence = t.replace(/```/g, '').replace(/`/g, "'")
   return nameUsers ? noFence : noFence.replace(/@[A-Za-z0-9_.-]+/g, 'a reviewer')
 }
 
-export function actionLabel(a: OfferAction): string {
+function slackActionLabel(a: OfferAction): string {
   switch (a.kind) {
     case 'ciJob': return `${a.op === 'retry' ? 'Retry' : 'Cancel'} job ${String(a.jobId)} on ${a.project}`
     case 'sendToSession': return `Tell the session: ${a.message.slice(0, MESSAGE_MAX)}`
@@ -33,8 +33,8 @@ export function actionLabel(a: OfferAction): string {
 }
 
 export function offerText(o: Offer, opts: SlackTextOptions): string {
-  const lines = [`${ICON[o.importance]} <@${opts.ownerId}>  ${clean(o.summary, opts.nameUsers)}`, clean(o.why, opts.nameUsers)]
-  o.choices.forEach((c, i) => { lines.push(`  ${String(i + 1)}  ${clean(actionLabel(c), opts.nameUsers)}`) })
+  const lines = [`${ICON[o.importance]} <@${opts.ownerId}>  ${plainForSlack(o.summary, opts.nameUsers)}`, plainForSlack(o.why, opts.nameUsers)]
+  o.choices.forEach((c, i) => { lines.push(`  ${String(i + 1)}  ${plainForSlack(slackActionLabel(c), opts.nameUsers)}`) })
   const nums = o.choices.length === 1 ? 'yes' : o.choices.map((_, i) => String(i + 1)).join(', ')
   lines.push(`Reply ${nums}, no, or tell me what to do instead.`)
   return lines.join('\n')
@@ -50,7 +50,7 @@ export function briefText(b: Brief, opts: SlackTextOptions): string {
   ]
   const parts = sections
     .filter(([, lines]) => lines.length > 0)
-    .map(([title, lines]) => [`*${title}*`, ...lines.map((l) => `• ${clean(l, opts.nameUsers)}`)].join('\n'))
+    .map(([title, lines]) => [`*${title}*`, ...lines.map((l) => `• ${plainForSlack(l, opts.nameUsers)}`)].join('\n'))
   return parts.length === 0 ? 'Nothing needs you this morning.' : `<@${opts.ownerId}> Good morning.\n\n${parts.join('\n\n')}`
 }
 

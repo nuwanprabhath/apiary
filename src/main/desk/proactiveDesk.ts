@@ -4,20 +4,20 @@ import type { SlackBridge } from '../slack/slackBridge'
 import type { DeskParts, DeskPiece, ProactiveDeskControl } from './deskPiece'
 
 /** Apiary asking, not answering what the owner wrote: it ticks no receipt. */
-const NOT_AN_ANSWER = { answers: false }
+const ASKING_NOT_ANSWERING = { answers: false }
 
 /** One offer as a top-level message, remembered by its ts so a reply in its thread answers it. */
 export async function postOffer(bridge: SlackBridge, control: ProactiveDeskControl, offer: Offer, opts: SlackTextOptions): Promise<void> {
-  const ts = await bridge.post(null, offerText(offer, opts), NOT_AN_ANSWER)
+  const ts = await bridge.post(null, offerText(offer, opts), ASKING_NOT_ANSWERING)
   control.recordPost(offer.id, bridge.status().channel?.id ?? '', ts)
 }
 
 /** The brief as one top-level message, then each offer as a reply under it. */
 export async function postBrief(bridge: SlackBridge, control: ProactiveDeskControl, brief: Brief, opts: SlackTextOptions): Promise<void> {
-  const head = await bridge.post(null, briefText(brief, opts), NOT_AN_ANSWER)
+  const head = await bridge.post(null, briefText(brief, opts), ASKING_NOT_ANSWERING)
   const channel = bridge.status().channel?.id ?? ''
   for (const offer of brief.offers) {
-    const ts = await bridge.post(head, offerText(offer, opts), NOT_AN_ANSWER)
+    const ts = await bridge.post(head, offerText(offer, opts), ASKING_NOT_ANSWERING)
     control.recordPost(offer.id, channel, ts)
   }
 }
