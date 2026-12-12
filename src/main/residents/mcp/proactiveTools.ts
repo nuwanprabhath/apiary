@@ -1,24 +1,11 @@
 import { errorMessage } from '@shared/errors'
-import { GITLAB_PROJECT_SEGMENT, IMPORTANCES, isActionGroup, isOfferAction, isSubjectRef, type NewOfferInput, type OfferAction, type SubjectRef } from '@shared/domain/proactive'
+import { GITLAB_PROJECT_SEGMENT, IMPORTANCES, isActionGroup, isOfferAction, isSubjectRef, type NewOfferInput, type OfferAction } from '@shared/domain/proactive'
 import { isOneOf } from '@shared/guards'
-import { fail, ok, reportSpent, text, tool, type ProactiveControl, type Tool, type ToolDeps, type ToolResult } from './toolKit'
+import { GOAL_TOOLS } from './goalTools'
+import { fail, ok, reportSpent, text, tool, type Tool } from './toolKit'
+import { withProactive } from './withProactive'
 
-const OFF = 'Proactive mode is off. Nothing was done.'
 const OFFER = 'proactive.offer' as const
-
-/** An ISO time string as epoch ms; NaN for anything else. */
-const isoMs = (v: unknown): number => (typeof v === 'string' ? Date.parse(v) : Number.NaN)
-
-/** Runs `body` with the proactive control, or says the mode is off. A throw becomes an error result. */
-async function withProactive(deps: ToolDeps, body: (c: ProactiveControl) => Promise<ToolResult> | ToolResult): Promise<ToolResult> {
-  const control = deps.proactive?.() ?? null
-  if (control === null) return fail(OFF)
-  try {
-    return await body(control)
-  } catch (e) {
-    return fail(errorMessage(e).slice(0, 300))
-  }
-}
 
 /** The only GitLab reads `gitlab_read` makes: each is a GET of one of these shapes. */
 const SEG = GITLAB_PROJECT_SEGMENT
@@ -135,70 +122,5 @@ export const PROACTIVE_TOOLS: Tool[] = [
     },
     run: (a, _c, deps) => withProactive(deps, async (c) => ok(await c.gitlabRead(a.path))),
   }),
-  tool<{ title: string; deadline?: number; watching: SubjectRef[] }>({
-    name: 'track_goal', capability: OFFER,
-    description: 'Note a goal the user seems to have (inferred until they confirm it), with the pipelines, MRs or sessions it depends on.',
-    inputSchema: {
-      type: 'object',
-      properties: { title: { type: 'string', maxLength: 200 }, deadline: { type: 'string', description: 'ISO time' }, watching: { type: 'array', items: { type: 'object' } } },
-      required: ['title'],
-    },
-    parse: (a) => {
-      const title = text(a.title, 200)
-      const watching = a.watching === undefined ? [] : a.watching
-      if (title === null) return 'title is 1 to 200 characters.'
-      if (!Array.isArray(watching) || !watching.every(isSubjectRef)) return 'watching is a list of subjects ({ type, id } or project and id).'
-      const deadline = a.deadline === undefined ? undefined : isoMs(a.deadline)
-      if (deadline !== undefined && Number.isNaN(deadline)) return 'deadline is an ISO time.'
-      return { title, watching, ...(deadline === undefined ? {} : { deadline }) }
-    },
-    run: (a, _c, deps) => withProactive(deps, (c) => ok(`Tracking goal ${c.goals.track({ title: a.title, sources: [], watching: a.watching, inferred: true, ...(a.deadline === undefined ? {} : { deadline: a.deadline }) }).id}.`)),
-  }),
-  tool<{ id: string; title?: string; deadline?: number | null; status?: 'done' }>({
-    name: 'update_goal', capability: OFFER,
-    description: 'Rename a goal, move its deadline (null clears it) or mark it done. Only the user confirms or dismisses a goal.',
-    inputSchema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string', maxLength: 200 }, deadline: { type: ['string', 'null'] }, status: { type: 'string', enum: ['done'] } }, required: ['id'] },
-    parse: (a) => {
-      const id = text(a.id, 64)
-      const title = a.title === undefined ? undefined : text(a.title, 200)
-      if (id === null) return 'id is a goal id.'
-      if (title === null) return 'title is 1 to 200 characters.'
-      if (a.status !== undefined && a.status !== 'done') return 'Only the user confirms or dismisses a goal; you may set status done.'
-      const deadline = a.deadline === undefined || a.deadline === null ? a.deadline : isoMs(a.deadline)
-      if (typeof deadline === 'number' && Number.isNaN(deadline)) return 'deadline is an ISO time or null.'
-      return { id, ...(title === undefined ? {} : { title }), ...(deadline === undefined ? {} : { deadline }), ...(a.status === undefined ? {} : { status: 'done' as const }) }
-    },
-    run: (a, _c, deps) => withProactive(deps, (c) => {
-      const { id, ...patch } = a
-      const r = c.goals.update(id, patch)
-      return typeof r === 'string' ? fail(r) : ok(`Updated goal ${r.id}.`)
-    }),
-  }),
-  tool<{ goalId: string; subject: SubjectRef }>({
-    name: 'watch_item', capability: OFFER,
-    description: 'Add a pipeline, MR or session to a goal so Regent watches it.',
-    inputSchema: { type: 'object', properties: { goalId: { type: 'string' }, subject: { type: 'object' } }, required: ['goalId', 'subject'] },
-    parse: (a) => {
-      const goalId = text(a.goalId, 64)
-      return goalId === null || !isSubjectRef(a.subject) ? 'goalId and a subject are required.' : { goalId, subject: a.subject }
-    },
-    run: (a, _c, deps) => withProactive(deps, (c) => {
-      const r = c.goals.watch(a.goalId, a.subject)
-      return typeof r === 'string' ? fail(r) : ok(`Watching for goal ${r.id}.`)
-    }),
-  }),
-  tool<{ at: number; about: string; subject?: SubjectRef }>({
-    name: 'remind_me_at', capability: OFFER,
-    description: 'Wake yourself at an ISO time (in the future, within 7 days) to look at something again.',
-    inputSchema: { type: 'object', properties: { at: { type: 'string' }, about: { type: 'string', maxLength: 300 }, subject: { type: 'object' } }, required: ['at', 'about'] },
-    parse: (a) => {
-      const about = text(a.about, 300)
-      const at = isoMs(a.at)
-      if (about === null) return 'about is 1 to 300 characters.'
-      if (Number.isNaN(at) || at <= Date.now() || at > Date.now() + 7 * 86_400_000) return 'at is an ISO time in the future, at most 7 days away.'
-      if (a.subject !== undefined && !isSubjectRef(a.subject)) return 'subject is a subject reference.'
-      return { at, about, ...(a.subject === undefined ? {} : { subject: a.subject }) }
-    },
-    run: (a, _c, deps) => withProactive(deps, (c) => ok(`Check-back ${c.remindAt(a.at, a.about, a.subject).id} set.`)),
-  }),
+  ...GOAL_TOOLS,
 ]

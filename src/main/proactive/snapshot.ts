@@ -13,12 +13,27 @@ export interface SnapshotInput {
 }
 
 const LIMIT = 6000
+/** The head (everything above the signals) leaves the rest of the limit to the signals. */
+const HEAD_LIMIT = 4000
+const FIELD_CUT = 80
 const UNTRUSTED_CUT = 400
-const TITLE_CUT = 80
+const WATCHING_SHOWN = 3
+const CAPS = { goals: 20, items: 30, offers: 15, sessions: 15 } as const
+const SECTIONS_AFTER_HEADER = 40
 const CLOCK = /^now: .*\n/
 
 const hhmm = (ms: number): string => new Date(ms).toISOString().slice(11, 16)
-const facts = (f: Record<string, string | number | boolean>): string => Object.entries(f).map(([k, v]) => `${k}=${String(v)}`).join(' ')
+
+/**
+ * One line of safe text: control characters and line breaks become spaces, and every `>` becomes
+ * `›`, so no run of `>` can appear inside the text and close the fence around it.
+ */
+function oneLine(s: string, max: number): string {
+  return s.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/>/g, '›').slice(0, max)
+}
+const field = (s: string): string => oneLine(s, FIELD_CUT)
+const facts = (f: Record<string, string | number | boolean>): string => Object.entries(f).map(([k, v]) => `${field(k)}=${field(String(v))}`).join(' ')
+const key = (s: SubjectRef): string => field(subjectKey(s))
 const presenceText = (p: Presence): string => {
   switch (p.kind) {
     case 'here': return 'here'
@@ -29,26 +44,44 @@ const presenceText = (p: Presence): string => {
 }
 
 function signalLines(s: Signal): string[] {
-  const head = `${s.id} ${s.kind} ${subjectKey(s.subject)}${Object.keys(s.facts).length > 0 ? ` · ${facts(s.facts)}` : ''}`
+  const head = `${field(s.id)} ${s.kind} ${key(s.subject)}${Object.keys(s.facts).length > 0 ? ` · ${facts(s.facts)}` : ''}`
   if (s.untrustedText === undefined) return [head]
-  return [head, `<<<UNTRUSTED ${s.untrustedText.slice(0, UNTRUSTED_CUT).replace(/>>>/g, '>> >')} >>>`]
+  return [head, `<<<UNTRUSTED ${oneLine(s.untrustedText, UNTRUSTED_CUT)} >>>`]
+}
+
+/** Header, then whole lines up to the section's cap and the head's budget; the rest is one "... N more" line. */
+function section(out: string[], used: { n: number }, name: string, label: string, lines: string[], cap: number, after: number): void {
+  out.push(`${name}:`)
+  used.n += name.length + 2
+  let shown = 0
+  for (const line of lines) {
+    const more = `... ${String(lines.length - shown)} more ${label}`.length + 1
+    if (shown >= cap || used.n + line.length + 1 + more + after * SECTIONS_AFTER_HEADER > HEAD_LIMIT) break
+    out.push(line)
+    used.n += line.length + 1
+    shown++
+  }
+  if (shown < lines.length) {
+    const line = `... ${String(lines.length - shown)} more ${label}`
+    out.push(line)
+    used.n += line.length + 1
+  }
 }
 
 /** What Regent reads at each wake: ids and states only, the clock line first, untrusted text fenced. */
 export function buildSnapshot(i: SnapshotInput): string {
-  const head: string[] = [
-    `now: ${new Date(i.now).toISOString()}`,
-    `presence: ${presenceText(i.presence)}`,
-    'goals:',
-    ...i.goals.map((g) => `${g.id} [${g.status}] ${g.title}${g.deadline === undefined ? '' : `, due ${hhmm(g.deadline)}`}${g.watching.length > 0 ? ` · watching ${g.watching.map(subjectKey).join(' ')}` : ''}`),
-    'items:',
-    ...i.items.map((t) => `${subjectKey(t.subject)} ${t.state} since ${hhmm(t.since)}${Object.keys(t.facts).length > 0 ? ` · ${facts(t.facts)}` : ''}`),
-    'offers:',
-    ...i.offers.filter((o) => o.state === 'offered').map((o) => `${o.id} [${o.state}, ${o.importance}] ${o.summary}`),
-    'sessions:',
-    ...i.sessions.map((s) => `${s.id} ${s.status} "${s.title.slice(0, TITLE_CUT)}"`),
-    'signals:',
-  ]
+  const head: string[] = [`now: ${new Date(i.now).toISOString()}`, `presence: ${presenceText(i.presence)}`]
+  const used = { n: head.join('\n').length + 1 }
+  const goalLine = (g: Goal): string => {
+    const shown = g.watching.slice(0, WATCHING_SHOWN).map(key).join(' ')
+    const extra = g.watching.length > WATCHING_SHOWN ? ` +${String(g.watching.length - WATCHING_SHOWN)}` : ''
+    return `${field(g.id)} [${g.status}] ${field(g.title)}${g.deadline === undefined ? '' : `, due ${hhmm(g.deadline)}`}${g.watching.length > 0 ? ` · watching ${shown}${extra}` : ''}`
+  }
+  section(head, used, 'goals', 'goals', i.goals.map(goalLine), CAPS.goals, 3)
+  section(head, used, 'items', 'items', i.items.map((t) => `${key(t.subject)} ${field(t.state)} since ${hhmm(t.since)}${Object.keys(t.facts).length > 0 ? ` · ${facts(t.facts)}` : ''}`), CAPS.items, 2)
+  section(head, used, 'offers', 'offers', i.offers.filter((o) => o.state === 'offered').map((o) => `${field(o.id)} [${o.state}, ${o.importance}] ${field(o.summary)}`), CAPS.offers, 1)
+  section(head, used, 'sessions', 'sessions', i.sessions.map((s) => `${field(s.id)} ${field(s.status)} "${field(s.title)}"`), CAPS.sessions, 0)
+  head.push('signals:')
   let out = head.join('\n')
   let shown = 0
   for (const s of i.signals) {
@@ -59,7 +92,7 @@ export function buildSnapshot(i: SnapshotInput): string {
     shown++
   }
   if (shown < i.signals.length) out += `\n... ${String(i.signals.length - shown)} more signals`
-  return out.slice(0, LIMIT)
+  return out
 }
 
 /** True when the situation differs, not merely the clock. */
