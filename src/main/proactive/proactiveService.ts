@@ -9,17 +9,19 @@ export interface ProactiveServiceDeps {
   settings: () => ProactiveSettings
   saveSettings: (next: ProactiveSettings) => void
   now: () => number
-  agentToken: Pick<AgentToken, 'set' | 'clear'>
+  agentToken: Pick<AgentToken, 'set' | 'clear' | 'isSet'>
   /** Broadcasts `proactiveChanged`. */
   emit: (state: ProactiveState) => void
 }
 
+export type RunRoutineListener = (routineId: string) => void
 export type AnsweredListener = (offer: Offer, t: Transition) => void
 
 export class ProactiveService {
   readonly offers: OfferBook
   private suggestions: RuleSuggestion[] = []
   private readonly answered = new Set<AnsweredListener>()
+  private readonly runRoutineListeners = new Set<RunRoutineListener>()
   private undoHandler: ((entry: ActivityEntry) => Promise<string>) | null = null
 
   constructor(private readonly deps: ProactiveServiceDeps) {
@@ -30,7 +32,7 @@ export class ProactiveService {
     const s = this.deps.settings(), d = this.deps.store.read()
     return {
       enabled: s.enabled, shadow: s.shadow, offers: this.offers.all(), goals: d.goals,
-      activity: d.activity.slice(-200), suggestions: this.suggestions, agentTokenSet: d.agentToken !== null,
+      activity: d.activity.slice(-200), suggestions: this.suggestions, agentTokenSet: this.deps.agentToken.isSet(),
     }
   }
 
@@ -52,6 +54,14 @@ export class ProactiveService {
   }
 
   onAnswered(l: AnsweredListener): () => void { this.answered.add(l); return () => { this.answered.delete(l) } }
+
+  /** Asks the engine to run a routine now; an id that is no routine does nothing. */
+  runRoutine(id: string): void {
+    if (!this.deps.settings().routines.some((r) => r.id === id)) return
+    for (const l of this.runRoutineListeners) l(id)
+  }
+
+  onRunRoutine(l: RunRoutineListener): () => void { this.runRoutineListeners.add(l); return () => { this.runRoutineListeners.delete(l) } }
 
   goalAction(id: string, action: GoalAction): void {
     const now = this.deps.now()

@@ -1,5 +1,36 @@
 import type { GoalAction, OfferAnswer, RuleAction } from '@shared/domain/proactive'
-import { surface } from './policy'
+import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
+import { readSavedSettings, saveInstantSetting } from './settingsStore'
+import { attempt, surface } from './policy'
+
+type ProactiveUpdate = Partial<ProactiveSettings> | ((saved: ProactiveSettings) => Partial<ProactiveSettings>)
+
+/** The save in progress: the next one starts when it ends, so each reads what the one before wrote. */
+let saving: Promise<unknown> = Promise.resolve()
+
+/**
+ * Saves part of the proactive settings at once (a failure is a toast). Saves run one after another,
+ * each reading the saved settings when its turn comes, so two quick changes to different fields both
+ * stay. Pass a function to build the change from the saved value (a list edited in place), never from
+ * what a component rendered.
+ */
+export function saveProactive(update: ProactiveUpdate): void {
+  const turn = saving.then(async () => {
+    const saved = (await readSavedSettings()).proactive
+    const patch = typeof update === 'function' ? update(saved) : update
+    await saveInstantSetting({ proactive: { ...saved, ...patch } })
+  })
+  saving = attempt(turn, 'Could not save the proactive settings')
+}
+
+export function runRoutineNow(routineId: string): void {
+  surface(window.apiary.proactiveRunRoutine(routineId), 'Could not start the routine')
+}
+
+/** `null` forgets the token. It is never read back: the state only says whether one is set. Resolves to whether it was saved. */
+export function setAgentToken(token: string | null): Promise<boolean> {
+  return attempt(window.apiary.proactiveSetAgentToken(token), 'Could not save the token')
+}
 
 /** Returned policy: the card shows main's refusal ("already declined") inline; null means it took. */
 export function answerOffer(offerId: string, answer: OfferAnswer): Promise<string | null> {

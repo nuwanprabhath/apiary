@@ -48,8 +48,8 @@ describe('the agents\' read-only token', () => {
 
   it('refuses a token of the wrong shape with a sentence', async () => {
     const { token } = build()
-    await expect(token.set('short')).rejects.toThrow(/20 to 200/)
-    await expect(token.set(`${TOKEN} `)).rejects.toThrow(/20 to 200/)
+    await expect(token.set('short')).rejects.toThrow(/8 to 200/)
+    await expect(token.set(`${TOKEN} x`)).rejects.toThrow(/8 to 200/)
     expect(token.isSet()).toBe(false)
   })
 

@@ -1,6 +1,8 @@
 import { isOneOf, isRecord } from '../guards'
 
 export type Importance = 'minor' | 'important' | 'urgent'
+/** The most subjects one goal watches. */
+export const MAX_WATCHING = 20
 export const IMPORTANCES: readonly Importance[] = ['minor', 'important', 'urgent']
 export const IMPORTANCE_RANK: Record<Importance, number> = { minor: 0, important: 1, urgent: 2 }
 
@@ -230,11 +232,11 @@ export function isRuleAction(v: unknown): v is RuleAction {
 
 export const isProactiveId = isId
 
-/** A GitLab access token as typed: 20 to 200 letters, digits, dashes or underscores. */
-export const isAgentToken = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{20,200}$/.test(v)
-
 /** The project segment of a GitLab REST path that `glab api` is given: a numeric id, or a path with only `%2F` escaped. */
 export const GITLAB_PROJECT_SEGMENT = '(?:\\d+|[A-Za-z0-9_.-]+(?:%2[Ff][A-Za-z0-9_.-]+)+)'
+
+/** A token to keep, or null to forget it: one line, no spaces, 8 to 200 characters. */
+export const isAgentTokenOrNull = (v: unknown): v is string | null => v === null || (typeof v === 'string' && v.length >= 8 && v.length <= 200 && /^\S+$/.test(v))
 
 /** What the gate judges: the action, the offer it claims (if any), and whose turn asked. */
 export interface GatedCall { action: OfferAction; offerId: string | null; origin: 'user' | 'slack' | 'note' | 'cycle' | 'own' | 'proactive' }

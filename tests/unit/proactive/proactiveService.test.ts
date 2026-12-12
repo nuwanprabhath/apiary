@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Offer, ProactiveState } from '@shared/domain/proactive'
 import { PROACTIVE_DEFAULTS, type ProactiveSettings } from '@shared/settings/proactiveSettings'
+import type { CodeCipher } from '../../../src/main/fs/codeCipher'
+import { AgentToken } from '../../../src/main/proactive/agentToken'
 import { ProactiveService } from '../../../src/main/proactive/proactiveService'
 import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
 
@@ -20,7 +22,7 @@ function build(settings: ProactiveSettings = PROACTIVE_DEFAULTS) {
   const emitted: ProactiveState[] = []
   const saved: ProactiveSettings[] = []
   const service = new ProactiveService({
-    store, settings: () => settings, saveSettings: (s) => { saved.push(s) }, now: () => 50, emit: (s) => { emitted.push(s) }, agentToken: { set: async () => {}, clear: () => {} },
+    store, settings: () => settings, saveSettings: (s) => { saved.push(s) }, now: () => 50, emit: (s) => { emitted.push(s) }, agentToken: { set: async () => {}, clear: () => {}, isSet: () => false },
   })
   return { service, store, emitted, saved }
 }
@@ -63,5 +65,27 @@ describe('ProactiveService', () => {
     service.ruleAction('', { kind: 'acceptSuggestion', suggestionId: 's1' })
     expect(saved).toHaveLength(1)
     expect(saved[0]?.rules.map((r) => [r.id, r.source])).toEqual([['s1', 'suggested']])
+  })
+
+  it('Run now tells the listeners the routine id, and ignores an id that is no routine', () => {
+    const { service } = build()
+    const heard: string[] = []
+    service.onRunRoutine((id) => { heard.push(id) })
+    service.runRoutine('morning-triage')
+    service.runRoutine('nope')
+    expect(heard).toEqual(['morning-triage'])
+  })
+
+  it('a token is kept sealed by the one AgentToken and only its presence is reported; null forgets it', async () => {
+    const { store } = build()
+    const cipher: CodeCipher = { available: async () => true, encrypt: async (t) => `sealed:${t}`, decrypt: async (e) => ({ text: e.slice(7), stale: false }) }
+    const agentToken = new AgentToken(store, cipher)
+    const service = new ProactiveService({ store, settings: () => PROACTIVE_DEFAULTS, saveSettings: () => {}, now: () => 50, emit: () => {}, agentToken })
+    await service.setAgentToken('glpat-abcdefgh')
+    expect(store.read().agentToken).toBe('sealed:glpat-abcdefgh')
+    expect(JSON.stringify(service.state())).not.toContain('glpat')
+    expect(service.state().agentTokenSet).toBe(true)
+    await service.setAgentToken(null)
+    expect(service.state().agentTokenSet).toBe(false)
   })
 })

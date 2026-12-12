@@ -20,7 +20,7 @@ function build() {
   vi.useFakeTimers()
   const dir = mkdtempSync(join(tmpdir(), 'proactive-keeper-'))
   const store = new ProactiveStore({ main: join(dir, 'p.json'), actions: join(dir, 'a.json') })
-  const service = new ProactiveService({ store, settings: () => PROACTIVE_DEFAULTS, saveSettings: () => {}, now: () => 5, emit: () => {}, agentToken: { set: async () => {}, clear: () => {} } })
+  const service = new ProactiveService({ store, settings: () => PROACTIVE_DEFAULTS, saveSettings: () => {}, now: () => 5, emit: () => {}, agentToken: { set: async () => {}, clear: () => {}, isSet: () => false } })
   service.addOffer(offer())
   return service
 }

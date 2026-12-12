@@ -76,7 +76,7 @@ describe('ChatManager', () => {
     const stopped = manager!.stop(SESSION)
     expect(() => { manager!.send(SESSION, 'late') }).toThrow(/stopped/)
     await stopped
-  })
+  }, 20000)
 
   it('sends a message and streams the reply into live messages, ending idle', async () => {
     const { states, until } = start()

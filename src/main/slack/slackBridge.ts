@@ -178,13 +178,15 @@ export class SlackBridge {
   /**
    * Posts Markdown to the channel (thread null) or a thread, split when long; resolves with the first post's `ts`.
    * A post to a thread answers the owner's messages waiting there (they turn from eyes to a tick) unless `answers` is false.
+   * `plain` posts text that is already Slack's own (escaped, with Apiary's own mentions): no Markdown conversion,
+   * which would turn `[text](target)` in untrusted words into a link or a ping, and no `#12` linking.
    */
-  async post(thread: string | null, text: string, o: { answers?: boolean } = {}): Promise<string> {
+  async post(thread: string | null, text: string, o: { answers?: boolean; plain?: boolean } = {}): Promise<string> {
     const channel = this.store.state.channel
     if (channel === null) throw new Error('No Slack channel is set.')
-    const repo = await this.repoFor(thread)
+    const body = o.plain === true ? text : linkReferences(markdownToSlack(text), await this.repoFor(thread))
     let first: string | null = null
-    for (const piece of splitForSlack(linkReferences(markdownToSlack(text), repo))) {
+    for (const piece of splitForSlack(body)) {
       const ts = await this.api.post(channel.id, piece, thread)
       first ??= ts
     }

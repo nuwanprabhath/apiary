@@ -30,6 +30,7 @@ import { residentStatusReport } from './residentStatusReport'
 import { isOnDuty } from '@shared/residentSchedule'
 import { ResidentClock, lifecycleStep } from './residentLifecycle'
 import { PendingChecks } from './pendingChecks'
+import { runKindSignals } from './kindSignals'
 import { StatusPush } from './statusPush'
 import { programDataControl } from './residentProgramData'
 import { residentStatus, type Resident } from './residentStatus'
@@ -112,6 +113,7 @@ export class ResidentService {
   private desk: DeskControls | null = null
   private readonly digest: ResidentDigest
   private readonly turnEnded = new Listeners<[ResidentTurn]>()
+  private readonly kindSignals = new Listeners<[string, string]>()
   private readonly recovery = new ResidentRecovery({
     now: () => this.now().getTime(),
     note: (id, o) => { this.outside.note(id, o) },
@@ -204,6 +206,9 @@ export class ResidentService {
 
   /** Every finished turn of every resident. Returns how to remove the listener. */
   onTurnEnded(listener: (e: ResidentTurn) => void): () => void { return this.turnEnded.add(listener) }
+
+  /** The stdout of a kind's `signals` command, after each of its cycle turns. Returns how to remove the listener. */
+  onKindSignals(listener: (residentId: string, stdout: string) => void): () => void { return this.kindSignals.add(listener) }
 
   /** The waiting permission requests of a resident, each time its list changes. Returns how to remove the listener. */
   onPermissions(listener: (residentId: string, requests: ResidentPermissionRequest[]) => void): () => void { return this.permissionsHeard.add(listener) }
@@ -314,6 +319,15 @@ export class ResidentService {
     })
   }
 
+  private readSignals(r: Resident): void {
+    const signals = r.kind.signals
+    if (signals === undefined || r.kind.setup(r.config) !== null) return
+    fireAndForget(
+      runKindSignals(r.config.id, signals.argv, (argv) => this.runIn(r, argv), (id, stdout) => { this.kindSignals.emit(id, stdout) }),
+      'residents',
+    )
+  }
+
   private runIn(r: Resident, argv: string[], extraEnv: Record<string, string> = {}): Promise<string> {
     const env = { ...this.deps.launchEnv(), ...(r.kind.env?.(r.config, r.space.dir) ?? {}), ...extraEnv }
     return this.run(expandArgv(argv, { options: r.config.options, bins: r.kind.bins }), r.space.dir, env)
@@ -391,7 +405,10 @@ export class ResidentService {
         this.statusChanged()
         this.hearPermissions(r)
       },
-      onTurnEnded: (r, origin, text) => { this.turnEnded.emit({ residentId: r.config.id, text, origin }) },
+      onTurnEnded: (r, origin, text) => {
+        this.turnEnded.emit({ residentId: r.config.id, text, origin })
+        if (origin === 'cycle') this.readSignals(r)
+      },
     })
     this.residents.set(config.id, created)
     return created

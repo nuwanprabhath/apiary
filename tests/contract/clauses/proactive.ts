@@ -31,8 +31,19 @@ export function defineProactiveClauses(ctx: Ctx): void {
       await expect(ctx.api.proactiveRuleAction('', { kind: 'delete' })).rejects.toThrow()
     })
 
-    it('a token is stored sealed and only whether one is set is shown; a malformed one is refused; null removes it', async () => {
+    it('Run now resolves for a routine and for an id that is none, and a malformed id is refused', async () => {
+      await expect(ctx.api.proactiveRunRoutine('morning-triage')).resolves.toBeUndefined()
+      await expect(ctx.api.proactiveRunRoutine('no-such-routine')).resolves.toBeUndefined()
+      await expect(ctx.api.proactiveRunRoutine('')).rejects.toThrow()
+    })
+
+    it('a malformed token is refused; null forgets it and tells every window; a remote window may not touch it', async () => {
+      await expect(ctx.api.proactiveSetAgentToken('two words here')).rejects.toThrow()
       await expect(ctx.api.proactiveSetAgentToken('short')).rejects.toThrow()
+      if (ctx.bridge.remote?.unavailable.has('proactiveSetAgentToken') === true) {
+        await expect(ctx.api.proactiveSetAgentToken(null)).rejects.toThrow(/remote window/)
+        return
+      }
       const heard = ctx.heard.count('proactiveChanged')
       await ctx.api.proactiveSetAgentToken(null)
       await expect.poll(() => ctx.heard.count('proactiveChanged')).toBeGreaterThan(heard)

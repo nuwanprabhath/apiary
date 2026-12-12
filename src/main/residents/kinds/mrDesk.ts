@@ -120,6 +120,7 @@ export function createMrDesk(deps: KindDeps): ResidentKind {
     },
     bins: { mra: () => ['python3', script()] },
     cycle: { everyMinutes: CYCLE_DEFAULT_MINUTES, prompt: CYCLE_PROMPT, doing: CYCLE_DOING },
+    signals: { argv: ['{bin:mra}', 'signals', '--json'] },
     pending: { argv: ['{bin:mra}', 'drafts'], everyMinutes: DRAFTS_CHECK_MINUTES, read: draftsPending },
     instantMatches: false,
     setup: (config: ResidentConfig) => {

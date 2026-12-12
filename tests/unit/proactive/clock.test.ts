@@ -1,0 +1,232 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Routine, Signal } from '@shared/domain/proactive'
+import { ProactiveClock, type ClockDeps } from '../../../src/main/proactive/watchers/clock'
+import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
+
+const NOON = new Date(2026, 11, 14, 12, 0).getTime()
+const routine = (id: string, time: string): Routine => ({ id, name: id, enabled: true, days: [0, 1, 2, 3, 4, 5, 6], time, instructions: 'x', allowsInvestigate: false })
+
+let dir: string
+let signals: Signal[]
+let missed: string[]
+let store: ProactiveStore
+let routines: Routine[]
+let inHours: boolean
+let delays: number[]
+
+const make = (over: Partial<ClockDeps> = {}): ProactiveClock => new ProactiveClock({
+  store, routines: () => routines, sink: (s) => signals.push(s), onMissed: (r) => missed.push(r.id),
+  now: () => Date.now(), setTimer: (fn, ms) => { delays.push(ms); return setTimeout(fn, ms) }, clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+  reviewEveryMinutes: () => 30, inWorkHours: () => inHours, ...over,
+})
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.setSystemTime(NOON)
+  dir = mkdtempSync(join(tmpdir(), 'clock-'))
+  store = new ProactiveStore({ main: join(dir, 'p.json'), actions: join(dir, 'a.json') })
+  signals = []
+  missed = []
+  routines = []
+  inHours = false
+  delays = []
+})
+afterEach(() => { vi.useRealTimers(); rmSync(dir, { recursive: true, force: true }) })
+
+const kinds = (): string[] => signals.map((s) => s.kind)
+
+describe('ProactiveClock', () => {
+  it('arms one timer at the earliest item, capped at 5 minutes', () => {
+    const c = make()
+    routines = [routine('late', '23:00')]
+    store.update((d) => ({ ...d, routineRuns: { late: NOON - 1 } }))
+    c.start()
+    expect(delays.at(-1)).toBe(5 * 60_000)
+    c.stop()
+    c.add(NOON + 60_000, 'soon')
+    c.start()
+    expect(delays.at(-1)).toBe(60_000)
+    c.stop()
+  })
+
+  it('a check-back fires once; done removes it from the store', () => {
+    const c = make()
+    const cb = c.add(NOON + 1000, 'look again', { type: 'session', id: 's1' })
+    c.start()
+    vi.advanceTimersByTime(10 * 60_000)
+    expect(signals.filter((s) => s.kind === 'checkBackDue')).toHaveLength(1)
+    expect(signals[0]?.subject).toEqual({ type: 'checkBack', id: cb.id })
+    c.done(cb.id)
+    expect(c.list()).toHaveLength(0)
+    expect(store.read().checkBacks).toHaveLength(0)
+    c.stop()
+  })
+
+  it('reviews every interval, only in work hours', () => {
+    inHours = true
+    const c = make()
+    c.start()
+    vi.advanceTimersByTime(65 * 60_000)
+    expect(kinds().filter((k) => k === 'reviewDue').length).toBeGreaterThanOrEqual(2)
+    expect(signals[0]?.subject).toEqual({ type: 'routine', id: 'situation-review' })
+    inHours = false
+    signals.length = 0
+    vi.advanceTimersByTime(65 * 60_000)
+    expect(kinds()).not.toContain('reviewDue')
+    c.stop()
+  })
+
+  it('after wake it settles, then fires overdue items once each in time order', async () => {
+    const c = make({ settleMs: 30_000 })
+    routines = [routine('r1', '11:00')]
+    c.add(NOON - 3 * 60_000, 'b')
+    c.add(NOON - 5 * 60_000, 'a')
+    c.start()
+    const p = c.resumed()
+    await vi.advanceTimersByTimeAsync(29_000)
+    expect(signals).toHaveLength(0)
+    await vi.advanceTimersByTimeAsync(2_000)
+    await p
+    expect(signals.map((s) => s.kind)).toEqual(['routineDue', 'checkBackDue', 'checkBackDue'])
+    const ids = c.list().map((x) => x.id)
+    expect(signals.slice(1).map((s) => (s.subject as { id: string }).id)).toEqual([ids[1], ids[0]])
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(signals).toHaveLength(3)
+    c.stop()
+  })
+
+  it('a routine over 2 h late is reported missed, not fired', () => {
+    routines = [routine('old', '08:00')]
+    const c = make()
+    c.start()
+    vi.advanceTimersByTime(1000)
+    expect(missed).toEqual(['old'])
+    expect(kinds()).not.toContain('routineDue')
+    c.stop()
+  })
+
+  it('last-run times persist across a new clock over the same store', () => {
+    routines = [routine('r1', '11:00')]
+    const a = make()
+    a.start()
+    vi.advanceTimersByTime(1000)
+    a.stop()
+    expect(kinds()).toEqual(['routineDue'])
+    const b = make()
+    b.start()
+    vi.advanceTimersByTime(1000)
+    b.stop()
+    expect(kinds()).toEqual(['routineDue'])
+  })
+
+  describe('settle wait', () => {
+    it('stop during the wait prevents the fire', async () => {
+      const c = make({ settleMs: 30_000 })
+      c.add(NOON - 1000, 'x')
+      c.start()
+      const p = c.resumed()
+      await vi.advanceTimersByTimeAsync(10_000)
+      c.stop()
+      await p
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(signals).toHaveLength(0)
+    })
+
+    it('a second resumed restarts the one wait and fires once', async () => {
+      const c = make({ settleMs: 30_000 })
+      c.add(NOON - 1000, 'x')
+      c.start()
+      const p1 = c.resumed()
+      await vi.advanceTimersByTimeAsync(20_000)
+      const p2 = c.resumed()
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(signals).toHaveLength(0)
+      await vi.advanceTimersByTimeAsync(11_000)
+      await Promise.all([p1, p2])
+      expect(kinds()).toEqual(['checkBackDue'])
+      c.stop()
+    })
+
+    it('an add during the wait does not fire before it ends', async () => {
+      const c = make({ settleMs: 30_000 })
+      c.start()
+      const p = c.resumed()
+      await vi.advanceTimersByTimeAsync(5_000)
+      c.add(Date.now() - 1, 'late')
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(signals).toHaveLength(0)
+      await vi.advanceTimersByTimeAsync(20_000)
+      await p
+      expect(kinds()).toEqual(['checkBackDue'])
+      c.stop()
+    })
+
+    it('resumed before start does nothing', async () => {
+      const c = make()
+      c.add(NOON - 1000, 'x')
+      await c.resumed()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(signals).toHaveLength(0)
+      expect(delays).toHaveLength(0)
+    })
+  })
+
+  it('a sink that throws for the first item still gets the later ones', () => {
+    let calls = 0
+    const c = make({ sink: (s) => { calls += 1; if (calls === 1) throw new Error('boom'); signals.push(s) } })
+    c.add(NOON - 2000, 'a')
+    c.add(NOON - 1000, 'b')
+    c.start()
+    vi.advanceTimersByTime(1000)
+    expect(signals).toHaveLength(1)
+    expect(calls).toBe(2)
+    c.stop()
+  })
+
+  it('a routine missed across midnight is reported, one within the window is fired', () => {
+    vi.setSystemTime(new Date(2026, 11, 15, 0, 30).getTime())
+    routines = [routine('late-night', '23:00'), routine('early-evening', '20:00')]
+    const c = make()
+    c.start()
+    vi.advanceTimersByTime(1000)
+    expect(kinds()).toEqual(['routineDue'])
+    expect(missed).toEqual(['early-evening'])
+    c.stop()
+  })
+
+  it.each([0, Number.NaN])('a review interval of %s is floored and does not spin', (every) => {
+    inHours = true
+    const c = make({ reviewEveryMinutes: () => every })
+    c.start()
+    vi.advanceTimersByTime(65 * 60_000)
+    const n = kinds().filter((k) => k === 'reviewDue').length
+    expect(n).toBeGreaterThan(0)
+    expect(n).toBeLessThanOrEqual(65)
+    c.stop()
+  })
+
+  it('an overdue check-back that is not done fires once across many ticks', () => {
+    const c = make()
+    c.add(NOON - 1000, 'x')
+    c.start()
+    vi.advanceTimersByTime(20 * 60_000)
+    expect(kinds()).toEqual(['checkBackDue'])
+    c.stop()
+  })
+
+  it('a fresh clock over the same store signals an overdue check-back again', () => {
+    const a = make()
+    a.add(NOON - 1000, 'x')
+    a.start()
+    vi.advanceTimersByTime(1000)
+    a.stop()
+    const b = make()
+    b.start()
+    vi.advanceTimersByTime(1000)
+    b.stop()
+    expect(kinds()).toEqual(['checkBackDue', 'checkBackDue'])
+  })
+})

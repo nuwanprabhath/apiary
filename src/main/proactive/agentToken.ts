@@ -1,4 +1,4 @@
-import { isAgentToken } from '@shared/domain/proactive'
+import { isAgentTokenOrNull } from '@shared/domain/proactive'
 import type { CodeCipher } from '../fs/codeCipher'
 import type { ProactiveStore } from './proactiveStore'
 
@@ -12,7 +12,7 @@ export class AgentToken {
   constructor(private readonly store: ProactiveStore, private readonly cipher: CodeCipher) {}
 
   async set(token: string): Promise<void> {
-    if (!isAgentToken(token)) throw new Error('A GitLab token is 20 to 200 letters, digits, dashes or underscores.')
+    if (!isAgentTokenOrNull(token)) throw new Error('A GitLab token is one line with no spaces, 8 to 200 characters.')
     if (!(await this.cipher.available())) throw new Error('The system keychain is not available, so the token cannot be stored safely.')
     const sealed = await this.cipher.encrypt(token)
     this.store.update((d) => ({ ...d, agentToken: sealed }))

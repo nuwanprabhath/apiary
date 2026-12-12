@@ -26,6 +26,7 @@ export function startBackgroundWork(container: Container): () => Promise<void> {
       ofSession: (id) => container.service.repoWebLocation({ kind: 'session', id }),
       mrDesk: () => mrDeskRepo(container.settingsService.get().residents),
     },
+    proactive: null,
     memory: {
       onKilled: (listener) => isolation.onKilled(listener),
       onPressure: (listener) => watch.onPressure(listener),

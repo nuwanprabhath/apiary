@@ -14,12 +14,16 @@ export interface ProactiveData {
   goals: Goal[]
   checkBacks: CheckBack[]
   activity: ActivityEntry[]
+  /** When each routine last ran, by routine id. */
+  routineRuns: Record<string, number>
   /** The agents' read_api token, sealed by `CodeCipher`. Never sent to a renderer. */
   agentToken: string | null
 }
 export interface ActionData { events: ActionEvent[] }
 
-const nothingStored = (): ProactiveData => ({ offers: [], evidence: [], goals: [], checkBacks: [], activity: [], agentToken: null })
+const nothingStored = (): ProactiveData => ({ offers: [], evidence: [], goals: [], checkBacks: [], activity: [], routineRuns: {}, agentToken: null })
+const runs = (v: unknown): Record<string, number> =>
+  (isRecord(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, number] => typeof e[1] === 'number')) : {})
 const entries = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 
 /** Saves are coalesced to at most one per `SAVE_MS` for each file. */
@@ -46,6 +50,7 @@ export class ProactiveStore {
       parse: (raw) => (isRecord(raw) ? {
         offers: entries(raw.offers).filter(isOffer), evidence: entries(raw.evidence).filter(isOfferEvidence), goals: entries(raw.goals).filter(isGoal),
         checkBacks: entries(raw.checkBacks).filter(isCheckBack), activity: entries(raw.activity).filter(isActivityEntry),
+        routineRuns: runs(raw.routineRuns),
         agentToken: typeof raw.agentToken === 'string' ? raw.agentToken : null,
       } : nothingStored()),
     })

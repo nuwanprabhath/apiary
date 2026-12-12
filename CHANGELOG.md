@@ -8,17 +8,23 @@ All notable changes to Apiary are documented here. Format follows
 
 ### Added
 
+- The MR desk reports conflicts, failed MR pipelines, reviewers asking for a pipeline run and stale drafts to Regent.
 - Proactive Regent's foundation: offers, goals and settings (off by default). Six channels (`proactiveState`, `proactiveAnswer`, `proactiveGoalAction`, `proactiveRuleAction`, `proactiveUndo`, `proactiveChanged`), two private files (`proactive.json`, `proactive-actions.json`) and a `proactive` setting.
 - Regent's write tools refuse to act on their own unless you approved an offer or taught it a rule; CI retries and cancels go through a card in GitLab's own words.
 - Regent works out whether you are at the machine, away or outside your hours (away detection is off unless you turn it on), and picks Apiary or Slack accordingly.
 - Regent notices a session waiting on an obvious go-ahead, a pipeline run its session never followed up, and a session that died or stalled.
 - Regent learns from your answers and from what you do yourself (actions only, no text), and offers to stop asking once you have said yes to the same thing three times.
 - Regent's popup has Offers, Goals and Activity tabs: answer offers, confirm or dismiss goals Regent inferred, and see what it did on its own.
+- Regent keeps a board of your goals, inferred ones marked as such, and the pipelines, MRs and sessions each depends on.
 - Regent watches the pipelines your goals and routines depend on, with one batched GitLab call per project, and notices stuck, overrunning, blocked, failed and finished runs.
 - Proactive turns have no shell: Regent can act only through Apiary's own tools while it works on its own (a hook reads what started each turn), and a turn claude starts itself after a background task now reports the turn that started the task (a proactive one stays proactive). The same hook never pre-approves a tool (it only denies; Claude Code's permission flow still decides everything else), fails closed when it errors or `node` is missing, and blocks the common spellings of `git push` and of GitLab CI and merge-request writes in Regent's shell (flags after the path, `-C`, `env` prefixes, `bash -lc`, shell keywords, glab aliases, line continuations, `glab api` with fields). It is a guard against mistakes, not a sandbox.
+- Routines run at their time on their days; Regent can set itself a check-back; after the machine wakes, overdue items run once each, in order.
+- On Slack, each offer is a message with numbered choices; reply in its thread. `off today`, `back`, `pause 2h`, `brief` and `goals` work in the channel.
+- Settings → Regent → Proactive: hours, away detection, how much Regent may do alone, learned rules, routines (with Run now), shadow mode, and a consent box per kind of processing. Two channels (`proactiveRunRoutine`, `proactiveSetAgentToken`) back Run now and the read-only GitLab token field.
 
 ### Fixed
 
+- The chat clause on a message sent while the chat is being stopped failed on a loaded machine: it waits for a full turn from a chat process started through a login shell under the default 5 s; it now waits 20 s, as the other chat clauses do. `ChatSession` was not at fault: `stopping` is set synchronously, before any later `send`.
 - The contract clause on a chat running while a background task is in flight failed on a loaded machine: its waits gave the chat process 5 s to start through a login shell and finish its turn, where it was heard from after 4 s; they now wait 20 s, as the other chat clauses do.
 
 ### Security

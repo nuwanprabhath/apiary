@@ -23,6 +23,11 @@ export function grantPrivacy(feature: PrivacyFeature): void {
   surface(window.apiary.privacyGrant(feature), 'Could not save your choice')
 }
 
+/** Policy 3: a dialog waits for the grant and shows a refusal itself. */
+export function grantPrivacyAndWait(feature: PrivacyFeature): Promise<void> {
+  return window.apiary.privacyGrant(feature)
+}
+
 export function revokePrivacy(feature: PrivacyFeature, alsoPurge: boolean): void {
   surface(window.apiary.privacyRevoke(feature, alsoPurge), 'Could not withdraw your consent')
 }
