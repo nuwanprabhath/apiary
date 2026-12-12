@@ -5,7 +5,7 @@ import { connect, createServer, type Server, type Socket } from 'node:net'
 import { join } from 'node:path'
 import { IPC, type InvokeKey, type IpcKey, type SendKey } from '@shared/ipc/contract'
 import { errorMessage } from '@shared/errors'
-import type { ChatPush } from '@shared/domain/chat'
+import { chatHoldKey, closeIfOverfull } from './congestion'
 import { isRecord } from '@shared/guards'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
 import { log } from '../log/logger'
@@ -77,23 +77,6 @@ interface Live { id: string; client: string; connectedAt: number; windows: Map<n
  *
  * Logged: connections opening and closing, refusals. Never a payload.
  */
-/** The (window, session) a `chatChanged` is for, or null for any other message. */
-function chatHoldKey(message: ServerMessage): string | null {
-  if (message.t !== 'event' || message.channel !== IPC.chatChanged.channel) return null
-  const push: ChatPush | undefined = message.args[0] as ChatPush | undefined
-  if (push === undefined) return null
-  return `${message.w}:${push.kind === 'full' ? push.state.sessionId : push.sessionId}`
-}
-
-/** A connection whose unsent bytes pass this is closed; the client reconnects. */
-const MAX_QUEUED_BYTES = 32 * 1024 * 1024
-
-function closeIfOverfull(socket: Socket): void {
-  if (socket.writableLength <= MAX_QUEUED_BYTES) return
-  log.warn('remote', 'connection queued too much; closing', { bytes: socket.writableLength })
-  socket.destroy()
-}
-
 export class RemoteServer {
   private server: Server | null = null
   /** The state last asked for, and the chain that gets `server` there one step at a time. */
