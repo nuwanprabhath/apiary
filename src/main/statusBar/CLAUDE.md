@@ -36,6 +36,8 @@ and only built-in is the Claude usage plugin.
 
 - `tests/unit/statusBarRegistry.test.ts`: lifecycle, a throwing plugin, settings routing.
 - `tests/unit/claudeUsage.test.ts`: parsing, pricing, presentation.
+- `tests/unit/claudeUsageTokens.test.ts`: `TokenAggregator` reads only appended bytes, starts a rewritten
+  file over, and runs one pass for concurrent calls.
 - `tests/unit/claudeUsageLimitHits.test.ts`: limit hits from transcripts, `Retry-After`, and the bar
   while the endpoint answers 429.
 - `tests/unit/claudeUsageConsent.test.ts`: nothing read before the answer; decline turns the plugin off.
@@ -60,6 +62,11 @@ and only built-in is the Claude usage plugin.
   totals tokens (`limitHits.ts`), each credited to its session's account (`UsageAccounts.accountOf`);
   a hit newer than the last fetch shows that window as 100% until its reset, on the bar, the
   dashboard and the residents' usage pause.
+- **Token totals are incremental.** `TokenAggregator` keeps per file an offset and sums per day and
+  model (never one object per message); a file that grew is read from its offset, one that did not
+  is read again from 0 and only its own sums are replaced. A message another file counted first is
+  remembered as skipped, so rewriting the first file hands it back. A rewrite that leaves the file
+  larger looks like an append and is not noticed.
 - **Polling speeds up at high usage** (`highUsagePollIntervalSeconds` once the 5-hour window reaches
   `highUsageThreshold`); both are settings.
 - **Cost is a list-price estimate**, not an invoice, and understated when a model has no known price.

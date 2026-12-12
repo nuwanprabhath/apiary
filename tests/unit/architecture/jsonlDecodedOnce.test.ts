@@ -8,9 +8,7 @@ import { read, walk } from './allowlist'
  * parses stream-json, a different format, and names its value `trimmed`, so it never matches.
  */
 const DECODER = 'src/main/transcript/claudeEntry.ts'
-const EXEMPT: Record<string, string> = {
-  'src/main/statusBar/claudeUsage/tokens.ts': 'reads only usage counts; not yet moved to decodeEntry (outside the decoder task\'s files)',
-}
+const EXEMPT: Record<string, string> = {}
 const PARSES_LINE = /JSON\.parse\(\s*line\s*\)/
 
 export function handDecoders(files: { rel: string; text: string }[]): string[] {

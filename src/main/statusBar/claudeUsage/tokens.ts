@@ -1,7 +1,6 @@
 import { createReadStream } from 'node:fs'
 import { readdir, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { createInterface } from 'node:readline'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
 import { parseLimitHit, type LimitHit } from './limitHits'
 import { costForTokens, hasPricing } from './pricing'
@@ -40,61 +39,206 @@ export interface TokenStats {
   computedAt: number
 }
 
-interface UsageEntry {
-  dedupeKey: string
-  epochMs: number
+interface Bucket {
+  dayMs: number
   model: string
   tokens: TokenBreakdown
+  requests: number
 }
+
+/** What one file contributed. Replaced whole when the file is rewritten. */
+interface FileState {
+  mtimeMs: number
+  size: number
+  /** Bytes consumed: the end of the last line taken. */
+  offset: number
+  hits: LimitHit[]
+  /** Per local day and model, the entries this file was first to see. */
+  buckets: Map<string, Bucket>
+  /** Dedupe key to timestamp, for the entries counted here. */
+  owned: Map<string, number>
+  /** Keys another file had already counted; they come back here if that file is rewritten. */
+  skipped: Map<string, number>
+  seq: number
+}
+
+/** Reads bytes [start, end) of a file. */
+export type RangeReader = (file: string, start: number, end: number) => AsyncIterable<Buffer>
+
+const readRange: RangeReader = (file, start, end) => createReadStream(file, { start, end: end - 1 })
 
 const DAYS = 7
 const MONTHS = 6
 
 /**
  * Token usage per message from Claude Code's transcripts (`<config>/projects/<slug>/*.jsonl`) —
- * the claude-usage-stats extension's aggregator. Files are cached by size and mtime, so a refresh
- * only re-reads what changed; messages are de-duplicated by message id + request id, because a
- * resumed or forked session copies earlier messages into its own file.
+ * the claude-usage-stats extension's aggregator. A file that only grew is read from where the last
+ * pass stopped; one that shrank or changed otherwise is read again from 0 and only its own
+ * contributions are replaced. Totals are kept as sums per day and model, not per message, and
+ * messages are de-duplicated by message id + request id, because a resumed or forked session copies
+ * earlier messages into its own file. Concurrent `compute()` calls share one pass.
  *
  * It runs on the main process, so it yields between files: the first pass over a large library
  * reads a lot, and a burst of it must not stall input routing (the search-index lesson in
  * src/main/search/CLAUDE.md). Only lines containing `"usage"` are parsed.
  */
 export class TokenAggregator {
-  /** Invalidated by the file's mtime and size: an entry is reused only while both still match. */
-  private readonly fileCache = new Map<string, { mtimeMs: number; size: number; entries: UsageEntry[]; hits: LimitHit[] }>()
+  /** Invalidated by the file's size and mtime: a larger file is read on from `offset`, any other change drops it. */
+  private readonly files = new Map<string, FileState>()
+  /** Invalidated by `release`, and by the window moving past the entry. Which file counted a key. */
+  private readonly owners = new Map<string, string>()
+  private inflight: Promise<TokenStats> | undefined
 
-  constructor(private readonly projectsDir: string, private readonly now: () => Date = () => new Date()) {}
+  constructor(
+    private readonly projectsDir: string,
+    private readonly now: () => Date = () => new Date(),
+    private readonly read: RangeReader = readRange,
+  ) {}
 
-  async compute(): Promise<TokenStats> {
+  compute(): Promise<TokenStats> {
+    this.inflight ??= this.run().finally(() => { this.inflight = undefined })
+    return this.inflight
+  }
+
+  private async run(): Promise<TokenStats> {
     const today = this.now()
     const dayStart = startOfLocalDay(today)
     dayStart.setDate(dayStart.getDate() - (DAYS - 1))
     const monthStart = new Date(today.getFullYear(), today.getMonth() - (MONTHS - 1), 1)
+    const windowMs = monthStart.getTime()
 
     const live = new Set<string>()
-    for (const file of await listJsonlFiles(this.projectsDir)) {
+    const queue = await listJsonlFiles(this.projectsDir)
+    for (let i = 0; i < queue.length; i++) {
+      const file = queue[i]
+      if (file === undefined) break
       let info
       try { info = await stat(file) } catch { continue }
       // Untouched since before the window: it cannot hold a line inside it.
-      if (info.mtimeMs < monthStart.getTime()) continue
+      if (info.mtimeMs < windowMs) continue
       live.add(file)
-      const cached = this.fileCache.get(file)
-      if (cached !== undefined && cached.mtimeMs === info.mtimeMs && cached.size === info.size) continue
-      this.fileCache.set(file, { mtimeMs: info.mtimeMs, size: info.size, ...(await parseFile(file, monthStart.getTime())) })
+      let state = this.files.get(file)
+      if (state !== undefined && state.mtimeMs === info.mtimeMs && state.size === info.size) continue
+      if (state !== undefined && info.size <= state.size) {
+        for (const other of this.release(file)) queue.push(other)
+        state = undefined
+      }
+      state ??= { mtimeMs: 0, size: 0, offset: 0, hits: [], buckets: new Map(), owned: new Map(), skipped: new Map(), seq: 0 }
+      this.files.set(file, state)
+      await this.readNew(file, state, info.size, windowMs)
+      state.mtimeMs = info.mtimeMs
+      state.size = info.size
       await new Promise((r) => { setImmediate(r) })
     }
-    for (const key of this.fileCache.keys()) if (!live.has(key)) this.fileCache.delete(key)
-    return this.aggregate(dayStart.getTime(), monthStart.getTime())
+    for (const file of [...this.files.keys()]) if (!live.has(file)) this.release(file)
+    this.prune(windowMs)
+    return this.aggregate(dayStart.getTime(), windowMs)
+  }
+
+  /** Drops a file's contributions; returns the files that had skipped a key it counted (they are dropped too, to be read again). */
+  private release(file: string): string[] {
+    const state = this.files.get(file)
+    this.files.delete(file)
+    if (state === undefined) return []
+    for (const key of state.owned.keys()) this.owners.delete(key)
+    const again: string[] = []
+    for (const [other, o] of this.files) {
+      if ([...state.owned.keys()].some((k) => o.skipped.has(k))) again.push(other)
+    }
+    return again.flatMap((other) => [other, ...this.release(other)])
+  }
+
+  private prune(windowMs: number): void {
+    for (const [file, state] of this.files) {
+      for (const [key, at] of state.owned) {
+        if (at >= windowMs) continue
+        state.owned.delete(key)
+        if (this.owners.get(key) === file) this.owners.delete(key)
+      }
+      for (const [key, at] of state.skipped) if (at < windowMs) state.skipped.delete(key)
+      for (const [key, b] of state.buckets) if (b.dayMs < windowMs) state.buckets.delete(key)
+    }
   }
 
   /** The limit hits Claude Code recorded in the transcripts the last `compute()` read. */
   limitHits(): LimitHit[] {
-    return [...this.fileCache.values()].flatMap((f) => f.hits)
+    return [...this.files.values()].flatMap((f) => f.hits)
+  }
+
+  private async readNew(file: string, state: FileState, size: number, windowMs: number): Promise<void> {
+    const sessionId = basename(file, '.jsonl')
+    const take = (text: string): 'skipped' | 'counted' | 'unparsed' => {
+      if (text.length > MAX_LINE || !text.includes('"usage"')) return 'skipped'
+      let obj: Record<string, unknown>
+      try { obj = JSON.parse(text) as Record<string, unknown> } catch { return 'unparsed' }
+      this.count(file, state, obj, sessionId, windowMs)
+      return 'counted'
+    }
+    let consumed = state.offset
+    let pending: Buffer[] = []
+    let carry = 0
+    let discarding = false
+    if (size > state.offset) {
+      for await (const chunk of this.read(file, state.offset, size)) {
+        let from = 0
+        for (;;) {
+          const nl = chunk.indexOf(0x0a, from)
+          if (nl === -1) {
+            carry += chunk.length - from
+            if (!discarding) pending.push(chunk.subarray(from))
+            if (carry > MAX_LINE * 4) { discarding = true; pending = [] }
+            break
+          }
+          if (!discarding) {
+            pending.push(chunk.subarray(from, nl))
+            take(Buffer.concat(pending).toString('utf8').replace(/\r$/, ''))
+          }
+          consumed += carry + (nl - from) + 1
+          pending = []
+          carry = 0
+          discarding = false
+          from = nl + 1
+        }
+      }
+    }
+    // A last line with no newline yet counts only once it parses; otherwise the next pass reads it again.
+    if (carry > 0 && !discarding && take(Buffer.concat(pending).toString('utf8')) === 'counted') consumed += carry
+    state.offset = consumed
+  }
+
+  private count(file: string, state: FileState, obj: Record<string, unknown>, sessionId: string, windowMs: number): void {
+    const hit = parseLimitHit(obj, sessionId)
+    if (hit !== null) state.hits.push(hit)
+    const message = (obj.message ?? {}) as Record<string, unknown>
+    const usage = message.usage as Record<string, unknown> | undefined
+    if (usage === undefined || typeof obj.timestamp !== 'string') return
+    const epochMs = Date.parse(obj.timestamp)
+    if (!Number.isFinite(epochMs) || epochMs < windowMs) return
+    const key = typeof message.id === 'string'
+      ? `${message.id}:${typeof obj.requestId === 'string' ? obj.requestId : ''}`
+      : `uuid:${typeof obj.uuid === 'string' ? obj.uuid : `${file}:${String(state.seq++)}`}`
+    const owner = this.owners.get(key)
+    if (owner !== undefined) {
+      if (owner !== file) state.skipped.set(key, epochMs)
+      return
+    }
+    this.owners.set(key, file)
+    state.owned.set(key, epochMs)
+    const model = typeof message.model === 'string' ? message.model : 'unknown'
+    const dayMs = startOfLocalDay(new Date(epochMs)).getTime()
+    const id = `${String(dayMs)}|${model}`
+    const bucket = state.buckets.get(id) ?? { dayMs, model, tokens: zero(), requests: 0 }
+    state.buckets.set(id, bucket)
+    addTo(bucket.tokens, {
+      input: num(usage.input_tokens),
+      output: num(usage.output_tokens),
+      cacheRead: num(usage.cache_read_input_tokens),
+      cacheCreate: num(usage.cache_creation_input_tokens),
+    })
+    bucket.requests++
   }
 
   private aggregate(dayStartMs: number, monthStartMs: number): TokenStats {
-    const seen = new Set<string>()
     const dayMap = new Map<string, DayUsage>()
     for (let i = 0; i < DAYS; i++) {
       const d = new Date(dayStartMs)
@@ -112,22 +256,22 @@ export class TokenAggregator {
     let hasUnpricedModel = false
     const byModel: TokenStats['byModel'] = {}
 
-    for (const { entries } of this.fileCache.values()) {
-      for (const e of entries) {
-        if (e.epochMs < monthStartMs || seen.has(e.dedupeKey)) continue
-        seen.add(e.dedupeKey)
-        const cost = costForTokens(e.model, e.tokens)
+    for (const { buckets } of this.files.values()) {
+      for (const b of buckets.values()) {
+        if (b.dayMs < monthStartMs) continue
+        const cost = costForTokens(b.model, b.tokens)
         if (cost === undefined) hasUnpricedModel = true
-        const month = monthMap.get(localMonthKey(new Date(e.epochMs)))
-        if (month !== undefined) { addTo(month, e.tokens); month.costUsd += cost ?? 0 }
-        if (e.epochMs < dayStartMs) continue
-        const day = dayMap.get(localDateKey(new Date(e.epochMs)))
-        if (day !== undefined) { addTo(day, e.tokens); day.costUsd += cost ?? 0 }
-        addTo(totals, e.tokens)
+        const at = new Date(b.dayMs)
+        const month = monthMap.get(localMonthKey(at))
+        if (month !== undefined) { addTo(month, b.tokens); month.costUsd += cost ?? 0 }
+        if (b.dayMs < dayStartMs) continue
+        const day = dayMap.get(localDateKey(at))
+        if (day !== undefined) { addTo(day, b.tokens); day.costUsd += cost ?? 0 }
+        addTo(totals, b.tokens)
         totalCostUsd += cost ?? 0
-        const m = (byModel[e.model] ??= { ...zero(), requests: 0, ...(hasPricing(e.model) ? { costUsd: 0 } : {}) })
-        addTo(m, e.tokens)
-        m.requests++
+        const m = (byModel[b.model] ??= { ...zero(), requests: 0, ...(hasPricing(b.model) ? { costUsd: 0 } : {}) })
+        addTo(m, b.tokens)
+        m.requests += b.requests
         if (m.costUsd !== undefined) m.costUsd += cost ?? 0
       }
     }
@@ -169,46 +313,6 @@ async function listJsonlFiles(projectsDir: string): Promise<string[]> {
 
 /** A line longer than this is a pasted file or an image, not a usage record — skipped unparsed. */
 const MAX_LINE = 1_000_000
-
-async function parseFile(file: string, windowStartMs: number): Promise<{ entries: UsageEntry[]; hits: LimitHit[] }> {
-  const entries: UsageEntry[] = []
-  const hits: LimitHit[] = []
-  const fileSessionId = basename(file, '.jsonl')
-  const stream = createReadStream(file, { encoding: 'utf8' })
-  const rl = createInterface({ input: stream, crlfDelay: Infinity })
-  try {
-    for await (const line of rl) {
-      if (line.length > MAX_LINE || !line.includes('"usage"')) continue
-      let obj: Record<string, unknown>
-      try { obj = JSON.parse(line) as Record<string, unknown> } catch { continue }
-      const hit = parseLimitHit(obj, fileSessionId)
-      if (hit !== null) hits.push(hit)
-      const message = (obj.message ?? {}) as Record<string, unknown>
-      const usage = message.usage as Record<string, unknown> | undefined
-      if (usage === undefined || typeof obj.timestamp !== 'string') continue
-      const epochMs = Date.parse(obj.timestamp)
-      if (!Number.isFinite(epochMs) || epochMs < windowStartMs) continue
-      const dedupeKey = typeof message.id === 'string'
-        ? `${message.id}:${typeof obj.requestId === 'string' ? obj.requestId : ''}`
-        : `uuid:${typeof obj.uuid === 'string' ? obj.uuid : `${file}:${String(entries.length)}`}`
-      entries.push({
-        dedupeKey,
-        epochMs,
-        model: typeof message.model === 'string' ? message.model : 'unknown',
-        tokens: {
-          input: num(usage.input_tokens),
-          output: num(usage.output_tokens),
-          cacheRead: num(usage.cache_read_input_tokens),
-          cacheCreate: num(usage.cache_creation_input_tokens),
-        },
-      })
-    }
-  } finally {
-    rl.close()
-    stream.destroy()
-  }
-  return { entries, hits }
-}
 
 function num(v: unknown): number {
   const n = Number(v)
