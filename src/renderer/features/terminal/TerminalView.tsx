@@ -125,6 +125,15 @@ function TerminalViewImpl({ ptyId, testId, visible = true, onRenameKey, claude =
     return () => cancelAnimationFrame(id)
   }, [visible])
 
+  // The host is bigger than xterm while it catches up (it is at the snapshot's size) and around its
+  // bottom-anchored rows; a click there lands on the host, which takes no keys. Its default would
+  // then move focus to the page, after this. xterm's own clicks (selection, links) are its to handle.
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>): void => {
+    if (e.button !== 0 || (e.target instanceof Element && e.target.closest('.xterm') !== null)) return
+    e.preventDefault()
+    termRef.current?.focus()
+  }
+
   const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>): void => {
     e.preventDefault()
     setContextMenuPosition({ x: e.clientX, y: e.clientY })
@@ -138,6 +147,7 @@ function TerminalViewImpl({ ptyId, testId, visible = true, onRenameKey, claude =
         data-own-context-menu
         ref={host}
         onContextMenu={handleContextMenu}
+        onMouseDown={handleMouseDown}
       />
       {suspended && (
         <div className="terminal-suspended-bar" data-testid="terminal-suspended" role="status">

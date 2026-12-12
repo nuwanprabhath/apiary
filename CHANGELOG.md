@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.28] - 2026-12-12
+
+### Fixed
+
+- Clicking anywhere on a terminal's pane gives it the keyboard, including the part its text does not
+  cover and the moment before a newly opened terminal has drawn its first screen; before, the
+  keys typed after such a click went nowhere.
+
 ## [1.108.27] - 2026-12-12
 
 ### Fixed
