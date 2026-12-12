@@ -1,4 +1,4 @@
-import type { Importance, Offer, ProactiveState } from '@shared/domain/proactive'
+import { IMPORTANCE_RANK, type Importance, type Offer, type ProactiveState } from '@shared/domain/proactive'
 import { createIpcStore } from './createIpcStore'
 
 /**
@@ -16,12 +16,11 @@ export function useProactive(): ProactiveState | null {
   return proactiveStore.useStore()
 }
 
-const RANK: Record<Importance, number> = { minor: 0, important: 1, urgent: 2 }
 
 /** The offers waiting for an answer, and the most important of them (null when none). */
 export function openOfferCount(state: ProactiveState | null): { count: number; top: Importance | null } {
   const open = (state?.offers ?? []).filter((o: Offer) => o.state === 'offered')
   let top: Importance | null = null
-  for (const o of open) if (top === null || RANK[o.importance] > RANK[top]) top = o.importance
+  for (const o of open) if (top === null || IMPORTANCE_RANK[o.importance] > IMPORTANCE_RANK[top]) top = o.importance
   return { count: open.length, top }
 }

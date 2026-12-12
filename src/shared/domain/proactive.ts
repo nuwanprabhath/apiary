@@ -2,6 +2,7 @@ import { isOneOf, isRecord } from '../guards'
 
 export type Importance = 'minor' | 'important' | 'urgent'
 export const IMPORTANCES: readonly Importance[] = ['minor', 'important', 'urgent']
+export const IMPORTANCE_RANK: Record<Importance, number> = { minor: 0, important: 1, urgent: 2 }
 
 export type ActionGroup = 'nudgeSession' | 'investigate' | 'ciWrite' | 'mrViaSession' | 'startWork'
 export const ACTION_GROUPS: readonly ActionGroup[] = ['nudgeSession', 'investigate', 'ciWrite', 'mrViaSession', 'startWork']

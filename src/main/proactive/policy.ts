@@ -1,4 +1,4 @@
-import type { Decision, Importance, Presence, Signal, SignalKind } from '@shared/domain/proactive'
+import { IMPORTANCE_RANK, type Decision, type Importance, type Presence, type Signal, type SignalKind } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import { inQuiet } from './hours'
 
@@ -9,8 +9,7 @@ export const BASE_IMPORTANCE: Record<SignalKind, Importance> = {
   mrDraftsStale: 'minor', routineDue: 'important', checkBackDue: 'important', goalItemChanged: 'minor', reviewDue: 'minor',
 }
 
-const RANK: Record<Importance, number> = { minor: 0, important: 1, urgent: 2 }
-const atLeast = (i: Importance, floor: Importance): boolean => RANK[i] >= RANK[floor]
+const atLeast = (i: Importance, floor: Importance): boolean => IMPORTANCE_RANK[i] >= IMPORTANCE_RANK[floor]
 const signalSession = (s: Signal): string | null => (s.subject.type === 'session' ? s.subject.id : null)
 
 export interface DecideInput {
