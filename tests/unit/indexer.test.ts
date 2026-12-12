@@ -41,3 +41,25 @@ describe('readSearchText', () => {
     expect(text).toBe('short\nalso short')
   })
 })
+
+describe('runIndexPass batching', () => {
+  it('writes a long session in slices of at most WRITE_BATCH_CHUNKS: the delete with the first, refs and final state with the last', async () => {
+    const { runIndexPass } = await import('../../src/main/search/indexer')
+    const { WRITE_BATCH_CHUNKS } = await import('../../src/main/search/searchIndex')
+    const total = 6
+    const lines = Array.from({ length: total }, (_, i) => userMsg('u' + String(i), 'y'.repeat(CHUNK_CHARS - 10)))
+    writeFileSync(file(), lines.join('\n') + '\n')
+    const writes: { n: number; reset: boolean; partial: boolean }[] = []
+    const index = {
+      indexState: () => undefined, needsIndexing: () => true, forget: () => undefined,
+      write: (_id: string, e: { chunks: string[]; reset: boolean; partial?: boolean }) => {
+        writes.push({ n: e.chunks.length, reset: e.reset, partial: e.partial === true })
+      },
+    }
+    await runIndexPass(index as never, [{ sessionId: 's', file: file() }])
+    expect(writes.length).toBeGreaterThan(1)
+    expect(writes.every((w) => w.n <= WRITE_BATCH_CHUNKS)).toBe(true)
+    expect(writes.map((w) => w.reset)).toEqual(writes.map((_, i) => i === 0))
+    expect(writes.map((w) => w.partial)).toEqual(writes.map((_, i) => i < writes.length - 1))
+  })
+})

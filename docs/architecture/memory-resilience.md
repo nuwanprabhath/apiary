@@ -49,8 +49,10 @@ Why a scope per child, and what was ruled out: [ADR-0025](../adr/0025-each-long-
    the watch reads the user manager's `memory.pressure` "full avg10", the figure oomd acts on, and
    each child's memory (its scope's `memory.current`, else its process tree's RSS from `ps`). At 20%
    it tells Regent the heaviest processes, at most once per 10 minutes, so it can stop work before
-   oomd does. It logs a sample every 5 minutes, and every sample under pressure, under scope
-   `memory`.
+   oomd does. It also reads main's own V8 heap: at 85% of `heap_size_limit` it warns Regent the
+   same way and within the same cooldown, since past the limit main itself aborts. It logs a sample
+   every 5 minutes, and every sample under pressure, under scope `memory`, with main's heap and each
+   window's renderer memory.
 
 6. **End the whole tree** (`src/main/exec/processTree.ts`, `ProcessIsolation.beforeKill`). Claude
    Code starts each tool command in a session of its own, so a signal to the agent or its process

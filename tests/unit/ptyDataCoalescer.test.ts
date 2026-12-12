@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { FLUSH_CAP, PtyDataCoalescer } from '../../src/main/terminals/ptyDataCoalescer'
+import { FLUSH_CAP, PtyDataCoalescer, PTY_FLUSH_WINDOW_MS as WINDOW_MS } from '../../src/main/terminals/ptyDataCoalescer'
 import { PTY_HIGH_WATER, PTY_LOW_WATER, WindowAttachments } from '../../src/main/windows/windowAttachments'
 
 /** A manually-driven `schedule`: `run()` fires every callback scheduled since the last run, in
@@ -20,6 +20,76 @@ function manualScheduler(): { schedule: (cb: () => void) => { cancel: () => void
     },
   }
 }
+
+/** A fake clock whose timers fire when `advance` passes them. */
+function fakeClock(): {
+  now: () => number
+  timer: (cb: () => void, ms: number) => { cancel: () => void }
+  advance: (ms: number) => void
+} {
+  let t = 0
+  let timers: Array<{ at: number; cb: () => void; cancelled: boolean }> = []
+  return {
+    now: () => t,
+    timer: (cb, ms) => {
+      const e = { at: t + ms, cb, cancelled: false }
+      timers.push(e)
+      return { cancel: () => { e.cancelled = true } }
+    },
+    advance: (ms) => {
+      t += ms
+      const due = timers.filter((e) => e.at <= t)
+      timers = timers.filter((e) => e.at > t)
+      for (const e of due) if (!e.cancelled) e.cb()
+    },
+  }
+}
+
+describe('PtyDataCoalescer windows', () => {
+  it('sends at most two flushes for 100 chunks pushed within one window', () => {
+    const onFlush = vi.fn()
+    const { schedule, run } = manualScheduler()
+    const clock = fakeClock()
+    const c = new PtyDataCoalescer({ onFlush, schedule, ...clock })
+    for (let i = 0; i < 100; i++) {
+      c.push('p1', 'x')
+      run()
+      clock.advance(WINDOW_MS / 100)
+    }
+    clock.advance(WINDOW_MS)
+    run()
+    expect(onFlush).toHaveBeenCalledTimes(2)
+    expect(onFlush.mock.calls.map((call: unknown[]) => (call[1] as string).length)).toEqual([1, 99])
+  })
+
+  it('flushes a chunk after quiet on the next setImmediate, not a timer', () => {
+    const onFlush = vi.fn()
+    const { schedule, run } = manualScheduler()
+    const clock = fakeClock()
+    const c = new PtyDataCoalescer({ onFlush, schedule, ...clock })
+    c.push('p1', 'a')
+    run()
+    clock.advance(WINDOW_MS)
+    c.push('p1', 'b')
+    run()
+    expect(onFlush).toHaveBeenCalledTimes(2)
+  })
+
+  it('holds a chunk inside the window until the window ends', () => {
+    const onFlush = vi.fn()
+    const { schedule, run } = manualScheduler()
+    const clock = fakeClock()
+    const c = new PtyDataCoalescer({ onFlush, schedule, ...clock })
+    c.push('p1', 'a')
+    run()
+    clock.advance(3)
+    c.push('p1', 'b')
+    run()
+    expect(onFlush).toHaveBeenCalledTimes(1)
+    clock.advance(WINDOW_MS - 3)
+    expect(onFlush).toHaveBeenLastCalledWith('p1', 'b')
+  })
+})
 
 describe('PtyDataCoalescer', () => {
   it('flushes a single chunk unchanged', () => {
@@ -59,9 +129,11 @@ describe('PtyDataCoalescer', () => {
   it('a chunk after a flush schedules a fresh one rather than reusing the drained buffer', () => {
     const onFlush = vi.fn()
     const { schedule, run } = manualScheduler()
-    const c = new PtyDataCoalescer({ onFlush, schedule })
+    const clock = fakeClock()
+    const c = new PtyDataCoalescer({ onFlush, schedule, ...clock })
     c.push('p1', 'first')
     run()
+    clock.advance(WINDOW_MS)
     c.push('p1', 'second')
     run()
     expect(onFlush).toHaveBeenNthCalledWith(1, 'p1', 'first')

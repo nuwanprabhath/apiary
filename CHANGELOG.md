@@ -4,6 +4,91 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.12] - 2026-12-12
+
+### Fixed
+
+- Indexing a long conversation for search no longer holds Apiary's main thread for one long
+  stretch: it is written one piece at a time, so typing and window input stay responsive while the
+  index builds.
+
+## [1.108.11] - 2026-12-12
+
+### Fixed
+
+- A resident reading a session no longer loads the whole transcript into memory: it reads the end of
+  the file in steps, or makes one pass keeping only the best matches, so a huge session costs a few
+  megabytes instead of growing with the file.
+
+## [1.108.10] - 2026-12-12
+
+### Fixed
+
+- Two panes on the same folder or worktree now share one git status check instead of running it
+  twice, which cuts the background git work when several panes are open.
+
+## [1.108.9] - 2026-12-12
+
+### Fixed
+
+- The Claude usage meter no longer re-reads whole transcripts on every refresh: it reads only what
+  each session appended since the last refresh and keeps daily totals instead of every message, so a
+  large library costs far less CPU and memory.
+
+## [1.108.8] - 2026-12-12
+
+### Fixed
+
+- A session Claude writes to without pause now refreshes in the sidebar at least every 3 seconds,
+  instead of only after it goes quiet.
+
+## [1.108.7] - 2026-12-12
+
+### Fixed
+
+- Remote access no longer lets a slow connection pile up chat updates: while the link is backed up,
+  only the latest update per session is kept and sent when it clears, and a connection more than
+  32 MB behind is closed so the client reconnects.
+
+## [1.108.6] - 2026-12-12
+
+### Changed
+
+- Busy terminals send their output to the window in 8 ms batches instead of in every small read, so
+  several terminals printing at once load Apiary far less. The first output after a quiet moment,
+  such as a typed key, still appears at once.
+
+## [1.108.5] - 2026-12-12
+
+### Fixed
+
+- A very long line of chat-mode output, such as a pasted image, no longer slows the chat down while
+  it arrives: each piece is searched once instead of the whole line again on every piece.
+
+## [1.108.4] - 2026-12-12
+
+### Added
+
+- A repeatable main-process stress benchmark (`node scripts/bench/mainStress.mjs <scenario|all>
+  [smoke]`). It measures transcript reads, search, usage totals, terminal output, descriptors,
+  orphaned processes, the watcher and chat line buffering against a throwaway library, so a
+  performance change can be compared before and after.
+
+## [1.108.3] - 2026-12-12
+
+### Fixed
+
+- The code-size guard test no longer times out on a busy machine: like the other tests that read
+  every source file, it has a 60-second limit.
+
+## [1.108.2] - 2026-12-12
+
+### Fixed
+
+- Apiary now watches its own memory use. The memory log shows how much the main process and each
+  window use, and Regent is warned before the main process nears its memory limit, instead of
+  Apiary crashing with no notice.
+
 ## [1.108.1] - 2026-12-12
 
 ### Fixed

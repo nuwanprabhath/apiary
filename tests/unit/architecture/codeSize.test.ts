@@ -63,5 +63,6 @@ describe('code size', () => {
       ...tables.map((f) => `${f}: ${String(all.get(f))} characters, over the table ceiling ${String(TABLE_MAX)}. Split the table by area.`),
       ...staleReport(ALLOW, stale),
     ]).toEqual([])
-  })
+    // Reads every source file: file reads stall on a busy machine and passed the 5 s default.
+  }, 60_000)
 })

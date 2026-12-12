@@ -202,6 +202,24 @@ describe('runIndexPass', () => {
     expect(ids(index.search('still'))).toEqual(['c'])
   })
 
+  it('writes a session longer than one chunk in slices and ends fully indexed', async () => {
+    const filler = 'lorem ipsum dolor sit amet '.repeat(4000)
+    const texts = ['openingword ' + filler, ...Array.from({ length: 6 }, () => filler), 'closingword ' + filler]
+    const file = makeJsonl('long.jsonl', texts)
+    const sessions = [{ sessionId: 'long', file }]
+
+    expect(await runIndexPass(index, sessions)).toEqual({ indexed: 1, skipped: 0 })
+    expect(ids(index.search('openingword'))).toEqual(['long'])
+    expect(ids(index.search('closingword'))).toEqual(['long'])
+    // The last slice recorded the file's real size, so an unchanged file is skipped.
+    expect(await runIndexPass(index, sessions)).toEqual({ indexed: 0, skipped: 1 })
+
+    appendFileSync(file, JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'appendedword' }] } }) + '\n')
+    expect(await runIndexPass(index, sessions)).toEqual({ indexed: 1, skipped: 0 })
+    expect(ids(index.search('appendedword'))).toEqual(['long'])
+    expect(ids(index.search('openingword'))).toEqual(['long'])
+  })
+
   it('can be stopped between files, so quitting does not wait for the whole queue', async () => {
     const sessions = ['d', 'e', 'f'].map((id) => ({
       sessionId: id, file: makeJsonl(`${id}.jsonl`, [`session ${id} content`]),

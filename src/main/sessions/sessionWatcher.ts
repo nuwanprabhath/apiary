@@ -1,11 +1,12 @@
 import { watch, type FSWatcher } from 'chokidar'
+import { log } from '../log/logger'
 
 /** A `chokidar.watch`-shaped factory, injectable so tests never touch the real filesystem
  *  watcher. */
 export type WatchFn = (
   dir: string,
-  opts: { depth: number; ignoreInitial: boolean; ignored: (path: string, stats?: { isFile(): boolean }) => boolean; awaitWriteFinish: { stabilityThreshold: number; pollInterval: number } },
-) => Pick<FSWatcher, 'on' | 'close'>
+  opts: { depth: number; ignoreInitial: boolean; ignored: (path: string, stats?: { isFile(): boolean }) => boolean },
+) => Pick<FSWatcher, 'on' | 'close' | 'getWatched'>
 
 export interface SessionWatcherOptions {
   /** `~/.claude/projects`, or a fixture root in tests. */
@@ -16,6 +17,8 @@ export interface SessionWatcherOptions {
   /** How long to wait after the last change before calling `onChange` — Claude writes to a
    *  transcript often, so this coalesces a burst into one call. */
   debounceMs?: number
+  /** The longest a continuously changing file waits before `onChange` fires. */
+  maxWaitMs?: number
   /** Defaults to the real `chokidar.watch`; overridden in tests. */
   watch?: WatchFn
 }
@@ -33,13 +36,16 @@ export interface SessionWatcherOptions {
  * (depth 2, or a non-`.jsonl` file) is not worth a rescan.
  */
 export class SessionWatcher {
-  private watcher: Pick<FSWatcher, 'on' | 'close'> | null = null
+  private watcher: Pick<FSWatcher, 'on' | 'close' | 'getWatched'> | null = null
   private timer: NodeJS.Timeout | null = null
   private pendingPaths = new Set<string>()
   private readonly debounceMs: number
+  private readonly maxWaitMs: number
+  private firstPendingAt = 0
 
   constructor(private readonly options: SessionWatcherOptions) {
     this.debounceMs = options.debounceMs ?? 1000
+    this.maxWaitMs = options.maxWaitMs ?? 3000
   }
 
   /** Starts watching. A second call does nothing. */
@@ -51,17 +57,24 @@ export class SessionWatcher {
       ignoreInitial: true,
       ignored: (path: string, stats?: { isFile(): boolean }) =>
         stats?.isFile() === true && !path.endsWith('.jsonl'),
-      awaitWriteFinish: { stabilityThreshold: 500, pollInterval: 100 },
     })
     const onFsChange = (path: string): void => {
+      const now = Date.now()
+      if (this.pendingPaths.size === 0) this.firstPendingAt = now
       this.pendingPaths.add(path)
       if (this.timer) clearTimeout(this.timer)
+      const wait = Math.max(0, Math.min(this.debounceMs, this.firstPendingAt + this.maxWaitMs - now))
       this.timer = setTimeout(() => {
         this.timer = null
         const paths = [...this.pendingPaths]
         this.pendingPaths = new Set()
         this.options.onChange(paths)
-      }, this.debounceMs)
+      }, wait)
+    }
+    if (process.platform === 'linux') {
+      this.watcher.on('ready', () => {
+        log.info('watcher', 'watching folders', { folders: Object.keys(this.watcher?.getWatched() ?? {}).length })
+      })
     }
     this.watcher.on('add', onFsChange).on('change', onFsChange).on('unlink', onFsChange)
   }
