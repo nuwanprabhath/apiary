@@ -1,0 +1,53 @@
+/**
+ * Proactive Regent in the fake, modelled on `ProactiveService` (src/main/proactive): an answer marks an
+ * open offer approved, declined or edited and refuses any other with a line; an unknown id answers with
+ * a line naming it; a goal action and a rule action change what they find and tell every window with
+ * `proactiveChanged`; an undo of an entry that is not there says so. `tests/contract/clauses/proactive.ts` pins it.
+ */
+import type { ApiaryApi } from '@shared/api'
+import type { Goal, ProactiveState } from '@shared/domain/proactive'
+import type { Env } from './state'
+
+type ProactiveApi = Pick<ApiaryApi, 'proactiveState' | 'proactiveAnswer' | 'proactiveGoalAction' | 'proactiveRuleAction' | 'proactiveUndo'>
+
+export const EMPTY_PROACTIVE: ProactiveState = { enabled: false, shadow: true, offers: [], goals: [], activity: [], suggestions: [], agentTokenSet: false }
+
+export function proactiveApi(env: Env): ProactiveApi {
+  const { state, emit } = env
+  const changed = (): void => { emit('proactiveChanged', state.proactive) }
+  return {
+    proactiveState: async () => state.proactive,
+    proactiveAnswer: async (offerId, answer) => {
+      const offer = state.proactive.offers.find((o) => o.id === offerId)
+      if (offer === undefined) return `There is no offer ${offerId}.`
+      if (offer.state !== 'offered') return `This offer is already ${offer.state}.`
+      const next = answer.kind === 'no' ? 'declined' : answer.kind === 'edit' ? 'edited' : 'approved'
+      if (next === 'approved' && (answer.kind === 'choice' ? answer.index : 0) >= offer.choices.length) return `Reply 1, no, or what to do instead.`
+      const chosen = next === 'approved' ? (answer.kind === 'choice' ? answer.index : 0) : null
+      state.proactive = { ...state.proactive, offers: state.proactive.offers.map((o) => (o.id === offerId ? { ...o, state: next, chosen } : o)) }
+      changed()
+      return null
+    },
+    proactiveGoalAction: async (goalId, action) => {
+      const edit = (g: Goal): Goal => {
+        if (action.kind === 'confirm') return { ...g, status: 'confirmed' }
+        if (action.kind === 'dismiss') return { ...g, status: 'dismissed' }
+        if (action.kind === 'done') return { ...g, status: 'done' }
+        return { ...g, title: action.title }
+      }
+      state.proactive = { ...state.proactive, goals: state.proactive.goals.map((g) => (g.id === goalId ? edit(g) : g)) }
+      changed()
+    },
+    proactiveRuleAction: async (_ruleId, action) => {
+      if (action.kind === 'acceptSuggestion' || action.kind === 'rejectSuggestion') {
+        state.proactive = { ...state.proactive, suggestions: state.proactive.suggestions.filter((s) => s.id !== action.suggestionId) }
+      }
+      changed()
+    },
+    proactiveUndo: async (entryId) => {
+      const entry = state.proactive.activity.find((e) => e.id === entryId)
+      if (entry === undefined || !entry.undoable) return 'There is nothing to undo there.'
+      return 'Undo is not available while proactive mode is off.'
+    },
+  }
+}

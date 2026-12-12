@@ -54,6 +54,7 @@ import { defineAccountsClauses } from './clauses/accounts'
 import { defineResidentsClauses } from './clauses/residents'
 import { defineScheduleClauses } from './clauses/schedule'
 import { defineSlackClauses } from './clauses/slack'
+import { defineProactiveClauses } from './clauses/proactive'
 import { definePlaybooksClauses } from './clauses/playbooks'
 import { definePrivacyClauses } from './clauses/privacy'
 
@@ -92,6 +93,7 @@ const AREAS: readonly { clauses: string; define: (ctx: Ctx) => void; part: 1 | 2
   { clauses: 'residents', define: defineResidentsClauses, part: 2 },
   { clauses: 'schedule', define: defineScheduleClauses, part: 1 },
   { clauses: 'slack', define: defineSlackClauses, part: 1 },
+  { clauses: 'proactive', define: defineProactiveClauses, part: 1 },
   { clauses: 'playbooks', define: definePlaybooksClauses, part: 1 },
   { clauses: 'privacy', define: definePrivacyClauses, part: 2 },
 ]

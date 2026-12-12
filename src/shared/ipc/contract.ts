@@ -58,6 +58,10 @@ import { isPetPatch, isVoiceContext } from '../pets/ipcGuards'
 import type {
   ResidentConfig, ResidentKindId, ResidentKindInfo, ResidentMessage, ResidentMessagePush, ResidentStatus, SessionHit,
 } from '../domain/residents'
+import {
+  isGoalAction, isOfferAnswer, isProactiveId, isRuleAction,
+  type GoalAction, type OfferAnswer, type ProactiveState, type RuleAction,
+} from '../domain/proactive'
 import { isSlackConfigChange, type SlackConfigChange, type SlackStatus } from '../domain/slack'
 import { isPrivacyFeature, isPurgeRequest, type PrivacyFeature, type PrivacyStatus, type PurgeRequest, type PurgeResult } from '../domain/privacy'
 import { isScheduleId, isScheduleRequest, type ScheduleDefault, type ScheduledMessage, type ScheduleRequest, type SchedulesState } from '../domain/schedule'
@@ -547,6 +551,15 @@ export const IPC = {
   slackConfigure: invoke<[change: SlackConfigChange], SlackStatus>('apiary:slack-configure', tuple(isSlackConfigChange)),
   slackTest: invoke<[], SlackStatus>('apiary:slack-test', tuple()),
   slackChanged: event<[status: SlackStatus]>('apiary:slack-changed'),
+  // Proactive Regent (`main/proactive/`): offers, goals and learned rules. `proactiveChanged` follows every change.
+  proactiveState: invoke<[], ProactiveState>('apiary:proactive-state', tuple()),
+  /** Answers an offer; resolves with a line when the answer changed nothing (already answered, unknown id), else null. */
+  proactiveAnswer: invoke<[offerId: string, answer: OfferAnswer], string | null>('apiary:proactive-answer', tuple(isProactiveId, isOfferAnswer)),
+  proactiveGoalAction: invoke<[goalId: string, action: GoalAction], void>('apiary:proactive-goal-action', tuple(isProactiveId, isGoalAction)),
+  proactiveRuleAction: invoke<[ruleId: string, action: RuleAction], void>('apiary:proactive-rule-action', tuple(isProactiveId, isRuleAction)),
+  /** Reverses an autonomous action when it can be; resolves with what happened. */
+  proactiveUndo: invoke<[entryId: string], string>('apiary:proactive-undo', tuple(isProactiveId)),
+  proactiveChanged: event<[state: ProactiveState]>('apiary:proactive-changed'),
   privacyStatus: invoke<[], PrivacyStatus>('apiary:privacy-status', tuple()),
   privacyGrant: invoke<[feature: PrivacyFeature], void>('apiary:privacy-grant', tuple(isPrivacyFeature)),
   privacyRevoke: invoke<[feature: PrivacyFeature, alsoPurge: boolean], void>('apiary:privacy-revoke', tuple(isPrivacyFeature, bool)),

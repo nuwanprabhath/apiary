@@ -19,6 +19,7 @@ import type { EventKey, PayloadOf } from '@shared/ipc/contract'
 import type { LibraryPatch, LibrarySnapshot } from '@shared/libraryState'
 import type { AccountsState } from '@shared/domain/accounts'
 import type { SlackStatus } from '@shared/domain/slack'
+import type { ProactiveState } from '@shared/domain/proactive'
 import type { ScheduleDefault, SchedulesState } from '@shared/domain/schedule'
 import type { Playbook } from '@shared/playbooks/types'
 import type { ResidentAttention, ResidentMessage, ResidentPending, ResidentProgress, ResidentPermissionRequest } from '@shared/domain/residents'
@@ -105,6 +106,8 @@ export interface FakeOptions {
   playbookDefaults?: string[]
   /** Main's Slack connection. Default: not set up, on a machine with a keychain. */
   slack?: Partial<SlackStatus>
+  /** Main's proactive Regent state. Default: off, nothing to show. */
+  proactive?: Partial<ProactiveState>
 }
 
 export interface FakeCall { name: string; args: unknown[] }
@@ -177,6 +180,7 @@ export interface FakeState {
   schedules: SchedulesState
   scheduleDefault: ScheduleDefault | null
   slack: SlackStatus
+  proactive: ProactiveState
   /** Main's playbooks, and the sessions that followed each (by playbook id). */
   playbooks: Playbook[]
   playbookFollows: Map<string, { sessionId: string; at: string }[]>

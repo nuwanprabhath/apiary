@@ -64,6 +64,7 @@ const { registerIpc } = await import('../../src/main/ipc')
 const { createResidents } = await import('../../src/main/app/residentsContainer')
 const { createSchedules } = await import('../../src/main/app/scheduleContainer')
 const { createPlaybooks } = await import('../../src/main/app/playbooksContainer')
+const { createProactive } = await import('../../src/main/app/proactiveContainer')
 const { TabRegistry } = await import('../../src/main/windows/tabRegistry')
 const { UNCHECKED_SENDERS } = await import('../../src/main/ipc/ipcSenderGuard')
 const { ThemeStore } = await import('../../src/main/theme/themeStore')
@@ -125,6 +126,7 @@ beforeEach(async () => {
     }).service,
     playbooks: createPlaybooks({ paths: { playbooksFile: join(home, 'playbooks.json'), playbookSessionsDir: join(home, 'playbooks', 'sessions') }, version: '0.0.0' }),
     slack: null,
+    proactive: createProactive({ paths: { proactiveFile: join(home, 'proactive.json'), proactiveActionsFile: join(home, 'proactive-actions.json') }, settings }).service,
     theme: {
       store: new ThemeStore(join(home, 'themes.json')),
       safeMode: false,

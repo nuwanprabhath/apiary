@@ -39,6 +39,7 @@ import { createAppPrivacy,  type PrivacyParts } from './privacyContainer'
 import { withPrivacyTargets } from './privacyTargetsContainer'
 import { createAppSlack } from './slackContainer'
 import { createSchedules, osJobsWanted, type ScheduleParts } from './scheduleContainer'
+import { createProactive, type ProactiveParts } from './proactiveContainer'
 import { createPlaybooks, type PlaybooksParts } from './playbooksContainer'
 import { ptysOnSession } from '../claude/trackerAccounts'
 import type { VirtualContentsRegistry } from '../remote/virtualContents'
@@ -134,6 +135,8 @@ export interface Container {
   /** Playbooks (`playbooksContainer.ts`). */
   playbooks: PlaybooksParts
   slack: ReturnType<typeof createAppSlack>
+  /** Proactive Regent's offers, goals and activity (`proactiveContainer.ts`). */
+  proactive: ProactiveParts
   /** Every long-lived child in a scope of its own, and the memory watch (`memoryContainer.ts`). */
   memory: MemoryParts
 }
@@ -238,11 +241,12 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     model: env.scheduleModel,
   })
   const slack = createAppSlack(paths, env, privacyGate)
+  const proactive = createProactive({ paths, settings: settingsService })
   return withPrivacyTargets({
     paths, settingsService, sessionLayoutStore, layoutFlushCoordinator, tabRegistry, windowManager, service,
     chat: service.chat, plugins: service.plugins, spelling, folderBrowser, ipcState, sessionWatcher, updater,
     themeStore, themeGenerator, petStore, petService, petPlacement, activeTabs, remoteServer, remotePairing,
     virtualContents, remoteWindows, remoteClient, hostDirectory, library, accounts, knowledge, privacy,
-    residents, driving, schedules, slack, memory, playbooks,
+    residents, driving, schedules, slack, proactive, memory, playbooks,
   }, store)
 }

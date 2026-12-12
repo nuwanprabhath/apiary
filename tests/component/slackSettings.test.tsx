@@ -84,6 +84,8 @@ describe('Settings → Slack', () => {
     await userEvent.click(page.getByTestId('settings-save'))
     await until(() => el('settings-dialog') === null)
     expect(fake.callsTo('slackConfigure')).toHaveLength(0)
-    expect(JSON.stringify(fake.callsTo('settingsSet'))).not.toMatch(/slack|xoxb/i)
+    // Proactive Regent's settings name the channel (reach thresholds, naming people) but are not the connection.
+    const sent = JSON.stringify(fake.callsTo('settingsSet')).replace(/"(slackWhenAway|slackOutsideHours|nameUsersInSlack)"/g, '')
+    expect(sent).not.toMatch(/slack|xoxb/i)
   })
 })

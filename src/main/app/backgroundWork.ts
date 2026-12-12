@@ -40,6 +40,7 @@ export function startBackgroundWork(container: Container): () => Promise<void> {
     await container.playbooks.launch.dispose()
     disposeSchedules()
     disposeSweeper()
+    container.proactive.dispose()
     await disposeSlack()
   }
 }

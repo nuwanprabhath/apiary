@@ -36,6 +36,8 @@ import { accountsHandlers } from './handlers/accounts'
 import { residentsHandlers } from './handlers/residents'
 import { appWindowsHandlers } from './handlers/appWindows'
 import { scheduleHandlers } from './handlers/schedule'
+import { proactiveHandlers } from './handlers/proactive'
+import type { ProactiveService } from '../proactive/proactiveService'
 import { slackHandlers } from './handlers/slack'
 import { playbooksHandlers, type PlaybooksIpc } from './handlers/playbooks'
 import { privacyHandlers, type PrivacyIpc } from './handlers/privacy'
@@ -66,6 +68,8 @@ export interface IpcDeps {
   residents: ResidentService
   /** Scheduled messages (`schedule/scheduleService.ts`), built in the container. */
   schedules: ScheduleService
+  /** Proactive Regent's offers, goals and rules (`proactive/proactiveService.ts`), built in the container. */
+  proactive: ProactiveService
   /** The playbooks service and launch, built in `app/playbooksContainer.ts`. */
   playbooks: PlaybooksIpc
   slack: SlackBridge | null
@@ -152,6 +156,7 @@ export function registerIpc(
   const appWindowsIpc = appWindowsHandlers()
   const scheduleIpc = scheduleHandlers(deps.schedules)
   const slackIpc = slackHandlers(deps.slack)
+  const proactiveIpc = proactiveHandlers(deps.proactive)
   const playbooksIpc = playbooksHandlers(deps.playbooks)
   const privacyIpc = privacyHandlers(deps.privacy)
 
@@ -179,6 +184,7 @@ export function registerIpc(
     ...appWindowsIpc.handlers,
     ...scheduleIpc,
     ...slackIpc,
+    ...proactiveIpc,
     ...playbooksIpc,
     ...privacyIpc,
   }

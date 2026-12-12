@@ -20,6 +20,7 @@ import { createRemoteConnecting, createRemoteServing } from '../../../src/main/a
 import { createResidents } from '../../../src/main/app/residentsContainer'
 import { createSchedules } from '../../../src/main/app/scheduleContainer'
 import { createSlack } from '../../../src/main/app/slackContainer'
+import { createProactive } from '../../../src/main/app/proactiveContainer'
 import { createPlaybooks } from '../../../src/main/app/playbooksContainer'
 import { createAppPrivacy } from '../../../src/main/app/privacyContainer'
 import { fakeSlack } from '../../fixtures/fakeSlack'
@@ -279,6 +280,7 @@ export async function buildLoopbackWorld(
   await schedules.service.start()
   // The fake Slack and an in-memory keychain: never the network. Not started, so nothing polls.
   const slack = createSlack({ paths: { slackFile: join(home, 'slack.json'), slackFilesDir: join(home, 'slack-files') }, env: { slackApi: undefined }, cipher: memoryCipher(), onResume: () => () => undefined, api: fakeSlack() })
+  const proactive = createProactive({ paths: { proactiveFile: join(home, 'proactive.json'), proactiveActionsFile: join(home, 'proactive-actions.json') }, settings })
   const ipc = registerIpc({
     senderPolicy: UNCHECKED_SENDERS,
     remoteServer, remotePairing, remoteClient,
@@ -303,6 +305,7 @@ export async function buildLoopbackWorld(
     // The app's own factory, over the world's temp folder.
     playbooks,
     slack,
+    proactive: proactive.service,
     privacy: createAppPrivacy(settings).privacy,
     settings,
     tabRegistry,
@@ -381,6 +384,7 @@ export async function buildLoopbackWorld(
       await disposeResidents()
       await playbooks.launch.dispose()
       schedules.service.dispose()
+      proactive.dispose()
       await remoteClient.dispose()
       for (const machine of homeMachines) machine.close()
       await remoteServer.stop()

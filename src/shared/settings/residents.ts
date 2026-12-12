@@ -12,7 +12,7 @@ import { isDigestLookback } from '../digestLookback'
 /** A resident id names its folder (`userData/residents/<id>/`), so it is a slug and nothing else. */
 export const RESIDENT_ID_RE = /^[a-z][a-z0-9-]{0,39}$/
 const RESIDENT_NAME_MAX = 40
-const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
+export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
 const OPTION_KEY_RE = /^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/
 const OPTION_VALUE_MAX = 1000
 const OPTIONS_MAX = 20
