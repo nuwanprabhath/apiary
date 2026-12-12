@@ -7,7 +7,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from mra import cli
+from datetime import datetime, timezone
+
+from mra import cli, signals as desk_signals
+from tests import test_drafts
 
 
 def snap(**over):
@@ -54,6 +57,29 @@ class SignalsTest(unittest.TestCase):
 
     def test_a_quiet_state_prints_no_signals(self):
         assert self.signals({'me': 'me', 'mrs': {'1': snap()}}) == []
+
+    def test_a_published_draft_does_not_make_a_later_one_stale(self):
+        state = {'me': 'me', 'mrs': {}, 'drafts': {'4': {'7': 'abc'}}, 'drafts_at': {'4': {'7': '2026-12-01T00:00:00Z'}}}
+        gl = test_drafts.FakeGL()
+        gl.drafts_list = [{'id': 7}]
+        with test_drafts.action_nonce():
+            test_drafts.run(['draft', 'publish', '!4'], gl, state)
+        cli._record_draft(state, 4, 8, 'abc')
+        state['drafts_at']['4']['8'] = '2026-12-03T12:00:00Z'
+        three_days_on = datetime(2026, 12, 4, tzinfo=timezone.utc)
+        assert desk_signals.collect(state, 'g/p', three_days_on) == []
+
+    def test_a_deleted_draft_leaves_no_timestamp(self):
+        state = {'me': 'me', 'mrs': {}, 'drafts': {'4': {'7': 'abc', '8': 'abc'}},
+                 'drafts_at': {'4': {'7': '2026-12-01T00:00:00Z', '8': '2026-12-01T00:00:00Z'}}}
+        test_drafts.run(['draft', 'delete', '!4', '7'], test_drafts.FakeGL(), state)
+        assert state['drafts_at']['4'] == {'8': '2026-12-01T00:00:00Z'}
+
+    def test_one_corrupt_entry_does_not_hide_the_good_ones(self):
+        got = self.signals({'me': 'me', 'mrs': {'x': snap(has_conflicts=True), '1': snap(has_conflicts=True), '2': 'junk'},
+                            'drafts': {'4': {'7': 'a'}, 'y': {'1': 'a'}},
+                            'drafts_at': {'4': {'7': 'not a time'}, 'y': {'1': '2026-01-01T00:00:00Z'}}})
+        assert [(s['kind'], s['iid']) for s in got] == [('conflict', 1)]
 
     def test_a_resolved_thread_or_the_authors_own_note_does_not_ask_for_a_pipeline(self):
         got = self.signals({'me': 'me', 'mrs': {

@@ -55,5 +55,6 @@ folder. Tests: `npm run test:mra` from the repo root.
 - **Signals for Regent** (`mra/signals.py`, `tests/test_signals.py`): `mra signals --json` prints `{"signals": [{kind, iid,
   project, branch, facts}]}` for a conflict, a failed head pipeline, an unresolved thread from someone but the author asking
   for a pipeline, and drafts older than 2 days, from the stored state only (no network). Drafts record when they were made
-  (`drafts_at`). Apiary runs it after each cycle.
+  (`drafts_at`, dropped with the draft). A draft recorded before this version has no timestamp and is not reported stale
+  until it is recorded again. Apiary runs it after each cycle.
 - Not vendored: `install.sh`, `docs/`, `examples/`, upstream's `README.md`.

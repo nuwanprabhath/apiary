@@ -10,33 +10,54 @@ const KIND: Record<string, SignalKind> = {
   draftsStale: 'mrDraftsStale',
 }
 
+const MAX_ENTRIES = 50
+const MAX_FACTS = 20
+const MAX_TEXT = 200
+
 type Facts = Record<string, string | number | boolean>
 
-function factsOf(branch: string, raw: unknown): Facts {
-  const facts: Facts = { branch }
+const shortText = (v: unknown): v is string => typeof v === 'string' && v.length <= MAX_TEXT
+
+/** The branch plus the scalar facts, at most `MAX_FACTS` keys; null when a string in them is too long. */
+function factsOf(branch: string, raw: unknown): Facts | null {
+  const facts: Facts = {}
+  if (branch !== '') facts.branch = branch
   if (!isRecord(raw)) return facts
   for (const [k, v] of Object.entries(raw)) {
-    if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') facts[k] = v
+    if (Object.keys(facts).length >= MAX_FACTS) break
+    if (typeof v === 'string') {
+      if (!shortText(v) || !shortText(k)) return null
+      facts[k] = v
+    } else if (typeof v === 'number' || typeof v === 'boolean') {
+      if (shortText(k)) facts[k] = v
+    }
   }
   return facts
 }
 
-/** The MR desk's `mra signals --json` as signals on the MR; an entry it cannot read is dropped. */
+function signalOf(s: unknown, now: number): Signal | null {
+  if (!isRecord(s) || typeof s.kind !== 'string') return null
+  const kind = KIND[s.kind]
+  if (kind === undefined) return null
+  const { iid, project, branch } = s
+  if (typeof iid !== 'number' || !Number.isSafeInteger(iid) || iid < 1) return null
+  if (!shortText(project) || !shortText(branch)) return null
+  const facts = factsOf(branch, s.facts)
+  if (facts === null) return null
+  return { id: randomUUID(), kind, at: now, subject: { type: 'mr', project, iid }, baseImportance: 'minor', facts }
+}
+
+/** The MR desk's `mra signals --json` as signals on the MR; an entry it cannot read, or that is out of bounds, is dropped. */
 export function parseMraSignals(stdout: string, now: number): Signal[] {
   const raw: unknown = ignoreErrors(() => JSON.parse(stdout) as unknown, 'the program printed something that is not JSON')
-  if (!isRecord(raw) || !Array.isArray(raw.signals)) return []
+  if (!isRecord(raw)) return []
+  const list = raw.signals
+  if (!Array.isArray(list)) return []
   const out: Signal[] = []
-  for (const s of raw.signals as unknown[]) {
-    if (!isRecord(s) || typeof s.kind !== 'string') continue
-    const kind = KIND[s.kind]
-    if (kind === undefined) continue
-    if (typeof s.iid !== 'number' || !Number.isInteger(s.iid) || typeof s.project !== 'string' || typeof s.branch !== 'string') continue
-    out.push({
-      id: randomUUID(), kind, at: now,
-      subject: { type: 'mr', project: s.project, iid: s.iid },
-      baseImportance: 'minor',
-      facts: factsOf(s.branch, s.facts),
-    })
+  for (let i = 0; i < Math.min(list.length, MAX_ENTRIES); i++) {
+    const entry: unknown = list[i]
+    const signal = signalOf(entry, now)
+    if (signal !== null) out.push(signal)
   }
   return out
 }

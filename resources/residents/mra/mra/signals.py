@@ -20,23 +20,42 @@ def _asks_for_pipeline(snap):
                for n in snap.get('others_notes') or [])
 
 
-def collect(state, project, now):
+def _from_mr(key, st, project):
+    snap = st.get('snapshot') or {}
+    iid = int(key)
     found = []
-    for key, st in sorted((state.get('mrs') or {}).items(), key=lambda kv: int(kv[0])):
-        snap = st.get('snapshot') or {}
-        iid = int(key)
-        if snap.get('has_conflicts'):
-            found.append(_entry('conflict', iid, project, snap))
-        pipe = snap.get('pipeline') or {}
-        if pipe.get('status') == 'failed':
-            found.append(_entry('pipelineFailed', iid, project, snap, {'pipeline': pipe.get('id')}))
-        if _asks_for_pipeline(snap):
-            found.append(_entry('pipelineRequested', iid, project, snap))
+    if snap.get('has_conflicts'):
+        found.append(_entry('conflict', iid, project, snap))
+    pipe = snap.get('pipeline') or {}
+    if pipe.get('status') == 'failed':
+        found.append(_entry('pipelineFailed', iid, project, snap, {'pipeline': pipe.get('id')}))
+    if _asks_for_pipeline(snap):
+        found.append(_entry('pipelineRequested', iid, project, snap))
+    return found
+
+
+def _from_drafts(key, drafts, stamps, mrs, project, now):
+    times = [logic.parse_time(t) for t in (stamps.get(key) or {}).values()]
+    times = [t for t in times if t]
+    if not (drafts and times and now - min(times) > STALE_DRAFTS):
+        return []
+    snap = (mrs.get(key) or {}).get('snapshot') or {}
+    return [_entry('draftsStale', int(key), project, snap, {'drafts': len(drafts)})]
+
+
+def collect(state, project, now):
+    """Every signal the state holds; an entry that cannot be read is skipped, never the whole run."""
+    found = []
+    mrs = state.get('mrs') or {}
+    for key, st in sorted(mrs.items(), key=lambda kv: str(kv[0])):
+        try:
+            found.extend(_from_mr(key, st, project))
+        except (ValueError, TypeError, AttributeError):
+            continue
     stamps = state.get('drafts_at') or {}
-    for key, drafts in sorted((state.get('drafts') or {}).items(), key=lambda kv: int(kv[0])):
-        times = [logic.parse_time(t) for t in (stamps.get(key) or {}).values()]
-        times = [t for t in times if t]
-        if drafts and times and now - min(times) > STALE_DRAFTS:
-            snap = ((state.get('mrs') or {}).get(key) or {}).get('snapshot') or {}
-            found.append(_entry('draftsStale', int(key), project, snap, {'drafts': len(drafts)}))
+    for key, drafts in sorted((state.get('drafts') or {}).items(), key=lambda kv: str(kv[0])):
+        try:
+            found.extend(_from_drafts(key, drafts, stamps, mrs, project, now))
+        except (ValueError, TypeError, AttributeError):
+            continue
     return found
