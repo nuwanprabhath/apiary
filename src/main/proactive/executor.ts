@@ -2,6 +2,7 @@ import { errorMessage } from '@shared/errors'
 import { subjectKey, type Offer, type OfferAction } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import { groupOf } from './gate'
+import { localDate } from './hours'
 import { spendApproval } from './gateKeeper'
 import type { ActionRunner, PipelineReads, SessionReads } from './ports'
 import type { ProactiveService } from './proactiveService'
@@ -38,7 +39,7 @@ export class Executor {
   /** Check and take every cap in one synchronous step; a string says which cap refused. */
   reserve(offer: Offer): Reservation | string {
     const s = this.deps.settings()
-    const today = new Date(this.deps.now()).toDateString()
+    const today = localDate(new Date(this.deps.now()))
     if (today !== this.day) { this.day = today; this.autonomousToday = 0 }
     const action = chosenAction(offer)
     if (action === undefined) return 'No choice was approved.'
