@@ -1,9 +1,9 @@
 import { isActionGroup, isFailureKind, type ActionEvent, type LearnedRule, type Offer, type OfferEvidence, type RuleSuggestion } from '@shared/domain/proactive'
 
 export const LEARN_DAY_MS = 86_400_000
-export const LEARN_WINDOW_MS = 30 * LEARN_DAY_MS
-export const APPROVALS_NEEDED = 3
-export const OWN_DAYS_NEEDED = 4
+const LEARN_WINDOW_MS = 30 * LEARN_DAY_MS
+const APPROVALS_NEEDED = 3
+const OWN_DAYS_NEEDED = 4
 
 type SuggestedRule = RuleSuggestion['rule']
 

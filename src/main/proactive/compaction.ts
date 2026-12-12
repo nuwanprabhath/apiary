@@ -5,11 +5,11 @@ import { LEARN_DAY_MS, scopeKeyOf } from './learning'
 interface Bounded { offers: Offer[]; evidence: OfferEvidence[]; goals: Goal[]; activity: ActivityEntry[] }
 interface BoundedActions { events: ActionEvent[] }
 
-export const ACTION_MAX = 2000
-export const ACTION_DAYS = 30
-export const OFFER_FULL_DAYS = 14
-export const EVIDENCE_DAYS = 30
-export const GOAL_DAYS = 30
+const ACTION_MAX = 2000
+const ACTION_DAYS = 30
+const OFFER_FULL_DAYS = 14
+const EVIDENCE_DAYS = 30
+const GOAL_DAYS = 30
 const ACTIVITY_KEPT = 500
 
 function outcomeOf(o: Offer): OfferEvidence['outcome'] {
