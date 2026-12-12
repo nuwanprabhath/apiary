@@ -27,6 +27,18 @@ function countingSource(lines: number, width: number): ByteSource & { readBytes:
 
 const render = (line: string): string | null => line
 
+function bufferSource(text: string): ByteSource {
+  const bytes = Buffer.from(text, 'utf8')
+  return {
+    size: bytes.length,
+    read(buffer: Buffer, position: number): Promise<number> { return Promise.resolve(bytes.copy(buffer, 0, position)) },
+  }
+}
+
+/** The short lines the tail returns, by their text's first character, with the row each sits on. */
+const shortLines = (tail: { lines: { index: number; text: string }[] }): string[] =>
+  tail.lines.filter((l) => l.text.length < 1000).map((l) => `${String(l.index)}:${l.text}`)
+
 describe('readTranscriptTail', () => {
   it('reads the last few megabytes of a 50 MB file, not the file', async () => {
     const source = countingSource(500_000, 99)
@@ -42,6 +54,22 @@ describe('readTranscriptTail', () => {
     const tail = await readTranscriptTail(source, 2.5 * MB, render)
     for (const l of tail.lines) expect(l.text).toHaveLength(99)
     expect(source.readBytes).toBeGreaterThan(MB)
+  })
+
+  it('keeps the line before a line too long to read, wherever the steps cut them', async () => {
+    for (const before of [10, 400_000, 700_000, 950_000]) {
+      const text = `a\n${'c'.repeat(before)}\n${'x'.repeat(2_500_000)}\nb\n`
+      const tail = await readTranscriptTail(bufferSource(text), 10_000_000, render)
+      expect(tail.lines.map((l) => l.index)).toEqual([0, 1, 3])
+      expect(tail.lines[1]?.text).toBe('c'.repeat(before))
+    }
+  })
+
+  it('skips a line by its characters, as the renderer does, not by its bytes', async () => {
+    const wide = '日'.repeat(500_000)
+    const tail = await readTranscriptTail(bufferSource(`a\n${wide}\nb\n`), 10_000_000, render)
+    expect(shortLines(tail)).toEqual(['0:a', '2:b'])
+    expect(tail.lines.map((l) => l.index)).toEqual([0, 1, 2])
   })
 
   it('indexes the rows from the start of the held region', async () => {

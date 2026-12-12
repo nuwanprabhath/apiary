@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.22] - 2026-12-12
+
+### Fixed
+
+- A resident reading the end of a session no longer loses the message just before a very long line
+  (such as a pasted image), and no longer skips a long message written in a non-Latin script that it
+  read before.
+
 ## [1.108.21] - 2026-12-12
 
 ### Fixed

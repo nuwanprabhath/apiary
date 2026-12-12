@@ -6,6 +6,8 @@ import { open } from 'node:fs/promises'
  * indexer has the same cap (`search/indexer.ts`).
  */
 export const MAX_LINE_CHARS = 1_000_000
+/** UTF-8 spends at most three bytes per UTF-16 unit, so a longer run of bytes is over the char cap too. */
+export const MAX_LINE_BYTES = MAX_LINE_CHARS * 3
 
 const NEWLINE = 0x0a
 export const DEFAULT_CHUNK_BYTES = 65536

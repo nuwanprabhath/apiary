@@ -1,7 +1,7 @@
 import { open } from 'node:fs/promises'
 import { createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
-import { MAX_LINE_CHARS, readExact } from '../transcript/jsonlLines'
+import { MAX_LINE_BYTES, MAX_LINE_CHARS, readExact } from '../transcript/jsonlLines'
 
 const STEP_BYTES = 1024 * 1024
 const LF_BYTE = 0x0a
@@ -38,7 +38,8 @@ export interface Tail {
 
 /**
  * Reads backwards from the end in 1 MB steps until the rendered lines held reach `maxChars`. A line
- * cut by a step's start is completed by the next step. A line over `MAX_LINE_CHARS` is skipped.
+ * cut by a step's start is completed by the next step. A line over `MAX_LINE_CHARS` characters is
+ * skipped; one that fills a whole step is never held, only its bytes after the last newline counted.
  */
 export async function readTranscriptTail(
   source: ByteSource, maxChars: number, render: (line: string) => string | null,
@@ -56,20 +57,22 @@ export async function readTranscriptTail(
     const got = await source.read(fresh, start)
     const buf = Buffer.concat([fresh.subarray(0, got), carry])
     let from = 0
+    // While dropping, this step's last piece is the start of the dropped line.
+    const lastIsDropped = dropping
     if (start > 0) {
       const first = buf.indexOf(LF_BYTE)
       if (first === -1) {
-        dropping = dropping || buf.length > MAX_LINE_CHARS
+        dropping = dropping || buf.length > MAX_LINE_BYTES
         carry = dropping ? Buffer.alloc(0) : buf
         end = start
         continue
       }
       from = first + 1
-      carry = dropping ? Buffer.alloc(0) : buf.subarray(0, first)
-      dropping = false
+      carry = buf.subarray(0, first)
     } else {
       carry = Buffer.alloc(0)
     }
+    dropping = false
     startOffset = start + from
     const pieces: Buffer[] = []
     for (let lo = from; ; ) {
@@ -80,11 +83,13 @@ export async function readTranscriptTail(
     }
     if (end === source.size && pieces.at(-1)?.length === 0) pieces.pop()
     pieces.reverse()
-    for (const piece of pieces) {
+    for (const [k, piece] of pieces.entries()) {
       const at = piecesAfter
       piecesAfter += 1
-      if (piece.length > MAX_LINE_CHARS) continue
-      const text = render(piece.toString('utf8').replace(/\r$/, ''))
+      if ((k === 0 && lastIsDropped) || piece.length > MAX_LINE_BYTES) continue
+      const line = piece.toString('utf8').replace(/\r$/, '')
+      if (line.length > MAX_LINE_CHARS) continue
+      const text = render(line)
       if (text === null) continue
       held.push({ index: at, text })
       heldChars += text.length + LEAST_NUMBER_PREFIX + 1
