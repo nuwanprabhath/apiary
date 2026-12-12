@@ -21,6 +21,7 @@ function build(settings: ProactiveSettings = PROACTIVE_DEFAULTS) {
   const saved: ProactiveSettings[] = []
   const service = new ProactiveService({
     store, settings: () => settings, saveSettings: (s) => { saved.push(s) }, now: () => 50, emit: (s) => { emitted.push(s) },
+    sealToken: (p) => `sealed:${p}`,
   })
   return { service, store, emitted, saved }
 }
@@ -63,5 +64,24 @@ describe('ProactiveService', () => {
     service.ruleAction('', { kind: 'acceptSuggestion', suggestionId: 's1' })
     expect(saved).toHaveLength(1)
     expect(saved[0]?.rules.map((r) => [r.id, r.source])).toEqual([['s1', 'suggested']])
+  })
+
+  it('Run now tells the listeners the routine id, and ignores an id that is no routine', () => {
+    const { service } = build()
+    const heard: string[] = []
+    service.onRunRoutine((id) => { heard.push(id) })
+    service.runRoutine('morning-triage')
+    service.runRoutine('nope')
+    expect(heard).toEqual(['morning-triage'])
+  })
+
+  it('a token is kept sealed and only its presence is reported; null forgets it', () => {
+    const { service, store } = build()
+    service.setAgentToken('glpat-abcdefgh')
+    expect(store.read().agentToken).toBe('sealed:glpat-abcdefgh')
+    expect(JSON.stringify(service.state())).not.toContain('glpat')
+    expect(service.state().agentTokenSet).toBe(true)
+    service.setAgentToken(null)
+    expect(service.state().agentTokenSet).toBe(false)
   })
 })

@@ -10,14 +10,18 @@ export interface ProactiveServiceDeps {
   now: () => number
   /** Broadcasts `proactiveChanged`. */
   emit: (state: ProactiveState) => void
+  /** Seals a token for the file (`CodeCipher`); null where nothing can keep a secret safely. */
+  sealToken: ((plain: string) => string) | null
 }
 
+export type RunRoutineListener = (routineId: string) => void
 export type AnsweredListener = (offer: Offer, t: Transition) => void
 
 export class ProactiveService {
   readonly offers: OfferBook
   private suggestions: RuleSuggestion[] = []
   private readonly answered = new Set<AnsweredListener>()
+  private readonly runRoutineListeners = new Set<RunRoutineListener>()
   private undoHandler: ((entry: ActivityEntry) => Promise<string>) | null = null
 
   constructor(private readonly deps: ProactiveServiceDeps) {
@@ -50,6 +54,22 @@ export class ProactiveService {
   }
 
   onAnswered(l: AnsweredListener): () => void { this.answered.add(l); return () => { this.answered.delete(l) } }
+
+  /** Asks the engine to run a routine now; an id that is no routine does nothing. */
+  runRoutine(id: string): void {
+    if (!this.deps.settings().routines.some((r) => r.id === id)) return
+    for (const l of this.runRoutineListeners) l(id)
+  }
+
+  onRunRoutine(l: RunRoutineListener): () => void { this.runRoutineListeners.add(l); return () => { this.runRoutineListeners.delete(l) } }
+
+  setAgentToken(token: string | null): void {
+    const seal = this.deps.sealToken
+    if (token !== null && seal === null) throw new Error('This computer cannot keep the token safely.')
+    const sealed = token === null || seal === null ? null : seal(token)
+    this.deps.store.update((d) => ({ ...d, agentToken: sealed }))
+    this.changed()
+  }
 
   goalAction(id: string, action: GoalAction): void {
     const now = this.deps.now()

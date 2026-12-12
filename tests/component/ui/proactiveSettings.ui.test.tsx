@@ -1,0 +1,48 @@
+import { beforeAll, describe, it } from 'vitest'
+import { addProactiveFeatures } from '../proactivePrivacy'
+import { page, userEvent } from 'vitest/browser'
+import type { LearnedRule } from '@shared/domain/proactive'
+import { PROACTIVE_DEFAULTS, type ProactiveSettings } from '@shared/settings/proactiveSettings'
+import { renderApp } from '../renderApp'
+import { until } from '../helpers'
+import { reviewUi, type UiWidth } from './review'
+
+beforeAll(addProactiveFeatures)
+
+const WIDTHS: UiWidth[] = [620, 1000]
+
+const rule: LearnedRule = {
+  id: 'r1', group: 'ciWrite', mode: 'act', scope: { project: 'group/a-rather-long-project-name', scheduleId: 12, failureKind: 'offlineFlake' },
+  source: 'suggested', createdAt: 1, evidence: { offerIds: ['o1', 'o2', 'o3'], actionIds: ['a1'] },
+}
+
+async function open(proactive: Partial<ProactiveSettings>, agentTokenSet = false): Promise<void> {
+  const { fake } = await renderApp({ settings: { proactive: { ...PROACTIVE_DEFAULTS, ...proactive } }, proactive: { agentTokenSet } })
+  fake.emit('openSettingsDialog')
+  await until(() => document.querySelector('[data-testid="settings-dialog"]') !== null)
+  await userEvent.click(page.getByTestId('settings-nav-residents'))
+  await until(() => document.querySelector('[data-testid="proactive-section"]') !== null)
+}
+
+describe('UI: Settings → Regent → Proactive', () => {
+  it('proactive on, with a learned rule, both routines and away detection', async () => {
+    await open({
+      enabled: true, shadow: false, rules: [rule], awayDetection: { enabled: true, awayAfterMinutes: 30, lockCountsAsAway: true },
+      routines: PROACTIVE_DEFAULTS.routines.map((r) => ({ ...r, enabled: true })),
+    }, true)
+    await reviewUi('proactive settings on', { widths: WIDTHS })
+  })
+
+  it('proactive off, nothing learned, token not set, away detection off', async () => {
+    await open({})
+    await reviewUi('proactive settings off', { widths: WIDTHS })
+  })
+
+  it('the consent dialog with five boxes, one ticked', async () => {
+    await open({})
+    await userEvent.click(page.getByRole('switch', { name: 'Proactive mode' }))
+    await until(() => document.querySelector('[data-testid="proactive-consent-dialog"]') !== null)
+    await userEvent.click(page.getByTestId('proactive-consent-proactiveRegent'))
+    await reviewUi('proactive consent dialog', { widths: WIDTHS })
+  })
+})

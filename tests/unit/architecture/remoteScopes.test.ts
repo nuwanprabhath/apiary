@@ -70,6 +70,10 @@ describe('what follows the window to the work machine', () => {
     expect(CHANNEL_SCOPES.residentPickFolder).toBe('unavailable')
   })
 
+  it('proactiveSetAgentToken is unavailable: a secret is entered only at the work machine', () => {
+    expect(CHANNEL_SCOPES.proactiveSetAgentToken).toBe('unavailable')
+  })
+
   it('every resident channel but the picker is in the list above', () => {
     const residentKeys = Object.keys(CHANNEL_SCOPES).filter((k) => k.startsWith('resident') && k !== 'residentPickFolder')
     expect(residentKeys.filter((k) => !(remote as readonly string[]).includes(k))).toEqual([])

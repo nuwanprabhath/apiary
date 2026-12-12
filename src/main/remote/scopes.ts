@@ -314,6 +314,9 @@ export const CHANNEL_SCOPES = {
   proactiveGoalAction: 'remote',
   proactiveRuleAction: 'remote',
   proactiveUndo: 'remote',
+  proactiveRunRoutine: 'remote',
+  // A secret is entered only at the work machine: a remote window's call is refused.
+  proactiveSetAgentToken: 'unavailable',
   proactiveChanged: 'remote',
   // A remote window reads and sets the work machine's privacy choices; the export opens main's save dialog.
   privacyStatus: 'remote',

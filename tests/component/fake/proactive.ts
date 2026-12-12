@@ -8,7 +8,7 @@ import type { ApiaryApi } from '@shared/api'
 import type { Goal, ProactiveState } from '@shared/domain/proactive'
 import type { Env } from './state'
 
-type ProactiveApi = Pick<ApiaryApi, 'proactiveState' | 'proactiveAnswer' | 'proactiveGoalAction' | 'proactiveRuleAction' | 'proactiveUndo'>
+type ProactiveApi = Pick<ApiaryApi, 'proactiveState' | 'proactiveAnswer' | 'proactiveGoalAction' | 'proactiveRuleAction' | 'proactiveUndo' | 'proactiveRunRoutine' | 'proactiveSetAgentToken'>
 
 export const EMPTY_PROACTIVE: ProactiveState = { enabled: false, shadow: true, offers: [], goals: [], activity: [], suggestions: [], agentTokenSet: false }
 
@@ -42,6 +42,11 @@ export function proactiveApi(env: Env): ProactiveApi {
       if (action.kind === 'acceptSuggestion' || action.kind === 'rejectSuggestion') {
         state.proactive = { ...state.proactive, suggestions: state.proactive.suggestions.filter((s) => s.id !== action.suggestionId) }
       }
+      changed()
+    },
+    proactiveRunRoutine: async () => undefined,
+    proactiveSetAgentToken: async (token) => {
+      state.proactive = { ...state.proactive, agentTokenSet: token !== null }
       changed()
     },
     proactiveUndo: async (entryId) => {

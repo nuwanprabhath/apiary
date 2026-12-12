@@ -31,6 +31,22 @@ export function defineProactiveClauses(ctx: Ctx): void {
       await expect(ctx.api.proactiveRuleAction('', { kind: 'delete' })).rejects.toThrow()
     })
 
+    it('Run now resolves for a routine and for an id that is none, and a malformed id is refused', async () => {
+      await expect(ctx.api.proactiveRunRoutine('morning-triage')).resolves.toBeUndefined()
+      await expect(ctx.api.proactiveRunRoutine('no-such-routine')).resolves.toBeUndefined()
+      await expect(ctx.api.proactiveRunRoutine('')).rejects.toThrow()
+    })
+
+    it('a token with spaces or too short is refused before it is kept', async () => {
+      await expect(ctx.api.proactiveSetAgentToken('two words here')).rejects.toThrow()
+      await expect(ctx.api.proactiveSetAgentToken('short')).rejects.toThrow()
+    })
+
+    it('forgetting the token leaves it not set', async () => {
+      await ctx.api.proactiveSetAgentToken(null)
+      expect((await ctx.api.proactiveState()).agentTokenSet).toBe(false)
+    })
+
     it('an undo of an entry that is not there says so', async () => {
       expect(await ctx.api.proactiveUndo('missing')).toBe('There is nothing to undo there.')
     })
