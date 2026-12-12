@@ -15,7 +15,7 @@ import type { ProactiveDeskControl } from '../desk/deskPiece'
 import type { SlackBridge } from '../slack/slackBridge'
 
 /** What Regent's messages into a session start with, so the session knows who is speaking. */
-export const FROM_REGENT = '[From Regent]'
+const FROM_REGENT = '[From Regent]'
 const GLAB_TIMEOUT_MS = 30_000
 const BASELINE_JOBS_PER_PAGE = 100
 
@@ -135,6 +135,10 @@ export function deliverTo(d: DeliverDeps): Deliver {
     },
     slack: (offer) => postOffer(d.bridge, d.desk, offer, slackOptions()),
     slackBatch: (offers) => postBrief(d.bridge, d.desk, { nightlies: [], doneForYou: [], goalsAtRisk: [], offers }, slackOptions()),
-    brief: (b) => postBrief(d.bridge, d.desk, b, slackOptions()),
+    brief: async (b, reach) => {
+      if (reach === 'slack') { await postBrief(d.bridge, d.desk, b, slackOptions()); return }
+      d.attend({ count: Math.max(b.offers.length, 1), summary: 'Your brief is ready' })
+    },
+    awayCard: (text) => { d.attend({ count: 1, summary: text.slice(0, 120) }) },
   }
 }

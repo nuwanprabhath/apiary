@@ -28,7 +28,6 @@ import type { PipelinesWatcher } from '../proactive/watchers/pipelines'
 import { derivePresence, type PresenceProbe } from '../proactive/presence'
 import { ProactiveService } from '../proactive/proactiveService'
 import { ProactiveStore } from '../proactive/proactiveStore'
-import { buildSnapshot } from '../proactive/snapshot'
 import type { ContainerPaths } from './containerPaths'
 import { actionRunner, deliverTo, glabExec, ownerReader, SessionTurns, type InvestigationStarter } from './proactiveAdapters'
 import { deskControl, proactiveControl, type ProactiveControlParts } from './proactiveControl'
@@ -81,6 +80,8 @@ export interface ProactiveInputs {
   glabExec?: GlabExec
   investigations?: InvestigationStarter | null
   now?: () => number
+  /** The engine's timers (its 30 s batch and 60 s tick); a test shortens them. */
+  engineTimers?: { setTimer: (fn: () => void, ms: number) => unknown; clearTimer: (t: unknown) => void }
 }
 
 export interface ProactiveParts {
@@ -150,37 +151,40 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
 
   let notify: ProactiveEnv['notify'] = null
   let focused = (): boolean => true
+  // The engine, the executor and the sinks need each other; each reads the other when it runs.
+  const engineRef = (): Engine => engine
   const desk: ProactiveDeskControl = deskControl({
     service, settings, saveSettings: (next) => { o.settings.patch({ proactive: next }) }, now,
-    engine: { brief: (b) => engine.brief(b) }, pause: (ms) => { engine.pause(ms) },
+    engine: { brief: (b) => engineRef().brief(b), pause: (ms) => { engineRef().pause(ms) }, resume: () => { engineRef().resume() } },
   })
-  const shadowed = (): boolean => settings().shadow
   const deliver = deliverTo({
     settings, bridge: o.bridge, desk, notify: () => notify, focused: () => focused(),
     attend: (attention) => { o.residents.outside.attend(regent(), attention) },
     openOffers: () => service.offers.all().filter((x) => x.state === 'offered'),
   })
-  const engine = new Engine({
-    allows: regentAllowed, now, usagePaused, presence,
-    wake: (text) => o.residents.outside.sendProactive(regent(), text),
-    snapshot: (signals) => buildSnapshot({
-      goals: board.all().filter((g) => g.status === 'inferred' || g.status === 'confirmed'), items: [], offers: service.offers.all().filter((x) => x.state === 'offered'),
-      sessions: [], signals, presence: presence(), now: now(),
-    }),
-    routine: (id) => settings().routines.find((r) => r.id === id) ?? null,
-    deliver: {
-      inApp: (offer, n) => { deliver.inApp(offer, n) },
-      slack: async (offer) => { if (!shadowed()) await deliver.slack(offer) },
-      slackBatch: async (offers) => { if (!shadowed()) await deliver.slackBatch(offers) },
-      brief: async (b) => { if (!shadowed()) await deliver.brief(b) },
-    },
-  })
-  const sink = (signal: Signal): void => { fireAndForget(engine.ingest(signal), 'proactive') }
+  // A check-back signal carries what it was about, which the clock leaves out.
+  const sink = (signal: Signal): void => {
+    if (signal.kind === 'checkBackDue') {
+      const about = clock.list().find((c) => 'id' in signal.subject && c.id === signal.subject.id)?.about ?? ''
+      engineRef().ingest({ ...signal, facts: { ...signal.facts, about } })
+      return
+    }
+    engineRef().ingest(signal)
+  }
 
   const { pipelines, clock, executor } = createWatching({
     settings, now, sink, queue, owner, sessions, actionLog, service, store, activity, watching,
     runner: actionRunner({ driver: o.driver, residents: o.residents, queue, investigations: o.investigations ?? null }),
   })
+  const engine = new Engine({
+    service, executor, goals: board, actions: actionLog, presence, seenAt: (id) => probes?.seenAt(id) ?? null, settings,
+    wake: (text) => o.residents.outside.sendProactive(regent(), text),
+    deliver, itemStates: () => [], sessions: () => [],
+    allows: regentAllowed, usagePaused, now,
+    ...(o.engineTimers ?? { setTimer: (fn: () => void, ms: number) => setTimeout(fn, ms), clearTimer: (h: unknown) => { clearTimeout(h as ReturnType<typeof setTimeout>) } }),
+  })
+  // One turnEnded for each turn the engine woke Regent for; the person's own and Slack turns are not its.
+  const offTurn = o.residents.onTurnEnded((e) => { if (e.origin === 'proactive' && e.residentId === regent()) engine.turnEnded() })
   const control = proactiveControl({
     service, settings, engine, queue, executor, goals: board, checkBacks: clock, now,
     askCard: (tool, summary, waitMs) => o.residents.outside.askCard(regent(), tool, summary, waitMs),
@@ -196,8 +200,8 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
   }
 
   const unwire = wireService({
-    service, store, settings, saveSettings: (next) => { o.settings.patch({ proactive: next }) }, engine, executor, queue, actionLog, residents: o.residents,
-    sink, learning: () => gate.allows('learningFromActions'), shadow: shadowed, enabled: () => settings().enabled, now,
+    service, settings, saveSettings: (next) => { o.settings.patch({ proactive: next }) }, queue, residents: o.residents,
+    sink, enabled: () => settings().enabled, now,
   })
   const offChat = o.chat.onState((state) => { sessions.hear(state) })
 
@@ -247,6 +251,7 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
     },
     dispose: () => {
       unwire()
+      offTurn()
       offChat()
       clock.stop()
       engine.dispose()

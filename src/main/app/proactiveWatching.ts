@@ -29,7 +29,7 @@ export interface WatchingDeps {
   activity: (entry: ActivityEntry) => void
 }
 
-export const activityEntryOf = (kind: ActivityEntry['kind'], text: string, at: number, offerId?: string): ActivityEntry =>
+const activityEntryOf = (kind: ActivityEntry['kind'], text: string, at: number, offerId?: string): ActivityEntry =>
   ({ id: randomUUID(), at, kind, text, undoable: false, ...(offerId !== undefined ? { offerId } : {}) })
 
 const timers = {

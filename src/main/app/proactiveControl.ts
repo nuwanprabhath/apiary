@@ -3,7 +3,6 @@ import type { CardAnswer, ResidentTurnOrigin } from '@shared/domain/residents'
 import type { Goal, NewOfferInput, Offer, OfferAction, OfferAnswer } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { ProactiveDeskControl } from '../desk/deskPiece'
-import { fireAndForget } from '../log/fireAndForget'
 import type { ProactiveControl } from '../residents/mcp/toolKit'
 import type { Engine } from '../proactive/engine'
 import type { Executor } from '../proactive/executor'
@@ -22,7 +21,7 @@ const GITLAB_READ_MAX = 20_000
 const AT_RISK_MS = 3 * WORK_DAY_MS
 
 /** When an offer stops being useful: two hours when urgent, else the end of the next work day. */
-export function offerExpiry(settings: ProactiveSettings, importance: Offer['importance'], now: number): number {
+function offerExpiry(settings: ProactiveSettings, importance: Offer['importance'], now: number): number {
   if (importance === 'urgent') return now + URGENT_EXPIRY_MS
   const [h = 17, m = 0] = settings.workHours.end.split(':').map(Number)
   for (let ahead = 0; ahead < 9; ahead++) {
@@ -83,7 +82,7 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
         choices: input.choices, state: 'offered', chosen: null, answers: [], reports: [], autonomous: false,
       }
       d.service.addOffer(offer)
-      fireAndForget(d.engine.offered(offer), 'proactive')
+      d.engine.offered(offer)
       return offer
     },
     report: (offerId, text) => {
@@ -112,7 +111,7 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
     turnOrigin: d.origin,
     goals: d.goals,
     remindAt: (at, about, subject) => d.checkBacks.add(at, about, subject),
-    brief: (b) => d.engine.brief(b),
+    brief: async (b) => { await d.engine.brief(b); return 'Brief sent.' },
   }
 }
 
@@ -120,13 +119,12 @@ export interface DeskControlDeps {
   service: ProactiveService
   settings: () => ProactiveSettings
   saveSettings: (next: ProactiveSettings) => void
-  engine: Pick<Engine, 'brief'>
+  engine: Pick<Engine, 'brief' | 'pause' | 'resume'>
   now: () => number
-  pause: (ms: number) => void
 }
 
 /** What the open offers and the goals at risk say, for the morning brief and the `brief` command. */
-export function briefOf(offers: readonly Offer[], goals: readonly Goal[], now: number): Brief {
+function briefOf(offers: readonly Offer[], goals: readonly Goal[], now: number): Brief {
   return {
     nightlies: [], doneForYou: [],
     goalsAtRisk: goals.filter((g) => (g.status === 'confirmed' || g.status === 'inferred') && g.deadline !== undefined && g.deadline - now < AT_RISK_MS).map((g) => g.title),
@@ -140,8 +138,11 @@ export function deskControl(d: DeskControlDeps): ProactiveDeskControl {
   return {
     offerByThread: (ts) => d.service.offers.all().find((o) => o.slack?.ts === ts) ?? null,
     answer: (id: string, a: OfferAnswer) => d.service.answer(id, a, 'slack'),
-    setOffToday: (on) => { d.saveSettings({ ...d.settings(), offToday: on ? localDate(new Date(d.now())) : null }) },
-    pause: d.pause,
+    setOffToday: (on) => {
+      d.saveSettings({ ...d.settings(), offToday: on ? localDate(new Date(d.now())) : null })
+      if (!on) d.engine.resume()
+    },
+    pause: (ms) => { d.engine.pause(ms) },
     brief: async () => { await d.engine.brief(briefOf(d.service.offers.all(), open(), d.now())) },
     goals: open,
     recordPost: (offerId, channel, ts) => {

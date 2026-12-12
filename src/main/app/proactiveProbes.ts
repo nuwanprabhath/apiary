@@ -29,7 +29,7 @@ export interface ProbeDeps {
   onChange: (prev: Presence, next: Presence) => void
 }
 
-export const PROBE_MS = 30_000
+const PROBE_MS = 30_000
 const POWER_EVENTS = ['lock-screen', 'unlock-screen', 'suspend', 'resume'] as const
 
 /** Reads idle time, lock, sleep and focus every 30 s, only while away detection is on and consented; keeps the current state only. */

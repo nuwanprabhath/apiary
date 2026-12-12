@@ -111,7 +111,8 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
   const regent = { ...newResident(kindOf(REGENT_KIND), new Set()), enabled: true, schedule }
   settings.patch({
     residents: [regent], gdprStrictMode: true, privacyConsents: consents(o.revoke ?? []),
-    proactive: { ...PROACTIVE_DEFAULTS, enabled: true, shadow: o.shadow ?? false },
+    // The clock stands at 03:00, outside work hours; quiet hours elsewhere let an important offer reach Slack.
+    proactive: { ...PROACTIVE_DEFAULTS, enabled: true, shadow: o.shadow ?? false, quietHours: { start: '22:00', end: '23:00' } },
   })
   const gate = createPrivacyGate(settings)
   let control: ProactiveControlParts | null = null
@@ -139,6 +140,8 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
   const runtime = createProactiveRuntime(proactive, {
     settings, privacyGate: gate, residents, setControl: (c) => { control = c }, driver, bridge, chat: built.service.chat, sessions: built.store,
     frontSession: () => null, usagePercent: () => null, glabPath: glab, now: () => NIGHT.getTime(),
+    // The batch waits 30 s in the app; here it waits 50 ms, and the 60 s tick is left alone.
+    engineTimers: { setTimer: (fn, ms) => setTimeout(fn, ms === 30_000 ? 50 : ms), clearTimer: (h) => { clearTimeout(h as ReturnType<typeof setTimeout>) } },
   })
   const stopDesk = startDesk({
     bridge, driver, residents,
