@@ -1,7 +1,8 @@
 import { type CSSProperties, type DragEvent, type JSX, useEffect, useRef, useState } from 'react'
-import { type ResidentAppearance, type ResidentGlyph, type ResidentPhase, type ResidentStatus, WAITING_FOR_OK } from '@shared/domain/residents'
+import { type ResidentAppearance, type ResidentGlyph, type ResidentPhase, type ResidentStatus, REGENT_KIND, WAITING_FOR_OK } from '@shared/domain/residents'
 import { useResidents } from '../../state/residentsStore'
 import { useResidentHistory } from '../../state/residentChat'
+import { openOfferCount, useProactive } from '../../state/proactiveStore'
 import { toggleResidentPopup, useResidentPopup } from '../../state/residentPopup'
 import { readResidentSeen, writeResidentSeen } from '../../state/uiState'
 import { useStatusBarSize } from '../../state/statusBarSize'
@@ -117,6 +118,8 @@ function ResidentBadge({ resident, onOpenSettings, residentCount, reorder }: {
   // The pill's words are the update's when it says what is wanted ("New update", "1 update for you"): a click on them shows it.
   const pillShowsUpdate = update !== null && progress === null && resident.state !== 'working' && pill !== null
   const count = progress === null ? null : <span className="resident-progress-count" data-testid="resident-progress-count">{progressCount(progress)}</span>
+  const offers = openOfferCount(useProactive())
+  const hasOffers = resident.kind === REGENT_KIND && offers.count > 0
   const hover = useHoverCard<HTMLButtonElement>()
   const tall = useStatusBarSize().tier === 'tall'
   return (
@@ -133,6 +136,7 @@ function ResidentBadge({ resident, onOpenSettings, residentCount, reorder }: {
         data-testid={`resident-badge-${resident.id}`}
         data-state={resident.state}
         data-palette={resident.appearance.palette}
+        data-importance={hasOffers ? offers.top ?? undefined : undefined}
         data-needs={needs !== null ? 'true' : undefined}
         data-pending={pending !== null ? 'true' : undefined}
         data-reordering={reorder !== null ? 'true' : undefined}
@@ -183,6 +187,7 @@ function ResidentBadge({ resident, onOpenSettings, residentCount, reorder }: {
           <ResidentOrb state={resident.state} appearance={resident.appearance} phase={resident.phase} />
           {needs !== null && <span className="resident-count" data-testid="resident-count">{needs.count}</span>}
           {needs === null && unread && <span className="resident-unread" data-testid="resident-unread" />}
+          {hasOffers && <span className="resident-offers" data-testid="resident-offers">{offers.count}</span>}
           {pending !== null && <span className="resident-pending" data-testid="resident-pending">{pending.count}</span>}
         </span>
         {tall && pill !== null ? (
