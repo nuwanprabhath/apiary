@@ -1,10 +1,11 @@
-import { existsSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { errorMessage } from '@shared/errors'
 import { basename, join } from 'node:path'
 import { isWorktreeConflict, type BranchOps } from './branchOps'
 import { defaultExec, originUrl, resolveRemote, type RemoteExec } from '../plugins/remote'
 import { parseRepoWebLocation, type RepoWebLocation } from '@shared/mentions/repoWebLocation'
 import { parseGitLabRemote } from '../plugins/gitlabRemote'
+import { InFlight } from './inFlight'
 import { MentionedRepoCache } from './mentionedRepoCache'
 import type { MrState, MrStatusCache } from './mrStatusCache'
 import type { ForgeRefDetailsCache } from './forgeRefDetails'
@@ -50,6 +51,8 @@ export class GitService {
   /** Each folder's branch as last seen by `status()`, so plugins need no `git` call of their own. */
   private readonly lastBranch = new Map<string, string | null>()
   private readonly remoteExec: RemoteExec
+  /** Keyed by the folder's real path: panes polling one worktree share one pair of git spawns. */
+  private readonly statusRuns = new InFlight<GitStatus | null>()
   /**
    * Each folder's repository web page. Invalidated by the mtime of the repository's `config` (where
    * `origin` is written), which each entry carries; a folder that was no repository is asked again.
@@ -129,7 +132,7 @@ export class GitService {
    *  Anything else `git` gets wrong there still rejects. */
   async status(terminal: TerminalRef): Promise<GitStatus | null> {
     const cwd = this.resolver.resolveShellCwd(terminal)
-    const status = await this.branchOps.status(cwd)
+    const status = await this.statusRuns.run(realPathOrSelf(cwd), () => this.branchOps.status(cwd))
     this.lastBranch.set(cwd, status?.branch ?? null)
     return status
   }
@@ -353,6 +356,14 @@ export class GitService {
 
   async fetch(terminal: TerminalRef): Promise<void> {
     await this.branchOps.fetch(this.resolver.resolveShellCwd(terminal))
+  }
+}
+
+function realPathOrSelf(path: string): string {
+  try {
+    return realpathSync(path)
+  } catch {
+    return path // gone: git reports it
   }
 }
 
