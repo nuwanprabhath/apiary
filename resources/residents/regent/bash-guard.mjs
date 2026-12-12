@@ -1,6 +1,6 @@
-// Finds a GitLab write or a push in a shell command, however it is spelled: split into commands,
-// drop what can precede one (env, NAME=value, git's global options), then match. A guard against
-// Regent's own mistakes in its shell, not a sandbox: only a read-only token stops a determined write.
+// Finds a GitLab write or a push in a shell command: split into commands, drop what can precede one
+// (env, NAME=value, git's global options), then match. It catches the common spellings and is not a
+// sandbox, only a guard against Regent's own mistakes: only a read-only token stops a determined write.
 
 const SEPARATORS = new Set([';', '&', '|', '\n', '(', ')', '`', '{', '}'])
 const WRAPPERS = new Set(['env', 'command', 'exec', 'nohup', 'time', 'builtin', 'sudo', 'xargs'])
