@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.12] - 2026-12-12
+
+### Fixed
+
+- Indexing a long conversation for search no longer holds Apiary's main thread for one long
+  stretch: it is written one piece at a time, so typing and window input stay responsive while the
+  index builds.
+
 ## [1.108.11] - 2026-12-12
 
 ### Fixed
