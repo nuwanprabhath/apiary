@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { Importance, Presence, Signal } from '@shared/domain/proactive'
 import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
-import { decide } from '../../../src/main/proactive/policy'
+import { BASE_IMPORTANCE, decide } from '../../../src/main/proactive/policy'
+
+describe('BASE_IMPORTANCE', () => {
+  it('rates a died session and a failed pipeline important, a stalled session minor', () => {
+    expect(BASE_IMPORTANCE.sessionDied).toBe('important')
+    expect(BASE_IMPORTANCE.pipelineFailed).toBe('important')
+    expect(BASE_IMPORTANCE.sessionStalled).toBe('minor')
+  })
+})
 
 const at = (h: number, m = 0): number => new Date(2026, 11, 14, h, m).getTime() // a Monday
 const sig = (over: Partial<Signal> = {}): Signal => ({
