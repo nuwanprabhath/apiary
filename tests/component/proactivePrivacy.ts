@@ -26,6 +26,15 @@ export function addProactiveFeatures(): void {
   }
 }
 
+/** Takes one feature out of the privacy module's list but leaves its disclosure, so the guard refuses it; returns how to put it back. */
+export function unlistFeature(id: string): () => void {
+  const list: readonly string[] = [...PRIVACY_FEATURES]
+  const at = list.indexOf(id)
+  if (at < 0) return () => undefined
+  Array.prototype.splice.call(PRIVACY_FEATURES, at, 1)
+  return () => { Array.prototype.splice.call(PRIVACY_FEATURES, at, 0, id) }
+}
+
 /** Takes the five disclosures away, as the real app has them until the privacy module lists them; returns how to put them back. */
 export function hideProactiveDisclosures(): () => void {
   const disclosures: Record<string, PrivacyDisclosure | undefined> = PRIVACY_DISCLOSURES

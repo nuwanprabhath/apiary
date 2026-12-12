@@ -5,7 +5,7 @@ import { PROACTIVE_DEFAULTS, type ProactiveSettings } from '@shared/settings/pro
 import { renderApp } from './renderApp'
 import { nextFrames, until } from './helpers'
 import type { FakeApiary } from './fakeApiary'
-import { addProactiveFeatures, hideProactiveDisclosures, PROACTIVE_FEATURE_IDS } from './proactivePrivacy'
+import { addProactiveFeatures, hideProactiveDisclosures, PROACTIVE_FEATURE_IDS, unlistFeature } from './proactivePrivacy'
 import { saveProactive } from '../../src/renderer/state/proactiveCommands'
 
 beforeAll(addProactiveFeatures)
@@ -194,6 +194,30 @@ describe('Proactive settings: review fixes', () => {
     await until(() => alert() !== null)
     expect(alert()?.textContent).toContain('the settings file is locked')
     expect(saved(fake).enabled).toBe(false)
+  })
+
+  it('a ticked feature the guard refuses is a failed grant: error shown, not enabled', async () => {
+    const restore = unlistFeature('proactiveRegent')
+    try {
+      const fake = await open()
+      await userEvent.click(page.getByRole('switch', { name: 'Proactive mode' }))
+      await until(() => el('proactive-consent-dialog') !== null)
+      await userEvent.click(must('proactive-consent-proactiveRegent'))
+      await userEvent.click(must('proactive-consent-continue'))
+      await until(() => document.querySelector('[data-testid="proactive-consent-dialog"] [role="alert"]') !== null)
+      expect(saved(fake).enabled).toBe(false)
+      expect(el('proactive-consent-dialog')).not.toBeNull()
+    } finally { restore() }
+  })
+
+  it('in a remote window the token field says to set it on the work machine and has no Set control', async () => {
+    history.replaceState(null, '', `${location.pathname}?chrome=custom&remote=work-box`)
+    try {
+      await open()
+      expect(must('proactive-token').textContent).toContain('Set the agent token on the work machine.')
+      expect(el('proactive-token-input')).toBeNull()
+      expect(el('proactive-token-set')).toBeNull()
+    } finally { history.replaceState(null, '', location.pathname) }
   })
 
   it('Continue with nothing ticked still switches the mode on', async () => {

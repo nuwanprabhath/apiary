@@ -34,7 +34,7 @@ export function ProactiveConsentDialog({ features, onDone }: { features: readonl
     setBusy(true)
     setError(null)
     try {
-      const grants = shown.filter((f) => ticked.has(f) && consents[f] === undefined).flatMap((f) => (isPrivacyFeature(f) ? [grantPrivacyAndWait(f)] : []))
+      const grants = shown.filter((f) => ticked.has(f) && consents[f] === undefined).map((f) => (isPrivacyFeature(f) ? grantPrivacyAndWait(f) : Promise.reject(new Error(`${disclosures[f]?.label ?? f} cannot be allowed in this version of Apiary.`))))
       await Promise.all(grants)
     } catch (thrown) {
       setError(describeError(thrown).message)

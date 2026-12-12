@@ -1,5 +1,6 @@
 import { type JSX, useState } from 'react'
 import { isAgentTokenOrNull } from '@shared/domain/proactive'
+import { remoteHost } from '../../../../state/windowParams'
 import { setAgentToken } from '../../../../state/proactiveCommands'
 
 /**
@@ -11,6 +12,15 @@ export function AgentTokenField({ isSet }: { isSet: boolean }): JSX.Element {
   const valid = isAgentTokenOrNull(text.trim())
   const save = async (): Promise<void> => {
     if (await setAgentToken(text.trim())) setText('')
+  }
+  if (remoteHost() !== null) {
+    return (
+      <div className="proactive-token" data-testid="proactive-token">
+        <span className="settings-help" data-testid="proactive-token-state">
+          {isSet ? 'Set. ' : 'Not set. '}Set the agent token on the work machine.
+        </span>
+      </div>
+    )
   }
   if (isSet) {
     return (
