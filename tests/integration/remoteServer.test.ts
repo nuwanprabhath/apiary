@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync, existsSync } from 'node:fs'
-import { connect, Server, type AddressInfo, type Socket } from 'node:net'
+import { connect, Server, Socket, type AddressInfo } from 'node:net'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -141,6 +141,55 @@ describe('RemoteServer', () => {
     await vi.waitFor(() => { expect(resync).toHaveBeenCalledTimes(2) })
     expect(c.messages.filter((m) => m.t === 'event').length).toBeLessThan(sent)
     expect(resync.mock.calls.map((call) => call[0]).sort()).toEqual(['pty-a', 'pty-b'])
+  })
+
+  describe('a congested socket', () => {
+    const push = (session: string, seq: number): unknown => ({ kind: 'delta', sessionId: session, previousSessionId: null, base: seq - 1, seq, changes: {} })
+    const chats = (c: Client): number[] => c.messages.flatMap((m) => (m.t === 'event' && m.channel === IPC.chatChanged.channel ? [(m.args[0] as { seq: number }).seq] : []))
+
+    // Every socket in this process reports full buffers; `written` lets a test emit the drain.
+    const written = new Set<Socket>()
+    const spies: { mockRestore: () => void }[] = []
+    const uncongest = (): void => { for (const spy of spies.splice(0)) spy.mockRestore() }
+    function congest(length: () => number): void {
+      const original: unknown = Reflect.get(Socket.prototype, 'write')
+      if (typeof original !== 'function') throw new Error('Socket.write is gone')
+      spies.push(vi.spyOn(Socket.prototype, 'write').mockImplementation(function (this: Socket, ...args: unknown[]) {
+        written.add(this)
+        Reflect.apply(original, this, args)
+        return false
+      }))
+      spies.push(vi.spyOn(Socket.prototype, 'writableLength', 'get').mockImplementation(length))
+    }
+
+    afterEach(() => { uncongest(); written.clear() })
+
+    it('keeps the newest chatChanged per session, sent in order of first hold on drain', async () => {
+      await boot()
+      const c = await greeted()
+      c.send({ t: 'open', w: 1 })
+      await vi.waitFor(() => { expect(registry.list()).toHaveLength(1) })
+      const window = at(registry.list(), 0)
+      congest(() => 0)
+      window.send(IPC.chatChanged.channel, push('s1', 1))
+      for (let seq = 2; seq <= 6; seq++) window.send(IPC.chatChanged.channel, push(seq % 2 === 0 ? 's2' : 's1', seq))
+      window.send(IPC.chatLifecycle.channel, { kind: 'started' })
+      await vi.waitFor(() => { expect(c.messages.some((m) => m.t === 'event' && m.channel === IPC.chatLifecycle.channel)).toBe(true) })
+      expect(chats(c)).toEqual([1])
+      uncongest()
+      for (const socket of written) socket.emit('drain')
+      await vi.waitFor(() => { expect(chats(c)).toEqual([1, 6, 5]) })
+    })
+
+    it('closes a connection whose queue passes 32 MB', async () => {
+      await boot()
+      const c = await greeted()
+      c.send({ t: 'open', w: 1 })
+      await vi.waitFor(() => { expect(registry.list()).toHaveLength(1) })
+      congest(() => 33 * 1024 * 1024)
+      at(registry.list(), 0).send(IPC.chatLifecycle.channel, { kind: 'started' })
+      await vi.waitFor(() => { expect(c.closed).toBe(true) })
+    })
   })
 
   it('ignores an open past 32 windows on one connection', async () => {
