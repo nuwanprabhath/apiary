@@ -60,7 +60,6 @@ export interface ProactiveControl {
   remindAt(at: number, about: string, subject?: SubjectRef): CheckBack
 }
 
-/** The goal board as Regent's goal tools use it. */
 export interface GoalControl {
   all(): Goal[]
   track(i: { title: string; deadline?: number; sources: SubjectRef[]; watching: SubjectRef[]; inferred: boolean }): Goal

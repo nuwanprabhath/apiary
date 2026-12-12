@@ -12,7 +12,6 @@ export interface TrackInput {
   standing?: { routineId: string }
 }
 
-/** What the board needs of the store; `ProactiveStore` satisfies it. */
 export interface GoalStore {
   read(): { goals: Goal[] }
   update(fn: <D extends { goals: Goal[] }>(d: D) => D): void
