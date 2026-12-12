@@ -160,8 +160,8 @@ export class WindowAttachments {
 
 /**
  * A function that, called with a webContents, arranges for `onGone(id)` when that window is
- * destroyed, its renderer process dies, or it commits a new main-frame page (a reload): either way its renderer's views are gone
- * and will re-attach as they mount. A navigation the guard cancels never commits, so it leaves the
+ * destroyed, its renderer process dies, or it commits a new main-frame page (a reload): either way
+ * its renderer's views are gone and will re-attach as they mount. A navigation the guard cancels never commits, so it leaves the
  * views alone. Idempotent per webContents, so call it on every attach.
  */
 export function windowLifetimeWatcher(onGone: (webContentsId: number) => void): (wc: Caller) => void {
