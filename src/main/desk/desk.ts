@@ -3,11 +3,12 @@ import { commands } from './commands'
 import type { DeskParts, DeskPiece } from './deskPiece'
 import { references } from './references'
 import { memoryDesk } from './memoryDesk'
+import { proactiveDesk } from './proactiveDesk'
 import { slackDesk } from './slackDesk'
 
 export type { DeskParts }
 
-const DESK_PIECES: readonly DeskPiece[] = [references, commands, approvals, slackDesk, memoryDesk]
+const DESK_PIECES: readonly DeskPiece[] = [references, commands, approvals, proactiveDesk, slackDesk, memoryDesk]
 
 /**
  * Starts every desk piece, then the Slack poller, so no message arrives before something can take

@@ -1,4 +1,5 @@
 import type { SessionId } from '@shared/domain/ids'
+import type { Goal, Offer, OfferAnswer } from '@shared/domain/proactive'
 import type { RepoWebLocation } from '@shared/mentions/repoWebLocation'
 import type { SessionDriver } from '../driving/sessionDriver'
 import type { ResidentService } from '../residents/residentService'
@@ -25,12 +26,26 @@ export interface DeskMemory {
   previousRun(): Promise<DeskPreviousRun | null>
 }
 
+/** What the desk needs of proactive mode: answering offers by thread, the commands, and where an offer was posted. */
+export interface ProactiveDeskControl {
+  offerByThread(ts: string): Offer | null
+  /** A sentence to tell the owner (answered first elsewhere, a choice out of range), or null. */
+  answer(id: string, a: OfferAnswer): string | null
+  setOffToday(on: boolean): void
+  pause(ms: number): void
+  brief(): Promise<void>
+  goals(): Goal[]
+  recordPost(offerId: string, channel: string, ts: string): void
+}
+
 export interface DeskParts {
   bridge: SlackBridge
   driver: SessionDriver
   residents: ResidentService
   repos: DeskRepos
   memory: DeskMemory
+  /** Null with proactive mode off. */
+  proactive: ProactiveDeskControl | null
 }
 
 /** One piece of the desk: it hangs its handlers and listeners on the parts and returns how to remove them. */

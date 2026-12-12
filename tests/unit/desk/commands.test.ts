@@ -1,6 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { commands } from '../../../src/main/desk/commands'
+import type { ProactiveDeskControl } from '../../../src/main/desk/deskPiece'
 import { deskWorld } from './deskWorld'
+
+function proactive() {
+  const calls: string[] = []
+  const c: ProactiveDeskControl = {
+    offerByThread: () => null, answer: () => null, recordPost: () => undefined,
+    setOffToday: (on) => { calls.push(`off:${String(on)}`) },
+    pause: (ms) => { calls.push(`pause:${String(ms)}`) },
+    brief: () => { calls.push('brief'); return Promise.resolve() },
+    goals: () => [
+      { id: 'g1', title: 'Ship 1.2', status: 'confirmed', createdAt: 1, sources: [], watching: [] },
+      { id: 'g2', title: 'Fix login', status: 'inferred', createdAt: 2, sources: [], watching: [] },
+    ],
+  }
+  return { c, calls }
+}
 
 describe('commands', () => {
   it('status lists open tasks, their sessions and the residents, and is not left open as a task', async () => {
@@ -30,6 +46,43 @@ describe('commands', () => {
     expect(w.stopped).toEqual(['r1'])
     expect(w.slack.posts().at(-1)?.text).toBe('Stopped. The task stays open; reply here to carry on.')
     expect(w.bridge.tasks.get('1.1')?.state).toBe('open')
+  })
+
+  describe('proactive commands', () => {
+    it.each([
+      ['off today', 'off:true'],
+      ['back', 'off:false'],
+      ['pause 2h', 'pause:7200000'],
+      ['brief', 'brief'],
+    ])('%s', async (text, call) => {
+      const w = await deskWorld()
+      const p = proactive()
+      commands({ ...w.parts, proactive: p.c })
+      expect(await w.say('', text, 'task')).toBe(true)
+      expect(p.calls).toEqual([call])
+    })
+    it('off today says what it holds', async () => {
+      const w = await deskWorld()
+      commands({ ...w.parts, proactive: proactive().c })
+      await w.say('', 'off today', 'task')
+      expect(w.slack.posts().at(-1)?.text).toBe('Off today: I will hold everything but urgent.')
+    })
+    it('goals lists titles with status', async () => {
+      const w = await deskWorld()
+      commands({ ...w.parts, proactive: proactive().c })
+      expect(await w.say('', 'goals', 'task')).toBe(true)
+      const text = w.slack.posts().at(-1)?.text
+      expect(text).toContain('Ship 1.2')
+      expect(text).toContain('confirmed')
+      expect(text).toContain('Fix login')
+      expect(text).toContain('inferred')
+    })
+    it.each(['off today', 'back', 'pause 2h', 'brief', 'goals'])('"%s" with proactive mode off says so', async (text) => {
+      const w = await deskWorld()
+      commands({ ...w.parts, proactive: null })
+      expect(await w.say('', text, 'task')).toBe(true)
+      expect(w.slack.posts().at(-1)?.text).toBe('Proactive mode is off.')
+    })
   })
 
   it('other text is not taken', async () => {

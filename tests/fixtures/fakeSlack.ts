@@ -104,6 +104,12 @@ export function fakeSlack(o: { now?: () => number } = {}): FakeSlack {
       if (id !== channel.id) throw new SlackApiError('channel_not_found')
       return add({ ts: stamp(), thread, user: BOT, botId: 'B0REGENT1', subtype: null, text, files: [] })
     },
+    deletePost: async (id, ts) => {
+      enter('deletePost')
+      if (id !== channel.id) throw new SlackApiError('channel_not_found')
+      const i = messages.findIndex((m) => m.ts === ts)
+      if (i >= 0) messages.splice(i, 1)
+    },
     react: async (_id, ts, name) => {
       enter('react')
       reactionLog.push(`+${name} ${ts}`)
