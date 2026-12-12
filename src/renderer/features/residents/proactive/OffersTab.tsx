@@ -15,7 +15,7 @@ function actionLabel(a: OfferAction): string {
 }
 
 /** What a card that is no longer waiting says in place of its buttons. */
-export function stateText(offer: Offer): string {
+function stateText(offer: Offer): string {
   const last = offer.answers.at(-1)
   const where = last === undefined ? '' : ` ${last.via === 'slack' ? 'on Slack' : 'in Apiary'} ${formatMessageTime(last.at)}`
   switch (offer.state) {
