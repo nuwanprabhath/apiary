@@ -15,9 +15,9 @@ import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Modal } from '../../../ui/Modal'
 import { Switch } from '../../../ui/Switch'
 import { useHeldText } from '../openEdits'
+import { DayToggles, TimeSelect } from '../fields/ScheduleControls'
 
 const MAX_NAME = 40
-const WEEK = [['Mon', 1], ['Tue', 2], ['Wed', 3], ['Thu', 4], ['Fri', 5], ['Sat', 6], ['Sun', 0]] as const
 const RESIDENT_MODELS:[string, string][] = [
   ['default', 'Default'], ['sonnet', 'Sonnet'], ['opus', 'Opus'], ['haiku', 'Haiku'], ['claude-fable-5-1', 'Fable'],
 ]
@@ -26,7 +26,6 @@ const PAUSE_LEVELS: [number, string][] = [
   [0, 'Never'], [50, '50% of the 5-hour limit'], [60, '60% of the 5-hour limit'], [70, '70% of the 5-hour limit'],
   [80, '80% of the 5-hour limit'], [90, '90% of the 5-hour limit'],
 ]
-const HALF_HOURS = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 === 0 ? '00' : '30'}`)
 
 type Confirming =
   | { kind: 'clear' | 'redigest'; id: string; name: string }
@@ -100,17 +99,10 @@ function NameField({ config, save }: { config: ResidentConfig; save: (patch: Par
 function HoursRow({ config, save }: { config: ResidentConfig; save: (patch: Partial<ResidentConfig>) => void }): JSX.Element {
   const { start, end } = config.schedule
   const hours = (key: 'start' | 'end', label: string, value: string): JSX.Element => (
-    <label className="resident-hour">
-      <span className="muted">{label}</span>
-      <select
-        className="theme-model"
-        data-testid={`resident-${key}-${config.id}`}
-        value={value}
-        onChange={(e) => { save({ schedule: { ...config.schedule, [key]: e.target.value } }) }}
-      >
-        <Options choices={HALF_HOURS.map((h): [string, string] => [h, h])} value={value} />
-      </select>
-    </label>
+    <TimeSelect
+      label={label} value={value} testId={`resident-${key}-${config.id}`}
+      onChange={(v) => { save({ schedule: { ...config.schedule, [key]: v } }) }}
+    />
   )
   return (
     <div className="resident-hours">
@@ -211,24 +203,10 @@ function ResidentCard(
         </select>
       ))}
       {field('Days', (
-        <div className="resident-days">
-          {WEEK.map(([label, day]) => {
-            const on = days.includes(day)
-            return (
-              <button
-                key={day}
-                type="button"
-                className="view-toggle-segment resident-day"
-                data-testid={`resident-day-${config.id}-${String(day)}`}
-                data-active={on}
-                aria-pressed={on}
-                onClick={() => { save({ schedule: { ...config.schedule, days: on ? days.filter((d) => d !== day) : [...days, day] } }) }}
-              >
-                {label}
-              </button>
-            )
-          })}
-        </div>
+        <DayToggles
+          days={days} testId={(day) => `resident-day-${config.id}-${String(day)}`}
+          onChange={(next) => { save({ schedule: { ...config.schedule, days: next } }) }}
+        />
       ))}
       {field('Hours', <HoursRow config={config} save={save} />)}
       {digests && field('Pause above usage', (

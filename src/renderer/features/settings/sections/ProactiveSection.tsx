@@ -1,0 +1,148 @@
+import { type JSX, useState } from 'react'
+import type { Importance } from '@shared/domain/proactive'
+import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
+import { useAppSettings } from '../../../state/settingsStore'
+import { useProactive } from '../../../state/proactiveStore'
+import { saveProactive } from '../../../state/proactiveCommands'
+import { ErrorBoundary } from '../../../ui/ErrorBoundary'
+import { Switch } from '../../../ui/Switch'
+import { CheckboxSetting } from '../fields/CheckboxSetting'
+import { NumberSetting } from '../fields/NumberSetting'
+import { DayToggles, TimeSelect } from '../fields/ScheduleControls'
+import { AgentTokenField } from './proactive/AgentTokenField'
+import { GroupsTable } from './proactive/GroupsTable'
+import { ProactiveConsentDialog } from './proactive/ProactiveConsentDialog'
+import { RoutinesEditor } from './proactive/RoutinesEditor'
+import { RulesList } from './proactive/RulesList'
+
+/** The five kinds of processing proactive mode asks about, in the order the dialog lists them. */
+const CONSENT_FEATURES: readonly string[] = ['proactiveRegent', 'proactiveSlack', 'gitlabWatching', 'presenceDetection', 'learningFromActions']
+
+const REACH: [Exclude<Importance, 'minor'>, string][] = [['important', 'Important and urgent'], ['urgent', 'Urgent only']]
+
+function Card({ title, help, children, testId }: { title: string; help?: string; children: React.ReactNode; testId: string }): JSX.Element {
+  return (
+    <section className="resident-card" data-testid={testId}>
+      <div className="resident-field">
+        <strong>{title}</strong>
+        {help !== undefined && <span className="settings-help">{help}</span>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function ReachSelect(
+  { label, testId, value, onChange }: { label: string; testId: string; value: string; onChange: (v: Exclude<Importance, 'minor'>) => void },
+): JSX.Element {
+  return (
+    <label className="resident-hour">
+      <span className="muted">{label}</span>
+      <select
+        className="theme-model" data-testid={testId} value={value}
+        onChange={(e) => { const hit = REACH.find(([v]) => v === e.target.value); if (hit !== undefined) onChange(hit[0]) }}
+      >
+        {REACH.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+      </select>
+    </label>
+  )
+}
+
+function HoursCard({ p }: { p: ProactiveSettings }): JSX.Element {
+  const away = p.awayDetection
+  const setAway = (patch: Partial<ProactiveSettings['awayDetection']>): void => { saveProactive({ awayDetection: { ...away, ...patch } }) }
+  return (
+    <Card title="Hours and being away" help="Outside work hours Regent holds what is not urgent. Quiet hours hold everything but urgent." testId="proactive-hours">
+      <div className="resident-field">
+        <strong>Work days</strong>
+        <DayToggles days={p.workHours.days} testId={(d) => `proactive-day-${String(d)}`} onChange={(days) => { saveProactive({ workHours: { ...p.workHours, days } }) }} />
+      </div>
+      <div className="resident-hours">
+        <TimeSelect label="Work from" value={p.workHours.start} testId="proactive-work-start" onChange={(start) => { saveProactive({ workHours: { ...p.workHours, start } }) }} />
+        <TimeSelect label="to" value={p.workHours.end} testId="proactive-work-end" onChange={(end) => { saveProactive({ workHours: { ...p.workHours, end } }) }} />
+      </div>
+      <div className="resident-hours">
+        <TimeSelect label="Quiet from" value={p.quietHours.start} testId="proactive-quiet-start" onChange={(start) => { saveProactive({ quietHours: { ...p.quietHours, start } }) }} />
+        <TimeSelect label="to" value={p.quietHours.end} testId="proactive-quiet-end" onChange={(end) => { saveProactive({ quietHours: { ...p.quietHours, end } }) }} />
+      </div>
+      <div className="resident-field resident-enabled">
+        <strong>Detect when I am away</strong>
+        <Switch checked={away.enabled} label="Detect when I am away" testId="proactive-away-enabled" onChange={(enabled) => { setAway({ enabled }) }} />
+      </div>
+      <div className="settings-row-indent" data-testid="proactive-away-controls" data-disabled={!away.enabled}>
+        <label className="settings-inline">
+          <span>Away after</span>
+          <input
+            className="search settings-number" type="number" min={5} max={240} disabled={!away.enabled}
+            data-testid="proactive-away-minutes" value={away.awayAfterMinutes}
+            onChange={(e) => { const n = Math.round(Number(e.target.value)); if (Number.isFinite(n)) setAway({ awayAfterMinutes: Math.min(240, Math.max(5, n)) }) }}
+          />
+          <span>minutes without input</span>
+        </label>
+        <CheckboxSetting
+          testId="proactive-away-lock" label="Locking the screen counts as away" help="Otherwise only no keyboard or mouse for that long does."
+          checked={away.lockCountsAsAway} disabled={!away.enabled} onChange={(lockCountsAsAway) => { setAway({ lockCountsAsAway }) }}
+        />
+      </div>
+      <div className="resident-hours">
+        <ReachSelect label="On Slack when away" testId="proactive-slack-away" value={p.slackWhenAway} onChange={(slackWhenAway) => { saveProactive({ slackWhenAway }) }} />
+        <ReachSelect label="On Slack outside hours" testId="proactive-slack-outside" value={p.slackOutsideHours} onChange={(slackOutsideHours) => { saveProactive({ slackOutsideHours }) }} />
+      </div>
+      <NumberSetting testId="proactive-unseen-wait" label="Wait for me to see an offer for" unit="minutes before Slack" min={1} max={240} value={p.unseenWaitMinutes} onChange={(unseenWaitMinutes) => { saveProactive({ unseenWaitMinutes }) }} />
+    </Card>
+  )
+}
+
+function LimitsCard({ p }: { p: ProactiveSettings }): JSX.Element {
+  return (
+    <Card title="Limits and notices" testId="proactive-limits">
+      <NumberSetting testId="proactive-review-every" label="Review the big picture every" unit="minutes" min={15} max={480} value={p.reviewEveryMinutes} onChange={(reviewEveryMinutes) => { saveProactive({ reviewEveryMinutes }) }} />
+      <NumberSetting testId="proactive-max-auto" label="At most" unit="things on its own per day" min={0} max={200} value={p.maxAutonomousPerDay} onChange={(maxAutonomousPerDay) => { saveProactive({ maxAutonomousPerDay }) }} />
+      <NumberSetting testId="proactive-max-investigations" label="At most" unit="investigations at once" min={0} max={10} value={p.maxInvestigations} onChange={(maxInvestigations) => { saveProactive({ maxInvestigations }) }} />
+      <CheckboxSetting testId="proactive-name-users" label="Name people in Slack" help="Off: merge request authors and reviewers are not named in what Regent posts." checked={p.nameUsersInSlack} onChange={(nameUsersInSlack) => { saveProactive({ nameUsersInSlack }) }} />
+      <CheckboxSetting testId="proactive-desktop-notifications" label="Desktop notifications" help="For an offer that waits for you while Apiary is in the background." checked={p.desktopNotifications} onChange={(desktopNotifications) => { saveProactive({ desktopNotifications }) }} />
+    </Card>
+  )
+}
+
+/** Settings → Regent → Proactive. Every control saves at once; turning the mode on asks for consent first. */
+export function ProactiveSection(): JSX.Element {
+  const p = useAppSettings().proactive
+  const state = useProactive()
+  const [asking, setAsking] = useState(false)
+  return (
+    <ErrorBoundary label="Proactive settings" compact>
+      <div className="residents-section" data-testid="proactive-section">
+        <Card title="Proactive Regent" help="Regent notices what needs you and offers the next step." testId="proactive-mode">
+          <div className="resident-field resident-enabled">
+            <strong>Proactive mode</strong>
+            <Switch
+              checked={p.enabled} label="Proactive mode" testId="proactive-enabled"
+              onChange={(on) => { if (on) setAsking(true); else saveProactive({ enabled: false }) }}
+            />
+          </div>
+          <div className="resident-field resident-enabled">
+            <strong>Shadow mode</strong>
+            <Switch checked={p.shadow} label="Shadow mode" testId="proactive-shadow" onChange={(shadow) => { saveProactive({ shadow }) }} />
+          </div>
+          <span className="settings-help" data-testid="proactive-shadow-help">
+            {p.shadow ? 'Regent only writes what it would do into Activity' : 'Regent acts as its settings below allow'}
+          </span>
+        </Card>
+        <HoursCard p={p} />
+        <Card title="How much Regent may do alone" help="Ask: it offers and waits for a yes. Act: it does it and tells you, with an undo where one exists." testId="proactive-autonomy">
+          <GroupsTable groups={p.groups} />
+        </Card>
+        <Card title="Learned rules" help="Exceptions to the table above, learned from how you answered." testId="proactive-rules-card">
+          <RulesList rules={p.rules} />
+        </Card>
+        <Card title="Routines" testId="proactive-routines-card"><RoutinesEditor routines={p.routines} /></Card>
+        <Card title="GitLab token for investigations" help="A read_api token lets investigation sessions read pipelines and jobs without write access." testId="proactive-token-card">
+          <AgentTokenField isSet={state?.agentTokenSet ?? false} />
+        </Card>
+        <LimitsCard p={p} />
+        {asking && <ProactiveConsentDialog features={CONSENT_FEATURES} onDone={() => { setAsking(false) }} />}
+      </div>
+    </ErrorBoundary>
+  )
+}

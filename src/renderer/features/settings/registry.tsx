@@ -11,6 +11,7 @@ import { TerminalSection } from './sections/TerminalSection'
 import { PluginsSection } from './sections/PluginsSection'
 import { PetsSection } from './sections/PetsSection'
 import { ResidentsSection } from './sections/ResidentsSection'
+import { ProactiveSection } from './sections/ProactiveSection'
 import { PlaybooksSection } from './sections/PlaybooksSection'
 import { SlackSection } from './sections/SlackSection'
 import { UpdatesSection } from './sections/UpdatesSection'
@@ -119,7 +120,12 @@ export const SECTIONS: Section[] = [
     machineOnly: true,
     label: 'Residents',
     blurb: 'Always-on helpers that live in Apiary. Each has its own name, hours and model.',
-    Component: ({ onOpenSection }) => <ResidentsSection onOpenSection={onOpenSection} />,
+    Component: ({ onOpenSection }) => (
+      <div className="residents-section">
+        <ResidentsSection onOpenSection={onOpenSection} />
+        <ProactiveSection />
+      </div>
+    ),
   },
   {
     id: 'slack',

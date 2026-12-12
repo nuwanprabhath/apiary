@@ -230,6 +230,9 @@ export function isRuleAction(v: unknown): v is RuleAction {
 
 export const isProactiveId = isId
 
+/** A token to keep, or null to forget it: one line, no spaces, 8 to 200 characters. */
+export const isAgentTokenOrNull = (v: unknown): v is string | null => v === null || (typeof v === 'string' && v.length >= 8 && v.length <= 200 && /^\S+$/.test(v))
+
 /** What the gate judges: the action, the offer it claims (if any), and whose turn asked. */
 export interface GatedCall { action: OfferAction; offerId: string | null; origin: 'user' | 'slack' | 'note' | 'cycle' | 'own' | 'proactive' }
 

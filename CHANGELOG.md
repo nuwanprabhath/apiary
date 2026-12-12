@@ -14,6 +14,7 @@ All notable changes to Apiary are documented here. Format follows
 - Regent learns from your answers and from what you do yourself (actions only, no text), and offers to stop asking once you have said yes to the same thing three times.
 - Regent's popup has Offers, Goals and Activity tabs: answer offers, confirm or dismiss goals Regent inferred, and see what it did on its own.
 - Regent watches the pipelines your goals and routines depend on, with one batched GitLab call per project, and notices stuck, overrunning, blocked, failed and finished runs.
+- Settings → Regent → Proactive: hours, away detection, how much Regent may do alone, learned rules, routines (with Run now), shadow mode, and a consent box per kind of processing. Two channels (`proactiveRunRoutine`, `proactiveSetAgentToken`) back Run now and the read-only GitLab token field.
 
 ### Fixed
 

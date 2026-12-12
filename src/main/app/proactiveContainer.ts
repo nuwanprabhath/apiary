@@ -26,6 +26,7 @@ export function createProactive(o: {
     settings: () => o.settings.get().proactive,
     saveSettings: (next) => { o.settings.patch({ proactive: next }) },
     now: Date.now,
+    sealToken: null,
     emit: (state) => { broadcast(IPC.proactiveChanged, state) },
   })
   return { service, store, dispose: () => { store.flush() } }
