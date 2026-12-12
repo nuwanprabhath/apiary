@@ -40,6 +40,7 @@ import { withPrivacyTargets } from './privacyTargetsContainer'
 import { createAppSlack } from './slackContainer'
 import { createSchedules, osJobsWanted, type ScheduleParts } from './scheduleContainer'
 import { createProactive, type ProactiveParts } from './proactiveContainer'
+import { scanHistory } from '../proactive/historyScan'
 import { createPlaybooks, type PlaybooksParts } from './playbooksContainer'
 import { ptysOnSession } from '../claude/trackerAccounts'
 import type { VirtualContentsRegistry } from '../remote/virtualContents'
@@ -241,7 +242,14 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     model: env.scheduleModel,
   })
   const slack = createAppSlack(paths, env, privacyGate)
-  const proactive = createProactive({ paths, settings: settingsService })
+  const proactive = createProactive({
+    paths, settings: settingsService,
+    history: () => scanHistory({
+      allows: () => privacyGate.allows('backgroundDigest'),
+      sessions: () => store.visibleSessions().map((s) => ({ sessionId: s.sessionId, lastActive: s.lastActiveAtMs ?? s.fileMtimeMs })),
+      knowledge: knowledge.service, runner: makeRunner(), env: accounts.defaultEnv(), model: 'haiku',
+    }),
+  })
   return withPrivacyTargets({
     paths, settingsService, sessionLayoutStore, layoutFlushCoordinator, tabRegistry, windowManager, service,
     chat: service.chat, plugins: service.plugins, spelling, folderBrowser, ipcState, sessionWatcher, updater,

@@ -314,3 +314,17 @@ const ACTION_KINDS: readonly ActionKind[] = ['jobRetried', 'jobCancelled', 'answ
 export function isActionEvent(v: unknown): v is ActionEvent {
   return isRecord(v) && isId(v.id) && isNum(v.at) && isOneOf(ACTION_KINDS, v.kind) && isSubjectRef(v.subject) && (v.label === undefined || isShortText(v.label, 200))
 }
+
+/** One thing "Learn from my history" suggests; the person ticks the ones to keep. */
+export interface HistorySuggestion {
+  id: string
+  kind: 'rule' | 'routine'
+  text: string
+  /** The sessions it was noticed in. */
+  sessions: string[]
+  rule?: Omit<LearnedRule, 'id' | 'createdAt' | 'source'>
+  routine?: Routine
+}
+
+/** The ids of the suggestions to keep. */
+export const isHistoryKeepIds = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 20 && v.every(isId)

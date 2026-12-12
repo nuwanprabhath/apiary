@@ -153,6 +153,7 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     usageConsent: 'unasked',
     slack: { enabled: false, hasToken: false, canStoreToken: true, channel: null, ownerId: null, bot: null, connection: 'off', error: null, ...opts.slack },
     proactive: { ...EMPTY_PROACTIVE, ...opts.proactive },
+    historyScan: opts.historyScan ?? [],
     theme: initialThemeState(),
     refs: {
       current: 'main',

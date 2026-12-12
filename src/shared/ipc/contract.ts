@@ -58,10 +58,7 @@ import { isPetPatch, isVoiceContext } from '../pets/ipcGuards'
 import type {
   ResidentConfig, ResidentKindId, ResidentKindInfo, ResidentMessage, ResidentMessagePush, ResidentStatus, SessionHit,
 } from '../domain/residents'
-import {
-  isAgentTokenOrNull, isGoalAction, isOfferAnswer, isProactiveId, isRuleAction,
-  type GoalAction, type OfferAnswer, type ProactiveState, type RuleAction,
-} from '../domain/proactive'
+import { isAgentTokenOrNull, isGoalAction, isHistoryKeepIds, isOfferAnswer, isProactiveId, isRuleAction, type GoalAction, type HistorySuggestion, type OfferAnswer, type ProactiveState, type RuleAction } from '../domain/proactive'
 import { isSlackConfigChange, type SlackConfigChange, type SlackStatus } from '../domain/slack'
 import { isPrivacyFeature, isPurgeRequest, type PrivacyFeature, type PrivacyStatus, type PurgeRequest, type PurgeResult } from '../domain/privacy'
 import { isScheduleId, isScheduleRequest, type ScheduleDefault, type ScheduledMessage, type ScheduleRequest, type SchedulesState } from '../domain/schedule'
@@ -563,6 +560,8 @@ export const IPC = {
   proactiveRunRoutine: invoke<[routineId: string], void>('apiary:proactive-run-routine', tuple(isProactiveId)),
   /** Keeps (a string) or forgets (null) the agents' read-only GitLab token. It is never sent back. */
   proactiveSetAgentToken: invoke<[token: string | null], void>('apiary:proactive-set-agent-token', tuple(isAgentTokenOrNull)),
+  proactiveHistoryScan: invoke<[], HistorySuggestion[]>('apiary:proactive-history-scan', tuple()),
+  proactiveHistoryKeep: invoke<[ids: string[]], void>('apiary:proactive-history-keep', tuple(isHistoryKeepIds)),
   proactiveChanged: event<[state: ProactiveState]>('apiary:proactive-changed'),
   privacyStatus: invoke<[], PrivacyStatus>('apiary:privacy-status', tuple()),
   privacyGrant: invoke<[feature: PrivacyFeature], void>('apiary:privacy-grant', tuple(isPrivacyFeature)),

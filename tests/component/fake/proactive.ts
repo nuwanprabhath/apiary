@@ -8,7 +8,7 @@ import type { ApiaryApi } from '@shared/api'
 import type { Goal, ProactiveState } from '@shared/domain/proactive'
 import type { Env } from './state'
 
-type ProactiveApi = Pick<ApiaryApi, 'proactiveState' | 'proactiveAnswer' | 'proactiveGoalAction' | 'proactiveRuleAction' | 'proactiveUndo' | 'proactiveRunRoutine' | 'proactiveSetAgentToken'>
+type ProactiveApi = Pick<ApiaryApi, 'proactiveState' | 'proactiveAnswer' | 'proactiveGoalAction' | 'proactiveRuleAction' | 'proactiveUndo' | 'proactiveRunRoutine' | 'proactiveSetAgentToken' | 'proactiveHistoryScan' | 'proactiveHistoryKeep'>
 
 export const EMPTY_PROACTIVE: ProactiveState = { enabled: false, shadow: true, offers: [], goals: [], activity: [], suggestions: [], agentTokenSet: false }
 
@@ -45,6 +45,17 @@ export function proactiveApi(env: Env): ProactiveApi {
       changed()
     },
     proactiveRunRoutine: async () => undefined,
+    proactiveHistoryScan: async () => state.historyScan,
+    proactiveHistoryKeep: async (ids) => {
+      const picked = state.historyScan.filter((h) => ids.includes(h.id))
+      state.historyScan = []
+      const p = state.settings.proactive
+      state.settings.proactive = {
+        ...p,
+        rules: [...p.rules, ...picked.flatMap((h) => (h.rule ? [{ ...h.rule, id: h.id, createdAt: 1, source: 'suggested' as const }] : []))],
+        routines: [...p.routines, ...picked.flatMap((h) => (h.routine ? [{ ...h.routine, enabled: false }] : []))],
+      }
+    },
     proactiveSetAgentToken: async (token) => {
       state.proactive = { ...state.proactive, agentTokenSet: token !== null }
       changed()

@@ -1,7 +1,7 @@
 import type { ProactiveService } from '../../proactive/proactiveService'
 import type { Handlers } from '../registrar'
 
-type HandledKeys = 'proactiveState' | 'proactiveAnswer' | 'proactiveGoalAction' | 'proactiveRuleAction' | 'proactiveUndo' | 'proactiveRunRoutine' | 'proactiveSetAgentToken'
+type HandledKeys = 'proactiveState' | 'proactiveAnswer' | 'proactiveGoalAction' | 'proactiveRuleAction' | 'proactiveUndo' | 'proactiveRunRoutine' | 'proactiveSetAgentToken' | 'proactiveHistoryScan' | 'proactiveHistoryKeep'
 
 /** The guards checked the shapes; the service applies them, saves, and tells every window. */
 export function proactiveHandlers(proactive: ProactiveService): Pick<Handlers, HandledKeys> {
@@ -13,5 +13,7 @@ export function proactiveHandlers(proactive: ProactiveService): Pick<Handlers, H
     proactiveUndo: (_e, entryId) => proactive.undo(entryId),
     proactiveRunRoutine: (_e, routineId) => { proactive.runRoutine(routineId) },
     proactiveSetAgentToken: (_e, token) => proactive.setAgentToken(token),
+    proactiveHistoryScan: () => proactive.scanHistory(),
+    proactiveHistoryKeep: (_e, ids) => { proactive.keepHistory(ids) },
   }
 }
