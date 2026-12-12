@@ -24,6 +24,8 @@ export interface ContainerPaths {
   userData: string
   scheduledMessagesFile: string
   slackFile: string
+  /** The files on the owner's Slack messages, a folder per thread. */
+  slackFilesDir: string
   playbooksFile: string
   /** Each running session's playbooks MCP config (0600, holds its token); emptied at startup. */
   playbookSessionsDir: string
@@ -50,6 +52,7 @@ export function containerPaths(
     userData,
     scheduledMessagesFile: join(userData, 'scheduled-messages.json'),
     slackFile: join(userData, 'slack.json'),
+    slackFilesDir: join(userData, 'slack-files'),
     playbooksFile: join(userData, 'playbooks.json'),
     playbookSessionsDir: join(userData, 'playbooks', 'sessions'),
   }

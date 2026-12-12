@@ -97,7 +97,7 @@ beforeEach(async () => {
 
   slack = fakeSlack()
   bridge = createSlack({
-    paths: { slackFile: join(home, 'slack.json') }, env: { slackApi: undefined }, cipher: memoryCipher(),
+    paths: { slackFile: join(home, 'slack.json'), slackFilesDir: join(home, 'slack-files') }, env: { slackApi: undefined }, cipher: memoryCipher(),
     onResume: (p) => { poll = p; return () => {} }, api: slack,
   })
   await bridge.configure({ token: 'xoxb-test-token', channel: 'work', ownerId: slack.owner, enabled: true })

@@ -278,7 +278,7 @@ export async function buildLoopbackWorld(
   })
   await schedules.service.start()
   // The fake Slack and an in-memory keychain: never the network. Not started, so nothing polls.
-  const slack = createSlack({ paths: { slackFile: join(home, 'slack.json') }, env: { slackApi: undefined }, cipher: memoryCipher(), onResume: () => () => undefined, api: fakeSlack() })
+  const slack = createSlack({ paths: { slackFile: join(home, 'slack.json'), slackFilesDir: join(home, 'slack-files') }, env: { slackApi: undefined }, cipher: memoryCipher(), onResume: () => () => undefined, api: fakeSlack() })
   const ipc = registerIpc({
     senderPolicy: UNCHECKED_SENDERS,
     remoteServer, remotePairing, remoteClient,

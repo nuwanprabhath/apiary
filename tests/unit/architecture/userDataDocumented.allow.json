@@ -1,0 +1,6 @@
+[
+  {
+    "key": "SingletonLock",
+    "reason": "Electron's own single-instance lock, which Apiary only reads to find a running copy (src/main/update/runningApiary.ts); Apiary never writes or keeps it."
+  }
+]

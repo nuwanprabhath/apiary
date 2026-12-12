@@ -68,16 +68,22 @@ carry it: `tests/unit/architecture/noTestBuildMarker.test.ts` fails if `package.
 | `themes.json` | `main/theme/` (`ThemeStore`) |
 | `pets.json` | `main/pets/` (`PetStore`) — whether pets are on, every installed pet, where it stands and the number of the window it is out in (`window`; absent before 1.41, read as unassigned) |
 | `library-state.json` | `main/library/libraryStateService.ts` — the sessions library's arrangement (pins, groups, folder order, Recent dismissals) and reading preferences (each chat's settings, hide tool calls), mirrored to remote windows; see [library-state](architecture/library-state.md) |
+| `remote-hosts.json` | `main/remote/hostDirectory.ts` — the hosts typed into Open Remote Session, beside those read from the ssh config and Tailscale |
+| `remote-pairing.json` | `main/remote/pairingStore.ts` — the work machine's pairing code, made on first use and kept until the user asks for a new one; never logged |
+| `remote-pairing-codes.json` | `main/remote/savedPairingCodes.ts` — on the home machine, the pairing code that worked for each work machine, encrypted with the OS keychain; nothing is saved where encryption is unavailable |
 | `accounts.json` | `main/accounts/accountService.ts` — the added Claude accounts (id, label), the main account's name if renamed, and the default one; emails are read from each account's `.claude.json`, never stored |
 | `accounts/<id>/` | `main/accounts/accountFolder.ts` — an added account's `CLAUDE_CONFIG_DIR`: its own login, `.claude.json` and `sessions/`, with symlinks back to the main config root for transcripts, history, settings and extensions ([ADR-0020](adr/0020-per-session-accounts-are-linked-config-folders.md)) |
 | `residents/<id>/` | `main/residents/residentSpace.ts` — a resident agent's space (mode 0700, the cwd of its `claude`): `history.json` (its visible chat, the last 500 messages), `state.json` (the claude session id for `--resume`), `notes.json` (its `note_*` tool), `mcp.json` (mode 0600: the MCP server's URL and the resident's token) |
 | `prompt-shim/zsh` | `main/pty/promptPath.ts` (written at startup) |
 | `bin/apiary-browser` | `main/pty/linkHelper.ts` (written at startup; every pty's `$BROWSER`) |
 | `playbooks.json` | `main/playbooks/playbookStore.ts` (mode 0600) — the playbooks (name, when, text, mode, projects, on/off, the last value of each fill-in, last save) and the last 200 sessions that followed each |
+| `playbooks/sessions/` | `main/playbooks/playbookLaunch.ts` — each running session's playbooks MCP config (mode 0600, holds its token), deleted when that process exits and emptied at startup |
 | `scheduled-messages.json` | `main/schedule/scheduleStore.ts` (mode 0600) — scheduled messages waiting to be sent (id, session, text, time, account, missed) and the notices of ones sent unseen |
 | `bin/apiary-scheduled` | `main/schedule/scheduledJobs.ts` (written at startup) — the POSIX sh script a scheduled message's OS job (launchd, a systemd user timer or `at`) runs with the schedule id |
 | `scheduled/<id>.vars`, `.running`, `.log`, `.done` | `main/schedule/scheduledJobs.ts` — per schedule: what the script sends (written by Apiary, mode 0600, single-quoted shell variables), and what it records while and after it sends |
 | `apiary.pid` | `main/schedule/scheduledJobs.ts` — this run's pid, written at start and removed at quit; the script sends nothing while it names a live Apiary |
+| `slack.json` | `main/slack/slackStore.ts` — the Slack connection: on or off, the bot token (encrypted with the OS keychain, never plaintext), the channel, the owner's member id, the poll cursors and the tasks; a waiting message's text is encrypted too |
+| `slack-files/<thread>/` | `main/slack/slackFiles.ts` — files attached to the owner's Slack messages (mode 0600, at most 50 MB each), removed a week after a thread's last file and by Settings → Privacy's purge of Slack messages |
 | `pasted-images/` | `main/` `ImageStore` (chat image attachments) |
 | `logs/` | `main/log/` — only exists once Diagnostics is switched on. In privacy mode it keeps content keys out, cuts values at 200 characters and holds at most 7 days |
 | the salt file in `logs/` (`.salt`) | `main/log/logger.ts` — mode 0600, the salt of the host pseudonyms in a strict-mode log; removed when the logs are cleared |

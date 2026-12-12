@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.34] - 2026-12-12
+
+### Changed
+
+- Every file and folder Apiary keeps in its data folder is listed in `docs/environment.md`, and a check keeps it so: the remote-access files, `slack.json`, Slack's attachments and the playbooks' per-session configs were missing. Slack's attachment folder is now built with the other data paths, so the check sees it.
+
 ## [1.108.33] - 2026-12-12
 
 ### Added

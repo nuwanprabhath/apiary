@@ -55,6 +55,7 @@ describe('containerPaths', () => {
       userData: '/u',
       scheduledMessagesFile: '/u/scheduled-messages.json',
       slackFile: '/u/slack.json',
+      slackFilesDir: '/u/slack-files',
       playbooksFile: '/u/playbooks.json',
       playbookSessionsDir: '/u/playbooks/sessions',
     })
