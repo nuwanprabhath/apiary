@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.13] - 2026-12-12
+
+### Changed
+
+- Terminal screens are now read on a background thread, so many busy terminals catching up at once
+  no longer hold up typing in every window. Twenty terminals catching up used to stall Apiary for up
+  to 370 ms; now it is about 6 ms. If the background thread cannot run, Apiary reads the screens as
+  before and notes it in its log.
+
 ## [1.108.12] - 2026-12-12
 
 ### Fixed

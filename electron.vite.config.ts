@@ -30,6 +30,8 @@ export default defineConfig({
         input: {
           index: resolve('src/main/index.ts'),
           searchWorker: resolve('src/main/search/searchWorker.ts'),
+          // Every pty's headless terminal, off the main thread; see `ScreenBuffers` in pty/screen.ts.
+          screenWorker: resolve('src/main/pty/screenWorker.ts'),
         },
         output: { entryFileNames: '[name].js' },
       },

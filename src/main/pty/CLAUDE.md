@@ -82,6 +82,17 @@ from a rendered snapshot, never from a raw byte replay — the byte stream was p
 widths the session had over its life, and replaying it into a narrower pane scrambles the
 conversation. Full story: [docs/architecture/windows-and-tabs.md](../../../docs/architecture/windows-and-tabs.md).
 
+## Screens run in a worker
+
+Every pty's headless terminal lives on one worker thread (`screenWorker.ts`), not on main: 20
+terminals catching up stalled main's event loop for up to 374 ms, 5.8 ms with the worker.
+`ScreenBuffers` (`screen.ts`) keeps its public shape; `ScreenClient` (`screenClient.ts`) posts writes
+joined per pty once per event-loop turn, applies a resize, dispose or snapshot after the writes
+before it, and keeps the screen and typed input the worker publishes (at most every 100 ms, changed
+ptys only), so `read` and `typedInput` are synchronous but up to 100 ms old. If the worker is not
+built beside the bundle (Vitest, the CJS benchmark), fails to start or stops, `LocalScreens` emulates
+in-process and the switch is logged once. Why: [ADR-0027](../../../docs/adr/0027-terminal-emulation-runs-in-a-worker-thread.md).
+
 ## Adding a setting here
 
 If you change a default for `terminalMinimalPrompt` or add a similar pty-environment setting, see
