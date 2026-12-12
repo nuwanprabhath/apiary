@@ -10,8 +10,8 @@ import { oneLine } from './snapshot'
 const MAX_PROMPT_CHARS = 40_000
 const MAX_SUGGESTIONS = 10
 /** A scan reads at most this many sessions, the most recent first, none older than the lookback. */
-export const HISTORY_MAX_SESSIONS = 200
-export const HISTORY_LOOKBACK_DAYS = 90
+const HISTORY_MAX_SESSIONS = 200
+const HISTORY_LOOKBACK_DAYS = 90
 const HISTORY_DAY_MS = 86_400_000
 const TOPIC_LINE_MAX = 700
 const HISTORY_TEXT_MAX = 300
