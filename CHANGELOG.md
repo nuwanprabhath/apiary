@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.4] - 2026-12-12
+
+### Added
+
+- A repeatable main-process stress benchmark (`node scripts/bench/mainStress.mjs <scenario|all>
+  [smoke]`). It measures transcript reads, search, usage totals, terminal output, descriptors,
+  orphaned processes, the watcher and chat line buffering against a throwaway library, so a
+  performance change can be compared before and after.
+
 ## [1.108.3] - 2026-12-12
 
 ### Fixed
