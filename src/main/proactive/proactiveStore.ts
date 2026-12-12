@@ -6,6 +6,7 @@ import {
 import { errorMessage } from '@shared/errors'
 import { isRecord } from '@shared/guards'
 import { log } from '../log/logger'
+import { compact } from './compaction'
 
 export interface ProactiveData {
   offers: Offer[]
@@ -36,7 +37,10 @@ export class ProactiveStore {
   /** Set by an update, cleared by a save that worked: a failed save leaves it for the next flush. */
   private readonly dirty: Record<Which, boolean> = { main: false, actions: false }
 
-  constructor(files: { main: string; actions: string }, private readonly compact: (d: ProactiveData, a: ActionData) => void = () => {}) {
+  constructor(
+    files: { main: string; actions: string },
+    private readonly options: { compact?: (d: ProactiveData, a: ActionData) => void; retentionDays?: () => number } = {},
+  ) {
     this.main = new JsonStore<ProactiveData>({
       file: files.main, version: 1, private: true, fallback: nothingStored,
       parse: (raw) => (isRecord(raw) ? {
@@ -76,7 +80,8 @@ export class ProactiveStore {
   /** A failed save is logged and keeps the data; it must never throw out of a timer. */
   private write(k: Which): void {
     try {
-      this.compact(this.data, this.actionData)
+      if (this.options.compact !== undefined) this.options.compact(this.data, this.actionData)
+      else compact(this.data, this.actionData, Date.now(), this.options.retentionDays?.() ?? 30)
       if (k === 'main') this.main.save(this.data)
       else this.actions.save(this.actionData)
       this.dirty[k] = false
