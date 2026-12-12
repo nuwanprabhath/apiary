@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.17] - 2026-12-12
+
+### Changed
+
+- The stress benchmark's chat scenario now times the app's own line reader, and its orphan scenario
+  kills a Claude terminal, an isolated chat and a plain shell, so it shows what an agent's kill ends
+  and that a user's detached job survives.
+
 ## [1.108.16] - 2026-12-12
 
 ### Changed

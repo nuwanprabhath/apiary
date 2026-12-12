@@ -21,6 +21,8 @@ import { WindowAttachments, type SendTarget } from '../../../src/main/windows/wi
 import { ActiveTabsService } from '../../../src/main/terminals/activeTabsService'
 import { SessionWatcher } from '../../../src/main/sessions/sessionWatcher'
 import { spawnLoginShell } from '../../../src/main/exec/spawnLoginShell'
+import { unscopedIsolation } from '../../../src/main/exec/processIsolation'
+import * as chatSessionModule from '../../../src/main/chat/chatSession'
 import { IPC } from '@shared/ipc/contract'
 
 declare const gc: () => void
@@ -322,23 +324,28 @@ const scenarios: Record<string, () => Promise<unknown>> = {
   /** What survives a kill: a tool in its own process group (as Claude Code starts each Bash call) and one in claude's group. */
   async orphans() {
     const tag = String(process.pid)
-    const markers = [1, 2, 3, 4, 5, 6].map((n) => `${tag}${String(n)}`)
+    const markers = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `${tag}${String(n)}`)
     const script = (a: string, b: string, trapHup: boolean): string => `node -e "${trapHup ? "process.on('SIGHUP',()=>{});" : ''}const cp=require('child_process');cp.spawn('sleep',['${a}'],{detached:true,stdio:'ignore'}).unref();cp.spawn('sleep',['${b}'],{stdio:'ignore'});setInterval(()=>{},1000)"`
     const out: Record<string, unknown> = {}
     const pty = new PtyManager()
     const seen = new Set<number>()
     const watch = (marker: string): number[] => { const p = sleepers(marker); p.forEach((x) => seen.add(x)); return p }
     try {
-      const cases: [string, string, string, boolean][] = [['ptyKillAndWait', nth(markers, 0), nth(markers, 1), false], ['ptyKillAndWaitIgnoresHup', nth(markers, 2), nth(markers, 3), true]]
-      for (const [name, a, b, trap] of cases) {
-        pty.spawn({ id: name, cwd: BENCH, command: `exec ${script(a, b, trap)}`, tui: false })
+      // `tui: true` is how a claude terminal is spawned; a plain shell (`tui: false`) keeps a job its user detached.
+      const cases: [string, string, string, boolean, boolean][] = [
+        ['ptyKillAndWait', nth(markers, 0), nth(markers, 1), false, true],
+        ['ptyKillAndWaitIgnoresHup', nth(markers, 2), nth(markers, 3), true, true],
+        ['plainShellNohupJob', nth(markers, 6), nth(markers, 7), false, false],
+      ]
+      for (const [name, a, b, trap, tui] of cases) {
+        pty.spawn({ id: name, cwd: BENCH, command: `exec ${script(a, b, trap)}`, tui })
         await sleep(2500)
         const own = watch(a), same = watch(b)
         const result = await pty.killAndWait(name, 1500)
         await sleep(1000)
         out[name] = { killResult: result, ownGroupToolSurvived: own.some(aliveSafe), sameGroupToolSurvived: same.some(aliveSafe) }
       }
-      const chat = spawnLoginShell({ command: { bin: 'node', flags: ['-e', `const cp=require('child_process');cp.spawn('sleep',['${nth(markers, 4)}'],{detached:true,stdio:'ignore'}).unref();cp.spawn('sleep',['${nth(markers, 5)}'],{stdio:'ignore'});setInterval(()=>{},1000)`], positional: [] }, cwd: BENCH, detached: true, stdin: 'ignore' })
+      const chat = spawnLoginShell({ command: { bin: 'node', flags: ['-e', `const cp=require('child_process');cp.spawn('sleep',['${nth(markers, 4)}'],{detached:true,stdio:'ignore'}).unref();cp.spawn('sleep',['${nth(markers, 5)}'],{stdio:'ignore'});setInterval(()=>{},1000)`], positional: [] }, cwd: BENCH, detached: true, stdin: 'ignore', isolate: { isolation: unscopedIsolation(), owner: { kind: 'chat', ref: 'bench' } } })
       await sleep(2500)
       const own = watch(nth(markers, 4)), same = watch(nth(markers, 5))
       await chat.stop(1500); await sleep(1000)
@@ -427,7 +434,17 @@ const scenarios: Record<string, () => Promise<unknown>> = {
         }
         return n
       })
-      out[`${String(sizeMb)}MB line`] = { current: { ...current, value: undefined }, resumeScan: { ...resumed, value: undefined } }
+      // The app's own reader, where the tree has it (`current` above is the reader it replaced).
+      const LineBuffer = (chatSessionModule as Record<string, unknown>).LineBuffer as (new () => { push(chunk: string): string[] }) | undefined
+      const app = LineBuffer === undefined ? null : await measure(async () => {
+        const buffer = new LineBuffer(); let n = 0
+        for (const chunk of chunks) {
+          for (const l of buffer.push(chunk)) { JSON.parse(l); n++ }
+          await new Promise((r) => { setImmediate(r) })
+        }
+        return n
+      })
+      out[`${String(sizeMb)}MB line`] = { current: { ...current, value: undefined }, resumeScan: { ...resumed, value: undefined }, lineBuffer: app === null ? null : { ...app, value: undefined } }
     }
     return out
   },
