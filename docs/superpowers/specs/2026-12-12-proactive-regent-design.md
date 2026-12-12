@@ -57,7 +57,9 @@ the desk), `privacy`, `fs` and `log`.
 | --- | --- | --- |
 | `presence.ts` | Current presence from injected probes (system idle seconds, screen lock, window focus, front tab, session seen state). Recomputed every 30 s and on events. Never persisted. | derivation pure, probes injected |
 | `watchers/sessions.ts` | Session signals from `ChatService` state, session-driver events and the transcript catalog. | no |
-| `watchers/pipelines.ts` | Read-only `glab` polling of watched items; anomaly detection. | detection pure (`anomalies.ts`) |
+| `watchers/pipelines.ts` | Read-only polling of watched items through `glabQueue`; anomaly detection. | detection pure (`anomalies.ts`) |
+| `glabQueue.ts` | Every `glab` call the feature makes: one batched `glab api graphql` per project per tick (all its watched pipelines, jobs and schedules in one process), at most 2 `glab` processes at once, through `createExec`. | batching pure |
+| `baselines.ts` | Per `(project, jobName)` queue p90 and run median from the last 20 runs, in memory, 6 h TTL. Runner availability is not cached here (§5). | no |
 | `watchers/residents.ts` | MR desk signals from `mra signals --json` after each MR desk cycle. | parse pure |
 | `watchers/clock.ts` | Routines and Regent's check-backs; one timer, capped re-check like `ResidentClock`. | due-calc pure |
 | `policy.ts` | `decide(signal, presence, settings, rules, now) → Decision`. | pure |
@@ -68,8 +70,10 @@ the desk), `privacy`, `fs` and `log`.
 | `actionLog.ts` | Appends action events written by Apiary code only. | no |
 | `historyScan.ts` | One-off "Learn from my history"; returns suggestions, keeps nothing. | no |
 | `gate.ts` | The "act only after yes" check used by Regent's write tools. | pure |
+| `executor.ts` | Runs an approved or rule-allowed `OfferAction`: synchronous check-and-reserve of the caps, then a pre-flight re-read of the subject's state, then the action (§6.1). | no |
+| `turnGuard.ts` | Writes `<space>/turn.json` (the running turn's origin) and the PreToolUse hook that reads it (§3.2). | hook decision pure |
 | `snapshot.ts` | The compact situation snapshot (ids and states, no transcripts) sent with each proactive turn. | pure |
-| `proactiveStore.ts` | `proactive.json` (`JsonStore`, `private: true`): offers, goals, action log, check-backs. | no |
+| `proactiveStore.ts` | Two `JsonStore`s, `private: true`, saves coalesced to at most one per 2 s: `proactive.json` (offers, goals, check-backs) and `proactive-actions.json` (the action log). Compaction in §9. | no |
 
 ### 3.1 Contracts (the shared types every stage builds against)
 
@@ -124,7 +128,10 @@ export type OfferAction =
   | { kind: 'askResident'; residentId: string; message: string }
   | { kind: 'ciJob'; op: 'retry' | 'cancel'; project: string; jobId: number }
 
-export type OfferState = 'offered' | 'approved' | 'declined' | 'edited' | 'delegated' | 'reported' | 'expired' | 'withdrawn'
+export type OfferState =
+  | 'offered' | 'approved' | 'declined' | 'edited' | 'delegated' | 'reported' | 'expired'
+  | 'withdrawn'                      // a consent was withdrawn
+  | 'superseded'                     // the pre-flight found the situation already changed (§6.1)
 
 export interface Offer {
   id: string; createdAt: number; expiresAt: number
@@ -182,14 +189,37 @@ export interface ActionEvent {
   Otherwise the tool returns an error result naming `offer` as the way forward.
 - Outside proactive turns (the user asked in Apiary or on Slack) behaviour is unchanged, except
   `ci_job`, which always shows its card unless an approved offer or act rule covers it.
-- Regent's `toolPolicy` gains disallowed tools: `glab ci retry|cancel|run|delete|trigger`, `glab api`
-  with a write method, `glab mr merge|approve|note|close`, `git push`. CI writes go through `ci_job`:
-  main reads the job from GitLab, builds the card in GitLab's words ("Cancel `deploy-image` #123 on
-  pipeline 456, queued 58 min"), and runs `glab ci retry|cancel` itself on yes.
+- CI writes go through `ci_job`: main reads the job from GitLab, builds the card in GitLab's words
+  ("Cancel `deploy-image` #123 on pipeline 456, queued 58 min"), and runs `glab ci retry|cancel`
+  itself, under the user's own `glab` login, on yes.
 - Approve, merge, push and GitLab posts keep their existing click-only cards; no rule can make them `act`.
-- The new disallowed tools apply to every Regent turn, reactive ones included. A request to Regent
-  to comment on an MR goes to the session that owns the MR (`send_to_session`) or to the MR desk's
-  `request_user_action`, both of which already end in the user's click.
+
+**Closing the shell around the gate.** A `--disallowedTools` pattern matches a command as typed;
+`sh -c`, `env glab …`, a script file or a Python subprocess gets past it. Three layers, strongest last:
+
+1. **Prefix blocks, every turn.** Regent's `toolPolicy` disallows `glab ci retry|cancel|run|delete|trigger`,
+   `glab api` with a write method, `glab mr merge|approve|note|close` and `git push`. This only catches
+   the obvious call; it is not relied on.
+2. **No shell in proactive turns.** Regent's claude is one long-lived process, so its tool set cannot
+   change per turn. Instead main writes `<space>/turn.json` (`{ origin }`) before each turn's first
+   message (`turnGuard.ts`; a turn claude starts itself keeps the last origin), and Regent's
+   `--settings` file (the mechanism `claudeSettings.ts` already uses for the PATH hook) adds a
+   PreToolUse hook. While the origin is `proactive`, it allows only `mcp__apiary__*` and the read-only
+   built-ins (Read, Grep, Glob) and denies everything else: Bash, Write, Edit, Agent, and the user's
+   own MCP servers (a GitLab MCP server could write). So a proactive turn can only act through
+   structured tools. It reads GitLab through a new `gitlab_read` tool: main runs an allowlisted read
+   (`glab api` GET on pipelines, jobs, schedules, runners, MRs) through `glabQueue` and returns JSON.
+   Work that needs a shell (running the pipeline-analysis skill) is delegated to an investigation
+   session. Reactive turns keep the full shell, as today.
+3. **A read-only GitLab token for agents (optional, recommended).** Settings → Regent → Proactive
+   takes a `read_api` personal access token, stored encrypted like the Slack token (`CodeCipher`,
+   never shown again, never logged). When set, Regent's claude and every investigation session get
+   `GITLAB_TOKEN=<it>`, which `glab` prefers over its config, so a write from their shells fails at
+   the server however it was typed. Main's own `ci_job` runs without it, under the user's login. Until
+   one is set, Settings says that investigation sessions' shells could still reach a GitLab write.
+
+The hook is proven on the installed Claude Code by a case in `npm run test:claude-compat` (real
+Haiku), which the release check already runs; the unit test covers the hook's decision table.
 
 ## 4. Presence and reach
 
@@ -253,6 +283,9 @@ Urgent: a deadline today at risk (a blocked RC, a stuck prod build), a long run 
 | `desktopNotifications` | true |
 | `offToday` | null, or the date it applies to |
 
+The optional agents' `read_api` GitLab token (§3.2) is not a setting: it is kept encrypted in
+`proactive.json` beside the offers, and the renderer only learns whether one is set.
+
 ## 5. The big picture: goals and situation review
 
 - **Goals** come from what the user tells Regent, from what Regent reads in sessions (topic
@@ -264,7 +297,10 @@ Urgent: a deadline today at risk (a blocked RC, a stuck prod build), a long run 
   goal is due today, otherwise every 10 min, and stops when the goal is done or dismissed.
 - **Anomalies** (`anomalies.ts`, pure, from recorded `glab` JSON):
   - *stuck*: a job queued longer than the p90 of its last 20 runs' `queued_duration`, or 15 min
-    with no history; when the runners API is readable, whether any online runner matches its tags;
+    with no history; when the runners API is readable, whether any online runner matches its tags.
+    The p90 and median come from `baselines.ts` (6 h TTL), so a 2-minute poll fetches only the
+    current pipelines. Runner availability is fetched only once a job has passed its stuck
+    threshold, and kept 2 minutes at most: a runner going offline is the thing being detected;
   - *overrun*: running more than 2× its median duration;
   - *blocked*: a manual job or an approval holding later stages;
   - *failed*, *finished* (finished drives follow-ups).
@@ -279,7 +315,25 @@ Urgent: a deadline today at risk (a blocked RC, a stuck prod build), a long run 
 ## 6. Offers, autonomy and learning
 
 - Offer lifecycle: `offered → approved | declined | edited → delegated → reported`, or `expired`
-  (end of the next work day; 2 h for urgent) or `withdrawn` (consent withdrawn).
+  (end of the next work day; 2 h for urgent), `withdrawn` (consent withdrawn) or `superseded`.
+
+### 6.1 Executing an action safely
+
+- **Transitions are compare-and-set.** `offers.ts` changes state synchronously and only from the
+  expected state: the first `offered → approved` wins and is the only one that starts execution. A
+  second answer (yes on Slack in the same second as Approve in Apiary) changes nothing and is
+  answered "Already approved in Apiary at 7:02".
+- **Caps are reserved, not counted afterwards.** Main is single-threaded, but Regent can issue
+  parallel tool calls and a routine can fire beside a signal. `executor.ts` checks
+  `maxAutonomousPerDay`, `maxInvestigations` and one-retry-per-job and takes the slot in the same
+  synchronous step, before any `await`; a failed action gives the slot back. `gate.ts` stays pure;
+  the reservation lives in `offers.ts`.
+- **Pre-flight before acting.** An answer can come 40 minutes later. Just before running the action,
+  the executor re-reads its subject: a `ciJob` retry needs the job still failed (a cancel, still
+  queued or running); a `sendToSession` needs no turn in that session since the offer was made that
+  answers it (the user or the session already moved on). If the situation changed, the offer becomes
+  `superseded`, nothing runs, and the user is told why ("You retried it yourself at 7:12"). A
+  superseded offer the user caused is also an action-log entry.
 - An edit is free text Regent interprets into a new choice; it asks back when unclear.
 - Delegation runs the chosen `OfferAction` through the existing tools; Regent follows up with
   `report_offer` in the same thread and card.
@@ -363,7 +417,8 @@ threads asking for a pipeline, stale drafts), run by main after each MR desk cyc
 - Desktop notification for an important in-app nudge while Apiary is not in front.
 - Settings → Regent → Proactive: §4.4's fields, the groups table (act / ask / off), learned rules
   (scope, mode, evidence, edit, delete), routines (name, days, time, deliver by, instructions,
-  on/off, Run now), Learn from my history, the two limits, shadow mode.
+  on/off, Run now), Learn from my history, the two limits, shadow mode, and the agents' read-only
+  GitLab token (set or clear; a warning while none is set).
 - Turning proactive mode on opens the consent dialog (§9), one unticked box per feature.
 
 ## 9. GDPR
@@ -386,19 +441,25 @@ New `PRIVACY_FEATURES`, each with a `PRIVACY_DISCLOSURES` entry and a gated star
   than the offer.
 - Art. 22: no decision with legal or similarly significant effect; every offer has a Why, every
   rule its evidence, and the reach policy is plain, tested code documented here.
-- Retention: offers and action log 90 days, closed goals 30 days, done check-backs deleted; each
-  capped by `dataRetentionDays` (default 30), whichever is shorter.
-- Access: the export includes `proactive.json`, the rules and the routines.
+- Retention and compaction (`proactiveStore.ts`, on each save and in the retention sweep), each
+  also capped by `dataRetentionDays` (default 30), whichever is shorter:
+  - action log: the last 30 days or 2,000 events, whichever is smaller;
+  - offers in a final state (`declined`, `reported`, `expired`, `withdrawn`, `superseded`): after
+    14 days compacted to an evidence record (`id`, group, scope key, answer, time; no summary, why,
+    choices or reports), which learning's 30-day window reads; evidence records go at 30 days;
+  - closed goals 30 days; done check-backs deleted at once.
+  These bounds keep both files small (well under 1 MB), so a coalesced full-file save stays cheap.
+- Access: the export includes `proactive.json`, `proactive-actions.json`, the rules and the routines.
 - Erasure: new purge item `proactiveData` (in "Delete my data"); `purgeFor` offers it when a
   proactive consent is withdrawn; withdrawing `proactiveSlack` also offers to delete Regent's own
   posts from the last N days (`chat.delete`).
 - Withdrawal: effective at once at each gated start site; a running turn finishes but cannot act;
   open offers become `withdrawn`.
-- Security: `proactive.json` mode 0600; no new secrets; untrusted text fenced; CI writes only
-  through `ci_job`; investigation sessions cannot commit or push.
-- Docs: a new ADR (proactive consents and the act-only-after-yes gate), a section in
-  `docs/reviews/gdpr-compliance-review.md`, a work-machine note in `docs/slack.md`, rows in
-  `docs/environment.md` for `proactive.json`.
+- Security: both files mode 0600; the one new secret (the optional `read_api` token) encrypted with
+  `CodeCipher` like Slack's and never logged or sent to a renderer; untrusted text fenced; no shell in
+  proactive turns; CI writes only through `ci_job`; investigation sessions cannot commit or push.
+- Docs: a new ADR (proactive consents, the act-only-after-yes gate and the turn guard), a section in
+  `docs/reviews/gdpr-compliance-review.md`, a work-machine note in `docs/slack.md`.
 
 ## 10. Error handling
 
@@ -411,13 +472,25 @@ New `PRIVACY_FEATURES`, each with a `PRIVACY_DISCLOSURES` entry and a gated star
 - Slack down: the reach falls back to in-app and is retried on the next allowed post.
 - Clock skew, sleep and wake: the clock re-checks at most every 5 min, like `ResidentClock`; a
   routine missed by more than 2 h is reported as missed, not run late.
+- After a resume (`powerMonitor` `resume`, or a clock jump over 2 min), a 30 s settle pass runs
+  before any signal goes out: overdue routines and check-backs fire once each in time order,
+  never as a burst. Session signals measured on Apiary's own clock (`sessionStalled`,
+  `sessionDied` for a child that died with the sleep) are re-derived from fresh state, not from the
+  gap. Pipeline signals are not suppressed: GitLab kept running while the machine slept, so a job
+  stuck then is really stuck. Each watched project gets one fresh poll, and only a change from
+  before the sleep becomes a signal.
+- `glabQueue` keeps at most 2 `glab` processes; a poll that would start while its project's last
+  one is still running is skipped, not queued.
 - A newer `proactive.json` version is backed up by `JsonStore` before the first write (ADR-0012).
 
 ## 11. Testing
 
 - **Unit (pure)**: every cell of §4.3; presence derivation; quiet hours and off today; rate limit
   and batching; `anomalies.ts` with and without history; the offer state machine; learning
-  thresholds and back-off; guard rails; `gate.ts`; the snapshot's absence of free text.
+  thresholds and back-off; guard rails; `gate.ts`; the snapshot's absence of free text; the turn
+  guard's decision table; `glabQueue` batching (one process per project per tick, never more than 2);
+  the baseline TTL; compaction bounds; compare-and-set transitions (two answers, one execution);
+  cap reservations under parallel calls; pre-flight supersession; the post-resume settle pass.
 - **Integration** (real services, `fake-claude-chat.mjs`, a fake `glab`, `tests/fixtures/fakeSlack.ts`):
   a proactive turn's `send_to_session` refused without an approved offer; `ci_job` card in GitLab's
   words, executed only on yes; a Slack thread answer approves the right offer and the Apiary copy
@@ -438,9 +511,9 @@ them for parallel subagent work; the dependency shape is:
 
 | Stage | Contents | Depends on |
 | --- | --- | --- |
-| S0 Contracts | `src/shared/domain/proactive.ts`, settings schema and migration, store skeleton, IPC contract entries and fakes | — |
-| S1 Core | presence, policy, reach, offers, gate, `ci_job`, Regent tool policy, `proactive` origin | S0 |
-| S2 Watchers | sessions, pipelines + anomalies, clock, `mra signals` | S0 |
+| S0 Contracts | `src/shared/domain/proactive.ts`, settings schema and migration, store skeleton (both files built in `app/containerPaths.ts`, listed in `tests/unit/architecture/persistedStores.test.ts`, with rows in `docs/environment.md` so `userDataDocumented.test.ts` passes), IPC contract entries and fakes | — |
+| S1 Core | presence, policy, reach, offers (compare-and-set, reservations), gate, executor (pre-flight), `ci_job`, `gitlab_read`, turn guard and hook, Regent tool policy, `proactive` origin, the agents' token | S0 |
+| S2 Watchers | sessions, `glabQueue`, baselines, pipelines + anomalies, clock with the post-resume settle pass, `mra signals` | S0 |
 | S3 Brain | goals, snapshot, situation review, routines, Regent tools and prompt, investigation sessions | S0 (wires to S1, S2) |
 | S4 Learning | action log, rule suggestion, back-off, history scan | S0 |
 | S5 Screens | Slack desk piece and commands; Offers, Goals, Activity tabs; settings; consent dialog; markers; notifications | S0 (against fakes) |
