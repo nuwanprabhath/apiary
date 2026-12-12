@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.11] - 2026-12-12
+
+### Fixed
+
+- A resident reading a session no longer loads the whole transcript into memory: it reads the end of
+  the file in steps, or makes one pass keeping only the best matches, so a huge session costs a few
+  megabytes instead of growing with the file.
+
 ## [1.108.10] - 2026-12-12
 
 ### Fixed

@@ -1,5 +1,3 @@
-import { createReadStream } from 'node:fs'
-import { createInterface } from 'node:readline'
 import type { SessionId } from '@shared/domain/ids'
 import type { SessionHit, SessionHitReason } from '@shared/domain/residents'
 import { queryTokens } from '../search/searchIndex'
@@ -7,6 +5,7 @@ import type { SearchService } from '../search/searchService'
 import type { SessionStore, StoredSession } from '../store/sessionStore'
 import { renderLine } from './digester'
 import type { KnowledgeStore } from './knowledgeStore'
+import { BestWindows, countNewlines, forwardLines, readTranscriptTail, withSource } from './readWindow'
 import type { ReadOptions, SessionKnowledge, SessionTopic } from './types'
 
 /** A message read for a person (or a model answering one) is not cut as short as one read for a digest. */
@@ -72,32 +71,14 @@ export class KnowledgeService implements SessionKnowledge {
     // The file comes from the session store, never from a path the caller names.
     const session = this.deps.store.getSession(sessionId)
     if (session === null) return null
-    const lines = await readLines(session.filePath)
-    const picked = this.pick(sessionId, lines, options)
-    return fit(picked, options.maxChars, options.topicId !== undefined || options.query !== undefined)
-  }
-
-  private pick(sessionId: SessionId, lines: NumberedLine[], options: ReadOptions): NumberedLine[] {
-    if (options.topicId !== undefined) {
-      const topic = this.deps.knowledge.topic(sessionId, options.topicId)
-      if (topic !== null) return lines.filter((l) => l.n >= topic.startLine && l.n <= topic.endLine)
-    }
-    const tokens = queryTokens(options.query ?? '')
-    if (tokens.length > 0) {
-      const scored = lines
-        .map((l, i) => ({ i, score: tokens.filter((t) => l.text.toLowerCase().includes(t)).length }))
-        .filter((s) => s.score > 0)
-        .sort((a, b) => b.score - a.score || b.i - a.i)
-        .slice(0, BEST_MATCHES)
-      if (scored.length > 0) {
-        const keep = new Set<number>()
-        for (const { i } of scored) {
-          for (let k = Math.max(0, i - CONTEXT_LINES); k <= Math.min(lines.length - 1, i + CONTEXT_LINES); k++) keep.add(k)
-        }
-        return [...keep].sort((a, b) => a - b).flatMap((i) => lines[i] ?? [])
-      }
-    }
-    return lines
+    const file = session.filePath
+    const { topicId, query, maxChars } = options
+    const topic = topicId === undefined ? null : this.deps.knowledge.topic(sessionId, topicId)
+    if (topic !== null) return fit(await rangeLines(file, topic.startLine, topic.endLine, maxChars), maxChars, true)
+    const tokens = queryTokens(query ?? '')
+    if (tokens.length > 0) return fit(await bestLines(file, tokens, maxChars), maxChars, true)
+    if (topicId !== undefined || query !== undefined) return fit(await rangeLines(file, 1, Infinity, maxChars), maxChars, true)
+    return fit(await tailLines(file, maxChars), maxChars, false)
   }
 }
 
@@ -112,20 +93,50 @@ const toHit = (s: StoredSession, reason: SessionHitReason, topic: string | null,
   snippet,
 })
 
-async function readLines(file: string): Promise<NumberedLine[]> {
+const render = (n: number, line: string): string | null => renderLine(n, line, READ_MESSAGE_CHARS)
+
+/** The rendered lines numbered `start` to `end`, the read stopping once `maxChars` are held. */
+async function rangeLines(file: string, start: number, end: number, maxChars: number): Promise<NumberedLine[]> {
   const out: NumberedLine[] = []
-  let n = 0
-  const reader = createInterface({ input: createReadStream(file, { encoding: 'utf8' }), crlfDelay: Infinity })
-  try {
-    for await (const line of reader) {
-      n += 1
-      const text = renderLine(n, line, READ_MESSAGE_CHARS)
-      if (text !== null) out.push({ n, text })
-    }
-  } finally {
-    reader.close()
-  }
+  let used = 0
+  await forwardLines(file, (n, line) => {
+    if (n > end) return true
+    if (n < start) return false
+    const text = render(n, line)
+    if (text === null) return false
+    out.push({ n, text })
+    used += text.length + 1
+    return used >= maxChars
+  })
   return out
+}
+
+/** The best-matching lines with their context; the head of the file when nothing matches. */
+async function bestLines(file: string, tokens: string[], maxChars: number): Promise<NumberedLine[]> {
+  const windows = new BestWindows<NumberedLine>(BEST_MATCHES, CONTEXT_LINES)
+  const head: NumberedLine[] = []
+  let used = 0
+  await forwardLines(file, (n, line) => {
+    const text = render(n, line)
+    if (text === null) return
+    const lower = text.toLowerCase()
+    windows.add({ n, text }, tokens.filter((t) => lower.includes(t)).length)
+    if (used < maxChars) {
+      head.push({ n, text })
+      used += text.length + 1
+    }
+  })
+  const best = windows.result()
+  return best.length > 0 ? best : head
+}
+
+function tailLines(file: string, maxChars: number): Promise<NumberedLine[]> {
+  return withSource(file, async (source) => {
+    // renderLine writes `<n>: ` first, and n is unknown until the lines before the tail are counted.
+    const tail = await readTranscriptTail(source, maxChars, (line) => renderLine(0, line, READ_MESSAGE_CHARS)?.slice(3) ?? null)
+    const first = (await countNewlines(source, tail.startOffset)) + 1
+    return tail.lines.map((l) => ({ n: first + l.index, text: `${String(first + l.index)}: ${l.text}` }))
+  })
 }
 
 /** Within `maxChars`: from the start of a chosen range, or the end of the whole transcript (the tail). */
