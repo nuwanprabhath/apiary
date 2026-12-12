@@ -1,9 +1,13 @@
 import { asSessionId } from '@shared/domain/ids'
 import { ignoreErrors } from '@shared/ignoreErrors'
+import { plainForSlack } from '../proactive/slackFormat'
 import { cardsWaiting } from './approvals'
 import type { DeskParts, DeskPiece } from './deskPiece'
 
 const STATUS = /^[/!]?status$/i
+const PAUSE = /^pause\s+(\d{1,6})\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes)?$/
+const PAUSE_MIN_MINUTES = 1
+const PAUSE_MAX_MINUTES = 24 * 60
 const TITLE_MAX = 80
 const SESSION_STATUS_TEXT = { working: 'working', waiting: 'waiting for you', idle: 'idle', stopped: 'stopped', unknown: 'not watched' } as const
 
@@ -15,7 +19,38 @@ function howLong(ms: number): string {
 }
 
 /** `status` in the channel lists what runs and waits; `stop` in a task's thread interrupts its sessions and residents. */
-export const commands: DeskPiece = ({ bridge, driver, residents }: DeskParts) => {
+export const commands: DeskPiece = ({ bridge, driver, residents, proactive }: DeskParts) => {
+  /** A proactive command's answer: final Slack text, so stored words such as a goal's title are never read as Markdown. */
+  const reply = async (thread: string, text: string): Promise<void> => {
+    try { await bridge.post(thread, text, { plain: true }) } finally { await bridge.finish(thread) }
+  }
+
+  /** The proactive commands; null when the text is none of them. */
+  const proactiveCommand = (text: string): ((thread: string) => Promise<void>) | null => {
+    const t = text.trim().toLowerCase()
+    const pause = PAUSE.exec(t)
+    const known = t === 'off today' || t === 'back' || t === 'brief' || t === 'goals' || pause !== null
+    if (!known) return null
+    return async (thread) => {
+      if (proactive === null) { await reply(thread, 'Proactive mode is off.'); return }
+      if (t === 'off today') { proactive.setOffToday(true); await reply(thread, 'Off today: I will hold everything but urgent.') }
+      else if (t === 'back') { proactive.setOffToday(false); await reply(thread, 'Back: I will offer again.') }
+      else if (t === 'brief') {
+        try { await proactive.brief() } finally { await bridge.finish(thread) }
+      } else if (t === 'goals') {
+        const names = proactive.nameUsers()
+        const goals = proactive.goals()
+        await reply(thread, goals.length === 0 ? 'No goals yet.' : goals.map((g) => `• ${plainForSlack(g.title, names)} (${g.status})`).join('\n'))
+      } else if (pause !== null) {
+        const hours = (pause[2] ?? '').startsWith('h')
+        const minutes = Number(pause[1]) * (hours ? 60 : 1)
+        if (minutes < PAUSE_MIN_MINUTES || minutes > PAUSE_MAX_MINUTES) { await reply(thread, 'I can pause from 1 minute to 24 hours, for example `pause 2h`.'); return }
+        proactive.pause(minutes * 60_000)
+        await reply(thread, `Paused for ${hours ? `${String(Number(pause[1]))} h` : `${String(minutes)} min`}.`)
+      }
+    }
+  }
+
   const status = async (thread: string): Promise<void> => {
     const lines: string[] = []
     const open = bridge.tasks.list().filter((t) => t.state === 'open' && t.thread !== thread)
@@ -36,6 +71,8 @@ export const commands: DeskPiece = ({ bridge, driver, residents }: DeskParts) =>
   return bridge.handle(10, async (m) => {
     const text = m.text.trim()
     if (m.kind === 'task' && STATUS.test(text)) { await status(m.thread); return true }
+    const run = m.kind === 'task' ? proactiveCommand(text) : null
+    if (run !== null) { await run(m.thread); return true }
     if (m.kind !== 'reply' || text.toLowerCase().replace(/[^a-z]/g, '') !== 'stop') return false
     const task = bridge.tasks.get(m.thread)
     if (task === null) return false

@@ -18,6 +18,11 @@ back to the task's thread.
 - `approvals.ts` (order 20): a watched session's permission prompts and questions, and a task's
   residents' approval cards, posted to the thread in main's words; `allow`, `deny`, `allow all` and
   question answers typed back. `allow all` never covers a question or a resident's card.
+- `proactiveDesk.ts` (order 30): a reply in an offer's thread (its `slack.ts`) is that offer's answer
+  (`parseAnswer`, `ProactiveDeskControl.answer`), consumed before Regent's piece; `postOffer` and `postBrief`
+  post top-level with `answers: false` and record each ts. `commands.ts` also takes `off today`, `back`,
+  `pause 2h`, `brief` and `goals`, or says "Proactive mode is off." with no control. Text comes from
+  `main/proactive/slackFormat.ts`, which never carries code fences or, unless asked, usernames.
 - `references.ts`: which repository a post's `#12` and `!34` link to. The one GitLab repository of the task's
   sessions (`repos.ofSession`, the `origin` remote); with none or several, the MR desk's configured project
   (`repos.mrDesk`, an enabled desk first); otherwise nothing is linked. Only Regent and Apiary itself post to
@@ -25,7 +30,7 @@ back to the task's thread.
 - `memoryDesk.ts`: `[Apiary memory]` notes to Regent for a killed chat or terminal, another resident
   restarted after a kill, memory pressure (`parts.memory.onPressure`) and an unclean previous run; when
   Regent itself is killed too often it posts in every open task thread instead.
-- `deskPiece.ts`: the `DeskParts` (with `repos`, wired in `app/backgroundWork.ts`) and `DeskPiece` types. `DESK_PIECES` runs references, commands, approvals,
+- `deskPiece.ts`: the `DeskParts` (with `repos`, wired in `app/backgroundWork.ts`) and `DeskPiece` types. `DESK_PIECES` runs references, commands, approvals, proactive,
   then Regent's piece, so the cheaper handlers see a message first.
 
 The folder imports `driving`, `log`, `residents` and `slack`; nothing imports it but `app`.

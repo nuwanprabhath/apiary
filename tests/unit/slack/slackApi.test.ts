@@ -56,6 +56,18 @@ describe('slackApi', () => {
     expect(describeSlackError(new SlackApiError('network'))).toBe('Could not reach Slack.')
   })
 
+  it('deletePost calls chat.delete, and a message already gone counts as done', async () => {
+    const ok = stub(() => json({ ok: true }))
+    await api(ok.fetch).deletePost('C1', '1.2')
+    expect(ok.calls[0]?.url).toBe('https://slack.test/api/chat.delete')
+    expect(bodyOf(ok.calls[0]?.init)).toContain('1.2')
+    const gone = stub(() => json({ ok: false, error: 'message_not_found' }))
+    await expect(api(gone.fetch).deletePost('C1', '1.2')).resolves.toBeUndefined()
+    const denied = stub(() => json({ ok: false, error: 'cant_delete_message' }))
+    const error = await api(denied.fetch).deletePost('C1', '1.2').catch((e: unknown) => e)
+    expect(describeSlackError(error)).toBe('Slack would not let the bot delete that message.')
+  })
+
   it('every other failure still gets a sentence', () => {
     expect(describeSlackError(new Error('boom'))).toBe('Slack did not answer as expected.')
     expect(describeSlackError(new SlackApiError('channel_not_found'), { channel: null })).toBe('The bot is not in the channel. Invite it with /invite @regent.')

@@ -68,7 +68,7 @@ export async function deskWorld() {
     async say(thread: string, text: string, kind: 'task' | 'reply' = 'reply', files: SlackAttachment[] = []): Promise<boolean> {
       const ts = slack.ownerSays(text, kind === 'reply' ? { thread } : {})
       if (kind === 'task') bridge.tasks.open(ts, text)
-      const at = kind === 'task' ? ts : thread
+      const at = kind === 'task' ? ts : (slack.threadOf(ts) ?? thread)
       for (const h of [...handlers].sort((a, b) => a.order - b.order)) if (await h.fn({ thread: at, ts, text, kind, files })) return true
       return false
     },

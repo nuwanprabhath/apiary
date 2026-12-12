@@ -30,6 +30,8 @@ export interface SlackApi {
   replies(channel: string, thread: string, oldest: string | null): Promise<SlackMessage[]>
   /** Resolves with the new message's ts. */
   post(channel: string, text: string, thread: string | null): Promise<string>
+  /** Removes a message the bot posted; one already gone is not an error. */
+  deletePost(channel: string, ts: string): Promise<void>
   /** Already there is not an error. */
   react(channel: string, ts: string, name: string): Promise<void>
   /** Not there is not an error. */
@@ -74,6 +76,7 @@ export function describeSlackError(error: unknown, about: { channel?: string | n
     case 'network': return 'Could not reach Slack.'
     case 'too_large': return 'The file is larger than Apiary takes.'
     case 'not_slack_file': return 'The file is not stored in Slack.'
+    case 'cant_delete_message': return 'Slack would not let the bot delete that message.'
     case 'ratelimited': return 'Slack is rate limiting this app; waiting.'
     default: return `Slack answered with an error (${error.code}).`
   }
@@ -182,6 +185,9 @@ export function createSlackApi(o: ApiOptions): SlackApi {
       const ts = stringOrNull(body.ts)
       if (ts === null) throw new SlackApiError('no_ts')
       return ts
+    },
+    async deletePost(channel, ts) {
+      await settled(call('chat.delete', { channel, ts }), 'message_not_found')
     },
     async react(channel, ts, name) {
       await settled(call('reactions.add', { channel, timestamp: ts, name }), 'already_reacted')
