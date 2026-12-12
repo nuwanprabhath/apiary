@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.27] - 2026-12-12
+
+### Fixed
+
+- A message sent to a resident just as it is turned off, cleared, removed or Apiary quits no longer
+  starts its claude again: the message says the resident stopped before it could answer, and a
+  cleared resident does not pick its old conversation back up.
+
 ## [1.108.26] - 2026-12-12
 
 ### Fixed

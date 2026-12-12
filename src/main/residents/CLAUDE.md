@@ -110,6 +110,9 @@ waiting permission retries a minute later; `setupNeeded` skips a whole cycle. Ea
 - It starts on the first send or on going on duty (warm); off duty it stops after 20 minutes idle,
   and it stops when disabled and on quit. A change of model, name, permission mode or options
   restarts it once idle. A death mid-turn adds "‹name› stopped unexpectedly: …".
+- **A message sent while it stops** waits for the whole stop (`ChatClosings`, `chatClosings.ts`) and
+  goes to the next claude. A final stop (disabled, cleared) drops it with "‹name› was stopped before
+  it could answer."; `close` (quit, removal) means no claude is ever started again.
 - **Killed from outside.** A SIGKILL Apiary did not send (oomd, the kernel) reaches `ResidentRecovery`
   (`residentRecovery.ts`): it restarts the resident 3 s later with an `[Apiary memory]` note, at most 3
   times in 30 minutes, then leaves it stopped with attention saying why. `onRecovered` reports each.

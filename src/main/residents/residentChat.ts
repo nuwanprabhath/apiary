@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { UUID_RE } from '@shared/domain/ids'
 import { isRecord } from '@shared/guards'
-import { errorMessage } from '@shared/errors'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
+import { ChatClosings, startFailureNote } from './chatClosings'
+import { namedByUser } from './namedByUser'
 import { updateAttention } from './updateAttention'
 import { type CardAnswer, type ResidentMessage, type ResidentPermissionRequest, type ResidentTurnOrigin } from '@shared/domain/residents'
 import type { ChatPermissionMode } from '@shared/domain/chat'
@@ -106,6 +107,7 @@ export class ResidentChat {
   private proc: PipedLoginShell | null = null
   private starting: Promise<PipedLoginShell> | null = null
   private stopping = false
+  private readonly closings = new ChatClosings()
   private buffer = ''
   private stderr = ''
   private messages: ResidentMessage[]
@@ -185,15 +187,8 @@ export class ResidentChat {
     })
   }
 
-  /**
-   * Whether a message the person typed in this chat names MR `iid` (`!1675`, `1675`, or its URL).
-   * Only typed messages count: a quick action's label, the agent's words and what it read from GitLab
-   * never do, so text planted in an MR cannot name another one for it.
-   */
-  userNamed(iid: number): boolean {
-    const mention = new RegExp(`(?<![\\w.:-])!?${String(iid)}(?![\\w:-]|\\.\\d)`)
-    return this.messages.some((m) => m.role === 'user' && m.action !== true && m.note !== true && mention.test(m.text))
-  }
+  /** Whether a message the person typed in this chat names MR `iid` (`namedByUser`). */
+  userNamed(iid: number): boolean { return namedByUser(this.messages, iid) }
 
   /** Denies every question main asked: nobody is left to answer them. */
   private denyAsked(): void {
@@ -235,7 +230,7 @@ export class ResidentChat {
       const proc = await this.ensureRunning()
       proc.child.stdin.write(`${JSON.stringify(userLine(text))}\n`)
     } catch (e) {
-      this.endTurn(`${this.deps.name()} could not be started: ${errorMessage(e)}`)
+      this.endTurn(startFailureNote(this.deps.name(), e))
     }
   }
 
@@ -246,8 +241,22 @@ export class ResidentChat {
     this.proc.child.stdin.write(`${JSON.stringify(controlLine(this.interruptId, { subtype: 'interrupt' }))}\n`)
   }
 
-  /** Ends the process: SIGTERM, then SIGKILL after a grace period. A running turn ends as it got. */
-  async stop(): Promise<void> {
+  /**
+   * Ends the process: SIGTERM, then SIGKILL after a grace period. A running turn ends as it got. A
+   * message sent meanwhile starts claude again once this is done, unless the stop is `final` (the
+   * resident turned off): then it is answered that the resident stopped.
+   */
+  async stop(opts: { final?: boolean } = {}): Promise<void> {
+    await this.closings.run(() => this.stopProcess(), opts.final === true)
+  }
+
+  /** A final stop after which this chat never starts claude again: quit, or the resident removed. */
+  async close(): Promise<void> {
+    this.closings.closeForGood()
+    await this.stop({ final: true })
+  }
+
+  private async stopProcess(): Promise<void> {
     if ([...this.waiting.values()].some((w) => w.settle !== undefined)) {
       this.denyAsked()
       this.deps.onActivity()
@@ -282,20 +291,22 @@ export class ResidentChat {
 
   /** Forgets the conversation: the process, the visible history and claude's session id. */
   async clear(): Promise<void> {
-    await this.stop()
-    this.turn = null
-    this.messages = []
-    this.deps.space.saveHistory([])
-    this.deps.space.setClaudeSessionId(null)
+    await this.closings.run(async () => {
+      await this.stopProcess()
+      this.turn = null
+      this.messages = []
+      this.deps.space.saveHistory([])
+      this.deps.space.setClaudeSessionId(null)
+    }, true)
     this.deps.onActivity()
   }
 
-  /** A process being stopped takes nothing more: a message sent then waits for it to exit and goes to the next one. */
+  /** A process being stopped takes nothing more: a message sent then waits for the stop to finish and goes to the next one. */
   private ensureRunning(): Promise<PipedLoginShell> {
     const proc = this.proc
     if (proc !== null && !this.stopping) return Promise.resolve(proc)
     this.starting ??= (async () => {
-      if (proc !== null) await proc.exited
+      await this.closings.beforeStart(proc?.exited ?? null)
       return this.spawn()
     })().finally(() => { this.starting = null })
     return this.starting

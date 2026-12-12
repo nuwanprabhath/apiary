@@ -155,7 +155,7 @@ export class ResidentService {
     if (this.recheck !== null) clearInterval(this.recheck)
     this.push.dispose()
     this.digest.pause()
-    await Promise.all([...this.residents.values()].map((r) => r.chat.stop()))
+    await Promise.all([...this.residents.values()].map((r) => r.chat.close()))
     await this.server.stop()
   }
 
@@ -332,7 +332,7 @@ export class ResidentService {
         this.residents.delete(id)
         this.pending.forget(id)
         this.server.revokeToken(id)
-        fireAndForget(r.chat.stop(), 'residents')
+        fireAndForget(r.chat.close(), 'residents')
       }
     }
     for (const config of configs) this.reconcileOne(config, now)
@@ -355,7 +355,7 @@ export class ResidentService {
     const stale = r.launchedAs !== null && r.launchedAs !== launchKey(config)
     if (r.chat.running && !r.chat.busy && (!config.enabled || stale || (!onDuty && idleTooLong))) {
       r.launchedAs = null
-      fireAndForget(r.chat.stop(), 'residents')
+      fireAndForget(r.chat.stop({ final: !config.enabled }), 'residents')
     } else if (config.enabled && onDuty && !r.chat.running) {
       fireAndForget(turnedOn ? this.busyWith(r, STARTING, () => r.chat.start()) : r.chat.start(), 'residents')
     }

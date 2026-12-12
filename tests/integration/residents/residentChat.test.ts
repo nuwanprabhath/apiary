@@ -265,6 +265,45 @@ describe('ResidentChat', () => {
     expect(c.busy).toBe(false)
   })
 
+  it('a message sent while it is being turned off starts nothing: stop resolves with no claude, and the message says it stopped', async () => {
+    const { chat: c, pushed } = chat(root())
+    await c.send('hello')
+    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('You said: hello') }, 5000)
+    const stopped = c.stop({ final: true })
+    const late = c.send('late')
+    await stopped
+    await late
+    expect(c.running).toBe(false)
+    expect(c.busy).toBe(false)
+    expect(pushed.at(-1)?.text).toBe('Regent was stopped before it could answer.')
+  })
+
+  it('a message sent while it is being cleared neither brings back the old conversation nor starts a claude', async () => {
+    const { chat: c, pushed, space } = chat(root())
+    await c.send('hello')
+    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('You said: hello') }, 5000)
+    const cleared = c.clear()
+    const late = c.send('late')
+    await cleared
+    await late
+    expect(c.running).toBe(false)
+    expect(space.claudeSessionId()).toBeNull()
+    expect(c.history()).toEqual([])
+  })
+
+  it('once closed (quit, or the resident removed) a send starts no claude', async () => {
+    const { chat: c, pushed } = chat(root())
+    await c.send('hello')
+    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('You said: hello') }, 5000)
+    const closed = c.close()
+    const during = c.send('during')
+    await closed
+    await during
+    await c.send('after')
+    expect(c.running).toBe(false)
+    expect(pushed.filter((m) => m.text === 'Regent was stopped before it could answer.')).toHaveLength(2)
+  })
+
   it('its claude killed from outside (as the memory killer does) calls onKilled for the service to restart it; its own stop does not', async () => {
     const isolation = unscopedIsolation()
     const killed: string[] = []
