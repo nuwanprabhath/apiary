@@ -1,4 +1,4 @@
-import type { ActivityEntry, GoalAction, Offer, OfferAnswer, ProactiveState, RuleAction, RuleSuggestion } from '@shared/domain/proactive'
+import type { ActivityEntry, GoalAction, LearnedRule, Offer, OfferAnswer, OfferEvidence, ProactiveState, RuleAction, RuleSuggestion } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { AgentToken } from './agentToken'
 import { OfferBook, type Applied, type OfferEvent, type Transition } from './offers'
@@ -44,9 +44,22 @@ export class ProactiveService {
     const t = this.offers.apply(id, event, this.deps.now())
     if (!t.found || t.offer === before) return t
     this.persist()
-    if (event.kind === 'answer' && t.effect !== 'none') for (const l of this.answered) l(t.offer, t)
+    if (event.kind === 'answer') for (const l of this.answered) l(t.offer, t)
     return t
   }
+
+  /** Marks an offer as approved without asking, by a rule or a group set to `act`. */
+  markAutonomous(id: string): void { if (this.offers.markAutonomous(id)) this.persist() }
+
+  addActivity(entry: ActivityEntry): void {
+    this.deps.store.update((d) => ({ ...d, activity: [...d.activity, entry] }))
+    this.changed()
+  }
+
+  evidence(): OfferEvidence[] { return this.deps.store.read().evidence }
+
+  /** Replaces the learned rules (a decline turning one back to `ask`). */
+  saveRules(rules: LearnedRule[]): void { this.deps.saveSettings({ ...this.deps.settings(), rules }); this.changed() }
 
   /** A line for the person when the answer changed nothing, else null. */
   answer(id: string, answer: OfferAnswer, via: 'slack' | 'apiary'): string | null {

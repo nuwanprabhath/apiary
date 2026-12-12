@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { ReachLimiter, SLACK_GAP_MS } from '../../../src/main/proactive/reach'
 
+describe('ReachLimiter refund', () => {
+  it('a post taken back does not hold up the next one', () => {
+    const l = new ReachLimiter(() => 1000)
+    expect(l.admit('slack', 'important', 'offer')).toBe('send')
+    l.refund()
+    expect(l.admit('slack', 'important', 'offer')).toBe('send')
+  })
+})
+
 describe('ReachLimiter', () => {
   it('sends the first non-urgent Slack offer, batches the next within 30 minutes', () => {
     let t = 1000
