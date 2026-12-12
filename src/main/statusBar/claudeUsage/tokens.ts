@@ -109,7 +109,15 @@ export class TokenAggregator {
 
     const live = new Set<string>()
     const queue = await listJsonlFiles(this.projectsDir)
-    for (let i = 0; i < queue.length; i++) {
+    for (let i = 0; ; i++) {
+      if (i === queue.length) {
+        // A file that left (deleted, or out of the window) hands back the messages others skipped
+        // because it counted them first; those files are read again in this same pass.
+        const departed = [...this.files.keys()].filter((f) => !live.has(f))
+        const again = departed.flatMap((f) => this.release(f)).filter((f) => live.delete(f))
+        if (again.length === 0) break
+        queue.push(...again)
+      }
       const file = queue[i]
       if (file === undefined) break
       let info
@@ -130,7 +138,6 @@ export class TokenAggregator {
       state.size = info.size
       await new Promise((r) => { setImmediate(r) })
     }
-    for (const file of [...this.files.keys()]) if (!live.has(file)) this.release(file)
     this.prune(windowMs)
     return this.aggregate(dayStart.getTime(), windowMs)
   }

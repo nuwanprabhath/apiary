@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.23] - 2026-12-12
+
+### Fixed
+
+- The usage dashboard no longer drops a resumed or forked session's tokens and limit messages for one
+  refresh when the session it was copied from is deleted or leaves the window at a month's turn.
+
 ## [1.108.22] - 2026-12-12
 
 ### Fixed

@@ -74,6 +74,31 @@ describe('incremental token totals', () => {
     expect((await agg.compute()).totals.input).toBe(6)
   })
 
+  it('keeps a resumed session\'s messages in the same pass that its original file is deleted', async () => {
+    const { projects, agg } = setup()
+    const a = join(projects, '-a', 'a.jsonl')
+    writeFileSync(a, line('shared', 100))
+    // b resumed a: it copies a's history, then adds its own.
+    writeFileSync(join(projects, '-a', 'b.jsonl'), line('shared', 100) + line('own', 5))
+    expect((await agg.compute()).totals.input).toBe(105)
+    rmSync(a)
+    expect((await agg.compute()).totals.input).toBe(105)
+  })
+
+  it('keeps a fork\'s month when the session it copied leaves the window at a month\'s turn', async () => {
+    const { projects } = setup()
+    const a = join(projects, '-a', 'a.jsonl')
+    writeFileSync(a, line('shared', 100, '2026-05-10T10:00:00'))
+    utimesSync(a, new Date('2026-05-10T10:00:00'), new Date('2026-05-10T10:00:00'))
+    writeFileSync(join(projects, '-a', 'b.jsonl'), line('shared', 100, '2026-05-10T10:00:00') + line('own', 5, '2026-10-30T10:00:00'))
+    let now = new Date('2026-10-31T12:00:00')
+    const agg = new TokenAggregator(projects, () => now)
+    const october = (s: Awaited<ReturnType<TokenAggregator['compute']>>): number | undefined => s.months.find((m) => m.month === '2026-10')?.input
+    expect(october(await agg.compute())).toBe(5)
+    now = new Date('2026-11-01T12:00:00')
+    expect(october(await agg.compute())).toBe(5)
+  })
+
   it('runs one pass for concurrent compute() calls', async () => {
     const { projects, bytes, agg } = setup()
     writeFileSync(join(projects, '-a', 's.jsonl'), line('a'))
