@@ -12,7 +12,7 @@ holds a token). Source: `src/shared/mentions/` (its `CLAUDE.md`), `src/renderer/
 - Which project: the session folder's git remote; in a folder with no repository (or one that is
   gone), the project the session's own merge request, issue and pipeline URLs name most
   (`mentionedRepo.ts`). Pipeline numbers are linked on GitLab only.
-- The card, `reference-card` (`role="tooltip"`, document-wide, so title, chat and resident links all
+- The card, `reference-card` (`role="group"`, not a tooltip since it holds a button; document-wide, so title, chat and resident links all
   get it), opens after 350 ms (`HOVER_DELAY_MS`, `ui/HoverCard.tsx`) on pointer or focus and closes
   250 ms after leaving. While reading it says "Reading it from <host>…".
 - Issue or MR: `reference-card-state` (`data-state` `open` / `draft` / `merged` / `closed` /
@@ -22,6 +22,13 @@ holds a token). Source: `src/shared/mentions/` (its `CLAUDE.md`), `src/renderer/
 - Pipeline or Actions run: `reference-card-state` (its status), the MR or branch, commit, who started
   it, timing, `reference-card-jobs` (counts) and `reference-card-failed` (failed jobs and stage).
 - A click opens the link in the browser through main; a title link starts no rename.
+- Each reference link drawn in a message carries a copy button, `ref-copy` (above the link, below it
+  with `data-below` when a scroller would clip it): a click copies the reference as written, sets
+  `data-copied`, and opens nothing. A markdown link Claude wrote to an issue or MR is a plain `a[href]`
+  (no `ref-link` class) that still gets the copy button and the card. Pane-title links have no copy
+  button. The card's `reference-card-copy-link` copies the full URL ("Copied").
+- A project-qualified reference (`group/project!12`) links on the known GitLab host even in a folder
+  with no repository and in residents' chats; in the pane title it links only with a repository.
 
 ## How to get to it (user POV)
 

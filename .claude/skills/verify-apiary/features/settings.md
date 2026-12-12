@@ -51,5 +51,10 @@ proof is `hideToolCallIo` in `library-state.json`.
 
 - A missing field over IPC means "unchanged" (CLAUDE.md hard rules), so check the file, not only
   the checkbox.
-- `settings-cancel` closes without saving.
+- `settings-cancel` (and Escape) closes without saving, unless a section holds an edit it saves on
+  its own (a typed pet name, an account being added or renamed, a resident's name or options, a
+  Slack field: `src/renderer/features/settings/openEdits.ts`). Then `settings-discard-dialog` asks:
+  `settings-discard-keep` returns to that section, `settings-discard-confirm` drops the edits and
+  closes. `settings-save` saves those open edits first; a refused one keeps the dialog open on its
+  section with the error.
 - `setting-interval-preset-15` renders only once `setting-auto-import-interval-enabled` is on.

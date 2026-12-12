@@ -30,4 +30,6 @@ Open settings (send `apiary:open-settings-dialog`), click `settings-nav-accounts
 - The real OAuth step of signing in needs a real `claude`, a browser and the Keychain: unreachable
   here. Adding an account and its login terminal work with a stand-in (`accounts.spec.ts`); an
   email written to the account's `.claude.json` shows within five seconds.
-  `accounts.spec.ts` covers the rest with fixture config folders.
+  `accounts.spec.ts` (one test) covers add, a stand-in login, the "/" switch and the tab tooltip;
+  remove, rename, the default account and the busy prompt are covered by component tests over the
+  fixture config folders in `tests/component/accountFixtures.ts`.

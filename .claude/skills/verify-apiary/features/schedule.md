@@ -12,8 +12,10 @@ while it is closed (`src/main/schedule/CLAUDE.md`).
   time came from; `schedule-summary` in the dialog reads "Sends …").
 - `schedule-open-only` shows when no OS scheduler exists: it sends only while Apiary is open.
 - The bar above the message box (`schedule-bar`, `schedule-chip`; several read "N scheduled
-  messages", a missed one has `data-missed`). Clicking the chip opens `schedule-menu` with Edit, Send
-  now and Cancel (`context-menu-schedule-edit`, `-send-now`, `-cancel`). The sidebar row shows a
+  messages"; a single missed one sets `data-missed`, several never do). Clicking the chip opens
+  `schedule-menu`: for one message, Edit, Send now and Cancel (`context-menu-schedule-edit`,
+  `-send-now`, `-cancel`); for several, a submenu per message (`context-menu-schedule-<msgId>`)
+  whose items are `context-menu-<msgId>-schedule-edit`, `-send-now` and `-cancel`. The sidebar row shows a
   clock (`session-schedule-mark`). Notices for messages sent while closed or failed (`schedule-notice`,
   `schedule-notice-dismiss`).
 

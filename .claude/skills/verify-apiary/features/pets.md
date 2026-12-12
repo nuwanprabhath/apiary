@@ -1,7 +1,8 @@
 # Pets
 
 Optional desktop pets that live on the status bar and the collapsed sidebar rail, rendered in 3D
-by a worker, driven by a brain worker, and voiced by `claude -p` with Haiku.
+by a worker, driven by a brain worker, and voiced by `claude -p` with each pet's own model (Haiku for a new pet unless
+`pet-new-model` picks another; `pet-card-model` changes it).
 
 ## Sub-features
 

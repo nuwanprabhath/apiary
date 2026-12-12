@@ -45,9 +45,17 @@ the bundled `tka` (kinds in `src/main/residents/kinds.ts`, ids `regent`, `mr-des
   `clientWidth`); only a word wider than its column scrolls.
 - Settings: Residents section (`residents-section`), saved at once; add one with
   `resident-add-<kind>`, each then a `resident-card-<id>` (options `resident-option-<id>-<key>`).
-  A card's confirm actions are buttons, `resident-action-<id>-<actionId>`: Scout's and MR Desk's
-  "Erase stored data" (`-erase-data`), MR Desk's "Mark the backlog as seen" (`-baseline`); each opens
-  `resident-confirm-dialog` (`resident-confirm-ok` / `-cancel`).
+  A card's confirm actions (a quick action with `confirm`) are buttons, `resident-action-<id>-<actionId>`:
+  today only Scout's and MR Desk's "Erase stored data" (`-erase-data`), which opens
+  `resident-confirm-dialog` (`resident-confirm-ok` / `-cancel`). MR Desk's "Mark the backlog as seen"
+  has no confirm: it is a badge-menu item (`context-menu-action-baseline`) that opens the popup.
+  The card also has `resident-open-<id>`, `resident-clear-<id>` and `resident-redigest-<id>`.
+- "Show the update" (`context-menu-show-update`, first in `resident-menu`, the update's first line in
+  `.context-menu-detail`): a resident's update ("New update", set by a turn of its own) opens the chat
+  scrolled to that message, highlighted for 2 s (`.resident-msg[data-highlighted="true"]`); Scout's
+  pending comments run "What's for me". A click on the pill's update words does the same.
+- Scout's and MR Desk's chats link `#N`, `!N` and `group/project#N` to the resident's GitLab project
+  option (`a.ref-link`, with its copy button `ref-copy`): [references.md](references.md).
 - Scout (`src/main/residents/kinds/scout.ts`): a compass (`.resident-orb[data-glyph="compass"]`),
   off when added, needs a GitLab project and a local clone (its hover card's `resident-hover-setup`
   says "Set the GitLab project in Settings" until then). Options include "Tickets judged per cycle" and "Pause

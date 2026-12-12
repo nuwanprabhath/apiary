@@ -14,6 +14,12 @@ a new install, "original" the pre-glass look the test suite uses.
 - Describe a theme for Claude to make (`theme-describe`, `theme-generate`), then refine, keep or
   discard it in the preview bar (`theme-preview-bar`); save, rename and delete themes.
 - A remote window's Settings hides Themes: they belong to the screen.
+- The current theme's panel: `theme-current`, `theme-current-name`, `theme-save-as`, `theme-rename`.
+  A saved theme's card has `theme-card-rename` and `theme-delete`.
+- A generated preview's bar: `theme-preview-name`, `theme-refine`, `theme-history-back` / `-forward`,
+  `theme-keep`, `theme-preview-save-as`, `theme-discard`; while it works `theme-generating` and
+  `theme-generate-cancel`, and `theme-generate-error` on failure.
+- Options: `theme-model`, `theme-animated`, `setting-motion` (saved to settings.json), `theme-intensity`.
 
 ## How to get to it (user POV)
 

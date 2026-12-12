@@ -43,6 +43,11 @@ path.
   opens its hover card ([references.md](references.md)).
 - With a chat busy, Terminal waits for it: `resume-handoff` under the title, with
   `resume-handoff-now` and `resume-handoff-cancel`.
+- Several shells per session: `terminal-add`, the list `terminal-list-toggle` with a
+  `terminal-tab-row` each (`terminal-tab-rename`, `terminal-tab-delete`); a hidden shell's id is
+  `terminal-shell-<tabKey>-<id>`. A terminal's right-click menu is `terminal-menu` (Copy, Paste).
+- Suspend asks first, then shows `terminal-suspended` with `terminal-resume`.
+- The rail's own controls: `pane-rail-collapse`, `pane-rail-expand`, `pane-rail-tab`, `pane-rail-more`.
 
 ## How to get to it (user POV)
 
@@ -74,4 +79,5 @@ move (the pty belongs to main, so output must survive a remount).
   unless `claudeBin` says otherwise.
 - Extra sessions for a drive (`extraSessions`) each need their own `sessionId` and a `firstPrompt`,
   or the import shows none of them; `drives/features-1-89.verify.ts` opens three long-titled ones.
-- Typing into a terminal needs a click on it first to focus xterm.
+- Typing into a terminal needs a click on it first to focus xterm; a left click anywhere on the
+  `terminal-*` host does it, the strip around xterm's rows included (`TerminalView.tsx` `handleMouseDown`).

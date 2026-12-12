@@ -18,14 +18,19 @@ starts sessions, watches them and posts the milestones back to the message's thr
     `slack-owner-error`), each saved on Enter or blur; `slack-test` (Test connection) and
     `slack-setup-link` (the guide).
 - Privacy mode holds the poll until Settings → Privacy allows Slack ([privacy.md](privacy.md)):
-  `slack-status` reads `off` with "Waiting for your OK in Settings → Privacy." and the section shows
-  a button to Privacy. A grant starts polling within one reconcile; a revoke stops it and keeps the
+  `slack-status` reads "Off." and a row of its own, `slack-needs-consent` ("Waiting for your OK in
+  Settings → Privacy"), has the button `slack-open-privacy`. A grant starts polling within one reconcile; a revoke stops it and keeps the
   setup; an already enabled Slack is migrated to a consent once.
 - In Slack: a top-level message from the owner starts a task (an :eyes: reaction), replies in its
   thread belong to it; one older than 15 minutes is asked about first; `stop`, `status`, and
   `allow` / `deny` / `allow all` for a session's permission prompt.
 - In Regent's popup a message that came from Slack is labelled `resident-via` ("via Slack"), and
   Apiary's notes are `resident-note` chips ([residents.md](residents.md)).
+- Files attached to an owner's message (a file-only one too) are downloaded to
+  `userData/slack-files/<thread>/` (0600, at most 50 MB, kept 7 days, only from files.slack.com) and
+  reach Regent as paths under "Attached in Slack"; the popup shows "[Attached: names]", and a file not
+  saved is listed with why. A missing `files:read` scope is reported. Not drivable here: no HTTP
+  stand-in for the Slack API exists (`tests/integration/desk/` and the `fakeSlack` tests cover it).
 
 ## How to get to it (user POV)
 

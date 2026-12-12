@@ -1,23 +1,25 @@
 # Status bar and Claude usage
 
 The bar along the bottom of the window (`status-bar`): plugins' items (`status-item-<plugin>-<id>`),
-window buttons, the activity indicator, the residents' badges at the right, and the Claude usage item
-(5-hour and weekly limits).
+window buttons, the activity indicator, the residents' badges, and at the right end the plugins' items:
+the Claude usage item (5-hour and weekly limits) and `remote-clients` ("N remote" while remote
+windows are connected).
 
 ## Sub-features
 
 - Usage asks first: `status-consent-allow` / `status-consent-deny` before reading Claude Code's
   token (ADR-0019). Declining turns the plugin off (`setting-plugin-claude-usage` unchecked);
   switching it back on asks again.
-- The usage item is `status-item-claude-usage-usage` (`usage:<id>` per added account; only the
-  focused session's account shows), with `status-item-claude-usage-refresh` beside it. Hover shows
+- The usage item is `status-item-claude-usage-usage` (`usage:<id>` per added account; with two or more
+  accounts only the focused session's account shows, or the default account's when none is focused), with `status-item-claude-usage-refresh` beside it. Hover shows
   the tooltip (`status-hover`); a click opens the dashboard (`status-panel`, with
   `status-panel-refresh` and `status-panel-settings`).
 - When Claude Code writes "You've hit your 5-hour limit · resets …" into a transcript after the last
   fetch, that window shows 100% until its reset, and the hover says so. The usage endpoint turns
-  Apiary away (HTTP 429) for long stretches, which marks the item stale (a history icon).
+  Apiary away (HTTP 429) for long stretches, which marks the item stale (a history icon)
+  when an earlier fetch succeeded; before any success it reads "Claude: unavailable" (an alert icon).
 - Size: right-click the bar for Compact / Comfortable / Tall (22 / 34 / 52 px, `context-menu-tall`),
-  Reset size, and "Resize by dragging", which shows the handle (`status-bar-resize`, with
+  Reset size (only when the bar is not at Compact's 22 px), and "Resize by dragging", which shows the handle (`status-bar-resize`, with
   `status-bar-resize-tag`); a double-click on it resets. With two or more residents the menu also has
   "Reorder residents" (`context-menu-reorder-residents`, [residents.md](residents.md)).
 - With a resident in it, the bar keeps its pill's room all the time, so it does not change height
