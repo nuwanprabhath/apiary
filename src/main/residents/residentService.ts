@@ -23,21 +23,17 @@ import { runCommand, type RunCommand } from './quickActionCommand'
 import { requireFolderOption, runKindAction, withFolderOption } from './residentQuickAction'
 import { prepareResident } from './residentPrepare'
 import { ResidentDigest } from './residentDigest'
-import { createResident, launchKey } from './residentCreate'
+import { createResident } from './residentCreate'
 import { ResidentOutside, type ResidentName } from './residentDelegation'
 import { Listeners } from './residentListeners'
 import { residentStatusReport } from './residentStatusReport'
 import { isOnDuty } from '@shared/residentSchedule'
-import { dueTimes } from './residentDue'
+import { ResidentClock, lifecycleStep } from './residentLifecycle'
 import { PendingChecks } from './pendingChecks'
 import { StatusPush } from './statusPush'
 import { programDataControl } from './residentProgramData'
 import { residentStatus, type Resident } from './residentStatus'
 
-/** Off duty, a resident's idle claude is stopped after this long. */
-const IDLE_STOP_MS = 20 * 60 * 1000
-/** A sleep or a clock change can leave the boundary timer late; this re-check bounds how late. */
-const RECHECK_MS = 5 * 60 * 1000
 /** Status changes inside this window go out as one `residentsChanged`. */
 const SEND_MAX = 8000
 const noResident = (id: string): never => { throw new Error(`No resident ${id}`) }
@@ -94,8 +90,7 @@ export class ResidentService {
   private readonly run: RunCommand
   private readonly kindOf: (id: ResidentKindId) => ResidentKind
   private readonly runnable: (c: ResidentConfig) => boolean
-  private timer: NodeJS.Timeout | null = null
-  private recheck: NodeJS.Timeout | null = null
+  private readonly clock = new ResidentClock(() => { this.reconcile() })
   /** What the kinds' programs keep, for Settings → Privacy's sweep, purge and export. */
   readonly programData = programDataControl(this.residents, (r, argv) => this.runIn(r, argv))
   private readonly push = new StatusPush({
@@ -144,15 +139,14 @@ export class ResidentService {
     if (this.deps.privacyGate !== undefined) this.offs.push(this.deps.privacyGate.onChange(() => { this.reconcile() }))
     const offDigest = this.digest.listen(() => { this.statusChanged() })
     if (offDigest !== null) this.offs.push(offDigest)
-    this.recheck = setInterval(() => { this.reconcile() }, RECHECK_MS)
+    this.clock.startRecheck()
     this.reconcile()
     return () => this.dispose()
   }
 
   async dispose(): Promise<void> {
     for (const off of this.offs.splice(0)) off()
-    if (this.timer !== null) clearTimeout(this.timer)
-    if (this.recheck !== null) clearInterval(this.recheck)
+    this.clock.stop()
     this.push.dispose()
     this.digest.pause()
     await Promise.all([...this.residents.values()].map((r) => r.chat.close()))
@@ -341,7 +335,7 @@ export class ResidentService {
     for (const r of this.residents.values()) {
       if (r.kind.pending !== undefined && this.pending.due(r.config.id, r.kind.pending.everyMinutes)) this.checkPending(r)
     }
-    this.arm(now)
+    this.clock.arm(this.residents.values(), now)
     this.statusChanged()
   }
 
@@ -351,13 +345,11 @@ export class ResidentService {
     if (turnedOn) r.chat.reopen()
     r.config = config
     prepareResident(r, () => { this.statusChanged() })
-    const onDuty = isOnDuty(config.schedule, now)
-    const idleTooLong = r.holds.length === 0 && now.getTime() - r.chat.lastActive >= IDLE_STOP_MS
-    const stale = r.launchedAs !== null && r.launchedAs !== launchKey(config)
-    if (r.chat.running && !r.chat.busy && (!config.enabled || stale || (!onDuty && idleTooLong))) {
+    const step = lifecycleStep(r, now)
+    if (step === 'stop') {
       r.launchedAs = null
       fireAndForget(r.chat.stop({ final: !config.enabled }), 'residents')
-    } else if (config.enabled && onDuty && !r.chat.running) {
+    } else if (step === 'start') {
       fireAndForget(turnedOn ? this.busyWith(r, STARTING, () => r.chat.start()) : r.chat.start(), 'residents')
     }
   }
@@ -421,16 +413,6 @@ export class ResidentService {
 
   private overUsage(id: string): boolean {
     return overLimit(this.residents.get(id)?.config.pauseAboveUsagePercent ?? 0, this.deps.usagePercent())
-  }
-
-  /** One timer, to the earliest schedule boundary, idle stop or cycle. */
-  private arm(now: Date): void {
-    if (this.timer !== null) clearTimeout(this.timer)
-    this.timer = null
-    const due = dueTimes(this.residents.values(), now, IDLE_STOP_MS)
-    if (due.length === 0) return
-    const wait = Math.max(1000, Math.min(...due) - now.getTime())
-    this.timer = setTimeout(() => { this.reconcile() }, Math.min(wait, RECHECK_MS))
   }
 
   private statusOf(r: Resident, now: Date): ResidentStatus {

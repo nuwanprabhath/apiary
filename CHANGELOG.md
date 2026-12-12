@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.35] - 2026-12-12
+
+### Changed
+
+- The resident service's start-or-stop decision and its timers moved into a module of their own (`residentLifecycle.ts`), with unit tests of their own; no behaviour changes. The service had 7 characters left under the code-size limit and now has 779.
+
 ## [1.108.34] - 2026-12-12
 
 ### Changed

@@ -90,7 +90,9 @@ cwd of its quick-action commands.
 
 `shared/residentSchedule.ts` is pure. An end at or before the start crosses midnight and belongs to the start's
 day; no days means never on duty. The service keeps one timer at the earliest `nextChange`, idle
-stop or cycle, capped at a 5-minute re-check so a sleep and wake cannot leave it stale.
+stop or cycle, capped at a 5-minute re-check so a sleep and wake cannot leave it stale
+(`ResidentClock`, `residentLifecycle.ts`). Whether a claude starts or stops on each pass is
+`lifecycleStep` there: pure, and never a stop while it is busy.
 
 A kind's `cycle` prompt is first due `everyMinutes` after the resident comes on duty. When due,
 `cycleSkip` (`quickActions.ts`, pure) gates it: off duty or disabled resets it; a running turn or a

@@ -1,8 +1,11 @@
 import { isOnDuty, nextChange } from '@shared/residentSchedule'
 import type { Resident } from './residentStatus'
 
+/** What `dueTimes` reads of a resident. */
+export type DueView = Pick<Resident, 'config' | 'holds' | 'nextCycleAt'> & { chat: Pick<Resident['chat'], 'running' | 'lastActive'> }
+
 /** When each enabled resident next needs the service: a schedule boundary, its idle stop or its cycle (epoch ms). */
-export function dueTimes(residents: Iterable<Resident>, now: Date, idleStopMs: number): number[] {
+export function dueTimes(residents: Iterable<DueView>, now: Date, idleStopMs: number): number[] {
   const due: number[] = []
   for (const r of residents) {
     if (!r.config.enabled) continue
