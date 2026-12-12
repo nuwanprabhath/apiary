@@ -19,6 +19,7 @@ default; shadow mode (offers recorded, nothing sent or run) on by default.
 | `reach.ts` | `ReachLimiter`: one non-urgent Slack post per 30 minutes, the rest batched |
 | `turnGuard.ts` | `writeTurnOrigin` (`<space>/turn.json`); the pure `hookDecision` and `REGENT_DISALLOWED` live in `shared/turnGuard.ts`, and `resources/residents/regent/turn-guard.mjs` is the PreToolUse hook that repeats the decision (a test runs both): a proactive turn gets only `mcp__apiary__*`, Read, Grep and Glob. The hook only denies (it prints nothing to allow, so Claude Code's permission flow still decides), denies on any error, and its settings command exits 2 when `node` fails to start, which blocks; `bash-guard.mjs` tokenises a Bash command and refuses `git push` and GitLab writes in any turn |
 | `agentToken.ts` | `AgentToken`: the read-only GitLab token, sealed by `CodeCipher` in the main proactive file, unsealed per call by `env()` (async, because the cipher is) |
+| `engine.ts` | `Engine`: batches signals into one wake per 30 s, delivers offers by reach (`Deliver` port), approves what an `act` group or rule allows, runs approved offers, backs a rule off on a decline, expires offers; `engineWake.ts` builds the wake texts, `awayCard.ts` the text shown on coming back. Both the Regent wake and Slack delivery sit behind `allows(...)` (`PrivacyGate`) |
 | `ports.ts` | interfaces for everything outside this folder (glab, sessions, actions, presence, check-backs, goals) |
 
 ## Rules
