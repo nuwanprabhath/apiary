@@ -6,7 +6,7 @@ import { deskWorld } from './deskWorld'
 function proactive() {
   const calls: string[] = []
   const c: ProactiveDeskControl = {
-    offerByThread: () => null, answer: () => null, recordPost: () => undefined,
+    offerByThread: () => null, answer: () => null, recordPost: () => undefined, nameUsers: () => false,
     setOffToday: (on) => { calls.push(`off:${String(on)}`) },
     pause: (ms) => { calls.push(`pause:${String(ms)}`) },
     brief: () => { calls.push('brief'); return Promise.resolve() },
@@ -60,6 +60,39 @@ describe('commands', () => {
       commands({ ...w.parts, proactive: p.c })
       expect(await w.say('', text, 'task')).toBe(true)
       expect(p.calls).toEqual([call])
+    })
+    it.each([
+      ['pause 2hr', 'pause:7200000'], ['pause 2 hours', 'pause:7200000'], ['pause 2', 'pause:120000'], ['pause 30 min', 'pause:1800000'],
+      ['pause 1m', 'pause:60000'], ['pause 24h', 'pause:86400000'],
+    ])('%s', async (text, call) => {
+      const w = await deskWorld()
+      const p = proactive()
+      commands({ ...w.parts, proactive: p.c })
+      expect(await w.say('', text, 'task')).toBe(true)
+      expect(p.calls).toEqual([call])
+    })
+    it.each(['pause 0', 'pause 0h', 'pause 25h', 'pause 1441m'])('%s is refused with the range and pauses nothing', async (text) => {
+      const w = await deskWorld()
+      const p = proactive()
+      commands({ ...w.parts, proactive: p.c })
+      expect(await w.say('', text, 'task')).toBe(true)
+      expect(p.calls).toEqual([])
+      expect(w.slack.posts().at(-1)?.text).toMatch(/1 minute to 24 hours/)
+    })
+    it('a failing brief still finishes the thread', async () => {
+      const w = await deskWorld()
+      const p = proactive()
+      commands({ ...w.parts, proactive: { ...p.c, brief: () => Promise.reject(new Error('no slack')) } })
+      await w.say('', 'brief', 'task').catch(() => false)
+      expect(w.bridge.tasks.list().filter((t) => t.state === 'open')).toEqual([])
+    })
+    it('goal titles are escaped like any untrusted text', async () => {
+      const w = await deskWorld()
+      const p = proactive()
+      commands({ ...w.parts, proactive: { ...p.c, goals: () => [{ id: 'g', title: '<!channel> ask @bob', status: 'confirmed', createdAt: 1, sources: [], watching: [] }] } })
+      await w.say('', 'goals', 'task')
+      const text = w.slack.posts().at(-1)?.text
+      expect(text).toContain('&lt;!channel&gt; ask a reviewer')
     })
     it('off today says what it holds', async () => {
       const w = await deskWorld()

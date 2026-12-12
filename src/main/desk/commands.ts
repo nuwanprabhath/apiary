@@ -1,10 +1,13 @@
 import { asSessionId } from '@shared/domain/ids'
 import { ignoreErrors } from '@shared/ignoreErrors'
+import { plainForSlack } from '../proactive/slackFormat'
 import { cardsWaiting } from './approvals'
 import type { DeskParts, DeskPiece } from './deskPiece'
 
 const STATUS = /^[/!]?status$/i
-const PAUSE = /^pause\s+(\d{1,3})\s*(m|min|h|hr)?$/
+const PAUSE = /^pause\s+(\d{1,6})\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes)?$/
+const PAUSE_MIN_MINUTES = 1
+const PAUSE_MAX_MINUTES = 24 * 60
 const TITLE_MAX = 80
 const SESSION_STATUS_TEXT = { working: 'working', waiting: 'waiting for you', idle: 'idle', stopped: 'stopped', unknown: 'not watched' } as const
 
@@ -31,14 +34,18 @@ export const commands: DeskPiece = ({ bridge, driver, residents, proactive }: De
       if (proactive === null) { await reply(thread, 'Proactive mode is off.'); return }
       if (t === 'off today') { proactive.setOffToday(true); await reply(thread, 'Off today: I will hold everything but urgent.') }
       else if (t === 'back') { proactive.setOffToday(false); await reply(thread, 'Back: I will offer again.') }
-      else if (t === 'brief') { await proactive.brief(); await bridge.finish(thread) }
-      else if (t === 'goals') {
+      else if (t === 'brief') {
+        try { await proactive.brief() } finally { await bridge.finish(thread) }
+      } else if (t === 'goals') {
+        const names = proactive.nameUsers()
         const goals = proactive.goals()
-        await reply(thread, goals.length === 0 ? 'No goals yet.' : goals.map((g) => `• ${g.title} (${g.status})`).join('\n'))
+        await reply(thread, goals.length === 0 ? 'No goals yet.' : goals.map((g) => `• ${plainForSlack(g.title, names)} (${g.status})`).join('\n'))
       } else if (pause !== null) {
-        const n = Number(pause[1])
-        proactive.pause(n * (pause[2] === 'h' ? 3_600_000 : 60_000))
-        await reply(thread, `Paused for ${String(n)} ${pause[2] === 'h' ? 'h' : 'min'}.`)
+        const hours = (pause[2] ?? '').startsWith('h')
+        const minutes = Number(pause[1]) * (hours ? 60 : 1)
+        if (minutes < PAUSE_MIN_MINUTES || minutes > PAUSE_MAX_MINUTES) { await reply(thread, 'I can pause from 1 minute to 24 hours, for example `pause 2h`.'); return }
+        proactive.pause(minutes * 60_000)
+        await reply(thread, `Paused for ${hours ? `${String(Number(pause[1]))} h` : `${String(minutes)} min`}.`)
       }
     }
   }

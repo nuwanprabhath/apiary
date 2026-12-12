@@ -36,6 +36,8 @@ export interface ProactiveDeskControl {
   brief(): Promise<void>
   goals(): Goal[]
   recordPost(offerId: string, channel: string, ts: string): void
+  /** Whether Slack text may name people (the `nameUsers` setting); false hides `@handles`. */
+  nameUsers(): boolean
 }
 
 export interface DeskParts {
