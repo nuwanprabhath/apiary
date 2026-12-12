@@ -2,6 +2,12 @@ import { Terminal } from '@xterm/headless'
 import { SerializeAddon } from '@xterm/addon-serialize'
 import type { PtySnapshot } from '@shared/api'
 import { readTypedInput, type ScreenLine } from '@shared/typedInput'
+import { existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { Worker } from 'node:worker_threads'
+import { log } from '../log/logger'
+import { ScreenClient, type ScreenWorkerPort, type ToScreenWorker, type WaitingSnapshot } from './screenClient'
 
 /**
  * A headless terminal per pty, so the app can read what is *on the screen* rather than what was
@@ -90,14 +96,21 @@ export async function renderScreen(raw: string, cols?: number, rows?: number): P
   return screen
 }
 
-/** One live headless terminal per pty id, written to as output arrives. */
-export class ScreenBuffers {
+
+/**
+ * One live headless terminal per pty id, written to as output arrives. Runs in the screen worker;
+ * on main only when the worker could not run (see `ScreenBuffers`).
+ */
+export class LocalScreens {
   /** One record per pty id: the size to create its terminal at, and the terminal once output has
    *  arrived. A record and not one map per field, so `dispose` cannot miss one. */
   private screens = new Map<string, {
     size: { cols: number; rows: number } | null
     live: { term: Terminal; serializer: SerializeAddon } | null
   }>()
+
+  /** `onChange` hears an id whose grid may have changed: after a write is parsed, or a resize. */
+  constructor(private readonly onChange: (id: string) => void = () => undefined) {}
 
   /**
    * Keeps a pty's screen the same shape as the real terminal showing it.
@@ -109,7 +122,9 @@ export class ScreenBuffers {
     const screen = this.screens.get(id) ?? { size: null, live: null }
     screen.size = { cols, rows }
     this.screens.set(id, screen)
-    screen.live?.term.resize(cols, rows)
+    if (screen.live === null) return
+    screen.live.term.resize(cols, rows)
+    this.onChange(id)
   }
 
   /** Feeds a chunk to the pty's screen, creating it at the pty's last known size on first use. */
@@ -122,7 +137,7 @@ export class ScreenBuffers {
       screen.live = { term, serializer }
       this.screens.set(id, screen)
     }
-    screen.live.term.write(data)
+    screen.live.term.write(data, () => { this.onChange(id) })
   }
 
   /**
@@ -147,6 +162,11 @@ export class ScreenBuffers {
     return { data: serializer.serialize(), cols: term.cols, rows: term.rows }
   }
 
+  /** Whether `id` has a terminal, i.e. has printed something since its last dispose. */
+  has(id: string): boolean {
+    return Boolean(this.screens.get(id)?.live)
+  }
+
   /**
    * What is on `id`'s screen now, as plain text lines. Empty for a pty with no screen, which reads
    * the same as a blank one to every caller.
@@ -168,5 +188,102 @@ export class ScreenBuffers {
   dispose(id: string): void {
     this.screens.get(id)?.live?.term.dispose()
     this.screens.delete(id)
+  }
+
+  /** Applies one message of the worker protocol, in order; a snapshot request is answered by the caller. */
+  apply(message: ToScreenWorker): void {
+    if (message.t === 'write') for (const [id, data] of message.batch) this.write(id, data)
+    else if (message.t === 'resize') this.resize(message.id, message.cols, message.rows)
+    else if (message.t === 'dispose') this.dispose(message.id)
+  }
+}
+
+export interface ScreenBuffersOptions {
+  /** Where the built worker is. Defaults to `screenWorker.js` beside this bundle, where
+   *  electron-vite emits it; `null` emulates in-process. */
+  workerPath?: string | null
+  /** Starts the worker; tests stand one in. */
+  startWorker?: (path: string) => ScreenWorkerPort
+}
+
+function bundledWorkerPath(): string | null {
+  // Unset when this module is bundled as CommonJS (the benchmark harness); there is no worker then.
+  const url: unknown = import.meta.url
+  if (typeof url !== 'string' || !url.startsWith('file:')) return null
+  return join(dirname(fileURLToPath(url)), 'screenWorker.js')
+}
+
+function startThread(path: string): ScreenWorkerPort {
+  const worker = new Worker(path)
+  // The screens never keep the process alive on their own.
+  worker.unref()
+  return worker
+}
+
+/**
+ * The live screens of every pty, emulated on the screen worker's thread (`screenWorker.ts`), or
+ * in-process when the worker cannot run.
+ *
+ * Parsing a burst of TUI output costs about 12 ms per terminal per slice, and with 20 terminals
+ * catching up those slices ran back to back on main: event-loop delay up to 374 ms, delaying the
+ * keystrokes of every window, which main routes. `read` and `typedInput` answer from what the
+ * worker last published (at most 100 ms old); `snapshot` asks the worker.
+ */
+export class ScreenBuffers {
+  private client: ScreenClient | null = null
+  private local: LocalScreens | null = null
+
+  constructor(options: ScreenBuffersOptions = {}) {
+    const path = options.workerPath === undefined ? bundledWorkerPath() : options.workerPath
+    const start = options.startWorker ?? startThread
+    if (path === null || (options.startWorker === undefined && !existsSync(path))) {
+      this.local = new LocalScreens()
+      return
+    }
+    try {
+      this.client = new ScreenClient(start(path), (replay, waiting) => { this.fallBack(replay, waiting) })
+    } catch (error) {
+      log.warn('pty', 'screen worker failed to start; terminal screens are emulated on the main thread', { error })
+      this.local = new LocalScreens()
+    }
+  }
+
+  private fallBack(replay: ToScreenWorker[], waiting: WaitingSnapshot[]): void {
+    const local = new LocalScreens()
+    for (const message of replay) local.apply(message)
+    this.client = null
+    this.local = local
+    for (const w of waiting) void local.snapshot(w.id).then(w.resolve)
+  }
+
+  resize(id: string, cols: number, rows: number): void {
+    if (this.client) this.client.resize(id, cols, rows)
+    else this.local?.resize(id, cols, rows)
+  }
+
+  write(id: string, data: string): void {
+    if (this.client) this.client.write(id, data)
+    else this.local?.write(id, data)
+  }
+
+  /** See `LocalScreens.snapshot`. */
+  async snapshot(id: string): Promise<ScreenSnapshot | null> {
+    if (this.client) return this.client.snapshot(id)
+    return this.local?.snapshot(id) ?? null
+  }
+
+  read(id: string): string {
+    if (this.client) return this.client.read(id)
+    return this.local?.read(id) ?? ''
+  }
+
+  typedInput(id: string): string | null {
+    if (this.client) return this.client.typedInput(id)
+    return this.local?.typedInput(id) ?? null
+  }
+
+  dispose(id: string): void {
+    if (this.client) this.client.dispose(id)
+    else this.local?.dispose(id)
   }
 }
