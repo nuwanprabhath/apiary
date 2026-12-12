@@ -290,9 +290,14 @@ export class ResidentChat {
     this.deps.onActivity()
   }
 
+  /** A process being stopped takes nothing more: a message sent then waits for it to exit and goes to the next one. */
   private ensureRunning(): Promise<PipedLoginShell> {
-    if (this.proc !== null) return Promise.resolve(this.proc)
-    this.starting ??= this.spawn().finally(() => { this.starting = null })
+    const proc = this.proc
+    if (proc !== null && !this.stopping) return Promise.resolve(proc)
+    this.starting ??= (async () => {
+      if (proc !== null) await proc.exited
+      return this.spawn()
+    })().finally(() => { this.starting = null })
     return this.starting
   }
 
@@ -336,7 +341,8 @@ export class ResidentChat {
     this.denyAsked()
     if (this.waiting.size > 0 || this.background.length > 0) { this.waiting.clear(); this.background = []; this.deps.onActivity() }
     if (this.stopping) {
-      if (this.turn !== null) this.endTurn(null)
+      // A start waiting on this exit owns the turn: the message that opened it goes to the next process.
+      if (this.turn !== null && this.starting === null) this.endTurn(null)
       return
     }
     log.warn('residents', 'exited', { reason: cause === null ? reason : `killed (${cause})` })

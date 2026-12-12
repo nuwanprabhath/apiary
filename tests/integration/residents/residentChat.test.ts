@@ -253,6 +253,18 @@ describe('ResidentChat', () => {
     await vi.waitFor(() => { expect(pushed.some((m) => m.role === 'assistant' && m.text === 'You said: hello again')).toBe(true) }, 5000)
   })
 
+  it('a message sent while its claude is being stopped is answered by the next one, not lost with the old', async () => {
+    const isolation = unscopedIsolation()
+    const { chat: c, pushed } = chat(root(), { isolation: { isolation, residentId: 'regent' } })
+    await c.send('hello')
+    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('You said: hello') }, 5000)
+    const stopped = c.stop()
+    await c.send('while stopping')
+    await stopped
+    await vi.waitFor(() => { expect(pushed.some((m) => m.role === 'assistant' && m.text === 'You said: while stopping')).toBe(true) }, 5000)
+    expect(c.busy).toBe(false)
+  })
+
   it('its claude killed from outside (as the memory killer does) calls onKilled for the service to restart it; its own stop does not', async () => {
     const isolation = unscopedIsolation()
     const killed: string[] = []

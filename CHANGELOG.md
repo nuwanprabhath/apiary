@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.108.26] - 2026-12-12
+
+### Fixed
+
+- A message sent to a resident while it restarts (its settings just changed, say, then Check now)
+  is answered by the restarted resident instead of being lost with the one that was stopping.
+
 ## [1.108.25] - 2026-12-12
 
 ### Fixed
