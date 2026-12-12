@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -6,6 +6,7 @@ import { asSessionId } from '@shared/domain/ids'
 import type { ChatState } from '@shared/domain/chat'
 import { ChatManager } from '../../src/main/chat/chatManager'
 import { unscopedIsolation, type ProcessKill } from '../../src/main/exec/processIsolation'
+import { launchDetached } from '../../src/main/exec/launchDetached'
 import { spawnLoginShell } from '../../src/main/exec/spawnLoginShell'
 import { PtyManager } from '../../src/main/pty/ptyManager'
 import { stubAccounts } from '../fixtures/launchAccounts'
@@ -78,5 +79,83 @@ describe('a process killed from outside', () => {
     process.kill(pidOf(isolation, session), 'SIGKILL')
     await expect.poll(() => last?.status).toBe('exited')
     expect((last as ChatState | null)?.error).toContain('killed from outside Apiary (SIGKILL)')
+  })
+})
+
+/**
+ * A stand-in agent that starts one child in a session of its own (as Claude Code starts its tool
+ * commands) and one in its own group, writes both pids to its pid file, and with `stubborn` ignores
+ * the signals a kill sends first.
+ */
+const AGENT = `const { spawn } = require('node:child_process')
+const own = spawn('sleep', ['60'], { detached: true, stdio: 'ignore' })
+const same = spawn('sleep', ['60'], { stdio: 'ignore' })
+if (process.argv[3] === 'stubborn') { process.on('SIGHUP', () => {}); process.on('SIGTERM', () => {}) }
+require('node:fs').writeFileSync(process.argv[2], JSON.stringify([own.pid, same.pid]))
+setInterval(() => {}, 1e6)
+`
+const alive = (pid: number): boolean => {
+  try { process.kill(pid, 0); return true } catch { return false }
+}
+
+function agentIn(dir: string, stubborn = false): { command: string; script: string; pidFile: string; pids: () => number[] } {
+  const script = join(dir, 'agent.cjs')
+  const pidFile = join(dir, 'pids.json')
+  writeFileSync(script, AGENT)
+  const pids = (): number[] => {
+    const found = existsSync(pidFile) ? (JSON.parse(readFileSync(pidFile, 'utf8')) as number[]) : []
+    cleanups.push(() => { for (const p of found) if (alive(p)) process.kill(p, 'SIGKILL') })
+    return found
+  }
+  return { command: `exec '${process.execPath}' '${script}' '${pidFile}'${stubborn ? ' stubborn' : ''}`, script, pidFile, pids }
+}
+
+async function runningAgent(stubborn = false): Promise<{ ptys: PtyManager; pids: number[]; dir: string }> {
+  const ptys = new PtyManager(undefined, null, unscopedIsolation())
+  cleanups.push(() => ptys.killAll(1000))
+  const dir = tempDir()
+  const agent = agentIn(dir, stubborn)
+  ptys.spawn({ id: 'agent', cwd: dir, command: agent.command })
+  await expect.poll(() => agent.pids().length, { timeout: 10_000 }).toBe(2)
+  return { ptys, pids: agent.pids(), dir }
+}
+
+describe('ending an agent ends what it started', { timeout: 20_000 }, () => {
+  it('a terminal killed with killAndWait leaves neither its own-session nor its same-group child', async () => {
+    const { ptys, pids } = await runningAgent()
+    expect(await ptys.killAndWait('agent', 1000)).toBe('exited')
+    await expect.poll(() => pids.filter(alive), { timeout: 5000 }).toEqual([])
+  })
+
+  it('a terminal that ignores its hangup is SIGKILLed and still leaves nothing behind', async () => {
+    const { ptys, pids } = await runningAgent(true)
+    expect(await ptys.killAndWait('agent', 300)).toBe('killed')
+    await expect.poll(() => pids.filter(alive), { timeout: 5000 }).toEqual([])
+  })
+
+  it('a chat or resident stopped through spawnLoginShell leaves nothing behind', async () => {
+    const dir = tempDir()
+    const agent = agentIn(dir)
+    const proc = spawnLoginShell({
+      command: { bin: process.execPath, flags: [agent.script, agent.pidFile] }, cwd: dir, stdin: 'ignore', detached: true,
+      isolate: { isolation: unscopedIsolation(), owner: { kind: 'chat', ref: 'c' } },
+    })
+    cleanups.push(() => proc.stop(50))
+    await expect.poll(() => agent.pids().length, { timeout: 10_000 }).toBe(2)
+    const pids = agent.pids()
+    await proc.stop(1000)
+    await expect.poll(() => pids.filter(alive), { timeout: 5000 }).toEqual([])
+  })
+
+  it('a program launched detached (VS Code) is not touched when an agent is killed', async () => {
+    const marker = join(tempDir(), 'detached.pid')
+    launchDetached('sh', ['-c', `echo $$ > '${marker}'; exec sleep 60`], 'exec')
+    await expect.poll(() => existsSync(marker) && readFileSync(marker, 'utf8').trim() !== '').toBe(true)
+    const detached = Number(readFileSync(marker, 'utf8').trim())
+    cleanups.push(() => { if (alive(detached)) process.kill(detached, 'SIGKILL') })
+    const { ptys, pids } = await runningAgent()
+    await ptys.killAndWait('agent', 1000)
+    await expect.poll(() => pids.filter(alive), { timeout: 5000 }).toEqual([])
+    expect(alive(detached)).toBe(true)
   })
 })

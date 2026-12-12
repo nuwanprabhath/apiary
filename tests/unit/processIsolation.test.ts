@@ -1,6 +1,8 @@
 import { EventEmitter } from 'node:events'
 import type { ChildProcess } from 'node:child_process'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { log } from '../../src/main/log/logger'
+import { ProcessTree, type TreeSnapshot } from '../../src/main/exec/processTree'
 import {
   CHILD_OOM_SCORE, ProcessIsolationService, parseShow, scopeUnit, unscopedIsolation, type ProcessKill,
 } from '../../src/main/exec/processIsolation'
@@ -127,5 +129,54 @@ describe('spawnLoginShell with isolation', () => {
     proc.signal('SIGKILL')
     child.die(null, 'SIGKILL')
     expect((await proc.exited).cause).toBeNull()
+  })
+})
+
+describe('ending what a killed child started', () => {
+  it('on Linux with a scope, SIGKILLs the whole scope once at reap and takes no process snapshot', async () => {
+    const { isolation, calls } = linux()
+    await isolation.probe()
+    calls.length = 0
+    const reap = await isolation.beforeKill(4242, 'apiary-chat-x-abc')
+    expect(calls).toEqual([])
+    await Promise.all([reap(), reap()])
+    expect(calls).toEqual([['systemctl', '--user', 'kill', '--signal=SIGKILL', 'apiary-chat-x-abc.scope']])
+  })
+
+  it('without a scope, records the tree before the kill and ends what is left at reap', async () => {
+    const order: string[] = []
+    class RecordingTree extends ProcessTree {
+      override snapshot(pid: number): Promise<TreeSnapshot | null> { order.push(`snapshot ${pid}`); return Promise.resolve({ root: pid, pids: [5], groups: [5], ownGroupPids: [] }) }
+      override reap(): Promise<number> { order.push('reap'); return Promise.resolve(1) }
+    }
+    const tree = new RecordingTree({ exec: () => Promise.resolve('') })
+    const iso = new ProcessIsolationService({ platform: 'darwin', exec: () => Promise.reject(new Error('no systemctl here')), setOomScore: null, tree })
+    const reap = await iso.beforeKill(4242, null)
+    expect(order).toEqual(['snapshot 4242'])
+    await reap()
+    await reap()
+    expect(order).toEqual(['snapshot 4242', 'reap'])
+  })
+
+  it('at start on Linux, logs each scope an earlier run left: kind, age, process count and memory, and stops none', async () => {
+    const info = vi.spyOn(log, 'info').mockImplementation(() => {})
+    const calls: string[][] = []
+    const isolation = new ProcessIsolationService({
+      platform: 'linux',
+      exec: (file, args) => {
+        calls.push([file, ...args])
+        if (args[1] === 'list-units') return Promise.resolve('apiary-terminal-t1-aa11.scope loaded active running apiary-terminal-t1-aa11.scope\napiary-probe-1.scope loaded active running x\n')
+        if (args[1] === 'show') return Promise.resolve('ActiveEnterTimestamp=@1000\nTasksCurrent=1\nMemoryCurrent=88080384\n')
+        return Promise.resolve('')
+      },
+      setOomScore: null,
+      probeSpawn: () => Promise.resolve({ pid: 4242, stdout: '4242\n', code: 0 }),
+      now: () => 1000_000 + 2 * 86_400_000,
+    })
+    await isolation.probe()
+    expect(info).toHaveBeenCalledWith('exec', 'scope left by an earlier run', { kind: 'terminal', ageMinutes: 2880, processes: 1, memoryMb: 84 })
+    expect(info.mock.calls.filter((c) => c[1] === 'scope left by an earlier run')).toHaveLength(1)
+    expect(calls.some((c) => c.includes('kill') || c.includes('stop'))).toBe(false)
+    info.mockRestore()
   })
 })

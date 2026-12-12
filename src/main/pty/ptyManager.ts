@@ -422,16 +422,29 @@ export class PtyManager {
     else handle.readStart()
   }
 
-  kill(id: string): void {
-    const child = this.entries.get(id)?.child
-    if (!child) return
+  kill(id: string): void { this.end(id) }
+
+  /**
+   * Records what the child started, then signals it; once it has exited, ends what it left running.
+   * Resolves with that `reap` (also for an escalation to call), or null when there was no child.
+   */
+  private end(id: string): { reap: Promise<() => Promise<void>>; exited: Promise<void> } | null {
+    const entry = this.entries.get(id)
+    const child = entry?.child
+    if (entry === undefined || !child) return null
     log.info('pty', 'killing', { id })
     // The entry stays for `cwd`, as after a process that exited on its own: a chat that took over a
     // `new:` session killed its pty, and that session's shells are still keyed off it.
-    const entry = this.entries.get(id)
-    if (entry !== undefined) { entry.child = null; entry.life.own = true }
+    entry.child = null
+    entry.life.own = true
     this.screens.dispose(id)
-    ignoreErrors(() => child.kill(), 'already gone')
+    const exited = new Promise<void>((resolve) => { child.onExit(() => resolve()) })
+    const reap = this.isolation.beforeKill(child.pid, entry.life.unit).then((r) => {
+      ignoreErrors(() => child.kill(), 'already gone')
+      fireAndForget(exited.then(r), 'pty')
+      return r
+    })
+    return { reap, exited }
   }
 
   /**
@@ -443,7 +456,14 @@ export class PtyManager {
    * after the timeout so `app.quit()` cannot hang, and its late `onExit` can still hit it.
    */
   async killAll(timeoutMs = PTY_KILL_TIMEOUT_MS): Promise<void> {
-    await Promise.all([...this.entries.keys()].map((id) => this.killAndWait(id, timeoutMs)))
+    await Promise.all([...this.entries.keys()].map(async (id) => {
+      const { result, reaped } = this.stopAndWait(id, timeoutMs)
+      await result
+      // What an agent left running is ended within the same bound, so quit cannot hang on it.
+      let timer: ReturnType<typeof setTimeout> | undefined
+      await Promise.race([reaped, new Promise<void>((r) => { timer = setTimeout(r, timeoutMs) })])
+      clearTimeout(timer)
+    }))
   }
 
   /**
@@ -451,9 +471,14 @@ export class PtyManager {
    * then up to 1,000 ms more. `'alive'` only when the process still has not exited.
    */
   killAndWait(id: string, timeoutMs = PTY_KILL_TIMEOUT_MS): Promise<KillResult> {
+    return this.stopAndWait(id, timeoutMs).result
+  }
+
+  private stopAndWait(id: string, timeoutMs: number): { result: Promise<KillResult>; reaped: Promise<void> } {
     const child = this.entries.get(id)?.child
-    if (!child) return Promise.resolve('exited')
-    return new Promise<KillResult>((resolve) => {
+    const ending = this.end(id)
+    if (!child || ending === null) return { result: Promise.resolve('exited'), reaped: Promise.resolve() }
+    const result = new Promise<KillResult>((resolve) => {
       let settled = false
       let escalated = false
       let timer: ReturnType<typeof setTimeout> | undefined
@@ -472,9 +497,11 @@ export class PtyManager {
         } catch {
           ignoreErrors(() => process.kill(child.pid, 'SIGKILL'), 'already gone')
         }
+        fireAndForget(ending.reap.then((r) => r()), 'pty')
         timer = setTimeout(() => done('alive'), PTY_SIGKILL_WAIT_MS)
       }, timeoutMs)
-      this.kill(id)
     })
+    const reaped = ending.reap.then(async (r) => { await ending.exited; await r() })
+    return { result, reaped }
   }
 }
