@@ -1,4 +1,3 @@
-/* Regent's popup tabs: Offers, Goals and Activity (features/residents/proactive). */
 .proactive-tabs {
   display: flex;
   gap: var(--space-xs);
