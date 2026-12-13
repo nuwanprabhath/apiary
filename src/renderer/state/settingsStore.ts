@@ -44,7 +44,12 @@ const settingsStore = createIpcStore<AppSettingsPayload>({
   initial: DEFAULT_SETTINGS_PAYLOAD,
   equal: sameSettings,
   fetch: readWindowSettings,
-  subscribe: (_push, invalidate) => (remoteHost() === null ? () => undefined : window.apiary.onMachineSettingsChanged(invalidate)),
+  // Main changes the proactive settings itself (a rule deleted or kept, `off today`) and says so with `proactiveChanged`.
+  subscribe: (_push, invalidate) => {
+    const offProactive = window.apiary.onProactiveChanged(() => { invalidate() })
+    const offMachine = remoteHost() === null ? () => undefined : window.apiary.onMachineSettingsChanged(invalidate)
+    return () => { offProactive(); offMachine() }
+  },
 })
 
 export function useAppSettings(): AppSettingsMirror {

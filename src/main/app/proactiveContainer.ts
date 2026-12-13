@@ -138,7 +138,10 @@ export function createProactive(o: {
   const investigations = new Investigations(store, agentToken, {
     guardSettingsFile: () => writeInvestigationGuard(o.paths.investigationGuardDir, hook, turnGuardSettings),
   })
-  return { service, store, agentToken, investigations, dispose: () => { store.flush() } }
+  // Every change to the proactive settings (a rule kept, deleted or undone, `off today`, a save from
+  // another window) reaches every window: the renderer's settings store re-reads on `proactiveChanged`.
+  const offSettings = o.settings.onChange((next, prev) => { if (next.proactive !== prev.proactive) service.changed() })
+  return { service, store, agentToken, investigations, dispose: () => { offSettings(); store.flush() } }
 }
 
 /**

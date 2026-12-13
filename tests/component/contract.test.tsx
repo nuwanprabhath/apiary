@@ -1,7 +1,7 @@
 import { contextMenuRequestFrom, isEditCommand, type ContextMenuParamsLike } from '@shared/domain/contextMenu'
 import { asSessionId } from '@shared/domain/ids'
 import { defineBridgeContract, LONG_SESSION } from '../contract/bridgeContract'
-import { BAR_ITEM, BAR_PLUGIN, CONSENT_ITEM, CONSENT_PLUGIN, FEED_VERSION, noMachineMessage, pairingSeenMessage, REMOTE_WORLD, STATUS_ITEM, STATUS_PANEL, STATUS_PLUGIN } from '../contract/world'
+import { BAR_ITEM, BAR_PLUGIN, CONSENT_ITEM, CONSENT_PLUGIN, FEED_VERSION, HISTORY_WORLD, noMachineMessage, pairingSeenMessage, REMOTE_WORLD, STATUS_ITEM, STATUS_PANEL, STATUS_PLUGIN } from '../contract/world'
 import { createFakeApiary, FIXTURE_PROJECTS, FIXTURE_SESSIONS, fakeRef, message, type FakeSession } from './fakeApiary'
 
 // The fake against the shared behavioural spec; the real main process runs the same spec in
@@ -41,7 +41,8 @@ defineBridgeContract('fakeApiary', async ({ imported = true, longSessionMessages
     ...Object.fromEntries(Object.entries(REMOTE_WORLD.probes).map(([host, status]) => [host, { status }])),
     [REMOTE_WORLD.gone]: { status: 'unreachable', detail: noMachineMessage(REMOTE_WORLD.gone) },
   }
-  fake.state.remoteConnectRule = (host, pairing) => (host === REMOTE_WORLD.up ? null : host === REMOTE_WORLD.pairing ? pairingSeenMessage(pairing) : noMachineMessage(host))
+  fake.state.historyScan = structuredClone(HISTORY_WORLD)
+  fake.state.remoteConnectRule =(host, pairing) => (host === REMOTE_WORLD.up ? null : host === REMOTE_WORLD.pairing ? pairingSeenMessage(pairing) : noMachineMessage(host))
   const main = (): NonNullable<ReturnType<typeof fake.state.tracking.get>> => {
     const t = fake.state.tracking.get('main')
     if (t === undefined) throw new Error('main has no upstream in this fake')

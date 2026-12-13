@@ -11,6 +11,7 @@ import type { PluginSettingValues } from '@shared/domain/plugins'
 import { machinePayload, mergePayload } from '@shared/settings/schema'
 import type { Env } from './state'
 import { residentStatuses } from './residents'
+import { proactiveSettingsChanged } from './proactive'
 
 type SettingsApi = Pick<ApiaryApi,
   | 'settingsGet' | 'settingsSet' | 'machineSettingsGet' | 'machineSettingsSet' | 'pluginList' | 'machinePluginList' | 'pluginBarItems' | 'pluginBarRefresh' | 'pluginRunAction'
@@ -58,7 +59,9 @@ export function settingsApi(env: Env): SettingsApi {
     const known = new Set(state.plugins.map((p) => p.id))
     const { merged } = mergePayload(state.settings, incoming, { knownPluginIds: known, isAbsolutePath: (p) => p.startsWith('/') })
     const residentsBefore = JSON.stringify(residentStatuses(state))
+    const proactiveBefore = state.settings.proactive
     state.settings = merged
+    proactiveSettingsChanged(env, proactiveBefore)
     // Main's ResidentService follows the setting and says so when a status changed (a rename, an enable).
     if (JSON.stringify(residentStatuses(state)) !== residentsBefore) emit('residentsChanged', residentStatuses(state))
     let statusBarChanged = false
