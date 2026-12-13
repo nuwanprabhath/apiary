@@ -129,12 +129,13 @@ export class ProactiveClock implements CheckBacks {
     const { due, missed } = dueRoutines(this.deps.routines(), this.deps.store.read().routineRuns, date)
     const ran = [...due, ...missed]
     // Recorded before the signal goes out: a sink that throws must not make the routine fire again on every tick.
-    if (ran.length > 0) {
+    // A run that cannot be recorded is not signalled either, for the same reason; the next tick tries again.
+    const recorded = ran.length === 0 || this.isolated('routine runs', () => {
       this.deps.store.update((d) => ({ ...d, routineRuns: { ...d.routineRuns, ...Object.fromEntries(ran.map((r) => [r.id, now])) } }))
-    }
+    })
     const items: Item[] = []
-    for (const r of missed) this.isolated('missed routine', () => { this.deps.onMissed(r) })
-    for (const r of due) {
+    for (const r of recorded ? missed : []) this.isolated('missed routine', () => { this.deps.onMissed(r) })
+    for (const r of recorded ? due : []) {
       items.push({
         at: lastSlot(r, date)?.getTime() ?? now,
         emit: () => { this.signal('routineDue', { type: 'routine', id: r.id }, 'important', { builtin: r.builtin ?? '', deliverBy: r.deliverBy ?? '' }) },
@@ -162,8 +163,15 @@ export class ProactiveClock implements CheckBacks {
     }
   }
 
-  private isolated(what: string, fn: () => void): void {
-    try { fn() } catch (e) { log.warn('proactive', `clock ${what} failed`, { error: errorMessage(e) }) }
+  /** Runs `fn`, logging a throw; false when it threw. */
+  private isolated(what: string, fn: () => void): boolean {
+    try {
+      fn()
+      return true
+    } catch (e) {
+      log.warn('proactive', `clock ${what} failed`, { error: errorMessage(e) })
+      return false
+    }
   }
 
   private signal(kind: Signal['kind'], subject: SubjectRef, baseImportance: Importance, facts: Signal['facts']): void {
