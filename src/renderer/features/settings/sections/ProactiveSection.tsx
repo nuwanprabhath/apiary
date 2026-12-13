@@ -13,6 +13,7 @@ import { AgentTokenField } from './proactive/AgentTokenField'
 import { GroupsTable } from './proactive/GroupsTable'
 import { ProactiveConsentDialog } from './proactive/ProactiveConsentDialog'
 import { RoutinesEditor } from './proactive/RoutinesEditor'
+import { HistoryScan } from './proactive/HistoryScan'
 import { RulesList } from './proactive/RulesList'
 
 const CONSENT_FEATURES: readonly string[] = ['proactiveRegent', 'proactiveSlack', 'gitlabWatching', 'presenceDetection', 'learningFromActions']
@@ -154,6 +155,7 @@ export function ProactiveSection(): JSX.Element {
         </Card>
         <Card title="Learned rules" help="Exceptions to the table above, learned from how you answered." testId="proactive-rules-card">
           <RulesList rules={p.rules} />
+          <HistoryScan />
         </Card>
         <Card title="Routines" testId="proactive-routines-card"><RoutinesEditor routines={p.routines} /></Card>
         <Card title="GitLab token for investigations" help="A read_api token lets investigation sessions read pipelines and jobs without write access." testId="proactive-token-card">

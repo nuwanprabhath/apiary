@@ -1,4 +1,4 @@
-import type { ActivityEntry, GoalAction, LearnedRule, Offer, OfferAnswer, OfferEvidence, ProactiveState, RuleAction, RuleSuggestion } from '@shared/domain/proactive'
+import { hasEnforcedScope, type ActivityEntry, type GoalAction, type HistorySuggestion, type LearnedRule, type Offer, type OfferAnswer, type OfferEvidence, type ProactiveState, type RuleAction, type RuleSuggestion } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { AgentToken } from './agentToken'
 import { OfferBook, type Applied, type OfferEvent, type Transition } from './offers'
@@ -10,6 +10,10 @@ export interface ProactiveServiceDeps {
   saveSettings: (next: ProactiveSettings) => void
   now: () => number
   agentToken: Pick<AgentToken, 'set' | 'clear' | 'isSet'>
+  /** The history scan (`historyScan.ts` with its inputs); absent where there is no knowledge index. */
+  history?: (cancelled: () => boolean) => Promise<HistorySuggestion[]>
+  /** Ends the model call a scan is waiting on. */
+  cancelHistory?: () => void
   /** Broadcasts `proactiveChanged`. */
   emit: (state: ProactiveState) => void
 }
@@ -20,6 +24,9 @@ export type AnsweredListener = (offer: Offer, t: Transition) => void
 export class ProactiveService {
   readonly offers: OfferBook
   private suggestions: RuleSuggestion[] = []
+  private historySuggestions: HistorySuggestion[] = []
+  /** Bumped by each scan and each cancel; a scan whose turn has passed is discarded. */
+  private historyTurn = 0
   private readonly answered = new Set<AnsweredListener>()
   private readonly runRoutineListeners = new Set<RunRoutineListener>()
   private undoHandler: ((entry: ActivityEntry) => Promise<string>) | null = null
@@ -106,6 +113,36 @@ export class ProactiveService {
       }
     }
     this.changed()
+  }
+
+  /** Runs the history scan and holds its suggestions in memory only; a new scan replaces them. */
+  async scanHistory(): Promise<HistorySuggestion[]> {
+    if (this.deps.history === undefined) throw new Error('Learning from your history is not available.')
+    const turn = ++this.historyTurn
+    const found = await this.deps.history(() => turn !== this.historyTurn)
+    if (turn !== this.historyTurn) throw new Error('Cancelled.')
+    this.historySuggestions = found
+    return found
+  }
+
+  /** Stops the scan in flight and forgets the last scan's suggestions, so a later keep saves nothing. */
+  cancelHistory(): void {
+    this.historyTurn += 1
+    this.historySuggestions = []
+    this.deps.cancelHistory?.()
+  }
+
+  /** Saves the ticked suggestions of the last scan: rules as suggested and asking first, routines switched off. */
+  keepHistory(ids: string[]): void {
+    const picked = this.historySuggestions.filter((h) => ids.includes(h.id))
+    this.historySuggestions = []
+    const s = this.deps.settings()
+    const rules = [...s.rules], routines = [...s.routines]
+    for (const h of picked) {
+      if (h.kind === 'rule' && h.rule && hasEnforcedScope(h.rule.scope)) rules.push({ ...h.rule, mode: 'ask', id: h.id, createdAt: this.deps.now(), source: 'suggested' })
+      else if (h.kind === 'routine' && h.routine && !routines.some((r) => r.id === h.routine?.id)) routines.push({ ...h.routine, enabled: false })
+    }
+    if (picked.length > 0) this.deps.saveSettings({ ...s, rules, routines })
   }
 
   /** Reverses what can be reversed and turns the rule that allowed it to `ask`. */

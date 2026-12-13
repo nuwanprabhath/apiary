@@ -24,6 +24,7 @@ const SITES: Site[] = [
   { id: 'resident cycle', file: 'src/main/residents/residentService.ts', feature: 'residentCycles', start: 'this.sendTurn(r.config.id, cycle.prompt', gate: "this.allows('residentCycles')" },
   { id: 'slack poll', file: 'src/main/slack/slackBridge.ts', feature: 'slackBridge', start: 'this.timer = setTimeout(', gate: 'this.allowed()' },
   { id: 'glab lookup', file: 'src/main/plugins/gitlabMr.ts', feature: 'gitlabLookups', start: 'await exec(', gate: 'lookupsAllowed(options.allowed)' },
+  { id: 'history scan', file: 'src/main/proactive/historyScan.ts', feature: 'backgroundDigest', start: 'deps.runner.run(', gate: 'deps.allows()' },
   { id: 'linux dictionaries', file: 'src/main/spelling/spellingService.ts', feature: 'spellDictionaries', start: 'setSpellCheckerLanguages([resolved])', gate: 'this.held()' },
 ]
 

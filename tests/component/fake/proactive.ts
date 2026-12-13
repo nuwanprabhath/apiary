@@ -8,12 +8,13 @@ import type { ApiaryApi } from '@shared/api'
 import type { Goal, ProactiveState } from '@shared/domain/proactive'
 import type { Env } from './state'
 
-type ProactiveApi = Pick<ApiaryApi, 'proactiveState' | 'proactiveAnswer' | 'proactiveGoalAction' | 'proactiveRuleAction' | 'proactiveUndo' | 'proactiveRunRoutine' | 'proactiveSetAgentToken'>
+type ProactiveApi = Pick<ApiaryApi, 'proactiveState' | 'proactiveAnswer' | 'proactiveGoalAction' | 'proactiveRuleAction' | 'proactiveUndo' | 'proactiveRunRoutine' | 'proactiveSetAgentToken' | 'proactiveHistoryScan' | 'proactiveHistoryKeep' | 'proactiveHistoryCancel'>
 
 export const EMPTY_PROACTIVE: ProactiveState = { enabled: false, shadow: true, offers: [], goals: [], activity: [], suggestions: [], agentTokenSet: false }
 
 export function proactiveApi(env: Env): ProactiveApi {
   const { state, emit } = env
+  let abortScan: (() => void) | null = null
   const changed = (): void => { emit('proactiveChanged', state.proactive) }
   return {
     proactiveState: async () => state.proactive,
@@ -45,6 +46,26 @@ export function proactiveApi(env: Env): ProactiveApi {
       changed()
     },
     proactiveRunRoutine: async () => undefined,
+    proactiveHistoryScan: () => {
+      if (state.historyScanRefusal !== null) return Promise.reject(new Error(state.historyScanRefusal))
+      if (!state.historyScanHeld) return Promise.resolve(state.historyScan)
+      return new Promise((_resolve, reject) => { abortScan = () => { reject(new Error('Cancelled.')) } })
+    },
+    proactiveHistoryCancel: async () => {
+      state.historyScan = []
+      abortScan?.()
+      abortScan = null
+    },
+    proactiveHistoryKeep: async (ids) => {
+      const picked = state.historyScan.filter((h) => ids.includes(h.id))
+      state.historyScan = []
+      const p = state.settings.proactive
+      state.settings.proactive = {
+        ...p,
+        rules: [...p.rules, ...picked.flatMap((h) => (h.rule ? [{ ...h.rule, mode: 'ask' as const, id: h.id, createdAt: 1, source: 'suggested' as const }] : []))],
+        routines: [...p.routines, ...picked.flatMap((h) => (h.routine ? [{ ...h.routine, enabled: false }] : []))],
+      }
+    },
     proactiveSetAgentToken: async (token) => {
       state.proactive = { ...state.proactive, agentTokenSet: token !== null }
       changed()
