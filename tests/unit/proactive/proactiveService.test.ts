@@ -29,6 +29,17 @@ function build(settings: ProactiveSettings = PROACTIVE_DEFAULTS) {
 
 afterEach(() => { vi.useRealTimers() })
 
+describe('ProactiveService choice targets', () => {
+  it('state names each choice from main and a yes for an unresolved target is refused, leaving the offer open', () => {
+    const { service } = build()
+    service.setDescriber((a) => (a.kind === 'sendToSession' ? { resolved: false, name: 'A session Apiary cannot find', detail: 'abcd1234' } : { resolved: true, name: 'x', detail: '' }))
+    service.addOffer({ ...offer(), choices: [{ kind: 'sendToSession', sessionId: 'abcd1234-0', message: 'hi' }] })
+    expect(service.state().targets['o1']).toEqual([{ resolved: false, name: 'A session Apiary cannot find', detail: 'abcd1234' }])
+    expect(service.answer('o1', { kind: 'yes' }, 'apiary')).toMatch(/cannot find the target/)
+    expect(service.offers.get('o1')?.state).toBe('offered')
+  })
+})
+
 describe('ProactiveService', () => {
   it('an answer that changes nothing neither saves nor tells the windows', () => {
     const { service, store, emitted } = build()

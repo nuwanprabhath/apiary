@@ -1,6 +1,7 @@
 import { type JSX, useState } from 'react'
-import type { Offer, OfferAction, OfferAnswer, ProactiveState, RuleSuggestion } from '@shared/domain/proactive'
+import type { ChoiceTarget, Offer, OfferAction, OfferAnswer, ProactiveState, RuleSuggestion } from '@shared/domain/proactive'
 import { formatMessageTime } from '@shared/time'
+import { ChoiceDetail } from './ChoiceDetail'
 import { answerOffer, ruleAction } from '../../../state/proactiveCommands'
 import { describeError } from '../../../ui/errors'
 import { focusAskedFor } from '../../../ui/focusUnlessTyping'
@@ -60,7 +61,9 @@ function EditField({ onSend, onCancel }: { onSend: (text: string) => void; onCan
   )
 }
 
-function Choices({ offer }: { offer: Offer }): JSX.Element {
+function Choices({ offer, targets }: { offer: Offer; targets: ChoiceTarget[] }): JSX.Element {
+  // Two choices can share a kind, so the choice's place in the offer is its key, never its label.
+  const slots = offer.choices.map((c, i) => ({ c, i, slot: `choice-${String(i)}` }))
   const [editing, setEditing] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
   const send = (answer: OfferAnswer): void => {
@@ -69,12 +72,13 @@ function Choices({ offer }: { offer: Offer }): JSX.Element {
   }
   return (
     <>
+      {slots.map(({ c, i, slot }) => <ChoiceDetail key={slot} action={c} target={targets[i]} index={i} numbered={slots.length > 1} />)}
       <div className="proactive-actions">
-        {offer.choices.length > 1
-          ? offer.choices.map((c, i) => (
-            <button key={actionLabel(c)} type="button" className="btn small" onClick={() => { send({ kind: 'choice', index: i }) }}>{`${String(i + 1)} ${actionLabel(c)}`}</button>
+        {slots.length > 1
+          ? slots.map(({ c, i, slot }) => (
+            <button key={slot} type="button" className="btn small" disabled={targets[i]?.resolved !== true} onClick={() => { send({ kind: 'choice', index: i }) }}>{`${String(i + 1)} ${actionLabel(c)}`}</button>
           ))
-          : <button type="button" className="btn small primary" onClick={() => { send({ kind: 'yes' }) }}>Yes</button>}
+          : <button type="button" className="btn small primary" disabled={targets[0]?.resolved !== true} onClick={() => { send({ kind: 'yes' }) }}>Yes</button>}
         <button type="button" className="btn small" onClick={() => { send({ kind: 'no' }) }}>No</button>
         <button type="button" className="btn small" onClick={() => { setEditing(true) }}>Edit…</button>
       </div>
@@ -84,11 +88,11 @@ function Choices({ offer }: { offer: Offer }): JSX.Element {
   )
 }
 
-function OfferCard({ offer }: { offer: Offer }): JSX.Element {
+function OfferCard({ offer, targets }: { offer: Offer; targets: ChoiceTarget[] }): JSX.Element {
   return (
     <article className="proactive-offer" data-importance={offer.importance} data-state={offer.state} data-testid={`offer-${offer.id}`}>
       <header className="proactive-offer-summary">{offer.summary}</header>
-      {offer.state === 'offered' ? <Choices offer={offer} /> : <p className="proactive-offer-state">{stateText(offer)}</p>}
+      {offer.state === 'offered' ? <Choices offer={offer} targets={targets} /> : <p className="proactive-offer-state">{stateText(offer)}</p>}
       <Disclosure label="Why">{offer.why}</Disclosure>
     </article>
   )
@@ -113,7 +117,7 @@ export function OffersTab({ state }: { state: ProactiveState | null }): JSX.Elem
   if (offers.length === 0 && state.suggestions.length === 0) return <p className="proactive-empty">Nothing needs you. Regent offers things here when it notices them.</p>
   return (
     <div className="proactive-list" data-testid="offers-tab">
-      {offers.map((o) => <OfferCard key={o.id} offer={o} />)}
+      {offers.map((o) => <OfferCard key={o.id} offer={o} targets={state.targets[o.id] ?? []} />)}
       {state.suggestions.map((s) => <SuggestionRow key={s.id} suggestion={s} />)}
     </div>
   )

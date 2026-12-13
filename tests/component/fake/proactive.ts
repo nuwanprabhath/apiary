@@ -12,6 +12,19 @@ type ProactiveApi = Pick<ApiaryApi, 'proactiveState' | 'proactiveAnswer' | 'proa
 
 export const EMPTY_PROACTIVE: ProactiveState = { enabled: false, shadow: true, offers: [], targets: {}, goals: [], activity: [], suggestions: [], agentTokenSet: false }
 
+/** Fills a target for each offer a test seeded without one, as main would resolve it; `targets` given by the test win. */
+export function withTargets(p: ProactiveState): ProactiveState {
+  const targets = { ...p.targets }
+  for (const o of p.offers) {
+    targets[o.id] ??= o.choices.map((c) => ({
+      resolved: true,
+      name: c.kind === 'sendToSession' ? 'Fix login' : c.kind === 'startSession' ? 'apiary' : c.kind === 'askResident' ? 'Regent' : c.project,
+      detail: c.kind === 'sendToSession' ? c.sessionId.slice(0, 8) : c.kind === 'ciJob' ? `job ${String(c.jobId)}` : '',
+    }))
+  }
+  return { ...p, targets }
+}
+
 export function proactiveApi(env: Env): ProactiveApi {
   const { state, emit } = env
   let abortScan: (() => void) | null = null

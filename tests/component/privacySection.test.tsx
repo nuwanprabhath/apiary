@@ -79,6 +79,22 @@ describe('Settings → Privacy', () => {
     expect(q('privacy-withdraw-dialog')?.textContent).toContain('Also delete proactive mode’s offers, goals, activity and learned rules')
   })
 
+  it('stays open and lists each item that was not erased, with the reason, when a data purge item fails', async () => {
+    const fake = await openPrivacy((f) => {
+      f.state.settings = { ...f.state.settings, privacyConsents: { proactiveRegent: { grantedAt: Date.now(), source: 'user' } } }
+    })
+    fake.override('privacyRevoke', async () => ({ removedBytes: 0, failed: [{ item: 'proactiveData', reason: 'EACCES: permission denied' }] }))
+    await userEvent.click(page.getByTestId('privacy-withdraw-proactiveRegent'))
+    await until(() => q('privacy-withdraw-purge') !== null)
+    await userEvent.click(page.getByTestId('privacy-withdraw-purge'))
+    await userEvent.click(page.getByTestId('privacy-withdraw-confirm'))
+    await until(() => q('privacy-withdraw-failure') !== null)
+    const text = q('privacy-withdraw-failure')?.textContent ?? ''
+    expect(text).toContain('EACCES: permission denied')
+    expect(text).toMatch(/not erased/i)
+    expect(q('privacy-withdraw-dialog')).not.toBeNull()
+  })
+
   it('says so, and stays open, when some of Regent’s Slack posts could not be deleted', async () => {
     const fake = await openPrivacy((f) => {
       f.state.settings = { ...f.state.settings, privacyConsents: { proactiveSlack: { grantedAt: Date.now(), source: 'user' } } }
