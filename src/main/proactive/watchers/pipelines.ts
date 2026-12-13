@@ -124,6 +124,7 @@ export class PipelinesWatcher {
   }
 
   private async pollProject(project: string, items: Item[], schedules: Map<string, Promise<number | null>>): Promise<void> {
+    if (!this.d.allowed()) return
     const wanted: Array<{ item: Item; id: number }> = []
     for (const item of items) {
       const s = item.subject

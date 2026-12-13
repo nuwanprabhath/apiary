@@ -15,6 +15,8 @@ export interface ExecutorDeps {
   sessions: SessionReads
   /** The GitLab username of the owner (from `glab auth status`), or null when unknown. */
   ownerGitlab: () => string | null
+  /** Whether Apiary itself retried this job (the project in the form the watcher uses), so the retry is not the person's. */
+  isOwnRetry: (project: string, jobId: number) => boolean
   now: () => number
   onUserSuperseded: (offer: Offer, at: number) => void
 }
@@ -104,13 +106,13 @@ export class Executor {
   }
 
   /** Why the action no longer fits, or null. */
-  private async preflight(offer: Offer, action: OfferAction): Promise<string | null> {
+  async preflight(offer: Offer, action: OfferAction): Promise<string | null> {
     if (action.kind === 'ciJob') {
       const job = await this.deps.pipelines.job(action.project, action.jobId)
       if (job === null) return 'The job is gone.'
       if (action.op === 'retry' && job.status !== 'failed' && job.status !== 'canceled') {
         const owner = this.deps.ownerGitlab()
-        if (owner !== null && job.userName === owner) {
+        if (owner !== null && job.userName === owner && !this.deps.isOwnRetry(action.project, job.id) && !this.deps.isOwnRetry(action.project, action.jobId)) {
           const at = this.deps.now()
           this.deps.onUserSuperseded(offer, at)
           return `You retried it yourself at ${timeOfDayAt(at)}.`

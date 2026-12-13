@@ -34,14 +34,17 @@ import type { RemoteClientService } from '../remote/remoteClientService'
 import type { HostDirectory } from '../remote/hostDirectory'
 import { createRemoteConnecting, createRemoteServing, realConnectingOutside } from './remoteContainer'
 import { createDriving } from './drivingContainer'
-import { createResidents } from './residentsContainer'
+import { createResidents, frontWindow } from './residentsContainer'
 import { createAppPrivacy,  type PrivacyParts } from './privacyContainer'
 import { withPrivacyTargets } from './privacyTargetsContainer'
 import { createAppSlack } from './slackContainer'
 import { createSchedules, osJobsWanted, type ScheduleParts } from './scheduleContainer'
-import { createProactive, type ProactiveParts } from './proactiveContainer'
+import type { ProactiveControlParts } from './proactiveControl'
+import { frontTabOf } from './proactiveProbes'
+import { createProactive, createProactiveRuntime, type ProactiveParts, type ProactiveRuntime } from './proactiveContainer'
 import { scanHistory, withoutResidentSessions } from '../proactive/historyScan'
 import { createPlaybooks, type PlaybooksParts } from './playbooksContainer'
+import type { SessionStore } from '../store/sessionStore'
 import { ptysOnSession } from '../claude/trackerAccounts'
 import type { VirtualContentsRegistry } from '../remote/virtualContents'
 import { IPC } from '@shared/api'
@@ -138,6 +141,8 @@ export interface Container {
   slack: ReturnType<typeof createAppSlack>
   /** Proactive Regent's offers, goals and activity (`proactiveContainer.ts`). */
   proactive: ProactiveParts
+  /** What runs while proactive mode is on (`backgroundWork.ts` starts it). */
+  proactiveRuntime: ProactiveRuntime
   /** Every long-lived child in a scope of its own, and the memory watch (`memoryContainer.ts`). */
   memory: MemoryParts
 }
@@ -232,7 +237,9 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   const library = new LibraryStateService({
     file: paths.libraryStateFile, moved: settingsService.movedToLibrary(), onChanged: (snapshot) => { broadcast(IPC.libraryStateChanged, snapshot) },
   })
+  const proactiveSlot: { control: ProactiveControlParts | null; agentEnv: () => Promise<Record<string, string>> } = { control: null, agentEnv: () => Promise.resolve({}) }
   const residents = createResidents({
+    proactive: () => proactiveSlot.control, agentEnv: () => proactiveSlot.agentEnv(),
     settingsService, paths, store, accounts, knowledge, tabRegistry, service, ipcState, windowManager, virtualContents,
     version: inputs.appVersion, resourcesDir: inputs.resourcesDir, privacyGate, isolation: memory.isolation,
   })
@@ -242,23 +249,48 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     model: env.scheduleModel,
   })
   const slack = createAppSlack(paths, env, privacyGate)
-  const historyRunner = makeRunner()
   const proactive = createProactive({
     paths, settings: settingsService,
-    history: (cancelled) => scanHistory({
-      cancelled,
-      allows: () => privacyGate.allows('backgroundDigest'),
-      sessions: async () => (await withoutResidentSessions(store.visibleSessions(), paths.residentsDir))
-        .map((s) => ({ sessionId: s.sessionId, lastActive: s.lastActiveAtMs ?? s.fileMtimeMs })),
-      knowledge: knowledge.service, runner: historyRunner, env: accounts.defaultEnv(), model: 'haiku',
-    }),
-    cancelHistory: () => { historyRunner.cancel() },
+    ...proactiveHistory({ runner: makeRunner(), allows: () => privacyGate.allows('backgroundDigest'), store, residentsDir: paths.residentsDir, knowledge: knowledge.service, env: () => accounts.defaultEnv() }),
+  })
+  proactiveSlot.agentEnv = () => proactive.agentToken.env()
+  const proactiveRuntime = createProactiveRuntime(proactive, {
+    settings: settingsService, privacyGate, residents, setControl: (c) => { proactiveSlot.control = c }, driver: driving, bridge: slack, chat: service.chat, sessions: store,
+    frontSession: () => {
+      const front = frontWindow(ipcState.tabMover)
+      const number = front === null ? null : windowManager.windowNumberFor(front.id)
+      return frontTabOf(sessionLayoutStore.snapshot().windows.find((w) => w.number === number)?.layout)
+    },
+    usagePercent: () => service.plugins.usage.fiveHourPercent(accounts.defaultId()), glabPath: env.glabPath === '' ? undefined : env.glabPath,
   })
   return withPrivacyTargets({
     paths, settingsService, sessionLayoutStore, layoutFlushCoordinator, tabRegistry, windowManager, service,
     chat: service.chat, plugins: service.plugins, spelling, folderBrowser, ipcState, sessionWatcher, updater,
     themeStore, themeGenerator, petStore, petService, petPlacement, activeTabs, remoteServer, remotePairing,
     virtualContents, remoteWindows, remoteClient, hostDirectory, library, accounts, knowledge, privacy,
-    residents, driving, schedules, slack, proactive, memory, playbooks,
+    residents, driving, schedules, slack, proactive, proactiveRuntime, memory, playbooks,
   }, store)
+}
+
+type HistoryDeps = Parameters<typeof scanHistory>[0]
+
+/** The "Learn from my history" scan's wiring: one runner, so Cancel stops the call in flight. */
+function proactiveHistory(o: {
+  runner: HistoryDeps['runner'] & { cancel(): void }
+  allows: () => boolean
+  store: Pick<SessionStore, 'visibleSessions'>
+  residentsDir: string
+  knowledge: HistoryDeps['knowledge']
+  env: () => HistoryDeps['env']
+}): Pick<Parameters<typeof createProactive>[0], 'history' | 'cancelHistory'> {
+  return {
+    history: (cancelled) => scanHistory({
+      cancelled,
+      allows: o.allows,
+      sessions: async () => (await withoutResidentSessions(o.store.visibleSessions(), o.residentsDir))
+        .map((s) => ({ sessionId: s.sessionId, lastActive: s.lastActiveAtMs ?? s.fileMtimeMs })),
+      knowledge: o.knowledge, runner: o.runner, env: o.env(), model: 'haiku',
+    }),
+    cancelHistory: () => { o.runner.cancel() },
+  }
 }

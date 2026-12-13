@@ -104,7 +104,8 @@ export class ResidentService {
   /** Orders actions and turns, so the most recently started one's words win. */
   private seq = 0
   private readonly offs: (() => void)[] = []
-  private readonly outside = new ResidentOutside({
+  /** What something other than the popup may do to a resident (`ResidentOutside`). */
+  readonly outside = new ResidentOutside({
     require: (id) => this.require(id), all: () => [...this.residents.values()], nextSeq: () => ++this.seq,
     stateOf: (r) => this.statusOf(r, this.now()).state, now: () => this.now().getTime(),
     reconcile: () => { this.reconcile() }, statusChanged: () => { this.statusChanged() },
@@ -302,10 +303,12 @@ export class ResidentService {
         return residentStatusReport(r, { now, self: this.statusOf(r, now), others, digest: this.deps.digest })
       },
       setAttention: (id, attention) => { this.setAttention(id, attention) },
-      setActivity: (id, text) => { this.require(id).chat.setOwnActivity(text) },
       names: () => this.names(),
-      ask: (fromId, toName, text) => this.ask(fromId, toName, text),
-      check: (fromId, toName) => this.check(fromId, toName),
+      ask: (from, to, text) => this.ask(from, to, text),
+      check: (from, to) => this.check(from, to),
+      setActivity: (id, text) => { this.require(id).chat.setOwnActivity(text) },
+      kindOf: (id) => this.outside.kindOf(id),
+      currentOrigin: (id) => this.outside.currentOrigin(id),
     }
   }
 
@@ -328,8 +331,8 @@ export class ResidentService {
     )
   }
 
-  private runIn(r: Resident, argv: string[], extraEnv: Record<string, string> = {}): Promise<string> {
-    const env = { ...this.deps.launchEnv(), ...(r.kind.env?.(r.config, r.space.dir) ?? {}), ...extraEnv }
+  private async runIn(r: Resident, argv: string[], extraEnv: Record<string, string> = {}): Promise<string> {
+    const env = { ...this.deps.launchEnv(), ...((await r.kind.env?.(r.config, r.space.dir)) ?? {}), ...extraEnv }
     return this.run(expandArgv(argv, { options: r.config.options, bins: r.kind.bins }), r.space.dir, env)
   }
 

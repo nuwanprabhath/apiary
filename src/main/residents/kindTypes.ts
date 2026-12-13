@@ -159,7 +159,7 @@ export interface ResidentKind {
    */
   turnGuard?: true
   /** Extra environment for its claude and its commands. */
-  env?: (config: ResidentConfig, space: string) => Record<string, string>
+  env?: (config: ResidentConfig, space: string) => Record<string, string> | Promise<Record<string, string>>
   /**
    * Gets its space and what `setup` reads ready: writes the files its program reads and looks for
    * its binaries. The service runs it when the resident is first seen, when its options change and

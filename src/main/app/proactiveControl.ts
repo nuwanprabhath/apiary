@@ -1,0 +1,181 @@
+import { randomUUID } from 'node:crypto'
+import type { CardAnswer } from '@shared/domain/residents'
+import type { Goal, NewOfferInput, Offer, OfferAction, OfferAnswer, SubjectRef } from '@shared/domain/proactive'
+import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
+import type { ProactiveDeskControl } from '../desk/deskPiece'
+import type { GuardRefusal, ProactiveControl } from '../residents/mcp/toolKit'
+import type { Engine } from '../proactive/engine'
+import type { Executor } from '../proactive/executor'
+import { allows, groupOf } from '../proactive/gate'
+import { gateAndConsume } from '../proactive/gateKeeper'
+import type { GlabQueue } from '../proactive/glabQueue'
+import type { GoalBoardImpl } from '../proactive/goals'
+import { inWindow, localDate } from '../proactive/hours'
+import type { CheckBacks } from '../proactive/ports'
+import type { ProactiveService } from '../proactive/proactiveService'
+import type { Brief } from '../proactive/slackFormat'
+
+const URGENT_EXPIRY_MS = 2 * 3_600_000
+const WORK_DAY_MS = 86_400_000
+const CARD_WAIT_MS = 10 * 60_000
+const GITLAB_READ_MAX = 20_000
+const AT_RISK_MS = 3 * WORK_DAY_MS
+
+/** When an offer stops being useful: two hours when urgent, else the end of the next work day. */
+function offerExpiry(settings: ProactiveSettings, importance: Offer['importance'], now: number): number {
+  if (importance === 'urgent') return now + URGENT_EXPIRY_MS
+  const [h = 17, m = 0] = settings.workHours.end.split(':').map(Number)
+  for (let ahead = 0; ahead < 9; ahead++) {
+    const day = new Date(now + ahead * WORK_DAY_MS)
+    const end = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m).getTime()
+    if (end > now + 3_600_000 && inWindow(settings.workHours, new Date(end - 60_000))) return end
+  }
+  return now + WORK_DAY_MS
+}
+
+export interface ControlDeps {
+  service: ProactiveService
+  settings: () => ProactiveSettings
+  engine: Pick<Engine, 'offered' | 'currentRoutine' | 'brief'>
+  queue: Pick<GlabQueue, 'agentGet' | 'ciJob' | 'job'>
+  executor: Pick<Executor, 'reserve' | 'preflight'>
+  goals: GoalBoardImpl
+  checkBacks: Pick<CheckBacks, 'add'>
+  /** The calling resident's own card, so the person sees what is about to run. */
+  askCard: (tool: string, summary: string, waitMs: number | null) => Promise<CardAnswer>
+  now: () => number
+}
+
+/** `ProactiveControl` plus the brief, which Regent's tools and the desk's command both send. */
+export interface ProactiveControlParts extends ProactiveControl {
+  brief(b: Brief): Promise<string>
+}
+
+/** A call a rule allowed has no offer: the caps still count it, as an action taken without asking. */
+function ruleOffer(action: OfferAction, now: number): Offer {
+  const subject: SubjectRef = action.kind === 'ciJob' ? { type: 'job', project: action.project, id: action.jobId } : { type: 'session', id: action.kind === 'sendToSession' ? action.sessionId : '' }
+  return {
+    id: randomUUID(), createdAt: now, expiresAt: now, group: groupOf(action), importance: 'minor', signalIds: [], subject,
+    summary: 'rule', why: 'rule', choices: [action], state: 'delegated', chosen: 0, answers: [], reports: [], autonomous: true,
+  }
+}
+
+const describeAction = (a: OfferAction): string => {
+  switch (a.kind) {
+    case 'ciJob': return `${a.op} job ${String(a.jobId)} in ${a.project}`
+    case 'sendToSession': return `send a message to session ${a.sessionId}`
+    case 'startSession': return a.investigate ? 'start an investigation' : 'start a session'
+    case 'askResident': return 'ask another resident'
+  }
+}
+
+const OFF_SENTENCE = 'Proactive mode is off, so nothing was done.'
+const SHADOW_SENTENCE = 'Shadow mode is on, so nothing was run. It is noted as "Would have run".'
+
+export function proactiveControl(d: ControlDeps): ProactiveControlParts {
+  const gate: ProactiveControl['gate'] = (call) => {
+    const s = d.settings()
+    // A person's own request is never held back; everything else obeys the mode.
+    if (call.origin !== 'user' && call.origin !== 'slack') {
+      if (!s.enabled) return { ok: false, why: OFF_SENTENCE }
+      if (s.shadow) {
+        // A call refused anyway gets its normal refusal, not a "Would have run" it never could have.
+        const verdict = allows(call, d.service.offers.all(), s.rules, s.groups, { routineAllowsInvestigate: d.engine.currentRoutine()?.allowsInvestigate ?? false })
+        if (!verdict.ok) return { ok: false, why: verdict.why }
+        const at = d.now()
+        d.service.addActivity({ id: randomUUID(), at, kind: 'shadow', text: `Would have run: ${describeAction(call.action)}`, undoable: false })
+        return { ok: false, why: SHADOW_SENTENCE }
+      }
+    }
+    return gateAndConsume(call, d.service, s.rules, s.groups, { routineAllowsInvestigate: d.engine.currentRoutine()?.allowsInvestigate ?? false })
+  }
+  return {
+    gate,
+    offer: (input: NewOfferInput) => {
+      const now = d.now()
+      const offer: Offer = {
+        id: randomUUID(), createdAt: now, expiresAt: offerExpiry(d.settings(), input.importance, now), group: input.group, importance: input.importance,
+        ...(input.goalId !== undefined ? { goalId: input.goalId } : {}), signalIds: input.signalIds, subject: input.subject, summary: input.summary, why: input.why,
+        choices: input.choices, state: 'offered', chosen: null, answers: [], reports: [], autonomous: false,
+      }
+      d.service.addOffer(offer)
+      d.engine.offered(offer)
+      return offer
+    },
+    report: (offerId, text) => {
+      const t = d.service.apply(offerId, { kind: 'report', text })
+      return t.found ? 'Reported.' : `There is no offer ${offerId}.`
+    },
+    list: () => d.service.offers.all().filter((o) => o.state === 'offered'),
+    guard: async (action, offerId) => {
+      // The gate has already spent the offer's approval and the tool performs the action itself, so
+      // this repeats `Executor.executeOutcome`'s settling: a stale subject supersedes the offer, a
+      // refused cap reports on it. The caller then has nothing left to report.
+      const real = offerId === null ? null : d.service.offers.get(offerId)
+      const offer = real ?? ruleOffer(action, d.now())
+      const settle = (why: string, change: 'supersede' | 'report'): GuardRefusal => {
+        if (real !== null) d.service.apply(real.id, change === 'supersede' ? { kind: 'supersede', why } : { kind: 'report', text: why })
+        return { ok: false, why, settled: real !== null }
+      }
+      const slot = d.executor.reserve(offer)
+      if (typeof slot === 'string') return settle(slot, 'report')
+      const stale = await d.executor.preflight(offer, action)
+      if (stale === null) return { ok: true, release: () => { slot.release() } }
+      slot.release()
+      return settle(stale, 'supersede')
+    },
+    ciCard: async (op, project, jobId, skipCard) => {
+      if (!skipCard) {
+        const job = await d.queue.job(project, jobId)
+        const what = job === null ? `job ${String(jobId)}` : `job "${job.name}" (#${String(job.id)}, ${job.status})`
+        if ((await d.askCard(`glab ci ${op}`, `${op === 'retry' ? 'Retry' : 'Cancel'} ${what} in ${project}`, CARD_WAIT_MS)) !== 'allow') return null
+      }
+      const out = (await d.queue.ciJob(op, project, jobId)).trim()
+      return out === '' ? `Job ${String(jobId)}: ${op} done.` : out.slice(0, 300)
+    },
+    gitlabRead: async (path) => JSON.stringify(await d.queue.agentGet(path)).slice(0, GITLAB_READ_MAX),
+    goals: d.goals,
+    remindAt: (at, about, subject) => d.checkBacks.add(at, about, subject),
+    brief: async (b) => { await d.engine.brief(b); return 'Brief sent.' },
+  }
+}
+
+export interface DeskControlDeps {
+  service: ProactiveService
+  settings: () => ProactiveSettings
+  saveSettings: (next: ProactiveSettings) => void
+  engine: Pick<Engine, 'brief' | 'pause' | 'resume'>
+  now: () => number
+}
+
+/** What the open offers and the goals at risk say, for the morning brief and the `brief` command. */
+function briefOf(offers: readonly Offer[], goals: readonly Goal[], now: number): Brief {
+  return {
+    nightlies: [], doneForYou: [],
+    goalsAtRisk: goals.filter((g) => (g.status === 'confirmed' || g.status === 'inferred') && g.deadline !== undefined && g.deadline - now < AT_RISK_MS).map((g) => g.title),
+    offers: offers.filter((o) => o.state === 'offered'),
+  }
+}
+
+/** The Slack desk's reach into proactive mode. */
+export function deskControl(d: DeskControlDeps): ProactiveDeskControl {
+  const open = (): Goal[] => d.service.state().goals.filter((g) => g.status === 'inferred' || g.status === 'confirmed')
+  return {
+    offerByThread: (ts) => d.service.offers.all().find((o) => o.slack?.ts === ts) ?? null,
+    answer: (id: string, a: OfferAnswer) => d.service.answer(id, a, 'slack'),
+    setOffToday: (on) => {
+      d.saveSettings({ ...d.settings(), offToday: on ? localDate(new Date(d.now())) : null })
+      if (!on) d.engine.resume()
+    },
+    pause: (ms) => { d.engine.pause(ms) },
+    brief: async () => { await d.engine.brief(briefOf(d.service.offers.all(), open(), d.now())) },
+    goals: open,
+    recordPost: (offerId, channel, ts) => {
+      const offer = d.service.offers.get(offerId)
+      if (offer === null) return
+      d.service.offers.remove(offerId)
+      d.service.addOffer({ ...offer, slack: { channel, ts } })
+    },
+    nameUsers: () => d.settings().nameUsersInSlack,
+  }
+}

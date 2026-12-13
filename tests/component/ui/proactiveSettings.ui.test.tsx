@@ -1,5 +1,4 @@
-import { beforeAll, describe, it } from 'vitest'
-import { addProactiveFeatures } from '../proactivePrivacy'
+import { describe, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import type { LearnedRule } from '@shared/domain/proactive'
 import { PROACTIVE_DEFAULTS, type ProactiveSettings } from '@shared/settings/proactiveSettings'
@@ -7,7 +6,6 @@ import { renderApp } from '../renderApp'
 import { until } from '../helpers'
 import { reviewUi, type UiWidth } from './review'
 
-beforeAll(addProactiveFeatures)
 
 const WIDTHS: UiWidth[] = [620, 1000]
 

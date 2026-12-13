@@ -1,13 +1,10 @@
-import { beforeAll, describe, it } from 'vitest'
+import { describe, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import type { HistorySuggestion } from '@shared/domain/proactive'
 import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
-import { addProactiveFeatures } from '../proactivePrivacy'
 import { renderApp } from '../renderApp'
 import { until } from '../helpers'
 import { reviewUi, type UiWidth } from './review'
-
-beforeAll(addProactiveFeatures)
 
 const WIDTHS: UiWidth[] = [620, 1000]
 const exists = (id: string): boolean => document.querySelector(`[data-testid="${id}"]`) !== null

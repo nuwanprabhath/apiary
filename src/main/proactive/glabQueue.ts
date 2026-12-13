@@ -54,7 +54,7 @@ export class GlabQueue implements GlabRunner, PipelineReads {
   private readonly ownRetries = new Set<string>()
   private readonly maxProcs: number
 
-  constructor(private readonly o: { exec: GlabExec; glabPath: string; maxProcs?: number; now?: () => number; readEnv?: Record<string, string> }) {
+  constructor(private readonly o: { exec: GlabExec; glabPath: string; maxProcs?: number; now?: () => number; readEnv?: () => Promise<Record<string, string>> }) {
     this.maxProcs = o.maxProcs ?? 2
   }
 
@@ -151,8 +151,9 @@ export class GlabQueue implements GlabRunner, PipelineReads {
   }
 
   /** The `gitlab_read` tool's reads, under the agents' read-only token. */
-  agentGet(path: string): Promise<unknown> {
-    return this.read(path, this.o.readEnv)
+  async agentGet(path: string): Promise<unknown> {
+    const env = await this.o.readEnv?.()
+    return this.read(path, env === undefined || Object.keys(env).length === 0 ? undefined : env)
   }
 
   async ciJob(op: 'retry' | 'cancel', project: string, jobId: number): Promise<string> {

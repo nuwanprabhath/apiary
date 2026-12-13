@@ -1,4 +1,4 @@
-import type { ResidentStatus, ResidentTurnOrigin } from '@shared/domain/residents'
+import type { CardAnswer, ResidentAttention, ResidentStatus, ResidentTurnOrigin } from '@shared/domain/residents'
 import { fireAndForget } from '../log/fireAndForget'
 import type { Resident } from './residentStatus'
 
@@ -15,6 +15,7 @@ export interface ResidentName {
 const ASK_LABEL_QUOTE = 80
 const NOTE_LABEL_MAX = 120
 const TEXT_MAX = 8000
+const PROACTIVE_TEXT_MAX = 40_000
 
 /** Throws, in words a person can read, unless the resident is enabled and set up. */
 function requireWorking(r: Resident): void {
@@ -65,6 +66,33 @@ export class ResidentOutside {
     r.turnSeq = this.deps.nextSeq()
     fireAndForget(r.chat.send(o.text, null, { shown: o.shown, via: o.via, origin: o.via }), 'residents')
   }
+
+  /**
+   * Regent's own wake: claude is sent `text` as a turn with origin `proactive`, which the turn guard
+   * holds to the read-only tools. Refused only when the resident is disabled or its setup reports
+   * something; not held back by duty, usage or a running turn.
+   */
+  async sendProactive(id: string, text: string): Promise<void> {
+    const r = this.deps.require(id)
+    requireWorking(r)
+    if (text.trim() === '' || text.length > PROACTIVE_TEXT_MAX) throw new Error(`A proactive message is 1 to ${String(PROACTIVE_TEXT_MAX)} characters`)
+    r.turnSeq = this.deps.nextSeq()
+    const head = text.trim().split('\n', 1)[0] ?? ''
+    await r.chat.send(text, null, { shown: head.slice(0, NOTE_LABEL_MAX), note: true, origin: 'proactive' })
+  }
+
+  /** Shows the person a permission card in the resident's chat. */
+  askCard(id: string, tool: string, summary: string, waitMs: number | null): Promise<CardAnswer> { return this.deps.require(id).chat.askUser(tool, summary, waitMs) }
+
+  /** Sets (null clears) what the resident needs the person for. */
+  attend(id: string, attention: ResidentAttention | null): void {
+    this.deps.require(id).space.setAttention(attention)
+    this.deps.statusChanged()
+  }
+
+  kindOf(id: string): string | null { return this.deps.all().find((r) => r.config.id === id)?.config.kind ?? null }
+  /** What started the resident's turn now running, or its last one. */
+  currentOrigin(id: string): ResidentTurnOrigin { return this.deps.require(id).chat.lastOrigin ?? 'own' }
 
   /** claude is sent `text`; the chat shows `label` as a chip. */
   note(id: string, o: { text: string; label: string }): void {

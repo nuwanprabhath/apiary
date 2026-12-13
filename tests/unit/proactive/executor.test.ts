@@ -19,7 +19,7 @@ const other = (id: string, jobId: number, extra: Partial<Offer> = {}): Offer =>
   mk(id, { kind: 'ciJob', op: 'retry', project: 'g/p', jobId }, { subject: { type: 'job', project: 'g/p', id: jobId }, ...extra })
 
 type Job = Awaited<ReturnType<PipelineReads['job']>>
-interface Opts { settings?: Partial<ProactiveSettings>; run?: () => Promise<string>; job?: Job; lastTurnAt?: number | null; owner?: string | null; duringPreflight?: (s: ProactiveService) => Promise<void> | void }
+interface Opts { settings?: Partial<ProactiveSettings>; run?: () => Promise<string>; job?: Job; lastTurnAt?: number | null; owner?: string | null; ownRetry?: boolean; duringPreflight?: (s: ProactiveService) => Promise<void> | void }
 
 function build(opts: Opts = {}) {
   vi.useFakeTimers()
@@ -32,7 +32,7 @@ function build(opts: Opts = {}) {
   const job: Job = opts.job === undefined ? { id: 1, name: 'j', status: 'failed', userName: null, pipelineId: 1 } : opts.job
   const executor = new Executor({
     service, settings: () => settings, runner: { run }, pipelines: { job: async () => { await opts.duringPreflight?.(service); return job } },
-    sessions: { exists: () => true, lastTurnAt: () => opts.lastTurnAt ?? null }, ownerGitlab: () => opts.owner ?? null,
+    sessions: { exists: () => true, lastTurnAt: () => opts.lastTurnAt ?? null }, ownerGitlab: () => opts.owner ?? null, isOwnRetry: () => opts.ownRetry ?? false,
     now: () => 5000, onUserSuperseded,
   })
   return { service, executor, run, onUserSuperseded }
@@ -124,6 +124,13 @@ describe('Executor', () => {
     service.addOffer(mk('o1'))
     expect(await executor.execute('o1')).toMatch(/You retried it yourself at \d\d:\d\d/)
     expect(onUserSuperseded).toHaveBeenCalledTimes(1)
+  })
+
+  it('a retry Apiary made itself is not reported as the owner\'s', async () => {
+    const { service, executor, onUserSuperseded } = build({ job: { id: 9, name: 'j', status: 'running', userName: 'me', pipelineId: 1 }, owner: 'me', ownRetry: true })
+    service.addOffer(mk('o1'))
+    expect(await executor.execute('o1')).toBe('The job is already running.')
+    expect(onUserSuperseded).not.toHaveBeenCalled()
   })
 
   it('a session that moved on since the offer supersedes a send', async () => {

@@ -1,11 +1,12 @@
 import { join } from 'node:path'
-import { powerMonitor } from 'electron'
+import { app, BrowserWindow, Notification, powerMonitor } from 'electron'
 import { createExec } from '../exec/run'
 import { startDesk } from '../desk/desk'
 import { mrDeskRepo } from '../desk/references'
 import { fireAndForget } from '../log/fireAndForget'
 import type { Container } from './container'
 import { previousRun, stalePid } from './previousRun'
+import { stopInOrder } from './stopOrder'
 
 /**
  * Starts what runs on its own once a window can hear it: the residents, scheduled messages, the
@@ -26,7 +27,7 @@ export function startBackgroundWork(container: Container): () => Promise<void> {
       ofSession: (id) => container.service.repoWebLocation({ kind: 'session', id }),
       mrDesk: () => mrDeskRepo(container.settingsService.get().residents),
     },
-    proactive: null,
+    proactive: container.proactiveRuntime.desk,
     memory: {
       onKilled: (listener) => isolation.onKilled(listener),
       onPressure: (listener) => watch.onPressure(listener),
@@ -34,16 +35,25 @@ export function startBackgroundWork(container: Container): () => Promise<void> {
     },
   })
   const disposeSweeper = container.privacy.startSweeper()
-  return async () => {
-    stopWatch()
-    await disposeResidents()
-    // The playbooks server stops and every session's config file goes, as the residents' does.
-    await container.playbooks.launch.dispose()
-    disposeSchedules()
-    disposeSweeper()
-    container.proactive.dispose()
-    await disposeSlack()
-  }
+  const stopProactive = startProactive(container)
+  return () => stopInOrder({
+    proactive: () => {
+      stopProactive()
+      container.proactiveRuntime.dispose()
+      container.proactive.dispose()
+    },
+    residents: async () => {
+      stopWatch()
+      await disposeResidents()
+    },
+    rest: async () => {
+      // The playbooks server stops and every session's config file goes, as the residents' does.
+      await container.playbooks.launch.dispose()
+      disposeSchedules()
+      disposeSweeper()
+      await disposeSlack()
+    },
+  })
 }
 
 /**
@@ -61,5 +71,31 @@ function startSchedules(container: Container): () => void {
     service.dispose()
     container.driving.dispose()
     jobs.uninstall()
+  }
+}
+
+/** The front window and an operating-system notification, for proactive mode's presence probes and offers. */
+function startProactive(container: Container): () => void {
+  const { proactiveRuntime } = container
+  const focusChanged = new Set<() => void>()
+  const ping = (): void => { for (const l of focusChanged) l() }
+  app.on('browser-window-focus', ping)
+  app.on('browser-window-blur', ping)
+  const stop = proactiveRuntime.start({
+    powerMonitor,
+    focus: {
+      focused: () => BrowserWindow.getFocusedWindow() !== null,
+      frontSessionId: () => null,
+      onChange: (l) => { focusChanged.add(l); return () => { focusChanged.delete(l) } },
+    },
+    notify: (title, body) => { if (Notification.isSupported()) new Notification({ title, body }).show() },
+  })
+  const onResume = (): void => { fireAndForget(proactiveRuntime.resumed(), 'proactive') }
+  powerMonitor.on('resume', onResume)
+  return () => {
+    powerMonitor.off('resume', onResume)
+    app.off('browser-window-focus', ping)
+    app.off('browser-window-blur', ping)
+    stop()
   }
 }

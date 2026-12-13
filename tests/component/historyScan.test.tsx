@@ -1,12 +1,9 @@
-import { beforeAll, describe, it, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import type { HistorySuggestion } from '@shared/domain/proactive'
 import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
 import { renderApp } from './renderApp'
 import { until } from './helpers'
-import { addProactiveFeatures } from './proactivePrivacy'
-
-beforeAll(addProactiveFeatures)
 
 const el = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
 

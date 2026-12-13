@@ -20,6 +20,7 @@ function createRegent(deps: KindDeps): ResidentKind {
   id: REGENT_KIND,
   toolPolicy: { disallowedTools: REGENT_DISALLOWED },
   turnGuard: true,
+  env: () => deps.agentEnv?.() ?? {},
   prepare: async (_config, space) => {
     deps.files.writePrivateJson(`${space}/${CLAUDE_SETTINGS_FILE}`, turnGuardSettings(space, `${deps.resourceDir(REGENT_KIND)}/turn-guard.mjs`))
     await Promise.resolve()

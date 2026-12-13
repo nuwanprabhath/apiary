@@ -36,6 +36,8 @@ export const proactiveDesk: DeskPiece = ({ bridge, proactive }: DeskParts) => {
     const reply = proactive.answer(offer.id, answer)
     if (reply === null) await bridge.actioned(m.thread, m.ts)
     else await bridge.post(m.thread, reply, { answers: true, plain: true })
+    // The reply opened a task for this thread; an answered offer is done, so the poller can slow down again.
+    await bridge.finish(m.thread)
     return true
   })
 }

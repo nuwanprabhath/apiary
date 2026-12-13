@@ -114,17 +114,27 @@ export const PROACTIVE_TOOLS: Tool[] = [
       if (project === null || typeof a.jobId !== 'number' || !Number.isInteger(a.jobId) || a.jobId < 1) return 'project and jobId are required.'
       return a.offerId !== undefined && offerId === null ? 'offerId is an offer id.' : { op: a.op, project, jobId: a.jobId, offerId }
     },
-    run: (a, _c, deps) => withProactive(deps, async (c) => {
+    run: (a, call, deps) => withProactive(deps, async (c) => {
       const action: OfferAction = { kind: 'ciJob', op: a.op, project: a.project, jobId: a.jobId }
-      const origin = c.turnOrigin()
+      if (deps.residents.kindOf(call.residentId) === null) return fail('This call could not be tied to a resident, so nothing was done.')
+      const origin = deps.residents.currentOrigin(call.residentId)
       const gate = c.gate({ action, offerId: a.offerId, origin })
       if (!gate.ok) return fail(gate.why)
       const spent = gate.offerId
+      // An offer or a rule allowed it: no card, but the executor's caps and pre-flight still apply.
+      const allowed = origin !== 'user' && origin !== 'slack'
+      const held = allowed ? await c.guard(action, spent) : null
+      if (held !== null && !held.ok) {
+        if (!held.settled) reportSpent(c, spent, false, held.why)
+        return fail(held.why)
+      }
       try {
-        const done = await c.ciCard(a.op, a.project, a.jobId, spent !== null)
+        const done = await c.ciCard(a.op, a.project, a.jobId, allowed)
+        if (done === null) held?.release()
         reportSpent(c, spent, done !== null, done ?? 'the user said no.')
         return ok(done ?? 'The user said no. Nothing was done.')
       } catch (e) {
+        held?.release()
         reportSpent(c, spent, false, errorMessage(e))
         throw e
       }

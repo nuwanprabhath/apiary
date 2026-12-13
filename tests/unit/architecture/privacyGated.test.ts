@@ -25,6 +25,11 @@ const SITES: Site[] = [
   { id: 'slack poll', file: 'src/main/slack/slackBridge.ts', feature: 'slackBridge', start: 'this.timer = setTimeout(', gate: 'this.allowed()' },
   { id: 'glab lookup', file: 'src/main/plugins/gitlabMr.ts', feature: 'gitlabLookups', start: 'await exec(', gate: 'lookupsAllowed(options.allowed)' },
   { id: 'history scan', file: 'src/main/proactive/historyScan.ts', feature: 'backgroundDigest', start: 'deps.runner.run(', gate: 'deps.allows()' },
+  { id: 'proactive wake', file: 'src/main/proactive/engine.ts', feature: 'proactiveRegent', start: 'await this.d.wake(', gate: "this.d.allows('proactiveRegent')" },
+  { id: 'proactive slack', file: 'src/main/proactive/engine.ts', feature: 'proactiveSlack', start: 'await this.d.deliver.slack(', gate: "this.d.allows('proactiveSlack')" },
+  { id: 'pipeline poll', file: 'src/main/proactive/watchers/pipelines.ts', feature: 'gitlabWatching', start: 'await this.d.queue.pipelines(', gate: 'this.d.allowed()' },
+  { id: 'presence probe', file: 'src/main/app/proactiveProbes.ts', feature: 'presenceDetection', start: 'powerMonitor.getSystemIdleTime()', gate: "gate.allows('presenceDetection')" },
+  { id: 'action log', file: 'src/main/proactive/actionLog.ts', feature: 'learningFromActions', start: 'this.store.updateActions(', gate: 'this.allowed()' },
   { id: 'linux dictionaries', file: 'src/main/spelling/spellingService.ts', feature: 'spellDictionaries', start: 'setSpellCheckerLanguages([resolved])', gate: 'this.held()' },
 ]
 

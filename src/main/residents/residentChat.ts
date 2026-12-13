@@ -5,9 +5,9 @@ import { ignoreErrorsAsync } from '@shared/ignoreErrors'
 import { ChatClosings, startFailureNote, turnEndText } from './chatClosings'
 import { namedByUser } from './namedByUser'
 import { exitReason } from './residentExit'
+import { residentFlags, type ResidentLaunch } from './residentFlags'
 import { updateAttention } from './updateAttention'
 import { type CardAnswer, type ResidentMessage, type ResidentPermissionRequest, type ResidentTurnOrigin } from '@shared/domain/residents'
-import type { ChatPermissionMode } from '@shared/domain/chat'
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { DeathCause, ProcessIsolation } from '../exec/processIsolation'
 import { spawnLoginShell, type LoginShellSpawn, type PipedLoginShell } from '../exec/spawnLoginShell'
@@ -17,28 +17,13 @@ import { log } from '../log/logger'
 import { activityForTool, backgroundActivity, clipActivity, permissionSummary, THINKING, WRITING } from './activity'
 import { TOOL_WAIT_MS, type ResidentSpace } from './residentSpace'
 
-/** What a start needs that the service decides: the MCP config file, the model, the kind's prompt and how it asks. */
-export interface ResidentLaunch {
-  mcpConfig: string
-  model: string
-  systemPrompt: string
-  permissionMode: ChatPermissionMode
-  /** The kind's `toolPolicy`: tools its claude may not use in any permission mode. None when absent. */
-  disallowedTools?: readonly string[]
-  /** A Claude Code settings file the kind wrote (its `pathFirst` hook), passed with `--settings`. */
-  settingsFile?: string
-}
-
-/** What every resident's claude may use without asking: Apiary's own tools. */
-export const RESIDENT_ALLOWED_TOOLS: readonly string[] = ['mcp__apiary__*']
-
 export interface ResidentChatDeps {
   space: ResidentSpace
   /** What the user calls it, for "‹name› stopped unexpectedly". */
   name: () => string
   claudeBin: () => string | undefined
   /** The default account's launch environment (`AccountService.launchEnv`). */
-  env: () => Record<string, string>
+  env: () => Record<string, string> | Promise<Record<string, string>>
   launch: () => Promise<ResidentLaunch>
   titleOf: (sessionId: string) => string | null
   onMessage: (message: ResidentMessage) => void
@@ -53,24 +38,6 @@ export interface ResidentChatDeps {
   isolation?: { isolation: ProcessIsolation; residentId: string }
   /** Its claude died of a kill Apiary did not send, while not being stopped: the service decides whether to start it again. */
   onKilled?: (cause: DeathCause) => void
-}
-
-/**
- * The flags every resident's claude runs with: stream-json both ways, the user's own tools, settings
- * and MCP servers with Apiary's added (and allowed without asking), and every other permission
- * prompt sent over stdio, as chat mode does. The kind's disallowed tools are refused in every mode.
- */
-export function residentFlags(launch: ResidentLaunch, resume: string | null): string[] {
-  return [
-    '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
-    '--model', launch.model,
-    '--mcp-config', launch.mcpConfig, '--allowedTools', ...RESIDENT_ALLOWED_TOOLS,
-    ...(launch.settingsFile !== undefined ? ['--settings', launch.settingsFile] : []),
-    ...(launch.disallowedTools !== undefined && launch.disallowedTools.length > 0 ? ['--disallowedTools', ...launch.disallowedTools] : []),
-    '--permission-mode', launch.permissionMode, '--permission-prompt-tool', 'stdio',
-    '--append-system-prompt', launch.systemPrompt,
-    ...(resume !== null ? ['--resume', resume] : []),
-  ]
 }
 
 function newTurn(ownStartAttentionWrites: number | null, origin: ResidentTurnOrigin): Turn {
@@ -116,7 +83,8 @@ export class ResidentChat {
   private messages: ResidentMessage[]
   private turn: Turn | null = null
   /** What started the last turn Apiary sent a message for; a turn claude opens itself after a background task reports it. */
-  private lastOrigin: ResidentTurnOrigin | null = null
+  /** What started the latest turn a message opened; null before any. */
+  lastOrigin: ResidentTurnOrigin | null = null
   private activityText: string | null = null
   private emitTimer: NodeJS.Timeout | null = null
   private interruptId: string | null = null
@@ -335,7 +303,7 @@ export class ResidentChat {
     const proc = spawnLoginShell({
       command: { bin: this.deps.claudeBin() ?? 'claude', flags: residentFlags(launch, resume) },
       cwd: this.deps.space.dir,
-      extraEnv: { ...this.deps.env(), MCP_TOOL_TIMEOUT: String(TOOL_WAIT_MS) },
+      extraEnv: { ...(await this.deps.env()), MCP_TOOL_TIMEOUT: String(TOOL_WAIT_MS) },
       ...(this.deps.isolation !== undefined
         ? { isolate: { isolation: this.deps.isolation.isolation, owner: { kind: 'resident' as const, ref: this.deps.isolation.residentId } } }
         : {}),
