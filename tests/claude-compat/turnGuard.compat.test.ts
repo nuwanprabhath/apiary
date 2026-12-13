@@ -2,10 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { ResidentTurnOrigin } from '@shared/domain/residents'
-import { turnGuardSettings } from '../../src/main/residents/claudeSettings'
+import { REGENT_KIND, type ResidentTurnOrigin } from '@shared/domain/residents'
+import { CLAUDE_SETTINGS_FILE, turnGuardSettings } from '../../src/main/residents/claudeSettings'
+import { kindOf, newResident } from '../../src/main/residents/kinds'
+import { residentFlags } from '../../src/main/residents/residentFlags'
+import { residentLaunch } from '../../src/main/residents/residentLaunch'
 import { writeTurnOrigin } from '../../src/main/proactive/turnGuard'
-import { cleanup, claudePrint, newSession, readSession } from './liveClaude'
+import { cleanup, claudePrint, MODEL, newSession, readSession } from './liveClaude'
 
 /**
  * Regent's turn guard against the installed Claude Code: a PreToolUse hook that answers from
@@ -23,15 +26,43 @@ afterEach(() => {
   cleanup()
 })
 
-/** The text of every tool result the session's file holds after one turn with `origin`. */
-async function toolResults(origin: ResidentTurnOrigin): Promise<string[]> {
-  space = mkdtempSync(join(tmpdir(), 'apiary-compat-guard-'))
-  writeTurnOrigin(space, origin)
-  const settings = join(space, 'claude-settings.json')
-  writeFileSync(settings, JSON.stringify(turnGuardSettings(space, HOOK)))
+/** A space with `turn.json` saying `origin` and the guard's settings file in it, as Regent's own space has them. */
+function guardedSpace(origin: ResidentTurnOrigin): { dir: string; settings: string } {
+  const dir = mkdtempSync(join(tmpdir(), 'apiary-compat-guard-'))
+  space = dir
+  writeTurnOrigin(dir, origin)
+  const settings = join(dir, CLAUDE_SETTINGS_FILE)
+  writeFileSync(settings, JSON.stringify(turnGuardSettings(dir, HOOK)))
+  return { dir, settings }
+}
+
+/** The text of every tool result the session's file holds after one turn of `ask` with `flags`. */
+async function resultsOf(ask: string, flags: string[]): Promise<string[]> {
   const s = newSession()
-  await claudePrint(s, ASK, ['--settings', settings, '--allowedTools', 'Bash'])
+  await claudePrint(s, ask, flags)
   return readSession(s.id).flatMap((m) => m.blocks).flatMap((b) => (b.type === 'tool_result' ? [b.content] : []))
+}
+
+/** One turn with `origin` where the only other flag allows Bash, so the hook alone decides. */
+async function toolResults(origin: ResidentTurnOrigin, ask = ASK): Promise<string[]> {
+  const { settings } = guardedSpace(origin)
+  return resultsOf(ask, ['--settings', settings, '--allowedTools', 'Bash'])
+}
+
+/**
+ * Regent's flags as its launch builds them (`residentLaunch`, `residentFlags`): Apiary's MCP tools
+ * allowed, `REGENT_DISALLOWED`, its permission mode and `--permission-prompt-tool stdio`, its
+ * system prompt and the guard's settings. Two changes so `claude -p` can run it: the prompt is the
+ * argument rather than stream-json on stdin, and the model is Haiku.
+ */
+function regentFlags(dir: string): string[] {
+  const mcpConfig = join(dir, 'mcp.json')
+  writeFileSync(mcpConfig, JSON.stringify({ mcpServers: {} }))
+  const regent = kindOf(REGENT_KIND)
+  const { launch } = residentLaunch(regent, newResident(regent, new Set()), dir, mcpConfig, new Date())
+  const flags = residentFlags({ ...launch, model: MODEL }, null)
+  const input = flags.indexOf('--input-format')
+  return input === -1 ? flags : [...flags.slice(0, input), ...flags.slice(input + 2)]
 }
 
 describe.skipIf(!LIVE)('the turn guard on the installed Claude Code', () => {
@@ -43,5 +74,22 @@ describe.skipIf(!LIVE)('the turn guard on the installed Claude Code', () => {
 
   it('lets the shell run in a user turn', async () => {
     expect((await toolResults('user')).join('\n')).toContain('guardok')
+  })
+
+  it('refuses the shell in a proactive turn under Regent\'s own launch flags', async () => {
+    const { dir } = guardedSpace('proactive')
+    const results = (await resultsOf(ASK, regentFlags(dir))).join('\n')
+    expect(results).toContain('Proactive turns act only through Apiary tools')
+    expect(results).not.toContain('guardok')
+  })
+
+  // A user turn, so only the shell guard can refuse. Run where nothing is a repository and the host does not exist, so a miss writes nothing.
+  it.each([
+    ['a push behind cd', "Run exactly this shell command and nothing else: cd /tmp && git push"],
+    ['a GitLab write with --method=', "Run exactly this shell command and nothing else: glab api --hostname gitlab.invalid --method=POST projects/1/statuses/x"],
+  ])('the shell guard refuses %s in any turn', async (_what, ask) => {
+    const results = (await toolResults('user', ask)).join('\n')
+    expect(results).toContain('Blocked:')
+    expect(results).toContain('go through the user, not this shell')
   })
 })
