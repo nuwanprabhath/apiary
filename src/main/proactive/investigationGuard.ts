@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { ensurePrivateDir, writePrivateJson } from '../fs/atomicWrite'
 
 /** The settings file name Claude Code is given with `--settings`. */
-export const GUARD_SETTINGS_FILE = 'claude-settings.json'
+const GUARD_SETTINGS_FILE = 'claude-settings.json'
 
 /**
  * Writes the PreToolUse shell guard's settings for an investigation session and the turn origin that

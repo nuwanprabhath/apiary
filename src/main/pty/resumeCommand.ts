@@ -19,12 +19,12 @@ export interface LaunchPlaybooks {
 export interface LaunchPolicy { disallowedTools: readonly string[]; env: Record<string, string>; settingsFile: string }
 
 /** The permission mode a restricted session runs in: one that skips the prompts becomes `default`. */
-export function restrictedMode(mode: string | undefined): string {
+function restrictedMode(mode: string | undefined): string {
   return mode === undefined || mode === 'acceptEdits' || mode === 'bypassPermissions' ? 'default' : mode
 }
 
 /** The flags a policy adds; every value is a constant or a path Apiary made, quoted. */
-export function policyFlags(policy: LaunchPolicy): string[] {
+function policyFlags(policy: LaunchPolicy): string[] {
   return [
     ...(policy.disallowedTools.length > 0 ? [`--disallowedTools ${policy.disallowedTools.map(shellQuote).join(' ')}`] : []),
     `--settings ${shellQuote(policy.settingsFile)}`,
