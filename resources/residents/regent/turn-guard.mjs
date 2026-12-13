@@ -16,7 +16,8 @@ function reasonToDeny() {
   const origin = originOf(process.argv[2])
   const input = JSON.parse(readFileSync(0, 'utf8'))
   const tool = String(input.tool_name ?? '')
-  const eff = origin === null ? null : KNOWN.has(origin) ? origin : 'proactive'
+  if (origin === null) return 'The turn origin file is missing, so the turn guard refuses.'
+  const eff = KNOWN.has(origin) ? origin : 'proactive'
   if (eff === 'proactive' && !allowedInProactive(tool)) return 'Proactive turns act only through Apiary tools: use offer, gitlab_read or the session tools.'
   if (tool === 'Bash') {
     const command = input.tool_input && typeof input.tool_input.command === 'string' ? input.tool_input.command : ''

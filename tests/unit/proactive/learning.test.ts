@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ActionEvent, OfferEvidence } from '@shared/domain/proactive'
-import { backOff, suggest } from '../../../src/main/proactive/learning'
+import type { ActionEvent, Offer, OfferEvidence } from '@shared/domain/proactive'
+import { backOff, learnedOutcome, suggest } from '../../../src/main/proactive/learning'
 
 const DAY = 86_400_000
 const ev = (n: number, outcome: OfferEvidence['outcome'] = 'approved'): OfferEvidence => ({ id: `e${String(n)}`, at: n * DAY, group: 'ciWrite', scopeKey: 'ciWrite|g/p|offlineFlake', outcome })
@@ -11,6 +11,25 @@ describe('rule suggestion', () => {
     expect(s).toHaveLength(1)
     expect(s[0]?.rule).toMatchObject({ group: 'ciWrite', mode: 'act', scope: { project: 'g/p', failureKind: 'offlineFlake' } })
     expect(s[0]?.question).toMatch(/without asking/)
+  })
+  it('never suggests a rule for sessions or investigations, which no scope narrows', () => {
+    for (const group of ['nudgeSession', 'startWork', 'investigate'] as const) {
+      const e = [1, 5, 9].map((n) => ({ ...ev(n), group, scopeKey: `${group}|g/p|` }))
+      expect(suggest({ evidence: e, offers: [], actions: [], rules: [], now: 10 * DAY })).toEqual([])
+    }
+  })
+  it('never suggests a CI rule with no project', () => {
+    const e = [1, 5, 9].map((n) => ({ ...ev(n), scopeKey: 'ciWrite||timeout' }))
+    expect(suggest({ evidence: e, offers: [], actions: [], rules: [], now: 10 * DAY })).toEqual([])
+  })
+  it('an approved offer whose run failed, or that was superseded, is not counted as an approval', () => {
+    const base = { createdAt: 0, expiresAt: 1, group: 'ciWrite' as const, importance: 'minor' as const, signalIds: [], subject: { type: 'job' as const, project: 'g/p', id: 1 }, summary: '', why: 'offline', choices: [{ kind: 'ciJob' as const, op: 'retry' as const, project: 'g/p', jobId: 1 }], chosen: 0, answers: [], autonomous: false }
+    const failed = (n: number): Offer => ({ ...base, id: `f${String(n)}`, createdAt: n * DAY, state: 'reported', reports: [{ at: n * DAY, text: 'Failed: glab exploded' }] })
+    const stale = (n: number): Offer => ({ ...base, id: `s${String(n)}`, createdAt: n * DAY, state: 'superseded', reports: [{ at: n * DAY, text: 'The job is gone.' }] })
+    expect(suggest({ evidence: [], offers: [failed(1), failed(2), stale(3)], actions: [], rules: [], now: 10 * DAY })).toEqual([])
+    expect(learnedOutcome(failed(1))).not.toBe('approved')
+    const ran: Offer = { ...failed(1), reports: [{ at: DAY, text: 'Retried.' }] }
+    expect(learnedOutcome(ran)).toBe('approved')
   })
   it('a decline in the window blocks it', () => {
     expect(suggest({ evidence: [ev(1), ev(5, 'declined'), ev(9), ev(9.5)], offers: [], actions: [], rules: [], now: 10 * DAY })).toEqual([])

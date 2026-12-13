@@ -4,10 +4,11 @@ const proactiveAllowed = (tool: string): boolean => tool.startsWith('mcp__apiary
 /**
  * Whether a tool may run, given the origin text in a resident's `turn.json` (null when the file is
  * missing). A proactive turn, or an origin nobody knows, acts only through Apiary's own tools and
- * reads. `resources/residents/regent/turn-guard.mjs` repeats this logic; a test runs both.
+ * reads. The hook is installed only where the file is always written, so a missing file denies.
+ * `resources/residents/regent/turn-guard.mjs` repeats this logic; a test runs both.
  */
 export function hookDecision(origin: string | null, toolName: string): 'allow' | 'deny' {
-  if (origin === null) return 'allow'
+  if (origin === null) return 'deny'
   const effective = KNOWN.has(origin) ? origin : 'proactive'
   return effective !== 'proactive' || proactiveAllowed(toolName) ? 'allow' : 'deny'
 }

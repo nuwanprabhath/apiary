@@ -15,7 +15,11 @@ describe('the proactive turn guard', () => {
   it.each(['Bash', 'Write', 'Edit', 'Agent', 'WebFetch', 'mcp__claude_ai_Gitlab__create_note', 'NotebookEdit'])('denies %s in a proactive turn', (t) => {
     expect(hookDecision('proactive', t)).toBe('deny')
   })
-  it.each(['user', 'slack', 'note', 'cycle', 'own', null])('allows Bash when the origin is %s', (o) => {
+  it('a missing turn.json denies (fails closed)', () => {
+    expect(hookDecision(null, 'Bash')).toBe('deny')
+    expect(hookDecision(null, 'Read')).toBe('deny')
+  })
+  it.each(['user', 'slack', 'note', 'cycle', 'own'])('allows Bash when the origin is %s', (o) => {
     expect(hookDecision(o, 'Bash')).toBe('allow')
   })
   it('an unreadable origin file counts as proactive (fails closed)', () => {

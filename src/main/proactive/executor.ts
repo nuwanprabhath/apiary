@@ -3,6 +3,7 @@ import { subjectKey, type Offer, type OfferAction } from '@shared/domain/proacti
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import { groupOf } from './gate'
 import { localDate } from './hours'
+import { FAILED_RUN_PREFIX } from './learning'
 import { spendApproval } from './gateKeeper'
 import type { ActionRunner, PipelineReads, SessionReads } from './ports'
 import type { ProactiveService } from './proactiveService'
@@ -97,7 +98,7 @@ export class Executor {
       return { ran: true, text: result }
     } catch (e) {
       slot.release()
-      const text = `Failed: ${errorMessage(e)}`
+      const text = `${FAILED_RUN_PREFIX}${errorMessage(e)}`
       service.apply(offerId, { kind: 'report', text })
       return refused(text)
     } finally {
