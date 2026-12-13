@@ -43,7 +43,8 @@ export class TurnOrigins {
    * claude's queue) and is answered now. A text never written changes nothing.
    */
   replayed(text: string): void {
-    const at = this.unanswered.findIndex((x) => !x.replayed && x.text === text)
+    const taken = text.trim()
+    const at = this.unanswered.findIndex((x) => !x.replayed && x.text === taken)
     if (at < 0) return
     const w = this.unanswered[at]
     if (w !== undefined) w.replayed = true

@@ -14,6 +14,14 @@ describe('the origin a turn carries while earlier lines are unanswered', () => {
     expect(o.written('user', 'again')).toBe('user')
   })
 
+  it('a line written with surrounding whitespace is matched by its replay', () => {
+    const o = new TurnOrigins()
+    o.written('proactive', '  [Proactive signals] wake\n\n')
+    o.replayed('  [Proactive signals] wake\n\n')
+    o.answered()
+    expect(o.written('user', 'hello')).toBe('user')
+  })
+
   it('folded lines: both replays, then one result answers both', () => {
     const o = new TurnOrigins()
     o.written('user', 'go')
