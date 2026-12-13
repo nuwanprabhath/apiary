@@ -35,7 +35,8 @@ export interface ProactiveDeskControl {
   pause(ms: number): void
   brief(): Promise<void>
   goals(): Goal[]
-  recordPost(offerId: string, channel: string, ts: string): void
+  /** Remembers where an offer was posted and which of its choices that post showed in full (`shown`) or cut (`cut`). */
+  recordPost(offerId: string, channel: string, ts: string, shown: { shown: number[]; cut: number[] }): void
   /** Whether Slack text may name people (the `nameUsers` setting); false hides `@handles`. */
   nameUsers(): boolean
 }

@@ -33,6 +33,8 @@ All notable changes to Apiary are documented here. Format follows
 
 ### Fixed
 
+- An approval shows what it approves: each choice on an offer card names its target from Apiary's own data (session title and short id, resident, folder and worktree, or CI project and job) with the full message or prompt in a scrollable block ("Show all" when long); a choice whose target Apiary cannot find says so and cannot be approved. Slack posts name the target and carry the whole message when it fits; when it would be cut, the post says to open Apiary and a Slack "yes" for that choice is refused. Choices are keyed by place, not label.
+- The withdraw dialog stays open and lists each item that was not erased, with the reason, when a purge item fails, instead of closing as if the data were gone.
 - The chat clause on a message sent while the chat is being stopped failed on a loaded machine: it waits for a full turn from a chat process started through a login shell under the default 5 s; it now waits 20 s, as the other chat clauses do. `ChatSession` was not at fault: `stopping` is set synchronously, before any later `send`.
 - The contract clause on a chat running while a background task is in flight failed on a loaded machine: its waits gave the chat process 5 s to start through a login shell and finish its turn, where it was heard from after 4 s; they now wait 20 s, as the other chat clauses do.
 - Proactive mode's clock keeps running when a routine's run cannot be recorded: the error is logged, check-backs still fire, and the routine is tried again on the next tick.

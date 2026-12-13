@@ -38,7 +38,7 @@ import { residentsApi } from './fake/residents'
 import { scheduleApi } from './fake/schedule'
 import { playbooksApi } from './fake/playbooks'
 import { slackApi } from './fake/slack'
-import { EMPTY_PROACTIVE, proactiveApi } from './fake/proactive'
+import { EMPTY_PROACTIVE, proactiveApi, withTargets } from './fake/proactive'
 import { privacyApi } from './fake/privacy'
 import { remoteApi } from './fake/remote'
 import type { Env, FakeApiary, FakeCall, FakeEvent, FakeOptions, FakeProject, FakeSession, FakeState } from './fake/state'
@@ -152,7 +152,7 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     playbookSessions: new Map(),
     usageConsent: 'unasked',
     slack: { enabled: false, hasToken: false, canStoreToken: true, channel: null, ownerId: null, bot: null, connection: 'off', error: null, ...opts.slack },
-    proactive: { ...EMPTY_PROACTIVE, ...opts.proactive },
+    proactive: withTargets({ ...EMPTY_PROACTIVE, ...opts.proactive }),
     historyScan: opts.historyScan ?? [],
     historyScanHeld: opts.historyScanHeld ?? false,
     historyScanRefusal: opts.historyScanRefusal ?? null,
@@ -335,7 +335,7 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
   }
   fake.callsTo = (name) => calls.filter((c) => c.name === name).map((c) => c.args)
   fake.seedProactive = (next) => {
-    state.proactive = { ...state.proactive, ...next }
+    state.proactive = withTargets({ ...state.proactive, ...next })
     emit('proactiveChanged', state.proactive)
   }
   fake.override = (name, fn) => { overrides.set(name, fn as (...args: never[]) => unknown) }

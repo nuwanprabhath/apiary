@@ -29,3 +29,6 @@ export function isSlackConfigChange(value: unknown): value is SlackConfigChange 
   if (ownerId !== undefined && !(typeof ownerId === 'string' && MEMBER_ID.test(ownerId))) return false
   return enabled === undefined || typeof enabled === 'boolean'
 }
+
+/** The most characters one Slack post carries; a longer text is split into several top-level posts. */
+export const SLACK_POST_LIMIT = 3500

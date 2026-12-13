@@ -10,7 +10,7 @@ import { saveInstantSetting } from '../../../state/settingsStore'
 import { exportPrivacyData, grantPrivacy, revokePrivacy, setStrictMode, usePrivacy } from '../../../state/privacyStore'
 import { Modal } from '../../../ui/Modal'
 import { PrivacyConsentDialog } from './PrivacyConsentDialog'
-import { PurgeDialog } from './PurgeDialog'
+import { labelOf, PurgeDialog } from './PurgeDialog'
 
 type Dialog =
   | { kind: 'all' }
@@ -40,13 +40,15 @@ const ALSO_DELETE: Partial<Record<PrivacyFeature, string>> = {
 function WithdrawDialog({ feature, onCancel }: { feature: PrivacyFeature; onCancel: () => void }): JSX.Element {
   const [purge, setPurge] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState<string | null>(null)
+  const [failure, setFailure] = useState<string[] | null>(null)
   const withdraw = (): void => {
     setBusy(true)
     revokePrivacy(feature, purge).then((result) => {
-      if (result?.failed.some((f) => f.item === 'slackPosts')) setFailure(POSTS_STAYED_UP)
-      else onCancel()
-    }).catch((e: unknown) => { setFailure(errorMessage(e)) }).finally(() => { setBusy(false) })
+      const failed = result?.failed ?? []
+      if (failed.length === 0) { onCancel(); return }
+      const notErased = failed.filter((f) => f.item !== 'slackPosts').map((f) => `Not erased: ${labelOf(f.item)}: ${f.reason}`)
+      setFailure([...notErased, ...(failed.some((f) => f.item === 'slackPosts') ? [POSTS_STAYED_UP] : [])])
+    }).catch((e: unknown) => { setFailure([errorMessage(e)]) }).finally(() => { setBusy(false) })
   }
   return (
     <ErrorBoundary label="This dialog">
@@ -57,7 +59,11 @@ function WithdrawDialog({ feature, onCancel }: { feature: PrivacyFeature; onCanc
           <input type="checkbox" data-testid="privacy-withdraw-purge" checked={purge} onChange={(e) => { setPurge(e.target.checked) }} />
           <span>{ALSO_DELETE[feature] ?? 'Also delete what it produced'}</span>
         </label>
-        {failure !== null && <p className="settings-help privacy-error" role="alert" data-testid="privacy-withdraw-failure">{failure}</p>}
+        {failure !== null && (
+          <div className="settings-help privacy-error" role="alert" data-testid="privacy-withdraw-failure">
+            {failure.map((line) => <p key={line}>{line}</p>)}
+          </div>
+        )}
         <div className="modal-actions">
           <button className="btn" data-testid="privacy-withdraw-cancel" ref={focusAskedFor} onClick={onCancel}>{failure === null ? 'Cancel' : 'Close'}</button>
           {failure === null && (

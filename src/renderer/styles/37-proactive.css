@@ -49,6 +49,24 @@
 .proactive-offer-state, .proactive-entry-text, .proactive-why, .proactive-refusal { margin: 0; overflow-wrap: anywhere; }
 .proactive-offer-state, .proactive-why { color: var(--muted); }
 .proactive-refusal { color: var(--danger); }
+.proactive-choice { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
+.proactive-choice[data-resolved="false"] { border-left: 2px solid var(--danger); padding-left: var(--space-sm); }
+.proactive-choice-head { overflow-wrap: anywhere; color: var(--text); }
+.proactive-choice-body {
+  margin: 0;
+  max-height: 6em;
+  overflow: auto;
+  padding: var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--control-bg);
+  color: var(--text);
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.proactive-choice-body[data-expanded="true"] { max-height: none; }
 .proactive-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
 .proactive-input {
   min-width: 0;

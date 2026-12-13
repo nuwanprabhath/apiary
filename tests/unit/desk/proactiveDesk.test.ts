@@ -6,7 +6,9 @@ import type { ProactiveDeskControl } from '../../../src/main/desk/deskPiece'
 import { anOffer } from '../proactive/offerFixture'
 import { deskWorld } from './deskWorld'
 
-function control(offers: Offer[] = [], reply: string | null = null) {
+/** An offer as recorded after its post showed choice 0 in full, unless the test says what the post showed. */
+function control(given: Offer[] = [], reply: string | null = null) {
+  const offers = given.map((o) => (o.slack === undefined || o.slack.shown !== undefined ? o : { ...o, slack: { ...o.slack, shown: [0], cut: [] } }))
   const answered: { id: string; a: OfferAnswer }[] = []
   const recorded: { id: string; channel: string; ts: string }[] = []
   const c: ProactiveDeskControl = {
@@ -48,6 +50,34 @@ describe('proactive desk', () => {
     proactiveDesk({ ...w.parts, proactive: c })
     await w.say('5.1', 'yes')
     expect(w.slack.posts().at(-1)).toMatchObject({ thread: '5.1', text: 'Already approved in Apiary at 07:02' })
+  })
+  it('a yes for a choice whose message Slack cannot show whole is refused with the sentence and never reaches the service', async () => {
+    const w = await deskWorld()
+    const message = 'x'.repeat(2500)
+    const { c, answered } = control([anOffer({ slack: { channel: 'C0FAKE001', ts: '5.1', shown: [], cut: [0] }, choices: [{ kind: 'sendToSession', sessionId: 's1', message }] })])
+    proactiveDesk({ ...w.parts, proactive: c })
+    expect(await w.say('5.1', 'yes')).toBe(true)
+    expect(answered).toEqual([])
+    expect(w.slack.posts().at(-1)?.text).toContain('The message is 2500 characters; open Apiary to read it before approving')
+  })
+  it('a choice cut only to fit the one post (1400 ampersands escape to 5x) has its yes refused too', async () => {
+    const w = await deskWorld()
+    const { c, answered } = control([anOffer({ slack: { channel: 'C0FAKE001', ts: '5.1', shown: [], cut: [0] }, choices: [{ kind: 'askResident', residentId: 'r', message: '&'.repeat(1400) }] })])
+    proactiveDesk({ ...w.parts, proactive: c })
+    expect(await w.say('5.1', 'yes')).toBe(true)
+    expect(answered).toEqual([])
+    expect(w.slack.posts().at(-1)?.text).toContain('The message is 1400 characters; open Apiary to read it before approving')
+  })
+  it('a choice the post dropped is refused as not in the post, and one it showed in full is accepted', async () => {
+    const w = await deskWorld()
+    const two = [{ kind: 'ciJob' as const, op: 'retry' as const, project: 'g/p', jobId: 1 }, { kind: 'ciJob' as const, op: 'cancel' as const, project: 'g/p', jobId: 1 }]
+    const { c, answered } = control([anOffer({ slack: { channel: 'C0FAKE001', ts: '5.1', shown: [0], cut: [] }, choices: two })])
+    proactiveDesk({ ...w.parts, proactive: c })
+    expect(await w.say('5.1', '2')).toBe(true)
+    expect(answered).toEqual([])
+    expect(w.slack.posts().at(-1)?.text).toContain('That choice is not in the Slack post; open Apiary to answer it.')
+    expect(await w.say('5.1', '1')).toBe(true)
+    expect(answered).toEqual([{ id: 'o1', a: { kind: 'choice', index: 0 } }])
   })
   it('does nothing with proactive mode off', async () => {
     const w = await deskWorld()
@@ -110,7 +140,7 @@ describe('proactive desk', () => {
     const c: ProactiveDeskControl = {
       offerByThread: (ts) => offers.find((o) => o.slack?.ts === ts) ?? null,
       answer: (id) => { answered.push(id); return null },
-      recordPost: (id, channel, ts) => { const o = offers.find((x) => x.id === id); if (o !== undefined) o.slack = { channel, ts } },
+      recordPost: (id, channel, ts, shown) => { const o = offers.find((x) => x.id === id); if (o !== undefined) o.slack = { channel, ts, ...shown } },
       nameUsers: () => false, setOffToday: () => undefined, pause: () => undefined, brief: () => Promise.resolve(), goals: () => [],
     }
     proactiveDesk({ ...w.parts, proactive: c })
