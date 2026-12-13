@@ -27,7 +27,6 @@ export interface WatchingDeps {
   /** Whether GitLab may be asked about now (proactive on and the consent given). */
   watching: () => boolean
   activity: (entry: ActivityEntry) => void
-  /** The pipeline watcher's loop, in ms; its default unless a test sets it. */
   loopMs?: number
 }
 

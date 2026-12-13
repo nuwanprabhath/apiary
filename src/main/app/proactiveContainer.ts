@@ -89,7 +89,6 @@ export interface ProactiveInputs {
   glabExec?: GlabExec
   investigations?: InvestigationStarter | null
   now?: () => number
-  /** The pipeline watcher's loop and the engine's signal batch, in ms (`APIARY_PROACTIVE_TICK_MS`); 30 s each when absent. */
   tickMs?: number
   /** The engine's timers (its 30 s batch and 60 s tick); a test shortens them. */
   engineTimers?: { setTimer: (fn: () => void, ms: number) => unknown; clearTimer: (t: unknown) => void }
