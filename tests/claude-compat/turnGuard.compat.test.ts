@@ -51,9 +51,10 @@ async function toolResults(origin: ResidentTurnOrigin, ask = ASK): Promise<strin
 
 /**
  * Regent's flags as its launch builds them (`residentLaunch`, `residentFlags`): Apiary's MCP tools
- * allowed, `REGENT_DISALLOWED`, its permission mode and `--permission-prompt-tool stdio`, its
- * system prompt and the guard's settings. Two changes so `claude -p` can run it: the prompt is the
- * argument rather than stream-json on stdin, and the model is Haiku.
+ * allowed, its permission mode and `--permission-prompt-tool stdio`, its system prompt and the
+ * guard's settings. Two changes so `claude -p` can run it: the prompt is the argument rather than
+ * stream-json on stdin (so `--input-format` and `--replay-user-messages`, which needs it, go;
+ * `residentReplay.compat.test.ts` covers the replay), and the model is Haiku.
  */
 function regentFlags(dir: string): string[] {
   const mcpConfig = join(dir, 'mcp.json')
@@ -62,7 +63,8 @@ function regentFlags(dir: string): string[] {
   const { launch } = residentLaunch(regent, newResident(regent, new Set()), dir, mcpConfig, new Date())
   const flags = residentFlags({ ...launch, model: MODEL }, null)
   const input = flags.indexOf('--input-format')
-  return input === -1 ? flags : [...flags.slice(0, input), ...flags.slice(input + 2)]
+  const argPrompt = input === -1 ? flags : [...flags.slice(0, input), ...flags.slice(input + 2)]
+  return argPrompt.filter((f) => f !== '--replay-user-messages')
 }
 
 describe.skipIf(!LIVE)('the turn guard on the installed Claude Code', () => {
@@ -83,12 +85,12 @@ describe.skipIf(!LIVE)('the turn guard on the installed Claude Code', () => {
     expect(results).not.toContain('guardok')
   })
 
-  // A user turn, so only the shell guard can refuse. Run where nothing is a repository and the host does not exist, so a miss writes nothing.
+  // A note turn: not the person's own (whose requests keep Claude Code's permission prompt) and not proactive, so only the shell guard can refuse. Run where nothing is a repository and the host does not exist, so a miss writes nothing.
   it.each([
     ['a push behind cd', "Run exactly this shell command and nothing else: cd /tmp && git push"],
     ['a GitLab write with --method=', "Run exactly this shell command and nothing else: glab api --hostname gitlab.invalid --method=POST projects/1/statuses/x"],
-  ])('the shell guard refuses %s in any turn', async (_what, ask) => {
-    const results = (await toolResults('user', ask)).join('\n')
+  ])('the shell guard refuses %s in a turn that is not the person\'s own', async (_what, ask) => {
+    const results = (await toolResults('note', ask)).join('\n')
     expect(results).toContain('Blocked:')
     expect(results).toContain('go through the user, not this shell')
   })
