@@ -260,7 +260,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   })
   const slack = createAppSlack(paths, env, privacyGate)
   const proactiveRuntime = createProactiveRuntime(proactive, {
-    settings: settingsService, privacyGate, residents, setControl: (c) => { proactiveSlot.control = c }, driver: driving, bridge: slack, chat: service.chat, sessions: store,
+    ...(env.proactiveTickMs === undefined ? {} : { tickMs: env.proactiveTickMs }), settings: settingsService, privacyGate, residents, setControl: (c) => { proactiveSlot.control = c }, driver: driving, bridge: slack, chat: service.chat, sessions: store,
     investigations: investigationStarter(driving, proactive.investigations),
     frontSession: () => frontSessionOf(ipcState.tabMover, windowManager, sessionLayoutStore),
     usagePercent: () => service.plugins.usage.fiveHourPercent(accounts.defaultId()), glabPath: env.glabPath === '' ? undefined : env.glabPath,

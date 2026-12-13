@@ -27,6 +27,8 @@ export interface PipelinesDeps {
   sink: SignalSink
   onUserAction: (e: ActionEvent) => void
   owner: () => string | null
+  /** How often the watcher loops; 30 s unless a test sets it. */
+  loopMs?: number
   now: () => number
   setTimer: (fn: () => void, ms: number) => unknown
   clearTimer: (handle: unknown) => void
@@ -83,7 +85,7 @@ export class PipelinesWatcher {
     this.timer = this.d.setTimer(() => {
       this.timer = null
       fireAndForget(this.tick().finally(() => { if (this.items.size > 0) this.arm() }), 'proactive')
-    }, LOOP_MS)
+    }, this.d.loopMs ?? LOOP_MS)
   }
 
   tick(): Promise<void> {

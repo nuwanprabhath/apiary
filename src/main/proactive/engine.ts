@@ -190,7 +190,7 @@ export class Engine {
     this.pending.delete(p.signal.id)
     this.batch.push({ signal: p.signal, reach: d.reach })
     if (this.batchTimer === null) {
-      this.batchTimer = this.d.setTimer(() => { this.batchTimer = null; fireAndForget(this.flush(), 'proactive') }, BATCH_MS)
+      this.batchTimer = this.d.setTimer(() => { this.batchTimer = null; fireAndForget(this.flush(), 'proactive') }, this.d.batchMs ?? BATCH_MS)
     }
   }
 

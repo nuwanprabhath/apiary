@@ -102,6 +102,8 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
   const script = (scenarios: Record<string, unknown[]>, fold = false): void => { writeFileSync(scenarioFile, JSON.stringify({ path: '', fold, scenarios })) }
   script({})
   const glabLog = join(home, 'glab.log')
+  // The fake logs only into a log that exists, so a `glab` that starts after the world is removed does not bring the folder back.
+  writeFileSync(glabLog, '')
   const glab = join(home, 'glab')
   writeFileSync(glab, FAKE_GLAB(glabLog))
   chmodSync(glab, 0o755)

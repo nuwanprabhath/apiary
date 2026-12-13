@@ -35,6 +35,8 @@ export interface EngineDeps {
   /** True while the 5-hour usage is at or above Regent's `pauseAboveUsagePercent`; the situation review waits. */
   usagePaused: () => boolean
   now: () => number
+  /** How long signals are batched before one wake; 30 s unless a test sets it. */
+  batchMs?: number
   setTimer: (fn: () => void, ms: number) => unknown
   clearTimer: (t: unknown) => void
 }

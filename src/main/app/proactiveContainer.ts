@@ -89,6 +89,8 @@ export interface ProactiveInputs {
   glabExec?: GlabExec
   investigations?: InvestigationStarter | null
   now?: () => number
+  /** The pipeline watcher's loop and the engine's signal batch, in ms (`APIARY_PROACTIVE_TICK_MS`); 30 s each when absent. */
+  tickMs?: number
   /** The engine's timers (its 30 s batch and 60 s tick); a test shortens them. */
   engineTimers?: { setTimer: (fn: () => void, ms: number) => unknown; clearTimer: (t: unknown) => void }
 }
@@ -215,7 +217,7 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
   const sink = withCheckBackAbout((signal) => { engineRef().ingest(signal) }, () => clock.list())
 
   const { pipelines, clock, executor } = createWatching({
-    settings, now, sink, queue, owner, sessions, actionLog, service, store, activity, watching,
+    settings, now, sink, queue, owner, sessions, actionLog, service, store, activity, watching, ...(o.tickMs === undefined ? {} : { loopMs: o.tickMs }),
     runner: actionRunner({ driver: o.driver, residents: o.residents, queue, investigations: o.investigations ?? null }),
   })
   // The investigation's slot, not its restriction: the session stays read-only for good.
@@ -226,8 +228,7 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
     service, executor, goals: board, actions: actionLog, presence, seenAt: (id) => probeHost.probes?.seenAt(id) ?? null, settings,
     wake: (text) => wakes.wake(() => o.residents.outside.sendProactive(regent(), text)),
     deliver, itemStates: () => [], sessions: () => [],
-    allows: regentAllowed, usagePaused, now,
-    ...timers,
+    allows: regentAllowed, usagePaused, now, ...(o.tickMs === undefined ? {} : { batchMs: o.tickMs }), ...timers,
   })
   // What chat sessions do reaches the engine as signals while the mode is on.
   const sessionFeed = sessionSignals({ sink, now, timers, watch: (subject) => { pipelines.watch(subject, false) } })

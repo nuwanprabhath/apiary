@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // A stand-in for `glab`, for the proactive-mode specs: it never reaches GitLab. Every call is
-// appended to the file FAKE_GLAB_LOG as `{ args, token }` (token: the GITLAB_TOKEN it ran with), so a
+// appended to the file FAKE_GLAB_LOG (which must already exist, so a late call cannot recreate a removed folder) as `{ args, token }` (token: the GITLAB_TOKEN it ran with), so a
 // test can assert that the fake, and never the real glab, served each one.
 //
 // The world is the JSON file FAKE_GLAB_STATE names (read per call, so a test can change it between
@@ -14,7 +14,7 @@ import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs
 
 const args = process.argv.slice(2)
 const log = process.env.FAKE_GLAB_LOG
-if (log) appendFileSync(log, `${JSON.stringify({ args, token: process.env.GITLAB_TOKEN || null })}\n`)
+if (log && existsSync(log)) appendFileSync(log, `${JSON.stringify({ args, token: process.env.GITLAB_TOKEN || null })}\n`)
 const say = (v) => { process.stdout.write(typeof v === 'string' ? v : JSON.stringify(v)) }
 
 const stateFile = process.env.FAKE_GLAB_STATE
@@ -43,7 +43,7 @@ if (cmd === 'ci' && (sub === 'retry' || sub === 'cancel')) {
 else if (cmd === 'api' && sub === 'graphql') {
   const query = args.find((a) => a.startsWith('query=')) ?? ''
   const ids = [...query.matchAll(/pipeline\(id: "gid:\/\/gitlab\/Ci::Pipeline\/(\d+)"\)/g)].map((m) => m[1])
-  say({ data: { project: Object.fromEntries(ids.filter((id) => state.pipelines[id]).map((id, i) => [`p${i}`, node(id)])) } })
+  say({ data: { project: Object.fromEntries(ids.flatMap((id, i) => (state.pipelines[id] ? [[`p${i}`, node(id)]] : []))) } })
 } else if (cmd === 'api') {
   const path = sub.replace(/^\/?projects\/[^/]+/, '').replace(/\?.*$/, '')
   let m
@@ -51,6 +51,6 @@ else if (cmd === 'api' && sub === 'graphql') {
   else if ((m = /^\/pipelines\/(\d+)\/jobs$/.exec(path))) say(jobsOf(m[1]).map((j) => restJob({ ...j, pipeline: Number(m[1]) })))
   else if ((m = /^\/pipeline_schedules\/(\d+)\/pipelines$/.exec(path))) say((state.schedules[m[1]] ?? []).filter((id) => state.pipelines[id]).map(restPipeline))
   else if (path === '/pipelines') say(Object.keys(state.pipelines).map(restPipeline))
-  else if (path === '/runners') say(state.runners ?? [])
+  else if (path === '/runners') say((state.runners ?? []).filter((r) => !/status=online/.test(sub) || r.status === 'online'))
   else say([])
 } else say('ok')

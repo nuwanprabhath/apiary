@@ -19,7 +19,7 @@ const MIN = 60_000
 
 interface Timer { id: number; at: number; fn: () => void }
 
-function harness(opts: { presence?: Presence; settings?: Partial<ProactiveSettings> } = {}) {
+function harness(opts: { presence?: Presence; settings?: Partial<ProactiveSettings>; batchMs?: number } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'engine-'))
   const store = new ProactiveStore({ main: join(dir, 'p.json'), actions: join(dir, 'a.json') })
   let t = START
@@ -59,6 +59,7 @@ function harness(opts: { presence?: Presence; settings?: Partial<ProactiveSettin
     presence: () => state.presence, seenAt: (id) => state.seen.get(id) ?? null, settings: () => settings,
     wake: async (text) => { if (state.wakeFails) throw new Error('no claude'); woken.push(text) }, deliver, itemStates: () => state.items, sessions: () => [],
     allows: (f) => (f === 'proactiveRegent' ? state.regent : state.slack), usagePaused: () => state.paused, now: () => t,
+    ...(opts.batchMs === undefined ? {} : { batchMs: opts.batchMs }),
     setTimer: (fn, ms) => { nextTimer += 1; timers.push({ id: nextTimer, at: t + ms, fn }); return nextTimer },
     clearTimer: (h) => { calls.clear += 1; const i = timers.findIndex((x) => x.id === h); if (i >= 0) timers.splice(i, 1) },
   })
@@ -119,6 +120,15 @@ describe('Engine signals', () => {
     expect(h.woken[0]).toMatch(/^\[Proactive signals slack\]/)
     expect(h.woken[0]).toContain('pipeline:g/p:1')
     expect(h.woken[0]).toContain('pipeline:g/p:2')
+  })
+
+  it('the batch window is the configured one when a test sets it', async () => {
+    const h = harness({ presence: AWAY, batchMs: 2000 })
+    h.engine.ingest(h.signal({ kind: 'pipelineStuck', subject: jobSubject(1) }))
+    await h.advance(1900)
+    expect(h.woken).toHaveLength(0)
+    await h.advance(100)
+    expect(h.woken).toHaveLength(1)
   })
 
   it('without proactiveRegent nothing is woken, and at most 50 signals wait for the next allowed wake', async () => {
