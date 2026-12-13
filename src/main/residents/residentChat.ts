@@ -11,7 +11,7 @@ import { type CardAnswer, type ResidentMessage, type ResidentPermissionRequest, 
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { DeathCause, ProcessIsolation } from '../exec/processIsolation'
 import { spawnLoginShell, type LoginShellSpawn, type PipedLoginShell } from '../exec/spawnLoginShell'
-import { backgroundTasksOf, controlLine, parseLine, permissionReply, permissionRequestOf, userLine, type Line, type PendingPermission } from '../chat/protocol'
+import { backgroundTasksOf, controlLine, parseLine, permissionReply, permissionRequestOf, replayedTextOf, userLine, type Line, type PendingPermission } from '../chat/protocol'
 import { EMIT_EVERY_MS, INTERRUPT_SETTLE_MS, STDERR_TAIL, STOP_GRACE_MS } from '../chat/chatSession'
 import { log } from '../log/logger'
 import { activityForTool, backgroundActivity, clipActivity, permissionSummary, THINKING, WRITING } from './activity'
@@ -200,7 +200,7 @@ export class ResidentChat {
     })
     const asked = shape.origin ?? 'user'
     // As close as the strictest unanswered line; one that joins a less guarded turn closes its guard for the rest of it.
-    const origin = this.origins.written(asked)
+    const origin = this.origins.written(asked, text)
     const reopen = this.turn === null || stricter(this.turn.origin, origin) !== this.turn.origin
     this.turn ??= newTurn(null, origin)
     if (reopen) { this.turn.origin = origin; this.origins.opened(origin) }
@@ -211,7 +211,7 @@ export class ResidentChat {
       if (reopen) this.deps.onTurnStarting?.(origin)
       proc.child.stdin.write(`${JSON.stringify(userLine(text))}\n`)
     } catch (e) {
-      this.origins.unwritten(asked)
+      this.origins.unwritten(text)
       this.endTurn(startFailureNote(this.deps.name(), e))
     }
   }
@@ -372,8 +372,9 @@ export class ResidentChat {
     const own = line.parent_tool_use_id === null || line.parent_tool_use_id === undefined
     if (line.type === 'stream_event' && own) { this.openOwnTurn(); this.streamed(line.event); return }
     if (line.type === 'assistant' && own) { this.openOwnTurn(); this.assistant(line.message); return }
-    // A turn claude opened itself (a background task ended) answered none of the lines written to it.
-    if (line.type === 'result' && (this.turn?.ownStartAttentionWrites ?? null) === null) this.origins.answered()
+    const replayed = replayedTextOf(line)
+    if (replayed !== null) { this.origins.replayed(replayed); return }
+    if (line.type === 'result') this.origins.answered()
     if (line.type === 'result') this.endTurn(this.turn?.message.text === '' && typeof line.result === 'string' ? line.result : null)
   }
 

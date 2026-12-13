@@ -7,6 +7,8 @@
 // By default, per user message: initialize, notifications/initialized, tools/list, find_sessions
 // with the message, open_session with the first id found, then an answer citing that session.
 //
+// Started with `--replay-user-messages`, as residents are, it replays each message when it takes it in.
+//
 // When FAKE_RESIDENT_LOG names a file, each message received is appended to it as `{ "text": … }`.
 // Scripted turns: when FAKE_RESIDENT_SCENARIOS names a JSON file (the spec's wrapper sets it),
 // that file is `{ "path": "<dirs put first on PATH for commands>", "scenarios": { "<start>": [step] } }`
@@ -156,6 +158,14 @@ async function answer(question) {
   }
 }
 
+// With `--replay-user-messages`, each message written comes back when claude takes it in, shaped as
+// 2.1.325 recorded it (tests/fixtures/chat/mid-turn-2.1.325.stdout.jsonl).
+const replaying = args.includes('--replay-user-messages')
+const replay = (text) => {
+  if (!replaying) return
+  out({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] }, session_id: sessionId, parent_tool_use_id: null, uuid: randomUUID(), timestamp: new Date().toISOString(), isReplay: true })
+}
+
 let queue = Promise.resolve()
 let turnRunning = false
 // With `"fold": true` in the scenario file, a message that arrives mid-turn joins that turn: one `result` for both, as claude does.
@@ -172,7 +182,8 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   if (msg.type !== 'user') return
   const content = msg.message?.content
   const text = typeof content === 'string' ? content : (content ?? []).map((c) => c.text ?? '').join('')
-  if (turnRunning && folding()) return
+  // A folded message is taken in mid-turn, so it is replayed then; any other when its own turn starts.
+  if (turnRunning && folding()) { replay(text); return }
   turnRunning = true
-  queue = queue.then(() => answer(text)).finally(() => { turnRunning = false })
+  queue = queue.then(() => { replay(text); return answer(text) }).finally(() => { turnRunning = false })
 })

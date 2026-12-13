@@ -8,40 +8,46 @@ export function stricter(a: ResidentTurnOrigin, b: ResidentTurnOrigin): Resident
   return RESTRICTION[b] > RESTRICTION[a] ? b : a
 }
 
+interface Written { origin: ResidentTurnOrigin; text: string; replayed: boolean }
+
 /**
- * The origins of the lines written to a resident's claude that no `result` has answered yet, oldest
- * first, and the origin the turn guard holds. Claude may answer a line that arrived mid-turn in that
- * turn or in one of its own after the `result`, so a line counts as unanswered until a `result` of its
- * own could have answered it: until then every turn is held at least as closely as that line's origin,
- * a person's line included. Each `result` answers at least the oldest line, except one of a turn claude
- * opened itself (a background task ended), which answers none; when claude folded several lines into
- * one turn, or a line joined a turn of its own, the rest stay counted until later results, which holds
- * a turn too many, never one too few.
+ * The lines written to a resident's claude that it has not answered yet, oldest first, and the origin
+ * the turn guard holds. A line is answered by the first `result` after claude replayed it (it was taken
+ * in, `--replay-user-messages`); a `result` with no replay since the last one answers nothing, so a
+ * turn claude opens itself neither adds nor removes a line. Every turn is held at least as closely as
+ * the strictest line still unanswered, a person's included. Lines are matched to replays by the text
+ * written, oldest first.
  */
 export class TurnOrigins {
-  private unanswered: ResidentTurnOrigin[] = []
+  private unanswered: Written[] = []
   private latest: ResidentTurnOrigin | null = null
 
   /** What started the latest turn a message opened, as the guard holds it; null before any. */
   get last(): ResidentTurnOrigin | null { return this.latest }
 
-  /** A line asked for with `asked` is about to be written; the origin its turn must carry. */
-  written(asked: ResidentTurnOrigin): ResidentTurnOrigin {
-    this.unanswered.push(asked)
-    return this.unanswered.reduce(stricter, asked)
+  /** A line `text` asked for with `asked` is about to be written; the origin its turn must carry. */
+  written(asked: ResidentTurnOrigin, text: string): ResidentTurnOrigin {
+    this.unanswered.push({ origin: asked, text: text.trim(), replayed: false })
+    return this.unanswered.reduce((o, w) => stricter(o, w.origin), asked)
   }
 
   /** The line was never written (claude could not start). */
-  unwritten(asked: ResidentTurnOrigin): void {
-    const at = this.unanswered.lastIndexOf(asked)
+  unwritten(text: string): void {
+    const at = this.unanswered.map((w) => w.text).lastIndexOf(text.trim())
     if (at >= 0) this.unanswered.splice(at, 1)
+  }
+
+  /** Claude took in a line with this text: the oldest written one not yet taken in. A text never written changes nothing. */
+  replayed(text: string): void {
+    const w = this.unanswered.find((x) => !x.replayed && x.text === text)
+    if (w !== undefined) w.replayed = true
   }
 
   /** A turn opened (or was closed further) with `origin`. */
   opened(origin: ResidentTurnOrigin): void { this.latest = origin }
 
-  /** A `result`: the oldest line is answered. */
-  answered(): void { this.unanswered.shift() }
+  /** A `result`: every line taken in since the last one is answered. */
+  answered(): void { this.unanswered = this.unanswered.filter((w) => !w.replayed) }
 
   /** The process went with nothing waiting to be written to the next one: no line is left to answer. */
   lost(): void { this.unanswered = [] }

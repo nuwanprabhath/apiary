@@ -151,6 +151,8 @@ is disabled or its `setup` reports something, never for duty, usage or a running
 earlier turn is known; after a background task the turn claude opens itself reports the last non-own origin). A kind with
 `turnGuard` (Regent) gets `<space>/turn.json` written by `onTurnStarting` before a turn's first message, and a PreToolUse hook
 in the space's settings file that refuses everything but Apiary's tools and reads in a proactive turn (`proactive/CLAUDE.md`);
+a turn is held at the strictest origin (proactive, then note/cycle/own, then slack/user) of the lines written and not yet answered,
+a line being answered by the first `result` after claude replays it (`--replay-user-messages`, `TurnOrigins` in `turnOrigins.ts`);
 
 `sendProactive` (`residentDelegation.ts`) is Regent's own wake: a turn with origin `proactive`, refused only when the resident is
 disabled or its setup reports something. A kind's `signals` command runs after each cycle turn and `onKindSignals` hands its

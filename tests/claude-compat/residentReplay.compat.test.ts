@@ -1,0 +1,62 @@
+import { spawn } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { parseLine, replayedTextOf, userLine, type Line } from '../../src/main/chat/protocol'
+import { residentFlags } from '../../src/main/residents/residentFlags'
+import { cleanup, MODEL, newSession } from './liveClaude'
+
+/**
+ * A resident's turn guard learns that a line was answered only from its replay: under the flags every
+ * resident's claude starts with, the installed Claude Code must replay each message it is sent, with
+ * the text as written, before the `result` of the turn that answers it. Two lines written back to back
+ * cover a message that arrives while a turn runs. Run by `npm run test:claude-compat` (the maintainer,
+ * at release), never by default: it spends Haiku.
+ */
+const LIVE = process.env.APIARY_LIVE_CLAUDE === '1'
+const FIRST = 'Reply with exactly the word: one'
+const SECOND = 'Now reply with exactly the word: two'
+
+afterEach(() => { cleanup() })
+
+/** Every line claude printed for the two messages, until its last `result`. */
+async function run(): Promise<Line[]> {
+  const s = newSession()
+  const mcpConfig = join(s.cwd, 'mcp.json')
+  writeFileSync(mcpConfig, JSON.stringify({ mcpServers: {} }))
+  const flags = residentFlags({ mcpConfig, model: MODEL, systemPrompt: 'Answer briefly.', permissionMode: 'auto' }, null)
+  const child = spawn('claude', [...flags, '--session-id', s.id], { cwd: s.cwd, env: process.env, stdio: ['pipe', 'pipe', 'inherit'] })
+  const lines: Line[] = []
+  let buffer = ''
+  child.stdout.setEncoding('utf8')
+  child.stdout.on('data', (chunk: string) => {
+    buffer += chunk
+    const parts = buffer.split('\n')
+    buffer = parts.pop() ?? ''
+    for (const line of parts.map(parseLine)) if (line !== null) lines.push(line)
+  })
+  child.stdin.write(`${JSON.stringify(userLine(FIRST))}\n`)
+  child.stdin.write(`${JSON.stringify(userLine(SECOND))}\n`)
+  try {
+    await vi.waitFor(() => { expect(lines.filter((l) => l.type === 'result')).toHaveLength(2) }, { timeout: 240_000, interval: 500 })
+  } finally {
+    child.stdin.end()
+    child.kill()
+  }
+  return lines
+}
+
+describe.skipIf(!LIVE)("a resident's messages are replayed on the installed Claude Code", () => {
+  it('replays each message once, as written, before the result that answers it', async () => {
+    const lines = await run()
+    const replays = lines.flatMap((l, i) => {
+      const text = replayedTextOf(l)
+      return text === null ? [] : [{ text, at: i }]
+    })
+    expect(replays.map((r) => r.text)).toEqual([FIRST, SECOND])
+    const lastResult = lines.map((l) => l.type).lastIndexOf('result')
+    for (const r of replays) expect(r.at).toBeLessThan(lastResult)
+    const firstResult = lines.findIndex((l) => l.type === 'result')
+    expect(replays[0]?.at).toBeLessThan(firstResult)
+  }, 300_000)
+})

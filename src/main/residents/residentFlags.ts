@@ -19,10 +19,11 @@ export const RESIDENT_ALLOWED_TOOLS: readonly string[] = ['mcp__apiary__*']
  * The flags every resident's claude runs with: stream-json both ways, the user's own tools, settings
  * and MCP servers with Apiary's added (and allowed without asking), and every other permission
  * prompt sent over stdio, as chat mode does. The kind's disallowed tools are refused in every mode.
+ * Each message written is replayed when claude takes it in, which is how `TurnOrigins` knows it was answered.
  */
 export function residentFlags(launch: ResidentLaunch, resume: string | null): string[] {
   return [
-    '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
+    '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--replay-user-messages',
     '--model', launch.model,
     '--mcp-config', launch.mcpConfig, '--allowedTools', ...RESIDENT_ALLOWED_TOOLS,
     ...(launch.settingsFile !== undefined ? ['--settings', launch.settingsFile] : []),
