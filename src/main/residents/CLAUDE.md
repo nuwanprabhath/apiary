@@ -152,6 +152,10 @@ earlier turn is known; after a background task the turn claude opens itself repo
 `turnGuard` (Regent) gets `<space>/turn.json` written by `onTurnStarting` before a turn's first message, and a PreToolUse hook
 in the space's settings file that refuses everything but Apiary's tools and reads in a proactive turn (`proactive/CLAUDE.md`);
 
+`sendProactive` (`residentDelegation.ts`) is Regent's own wake: a turn with origin `proactive`, refused only when the resident is
+disabled or its setup reports something. A kind's `signals` command runs after each cycle turn and `onKindSignals` hands its
+stdout to the proactive engine. The turn guard is a guard, not a sandbox: see [proactive-regent](../../../docs/architecture/proactive-regent.md).
+
 `onPermissions` hears each change of the waiting requests.
 
 ## Attention and quick actions

@@ -34,3 +34,4 @@ topic doc doesn't have to repeat it.
 | [0025](0025-each-long-lived-child-runs-in-its-own-systemd-scope.md) | Each long-lived child runs in its own systemd scope, so a memory kill takes one process |
 | [0026](0026-playbooks-reach-sessions-over-a-per-session-mcp-token.md) | Playbooks reach sessions as MCP tools with a form, over a per-session token |
 | [0027](0027-terminal-emulation-runs-in-a-worker-thread.md) | Terminal emulation runs in a worker thread, with an in-process fallback |
+| [0028](0028-proactive-regent-acts-only-after-yes.md) | A proactive Regent turn acts only through an approved offer or a rule; its shell is removed |

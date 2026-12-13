@@ -8,6 +8,7 @@ All notable changes to Apiary are documented here. Format follows
 
 ### Added
 
+- Docs for proactive Regent: ADR-0028, an architecture page, a GDPR review section for the five new processings, and a Slack guide for offers and commands.
 - Investigation sessions are read-only by tool policy and a shell guard, on every start Apiary makes (chat, terminal, resume, fork), also after the session is archived and restored and when `/clear` or a fork moves it to a new session id; no message can be scheduled into one (the OS job's claude would carry no restriction): file-editing tools are denied, the permission mode never skips prompts, a PreToolUse hook refuses `git push` and GitLab writes in their common spellings in any mode, and the read-only token stops GitLab writes at the server. It is a guard against mistakes, not a sandbox. An approved "investigate" offer starts one, and its slot in the executor's cap is free once its session ends; the restriction stays while the session exists. Messages Regent sends into a session are labelled From Regent (a person typing that prefix does not get the label), and a session Regent nudged says when, on its tab and in its header.
 - Regent knows how to handle proactive turns: routines, situation reviews, check-backs and edited offers, ending a routine with the morning brief.
 - The engine joins it up: signals wake Regent in batches, offers reach you where you are, approved offers run, and coming back shows what happened while you were away.
@@ -34,7 +35,7 @@ All notable changes to Apiary are documented here. Format follows
 
 ### Security
 
-- An optional read-only GitLab token for Regent and investigation sessions makes any GitLab write from their shells fail at the server. It is kept sealed by the keychain and never shown to a window (`proactiveSetAgentToken`).
+- An optional GitLab token for reads: when you set one (make it read-only), Regent's GitLab lookups and the `glab` calls in its shells use it instead of your login. A `git push` still uses your own git credentials. It is kept sealed by the keychain and never shown to a window (`proactiveSetAgentToken`).
 
 ## [1.108.35] - 2026-12-12
 

@@ -56,4 +56,20 @@ records that as a `migrated` consent, once. Messages waiting for your `yes` are 
 - Apiary must be open on the machine. Regent's schedule may have put it off duty; a message wakes it.
 - Only your member id counts. Everyone else, and every bot, is ignored.
 
+## Proactive messages
+
+With proactive Regent on (Settings → Proactive, and "Proactive Slack messages" allowed in Privacy), Regent posts
+to the channel when you are away or outside your hours and something is worth telling you: an offer (what it noticed
+and the next step), the morning brief and follow-up reports. Each offer is its own top-level message, and a reply in
+its thread is your answer: `yes`, `no`, a choice number, or any other text as an edit for Regent to read. A bare `yes`
+on an offer with several choices counts as an edit, so name the number. At most one non-urgent post goes out every
+30 minutes; the rest are batched. Posts do not name people unless you ask.
+
+Commands in the channel: `off today` (treats you as outside your hours until tomorrow: routine posts wait, and
+what is important or urgent still reaches Slack), `back` (resume), `pause 2h` (pause for a time; a restart
+ends it), `brief` (the brief now) and `goals` (your open goals). These answer even when proactive mode is off.
+
+On a work machine, check your employer's policy first: proactive mode sends work data (merge request, pipeline and
+session summaries) to Slack and to Anthropic.
+
 Code: `src/main/slack/` ([CLAUDE.md](../src/main/slack/CLAUDE.md)).

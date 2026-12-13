@@ -29,6 +29,9 @@ pick it up where it left off, and work on several side by side, even on another 
 - **Your work machine, from home.** Open the Apiary on another computer over SSH or Tailscale, the
   way VS Code Remote-SSH works: its sessions, terminals and chats in a window here, arranged in
   the same groups and pins. Nothing listens on the network.
+- **Regent can speak first.** Switched on, Regent notices a session waiting on you or a failed
+  pipeline and offers the next step, in Apiary or in Slack. It acts on its own only through an offer
+  you approved or a rule you kept, and it starts in a "would have" mode that only records what it would do.
 - **Git where the session is.** Branch, pull, push and the merge request for each session's own
   folder, without leaving it.
 

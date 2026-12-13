@@ -18,12 +18,17 @@ default; shadow mode (offers recorded, nothing sent or run) on by default.
 | `policy.ts` | `decide`: the reach ladder (drop, wait, wake with a reach) and `BASE_IMPORTANCE` |
 | `reach.ts` | `ReachLimiter`: one non-urgent Slack post per 30 minutes, the rest batched |
 | `turnGuard.ts` | `writeTurnOrigin` (`<space>/turn.json`); the pure `hookDecision` and `REGENT_DISALLOWED` live in `shared/turnGuard.ts`, and `resources/residents/regent/turn-guard.mjs` is the PreToolUse hook that repeats the decision (a test runs both): a proactive turn gets only `mcp__apiary__*`, Read, Grep and Glob. The hook only denies (it prints nothing to allow, so Claude Code's permission flow still decides), denies on any error, and its settings command exits 2 when `node` fails to start, which blocks; `bash-guard.mjs` tokenises a Bash command and refuses `git push` and GitLab writes in any turn |
-| `agentToken.ts` | `AgentToken`: the read-only GitLab token, sealed by `CodeCipher` in the main proactive file, unsealed per call by `env()` (async, because the cipher is) |
+| `agentToken.ts` | `AgentToken`: the optional GitLab token for reads (meant to be read-only; Apiary does not check its scope), sealed by `CodeCipher` in the main proactive file, unsealed per call by `env()` (async, because the cipher is) |
 | `investigations.ts` | `Investigations`: the sessions started to investigate an offer, marked in the main proactive file as soon as they have an id; `launchPolicy` gives them `INVESTIGATION_DISALLOWED` (file tools and shell writes), the agent token and the shell guard's settings on every launch, restarts included, and fails the launch when the guard cannot be written (`writeInvestigationGuard`, `investigationGuard.ts`). The slot (`sessionEnded`, `onSlotFree`: the executor's `investigationEnded` listens) is free when the session ends; the mark stays while the store knows the session in any form (archived included; retention never drops it), and no scheduled message goes into it (`scheduleContainer.ts`). A mark is flushed to disk when made. The mark follows the session to its next id (`follow`): a chat's `/clear` (`previousSessionId`), a terminal pty whose session id changes (`followPtys`, from `ClaudeSessionTracker.subscribe`) and a fork (`noteFork`, then the pty's new id); a descendant holds no slot. `startInvestigation` is what `ActionRunner` calls (`app/proactiveStarts.ts`'s `investigationStarter`); the runtime frees the executor's slot from `onSlotFree` |
 | `engine.ts` | `Engine`: batches signals into one wake per 30 s, delivers offers by reach (`Deliver` port), approves what an `act` group or rule allows, runs approved offers, backs a rule off on a decline, expires offers; `engineWake.ts` builds the wake texts, `awayCard.ts` the text shown on coming back. Both the Regent wake and Slack delivery sit behind `allows(...)` (`PrivacyGate`) |
 | `ports.ts` | interfaces for everything outside this folder (glab, sessions, actions, presence, check-backs, goals) |
 
 ## Rules
+
+- Why the gate, the guard and the read-only investigations exist, and what the turn guard does not cover:
+  [ADR-0028](../../../docs/adr/0028-proactive-regent-acts-only-after-yes.md) and
+  [proactive-regent](../../../docs/architecture/proactive-regent.md). Tests: `gate.test.ts`, `turnGuard.test.ts`,
+  `tests/integration/proactive/actOnlyAfterYes.test.ts`.
 
 - This folder imports only `exec`, `fs` and `log` (`MAIN_EDGES`). The rest of main (driving,
   residents, sessions) is reached through the interfaces in `ports.ts`, which the container fills.
@@ -40,5 +45,5 @@ default; shadow mode (offers recorded, nothing sent or run) on by default.
 - A write from any turn but the person's own (`user`, `slack`) is refused while proactive mode is off or shadow is on; shadow
   records "Would have run: …" (`app/proactiveControl.ts`, `gate`). A write a proactive turn is allowed to make still takes
   `Executor.reserve` and the pre-flight first (`ProactiveControl.guard`), so the caps and own-retry check apply.
-- Regent's shells get the read-only GitLab token as `GITLAB_TOKEN` (the kind's `env`, unsealed per launch); `gitlab_read` reads under it.
+- Regent's shells get the optional GitLab token (its scope is never checked) as `GITLAB_TOKEN` (the kind's `env`, unsealed per launch); `gitlab_read` reads under it.
 - Settings live in `shared/settings/proactiveSettings.ts`; the types in `shared/domain/proactive.ts`.

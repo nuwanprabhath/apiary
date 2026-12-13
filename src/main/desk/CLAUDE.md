@@ -21,8 +21,9 @@ back to the task's thread.
 - `proactiveDesk.ts` (order 30): a reply in an offer's thread (its `slack.ts`) is that offer's answer
   (`parseAnswer`, `ProactiveDeskControl.answer`), consumed before Regent's piece; `postOffer` and `postBrief`
   post top-level with `answers: false` and record each ts. `commands.ts` also takes `off today`, `back`,
-  `pause 2h`, `brief` and `goals`, or says "Proactive mode is off." with no control. Text comes from
+  `pause 2h`, `brief` and `goals`; it says "Proactive mode is off." only with no control, which `backgroundWork.ts` never passes. Text comes from
   `main/proactive/slackFormat.ts`, which never carries code fences or, unless asked, usernames.
+  Proactive posts are gated by the `proactiveSlack` consent; the user-facing guide is `docs/slack.md` ("Proactive messages").
 - `references.ts`: which repository a post's `#12` and `!34` link to. The one GitLab repository of the task's
   sessions (`repos.ofSession`, the `origin` remote); with none or several, the MR desk's configured project
   (`repos.mrDesk`, an enabled desk first); otherwise nothing is linked. Only Regent and Apiary itself post to

@@ -10,6 +10,7 @@ loaded; these and the nested `CLAUDE.md` files below load only when relevant.
 | Activity status (running/waiting/idle/stopped) classification | [activity.md](activity.md) |
 | Which Claude session a terminal is on | [session-following.md](session-following.md) |
 | Slack desk: a message in the channel to Regent, the sessions it drives and back | [slack-desk.md](slack-desk.md) |
+| Proactive Regent: what it may write, the gate, the turn guard, read-only investigations, privacy | [proactive-regent.md](proactive-regent.md) |
 | Chat mode: `ChatService`, protocol, per-window delivery, take-over, `/clear` | [chat.md](chat.md) |
 | Slack connection: setup, polling, one channel per machine | [../slack.md](../slack.md) |
 | Memory kills: each child in its own scope, kills classified, residents restarted, Regent told | [memory-resilience.md](memory-resilience.md) |

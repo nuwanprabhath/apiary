@@ -360,6 +360,41 @@ Severity reflects the Art. 25 risk in the work-use case, where third parties' da
 
 ---
 
+## 2b. Proactive Regent (1.109.0)
+
+Proactive Regent starts work without being asked, so each processing it adds has its own consent
+(`PRIVACY_FEATURES`, with a disclosure in `PRIVACY_DISCLOSURES`, each start site behind `PrivacyGate`).
+The basis for every one is consent (Art. 6(1)(a)), given per feature in Settings → Privacy and
+withdrawable there at once. Proactive mode is off by default and shadow mode is on.
+
+| Processing | Recipient | What it uses | Retention |
+| --- | --- | --- | --- |
+| `proactiveRegent` | Anthropic | goal titles, pipeline, job and merge request states, session topic summaries, fenced excerpts of session turns when an offer needs them | offers: final states compacted to an evidence record after 14 days, dropped at 30; closed goals 30 days; check-backs (including their text) removed when they fire; the activity list ("Would have run" entries) 30 days, at most 500; all also capped by `dataRetentionDays` |
+| `proactiveSlack` | Slack | offer summaries, ids and links, the morning brief, follow-up reports; people are not named unless the `nameUsersInSlack` setting (off by default) is on | Slack's own retention; Apiary keeps the thread reference with the offer. On withdrawal the person can also delete Regent's posts from the last 7 days (see Rights) |
+| `gitlabWatching` | your GitLab server | requests for the state of watched pipelines, jobs, runners and merge requests | nothing kept beyond the offers and goals above |
+| `presenceDetection` | nobody (stays on this computer) | time since last input, screen lock, whether Apiary is in front | never written down; only the current state is held |
+| `learningFromActions` | nobody (labels reach Anthropic only under `proactiveRegent`) | an action log: what, when, which item, never text | the last 30 days or 2,000 events, whichever is fewer, and `dataRetentionDays` |
+
+Other people's data (merge request authors, reviewers) is used only where an offer needs it and kept
+no longer than that offer. No decision with a legal or similarly significant effect is made: every
+offer shows why it was made, every rule its evidence, and nothing runs without a yes or a rule you set.
+
+Rights. T15 built these in parallel; the lead reconciles this text with it at merge.
+Export includes the two proactive files, the rules and the routines, with the GitLab token stripped.
+"Delete my data" has a proactive item that clears each named personal collection (offers, goals,
+events, the activity and action logs, rules, routines, the watch list and the GitLab token). It does
+not replace the file, so anything it does not name stays. Withdrawing `proactiveRegent` withdraws
+every live offer and stops the engine's wakes. Withdrawing `proactiveSlack` offers, as an opt-in
+tick in the withdraw dialog, to delete Regent's Slack posts from the last 7 days (the 7 days are
+fixed in main); a post that could not be deleted is shown to the person.
+
+Investigation marks hold only session ids and survive a purge, because they are a safety restriction:
+they keep Regent's investigation sessions from using Claude's file-editing tools, pushing, or writing
+to GitLab (their shell can still change local files). Both proactive files are private (mode 0600) and
+the optional GitLab token is sealed with the OS keychain.
+
+---
+
 ## 3. Parallel Subagent Implementation Plan
 
 ### Design: `gdprStrictMode`
