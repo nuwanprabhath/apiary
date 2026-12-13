@@ -2,7 +2,6 @@ import {
   REGENT_KIND, type ResidentConfig, type ResidentKindId, type ResidentKindInfo,
 } from '@shared/domain/residents'
 import { RESIDENT_FIELD_DEFAULTS } from '@shared/settings/residents'
-import { REGENT_DISALLOWED } from '@shared/turnGuard'
 import { CLAUDE_SETTINGS_FILE, turnGuardSettings } from './claudeSettings'
 import { type KindDeps, UNWIRED_KIND_DEPS } from './kinds/kindDeps'
 import { createMrDesk } from './kinds/mrDesk'
@@ -18,7 +17,6 @@ export type { KindDeps } from './kinds/kindDeps'
 function createRegent(deps: KindDeps): ResidentKind {
   return {
   id: REGENT_KIND,
-  toolPolicy: { disallowedTools: REGENT_DISALLOWED },
   turnGuard: true,
   env: () => deps.agentEnv?.() ?? {},
   prepare: async (_config, space) => {

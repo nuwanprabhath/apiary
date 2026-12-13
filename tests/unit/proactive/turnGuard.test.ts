@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { turnGuardSettings } from '../../../src/main/residents/claudeSettings'
-import { hookDecision, REGENT_DISALLOWED, writeTurnOrigin } from '../../../src/main/proactive/turnGuard'
+import { hookDecision, writeTurnOrigin } from '../../../src/main/proactive/turnGuard'
 
 const SCRIPT = resolve(__dirname, '../../../resources/residents/regent/turn-guard.mjs')
 
@@ -19,14 +19,11 @@ describe('the proactive turn guard', () => {
     expect(hookDecision(null, 'Bash')).toBe('deny')
     expect(hookDecision(null, 'Read')).toBe('deny')
   })
-  it.each(['user', 'slack', 'note', 'cycle', 'own'])('allows Bash when the origin is %s', (o) => {
+  it.each(['user', 'slack', 'note', 'cycle', 'own', 'investigation'])('allows Bash when the origin is %s', (o) => {
     expect(hookDecision(o, 'Bash')).toBe('allow')
   })
   it('an unreadable origin file counts as proactive (fails closed)', () => {
     expect(hookDecision('garbage', 'Bash')).toBe('deny')
-  })
-  it('the prefix blocks name the CI and MR writes', () => {
-    expect(REGENT_DISALLOWED).toEqual(expect.arrayContaining(['Bash(glab ci retry:*)', 'Bash(glab ci cancel:*)', 'Bash(glab mr merge:*)', 'Bash(git push:*)']))
   })
 
   it('writes turn.json with only the origin, readable by its owner alone', () => {
@@ -71,9 +68,17 @@ describe('the proactive turn guard', () => {
       'glab mr accept 4', 'glab mr new', 'glab mr for 4',
       'git \\\npush', 'glab ci \\\n  retry 1', 'git push \\\n origin',
       'echo hi && glab ci retry 3', 'ls | git push', 'bash -c "git push"', 'glab -R g/p mr merge 4', 'echo $(git push)',
-    ])('denies the shell command %s whatever the turn', (command) => {
-      writeFileSync(file, JSON.stringify({ origin: 'user' }))
-      expect(ask('Bash', file, command)).toBe('deny')
+    ])('denies the shell command %s in every turn but the person\'s own, an investigation included', (command) => {
+      for (const origin of ['note', 'cycle', 'own', 'investigation', 'proactive']) {
+        writeFileSync(file, JSON.stringify({ origin }))
+        expect({ origin, decision: ask('Bash', file, command) }).toEqual({ origin, decision: 'deny' })
+      }
+    })
+    it.each(['glab ci retry 5 -R g/p', 'glab ci cancel 3', 'glab mr create', 'git push'])('leaves %s in the person\'s own turn to the normal permission prompt', (command) => {
+      for (const origin of ['user', 'slack']) {
+        writeFileSync(file, JSON.stringify({ origin }))
+        expect(ask('Bash', file, command)).toBe('allow')
+      }
     })
     it.each([
       'glab api projects/1/jobs/2', 'glab api -X GET projects/1', 'glab api --method=get x', 'glab ci status', 'glab ci view', 'glab mr list', 'glab mr view 4',
@@ -84,7 +89,7 @@ describe('the proactive turn guard', () => {
       writeFileSync(file, JSON.stringify({ origin: 'user' }))
       expect(ask('Bash', file, command)).toBe('allow')
     })
-    const origins: (string | null)[] = ['proactive', 'user', 'slack', 'note', 'cycle', 'own', 'garbage', null]
+    const origins: (string | null)[] = ['proactive', 'user', 'slack', 'note', 'cycle', 'own', 'investigation', 'garbage', null]
     const tools = ['Bash', 'Write', 'Read', 'Grep', 'Glob', 'Agent', 'mcp__apiary__offer', 'mcp__claude_ai_Gitlab__create_note']
     for (const origin of origins) {
       it(`origin ${String(origin)}`, () => {
