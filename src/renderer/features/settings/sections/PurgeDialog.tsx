@@ -1,12 +1,12 @@
 import { type JSX, useState } from 'react'
-import type { PurgeRequest, PurgeResult } from '@shared/domain/privacy'
+import type { PurgeItem, PurgeRequest, PurgeResult } from '@shared/domain/privacy'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Modal } from '../../../ui/Modal'
 import { focusAskedFor } from '../../../ui/focusUnlessTyping'
 import { errorMessage } from '@shared/errors'
 import { purgePrivacyData } from '../../../state/privacyStore'
 
-const ITEMS: { key: keyof PurgeRequest; label: string }[] = [
+const ITEMS: { key: PurgeItem; label: string }[] = [
   { key: 'searchIndex', label: 'Search index (rebuilt from your sessions)' },
   { key: 'digests', label: 'Topic digests' },
   { key: 'logs', label: 'Diagnostic logs' },
@@ -15,11 +15,12 @@ const ITEMS: { key: keyof PurgeRequest; label: string }[] = [
   { key: 'pastedImages', label: 'Pasted images' },
   { key: 'scheduledLogs', label: 'Scheduled-message logs' },
   { key: 'sessionMetadata', label: 'Session names and notes' },
+  { key: 'proactiveData', label: 'Proactive mode: offers, goals, activity, learned rules and routines, and the GitLab token' },
 ]
 
 const DEFAULTS: PurgeRequest = {
   searchIndex: true, digests: true, logs: true, residentHistory: true,
-  slackMessages: true, pastedImages: true, scheduledLogs: true, sessionMetadata: false,
+  slackMessages: true, pastedImages: true, scheduledLogs: true, sessionMetadata: false, proactiveData: true,
 }
 
 function size(bytes: number): string {
@@ -28,7 +29,7 @@ function size(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-const labelOf = (key: keyof PurgeRequest): string => ITEMS.find((i) => i.key === key)?.label ?? key
+const labelOf = (key: PurgeItem | 'slackPosts'): string => (key === 'slackPosts' ? 'Regent’s Slack posts' : ITEMS.find((i) => i.key === key)?.label ?? key)
 
 /** Pick what to delete, confirm, then read what was freed and what could not be removed. */
 export function PurgeDialog({ onClose, initialResult }: { onClose: () => void; initialResult?: PurgeResult }): JSX.Element {

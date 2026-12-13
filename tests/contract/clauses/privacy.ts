@@ -4,7 +4,7 @@ import type { Ctx } from '../support'
 
 const NOTHING = {
   searchIndex: false, digests: false, logs: false, residentHistory: false,
-  slackMessages: false, pastedImages: false, scheduledLogs: false, sessionMetadata: false,
+  slackMessages: false, pastedImages: false, scheduledLogs: false, sessionMetadata: false, proactiveData: false,
 }
 
 export function definePrivacyClauses(ctx: Ctx): void {
@@ -24,6 +24,12 @@ export function definePrivacyClauses(ctx: Ctx): void {
       await ctx.api.privacyRevoke('backgroundDigest', false)
       expect((await ctx.api.privacyStatus()).consents).toEqual({})
       await expect.poll(() => ctx.heard.payloads('privacyChanged').at(-1)?.[0].consents).toEqual({})
+    })
+
+    it('a revoke that deletes nothing answers null (the purge result is for a revoke that deleted something)', async () => {
+      await ctx.api.privacyGrant('proactiveRegent')
+      expect(await ctx.api.privacyRevoke('proactiveRegent', false)).toBeNull()
+      expect(await ctx.api.privacyRevoke('spellDictionaries', true)).toBeNull()
     })
 
     it('privacySetStrict off keeps the consents and tells every window', async () => {

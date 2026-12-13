@@ -5,7 +5,7 @@
  * Purge and export answer as main will once they exist. `tests/contract/clauses/privacy.ts` pins it.
  */
 import type { ApiaryApi } from '@shared/api'
-import { cleanPrivacyConsents, PRIVACY_DISCLOSURES, type PrivacyStatus } from '@shared/domain/privacy'
+import { cleanPrivacyConsents, PRIVACY_DISCLOSURES, purgeFor, type PrivacyStatus } from '@shared/domain/privacy'
 import type { Env } from './state'
 
 type PrivacyApiFake = Pick<ApiaryApi, 'privacyStatus' | 'privacyGrant' | 'privacyRevoke' | 'privacySetStrict' | 'privacyPurge' | 'privacyExport'>
@@ -28,11 +28,12 @@ export function privacyApi(env: Env): PrivacyApiFake {
       state.settings = { ...state.settings, privacyConsents: { ...state.settings.privacyConsents, [feature]: { grantedAt: Date.now(), source: 'user' } } }
       changed()
     },
-    privacyRevoke: async (feature) => {
+    privacyRevoke: async (feature, alsoPurge) => {
       const rest = { ...state.settings.privacyConsents }
       delete rest[feature]
       state.settings = { ...state.settings, privacyConsents: rest }
       changed()
+      return alsoPurge && purgeFor(feature) !== null ? { removedBytes: 0, failed: [] } : null
     },
     privacySetStrict: async (strict) => {
       state.settings = { ...state.settings, gdprStrictMode: strict }

@@ -13,7 +13,7 @@ let claudeRoot: string
 
 const ALL: PurgeRequest = {
   searchIndex: true, digests: true, logs: true, residentHistory: true,
-  slackMessages: true, pastedImages: true, scheduledLogs: true, sessionMetadata: true,
+  slackMessages: true, pastedImages: true, scheduledLogs: true, sessionMetadata: true, proactiveData: true,
 }
 
 const emptying = (dir: string): PurgeTarget => ({
@@ -51,6 +51,7 @@ describe('the purge', () => {
         pastedImages: { paths: [join(userData, 'pasted-images')], run: async () => { await images.clear() } },
         scheduledLogs: { paths: [join(userData, 'scheduled')], run: async () => { jobs.clearLogs() } },
         sessionMetadata: { paths: [], run: async () => undefined },
+        proactiveData: { paths: [], run: async () => undefined },
       },
     })
     const result = await service.purge(ALL)
@@ -68,7 +69,7 @@ describe('the purge', () => {
     const result = await createPurgeService({
       roots: [userData],
       targets: {
-        searchIndex: none, digests: none, residentHistory: none, slackMessages: none, scheduledLogs: none, sessionMetadata: none,
+        searchIndex: none, digests: none, residentHistory: none, slackMessages: none, scheduledLogs: none, sessionMetadata: none, proactiveData: none,
         logs: { paths: [join(userData, 'linked')], run: async () => { ran = true } },
         pastedImages: { paths: [claudeRoot], run: async () => { ran = true } },
       },
@@ -85,7 +86,7 @@ describe('the purge', () => {
       roots: [userData],
       targets: {
         searchIndex: { paths: [], run: async () => { throw new Error('index busy') } },
-        digests: null, residentHistory: none, slackMessages: none, scheduledLogs: none, sessionMetadata: none, pastedImages: none,
+        digests: null, residentHistory: none, slackMessages: none, scheduledLogs: none, sessionMetadata: none, proactiveData: none, pastedImages: none,
         logs: emptying(join(userData, 'logs')),
       },
     }).purge(ALL)
@@ -107,7 +108,7 @@ describe('the purge', () => {
     const result = await createPurgeService({
       roots: [userData, dbDir],
       targets: {
-        digests: none, residentHistory: none, slackMessages: none, scheduledLogs: none, sessionMetadata: none, logs: none,
+        digests: none, residentHistory: none, slackMessages: none, scheduledLogs: none, sessionMetadata: none, proactiveData: none, logs: none,
         searchIndex: { paths: [join(dbDir, 'search.db')], run: async () => { rmSync(join(dbDir, 'search.db')) } },
         pastedImages: emptying(outside),
       },
@@ -118,12 +119,27 @@ describe('the purge', () => {
     expect(existsSync(join(outside, 'keep.txt'))).toBe(true)
   })
 
+  it('files a failed Slack post deletion under its own item, and still purges the items', async () => {
+    const none = { paths: [], run: async () => undefined }
+    let ran = 0
+    const result = await createPurgeService({
+      roots: [userData],
+      targets: {
+        searchIndex: none, digests: none, residentHistory: none, scheduledLogs: none, sessionMetadata: none, pastedImages: none, logs: none,
+        slackMessages: { paths: [], run: async () => { ran += 1 } }, proactiveData: none,
+      },
+      slackPosts: async () => { throw new Error('2 of 3 posts could not be deleted: ratelimited') },
+    }).purge({ ...ALL, searchIndex: false, digests: false, logs: false, residentHistory: false, pastedImages: false, scheduledLogs: false, sessionMetadata: false, proactiveData: false, deleteRecentSlackPosts: true })
+    expect(result.failed).toEqual([{ item: 'slackPosts', reason: '2 of 3 posts could not be deleted: ratelimited' }])
+    expect(ran).toBe(1)
+  })
+
   it('does only what was asked', async () => {
     writeFileSync(join(userData, 'logs', 'apiary.log'), 'x')
     const none = { paths: [], run: async () => undefined }
     await createPurgeService({
       roots: [userData],
-      targets: { searchIndex: none, digests: none, residentHistory: none, slackMessages: none, scheduledLogs: none, sessionMetadata: none, pastedImages: none, logs: emptying(join(userData, 'logs')) },
+      targets: { searchIndex: none, digests: none, residentHistory: none, slackMessages: none, scheduledLogs: none, sessionMetadata: none, proactiveData: none, pastedImages: none, logs: emptying(join(userData, 'logs')) },
     }).purge({ ...ALL, logs: false })
     expect(readdirSync(join(userData, 'logs'))).toEqual(['apiary.log'])
   })

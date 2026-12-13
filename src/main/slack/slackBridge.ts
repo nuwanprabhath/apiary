@@ -195,6 +195,9 @@ export class SlackBridge {
     return first
   }
 
+  /** Removes a message the bot posted; one already gone is not an error. */
+  async deletePost(channel: string, ts: string): Promise<void> { await this.api.deletePost(channel, ts) }
+
   /** The owner's messages waiting in `thread`, or the message `ts` there, were acted on: eyes off, a tick on. */
   async actioned(thread: string, ts: string | null = null): Promise<void> {
     const taken = this.tasks.takeReceipts(thread, ts)

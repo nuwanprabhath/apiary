@@ -1,7 +1,7 @@
 import { lstat, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { errorMessage } from '@shared/errors'
-import type { PurgeRequest, PurgeResult } from '@shared/domain/privacy'
+import type { PurgeItem, PurgeRequest, PurgeResult } from '@shared/domain/privacy'
 import { realPathInside } from '../fs/confine'
 import { log } from '../log/logger'
 
@@ -16,7 +16,12 @@ export interface PurgeServiceDeps {
    *  lives elsewhere); every target path must be inside one of them by real path. */
   roots: string[]
   /** null: this item cannot be purged in this build (its store does not exist). */
-  targets: Record<keyof PurgeRequest, PurgeTarget | null>
+  targets: Record<PurgeItem, PurgeTarget | null>
+  /**
+   * Deletes Regent's recent Slack posts (main decides how far back) when a request asks. Runs before the
+   * items, because the proactive data it reads the posts from is one of them. null: not available here.
+   */
+  slackPosts?: (() => Promise<void>) | null
 }
 
 /** Bytes under `path`, never following a symlink; 0 for a path that is not there. */
@@ -57,7 +62,15 @@ export function createPurgeService(deps: PurgeServiceDeps): { purge(req: PurgeRe
   return {
     purge: async (req) => {
       const result: PurgeResult = { removedBytes: 0, failed: [] }
-      for (const item of Object.keys(deps.targets) as (keyof PurgeRequest)[]) {
+      if (req.deleteRecentSlackPosts === true) {
+        try {
+          if (deps.slackPosts === undefined || deps.slackPosts === null) throw new Error('Not available here.')
+          await deps.slackPosts()
+        } catch (e) {
+          result.failed.push({ item: 'slackPosts', reason: errorMessage(e) })
+        }
+      }
+      for (const item of Object.keys(deps.targets) as PurgeItem[]) {
         if (!req[item]) continue
         const target = deps.targets[item]
         if (target === null) { result.failed.push({ item, reason: 'Not available here.' }); continue }
@@ -75,7 +88,7 @@ export function createPurgeService(deps: PurgeServiceDeps): { purge(req: PurgeRe
         }
         result.removedBytes += Math.max(0, before - await sizes())
       }
-      log.info('privacy', 'purge', { items: Object.keys(req).filter((k) => req[k as keyof PurgeRequest]).length, failed: result.failed.length, removedBytes: result.removedBytes })
+      log.info('privacy', 'purge', { items: Object.keys(req).filter((k) => req[k as PurgeItem] === true).length, failed: result.failed.length, removedBytes: result.removedBytes })
       return result
     },
   }

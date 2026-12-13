@@ -563,7 +563,7 @@ export const IPC = {
   proactiveChanged: event<[state: ProactiveState]>('apiary:proactive-changed'),
   privacyStatus: invoke<[], PrivacyStatus>('apiary:privacy-status', tuple()),
   privacyGrant: invoke<[feature: PrivacyFeature], void>('apiary:privacy-grant', tuple(isPrivacyFeature)),
-  privacyRevoke: invoke<[feature: PrivacyFeature, alsoPurge: boolean], void>('apiary:privacy-revoke', tuple(isPrivacyFeature, bool)),
+  privacyRevoke: invoke<[feature: PrivacyFeature, alsoPurge: boolean], PurgeResult | null>('apiary:privacy-revoke', tuple(isPrivacyFeature, bool)),
   privacySetStrict: invoke<[strict: boolean], void>('apiary:privacy-set-strict', tuple(bool)),
   privacyPurge: invoke<[req: PurgeRequest], PurgeResult>('apiary:privacy-purge', tuple(isPurgeRequest)),
   privacyExport: invoke<[], string | null>('apiary:privacy-export', tuple()),

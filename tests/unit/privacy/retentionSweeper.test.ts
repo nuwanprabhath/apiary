@@ -47,6 +47,7 @@ const world = (over: Partial<RetentionSweeperDeps> = {}): RetentionSweeperDeps &
     },
     residentPrograms: { pruneOlderThanDays: async (days) => { forgotten.push(`programs:${String(days)}`); return 4 } },
     slackAwaiting: null,
+    proactive: null,
     now: () => NOW,
     setTimer: (fn, ms) => setTimeout(fn, ms),
     clearTimer: (t) => { clearTimeout(t as NodeJS.Timeout) },

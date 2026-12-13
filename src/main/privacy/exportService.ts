@@ -17,6 +17,8 @@ export interface ExportServiceDeps {
   }[]
   /** The settings as stored. No credential lives there: the Slack token is in slack.json, encrypted. */
   settings: () => object
+  /** Proactive Regent's files, the agent token left out; null where proactive mode is not built. */
+  proactive?: (() => { main: object; actions: object; settings: object }) | null
 }
 
 const README = `This folder is a copy of what Apiary keeps about you on this computer.
@@ -25,6 +27,8 @@ digests.json        Topic summaries Apiary wrote of your Claude Code sessions (s
                     summary, keywords, references, line range).
 residents/<id>/     For each resident agent: history.json (its chat) and notes.json (what it noted);
                     for Scout also tka.json (the tickets, comments and judgments it keeps).
+proactive/          What proactive mode keeps: offers, goals and activity (proactive.json), what you did
+                    that it learned from (proactive-actions.json), and its rules and routines (settings.json).
 settings.json       Your Apiary settings.
 
 Not included: your Claude Code transcripts (they are Claude Code's, under ~/.claude), the search
@@ -54,6 +58,14 @@ export function createExportService(deps: ExportServiceDeps): { export(): Promis
           return null
         })
         if (program !== null) writePrivateText(join(space, basename(program.file)), program.text)
+      }
+      const proactive = deps.proactive?.() ?? null
+      if (proactive !== null) {
+        const folder = join(dir, 'proactive')
+        ensurePrivateDir(folder)
+        writePrivateText(join(folder, 'proactive.json'), asJsonText(proactive.main))
+        writePrivateText(join(folder, 'proactive-actions.json'), asJsonText(proactive.actions))
+        writePrivateText(join(folder, 'settings.json'), asJsonText(proactive.settings))
       }
       writePrivateText(join(dir, 'settings.json'), asJsonText(deps.settings()))
       writePrivateText(join(dir, 'README.txt'), README)
