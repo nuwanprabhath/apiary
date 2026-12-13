@@ -65,7 +65,7 @@ its thread is your answer: `yes`, `no`, a choice number, or any other text as an
 on an offer with several choices counts as an edit, so name the number. At most one non-urgent post goes out every
 30 minutes; the rest are batched. Posts do not name people unless you ask.
 
-Commands in the channel: `off today` (treats you as outside your hours until tomorrow: Regent holds everything but urgent, and
+Commands in the channel: `off today` (treats you as outside your hours until tomorrow: routine posts wait, and
 what is important or urgent still reaches Slack), `back` (resume), `pause 2h` (pause for a time; a restart
 ends it), `brief` (the brief now) and `goals` (your open goals). These answer even when proactive mode is off.
 

@@ -35,7 +35,7 @@ offer's approval once. CI writes go through the `ci_job` tool, in GitLab's own w
 
 A session started to investigate an offer (`investigations.ts`) is marked in the main proactive file as
 soon as it has an id. Edit, Write and NotebookEdit are denied; it never runs in `bypassPermissions`
-or `acceptEdits`; the bash guard blocks pushes, GitLab writes and a plain `git commit`. Its shell can
+or `acceptEdits`; the bash guard blocks pushes and GitLab writes, and the deny list refuses a plain `git commit`. Its shell can
 still change local files (`sed -i`, redirects, `rm`, a commit behind a wrapper). This holds on every start
 path: terminal respawn, resume, fork and reload. The mark follows the session across `/clear` and
 fork and survives archive and restore, and a scheduled message into it is refused. When the guard
@@ -61,10 +61,10 @@ Bash command and refuses `git push` and GitLab writes in any turn.
 - `git push` credentials: a push uses the user's own git credentials, not the GitLab token below;
   only the bash guard refuses it.
 
- Deny rules are unproven against real Claude Code until a
-claude-compat case exists; the final review tracks that case.
+The deny rules are unproven against real Claude Code until a claude-compat case exists; the final
+review tracks that case.
 
-## The read-only GitLab token
+## The GitLab token for reads
 
 Optional. It is set only on the work machine (a remote window cannot set it), and sealed with the
 OS keychain (`agentToken.ts`, kept in the main proactive file). It is unsealed per launch and given to

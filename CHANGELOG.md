@@ -35,7 +35,7 @@ All notable changes to Apiary are documented here. Format follows
 
 ### Security
 
-- An optional read-only GitLab token for Regent and investigation sessions makes any GitLab write from their shells fail at the server. It is kept sealed by the keychain and never shown to a window (`proactiveSetAgentToken`).
+- An optional GitLab token for reads: when you set one (make it read-only), Regent's GitLab lookups and the `glab` calls in its shells use it instead of your login. A `git push` still uses your own git credentials. It is kept sealed by the keychain and never shown to a window (`proactiveSetAgentToken`).
 
 ## [1.108.35] - 2026-12-12
 
