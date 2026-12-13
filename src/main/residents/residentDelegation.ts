@@ -91,6 +91,7 @@ export class ResidentOutside {
   }
 
   /** What started the resident's turn now running, or its last one. */
+  kindOf(id: string): string | null { return this.deps.all().find((r) => r.config.id === id)?.config.kind ?? null }
   currentOrigin(id: string): ResidentTurnOrigin { return this.deps.require(id).chat.lastOrigin ?? 'own' }
 
   /** claude is sent `text`; the chat shows `label` as a chip. */

@@ -304,9 +304,10 @@ export class ResidentService {
       },
       setAttention: (id, attention) => { this.setAttention(id, attention) },
       names: () => this.names(),
-      ask: (fromId, toName, text) => this.ask(fromId, toName, text),
-      check: (fromId, toName) => this.check(fromId, toName),
+      ask: (from, to, text) => this.ask(from, to, text),
+      check: (from, to) => this.check(from, to),
       setActivity: (id, text) => { this.require(id).chat.setOwnActivity(text) },
+      kindOf: (id) => this.outside.kindOf(id),
       currentOrigin: (id) => this.outside.currentOrigin(id),
     }
   }

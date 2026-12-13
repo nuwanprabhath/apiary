@@ -7,6 +7,7 @@ import type { DeskControls } from './deskControl'
 import { fail, ok, reportSpent, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
 
 const NOT_CONNECTED = 'Slack is not connected on this machine.'
+const UNKNOWN_CALLER = 'This call could not be tied to a resident, so nothing was done.'
 const PROACTIVE_OFF = 'Proactive mode is off, so nothing was done.'
 const TASK_ID = /^\d{9,12}\.\d{1,8}$/
 const DESK_TEXT_MAX = 20000
@@ -39,7 +40,10 @@ function optionalTask(v: unknown): string | null | { problem: string } {
  */
 async function withWrite(deps: ToolDeps, residentId: string, action: OfferAction, offerId: string | null, body: (desk: DeskControls) => Promise<ToolResult> | ToolResult): Promise<ToolResult> {
   // Only Regent has proactive turns; any other resident keeps the behaviour it had before proactive mode.
-  if (deps.residents.names().find((r) => r.id === residentId)?.kindId !== REGENT_KIND) return withDesk(deps, body)
+  // The kind is read whether or not the resident is still enabled: a Regent turned off mid-turn is still Regent.
+  const kind = deps.residents.kindOf(residentId)
+  if (kind === null) return fail(UNKNOWN_CALLER)
+  if (kind !== REGENT_KIND) return withDesk(deps, body)
   const origin = deps.residents.currentOrigin(residentId)
   const control = deps.proactive?.() ?? null
   if (control === null) {

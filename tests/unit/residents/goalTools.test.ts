@@ -33,7 +33,7 @@ function setup() {
   } satisfies ProactiveControl
   const deps: ToolDeps = {
     knowledge: null, session: () => null, openSession: () => {}, openTabs: () => [], focusedWindow: () => null,
-    residents: { statusText: () => '', setAttention: () => {}, setActivity: () => {}, names: () => [], ask: () => ({ id: 'r', name: 'r' }), check: () => ({ id: 'r', name: 'r' }), currentOrigin: () => 'user' },
+    residents: { statusText: () => '', setAttention: () => {}, setActivity: () => {}, names: () => [], ask: () => ({ id: 'r', name: 'r' }), check: () => ({ id: 'r', name: 'r' }), kindOf: () => 'regent', currentOrigin: () => 'user' },
     proactive: () => control,
   }
   const tools = toolsFor(['proactive.offer'])

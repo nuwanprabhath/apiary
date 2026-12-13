@@ -1,4 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { CodeCipher } from '../../../src/main/fs/codeCipher'
+import { log } from '../../../src/main/log/logger'
+import { AgentToken } from '../../../src/main/proactive/agentToken'
+import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
 import { GlabQueue, type GlabExec } from '../../../src/main/proactive/glabQueue'
 import { fixture } from './gitlabFixtures'
 
@@ -110,6 +117,21 @@ describe('GlabQueue', () => {
     expect(h.call(1).env).toEqual({ GITLAB_TOKEN: 'set later' })
     h.call(1).release('[]')
     await second
+  })
+  it('agentGet runs without the token env when the stored token cannot be decrypted', async () => {
+    const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
+    const dir = mkdtempSync(join(tmpdir(), 'glab-token-'))
+    const store = new ProactiveStore({ main: join(dir, 'p.json'), actions: join(dir, 'a.json') })
+    const cipher: CodeCipher = { available: async () => true, encrypt: async (t) => t, decrypt: async () => { throw new Error('sealed by another build') } }
+    const token = new AgentToken(store, cipher)
+    await token.set('glpat-readonly-1234')
+    const h = harness(undefined, () => token.env())
+    const read = h.queue.agentGet('/projects/1/jobs/3')
+    await vi.waitFor(() => expect(h.calls).toHaveLength(1))
+    expect(h.call(0).env).toBeUndefined()
+    h.call(0).release('[]')
+    await read
+    warn.mockRestore()
   })
   it('ciJob runs glab ci retry under the plain env', async () => {
     const h = harness()

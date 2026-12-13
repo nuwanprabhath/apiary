@@ -30,7 +30,7 @@ function deps(desk: DeskControls | null): ToolDeps {
     residents: {
       statusText: () => '', setAttention: () => {}, setActivity: () => {},
       names: () => [{ id: 'mr', name: 'MR desk', kindId: 'mr-desk', state: 'idle', setupNeeded: null }],
-      ask: () => ({ id: 'mr', name: 'MR desk' }), check: () => ({ id: 'mr', name: 'MR desk' }), currentOrigin: () => 'user',
+      ask: () => ({ id: 'mr', name: 'MR desk' }), check: () => ({ id: 'mr', name: 'MR desk' }), kindOf: () => 'mr-desk', currentOrigin: () => 'user',
     },
     desk: () => desk,
   }

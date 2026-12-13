@@ -32,10 +32,10 @@ function control(over: Partial<ProactiveControl> = {}) {
   } satisfies ProactiveControl
 }
 /** `origin` is what Regent's own turn started from; any other resident is on a person's request. */
-function deps(c: ProactiveControl | null, driveOver: Partial<DeskControls['drive']> = {}, origin: ResidentTurnOrigin = 'proactive'): ToolDeps {
+function deps(c: ProactiveControl | null, driveOver: Partial<DeskControls['drive']> = {}, origin: ResidentTurnOrigin = 'proactive', kinds: Record<string, string> = { regent: 'regent', 'res-1': 'mr-desk' }): ToolDeps {
   return {
     knowledge: null, session: (id) => (id === SID ? { title: 'T' } : null), openSession: () => {}, openTabs: () => [], focusedWindow: () => null,
-    residents: { statusText: () => '', setAttention: () => {}, setActivity: () => {}, names: () => [{ id: 'regent', name: 'Regent', kindId: 'regent', state: 'idle', setupNeeded: null }, { id: 'res-1', name: 'MR desk', kindId: 'mr-desk', state: 'idle', setupNeeded: null }], ask: () => ({ id: 'res-1', name: 'MR desk' }), check: () => ({ id: 'res-1', name: 'MR desk' }), currentOrigin: (id) => (id === 'regent' ? origin : 'user') },
+    residents: { statusText: () => '', setAttention: () => {}, setActivity: () => {}, names: () => [{ id: 'regent', name: 'Regent', kindId: 'regent', state: 'idle', setupNeeded: null }, { id: 'res-1', name: 'MR desk', kindId: 'mr-desk', state: 'idle', setupNeeded: null }], ask: () => ({ id: 'res-1', name: 'MR desk' }), check: () => ({ id: 'res-1', name: 'MR desk' }), kindOf: (id) => kinds[id] ?? null, currentOrigin: (id) => (id === 'regent' ? origin : 'user') },
     ...(c === null ? {} : { proactive: () => c }),
     desk: () => ({
       drive: {
@@ -185,6 +185,19 @@ describe('proactive tools', () => {
     expect(c.gate).not.toHaveBeenCalled()
     expect(await call('send_to_session', { sessionId: SID, text: 'go' }, deps(c))).toEqual({ text: 'Make an offer first.', isError: true })
     expect(c.gate).toHaveBeenCalledWith(expect.objectContaining({ origin: 'proactive' }))
+  })
+  it('a Regent turned off mid-turn (no longer listed) is still gated, and a caller nobody knows is refused', async () => {
+    const send = vi.fn(async () => 'sent' as const)
+    const c = control({ gate: vi.fn((): ReturnType<ProactiveControl['gate']> => ({ ok: false, why: 'Shadow mode is on.' })) })
+    const base = deps(c, { send })
+    const disabled: ToolDeps = { ...base, residents: { ...base.residents, names: () => [] } }
+    expect(await call('send_to_session', { sessionId: SID, text: 'go' }, disabled)).toEqual({ text: 'Shadow mode is on.', isError: true })
+    expect(await call('ci_job', { op: 'cancel', project: 'g/p', jobId: 2 }, disabled)).toEqual({ text: 'Shadow mode is on.', isError: true })
+    expect(send).not.toHaveBeenCalled()
+    const stranger = deps(c, { send }, 'proactive', {})
+    expect(await call('send_to_session', { sessionId: SID, text: 'go' }, stranger)).toEqual({ text: expect.stringMatching(/could not be tied to a resident/) as string, isError: true })
+    expect((await call('ci_job', { op: 'cancel', project: 'g/p', jobId: 2 }, stranger)).isError).toBe(true)
+    expect(send).not.toHaveBeenCalled()
   })
   it('caps the report text at 500 characters', async () => {
     const report = vi.fn((_id: string, _text: string) => 'Reported.')

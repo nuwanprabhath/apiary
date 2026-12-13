@@ -116,6 +116,7 @@ export const PROACTIVE_TOOLS: Tool[] = [
     },
     run: (a, call, deps) => withProactive(deps, async (c) => {
       const action: OfferAction = { kind: 'ciJob', op: a.op, project: a.project, jobId: a.jobId }
+      if (deps.residents.kindOf(call.residentId) === null) return fail('This call could not be tied to a resident, so nothing was done.')
       const origin = deps.residents.currentOrigin(call.residentId)
       const gate = c.gate({ action, offerId: a.offerId, origin })
       if (!gate.ok) return fail(gate.why)

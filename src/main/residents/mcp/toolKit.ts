@@ -92,6 +92,8 @@ export interface ResidentControl {
   ask(fromId: string, toName: string, text: string): { id: string; name: string }
   /** Runs the other resident's cycle now; throws, in words, when it cannot. */
   check(fromId: string, toName: string): { id: string; name: string }
+  /** The kind of a configured resident, enabled or not (a claude turned off mid-turn keeps running); null for an id that is none. */
+  kindOf(residentId: string): string | null
   /** What started the turn the resident is in, or its last one (`own` before any). */
   currentOrigin(residentId: string): ResidentTurnOrigin
 }
