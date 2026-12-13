@@ -117,4 +117,33 @@ describe('settings', () => {
     await userEvent.fill(page.getByTestId('setting-terminal-path-segments'), '2')
     await expect.element(preview).toMatchTextContent('~/.../paratoo-fdcp.worktrees/pipeline-issues')
   })
+
+  describe('a plugin\'s own settings', () => {
+    // As main reports the GitLab merge-request plugin: one field it declares, on by default.
+    const GITLAB_MR = {
+      id: 'gitlab-mr', name: 'GitLab merge request', description: null, enabled: true, values: {},
+      fields: [{ kind: 'string' as const, key: 'targetBranch', label: 'Target branch for new merge requests', default: '' }],
+    }
+    const openPlugins = async (): Promise<void> => {
+      const { fake } = await renderApp({ plugins: [GITLAB_MR] })
+      await openSettings(fake)
+      await userEvent.click(page.getByTestId('settings-nav-plugins'))
+    }
+
+    it('are drawn from what it declares, under the plugin itself', async () => {
+      await openPlugins()
+      // Everything about this section is generic: the field exists because the plugin declared it.
+      const block = page.getByTestId('plugin-gitlab-mr')
+      await expect.element(block).toMatchTextContent('GitLab merge request')
+      await expect.element(block.getByTestId('plugin-setting-gitlab-mr-targetBranch')).toBeVisible()
+    })
+
+    it('are hidden while the plugin is off', async () => {
+      await openPlugins()
+      await expect.element(page.getByTestId('plugin-setting-gitlab-mr-targetBranch')).toBeVisible()
+      await userEvent.click(page.getByTestId('setting-plugin-gitlab-mr'))
+      await until(() => document.querySelector('[data-testid="plugin-setting-gitlab-mr-targetBranch"]') === null)
+      expect(page.getByTestId('plugin-setting-gitlab-mr-targetBranch').elements()).toHaveLength(0)
+    })
+  })
 })
