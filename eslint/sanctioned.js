@@ -461,7 +461,7 @@ export const SANCTIONED = [
     description: 'Outside text is fenced for a resident only by the fence helpers.',
     message:
       'Fence it with `fenceLine(text, max)` (one line) or `fenceBlock(text, max)` (keeps line breaks) from @shared/text; name the marks with `UNTRUSTED_OPEN`/`UNTRUSTED_CLOSE` and strip them with `withoutFences`. ' +
-      'Three hand-built fences in 1.109 could be closed from inside: `replace(/>>>/g, ...)` is not idempotent, so `>>>>>>` still left a `>>>` (snapshot.ts, slackDesk.ts), and historyScan.ts put topic titles in raw.',
+      'A hand-built fence can be closed from inside: `replace(/>>>/g, ...)` is not idempotent, so `>>>>>>` still leaves a `>>>`.',
   },
   {
     name: 'no-cast-through-unknown',
