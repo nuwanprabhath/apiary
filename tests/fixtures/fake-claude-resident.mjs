@@ -20,6 +20,8 @@
 //                                                            keeps a group of the tool's answer for `{{x}}` later
 //   a scenario key starting with `*` matches a message that merely contains the rest of the key
 //   { "text": "…" }                                        streamed text ({decision} is the last answer)
+//   { "then": [step] }                                     after this turn's result, a turn of claude's own
+//                                                            (a background task ended) runs these steps, before any queued message
 // and any step may carry "until": "<name>", which holds after it (a text holds after its first word)
 // until the file `<scenario dir>/release-<name>` exists, so a spec can observe each state.
 import { randomUUID } from 'node:crypto'
@@ -104,6 +106,8 @@ function ask(tool, input) {
 
 /** Values a step captured from a tool's answer, for `{{name}}` in a later step's args. */
 const captured = {}
+/** Steps of turns claude opens on its own once the current turn's `result` is out (a background task ended), before any queued message. */
+const ownTurns = []
 
 async function runScript(script, steps) {
   let decision = 'none'
@@ -121,6 +125,8 @@ async function runScript(script, steps) {
       toolUse(step.mcp, given)
       const said = await callTool(step.mcp, given)
       if (step.capture !== undefined) captured[step.capture.as] = new RegExp(step.capture.pattern).exec(said)?.[1] ?? ''
+    } else if (step.then !== undefined) {
+      ownTurns.push(step.then)
     } else if (step.ask !== undefined) {
       const reply = await ask(step.ask.tool, { command: step.ask.command })
       decision = reply?.behavior === 'allow' ? 'allowed' : 'denied'
@@ -143,6 +149,11 @@ async function answer(question) {
     await stream(`MCP FAILED: ${e instanceof Error ? e.message : String(e)}`)
   }
   out({ type: 'result', subtype: 'success', session_id: sessionId, is_error: false })
+  while (ownTurns.length > 0) {
+    const steps = ownTurns.shift()
+    try { await runScript(JSON.parse(readFileSync(scenarioFile, 'utf8')), steps) } catch (e) { await stream(`MCP FAILED: ${e instanceof Error ? e.message : String(e)}`) }
+    out({ type: 'result', subtype: 'success', session_id: sessionId, is_error: false })
+  }
 }
 
 let queue = Promise.resolve()

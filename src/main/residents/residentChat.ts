@@ -372,7 +372,8 @@ export class ResidentChat {
     const own = line.parent_tool_use_id === null || line.parent_tool_use_id === undefined
     if (line.type === 'stream_event' && own) { this.openOwnTurn(); this.streamed(line.event); return }
     if (line.type === 'assistant' && own) { this.openOwnTurn(); this.assistant(line.message); return }
-    if (line.type === 'result') this.origins.answered()
+    // A turn claude opened itself (a background task ended) answered none of the lines written to it.
+    if (line.type === 'result' && (this.turn?.ownStartAttentionWrites ?? null) === null) this.origins.answered()
     if (line.type === 'result') this.endTurn(this.turn?.message.text === '' && typeof line.result === 'string' ? line.result : null)
   }
 

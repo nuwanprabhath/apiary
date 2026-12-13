@@ -35,4 +35,28 @@ describe('a proactive wake queued behind a turn', () => {
     await w.residents.send('regent', 'hello')
     expect(w.residents.outside.currentOrigin('regent')).toBe('user')
   }, 60_000)
+
+  it('a turn claude opens itself when a background task ends answers no queued line: the person\'s next turn stays proactive until the wake\'s own result', async () => {
+    world = await buildWorld()
+    const w = world
+    const send = vi.spyOn(w.driver, 'send')
+    w.script({
+      'go': [{ text: 'Started a task.', until: 'u' }, { then: [{ text: 'The task finished.' }] }],
+      '[Proactive signals P': [{ until: 'p' }, { mcp: 'send_to_session', args: { sessionId: EXISTING, text: 'go on' } }, { text: 'P done.' }],
+      'hello': [{ text: 'Hi.' }],
+    })
+    await w.residents.send('regent', 'go')
+    await w.residents.outside.sendProactive('regent', '[Proactive signals P]\nwake')
+    release(w, 'u')
+    await vi.waitFor(() => { expect(said(w)).toContain('The task finished.') }, SLOW)
+    await vi.waitFor(() => { expect(w.residents.list().find((r) => r.id === 'regent')?.state).not.toBe('working') }, SLOW)
+    await w.residents.send('regent', 'hello')
+    expect(w.residents.outside.currentOrigin('regent')).toBe('proactive')
+    release(w, 'p')
+    await vi.waitFor(() => { expect(said(w).join('\n')).toMatch(/MCP FAILED: send_to_session/) }, SLOW)
+    expect(send).not.toHaveBeenCalled()
+    await vi.waitFor(() => { expect(said(w)).toContain('Hi.') }, SLOW)
+    await w.residents.send('regent', 'hello')
+    expect(w.residents.outside.currentOrigin('regent')).toBe('user')
+  }, 60_000)
 })

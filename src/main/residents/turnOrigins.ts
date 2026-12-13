@@ -5,9 +5,10 @@ import type { ResidentTurnOrigin } from '@shared/domain/residents'
  * first, and the origin the turn guard holds. Claude may answer a line that arrived mid-turn in that
  * turn or in one of its own after the `result`, so a proactive line counts as unanswered until a
  * `result` of its own could have answered it: until then every turn is held as `proactive`, a
- * person's line included. Each `result` answers at least the oldest line; when claude folded several
- * lines into one turn the rest stay counted until later results, which holds a turn too many, never
- * one too few.
+ * person's line included. Each `result` answers at least the oldest line, except one of a turn claude
+ * opened itself (a background task ended), which answers none; when claude folded several lines into
+ * one turn, or a line joined a turn of its own, the rest stay counted until later results, which holds
+ * a turn too many, never one too few.
  */
 export class TurnOrigins {
   private unanswered: ResidentTurnOrigin[] = []
