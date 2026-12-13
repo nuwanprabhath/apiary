@@ -15,7 +15,10 @@
 //   { "tool": "Agent", "description": "…" } / { "tool": "WebSearch", "query": "…" }
 //   { "mcp": "set_attention", "args": { … } }               a real call to Apiary's MCP server
 //   { "ask": { "tool": "Bash", "command": "…" } }            a can_use_tool request; waits for the answer
-//   { "text": "…" }                                          streamed text ({decision} is the last answer)
+//   { "mcp": "offer", "args": { "summary": "{{x}}" }, "capture": { "as": "x", "pattern": "Offered (\\S+?)\\." } }
+//                                                            keeps a group of the tool's answer for `{{x}}` later
+//   a scenario key starting with `*` matches a message that merely contains the rest of the key
+//   { "text": "…" }                                        streamed text ({decision} is the last answer)
 // and any step may carry "until": "<name>", which holds after it (a text holds after its first word)
 // until the file `<scenario dir>/release-<name>` exists, so a spec can observe each state.
 import { randomUUID } from 'node:crypto'
@@ -98,6 +101,9 @@ function ask(tool, input) {
   return new Promise((resolve) => { answers.set(requestId, resolve) })
 }
 
+/** Values a step captured from a tool's answer, for `{{name}}` in a later step's args. */
+const captured = {}
+
 async function runScript(script, steps) {
   let decision = 'none'
   for (const step of steps) {
@@ -110,8 +116,10 @@ async function runScript(script, steps) {
     } else if (step.tool === 'Agent') rawToolUse('Agent', { description: step.description, prompt: step.description })
     else if (step.tool === 'WebSearch') rawToolUse('WebSearch', { query: step.query })
     else if (step.mcp !== undefined) {
-      toolUse(step.mcp, step.args ?? {})
-      await callTool(step.mcp, step.args ?? {})
+      const given = JSON.parse(JSON.stringify(step.args ?? {}), (_k, v) => (typeof v === 'string' ? v.replace(/\{\{(\w+)\}\}/g, (_m, n) => captured[n] ?? '') : v))
+      toolUse(step.mcp, given)
+      const said = await callTool(step.mcp, given)
+      if (step.capture !== undefined) captured[step.capture.as] = new RegExp(step.capture.pattern).exec(said)?.[1] ?? ''
     } else if (step.ask !== undefined) {
       const reply = await ask(step.ask.tool, { command: step.ask.command })
       decision = reply?.behavior === 'allow' ? 'allowed' : 'denied'
@@ -126,7 +134,7 @@ async function answer(question) {
   try {
     await connect()
     const script = scenarioFile === undefined ? null : JSON.parse(readFileSync(scenarioFile, 'utf8'))
-    const key = Object.keys(script?.scenarios ?? {}).find((k) => question.startsWith(k))
+    const key = Object.keys(script?.scenarios ?? {}).find((k) => (k.startsWith('*') ? question.includes(k.slice(1)) : question.startsWith(k)))
     if (key === undefined) await regentAnswer(question)
     else await runScript(script, script.scenarios[key])
   } catch (e) {

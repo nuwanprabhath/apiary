@@ -298,6 +298,8 @@ export async function launchApiary(
     pickFolder?: string
     /** Which title bar windows get (`APIARY_WINDOW_CHROME`): drives the custom one on any OS. */
     windowChrome?: 'custom' | 'mac' | 'system'
+    /** Further environment for the app (a stand-in server's `APIARY_SLACK_API`, a fake's world file); a relaunch keeps it. */
+    extraEnv?: Record<string, string>
     /** Further settings to seed the fresh profile with, alongside `claudeBin`. */
     settings?: Record<string, unknown>
     /** Files to write into the fresh `--user-data-dir` before launch, by name (the load benchmark seeds `session-layout.json`). */
@@ -451,6 +453,7 @@ export async function launchApiary(
     ...(opts.windowChrome !== undefined ? { APIARY_WINDOW_CHROME: opts.windowChrome } : {}),
     APIARY_FAKE_CODE_LOG: vsCodeLog,
     ...packagedIsolationEnv(home, opts.configRoot ?? home),
+    ...opts.extraEnv,
   })
   const app = await electron.launch({
     // Every launch gets its own Chromium profile dir under the throwaway `home` this call

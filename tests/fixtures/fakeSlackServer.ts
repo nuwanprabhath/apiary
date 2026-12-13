@@ -40,7 +40,7 @@ export async function fakeSlackServer(): Promise<FakeSlackServer> {
     const chunks: Buffer[] = []
     req.on('data', (c: Buffer) => chunks.push(c))
     req.on('end', () => {
-      const method = (req.url ?? '').replace(/^\//, '').split('?')[0]
+      const method = (req.url ?? '').replace(/^\//, '').split('?')[0] ?? ''
       answer(method, new URLSearchParams(Buffer.concat(chunks).toString('utf8')))
         .then((body) => ({ ok: true, ...body }), (e: unknown) => ({ ok: false, error: e instanceof SlackApiError ? e.code : 'internal_error' }))
         .then((body) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(body)) })
