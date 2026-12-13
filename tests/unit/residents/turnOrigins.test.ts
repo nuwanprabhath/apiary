@@ -38,6 +38,38 @@ describe('the origin a turn carries while earlier lines are unanswered', () => {
     expect(o.written('user', 'next')).toBe('user')
   })
 
+  it('a later replay clears every earlier line still unreplayed: claude takes input in order, so those were dropped', () => {
+    const o = new TurnOrigins()
+    o.written('user', 'go')
+    o.replayed('go')
+    o.written('proactive', 'wake')
+    o.answered()
+    // The interrupt dropped the wake: the person's next line still opens proactive.
+    expect(o.written('user', 'hello')).toBe('proactive')
+    o.replayed('hello')
+    o.answered()
+    expect(o.written('user', 'again')).toBe('user')
+  })
+
+  it('a later replay clears earlier lines even before its result, and leaves later unreplayed lines alone', () => {
+    const o = new TurnOrigins()
+    o.written('proactive', 'wake 1')
+    o.written('note', 'n')
+    o.written('user', 'hello')
+    o.written('proactive', 'wake 2')
+    o.replayed('hello')
+    expect(o.written('user', 'x')).toBe('proactive')
+    o.answered()
+    // wake 1 and the note were dropped; wake 2 still waits for its own replay and result.
+    expect(o.written('user', 'y')).toBe('proactive')
+    o.replayed('wake 2')
+    o.answered()
+    o.replayed('x')
+    o.replayed('y')
+    o.answered()
+    expect(o.written('user', 'z')).toBe('user')
+  })
+
   it('a queued note or cycle line keeps a person\'s next turn at that origin until it is answered', () => {
     const o = new TurnOrigins()
     expect(o.written('note', 'n')).toBe('note')

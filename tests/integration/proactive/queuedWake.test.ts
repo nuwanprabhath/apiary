@@ -89,6 +89,33 @@ describe('a proactive wake queued behind a turn', () => {
     expect(w.residents.outside.currentOrigin('regent')).toBe('user')
   }, 60_000)
 
+  it('a wake claude drops when the person presses Stop holds only the person\'s next turn: once that turn\'s line is replayed and answered, the one after is theirs', async () => {
+    world = await buildWorld()
+    const w = world
+    const send = vi.spyOn(w.driver, 'send')
+    w.script({
+      'go': [{ text: 'Working on it.', until: 'u' }],
+      '[Proactive signals D': [{ mcp: 'send_to_session', args: { sessionId: EXISTING, text: 'go on' } }, { text: 'D done.' }],
+      'hello': [{ text: 'Hi.' }],
+      'again': [{ text: 'Hi again.' }],
+    })
+    const idle = async (): Promise<void> => { await vi.waitFor(() => { expect(w.residents.list().find((r) => r.id === 'regent')?.state).not.toBe('working') }, SLOW) }
+    await w.residents.send('regent', 'go')
+    await vi.waitFor(() => { expect(w.residents.list().find((r) => r.id === 'regent')?.activity).toBe('Writing') }, SLOW)
+    await w.residents.outside.sendProactive('regent', '[Proactive signals D]\nwake')
+    w.residents.stop('regent')
+    await idle()
+    await w.residents.send('regent', 'hello')
+    expect(w.residents.outside.currentOrigin('regent')).toBe('proactive')
+    await vi.waitFor(() => { expect(said(w)).toContain('Hi.') }, SLOW)
+    await idle()
+    await w.residents.send('regent', 'again')
+    expect(w.residents.outside.currentOrigin('regent')).toBe('user')
+    await vi.waitFor(() => { expect(said(w)).toContain('Hi again.') }, SLOW)
+    expect(said(w)).not.toContain('D done.')
+    expect(send).not.toHaveBeenCalled()
+  }, 60_000)
+
   it('two wakes folded into the person\'s turn are both replayed, and that turn\'s one result answers all three lines', async () => {
     world = await buildWorld()
     const w = world

@@ -26,6 +26,9 @@
 //                                                            (a background task ended) runs these steps, before any queued message
 // and any step may carry "until": "<name>", which holds after it (a text holds after its first word)
 // until the file `<scenario dir>/release-<name>` exists, so a spec can observe each state.
+//
+// An `interrupt` control request ends the running turn (a hold lets go, no later step runs, its
+// `result` still comes) and drops every message queued behind it unreplayed, as claude does.
 import { randomUUID } from 'node:crypto'
 import { execSync } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
@@ -64,10 +67,15 @@ const assistant = (content) => out({ type: 'assistant', uuid: randomUUID(), sess
 const rawToolUse = (name, input) => assistant([{ type: 'tool_use', id: `toolu_${randomUUID()}`, name, input }])
 const toolUse = (name, input) => rawToolUse(`mcp__apiary__${name}`, input)
 
+/** Set by an `interrupt` control request; the turn it stops ends, and the next one clears it. */
+let interrupted = false
+/** Bumped by an interrupt: a message queued under an older generation is dropped. */
+let generation = 0
+
 async function release(name) {
   if (name === undefined) return
   const file = join(dirname(scenarioFile), `release-${name}`)
-  while (!existsSync(file)) await sleep(50)
+  while (!existsSync(file) && !interrupted) await sleep(50)
 }
 
 async function stream(text, until) {
@@ -114,6 +122,7 @@ const ownTurns = []
 async function runScript(script, steps) {
   let decision = 'none'
   for (const step of steps) {
+    if (interrupted) return
     if (step.tool === 'Bash') {
       rawToolUse('Bash', { command: step.command })
       if (step.run === true) {
@@ -173,6 +182,12 @@ const folding = () => scenarioFile !== undefined && JSON.parse(readFileSync(scen
 createInterface({ input: process.stdin }).on('line', (line) => {
   let msg
   try { msg = JSON.parse(line) } catch { return }
+  if (msg.type === 'control_request' && msg.request?.subtype === 'interrupt') {
+    interrupted = true
+    generation += 1
+    out({ type: 'control_response', response: { subtype: 'success', request_id: msg.request_id, response: {} } })
+    return
+  }
   if (msg.type === 'control_response') {
     const id = msg.response?.request_id
     answers.get(id)?.(msg.response?.response)
@@ -185,5 +200,11 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   // A folded message is taken in mid-turn, so it is replayed then; any other when its own turn starts.
   if (turnRunning && folding()) { replay(text); return }
   turnRunning = true
-  queue = queue.then(() => { replay(text); return answer(text) }).finally(() => { turnRunning = false })
+  const queuedIn = generation
+  queue = queue.then(() => {
+    if (queuedIn !== generation) return undefined
+    interrupted = false
+    replay(text)
+    return answer(text)
+  }).finally(() => { turnRunning = false })
 })

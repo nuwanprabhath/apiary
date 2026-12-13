@@ -16,7 +16,7 @@ interface Written { origin: ResidentTurnOrigin; text: string; replayed: boolean 
  * in, `--replay-user-messages`); a `result` with no replay since the last one answers nothing, so a
  * turn claude opens itself neither adds nor removes a line. Every turn is held at least as closely as
  * the strictest line still unanswered, a person's included. Lines are matched to replays by the text
- * written, oldest first.
+ * written, oldest first; a replay drops the earlier lines claude never took in.
  */
 export class TurnOrigins {
   private unanswered: Written[] = []
@@ -37,10 +37,17 @@ export class TurnOrigins {
     if (at >= 0) this.unanswered.splice(at, 1)
   }
 
-  /** Claude took in a line with this text: the oldest written one not yet taken in. A text never written changes nothing. */
+  /**
+   * Claude took in a line with this text: the oldest written one not yet taken in. Claude takes input
+   * in order, so every line written before it and not taken in was dropped (an interrupt clears
+   * claude's queue) and is answered now. A text never written changes nothing.
+   */
   replayed(text: string): void {
-    const w = this.unanswered.find((x) => !x.replayed && x.text === text)
+    const at = this.unanswered.findIndex((x) => !x.replayed && x.text === text)
+    if (at < 0) return
+    const w = this.unanswered[at]
     if (w !== undefined) w.replayed = true
+    this.unanswered = this.unanswered.filter((x, i) => i >= at || x.replayed)
   }
 
   /** A turn opened (or was closed further) with `origin`. */
