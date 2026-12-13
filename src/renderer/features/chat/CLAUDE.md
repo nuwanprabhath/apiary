@@ -27,7 +27,8 @@ conversation as the VS Code extension does; it holds no chat state of its own.
   Escape declines. It leaves when main drops the form (answered, `control_cancel_request`, exit).
 - `FollowingRow.tsx`: a playbook being followed (a `following` ChatItem; `followingCalls` in
   `src/shared/chatTimeline.ts`), in the chat and, through `FollowingCallContext` in
-  `src/renderer/ui/message/MessageRow.tsx`, in the transcript view; kept when tool calls are hidden.
+  `src/renderer/ui/message/MessageRow.tsx`, in the transcript view (only a `following` call reads that
+  context, rows read the fixed `DrawsFollowingContext`, so an arrival re-renders no memoized row); kept when tool calls are hidden.
   Its "Send the new version" goes through the message box's own send (`requestSend` in
   `state/sendRequests.ts`, taken by the composer's `useRequestedSend`). The playbooks chip beside
   the model button is `features/transcript/PlaybooksChip.tsx`.

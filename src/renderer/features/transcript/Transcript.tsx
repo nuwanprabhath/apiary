@@ -2,7 +2,7 @@ import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import type { SessionNode } from '@shared/types'
 import type { ChatDecision, ChatState } from '@shared/domain/chat'
 import { ChatTimeline, ChatStatus, FollowingRow, useCopyOnSelect } from '../chat'
-import { FollowingCallContext, MessageRow } from '../../ui/message/MessageRow'
+import { DrawsFollowingContext, FollowingCallContext, MessageRow } from '../../ui/message/MessageRow'
 import { FileMentionsProvider } from '../../ui/message/FileMentions'
 import { FindBar } from './FindBar'
 import { TranscriptError } from './TranscriptError'
@@ -118,14 +118,16 @@ export function Transcript({
         ? <ChatTimeline sessionId={session.sessionId} items={items} chat={chat} queued={queued} onOpenImage={onOpenImage} onDecide={(id, d) => { onDecide?.(id, d) }} terminalBusy={terminalBusy} onShowTerminal={terminalRunning ? onShowTerminal ?? null : null} terminalAsking={terminalRunning && terminalAsking} />
         : (
           <FollowingCallContext value={drawFollowing}>
-            {visibleMessages.map((m, i) => (
-              <MessageRow
-                // eslint-disable-next-line @eslint-react/no-array-index-key -- falls back to the index only for the rare message with no uuid; the uuid is the real, stable key
-                key={m.uuid.length > 0 ? m.uuid : String(i)}
-                message={m}
-                onOpenImage={onOpenImage}
-              />
-            ))}
+            <DrawsFollowingContext value>
+              {visibleMessages.map((m, i) => (
+                <MessageRow
+                  // eslint-disable-next-line @eslint-react/no-array-index-key -- falls back to the index only for the rare message with no uuid; the uuid is the real, stable key
+                  key={m.uuid.length > 0 ? m.uuid : String(i)}
+                  message={m}
+                  onOpenImage={onOpenImage}
+                />
+              ))}
+            </DrawsFollowingContext>
           </FollowingCallContext>
         )}
 

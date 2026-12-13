@@ -58,33 +58,41 @@ function ToolUseBlock({ name, input }: { name: string; input: unknown }): JSX.El
 
 /**
  * Draws a playbook `following` call, by its tool-use id, as one row with its result; null for one it
- * does not know. The transcript (a feature) provides it; without it a call draws as any other.
+ * does not know. The transcript (a feature) provides it; without it a call draws as any other. It
+ * changes with the messages, so only a `following` call reads it: a context a row read would
+ * re-render every memoized row on each arrival.
  */
 export const FollowingCallContext = createContext<((toolUseId: string) => JSX.Element | null) | null>(null)
 
+/** Whether this view draws `following` calls as rows (`FollowingCallContext`); fixed for a view, so rows may read it. */
+export const DrawsFollowingContext = createContext(false)
+
+function FollowingToolUse({ id, name, input }: { id: string; name: string; input: unknown }): JSX.Element {
+  const view = use(FollowingCallContext)
+  return view?.(id) ?? <ToolUseBlock name={name} input={input} />
+}
+
 /** A tool call; a `following` one is its row, which carries the result too, where the transcript draws those. */
 function ToolUse({ id, name, input }: { id: string; name: string; input: unknown }): JSX.Element {
-  const view = use(FollowingCallContext)
-  return (name === FOLLOWING_TOOL ? view?.(id) : null) ?? <ToolUseBlock name={name} input={input} />
+  return name === FOLLOWING_TOOL ? <FollowingToolUse id={id} name={name} input={input} /> : <ToolUseBlock name={name} input={input} />
 }
 
 /** A tool result: nothing when it is a `following` result its call's row already shows. */
 function ResultBlock({ content, isError }: { content: string; isError: boolean }): JSX.Element | null {
-  const view = use(FollowingCallContext)
-  if (view !== null && parseFollowingHeader(content) !== null) return null
+  if (use(DrawsFollowingContext) && parseFollowingHeader(content) !== null) return null
   return <ToolBlock name={isError ? 'Result (error)' : 'Result'} detail={content} isError={isError} />
 }
 
 // `mergeLatestPage` keeps object identity for messages already in the list, and `onOpenImage` is a
 // stable setState function, so memo skips the row on every ~1s live-refresh tick.
-export const MessageRow = memo(function MessageRow(
+export const MessageRow = memo(function MessageRowContent(
   { message, onOpenImage }: { message: TranscriptMessage; onOpenImage: (src: string) => void },
 ): JSX.Element | null {
   const [showThinking, setShowThinking] = useState(false)
   // A turn's end and a recap are the chat view's (ChatStatus); this view has no place for them.
   if (message.blocks.every((b) => b.type === 'turn_end' || b.type === 'recap' || b.type === 'task_ended')) return null
   // A message that only carried playbook `following` results: the calls' rows already show them.
-  const drawsFollowing = use(FollowingCallContext) !== null
+  const drawsFollowing = use(DrawsFollowingContext)
   if (drawsFollowing && message.blocks.every((b) => b.type === 'tool_result' && parseFollowingHeader(b.content) !== null)) return null
 
   const first = message.blocks[0]

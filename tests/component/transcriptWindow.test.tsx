@@ -7,6 +7,7 @@ import { renderApp } from './renderApp'
 import { message, type FakeApiary, type FakeSession } from './fakeApiary'
 import { sidebarSession, stays, until } from './helpers'
 import { must } from './must'
+import { trackRenders } from './renderTracker'
 
 // Component tests run as a Mac (setup.ts).
 const FIND = '{Meta>}f{/Meta}'
@@ -59,6 +60,16 @@ describe('a transcript holds a bounded window of messages', () => {
     // The refresh asked only for what followed the last held message, never the newest page.
     expect(fake.callsTo('transcriptAfter').length).toBeGreaterThan(0)
     expect(fake.callsTo('transcript').filter((a) => a[1] === undefined)).toHaveLength(1)
+  })
+
+  it('a message arriving re-renders no row already on screen', async () => {
+    const fake = await open()
+    const renders = trackRenders('MessageRowContent', 'key')
+    arrive(fake, 1)
+    await until(() => hasText(TOTAL))
+    renders.stop()
+    // The new row is counted, so the tracker is watching rows at all.
+    expect([...renders.read()]).toEqual([['w' + String(TOTAL), 1]])
   })
 
   it('scrolling to the top loads the earlier page by itself, and the row at the top stays in place', async () => {

@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.109.2] - 2026-12-14
+
+### Fixed
+
+- A long transcript stays quick while a session streams: since 1.107.0 every message arriving re-drew every message on screen (the playbook "Following" rows' lookup changed with each message and reached each row), so following a busy session cost a few hundred row renders per update. Only a playbook call reads that lookup now.
+
 ## [1.109.1] - 2026-12-14
 
 ### Fixed
