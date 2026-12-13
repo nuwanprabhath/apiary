@@ -42,7 +42,7 @@ defineBridgeContract('fakeApiary', async ({ imported = true, longSessionMessages
     [REMOTE_WORLD.gone]: { status: 'unreachable', detail: noMachineMessage(REMOTE_WORLD.gone) },
   }
   fake.state.historyScan = structuredClone(HISTORY_WORLD)
-  fake.state.remoteConnectRule =(host, pairing) => (host === REMOTE_WORLD.up ? null : host === REMOTE_WORLD.pairing ? pairingSeenMessage(pairing) : noMachineMessage(host))
+  fake.state.remoteConnectRule = (host, pairing) => (host === REMOTE_WORLD.up ? null : host === REMOTE_WORLD.pairing ? pairingSeenMessage(pairing) : noMachineMessage(host))
   const main = (): NonNullable<ReturnType<typeof fake.state.tracking.get>> => {
     const t = fake.state.tracking.get('main')
     if (t === undefined) throw new Error('main has no upstream in this fake')
