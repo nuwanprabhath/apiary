@@ -9,7 +9,7 @@ import { fail, ok, reportSpent, text, tool, type Tool, type ToolDeps, type ToolR
 const NOT_CONNECTED = 'Slack is not connected on this machine.'
 const UNKNOWN_CALLER = 'This call could not be tied to a resident, so nothing was done.'
 const PROACTIVE_OFF = 'Proactive mode is off, so nothing was done.'
-const NO_INVESTIGATIONS = 'Investigations run only while proactive mode is on, so no session was started.'
+const INVESTIGATIONS_NEED_MODE = 'Investigations run only while proactive mode is on, so no session was started.'
 const TASK_ID = /^\d{9,12}\.\d{1,8}$/
 const DESK_TEXT_MAX = 20000
 const NAME_MAX = 200
@@ -180,7 +180,7 @@ export const DESK_TOOLS: Tool[] = [
       if (a.investigate) {
         // Only the investigation start: marked before launch, so it runs read-only. Never a plain start in its place.
         const control = deps.proactive?.() ?? null
-        if (control === null) return fail(NO_INVESTIGATIONS)
+        if (control === null) return fail(INVESTIGATIONS_NEED_MODE)
         return ok((await control.investigate({ folderId: a.folderId, message: a.text, worktree: a.worktree, slotId })).text)
       }
       const started = await d.drive.start(a.folderId, a.text, a.worktree, a.taskId)
