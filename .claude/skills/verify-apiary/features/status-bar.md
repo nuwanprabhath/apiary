@@ -2,8 +2,8 @@
 
 The bar along the bottom of the window (`status-bar`): plugins' items (`status-item-<plugin>-<id>`),
 window buttons, the activity indicator, the residents' badges, and at the right end the plugins' items:
-the Claude usage item (5-hour and weekly limits) and `remote-clients` ("N remote" while remote
-windows are connected).
+the Claude usage item (5-hour and weekly limits) and `status-item-remote-clients-connected` ("N remote"
+while remote windows are connected; `remote-clients` is the Settings row, not the bar item).
 
 ## Sub-features
 
@@ -14,7 +14,8 @@ windows are connected).
   accounts only the focused session's account shows, or the default account's when none is focused), with `status-item-claude-usage-refresh` beside it. Hover shows
   the tooltip (`status-hover`); a click opens the dashboard (`status-panel`, with
   `status-panel-refresh` and `status-panel-settings`).
-- When Claude Code writes "You've hit your 5-hour limit · resets …" into a transcript after the last
+- When Claude Code writes "You've hit your 5-hour limit · resets …" (or its session or weekly
+  limit) into a transcript after the last
   fetch, that window shows 100% until its reset, and the hover says so. The usage endpoint turns
   Apiary away (HTTP 429) for long stretches, which marks the item stale (a history icon)
   when an earlier fetch succeeded; before any success it reads "Claude: unavailable" (an alert icon).

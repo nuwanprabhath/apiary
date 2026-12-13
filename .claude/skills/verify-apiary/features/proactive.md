@@ -8,7 +8,7 @@ what it would do into Activity) until the person turns that off. Main side: `src
 
 ## Sub-features
 
-- Settings → Resident agents → Proactive Regent (`proactive-section`): the switch `proactive-enabled`
+- Settings → Residents → Proactive Regent (`proactive-section`): the switch `proactive-enabled`
   (turning it on opens `proactive-consent-dialog`, one box per feature `proactive-consent-<feature>` for
   `proactiveRegent`, `proactiveSlack`, `gitlabWatching`, `presenceDetection`, `learningFromActions`, then
   `proactive-consent-continue`), the switch `proactive-shadow` with `proactive-shadow-help`, hours
@@ -24,7 +24,7 @@ what it would do into Activity) until the person turns that off. Main side: `src
 
 ## How to get to it (user POV)
 
-Settings (Cmd+,) → Resident agents → Proactive Regent; Regent's badge on the status bar opens the popup.
+Settings (Cmd+,) → Residents → Proactive Regent; Regent's badge on the status bar opens the popup.
 
 ## Driving it with launchApiary
 

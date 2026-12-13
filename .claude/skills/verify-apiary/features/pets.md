@@ -32,7 +32,7 @@ Settings → Pets → turn on. Up to three pets are out at once.
 that answers the design prompt. For a scene on demand, scenes and comments have a test seam, `petBrainOptions` in
 `src/renderer/state/testSeams.ts` (ranges are `[min, max]` tuples). Seams reach the renderer only
 through `APIARY_RENDERER_SEAMS` (JSON), which main puts in the window's URL; a `globalThis` property
-changes nothing. `launchApiary` has no env option, so relaunch with it:
+changes nothing. Pass it at launch with `launchApiary`'s `extraEnv`, or relaunch with it:
 `relaunchApiary(h, { APIARY_RENDERER_SEAMS: JSON.stringify({ petBrainOptions: { sceneEveryMs: [2000, 3000], sceneKinds: ['fish'] } }) })`,
 then wait for `pet-scenery`. An unknown scene kind is dropped silently. To start with
 several pets placed, write `pets.json` into the profile and relaunch, as

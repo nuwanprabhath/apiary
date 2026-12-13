@@ -10,8 +10,9 @@ under their repo. The search box filters by title and, through the FTS5 index, b
 - Search by title or conversation content (`search-input`); no results shows `sidebar-no-matches`.
   A folder's path matches only where it holds the query as one run of characters (`pathMatches`,
   `src/shared/fuzzy.ts`); titles, folder names and branches still match loosely.
-- A folder's "+" (`new-session-button`, shown on hover) opens `new-in-folder-menu`: New session
-  (`context-menu-new-session`), and for a git folder New worktree… (`context-menu-new-worktree`,
+- A folder's "+" (`new-session-button`, shown on hover): a non-git folder's starts a session at
+  once; a git folder's opens `new-in-folder-menu`: New Claude session here
+  (`context-menu-new-session`), New worktree… (`context-menu-new-worktree`,
   `new-worktree-dialog`: `new-worktree-name`, `new-worktree-next`, `new-worktree-open-existing`, and
   `new-worktree-open-same` when the name is an existing worktree) and Open existing worktree…
   (`context-menu-open-worktree`). The existing list (`existing-worktree-search`,
@@ -32,7 +33,8 @@ under their repo. The search box filters by title and, through the FTS5 index, b
 - Pinning: the row menu's `context-menu-pin`/`-unpin` (ids built at runtime in
   `sidebarMenuItems.ts` and `ContextMenu.tsx`), the hover `pin-session-button`, the Pinned section
   (`pinned-section`, collapsed with `pinned-toggle`).
-- The Active section (`active-section`, one `active-tab-row` per open tab, its status dot from the
+- The Active section (`active-section`, one `active-tab-row` per open session (the same session open
+  in several panes or windows is one row, listing each window), its status dot from the
   tab's activity); it collapses like Pinned and is not filtered by the search box (`activeSection.spec.ts`).
 
 ## How to get to it (user POV)

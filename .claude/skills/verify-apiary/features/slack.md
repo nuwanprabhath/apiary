@@ -29,8 +29,9 @@ starts sessions, watches them and posts the milestones back to the message's thr
 - Files attached to an owner's message (a file-only one too) are downloaded to
   `userData/slack-files/<thread>/` (0600, at most 50 MB, kept 7 days, only from files.slack.com) and
   reach Regent as paths under "Attached in Slack"; the popup shows "[Attached: names]", and a file not
-  saved is listed with why. A missing `files:read` scope is reported. Not drivable here: no HTTP
-  stand-in for the Slack API exists (`tests/integration/desk/` and the `fakeSlack` tests cover it).
+  saved is listed with why. A missing `files:read` scope is reported. Files are not drivable here:
+  the HTTP stand-in (`tests/fixtures/fakeSlackServer.ts`) serves no files.slack.com downloads
+  (`tests/integration/desk/` and the `fakeSlack` tests cover them).
 
 ## How to get to it (user POV)
 
@@ -46,11 +47,13 @@ workspace: `slack-status` reads `data-connection="off"`; turning the switch on w
 
 ## Gotchas
 
-- Do not save a token from a drive: it is encrypted with Electron's safeStorage, which on macOS
-  reaches the real Keychain (a prompt, or a real item).
-- Connected, polling, reactions, thread replies and the live "via Slack" path need a real workspace
-  (or an HTTP stand-in at `APIARY_SLACK_API`, which nothing in the repo provides): unreachable here.
-  The whole flow runs in `tests/integration/desk/slackToSession.test.ts` and
+- Do not save a token from a plain `launchApiary` drive: it is encrypted with Electron's
+  safeStorage, which on macOS reaches the real Keychain (a prompt, or a real item).
+  `launchProactive` in `tests/e2e/proactiveWorld.ts` is the exception: it passes
+  `--use-mock-keychain --password-store=basic`.
+- Connected, polling, reactions and thread replies are drivable through `launchProactive` and
+  `connectSlack` (`tests/e2e/proactiveWorld.ts`): `APIARY_SLACK_API` points at the HTTP stand-in
+  `tests/fixtures/fakeSlackServer.ts`. The whole flow also runs in `tests/integration/desk/slackToSession.test.ts` and
   `regentOverSlack.test.ts` on the in-memory `tests/fixtures/fakeSlack.ts`; its visual states are in
   `tests/component/ui/settingsSlack.ui.test.tsx` and `residentSlack.ui.test.tsx`.
-- No e2e spec mirrors it.
+- `tests/e2e/proactive.spec.ts` drives a connected Slack (offers posted, a reply in thread).

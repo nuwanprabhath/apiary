@@ -1,11 +1,11 @@
 # Settings
 
-A dialog with a section nav (`settings-nav-<section>`: `sessions`, `search`, `sidebar`, `themes`,
+A dialog with a section nav (`settings-nav-<section>`: `sessions`, `playbooks`, `search`, `sidebar`, `themes`,
 `terminal`, `pets`, `plugins`, `residents`, `slack`, `updates`, `general`, `privacy`, `accounts`,
 `diagnostics`;
 the ids are built at runtime, so grep finds `settings-nav-${id}`). Most sections save with
-`settings-save`; themes (and their working-animation rows), pets, accounts, residents and Slack
-apply at once (Slack's fields on Enter or blur). In a remote window, residents and Slack edit the
+`settings-save`; themes (and their working-animation rows), pets, accounts, residents, Slack and privacy
+apply at once (Slack's fields on Enter or blur). In a remote window, playbooks, residents and Slack edit the
 work machine's, themes and pets are this screen's, and a machine switch (`settings-machine-switch`)
 says which.
 

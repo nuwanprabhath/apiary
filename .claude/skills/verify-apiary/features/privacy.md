@@ -14,9 +14,11 @@ ADR-0024.
   Turning it on asks nothing.
 - What leaves this machine, `privacy-recipients`: one `privacy-row-<feature>` per feature in
   `PRIVACY_FEATURES` (`backgroundDigest`, `residentCycles`, `slackBridge`, `gitlabLookups`,
-  `spellDictionaries`), each with `privacy-allow-<feature>` (opens the same dialog for that one) or
+  `spellDictionaries`, and proactive mode's `proactiveRegent`, `proactiveSlack`, `gitlabWatching`,
+  `presenceDetection`, `learningFromActions`), each with `privacy-allow-<feature>` (opens the same dialog for that one) or
   `privacy-withdraw-<feature>` (a confirm with `privacy-withdraw-purge`, "Also delete what it
-  produced", and `privacy-withdraw-cancel` / `-confirm`). A consent recorded by the v4 settings
+  produced", worded per feature for `proactiveRegent` and `learningFromActions` (offers, goals,
+  activity and learned rules) and `proactiveSlack` (Regent's Slack posts from the last 7 days), and `privacy-withdraw-cancel` / `-confirm`). A consent recorded by the v4 settings
   migration reads "Allowed — you had this on before privacy mode". Three rows are listed but not
   gated: the Claude usage meter (its own consent, ADR-0019), update checks, and your own sessions.
 - Retention, `privacy-retention` (days, 1–3650, saved at once): the daily sweeper prunes digests,
@@ -25,7 +27,8 @@ ADR-0024.
 - `privacy-purge` opens `privacy-purge-dialog` (a box per item, `privacy-purge-<key>`: `searchIndex`,
   `digests`, `logs`, `residentHistory` "Resident chats, notes and what they keep (MR desk drafts,
   Scout's tickets)", `slackMessages`, `pastedImages`, `scheduledLogs`, `sessionMetadata` "Session names
-  and notes", the last unchecked; `privacy-purge-cancel`;
+  and notes" (unchecked), `proactiveData` "Proactive mode: offers, goals, activity, learned rules
+  and routines, and the GitLab token"; `privacy-purge-cancel`;
   `privacy-purge-confirm` disabled with nothing ticked), then `privacy-purge-result`. Nothing under
   the Claude config root is touched.
 - `privacy-export` opens main's folder dialog and writes `apiary-export-<date>/`, with what Scout and
