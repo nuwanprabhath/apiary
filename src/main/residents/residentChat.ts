@@ -16,7 +16,7 @@ import { EMIT_EVERY_MS, INTERRUPT_SETTLE_MS, STDERR_TAIL, STOP_GRACE_MS } from '
 import { log } from '../log/logger'
 import { activityForTool, backgroundActivity, clipActivity, permissionSummary, THINKING, WRITING } from './activity'
 import { TOOL_WAIT_MS, type ResidentSpace } from './residentSpace'
-import { TurnOrigins } from './turnOrigins'
+import { stricter, TurnOrigins } from './turnOrigins'
 
 export interface ResidentChatDeps {
   space: ResidentSpace
@@ -199,9 +199,9 @@ export class ResidentChat {
       ...(shape.via !== undefined ? { via: shape.via } : {}), ...(shape.note === true ? { note: true as const } : {}),
     })
     const asked = shape.origin ?? 'user'
-    // Proactive while a proactive line is unanswered; one that joins a user's or Slack's turn closes its guard for the rest of it.
+    // As close as the strictest unanswered line; one that joins a less guarded turn closes its guard for the rest of it.
     const origin = this.origins.written(asked)
-    const reopen = this.turn === null || (origin === 'proactive' && this.turn.origin !== 'proactive')
+    const reopen = this.turn === null || stricter(this.turn.origin, origin) !== this.turn.origin
     this.turn ??= newTurn(null, origin)
     if (reopen) { this.turn.origin = origin; this.origins.opened(origin) }
     this.activityText = doing === null ? null : clipActivity(doing)
