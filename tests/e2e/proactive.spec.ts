@@ -7,8 +7,9 @@ import { connectSlack, launchProactive, PROJECT, type ProactiveWorld } from './p
  * Regent's two stories end to end, in the real app: the stand-in claude calls Apiary's MCP tools, the
  * stand-in glab (tests/fixtures/fake-glab.mjs) is the only GitLab, and Slack is
  * tests/fixtures/fakeSlackServer.ts over loopback HTTP. The routine fires because its time is a
- * minute ago, so no clock is moved. Each test asserts the fake glab recorded the call: the real one
- * never runs.
+ * minute ago, so no clock is moved, and every wait is a poll on a condition: the stories share the
+ * machine with the rest of the parallel project. Each test asserts the fake glab recorded the call:
+ * the real one never runs.
  */
 let w: ProactiveWorld | undefined
 
@@ -23,7 +24,7 @@ const slack = () => world().slackServer.slack
 const topLevel = (): { ts: string; thread: string | null; text: string }[] => slack().posts().filter((p) => p.thread === null)
 const idsOf = (verb: string): string[] => world().glabCalls().filter((a) => a[0] === 'ci' && a[1] === verb).map((a) => a[2] ?? '')
 
-test('morning triage: one brief and one post per offer reach Slack, and answering yes retries the job and posts the result in the offer\'s thread', { tag: '@serial' }, async () => {
+test('morning triage: one brief and one post per offer reach Slack, and answering yes retries the job and posts the result in the offer\'s thread', async () => {
   w = await launchProactive({
     glab: {
       pipelines: { 20: { status: 'failed', jobs: [{ id: 11, name: 'e2e-offline-flake', status: 'failed' }, { id: 12, name: 'unit-regression', status: 'failed' }] } },
@@ -73,7 +74,7 @@ test('morning triage: one brief and one post per offer reach Slack, and answerin
   await expect.poll(() => slack().posts().filter((p) => p.thread === offerPost?.ts).map((p) => p.text), { timeout: 60_000 }).toEqual([expect.stringContaining('Retried job 11')])
 })
 
-test('stuck builds: a Slack task becomes a goal watching three pipelines, the watcher finds the stuck build and Regent offers, answering 1 cancels it', { tag: '@serial' }, async () => {
+test('stuck builds: a Slack task becomes a goal watching three pipelines, the watcher finds the stuck build and Regent offers, answering 1 cancels it', async () => {
   const job = (id: number, name: string, status: string, queuedSec: number): { id: number; name: string; status: string; queuedSec: number } => ({ id, name, status, queuedSec })
   w = await launchProactive({
     glab: {
