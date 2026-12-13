@@ -74,6 +74,7 @@ export function createDeskControls({ bridge, driver }: { bridge: SlackBridge; dr
       openTasks: () => tasks.list().filter((t) => t.state === 'open')
         .map((t) => `${t.thread} · ${t.text.slice(0, TASK_TEXT_SHOWN)} · sessions: ${t.sessions.length === 0 ? 'none' : t.sessions.join(', ')}`),
       addResident: (task, residentId) => { tasks.addResident(task, residentId) },
+      servesOpenTask: (residentId) => tasks.taskOfResident(residentId) !== null,
     },
   }
 }

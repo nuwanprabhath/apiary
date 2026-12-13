@@ -24,6 +24,8 @@ export interface SlackControl {
   openTasks(): string[]
   /** The resident works for the task: its turns and permission requests belong to it. */
   addResident(task: string, residentId: string): void
+  /** Whether the resident works for an open task, so Apiary's notes about it continue the owner's request. */
+  servesOpenTask(residentId: string): boolean
 }
 
 export interface DeskControls {

@@ -93,6 +93,32 @@ describe("shadow mode stops Regent's own writes", () => {
   }, 60_000)
 })
 
+describe("Apiary's own notes for an open Slack task", () => {
+  const RESUME = { mcp: 'send_to_session', args: { sessionId: EXISTING, text: 'please continue' } }
+
+  it('with proactive mode off, an [Apiary memory] note for a Slack task still resumes its session', async () => {
+    world = await buildWorld()
+    const w = world
+    mode(w, { enabled: false })
+    const send = vi.spyOn(w.driver, 'send')
+    w.script({ '[Apiary memory]': [RESUME, { text: 'Resumed.' }] })
+    w.residents.note('regent', { label: 'Apiary memory', text: '[Apiary memory] Apiary stopped; resume the task sessions.', origin: 'slack' })
+    await vi.waitFor(() => { expect(send).toHaveBeenCalledTimes(1) }, SLOW)
+    expect(said(w).join('\n')).not.toMatch(/MCP FAILED/)
+  }, 60_000)
+
+  it('the same note outside any Slack task is gated: with proactive mode off it writes nothing', async () => {
+    world = await buildWorld()
+    const w = world
+    mode(w, { enabled: false })
+    const send = vi.spyOn(w.driver, 'send')
+    w.script({ '[Apiary memory]': [RESUME, { text: 'Resumed.' }] })
+    w.residents.note('regent', { label: 'Apiary memory', text: '[Apiary memory] A chat was killed.' })
+    await vi.waitFor(() => { expect(failed(w, 'send_to_session')).toBe(true) }, SLOW)
+    expect(send).not.toHaveBeenCalled()
+  }, 60_000)
+})
+
 describe('Regent\'s writes go through the executor', () => {
   it('a rule-allowed send counts against the daily limit, so the second is refused', async () => {
     world = await buildWorld()

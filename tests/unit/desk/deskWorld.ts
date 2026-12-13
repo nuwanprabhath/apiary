@@ -34,7 +34,7 @@ export async function deskWorld() {
     interrupt: (id: string) => { interrupted.push(id) },
     stateOf: (id: string) => states.get(id) ?? { title: id, status: 'unknown', since: null },
   }
-  const notes: { id: string; label: string; text: string }[] = []
+  const notes: { id: string; label: string; text: string; origin?: 'note' | 'slack' }[] = []
   const recoveredListeners = new Set<(e: ResidentRecovered) => void>()
   const killListeners = new Set<(k: DeskMemoryKill) => void>()
   const pressureListeners = new Set<(s: DeskMemorySample) => void>()
@@ -45,7 +45,7 @@ export async function deskWorld() {
     previousRun: () => Promise.resolve(memoryState.previous),
   }
   const residents = {
-    note: (id: string, o: { label: string; text: string }) => { notes.push({ id, ...o }) },
+    note: (id: string, o: { label: string; text: string; origin?: 'note' | 'slack' }) => { notes.push({ id, ...o }) },
     onRecovered: (l: (e: ResidentRecovered) => void) => { recoveredListeners.add(l); return () => { recoveredListeners.delete(l) } },
     onPermissions: (l: (id: string, r: ResidentPermissionRequest[]) => void) => { permListeners.add(l); return () => { permListeners.delete(l) } },
     answerPermission: (id: string, requestId: string, allow: boolean) => { residentAnswers.push({ id, requestId, allow }) },

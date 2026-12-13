@@ -118,6 +118,7 @@ export class ResidentService {
   private readonly recovery = new ResidentRecovery({
     now: () => this.now().getTime(),
     note: (id, o) => { this.outside.note(id, o) },
+    servesOpenTask: (id) => this.desk?.slack.servesOpenTask(id) ?? false,
     setAttention: (id, attention) => { this.setAttention(id, attention) },
   })
   private readonly permissionsHeard = new Listeners<[string, ResidentPermissionRequest[]]>()
@@ -197,7 +198,7 @@ export class ResidentService {
   sendFrom(id: string, o: { text: string; shown: string; via: 'slack' }): void { this.outside.sendFrom(id, o) }
 
   /** Tells the resident something main knows: claude is sent `text`, the chat shows `label` as a chip. */
-  note(id: string, o: { text: string; label: string }): void { this.outside.note(id, o) }
+  note(id: string, o: { text: string; label: string; origin?: 'note' | 'slack' }): void { this.outside.note(id, o) }
 
   /** Keeps the resident running off duty until the returned function is called. */
   keepAwake(id: string, reason: string): () => void { return this.outside.keepAwake(id, reason) }

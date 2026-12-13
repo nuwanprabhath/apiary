@@ -63,6 +63,34 @@ describe("Regent hears what the system's memory killer did", () => {
     stop()
   })
 
+  it('a note about an open Slack task\'s work carries the slack origin; a chat outside any task stays a gated note', async () => {
+    const w = await deskWorld()
+    w.memoryState.previous = { pid: 1, endedAt: null, cause: 'memory' }
+    const thread = w.slack.ownerSays('run the e2e')
+    w.bridge.tasks.open(thread, 'run the e2e')
+    w.bridge.tasks.addResident(thread, 'mr')
+    w.states.set('s-free', { title: 'Loose', status: 'idle', since: null })
+    const stop = memoryDesk(w.parts)
+    await expect.poll(() => w.notes.length).toBe(1)
+    w.kill({ owner: { kind: 'chat', ref: 's-free' }, cause: 'memory', at: 0 })
+    w.recovered({ residentId: 'mr', name: 'MR desk', cause: 'memory', restarted: true, tooOften: false, at: 0 })
+    w.recovered({ residentId: 'scout', name: 'Scout', cause: 'memory', restarted: true, tooOften: false, at: 0 })
+    w.pressure({ pressure: 60, pressureHigh: true, apiaryMb: 900, mainHeap: { usedMb: 100, limitMb: 4096 }, heapNearLimit: false, processes: [] })
+    expect(w.notes.map((n) => n.origin)).toEqual(['slack', 'note', 'slack', 'note', 'slack'])
+    expect(w.notes[1]?.text).toContain('resume it only when they ask you to')
+    stop()
+  })
+
+  it('with no open Slack task, pressure and a previous run are gated notes', async () => {
+    const w = await deskWorld()
+    w.memoryState.previous = { pid: 1, endedAt: null, cause: 'memory' }
+    const stop = memoryDesk(w.parts)
+    await expect.poll(() => w.notes.length).toBe(1)
+    w.pressure({ pressure: 60, pressureHigh: true, apiaryMb: 900, mainHeap: { usedMb: 100, limitMb: 4096 }, heapNearLimit: false, processes: [] })
+    expect(w.notes.map((n) => n.origin)).toEqual(['note', 'note'])
+    stop()
+  })
+
   it('an Apiary that was killed last time tells Regent once it starts again', async () => {
     const w = await deskWorld()
     w.memoryState.previous = { pid: 2272268, endedAt: null, cause: 'memory' }

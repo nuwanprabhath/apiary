@@ -94,14 +94,17 @@ export class ResidentOutside {
   /** What started the resident's turn now running, or its last one. */
   currentOrigin(id: string): ResidentTurnOrigin { return this.deps.require(id).chat.lastOrigin ?? 'own' }
 
-  /** claude is sent `text`; the chat shows `label` as a chip. */
-  note(id: string, o: { text: string; label: string }): void {
+  /**
+   * claude is sent `text`; the chat shows `label` as a chip. A note is gated like any turn but the person's own, unless its
+   * `origin` is `slack`: Apiary's own words carrying on an open Slack task, never text from a session or another resident.
+   */
+  note(id: string, o: { text: string; label: string; origin?: 'note' | 'slack' }): void {
     const r = this.deps.require(id)
     requireWorking(r)
     if (o.text.trim() === '' || o.text.length > TEXT_MAX) throw new Error(`A note is 1 to ${String(TEXT_MAX)} characters`)
     if (o.label.length < 1 || o.label.length > NOTE_LABEL_MAX) throw new Error(`A note's label is 1 to ${String(NOTE_LABEL_MAX)} characters`)
     r.turnSeq = this.deps.nextSeq()
-    fireAndForget(r.chat.send(o.text, null, { shown: o.label, note: true, origin: 'note' }), 'residents')
+    fireAndForget(r.chat.send(o.text, null, { shown: o.label, note: true, origin: o.origin ?? 'note' }), 'residents')
   }
 
   /** Keeps the resident's claude running off duty until the returned function is called; the idle minutes then start again. */

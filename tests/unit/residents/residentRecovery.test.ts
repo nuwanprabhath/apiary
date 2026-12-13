@@ -4,15 +4,16 @@ import {
   RECOVERY_LIMIT, RECOVERY_WINDOW_MS, RESTART_DELAY_MS, ResidentRecovery, recoveryNote, type ResidentRecovered,
 } from '../../../src/main/residents/residentRecovery'
 
-function recovery(o: { refuse?: boolean } = {}) {
+function recovery(o: { refuse?: boolean; serving?: Set<string> } = {}) {
   const clock = { now: 0 }
   const scheduled: { fn: () => void; ms: number }[] = []
-  const notes: { id: string; label: string; text: string }[] = []
+  const notes: { id: string; label: string; text: string; origin: 'note' | 'slack' }[] = []
   const attention: { id: string; attention: ResidentAttention }[] = []
   const heard: ResidentRecovered[] = []
   const r = new ResidentRecovery({
     now: () => clock.now,
     note: (id, n) => { if (o.refuse === true) throw new Error('Regent is not enabled'); notes.push({ id, ...n }) },
+    servesOpenTask: (id) => o.serving?.has(id) ?? false,
     setAttention: (id, a) => { attention.push({ id, attention: a }) },
     schedule: (fn, ms) => { scheduled.push({ fn, ms }) },
   })
@@ -33,6 +34,14 @@ describe('resident recovery after a memory kill', () => {
     expect(w.notes[0]?.text).toContain("the system's out-of-memory killer")
     expect(w.notes[0]?.text).toContain('start_session')
     expect(w.heard).toEqual([{ residentId: 'regent', name: 'Regent', cause: 'memory', restarted: true, tooOften: false, at: 0 }])
+  })
+
+  it('the note carries on an open Slack task (slack origin) only when the resident works for one; otherwise it is a gated note', () => {
+    const w = recovery({ serving: new Set(['regent']) })
+    w.r.killed('regent', 'Regent', 'memory')
+    w.r.killed('scout', 'Scout', 'memory')
+    w.runAll()
+    expect(w.notes.map((n) => [n.id, n.origin])).toEqual([['regent', 'slack'], ['scout', 'note']])
   })
 
   it(`stops trying after ${String(RECOVERY_LIMIT)} kills in 30 minutes, and says why on its badge; an old kill no longer counts`, () => {
