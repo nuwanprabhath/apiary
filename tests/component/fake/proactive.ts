@@ -2,10 +2,13 @@
  * Proactive Regent in the fake, modelled on `ProactiveService` (src/main/proactive): an answer marks an
  * open offer approved, declined or edited and refuses any other with a line; an unknown id answers with
  * a line naming it; a goal action and a rule action change what they find and tell every window with
- * `proactiveChanged`; an undo of an entry that is not there says so. `tests/contract/clauses/proactive.ts` pins it.
+ * `proactiveChanged`; a rule action and a kept suggestion change the saved rules as main does (a rule
+ * with no enforced scope is not kept), and any change to the proactive settings, a save included, is
+ * heard as `proactiveChanged`; an undo of an entry that is not there says so. `tests/contract/clauses/proactive.ts` pins it.
  */
 import type { ApiaryApi } from '@shared/api'
-import type { Goal, ProactiveState } from '@shared/domain/proactive'
+import { hasEnforcedScope, type Goal, type ProactiveState } from '@shared/domain/proactive'
+import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { Env } from './state'
 
 type ProactiveApi = Pick<ApiaryApi, 'proactiveState' | 'proactiveAnswer' | 'proactiveGoalAction' | 'proactiveRuleAction' | 'proactiveUndo' | 'proactiveRunRoutine' | 'proactiveSetAgentToken' | 'proactiveHistoryScan' | 'proactiveHistoryKeep' | 'proactiveHistoryCancel'>
@@ -23,6 +26,17 @@ export function withTargets(p: ProactiveState): ProactiveState {
     }))
   }
   return { ...p, targets }
+}
+
+/**
+ * The proactive settings changed: main's state follows them (`enabled`, `shadow`) and every window
+ * hears `proactiveChanged`, whichever call changed them (a rule action, a kept suggestion, a save).
+ */
+export function proactiveSettingsChanged(env: Env, before: ProactiveSettings): void {
+  const now = env.state.settings.proactive
+  if (JSON.stringify(now) === JSON.stringify(before)) return
+  env.state.proactive = { ...env.state.proactive, enabled: now.enabled, shadow: now.shadow }
+  env.emit('proactiveChanged', env.state.proactive)
 }
 
 export function proactiveApi(env: Env): ProactiveApi {
@@ -54,11 +68,19 @@ export function proactiveApi(env: Env): ProactiveApi {
       state.proactive = { ...state.proactive, goals: state.proactive.goals.map((g) => (g.id === goalId ? edit(g) : g)) }
       changed()
     },
-    proactiveRuleAction: async (_ruleId, action) => {
-      if (action.kind === 'acceptSuggestion' || action.kind === 'rejectSuggestion') {
+    proactiveRuleAction: async (ruleId, action) => {
+      const p = state.settings.proactive
+      if (action.kind === 'delete') state.settings.proactive = { ...p, rules: p.rules.filter((r) => r.id !== ruleId) }
+      else if (action.kind === 'mode') state.settings.proactive = { ...p, rules: p.rules.map((r) => (r.id === ruleId ? { ...r, mode: action.mode } : r)) }
+      else {
+        const sug = state.proactive.suggestions.find((x) => x.id === action.suggestionId)
         state.proactive = { ...state.proactive, suggestions: state.proactive.suggestions.filter((s) => s.id !== action.suggestionId) }
+        if (sug !== undefined && action.kind === 'acceptSuggestion' && !p.rules.some((r) => r.id === sug.id)) {
+          state.settings.proactive = { ...p, rules: [...p.rules, { ...sug.rule, id: sug.id, createdAt: 1, source: 'suggested' }] }
+        }
       }
       changed()
+      proactiveSettingsChanged(env, p)
     },
     proactiveRunRoutine: async () => undefined,
     proactiveHistoryScan: () => {
@@ -75,11 +97,13 @@ export function proactiveApi(env: Env): ProactiveApi {
       const picked = state.historyScan.filter((h) => ids.includes(h.id))
       state.historyScan = []
       const p = state.settings.proactive
-      state.settings.proactive = {
-        ...p,
-        rules: [...p.rules, ...picked.flatMap((h) => (h.rule ? [{ ...h.rule, mode: 'ask' as const, id: h.id, createdAt: 1, source: 'suggested' as const }] : []))],
-        routines: [...p.routines, ...picked.flatMap((h) => (h.routine ? [{ ...h.routine, enabled: false }] : []))],
+      const rules = [...p.rules], routines = [...p.routines]
+      for (const h of picked) {
+        if (h.kind === 'rule' && h.rule && hasEnforcedScope(h.rule.scope)) rules.push({ ...h.rule, mode: 'ask', id: h.id, createdAt: 1, source: 'suggested' })
+        else if (h.kind === 'routine' && h.routine && !routines.some((r) => r.id === h.routine?.id)) routines.push({ ...h.routine, enabled: false })
       }
+      if (picked.length > 0) state.settings.proactive = { ...p, rules, routines }
+      proactiveSettingsChanged(env, p)
     },
     proactiveSetAgentToken: async (token) => {
       state.proactive = { ...state.proactive, agentTokenSet: token !== null }

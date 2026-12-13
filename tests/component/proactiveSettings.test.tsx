@@ -6,7 +6,7 @@ import { renderApp } from './renderApp'
 import { nextFrames, until } from './helpers'
 import type { FakeApiary } from './fakeApiary'
 import { hideProactiveDisclosures, PROACTIVE_FEATURE_IDS, unlistFeature } from './proactivePrivacy'
-import { saveProactive } from '../../src/renderer/state/proactiveCommands'
+import { ruleAction, saveProactive } from '../../src/renderer/state/proactiveCommands'
 
 
 /** Settings → Regent → Proactive: every control saves at once; turning the mode on asks for consent. */
@@ -107,6 +107,24 @@ describe('Settings → Regent → Proactive', () => {
     await userEvent.click(must('proactive-rule-delete-r1'))
     await until(() => fake.callsTo('proactiveRuleAction').length === 1)
     expect(fake.callsTo('proactiveRuleAction')).toEqual([['r1', { kind: 'delete' }]])
+    await until(() => el('proactive-rule-mode-r1') === null)
+    expect(saved(fake).rules).toEqual([])
+  })
+
+  it('a suggestion accepted elsewhere (the popup) shows in the open rules list as a rule', async () => {
+    const { fake } = await renderApp({
+      settings: { proactive: { ...PROACTIVE_DEFAULTS } },
+      proactive: { suggestions: [{ id: 's1', question: 'Retry timeouts on g/p without asking?', rule: { group: 'ciWrite', mode: 'act', scope: { project: 'g/p' }, evidence: { offerIds: [], actionIds: [] } } }] },
+    })
+    fake.emit('openSettingsDialog')
+    await until(() => el('settings-dialog') !== null)
+    await userEvent.click(page.getByTestId('settings-nav-residents'))
+    await until(() => el('proactive-section') !== null)
+    expect(el('proactive-rule-mode-s1')).toBeNull()
+    ruleAction('s1', { kind: 'acceptSuggestion', suggestionId: 's1' })
+    await until(() => el('proactive-rule-mode-s1') !== null)
+    expect(must('proactive-rule-mode-s1').textContent).toContain('without asking')
+    expect(fake.state.proactive.suggestions).toEqual([])
   })
 
   it('away detection controls are disabled while its switch is off, and minutes stay within 5 to 240', async () => {

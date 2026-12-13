@@ -1,4 +1,5 @@
 import type { ExecFn } from '../../exec/run'
+import type { NodeProbe } from './nodeProbe'
 
 /**
  * The files a kind writes and reads, injected so `kinds.ts` stays free of Node modules: the
@@ -29,6 +30,8 @@ export interface KindDeps {
   files: KindFiles
   /** What a kind's shells get besides the account's environment: Regent's read-only GitLab token as `GITLAB_TOKEN`, unsealed per launch. Absent: nothing. */
   agentEnv?: () => Promise<Record<string, string>>
+  /** Finds the `node` Regent's turn guard runs on (`NodeProbe`). Absent (the renderer fake, kinds' own tests): the hook runs a bare `node`. */
+  node?: Pick<NodeProbe, 'refresh' | 'path'>
   /** Logs a warning under the `residents` scope; injected because the logger needs Node. Absent: dropped. */
   warn?: (message: string, fields: Record<string, string>) => void
 }

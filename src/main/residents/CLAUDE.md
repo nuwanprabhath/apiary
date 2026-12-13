@@ -150,8 +150,11 @@ is disabled or its `setup` reports something, never for duty, usage or a running
 `onTurnEnded` carries a turn's `origin` (`user`, `slack`, `note`, `cycle`, `proactive`, or `own` for claude's own turn when no
 earlier turn is known; after a background task the turn claude opens itself reports the last non-own origin). A kind with
 `turnGuard` (Regent) gets `<space>/turn.json` written by `onTurnStarting` before a turn's first message, and a PreToolUse hook
-in the space's settings file that refuses everything but Apiary's tools and reads in a proactive turn (`proactive/CLAUDE.md`);
-a turn is held at the strictest origin (proactive, then note/cycle/own, then slack/user) of the lines written and not yet answered,
+in the space's settings file that refuses everything but Apiary's tools and reads in a proactive turn (`proactive/CLAUDE.md`).
+The hook runs on the absolute `node` the login shell names (`NodeProbe`, `kinds/nodeProbe.ts`, asked in each `prepare`): Electron
+cannot run it (`runAsNode` is off) and `sh -l -c` reads no `.zshrc`. With none found the hook still fails closed and Regent's
+`setup` says so (`NODE_MISSING`), which the popup shows and which holds back its cycles, wakes and outside sends.
+A turn is held at the strictest origin (proactive, then note/cycle/own, then slack/user) of the lines written and not yet answered,
 a line being answered by the first `result` after claude replays it (`--replay-user-messages`, `TurnOrigins` in `turnOrigins.ts`).
 Claude takes input in order, so a replay also answers every earlier line it never took in (an interrupt drops claude's queue):
 after a Stop that dropped a queued wake, the person's next turn is still proactive, and the one after it is theirs.

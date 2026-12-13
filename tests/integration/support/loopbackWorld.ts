@@ -8,7 +8,7 @@ import { IPC } from '@shared/api'
 import { LONG_SESSION } from '../../contract/bridgeContract'
 import type { ContextMenuParamsLike } from '@shared/domain/contextMenu'
 import type { Bridge, BridgeOptions } from '../../contract/support'
-import { BAR_ITEM, BAR_PLUGIN, CONSENT_ITEM, CONSENT_PLUGIN, FEED_VERSION, STATUS_ITEM, STATUS_PANEL, STATUS_PLUGIN, BROWSE_HOME, THIS_WINDOW, DETACHED_WINDOW_NUMBER, OUTSIDE_EVERY_WINDOW } from '../../contract/world'
+import { BAR_ITEM, BAR_PLUGIN, CONSENT_ITEM, CONSENT_PLUGIN, FEED_VERSION, STATUS_ITEM, STATUS_PANEL, STATUS_PLUGIN, BROWSE_HOME, THIS_WINDOW, DETACHED_WINDOW_NUMBER, OUTSIDE_EVERY_WINDOW, HISTORY_WORLD } from '../../contract/world'
 import { addBareRemote, cloneInto, commitFile, git, makeRepoWithWorktree } from '../../fixtures/gitRepo'
 import { makeSession } from '../../fixtures/makeSession'
 import { STANDARD_SESSIONS as STD } from '../../fixtures/standard'
@@ -18,6 +18,7 @@ import { registerIpc } from '../../../src/main/ipc'
 import { RemoteConnection } from '../../../src/main/remote/remoteConnection'
 import { createRemoteConnecting, createRemoteServing } from '../../../src/main/app/remoteContainer'
 import { createResidents } from '../../../src/main/app/residentsContainer'
+import { NodeProbe } from '../../../src/main/residents/kinds/nodeProbe'
 import { createSchedules } from '../../../src/main/app/scheduleContainer'
 import { createSlack } from '../../../src/main/app/slackContainer'
 import { createProactive } from '../../../src/main/app/proactiveContainer'
@@ -266,6 +267,8 @@ export async function buildLoopbackWorld(
   // The app's own factory. Its claude is pinned to the fake: a settings save re-applies `claudeBin`
   // from the file (null, so PATH), and a clause enables a resident through the setting.
   const residents = createResidents({
+    // The node the test runs on: the loopback never asks the machine's login shell.
+    node: new NodeProbe(() => Promise.resolve(process.execPath), '/bin/sh'),
     settingsService: settings, paths: { residentsDir: join(home, 'residents') }, store: built.store, accounts, knowledge: built.knowledge, tabRegistry,
     service: { claudeBin: FAKE_CLAUDE, plugins: service.plugins }, ipcState, windowManager: { windowNumberFor: (id) => (id === fakeContents.id ? THIS_WINDOW.number : null) }, version: '0.0.0',
     virtualContents: extras.virtualContents ?? { list: () => [] },
@@ -280,7 +283,9 @@ export async function buildLoopbackWorld(
   await schedules.service.start()
   // The fake Slack and an in-memory keychain: never the network. Not started, so nothing polls.
   const slack = createSlack({ paths: { slackFile: join(home, 'slack.json'), slackFilesDir: join(home, 'slack-files') }, env: { slackApi: undefined }, cipher: memoryCipher(), onResume: () => () => undefined, api: fakeSlack() })
-  const proactive = createProactive({ paths: { proactiveFile: join(home, 'proactive.json'), proactiveActionsFile: join(home, 'proactive-actions.json'), investigationGuardDir: join(home, 'investigation-guard') }, settings, resourcesDir: join(home, 'resources') })
+  const proactive = createProactive({ paths: { proactiveFile: join(home, 'proactive.json'), proactiveActionsFile: join(home, 'proactive-actions.json'), investigationGuardDir: join(home, 'investigation-guard') }, settings, resourcesDir: join(home, 'resources'),
+    // The scan's canned findings, the fake's too: never the knowledge index.
+    history: () => Promise.resolve(structuredClone(HISTORY_WORLD)) })
   const ipc = registerIpc({
     senderPolicy: UNCHECKED_SENDERS,
     remoteServer, remotePairing, remoteClient,

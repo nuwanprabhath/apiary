@@ -7,6 +7,7 @@
  */
 import type { PluginBarItem, PluginSettingField } from '@shared/domain/plugins'
 import type { StatusBarItem, StatusBarPanel } from '@shared/domain/statusBar'
+import type { HistorySuggestion } from '@shared/domain/proactive'
 
 /**
  * What the folder browser sees at home in both implementations (the loopback's temp home, the
@@ -101,3 +102,16 @@ export const noMachineMessage = (host: string): string => `No machine called ${h
 
 /** What the loopback's stub work machine refuses with: the pairing code `remoteConnect` handed it. */
 export const pairingSeenMessage = (code: string | undefined): string => `The work machine was sent the pairing code ${code ?? 'none'}.`
+
+const NO_EVIDENCE = { offerIds: [], actionIds: [] }
+
+/**
+ * What a history scan finds in both implementations (the loopback's `history`, the fake's
+ * `historyScan`): a rule with an enforced scope, a rule scoped only to a schedule (which main refuses
+ * to keep, `hasEnforcedScope`) and a routine.
+ */
+export const HISTORY_WORLD: HistorySuggestion[] = [
+  { id: 'h-rule', kind: 'rule', text: 'Retry timeouts on g/p', sessions: [], rule: { group: 'ciWrite', mode: 'act', scope: { project: 'g/p', failureKind: 'timeout' }, evidence: NO_EVIDENCE } },
+  { id: 'h-loose', kind: 'rule', text: 'Retry schedule 7', sessions: [], rule: { group: 'ciWrite', mode: 'act', scope: { scheduleId: 7 }, evidence: NO_EVIDENCE } },
+  { id: 'h-routine', kind: 'routine', text: 'Friday sweep', sessions: [], routine: { id: 'friday-sweep', name: 'Friday sweep', enabled: true, days: [5], time: '16:00', instructions: 'Sweep.', allowsInvestigate: false } },
+]

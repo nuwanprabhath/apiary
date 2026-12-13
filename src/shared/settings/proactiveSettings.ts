@@ -63,6 +63,7 @@ const isHhmm = (v: unknown): v is string => typeof v === 'string' && TIME_RE.tes
 const isDays = (v: unknown): v is number[] => Array.isArray(v) && v.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)
 const intBetween = (v: unknown, lo: number, hi: number): boolean => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi
 const MODES = ['act', 'ask', 'off']
+const isMode = (v: unknown): v is GroupMode => MODES.includes(String(v))
 
 function isRoutine(v: unknown): v is Routine {
   return isRecord(v) && isResidentKindId(v.id) && typeof v.name === 'string' && v.name.length > 0 && v.name.length <= 80
@@ -75,6 +76,35 @@ function isRule(v: unknown): v is LearnedRule {
   return isRecord(v) && typeof v.id === 'string' && (ACTION_GROUPS as readonly unknown[]).includes(v.group) && MODES.includes(String(v.mode))
     && isRecord(v.scope) && (v.source === 'suggested' || v.source === 'user') && typeof v.createdAt === 'number'
     && isRecord(v.evidence) && Array.isArray(v.evidence.offerIds) && Array.isArray(v.evidence.actionIds)
+}
+
+/**
+ * A `proactive` value read from settings.json, field by field: a missing or malformed field is its
+ * default, so a wrong `enabled` reads as off and a wrong `shadow` as on. Groups fall back one by one;
+ * malformed rules and routines are dropped, and a routines value that is not a list is the defaults.
+ */
+export function loadProactive(raw: unknown): ProactiveSettings {
+  if (!isRecord(raw)) return PROACTIVE_DEFAULTS
+  const d = PROACTIVE_DEFAULTS
+  const pick = <K extends keyof ProactiveSettings>(key: K): ProactiveSettings[K] => {
+    const probe = { ...d, [key]: raw[key] }
+    return isProactiveSettings(probe) ? probe[key] : d[key]
+  }
+  const g = isRecord(raw.groups) ? raw.groups : {}
+  const groups = { ...d.groups }
+  for (const k of ACTION_GROUPS) { const m = g[k]; if (isMode(m)) groups[k] = m }
+  const out: ProactiveSettings = {
+    enabled: raw.enabled === true,
+    shadow: raw.shadow !== false,
+    workHours: pick('workHours'), quietHours: pick('quietHours'), awayDetection: pick('awayDetection'),
+    slackWhenAway: pick('slackWhenAway'), slackOutsideHours: pick('slackOutsideHours'), unseenWaitMinutes: pick('unseenWaitMinutes'),
+    groups,
+    rules: Array.isArray(raw.rules) ? raw.rules.filter(isRule).slice(0, 200) : d.rules,
+    routines: Array.isArray(raw.routines) ? raw.routines.filter(isRoutine).slice(0, 30) : d.routines,
+    reviewEveryMinutes: pick('reviewEveryMinutes'), maxAutonomousPerDay: pick('maxAutonomousPerDay'), maxInvestigations: pick('maxInvestigations'),
+    nameUsersInSlack: pick('nameUsersInSlack'), desktopNotifications: pick('desktopNotifications'), offToday: pick('offToday'),
+  }
+  return isProactiveSettings(out) ? out : PROACTIVE_DEFAULTS
 }
 
 export function isProactiveSettings(v: unknown): v is ProactiveSettings {

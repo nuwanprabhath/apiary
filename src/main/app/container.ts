@@ -34,7 +34,7 @@ import type { RemoteClientService } from '../remote/remoteClientService'
 import type { HostDirectory } from '../remote/hostDirectory'
 import { createRemoteConnecting, createRemoteServing, realConnectingOutside } from './remoteContainer'
 import { createDriving } from './drivingContainer'
-import { createResidents } from './residentsContainer'
+import { createNodeProbe, createResidents } from './residentsContainer'
 import { createAppPrivacy,  type PrivacyParts } from './privacyContainer'
 import { withPrivacyTargets } from './privacyTargetsContainer'
 import { createAppSlack } from './slackContainer'
@@ -237,18 +237,17 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   windowManager.onWindowClosed((number, quitting) => { petPlacement.windowClosed(number, { quitting }) })
   const spelling = new SpellingService({ privacyGate })
   const folderBrowser = new FolderBrowser({ home: inputs.homeDir })
-  const library = new LibraryStateService({
-    file: paths.libraryStateFile, moved: settingsService.movedToLibrary(), onChanged: (snapshot) => { broadcast(IPC.libraryStateChanged, snapshot) },
-  })
+  const library = createLibraryState(paths, settingsService)
   const proactiveSlot: { control: ProactiveControlParts | null; agentEnv: () => Promise<Record<string, string>> } = { control: null, agentEnv: () => Promise.resolve({}) }
+  const node = createNodeProbe()
   const residents = createResidents({
     // The runtime is built below; a tool runs only once the app has started, after it.
-    proactive: () => proactiveSlot.control, ciJobs: () => proactiveRuntime.ciJobs, agentEnv: () => proactiveSlot.agentEnv(),
+    node, proactive: () => proactiveSlot.control, ciJobs: () => proactiveRuntime.ciJobs, agentEnv: () => proactiveSlot.agentEnv(),
     settingsService, paths, store, accounts, knowledge, tabRegistry, service, ipcState, windowManager, virtualContents,
     version: inputs.appVersion, resourcesDir: inputs.resourcesDir, privacyGate, isolation: memory.isolation,
   })
   const proactive = createProactive({
-    paths, settings: settingsService, resourcesDir: inputs.resourcesDir,
+    paths, settings: settingsService, resourcesDir: inputs.resourcesDir, node,
     ...proactiveHistory({ runner: makeRunner(), allows: () => privacyGate.allows('backgroundDigest'), store, residentsDir: paths.residentsDir, knowledge: knowledge.service, env: () => accounts.defaultEnv() }),
   })
   later.set(proactive)
@@ -273,6 +272,13 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     virtualContents, remoteWindows, remoteClient, hostDirectory, library, accounts, knowledge, privacy,
     residents, driving, schedules, slack, proactive, proactiveRuntime, memory, playbooks,
   }, store)
+}
+
+/** The library state, seeded once from what an older settings file held for its keys; every change reaches every window. */
+function createLibraryState(paths: ContainerPaths, settingsService: SettingsService): LibraryStateService {
+  return new LibraryStateService({
+    file: paths.libraryStateFile, moved: settingsService.movedToLibrary(), onChanged: (snapshot) => { broadcast(IPC.libraryStateChanged, snapshot) },
+  })
 }
 
 type HistoryDeps = Parameters<typeof scanHistory>[0]

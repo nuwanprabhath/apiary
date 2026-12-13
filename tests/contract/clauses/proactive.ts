@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Ctx } from '../support'
+import { HISTORY_WORLD } from '../world'
 
 export function defineProactiveClauses(ctx: Ctx): void {
   describe('proactive Regent', () => {
@@ -29,6 +30,29 @@ export function defineProactiveClauses(ctx: Ctx): void {
       await expect.poll(() => ctx.heard.count('proactiveChanged')).toBeGreaterThan(heard)
       await expect(ctx.api.proactiveRuleAction('r1', { kind: 'mode', mode: 'act' })).resolves.toBeUndefined()
       await expect(ctx.api.proactiveRuleAction('', { kind: 'delete' })).rejects.toThrow()
+    })
+
+    it('a rule action changes the saved rules: mode, then delete', async () => {
+      const saved = await ctx.api.settingsGet()
+      const rule = { id: 'r-seed', group: 'ciWrite' as const, mode: 'act' as const, scope: { project: 'g/p' }, source: 'user' as const, createdAt: 1, evidence: { offerIds: [], actionIds: [] } }
+      await ctx.api.settingsSet({ ...saved, proactive: { ...saved.proactive, rules: [rule] } })
+      await ctx.api.proactiveRuleAction('r-seed', { kind: 'mode', mode: 'ask' })
+      expect((await ctx.api.settingsGet()).proactive.rules).toEqual([{ ...rule, mode: 'ask' }])
+      const heard = ctx.heard.count('proactiveChanged')
+      await ctx.api.proactiveRuleAction('r-seed', { kind: 'delete' })
+      expect((await ctx.api.settingsGet()).proactive.rules).toEqual([])
+      await expect.poll(() => ctx.heard.count('proactiveChanged')).toBeGreaterThan(heard)
+    })
+
+    it('keeping what a scan found saves rules with an enforced scope only, asking first, routines off, and tells every window', async () => {
+      const found = await ctx.api.proactiveHistoryScan()
+      expect(found.map((h) => h.id)).toEqual(HISTORY_WORLD.map((h) => h.id))
+      const heard = ctx.heard.count('proactiveChanged')
+      await ctx.api.proactiveHistoryKeep(found.map((h) => h.id))
+      const p = (await ctx.api.settingsGet()).proactive
+      expect(p.rules.map((r) => [r.id, r.mode, r.source])).toEqual([['h-rule', 'ask', 'suggested']])
+      expect(p.routines.find((r) => r.id === 'friday-sweep')?.enabled).toBe(false)
+      await expect.poll(() => ctx.heard.count('proactiveChanged')).toBeGreaterThan(heard)
     })
 
     it('Run now resolves for a routine and for an id that is none, and a malformed id is refused', async () => {

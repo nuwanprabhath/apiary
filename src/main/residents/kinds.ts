@@ -6,6 +6,7 @@ import { CLAUDE_SETTINGS_FILE, turnGuardSettings } from './claudeSettings'
 import { type KindDeps, UNWIRED_KIND_DEPS } from './kinds/kindDeps'
 import { createMrDesk } from './kinds/mrDesk'
 import { createScout } from './kinds/scout'
+import { NODE_MISSING } from './kinds/nodeProbe'
 import type { ResidentKind } from './kindTypes'
 import { regentPrompt } from './regentPrompt'
 
@@ -20,8 +21,9 @@ function createRegent(deps: KindDeps): ResidentKind {
   turnGuard: true,
   env: () => deps.agentEnv?.() ?? {},
   prepare: async (_config, space) => {
-    deps.files.writePrivateJson(`${space}/${CLAUDE_SETTINGS_FILE}`, turnGuardSettings(space, `${deps.resourceDir(REGENT_KIND)}/turn-guard.mjs`))
-    await Promise.resolve()
+    // With no node found the hook keeps a bare `node`, which still fails closed; setup says why.
+    const node = deps.node === undefined ? null : await deps.node.refresh(space)
+    deps.files.writePrivateJson(`${space}/${CLAUDE_SETTINGS_FILE}`, turnGuardSettings(space, `${deps.resourceDir(REGENT_KIND)}/turn-guard.mjs`, node ?? 'node'))
   },
   defaults: {
     name: 'Regent',
@@ -41,7 +43,7 @@ function createRegent(deps: KindDeps): ResidentKind {
   quickActions: [],
   bins: {},
   instantMatches: true,
-  setup: () => null,
+  setup: () => (deps.node?.path() === null ? NODE_MISSING : null),
   systemPrompt: regentPrompt,
   }
 }

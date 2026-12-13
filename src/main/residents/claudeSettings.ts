@@ -20,10 +20,12 @@ export function pathFirstSettings(dir: string): unknown {
 
 /**
  * Claude Code settings whose PreToolUse hook runs the kind's turn guard before every tool: it reads
- * `<space>/turn.json` (what started the turn) and refuses what a proactive turn may not do.
+ * `<space>/turn.json` (what started the turn) and refuses what a proactive turn may not do. `nodeBin`
+ * is the absolute `node` the login shell found (`NodeProbe`); a bare `node` relies on Claude Code's PATH.
  */
-export function turnGuardSettings(spaceDir: string, hookPath: string): unknown {
+export function turnGuardSettings(spaceDir: string, hookPath: string, nodeBin = 'node'): unknown {
   // Claude Code runs the tool after any exit but 2, so a missing `node` (127) or a crash (1) must become 2.
-  const command = `node ${shellQuote(hookPath)} ${shellQuote(`${spaceDir}/turn.json`)} || exit 2`
+  const node = nodeBin === 'node' ? 'node' : shellQuote(nodeBin)
+  const command = `${node} ${shellQuote(hookPath)} ${shellQuote(`${spaceDir}/turn.json`)} || exit 2`
   return { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command }] }] } }
 }
