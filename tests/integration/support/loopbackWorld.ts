@@ -18,6 +18,7 @@ import { registerIpc } from '../../../src/main/ipc'
 import { RemoteConnection } from '../../../src/main/remote/remoteConnection'
 import { createRemoteConnecting, createRemoteServing } from '../../../src/main/app/remoteContainer'
 import { createResidents } from '../../../src/main/app/residentsContainer'
+import { NodeProbe } from '../../../src/main/residents/kinds/nodeProbe'
 import { createSchedules } from '../../../src/main/app/scheduleContainer'
 import { createSlack } from '../../../src/main/app/slackContainer'
 import { createProactive } from '../../../src/main/app/proactiveContainer'
@@ -266,6 +267,8 @@ export async function buildLoopbackWorld(
   // The app's own factory. Its claude is pinned to the fake: a settings save re-applies `claudeBin`
   // from the file (null, so PATH), and a clause enables a resident through the setting.
   const residents = createResidents({
+    // The node the test runs on: the loopback never asks the machine's login shell.
+    node: new NodeProbe(() => Promise.resolve(process.execPath), '/bin/sh'),
     settingsService: settings, paths: { residentsDir: join(home, 'residents') }, store: built.store, accounts, knowledge: built.knowledge, tabRegistry,
     service: { claudeBin: FAKE_CLAUDE, plugins: service.plugins }, ipcState, windowManager: { windowNumberFor: (id) => (id === fakeContents.id ? THIS_WINDOW.number : null) }, version: '0.0.0',
     virtualContents: extras.virtualContents ?? { list: () => [] },

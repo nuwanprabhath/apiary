@@ -42,6 +42,7 @@ All notable changes to Apiary are documented here. Format follows
 - On Slack, `off today`, `back`, `pause 2h`, `brief` and `goals` answer "Proactive mode is off." while it is off, instead of acting or staying silent.
 - Regent suggests a rule only for CI retries and cancels on one project, and counts only approvals whose action ran.
 - Proactive mode's clock keeps running when a routine's run cannot be recorded: the error is logged, check-backs still fire, and the routine is tried again on the next tick.
+- Regent can use its tools when Node.js is on your login shell's PATH but not on the PATH Claude Code runs hooks with: Apiary asks the login shell where `node` is and runs Regent's tool guard (and an investigation's) on that path. With no Node.js found, Regent's popup says "Regent's tool guard needs Node.js on your login shell's PATH" and it runs no check-ins, proactive wakes or Slack tasks until it is found, instead of starting and refusing every tool.
 - Settings → Regent's rules list shows a rule change at once in every window: a deleted rule goes, a suggestion accepted in the popup appears as a rule, and rules kept from your history, an undo that sets a rule back to asking and Slack's `off today` show without reopening Settings.
 - A hand-edited or partial `proactive` in settings.json is checked when Apiary starts: each missing or malformed field takes its default, so proactive mode reads as off and shadow mode as on unless the file says otherwise in the right form.
 

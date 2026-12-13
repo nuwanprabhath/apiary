@@ -62,6 +62,7 @@ const subscribed = new Set<string>()
 const { buildServices, buildIpcState } = await import('../fixtures/buildService')
 const { registerIpc } = await import('../../src/main/ipc')
 const { createResidents } = await import('../../src/main/app/residentsContainer')
+const { NodeProbe } = await import('../../src/main/residents/kinds/nodeProbe')
 const { createSchedules } = await import('../../src/main/app/scheduleContainer')
 const { createPlaybooks } = await import('../../src/main/app/playbooksContainer')
 const { createProactive } = await import('../../src/main/app/proactiveContainer')
@@ -117,6 +118,7 @@ beforeEach(async () => {
     state,
     settings,
     residents: createResidents({
+      node: new NodeProbe(() => Promise.resolve(process.execPath), '/bin/sh'),
       settingsService: settings, paths: { residentsDir: join(home, 'residents') }, store: built.store, accounts: built.accounts, knowledge: built.knowledge,
       tabRegistry: new TabRegistry(), service, ipcState: state, windowManager: { windowNumberFor: () => null }, virtualContents: { list: () => [] }, version: '0.0.0', resourcesDir: join(home, 'resources'),
     }),

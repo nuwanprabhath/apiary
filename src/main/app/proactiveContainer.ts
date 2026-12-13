@@ -4,6 +4,7 @@ import type { SessionId } from '@shared/domain/ids'
 import type { LibraryStateService } from '../library/libraryStateService'
 import { Investigations } from '../proactive/investigations'
 import { turnGuardSettings } from '../residents/claudeSettings'
+import type { NodeProbe } from '../residents/kinds/nodeProbe'
 import { writeInvestigationGuard } from '../proactive/investigationGuard'
 import { subjectKey, type ActivityEntry, type ChoiceTarget, type OfferAction, type Presence, type SubjectRef } from '@shared/domain/proactive'
 import { REGENT_KIND } from '@shared/domain/residents'
@@ -121,6 +122,8 @@ export function createProactive(o: {
   cancelHistory?: ProactiveServiceDeps['cancelHistory']
   cipher?: CodeCipher
   now?: () => number
+  /** Where Regent's `prepare` found `node`; an investigation's guard runs the same hook on it. Absent: a bare `node`. */
+  node?: Pick<NodeProbe, 'path'>
 }): ProactiveParts {
   const now = o.now ?? Date.now
   const retentionDays = (): number => o.settings.get().dataRetentionDays
@@ -136,7 +139,7 @@ export function createProactive(o: {
   })
   const hook = join(o.resourcesDir, 'residents', 'regent', 'turn-guard.mjs')
   const investigations = new Investigations(store, agentToken, {
-    guardSettingsFile: () => writeInvestigationGuard(o.paths.investigationGuardDir, hook, turnGuardSettings),
+    guardSettingsFile: () => writeInvestigationGuard(o.paths.investigationGuardDir, hook, (dir, hookPath) => turnGuardSettings(dir, hookPath, o.node?.path() ?? 'node')),
   })
   // Every change to the proactive settings (a rule kept, deleted or undone, `off today`, a save from
   // another window) reaches every window: the renderer's settings store re-reads on `proactiveChanged`.
