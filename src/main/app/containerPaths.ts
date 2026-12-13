@@ -28,6 +28,8 @@ export interface ContainerPaths {
   proactiveFile: string
   /** What Regent did or was asked, with no text (`main/proactive/proactiveStore.ts`). */
   proactiveActionsFile: string
+  /** The shell guard's settings and turn origin every investigation session launches with (`main/app/proactiveContainer.ts`). */
+  investigationGuardDir: string
   /** The files on the owner's Slack messages, a folder per thread. */
   slackFilesDir: string
   playbooksFile: string
@@ -58,6 +60,7 @@ export function containerPaths(
     slackFile: join(userData, 'slack.json'),
     proactiveFile: join(userData, 'proactive.json'),
     proactiveActionsFile: join(userData, 'proactive-actions.json'),
+    investigationGuardDir: join(userData, 'investigation-guard'),
     slackFilesDir: join(userData, 'slack-files'),
     playbooksFile: join(userData, 'playbooks.json'),
     playbookSessionsDir: join(userData, 'playbooks', 'sessions'),

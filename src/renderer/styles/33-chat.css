@@ -67,6 +67,7 @@
    * `anywhere`, so a table's columns keep their words whole. */
   overflow-wrap: break-word;
 }
+.chat-from-regent { color: var(--accent); font-size: 11px; text-transform: uppercase; padding-bottom: var(--space-xs); }
 .chat-user .markdown > :first-child,
 .chat-user .markdown > :last-child,
 .chat-row-body .markdown > :last-child { margin-bottom: 0; }

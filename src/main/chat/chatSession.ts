@@ -5,7 +5,7 @@ import {
 } from '@shared/domain/chat'
 import type { DeathCause } from '../exec/processIsolation'
 import type { PipedLoginShell } from '../exec/spawnLoginShell'
-import type { LaunchExtra } from '../pty/resumeCommand'
+import type { LaunchExtra, LaunchPolicy } from '../pty/resumeCommand'
 import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import type { McpAnswer, McpRequest } from '@shared/domain/mcp'
@@ -29,11 +29,12 @@ export const INTERRUPT_SETTLE_MS = 2000
 /** The end of a turn claude never ended, applied as its own `result` would be. */
 const SETTLED_BY_STOP = { type: 'result', subtype: 'error_during_execution', is_error: true } as const
 
+
 /** What a chat was started with, kept so it can be started again under another account. */
 export interface ChatLaunch {
   cwd: string
   /** `extra`: the playbook flags it was started with (`PlaybookLaunch.prepare`). */
-  opts: { model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort; fresh?: true; extra?: LaunchExtra }
+  opts: { model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort; fresh?: true; extra?: LaunchExtra; policy?: LaunchPolicy }
   account: AccountId
 }
 

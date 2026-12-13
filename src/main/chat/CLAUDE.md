@@ -24,6 +24,14 @@ message sent mid-turn, subagent messages) are in [`src/main/CLAUDE.md`](../CLAUD
 - **A new thing to read from claude's output**: extend `reduce` in `protocol.ts` and the fields of
   `ChatState` in `shared/domain/chat.ts`. Measure the real output first and put the claude version in
   the comment, as the existing cases do. Unknown lines must leave the state as it was.
+- **A session's launch policy (investigations) applies on every start, fresh or resumed.**
+  `ChatService` asks `deps.launchPolicy(sessionId)` in `start`, `startNew` and `restartChat`, and
+  `TerminalService` asks it in `respawn`, `resume` and fork (so a terminal-mode `reload` is covered).
+  The policy (`LaunchPolicy`, `pty/resumeCommand.ts`) gives `--disallowedTools`, `--settings` (the
+  shell guard hook), `env` merged after the account's, and a permission mode that never skips prompts
+  (`restrictedMode`). A new start path asks the policy too.
+- **`[From Regent]` is added in one place, `SessionDriver`**, and a person's text has a leading one
+  neutralised (`neutraliseFromRegent`) in the `chatSend`, `sendPrompt` and `ptyWrite` handlers.
 - **Starting the process**: only through `spawnLoginShell`. Never `child_process` here (`no-raw-subprocess`).
 - **Who hears a state**: `ChatService.onChanged` sends `chatChanged` to attached windows and
   announces `chatLifecycle` to all. Do not call `broadcast` for chat state.

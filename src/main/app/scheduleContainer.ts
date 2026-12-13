@@ -1,3 +1,4 @@
+import { neutraliseFromRegent } from '@shared/domain/chat'
 import { asAccountId, type SessionId } from '@shared/domain/ids'
 import { IPC } from '@shared/api'
 import type { AccountService } from '../accounts/accountService'
@@ -17,6 +18,19 @@ import type { SessionStore } from '../store/sessionStore'
 import { broadcast } from '../windows/broadcast'
 import type { ContainerPaths } from './containerPaths'
 import type { RuntimeEnv } from './env'
+
+export const RESTRICTED_NOTE = "Regent's investigation sessions are read-only, so messages cannot be scheduled into them."
+
+/**
+ * In-app delivery of a scheduled message: refused for an investigation session (also one scheduled
+ * before it became one), and a typed leading `[From Regent]` is neutralised as in the composer.
+ */
+export function guardedDelivery(
+  isRestricted: (sessionId: SessionId) => boolean,
+  send: (sessionId: SessionId, text: string) => Promise<void>,
+): (sessionId: SessionId, text: string) => Promise<void> {
+  return (sessionId, text) => (isRestricted(sessionId) ? Promise.reject(new Error(RESTRICTED_NOTE)) : send(sessionId, neutraliseFromRegent(text)))
+}
 
 /** The machine's one-shot job scheduler: launchd on a Mac, a systemd user timer or `at` on Linux. */
 function osSchedulerFor(o: { platform: NodeJS.Platform; script: string; homeDir: string; uid: number }): OsScheduler {
@@ -58,6 +72,8 @@ export function createSchedules(o: {
   service: { pty: PtyManager; claudeBin: string | null; sendPrompt(ptyId: string, text: string): Promise<void>; plugins: { usage: UsageFeed } }
   /** Test-only (`APIARY_SCHEDULE_MODEL`). */
   model: string | undefined
+  /** Whether the session is one Regent's investigation (read-only): nothing is scheduled into it, since the OS job's claude carries no restriction. */
+  isRestricted: (sessionId: SessionId) => boolean
 }): ScheduleParts {
   const jobs = new ScheduledJobs(o.paths.userData)
   const configRoot = o.paths.configRoot
@@ -67,6 +83,7 @@ export function createSchedules(o: {
     os: o.os === null ? NO_OS_SCHEDULER : osSchedulerFor({ platform: process.platform, script: jobs.script, homeDir: o.os.homeDir, uid: process.getuid?.() ?? 0 }),
     jobs,
     session: (sessionId) => {
+      if (o.isRestricted(sessionId)) throw new Error(RESTRICTED_NOTE)
       const found = o.store.getSession(sessionId)
       if (found === null || found.cwd === null) throw new Error(`Unknown session: ${sessionId}`)
       return { cwd: found.cwd, account: accountOf(sessionId) }
@@ -77,7 +94,7 @@ export function createSchedules(o: {
       env: o.accounts.launchEnv(o.accounts.resolve(asAccountId(account))),
       ...(o.model !== undefined ? { model: o.model } : {}),
     }),
-    deliver: (sessionId, text) => deliver({ ...o, configRoot }, sessionId, text),
+    deliver: guardedDelivery(o.isRestricted, (sessionId, text) => deliver({ ...o, configRoot }, sessionId, text)),
     limitResetsAt: (sessionId) => {
       const usage = o.service.plugins.usage.limitResetsAt(o.accounts.accountOf(sessionId))
       if (usage !== null) return { at: usage, source: 'usage' }

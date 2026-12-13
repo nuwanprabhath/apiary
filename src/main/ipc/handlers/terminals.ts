@@ -1,4 +1,5 @@
 import type { AppService } from '../../appService'
+import { neutraliseFromRegent } from '@shared/domain/chat'
 import { errorMessage } from '@shared/errors'
 import { fireAndForget } from '../../log/fireAndForget'
 import { log } from '../../log/logger'
@@ -63,13 +64,13 @@ export function terminalsHandlers(deps: TerminalsDeps): {
       // dropped.
       sendPrompt: (e, ptyId, text) => {
         ptyAttachments.noteInput(e.sender.id, ptyId)
-        service.sendPrompt(ptyId, text).catch((e: unknown) => {
+        service.sendPrompt(ptyId, neutraliseFromRegent(text)).catch((e: unknown) => {
           log.warn('ipc', 'prompt delivery failed', { error: errorMessage(e) })
         })
       },
     },
     listeners: {
-      ptyWrite: (e, id, data) => { ptyAttachments.noteInput(e.sender.id, id); service.pty.write(id, data) },
+      ptyWrite: (e, id, data) => { ptyAttachments.noteInput(e.sender.id, id); service.pty.write(id, neutraliseFromRegent(data)) },
       ptyResize: (_e, id, cols, rows) => service.pty.resize(id, cols, rows),
       ptyKill: (_e, id) => service.pty.kill(id),
       ptyResume: (_e, id) => { service.pty.resume(id) },

@@ -3,6 +3,7 @@ import { accountById, hasSeveralAccounts, useAccounts, useSessionAccount } from 
 import { sessionOfTabKey } from '../../state/sessionBusy'
 import { CloseIcon } from '../../ui/icons'
 import { MrRefText, mrRefPlainText } from '../../ui/mrRefText'
+import { useLibraryState } from '../../state/libraryStateStore'
 import { useMrStatuses } from '../../state/useMrStatuses'
 import type { TabTransfer } from '@shared/types'
 import type { SessionTabView } from './paneTypes'
@@ -42,7 +43,10 @@ export function SessionTab(p: Props): JSX.Element {
   const mrStatuses = useMrStatuses(sessionId, tab.label)
   // What the tab shows, MR states and all, since a tab too narrow for its title ellipsizes it.
   const shown = mrRefPlainText(tab.label, mrStatuses)
-  const tooltip = hasSeveralAccounts(accounts) && account !== null ? `${shown}\nAccount: ${account.label}` : shown
+  const nudgedAt = useLibraryState().regentNudged[tab.key]
+  const nudgedTime = nudgedAt === undefined ? '' : new Date(nudgedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const nudgeNote = nudgedAt === undefined ? '' : `\nRegent nudged · ${nudgedTime}`
+  const tooltip = `${hasSeveralAccounts(accounts) && account !== null ? `${shown}\nAccount: ${account.label}` : shown}${nudgeNote}`
   return (
     <div
       ref={isActive ? p.activeRef : null}
@@ -117,6 +121,11 @@ export function SessionTab(p: Props): JSX.Element {
         {tab.activity === 'waiting' && <span className="status-dot" data-status="waiting" role="img" aria-label="waiting for you" />}
         {tab.isPending && tab.activity !== 'running' && <span className="live-dot" aria-label="running" />}
         <span className="session-tab-text"><MrRefText text={tab.label} statuses={mrStatuses} /></span>
+        {nudgedAt !== undefined && (
+          <span className="session-tab-nudge" data-testid="tab-regent-nudged" role="img" aria-label={`Regent nudged · ${nudgedTime}`}>
+            {nudgedTime}
+          </span>
+        )}
       </button>
       {p.arrangeButton}
       <button

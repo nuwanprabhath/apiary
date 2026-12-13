@@ -66,6 +66,6 @@ describe('driving real sessions', () => {
   it('a message sent to an existing session is answered and reported', async () => {
     driver.watch(EXISTING)
     expect(await driver.send(EXISTING, 'hello there')).toBe('sent')
-    await vi.waitFor(() => { expect(turnEnds()).toContain('You said: hello there') }, { timeout: 15_000 })
+    await vi.waitFor(() => { expect(turnEnds()).toContain('You said: [From Regent] hello there') }, { timeout: 15_000 })
   }, 30_000)
 })

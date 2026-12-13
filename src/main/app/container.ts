@@ -34,14 +34,14 @@ import type { RemoteClientService } from '../remote/remoteClientService'
 import type { HostDirectory } from '../remote/hostDirectory'
 import { createRemoteConnecting, createRemoteServing, realConnectingOutside } from './remoteContainer'
 import { createDriving } from './drivingContainer'
-import { createResidents, frontWindow } from './residentsContainer'
+import { createResidents } from './residentsContainer'
 import { createAppPrivacy,  type PrivacyParts } from './privacyContainer'
 import { withPrivacyTargets } from './privacyTargetsContainer'
 import { createAppSlack } from './slackContainer'
 import { createSchedules, osJobsWanted, type ScheduleParts } from './scheduleContainer'
 import type { ProactiveControlParts } from './proactiveControl'
-import { frontTabOf } from './proactiveProbes'
-import { createProactive, createProactiveRuntime, type ProactiveParts, type ProactiveRuntime } from './proactiveContainer'
+import { createProactive, createProactiveRuntime, wireInvestigations, type ProactiveParts, type ProactiveRuntime } from './proactiveContainer'
+import { frontSessionOf, investigationStarter, lateProactive } from './proactiveStarts'
 import { scanHistory, withoutResidentSessions } from '../proactive/historyScan'
 import { createPlaybooks, type PlaybooksParts } from './playbooksContainer'
 import type { SessionStore } from '../store/sessionStore'
@@ -173,8 +173,11 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     paths, version: inputs.appVersion, keysOn: (sessionId) => ptysOnSession(service.pty, paths.configRoot, accounts, sessionId),
     cwdOf: (sessionId) => store.getSession(sessionId)?.cwd ?? null,
   })
+  // Built below, once the history scan's inputs exist; the services only ask it when a claude starts.
+  const later = lateProactive()
   const { service, source, activeTabs, vscode, accounts, knowledge, store, git, catalog } = createServices({
-    remoteClients: remoteServer, configRoot: paths.configRoot, playbooks: playbooks.launch, dbPath: paths.dbPath, claudeBin: settings.claudeBin ?? undefined,
+    remoteClients: remoteServer, configRoot: paths.configRoot, playbooks: playbooks.launch,
+    launchPolicy: (sessionId) => later.investigations().launchPolicy(sessionId), forked: (pty, parent) => later.investigations().noteFork(pty, parent), dbPath: paths.dbPath, claudeBin: settings.claudeBin ?? undefined,
     accountsFile: paths.accountsFile, accountsDir: paths.accountsDir, homeDir: inputs.homeDir, knowledge: paths,
     onAccountsChanged: () => { broadcast(IPC.accountsChanged, accounts.list()) },
     onSessionAccountsChanged: () => { broadcast(IPC.sessionAccountsChanged, service.chat.liveSessionAccounts()) },
@@ -243,24 +246,23 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     settingsService, paths, store, accounts, knowledge, tabRegistry, service, ipcState, windowManager, virtualContents,
     version: inputs.appVersion, resourcesDir: inputs.resourcesDir, privacyGate, isolation: memory.isolation,
   })
-  const driving = createDriving({ store, chat: service.chat, git, catalog, tabMover: ipcState.tabMover, virtualContents })
-  const schedules = createSchedules({
-    paths, os: osJobsWanted(env) ? { homeDir: inputs.homeDir } : null, store, accounts, chat: service.chat, service,
-    model: env.scheduleModel,
-  })
-  const slack = createAppSlack(paths, env, privacyGate)
   const proactive = createProactive({
-    paths, settings: settingsService,
+    paths, settings: settingsService, resourcesDir: inputs.resourcesDir,
     ...proactiveHistory({ runner: makeRunner(), allows: () => privacyGate.allows('backgroundDigest'), store, residentsDir: paths.residentsDir, knowledge: knowledge.service, env: () => accounts.defaultEnv() }),
   })
+  later.set(proactive)
   proactiveSlot.agentEnv = () => proactive.agentToken.env()
+  const { nudged } = wireInvestigations({ investigations: proactive.investigations, chat: service.chat, tracker: ipcState.sessionTracker, store, library })
+  const driving = createDriving({ store, chat: service.chat, git, catalog, tabMover: ipcState.tabMover, virtualContents, nudged })
+  const schedules = createSchedules({
+    paths, os: osJobsWanted(env) ? { homeDir: inputs.homeDir } : null, store, accounts, chat: service.chat, service,
+    model: env.scheduleModel, isRestricted: (id) => proactive.investigations.isInvestigation(id),
+  })
+  const slack = createAppSlack(paths, env, privacyGate)
   const proactiveRuntime = createProactiveRuntime(proactive, {
     settings: settingsService, privacyGate, residents, setControl: (c) => { proactiveSlot.control = c }, driver: driving, bridge: slack, chat: service.chat, sessions: store,
-    frontSession: () => {
-      const front = frontWindow(ipcState.tabMover)
-      const number = front === null ? null : windowManager.windowNumberFor(front.id)
-      return frontTabOf(sessionLayoutStore.snapshot().windows.find((w) => w.number === number)?.layout)
-    },
+    investigations: investigationStarter(driving, proactive.investigations),
+    frontSession: () => frontSessionOf(ipcState.tabMover, windowManager, sessionLayoutStore),
     usagePercent: () => service.plugins.usage.fiveHourPercent(accounts.defaultId()), glabPath: env.glabPath === '' ? undefined : env.glabPath,
   })
   return withPrivacyTargets({

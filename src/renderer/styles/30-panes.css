@@ -298,6 +298,7 @@
 :root[data-motion="reduced"] .session-tab-ring { animation: none; border-color: var(--status-running); border-top-color: color-mix(in sRGB, var(--status-running) var(--status-spinner-track), transparent); }
 /* Six letters of title at the least: the tab's floor (`.session-tab` above) is built on it. */
 .session-tab-text { min-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-tab-nudge { flex: none; margin-left: var(--space-xs); font-size: 11px; color: var(--accent); white-space: nowrap; }
 .session-tab[data-activity="running"] .session-tab-text { color: var(--status-running); }
 
 

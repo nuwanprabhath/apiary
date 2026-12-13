@@ -7,7 +7,10 @@ import { PRIVACY_FEATURES, type PrivacyFeature } from '@shared/domain/privacy'
 import { REGENT_KIND } from '@shared/domain/residents'
 import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
 import { createDriving } from '../../../src/main/app/drivingContainer'
-import { createProactive, createProactiveRuntime, type ProactiveRuntime } from '../../../src/main/app/proactiveContainer'
+import { parseLibraryState } from '@shared/libraryState'
+import { createProactive, createProactiveRuntime, wireInvestigations, type ProactiveRuntime } from '../../../src/main/app/proactiveContainer'
+import { investigationStarter } from '../../../src/main/app/proactiveStarts'
+import type { Investigations } from '../../../src/main/proactive/investigations'
 import type { ProactiveControlParts } from '../../../src/main/app/proactiveControl'
 import { createSlack } from '../../../src/main/app/slackContainer'
 import { startDesk } from '../../../src/main/desk/desk'
@@ -23,7 +26,8 @@ import { makeSession } from '../../fixtures/makeSession'
 import { memoryCipher } from '../../fixtures/memoryCipher'
 
 const CHAT_CLAUDE = resolve(__dirname, '../../fixtures/fake-claude-chat.mjs')
-const RESIDENT_CLAUDE = resolve(__dirname, '../../fixtures/fake-claude-resident.mjs')
+const RESOURCES = resolve(__dirname, '../../../resources')
+const RESIDENT_CLAUDE =resolve(__dirname, '../../fixtures/fake-claude-resident.mjs')
 export const EXISTING = asSessionId('11111111-1111-4111-8111-111111111111')
 export const PROJECT = 'g/p'
 /** A Saturday at 03:00: outside work hours, so Regent reaches the person on Slack. */
@@ -56,6 +60,7 @@ export interface World {
   runtime: ProactiveRuntime
   proactive: ReturnType<typeof createProactive>
   driver: ReturnType<typeof createDriving>
+  chat: ReturnType<typeof buildServices>['service']['chat']
   /** Polls Slack once. */
   poll: () => void
   /** Every glab call, as argv. */
@@ -88,8 +93,10 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
   mkdirSync(join(configRoot, 'projects'), { recursive: true })
   const savedRoot = process.env.APIARY_CONFIG_ROOT
   process.env.APIARY_CONFIG_ROOT = configRoot
+  const later: { investigations: Investigations | null } = { investigations: null }
   const built = buildServices({
     configRoot, dbPath: join(home, 'apiary.db'), detectLive: async () => new Map(), claudeBin: CHAT_CLAUDE, homeDir: home,
+    launchPolicy: async (id) => (await later.investigations?.launchPolicy(id)) ?? null,
     accountsOutside: { exec: async () => '', platform: 'linux' },
   })
   makeSession(join(configRoot, 'projects'), '-w', { sessionId: EXISTING, cwd: repo, title: 'Existing work' })
@@ -141,9 +148,18 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
   })
   await bridge.configure({ token: 'xoxb-test-token', channel: 'work', ownerId: slack.owner, enabled: true })
 
-  const proactive = createProactive({ paths: { proactiveFile: join(home, 'proactive.json'), proactiveActionsFile: join(home, 'proactive-actions.json') }, settings, cipher: memoryCipher() })
+  const proactive = createProactive({
+    paths: { proactiveFile: join(home, 'proactive.json'), proactiveActionsFile: join(home, 'proactive-actions.json'), investigationGuardDir: join(home, 'investigation-guard') },
+    settings, cipher: memoryCipher(), resourcesDir: RESOURCES,
+  })
+  later.investigations = proactive.investigations
+  wireInvestigations({
+    investigations: proactive.investigations, chat: built.service.chat, tracker: { subscribe: () => () => {} }, store: built.store,
+    library: { snapshot: () => ({ state: parseLibraryState({}), seeded: true }), set: () => ({ state: parseLibraryState({}), seeded: true }) },
+  })
   const runtime = createProactiveRuntime(proactive, {
     settings, privacyGate: gate, residents, setControl: (c) => { control = c }, driver, bridge, chat: built.service.chat, sessions: built.store,
+    investigations: investigationStarter(driver, proactive.investigations),
     frontSession: () => null, usagePercent: () => null, glabPath: glab, now: () => NIGHT.getTime(),
     // The batch waits 30 s in the app; here it waits 50 ms, and the 60 s tick is left alone.
     engineTimers: { setTimer: (fn, ms) => setTimeout(fn, ms === 30_000 ? 50 : ms), clearTimer: (h) => { clearTimeout(h as ReturnType<typeof setTimeout>) } },
@@ -168,7 +184,7 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
   }
 
   return {
-    home, repo, slack, bridge, residents, settings, runtime, proactive, driver, script,
+    home, repo, slack, bridge, residents, settings, runtime, proactive, driver, chat: built.service.chat, script,
     poll: () => { poll() },
     glabCalls: () => glabLines().map((l) => l.args),
     glabTokens: () => glabLines().map((l) => l.token),

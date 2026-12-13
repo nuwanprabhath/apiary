@@ -1,4 +1,10 @@
+import { join } from 'node:path'
 import { IPC } from '@shared/api'
+import type { SessionId } from '@shared/domain/ids'
+import type { LibraryStateService } from '../library/libraryStateService'
+import { Investigations } from '../proactive/investigations'
+import { turnGuardSettings } from '../residents/claudeSettings'
+import { writeInvestigationGuard } from '../proactive/investigationGuard'
 import { subjectKey, type ActivityEntry, type Presence, type SubjectRef } from '@shared/domain/proactive'
 import { REGENT_KIND } from '@shared/domain/residents'
 import { errorMessage } from '@shared/errors'
@@ -92,6 +98,8 @@ export interface ProactiveParts {
   store: ProactiveStore
   /** The read-only GitLab token Regent's and investigation shells get as `GITLAB_TOKEN` (`env()`). */
   agentToken: AgentToken
+  /** The sessions started to investigate an offer, launched read-only (`launchPolicy`). */
+  investigations: Investigations
   /** Writes what is pending; called at quit. */
   dispose(): void
 }
@@ -101,8 +109,9 @@ export interface ProactiveParts {
  * `createProactiveRuntime` is built over it and started. Built by `createContainer` and the contract loopback.
  */
 export function createProactive(o: {
-  paths: Pick<ContainerPaths, 'proactiveFile' | 'proactiveActionsFile'>
+  paths: Pick<ContainerPaths, 'proactiveFile' | 'proactiveActionsFile' | 'investigationGuardDir'>
   settings: SettingsService
+  resourcesDir: string
   history?: ProactiveServiceDeps['history']
   cancelHistory?: ProactiveServiceDeps['cancelHistory']
   cipher?: CodeCipher
@@ -120,7 +129,37 @@ export function createProactive(o: {
     cancelHistory: o.cancelHistory,
     emit: (state) => { broadcast(IPC.proactiveChanged, state) },
   })
-  return { service, store, agentToken, dispose: () => { store.flush() } }
+  const hook = join(o.resourcesDir, 'residents', 'regent', 'turn-guard.mjs')
+  const investigations = new Investigations(store, agentToken, {
+    guardSettingsFile: () => writeInvestigationGuard(o.paths.investigationGuardDir, hook, turnGuardSettings),
+  })
+  return { service, store, agentToken, investigations, dispose: () => { store.flush() } }
+}
+
+/**
+ * Frees an investigation's slot when its chat exits (not when it exits to be restarted), forgets the marks and nudge times of sessions
+ * that are gone, and hands back what the driver calls when Regent sends into a session.
+ */
+export function wireInvestigations(o: {
+  investigations: Investigations
+  chat: Pick<ChatService, 'onState' | 'isRestarting'>
+  tracker: { subscribe(listener: (sessions: Record<string, { sessionId: string }>) => void): () => void }
+  store: Pick<SessionStore, 'getSession'>
+  library: Pick<LibraryStateService, 'snapshot' | 'set'>
+}): { nudged: (sessionId: SessionId) => void } {
+  o.chat.onState((state) => {
+    if (state.previousSessionId !== null) o.investigations.follow(state.previousSessionId, state.sessionId)
+    if (state.status === 'exited' && !o.chat.isRestarting(state.sessionId)) o.investigations.sessionEnded(state.sessionId)
+  })
+  o.tracker.subscribe((sessions) => o.investigations.followPtys(sessions))
+  // Known in any form, archived included: a restored session must still find its restriction.
+  const known = (id: string): boolean => o.store.getSession(id) !== null
+  o.investigations.prune(known)
+  const nudged = (sessionId: SessionId): void => {
+    const kept = Object.entries(o.library.snapshot().state.regentNudged).filter(([id]) => known(id))
+    o.library.set({ regentNudged: { ...Object.fromEntries(kept), [sessionId]: Date.now() } })
+  }
+  return { nudged }
 }
 
 /** Before any probe has read anything: the person is taken to be here. */
@@ -179,6 +218,8 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
     settings, now, sink, queue, owner, sessions, actionLog, service, store, activity, watching,
     runner: actionRunner({ driver: o.driver, residents: o.residents, queue, investigations: o.investigations ?? null }),
   })
+  // The investigation's slot, not its restriction: the session stays read-only for good.
+  const offSlot = base.investigations.onSlotFree((offerId) => { executor.investigationEnded(offerId) })
   const wakes = new WakeTurns(() => { engine.turnEnded() })
   const timers = o.engineTimers ?? { setTimer: (fn: () => void, ms: number) => setTimeout(fn, ms), clearTimer: (h: unknown) => { clearTimeout(h as ReturnType<typeof setTimeout>) } }
   const engine = new Engine({
@@ -255,6 +296,7 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
     },
     dispose: () => {
       unwire()
+      offSlot()
       offTurn()
       offChat()
       clock.stop()

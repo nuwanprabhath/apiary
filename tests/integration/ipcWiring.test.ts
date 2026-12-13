@@ -122,11 +122,11 @@ beforeEach(async () => {
     }),
     schedules: createSchedules({
       paths: { userData: home, scheduledMessagesFile: join(home, 'scheduled-messages.json'), configRoot: join(home, '.claude') }, os: null, store: built.store, accounts: built.accounts, chat: service.chat, service,
-      model: undefined,
+      model: undefined, isRestricted: () => false,
     }).service,
     playbooks: createPlaybooks({ paths: { playbooksFile: join(home, 'playbooks.json'), playbookSessionsDir: join(home, 'playbooks', 'sessions') }, version: '0.0.0' }),
     slack: null,
-    proactive: createProactive({ paths: { proactiveFile: join(home, 'proactive.json'), proactiveActionsFile: join(home, 'proactive-actions.json') }, settings }).service,
+    proactive: createProactive({ paths: { proactiveFile: join(home, 'proactive.json'), proactiveActionsFile: join(home, 'proactive-actions.json'), investigationGuardDir: join(home, 'investigation-guard') }, settings, resourcesDir: join(home, 'resources') }).service,
     theme: {
       store: new ThemeStore(join(home, 'themes.json')),
       safeMode: false,

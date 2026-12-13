@@ -78,6 +78,7 @@ function setup(overrides: Partial<ChatServiceDeps> = {}) {
   const prepare = vi.fn((_cwd: string, _key: string): Promise<{ mcpConfigPath: string } | null> => Promise.resolve(null))
   const deps = {
     playbooks: { prepare },
+    launchPolicy: () => Promise.resolve(null),
     chats, pty, resolver, store, attachments, configRoot: dir, activityChanged, accounts, sessionAccountsChanged,
     announce: (c: ChatLifecycle) => { announced.push(c) },
     terminals: { resume, respawn },
@@ -383,6 +384,30 @@ describe('ChatService and the terminal', () => {
     await service.resumeInTerminal(A)
     expect(stop).toHaveBeenCalledWith(A)
     expect(resume).toHaveBeenCalledWith(A, null)
+  })
+
+  it('the chat counts as restarting while it stops for a terminal, and no longer once the terminal has it', async () => {
+    const { service, chats, resume } = setup()
+    await service.start(A, { takeOver: false })
+    const seen: boolean[] = []
+    vi.spyOn(chats, 'stop').mockImplementation(async () => { seen.push(service.isRestarting(A)) })
+    resume.mockImplementation(async () => { seen.push(service.isRestarting(A)) })
+    await service.resumeInTerminal(A)
+    expect(seen).toEqual([true, false])
+    expect(service.isRestarting(A)).toBe(false)
+  })
+
+  it('a restart that fails after the stop says the chat exited, so what waits on its end is told', async () => {
+    let fail = false
+    const { service, chats, child } = setup({ launchPolicy: () => (fail ? Promise.reject(new Error('guard file cannot be written')) : Promise.resolve(null)) })
+    await service.start(A, { takeOver: false })
+    vi.spyOn(chats, 'stop').mockImplementation(async () => { child.exit() })
+    const heard: ChatState[] = []
+    service.onState((s) => { heard.push(s) })
+    fail = true
+    await expect(service.switchAccount(A, WORK)).rejects.toThrow('guard file cannot be written')
+    expect(heard.at(-1)).toMatchObject({ sessionId: A, status: 'exited', error: 'guard file cannot be written' })
+    expect(service.isRestarting(A)).toBe(false)
   })
 
   it('switching a running chat stops it and starts it with the new env', async () => {

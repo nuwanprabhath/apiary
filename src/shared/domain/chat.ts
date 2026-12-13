@@ -305,3 +305,31 @@ export interface AsideTurn {
   question: string
   answer: string
 }
+
+/** Messages Regent sends into a session start with this; the chat draws them as its own. */
+const FROM_REGENT_PREFIX = '[From Regent]'
+const PASTE_OPEN = '\u001b[200~'
+
+/** The text after the `[From Regent]` prefix, or null when the message is not from Regent. */
+export function textFromRegent(text: string): string | null {
+  return text.startsWith(FROM_REGENT_PREFIX) ? text.slice(FROM_REGENT_PREFIX.length).trimStart() : null
+}
+
+/**
+ * A person's text with a leading `[From Regent]` (after whitespace or a bracketed-paste start)
+ * turned into `[From Regent?]`, so only Regent's own sends carry the label.
+ */
+export function neutraliseFromRegent(text: string): string {
+  const paste = text.startsWith(PASTE_OPEN) ? PASTE_OPEN : ''
+  const rest = text.slice(paste.length)
+  const lead = rest.length - rest.trimStart().length
+  const at = paste.length + lead
+  return text.slice(at, at + FROM_REGENT_PREFIX.length).toLowerCase() === FROM_REGENT_PREFIX.toLowerCase()
+    ? `${text.slice(0, at)}[From Regent?]${text.slice(at + FROM_REGENT_PREFIX.length)}`
+    : text
+}
+
+/** `text` as Regent sends it into a session: the prefix, then the text with any prefix of its own made harmless. */
+export function sentByRegent(text: string): string {
+  return `${FROM_REGENT_PREFIX} ${neutraliseFromRegent(text)}`
+}
