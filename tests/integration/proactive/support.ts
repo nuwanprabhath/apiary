@@ -33,7 +33,7 @@ export const NIGHT = new Date(2026, 9, 31, 3, 0)
 const FAKE_GLAB = (log: string): string => `#!/usr/bin/env node
 const fs = require('fs')
 const args = process.argv.slice(2)
-fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n')
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, token: process.env.GITLAB_TOKEN || null }) + '\\n')
 const say = (v) => { process.stdout.write(typeof v === 'string' ? v : JSON.stringify(v)) }
 const iso = new Date(Date.now() - 3600_000).toISOString()
 const job = { id: 7, name: 'e2e', status: 'pending', stage: 'test', queued_duration: 3600, tag_list: [], user: { username: 'owner' }, pipeline: { id: 5 }, created_at: iso }
@@ -60,9 +60,14 @@ export interface World {
   poll: () => void
   /** Every glab call, as argv. */
   glabCalls: () => string[][]
+  /** The `GITLAB_TOKEN` each glab call ran with (null when it had none). */
+  glabTokens: () => (string | null)[]
+  /** How many power-monitor listeners the presence probes hold now. */
+  powerListeners: () => number
   /** What the counting probe was asked: idle-time reads. */
   idleReads: () => number
-  script: (scenarios: Record<string, unknown[]>) => void
+  /** Scripts the fake Regent claude; `fold` makes it take a message that arrives mid-turn into that turn. */
+  script: (scenarios: Record<string, unknown[]>, fold?: boolean) => void
   stop: () => Promise<void>
 }
 
@@ -99,7 +104,7 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
   writeFileSync(bin, `#!/bin/sh\nexec node ${JSON.stringify(RESIDENT_CLAUDE)} "$@"\n`)
   chmodSync(bin, 0o755)
   const scenarioFile = join(home, 'scenarios.json')
-  const script = (scenarios: Record<string, unknown[]>): void => { writeFileSync(scenarioFile, JSON.stringify({ path: '', scenarios })) }
+  const script = (scenarios: Record<string, unknown[]>, fold = false): void => { writeFileSync(scenarioFile, JSON.stringify({ path: '', fold, scenarios })) }
   script({})
   const glabLog = join(home, 'glab.log')
   const glab = join(home, 'glab')
@@ -150,19 +155,24 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
     memory: { onKilled: () => () => {}, onPressure: () => () => {}, previousRun: () => Promise.resolve(null) },
   })
   let idle = 0
+  let power = 0
   const stopRuntime = runtime.start({
-    powerMonitor: { getSystemIdleTime: () => { idle += 1; return 0 }, on: () => undefined, off: () => undefined },
+    powerMonitor: { getSystemIdleTime: () => { idle += 1; return 0 }, on: () => { power += 1 }, off: () => { power -= 1 } },
     focus: { focused: () => false, frontSessionId: () => null, onChange: () => () => {} },
     notify: null,
   })
   await vi.waitFor(() => { if ((slack.calls().history ?? 0) === 0) throw new Error('Slack has not been polled yet') })
 
+  const glabLines = (): { args: string[]; token: string | null }[] => {
+    try { return readFileSync(glabLog, 'utf8').split('\n').filter((l) => l !== '').map((l) => JSON.parse(l) as { args: string[]; token: string | null }) } catch { return [] }
+  }
+
   return {
     home, repo, slack, bridge, residents, settings, runtime, proactive, driver, script,
     poll: () => { poll() },
-    glabCalls: () => {
-      try { return readFileSync(glabLog, 'utf8').split('\n').filter((l) => l !== '').map((l) => JSON.parse(l) as string[]) } catch { return [] }
-    },
+    glabCalls: () => glabLines().map((l) => l.args),
+    glabTokens: () => glabLines().map((l) => l.token),
+    powerListeners: () => power,
     idleReads: () => idle,
     stop: async () => {
       stopRuntime()

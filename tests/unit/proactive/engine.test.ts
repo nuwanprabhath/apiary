@@ -48,7 +48,7 @@ function harness(opts: { presence?: Presence; settings?: Partial<ProactiveSettin
     agentToken: { set: async () => {}, clear: () => {}, isSet: () => false },
   })
   const executor = new Executor({
-    service, settings: () => settings, now: () => t, onUserSuperseded: () => {}, ownerGitlab: () => null,
+    service, settings: () => settings, now: () => t, onUserSuperseded: () => {}, ownerGitlab: () => null, isOwnRetry: () => false,
     runner: { run: async (_a, o) => { if (state.runFails) throw new Error('boom'); calls.execute.push(o.id); return 'done' } },
     pipelines: { job: async (_p, id) => ({ id, name: 'j', status: 'failed', userName: null, pipelineId: 1 }) },
     sessions: { exists: () => true, lastTurnAt: () => null },

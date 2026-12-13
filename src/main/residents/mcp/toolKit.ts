@@ -2,7 +2,7 @@ import { errorMessage } from '@shared/errors'
 import { isRecord } from '@shared/guards'
 import { log } from '../../log/logger'
 import type { SessionId } from '@shared/domain/ids'
-import type { CheckBack, GatedCall, Goal, NewOfferInput, Offer, SubjectRef } from '@shared/domain/proactive'
+import type { CheckBack, GatedCall, Goal, NewOfferInput, Offer, OfferAction, SubjectRef } from '@shared/domain/proactive'
 import type { CardAnswer, CardPolicy, ResidentAttention, ResidentTurnOrigin } from '@shared/domain/residents'
 import type { SessionKnowledge } from '../../knowledge/types'
 import type { ResidentCapability } from '../kinds'
@@ -45,6 +45,12 @@ export interface ProactiveControl {
    * `report`, whether the action worked or not.
    */
   gate(call: GatedCall): { ok: true; offerId: string | null } | { ok: false; why: string }
+  /**
+   * What a write allowed without the person's own request owes the executor: the daily and retry caps, taken now, and the
+   * pre-flight (the job or session still fits). `release` gives the caps back when the write fails; `offerId` is the offer the
+   * gate spent, or null for a rule.
+   */
+  guard(action: OfferAction, offerId: string | null): Promise<{ ok: true; release(): void } | { ok: false; why: string }>
   offer(input: NewOfferInput): Offer
   /** Adds a report to an offer (the `report` transition); the answer says so when there is no such offer. */
   report(offerId: string, text: string): string

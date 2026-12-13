@@ -1,11 +1,20 @@
 import { randomUUID } from 'node:crypto'
-import type { Signal } from '@shared/domain/proactive'
+import type { CheckBack, Signal } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { GlabQueue } from '../proactive/glabQueue'
 import type { ProactiveService } from '../proactive/proactiveService'
 import { parseMraSignals } from '../proactive/watchers/residents'
 import type { ResidentService } from '../residents/residentService'
 import { makeUndo } from './proactiveUndo'
+
+/** A check-back signal carries what it was about, which the clock leaves out. */
+export function withCheckBackAbout(ingest: (signal: Signal) => void, checkBacks: () => readonly CheckBack[]): (signal: Signal) => void {
+  return (signal) => {
+    if (signal.kind !== 'checkBackDue') { ingest(signal); return }
+    const about = checkBacks().find((c) => 'id' in signal.subject && c.id === signal.subject.id)?.about ?? ''
+    ingest({ ...signal, facts: { ...signal.facts, about } })
+  }
+}
 
 export interface ServiceWiring {
   service: ProactiveService

@@ -53,7 +53,7 @@ export function createWatching(d: WatchingDeps): { pipelines: PipelinesWatcher; 
     onMissed: (r) => { d.activity(activityEntryOf('missedRoutine', `${r.name} did not run: Apiary was not running at its time.`, now())) },
   })
   const executor = new Executor({
-    service: d.service, settings, runner: d.runner, pipelines: d.queue, sessions: d.sessions, ownerGitlab: d.owner.read, now,
+    service: d.service, settings, runner: d.runner, pipelines: d.queue, sessions: d.sessions, ownerGitlab: d.owner.read, isOwnRetry: (project, jobId) => d.queue.isOwnRetry(project, jobId), now,
     onUserSuperseded: (offer, at) => {
       d.actionLog.add({ kind: 'supersededByUser', subject: offer.subject })
       d.activity(activityEntryOf('superseded', `You did it yourself at ${new Date(at).toTimeString().slice(0, 5)}.`, at, offer.id))

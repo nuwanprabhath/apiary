@@ -1,5 +1,5 @@
 import { IPC } from '@shared/api'
-import { subjectKey, type ActivityEntry, type Presence, type Signal, type SubjectRef } from '@shared/domain/proactive'
+import { subjectKey, type ActivityEntry, type Presence, type SubjectRef } from '@shared/domain/proactive'
 import { REGENT_KIND } from '@shared/domain/residents'
 import { errorMessage } from '@shared/errors'
 import type { ChatService } from '../chat/chatService'
@@ -32,8 +32,11 @@ import type { ContainerPaths } from './containerPaths'
 import { actionRunner, deliverTo, glabExec, ownerReader, SessionTurns, type InvestigationStarter } from './proactiveAdapters'
 import { deskControl, proactiveControl, type ProactiveControlParts } from './proactiveControl'
 import { PresenceProbes, type FocusSource, type PowerSource } from './proactiveProbes'
+import { ProbeHost } from './proactiveProbeHost'
+import { sessionSignals } from './proactiveSessions'
+import { WakeTurns } from './proactiveTurns'
 import { createWatching } from './proactiveWatching'
-import { wireService } from './proactiveWiring'
+import { withCheckBackAbout, wireService } from './proactiveWiring'
 
 /** What only Electron can supply, handed in once windows exist (`backgroundWork.ts`). */
 export interface ProactiveEnv {
@@ -140,14 +143,18 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
 
   const exec = o.glabExec ?? glabExec()
   const glabPath = o.glabPath ?? 'glab'
-  const queue = new GlabQueue({ exec, glabPath, now, readEnv: undefined })
+  const queue = new GlabQueue({ exec, glabPath, now, readEnv: () => base.agentToken.env() })
   const owner = ownerReader(exec, glabPath)
   const actionLog = new ActionLog(store, now, () => gate.allows('learningFromActions'))
   const sessions = new SessionTurns((id) => { const s = o.sessions.getSession(id); return s !== null && !s.archived })
   const board = new GoalBoardImpl(store, now, () => { service.changed(); syncWatches() })
   const activity = (entry: ActivityEntry): void => { store.update((d) => ({ ...d, activity: [...d.activity, entry] })); service.changed() }
-  let probes: PresenceProbes | null = null
-  const presence = (): Presence => probes?.presence() ?? derivePresence(NO_PROBE, settings(), new Date(now()))
+  const probeHost = new ProbeHost((env) => new PresenceProbes({
+    powerMonitor: env.powerMonitor, focus: { ...env.focus, frontSessionId: () => o.frontSession() }, gate, settings, now,
+    setTimer: (fn, ms) => timers.setTimer(fn, ms), clearTimer: (h) => { timers.clearTimer(h) },
+    onChange: (prev, next) => { engine.presenceChanged(prev, next) },
+  }))
+  const presence = (): Presence => probeHost.probes?.presence() ?? derivePresence(NO_PROBE, settings(), new Date(now()))
 
   let notify: ProactiveEnv['notify'] = null
   let focused = (): boolean => true
@@ -162,29 +169,25 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
     attend: (attention) => { o.residents.outside.attend(regent(), attention) },
     openOffers: () => service.offers.all().filter((x) => x.state === 'offered'),
   })
-  // A check-back signal carries what it was about, which the clock leaves out.
-  const sink = (signal: Signal): void => {
-    if (signal.kind === 'checkBackDue') {
-      const about = clock.list().find((c) => 'id' in signal.subject && c.id === signal.subject.id)?.about ?? ''
-      engineRef().ingest({ ...signal, facts: { ...signal.facts, about } })
-      return
-    }
-    engineRef().ingest(signal)
-  }
+  const sink = withCheckBackAbout((signal) => { engineRef().ingest(signal) }, () => clock.list())
 
   const { pipelines, clock, executor } = createWatching({
     settings, now, sink, queue, owner, sessions, actionLog, service, store, activity, watching,
     runner: actionRunner({ driver: o.driver, residents: o.residents, queue, investigations: o.investigations ?? null }),
   })
+  const wakes = new WakeTurns(() => { engine.turnEnded() })
+  const timers = o.engineTimers ?? { setTimer: (fn: () => void, ms: number) => setTimeout(fn, ms), clearTimer: (h: unknown) => { clearTimeout(h as ReturnType<typeof setTimeout>) } }
   const engine = new Engine({
-    service, executor, goals: board, actions: actionLog, presence, seenAt: (id) => probes?.seenAt(id) ?? null, settings,
-    wake: (text) => o.residents.outside.sendProactive(regent(), text),
+    service, executor, goals: board, actions: actionLog, presence, seenAt: (id) => probeHost.probes?.seenAt(id) ?? null, settings,
+    wake: (text) => wakes.wake(() => o.residents.outside.sendProactive(regent(), text)),
     deliver, itemStates: () => [], sessions: () => [],
     allows: regentAllowed, usagePaused, now,
-    ...(o.engineTimers ?? { setTimer: (fn: () => void, ms: number) => setTimeout(fn, ms), clearTimer: (h: unknown) => { clearTimeout(h as ReturnType<typeof setTimeout>) } }),
+    ...timers,
   })
-  // One turnEnded for each turn the engine woke Regent for; the person's own and Slack turns are not its.
-  const offTurn = o.residents.onTurnEnded((e) => { if (e.origin === 'proactive' && e.residentId === regent()) engine.turnEnded() })
+  // What chat sessions do reaches the engine as signals while the mode is on.
+  const sessionFeed = sessionSignals({ sink, now, timers, watch: (subject) => { pipelines.watch(subject, false) } })
+  // The person's own and Slack turns are not the engine's; `WakeTurns` pairs the rest with its wakes.
+  const offTurn = o.residents.onTurnEnded((e) => { if (e.residentId === regent()) wakes.ended(e.origin) })
   const control = proactiveControl({
     service, settings, engine, queue, executor, goals: board, checkBacks: clock, now,
     askCard: (tool, summary, waitMs) => o.residents.outside.askCard(regent(), tool, summary, waitMs),
@@ -203,20 +206,23 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
     service, settings, saveSettings: (next) => { o.settings.patch({ proactive: next }) }, queue, residents: o.residents,
     sink, enabled: () => settings().enabled, now,
   })
-  const offChat = o.chat.onState((state) => { sessions.hear(state) })
-
   let running = false
+  const offChat = o.chat.onState((state) => { sessions.hear(state); if (running) sessionFeed.hear(state) })
   const reconcile = (started: boolean): void => {
     const on = started && settings().enabled
     if (on === running) return
     running = on
     if (on) {
       o.setControl(control)
+      probeHost.start()
+      sessionFeed.start()
       clock.start()
       syncWatches()
       if (gate.allows('gitlabWatching')) fireAndForget(owner.load().catch((e: unknown) => { log.warn('proactive', 'GitLab user unknown', { error: errorMessage(e) }) }), 'proactive')
     } else {
       o.setControl(null)
+      probeHost.stop()
+      sessionFeed.stop()
       clock.stop()
       for (const subject of watched.values()) pipelines.unwatch(subject)
       watched = new Map()
@@ -228,21 +234,16 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
     start: (env) => {
       notify = env.notify
       focused = () => env.focus.focused()
-      probes = new PresenceProbes({
-        powerMonitor: env.powerMonitor, focus: { ...env.focus, frontSessionId: () => o.frontSession() }, gate, settings, now,
-        setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (h) => { clearTimeout(h as ReturnType<typeof setTimeout>) },
-        onChange: (prev, next) => { engine.presenceChanged(prev, next) },
-      })
-      probes.start()
+      probeHost.attach(env)
       const offSettings = o.settings.onChange((next, prev) => {
         if (next.proactive.enabled !== prev.proactive.enabled) reconcile(true)
+        else if (next.proactive.awayDetection.enabled !== prev.proactive.awayDetection.enabled) probeHost.probes?.refresh()
       })
       reconcile(true)
       return () => {
         offSettings()
         reconcile(false)
-        probes?.stop()
-        probes = null
+        probeHost.attach(null)
       }
     },
     resumed: async () => {

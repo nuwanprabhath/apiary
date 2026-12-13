@@ -330,8 +330,8 @@ export class ResidentService {
     )
   }
 
-  private runIn(r: Resident, argv: string[], extraEnv: Record<string, string> = {}): Promise<string> {
-    const env = { ...this.deps.launchEnv(), ...(r.kind.env?.(r.config, r.space.dir) ?? {}), ...extraEnv }
+  private async runIn(r: Resident, argv: string[], extraEnv: Record<string, string> = {}): Promise<string> {
+    const env = { ...this.deps.launchEnv(), ...((await r.kind.env?.(r.config, r.space.dir)) ?? {}), ...extraEnv }
     return this.run(expandArgv(argv, { options: r.config.options, bins: r.kind.bins }), r.space.dir, env)
   }
 

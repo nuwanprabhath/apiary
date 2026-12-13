@@ -27,6 +27,8 @@ export interface KindDeps {
   /** The `PATH` its programs run under: Apiary's own plus where Homebrew puts `glab`. */
   searchPath: () => string
   files: KindFiles
+  /** What a kind's shells get besides the account's environment: Regent's read-only GitLab token as `GITLAB_TOKEN`, unsealed per launch. Absent: nothing. */
+  agentEnv?: () => Promise<Record<string, string>>
   /** Logs a warning under the `residents` scope; injected because the logger needs Node. Absent: dropped. */
   warn?: (message: string, fields: Record<string, string>) => void
 }

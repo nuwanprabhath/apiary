@@ -83,22 +83,17 @@ describe('proactive Regent as the app wires it', () => {
     await stays(() => w.slack.posts().length === 0, 500, 'no Slack post')
   }, 60_000)
 
-  it('the probe is built over the gate: without the presence consent nothing reads the idle time', async () => {
-    world = await buildWorld({ revoke: ['presenceDetection'] })
-    world.settings.patch({ proactive: { ...PROACTIVE_DEFAULTS, enabled: true, shadow: false, awayDetection: { ...PROACTIVE_DEFAULTS.awayDetection, enabled: true } } })
-    await stays(() => world?.idleReads() === 0, 300, 'no idle-time read')
-  }, 60_000)
 })
 
 describe('presence probes', () => {
-  function probes(allowed: boolean): { probes: PresenceProbes; reads: () => number; tick: () => void; listeners: () => number } {
+  function probes(allowed: boolean, away = { on: true }): { probes: PresenceProbes; reads: () => number; tick: () => void; listeners: () => number } {
     let reads = 0, listeners = 0
     let timer: (() => void) | null = null
     const p = new PresenceProbes({
       powerMonitor: { getSystemIdleTime: () => { reads += 1; return 0 }, on: () => { listeners += 1 }, off: () => { listeners -= 1 } },
       focus: { focused: () => true, frontSessionId: () => 's1', onChange: () => () => {} },
       gate: { allows: () => allowed, onChange: () => () => {} },
-      settings: () => ({ ...PROACTIVE_DEFAULTS, awayDetection: { ...PROACTIVE_DEFAULTS.awayDetection, enabled: true } }),
+      settings: () => ({ ...PROACTIVE_DEFAULTS, awayDetection: { ...PROACTIVE_DEFAULTS.awayDetection, enabled: away.on } }),
       now: () => new Date(2026, 9, 30, 12).getTime(), setTimer: (fn) => { timer = fn; return 1 }, clearTimer: () => { timer = null },
       onChange: () => {},
     })
@@ -112,6 +107,27 @@ describe('presence probes', () => {
     expect(t.reads()).toBe(1)
     expect(t.listeners()).toBe(4)
     expect(t.probes.seenAt('s1')).not.toBeNull()
+  })
+
+  it('registers the lock and sleep listeners when away detection is switched on after start', () => {
+    const away = { on: false }
+    const t = probes(true, away)
+    expect(t.listeners()).toBe(0)
+    away.on = true
+    t.probes.refresh()
+    expect(t.listeners()).toBe(4)
+    away.on = false
+    t.probes.refresh()
+    expect(t.listeners()).toBe(0)
+  })
+
+  it('registers them at the next probe too, when nothing told it', () => {
+    const away = { on: false }
+    const t = probes(true, away)
+    away.on = true
+    t.tick()
+    expect(t.listeners()).toBe(4)
+    expect(t.reads()).toBe(1)
   })
 
   it('reads nothing, listens to nothing and remembers nothing without the consent', () => {

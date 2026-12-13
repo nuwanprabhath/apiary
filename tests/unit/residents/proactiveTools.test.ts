@@ -18,6 +18,7 @@ const stored: Offer = {
 function control(over: Partial<ProactiveControl> = {}) {
   return {
     gate: vi.fn((): ReturnType<ProactiveControl['gate']> => ({ ok: true, offerId: null })),
+    guard: vi.fn(async () => ({ ok: true as const, release: () => {} })),
     offer: vi.fn((i: NewOfferInput): Offer => ({ ...stored, ...i, id: 'o9' })),
     report: vi.fn((id: string) => (id === 'o1' ? 'Reported.' : `There is no offer ${id}.`)),
     list: vi.fn(() => [stored]),
@@ -87,7 +88,8 @@ describe('proactive tools', () => {
     expect(spent.ciCard).toHaveBeenCalledWith('cancel', 'g/p', 2, true)
     const byRule = control()
     await call('ci_job', { op: 'cancel', project: 'g/p', jobId: 2 }, deps(byRule))
-    expect(byRule.ciCard).toHaveBeenCalledWith('cancel', 'g/p', 2, false)
+    expect(byRule.ciCard).toHaveBeenCalledWith('cancel', 'g/p', 2, true)
+    expect(byRule.guard).toHaveBeenCalledWith({ kind: 'ciJob', op: 'cancel', project: 'g/p', jobId: 2 }, null)
   })
   it('gitlab_read allows only the listed paths and never a method', async () => {
     const c = control()
@@ -135,6 +137,38 @@ describe('proactive tools', () => {
     const ungated = control()
     await call('send_to_session', { sessionId: 'nope', text: 'go' }, deps(ungated))
     expect(ungated.report).not.toHaveBeenCalled()
+  })
+  it('a write the guard refuses never runs, and the spent offer hears why', async () => {
+    const send = vi.fn(async () => 'sent' as const)
+    const c = control({ gate: () => ({ ok: true, offerId: 'o1' }), guard: vi.fn(async () => ({ ok: false as const, why: 'Daily limit of 1 actions without asking reached.' })) })
+    const r = await call('send_to_session', { sessionId: SID, text: 'go', offerId: 'o1' }, deps(c, { send }))
+    expect(r).toEqual({ text: 'Daily limit of 1 actions without asking reached.', isError: true })
+    expect(send).not.toHaveBeenCalled()
+    expect(c.report).toHaveBeenCalledWith('o1', 'Could not act: Daily limit of 1 actions without asking reached.')
+  })
+  it('the guard gets the action and the spent offer, and gives its caps back when the write fails', async () => {
+    const release = vi.fn()
+    const c = control({ gate: () => ({ ok: true, offerId: 'o1' }), guard: vi.fn(async () => ({ ok: true as const, release })) })
+    await call('send_to_session', { sessionId: SID, text: 'go', offerId: 'o1' }, deps(c))
+    expect(c.guard).toHaveBeenCalledWith({ kind: 'sendToSession', sessionId: SID, message: 'go' }, 'o1')
+    expect(release).not.toHaveBeenCalled()
+    await call('send_to_session', { sessionId: 'nope', text: 'go', offerId: 'o1' }, deps(c))
+    expect(release).toHaveBeenCalledTimes(1)
+  })
+  it('a person\'s own request is not held to the executor\'s caps', async () => {
+    const c = control({ turnOrigin: () => 'user' })
+    expect((await call('send_to_session', { sessionId: SID, text: 'go' }, deps(c))).isError).toBe(false)
+    expect(c.guard).not.toHaveBeenCalled()
+  })
+  it.each(['proactive', 'own', 'cycle', 'note'] as const)('with proactive mode off, a write from a %s turn is refused', async (origin) => {
+    const base = deps(null)
+    const off: ToolDeps = { ...base, residents: { ...base.residents, currentOrigin: () => origin } }
+    expect(await call('send_to_session', { sessionId: SID, text: 'go' }, off)).toEqual({ text: expect.stringMatching(/proactive mode is off/i) as string, isError: true })
+  })
+  it.each(['user', 'slack'] as const)('with proactive mode off, a write from a %s turn still runs', async (origin) => {
+    const base = deps(null)
+    const off: ToolDeps = { ...base, residents: { ...base.residents, currentOrigin: () => origin } }
+    expect((await call('send_to_session', { sessionId: SID, text: 'go' }, off)).isError).toBe(false)
   })
   it('caps the report text at 500 characters', async () => {
     const report = vi.fn((_id: string, _text: string) => 'Reported.')

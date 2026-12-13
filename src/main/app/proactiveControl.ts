@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import type { CardAnswer, ResidentTurnOrigin } from '@shared/domain/residents'
-import type { Goal, NewOfferInput, Offer, OfferAction, OfferAnswer } from '@shared/domain/proactive'
+import type { Goal, NewOfferInput, Offer, OfferAction, OfferAnswer, SubjectRef } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { ProactiveDeskControl } from '../desk/deskPiece'
 import type { ProactiveControl } from '../residents/mcp/toolKit'
 import type { Engine } from '../proactive/engine'
 import type { Executor } from '../proactive/executor'
+import { groupOf } from '../proactive/gate'
 import { gateAndConsume } from '../proactive/gateKeeper'
 import type { GlabQueue } from '../proactive/glabQueue'
 import type { GoalBoardImpl } from '../proactive/goals'
@@ -37,7 +38,7 @@ export interface ControlDeps {
   settings: () => ProactiveSettings
   engine: Pick<Engine, 'offered' | 'currentRoutine' | 'brief'>
   queue: Pick<GlabQueue, 'agentGet' | 'ciJob' | 'job'>
-  executor: Pick<Executor, 'reserve'>
+  executor: Pick<Executor, 'reserve' | 'preflight'>
   goals: GoalBoardImpl
   checkBacks: Pick<CheckBacks, 'add'>
   /** The calling resident's own card, so the person sees what is about to run. */
@@ -51,25 +52,39 @@ export interface ProactiveControlParts extends ProactiveControl {
   brief(b: Brief): Promise<string>
 }
 
-const sameJob = (a: OfferAction | undefined, op: 'retry' | 'cancel', project: string, jobId: number): boolean =>
-  a !== undefined && a.kind === 'ciJob' && a.op === op && a.project === project && a.jobId === jobId
-
-/** The offer whose approval a tool call just spent, found by its action (a rule-allowed call has none). */
-function spentOffer(offers: readonly Offer[], op: 'retry' | 'cancel', project: string, jobId: number): Offer | null {
-  return offers.find((o) => o.state === 'delegated' && o.chosen !== null && sameJob(o.choices[o.chosen], op, project, jobId)) ?? null
-}
-
 /** A call a rule allowed has no offer: the caps still count it, as an action taken without asking. */
 function ruleOffer(action: OfferAction, now: number): Offer {
+  const subject: SubjectRef = action.kind === 'ciJob' ? { type: 'job', project: action.project, id: action.jobId } : { type: 'session', id: action.kind === 'sendToSession' ? action.sessionId : '' }
   return {
-    id: randomUUID(), createdAt: now, expiresAt: now, group: 'ciWrite', importance: 'minor', signalIds: [], subject: { type: 'job', project: action.kind === 'ciJob' ? action.project : '', id: action.kind === 'ciJob' ? action.jobId : 0 },
+    id: randomUUID(), createdAt: now, expiresAt: now, group: groupOf(action), importance: 'minor', signalIds: [], subject,
     summary: 'rule', why: 'rule', choices: [action], state: 'delegated', chosen: 0, answers: [], reports: [], autonomous: true,
   }
 }
 
+const describeAction = (a: OfferAction): string => {
+  switch (a.kind) {
+    case 'ciJob': return `${a.op} job ${String(a.jobId)} in ${a.project}`
+    case 'sendToSession': return `send a message to session ${a.sessionId}`
+    case 'startSession': return a.investigate ? 'start an investigation' : 'start a session'
+    case 'askResident': return 'ask another resident'
+  }
+}
+
+const OFF_SENTENCE = 'Proactive mode is off, so nothing was done.'
+const SHADOW_SENTENCE = 'Shadow mode is on, so nothing was run. It is noted as "Would have run".'
+
 export function proactiveControl(d: ControlDeps): ProactiveControlParts {
   const gate: ProactiveControl['gate'] = (call) => {
     const s = d.settings()
+    // A person's own request is never held back; everything else obeys the mode.
+    if (call.origin !== 'user' && call.origin !== 'slack') {
+      if (!s.enabled) return { ok: false, why: OFF_SENTENCE }
+      if (s.shadow) {
+        const at = d.now()
+        d.service.addActivity({ id: randomUUID(), at, kind: 'shadow', text: `Would have run: ${describeAction(call.action)}`, undoable: false })
+        return { ok: false, why: SHADOW_SENTENCE }
+      }
+    }
     return gateAndConsume(call, d.service, s.rules, s.groups, { routineAllowsInvestigate: d.engine.currentRoutine()?.allowsInvestigate ?? false })
   }
   return {
@@ -90,22 +105,23 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
       return t.found ? 'Reported.' : `There is no offer ${offerId}.`
     },
     list: () => d.service.offers.all().filter((o) => o.state === 'offered'),
+    guard: async (action, offerId) => {
+      const offer = (offerId === null ? null : d.service.offers.get(offerId)) ?? ruleOffer(action, d.now())
+      const slot = d.executor.reserve(offer)
+      if (typeof slot === 'string') return { ok: false, why: slot }
+      const stale = await d.executor.preflight(offer, action)
+      if (stale === null) return { ok: true, release: () => { slot.release() } }
+      slot.release()
+      return { ok: false, why: stale }
+    },
     ciCard: async (op, project, jobId, skipCard) => {
-      const action: OfferAction = { kind: 'ciJob', op, project, jobId }
       if (!skipCard) {
         const job = await d.queue.job(project, jobId)
         const what = job === null ? `job ${String(jobId)}` : `job "${job.name}" (#${String(job.id)}, ${job.status})`
         if ((await d.askCard(`glab ci ${op}`, `${op === 'retry' ? 'Retry' : 'Cancel'} ${what} in ${project}`, CARD_WAIT_MS)) !== 'allow') return null
       }
-      const slot = skipCard ? d.executor.reserve(spentOffer(d.service.offers.all(), op, project, jobId) ?? ruleOffer(action, d.now())) : null
-      if (typeof slot === 'string') throw new Error(slot)
-      try {
-        const out = (await d.queue.ciJob(op, project, jobId)).trim()
-        return out === '' ? `Job ${String(jobId)}: ${op} done.` : out.slice(0, 300)
-      } catch (e) {
-        slot?.release()
-        throw e
-      }
+      const out = (await d.queue.ciJob(op, project, jobId)).trim()
+      return out === '' ? `Job ${String(jobId)}: ${op} done.` : out.slice(0, 300)
     },
     gitlabRead: async (path) => JSON.stringify(await d.queue.agentGet(path)).slice(0, GITLAB_READ_MAX),
     turnOrigin: d.origin,

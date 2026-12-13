@@ -44,7 +44,7 @@ kind's own `options`). Regent is the first kind, the MR desk the second, Scout t
   - `approval?`: how `approve_mr` (capability `gitlab.approve`) reads and approves an MR;
   - `userActions?`: how `request_user_action` (same capability) reads, shows and runs a write;
   - `pathFirst?(space)`: a folder its claude's Bash tool finds commands in first (below);
-  - `env?(config, space)`: extra environment for its claude and its commands;
+  - `env?(config, space)`: extra environment for its claude and its commands (it may be async: Regent's is the unsealed GitLab token);
   - `prepare?(config, space)`: async, writes what its program reads and probes its tools.
 - A kind id is a branded slug (`ResidentKindId`, `isResidentKindId`); the built-ins are
   `REGENT_KIND`, `MR_DESK_KIND` and `SCOUT_KIND`. Which ids exist is a `KindRegistry` (`kinds.ts`), filled from

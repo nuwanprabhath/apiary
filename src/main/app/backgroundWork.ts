@@ -6,6 +6,7 @@ import { mrDeskRepo } from '../desk/references'
 import { fireAndForget } from '../log/fireAndForget'
 import type { Container } from './container'
 import { previousRun, stalePid } from './previousRun'
+import { stopInOrder } from './stopOrder'
 
 /**
  * Starts what runs on its own once a window can hear it: the residents, scheduled messages, the
@@ -35,18 +36,24 @@ export function startBackgroundWork(container: Container): () => Promise<void> {
   })
   const disposeSweeper = container.privacy.startSweeper()
   const stopProactive = startProactive(container)
-  return async () => {
-    stopWatch()
-    await disposeResidents()
-    // The playbooks server stops and every session's config file goes, as the residents' does.
-    await container.playbooks.launch.dispose()
-    disposeSchedules()
-    disposeSweeper()
-    stopProactive()
-    container.proactiveRuntime.dispose()
-    container.proactive.dispose()
-    await disposeSlack()
-  }
+  return () => stopInOrder({
+    proactive: () => {
+      stopProactive()
+      container.proactiveRuntime.dispose()
+      container.proactive.dispose()
+    },
+    residents: async () => {
+      stopWatch()
+      await disposeResidents()
+    },
+    rest: async () => {
+      // The playbooks server stops and every session's config file goes, as the residents' does.
+      await container.playbooks.launch.dispose()
+      disposeSchedules()
+      disposeSweeper()
+      await disposeSlack()
+    },
+  })
 }
 
 /**

@@ -120,11 +120,20 @@ export const PROACTIVE_TOOLS: Tool[] = [
       const gate = c.gate({ action, offerId: a.offerId, origin })
       if (!gate.ok) return fail(gate.why)
       const spent = gate.offerId
+      // An offer or a rule allowed it: no card, but the executor's caps and pre-flight still apply.
+      const allowed = origin !== 'user' && origin !== 'slack'
+      const held = allowed ? await c.guard(action, spent) : null
+      if (held !== null && !held.ok) {
+        reportSpent(c, spent, false, held.why)
+        return fail(held.why)
+      }
       try {
-        const done = await c.ciCard(a.op, a.project, a.jobId, spent !== null)
+        const done = await c.ciCard(a.op, a.project, a.jobId, allowed)
+        if (done === null) held?.release()
         reportSpent(c, spent, done !== null, done ?? 'the user said no.')
         return ok(done ?? 'The user said no. Nothing was done.')
       } catch (e) {
+        held?.release()
         reportSpent(c, spent, false, errorMessage(e))
         throw e
       }

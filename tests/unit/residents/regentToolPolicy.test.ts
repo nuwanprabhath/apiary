@@ -5,7 +5,7 @@ import { allows } from '../../../src/main/proactive/gate'
 import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
 import { builtinKinds, newResident } from '../../../src/main/residents/kinds'
 import { UNWIRED_KIND_DEPS, type KindDeps } from '../../../src/main/residents/kinds/kindDeps'
-import { residentFlags } from '../../../src/main/residents/residentChat'
+import { residentFlags } from '../../../src/main/residents/residentFlags'
 import { residentLaunch } from '../../../src/main/residents/residentLaunch'
 
 const written = new Map<string, unknown>()

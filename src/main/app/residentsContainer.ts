@@ -60,6 +60,8 @@ export function createResidents(o: {
   isolation?: ProcessIsolation
   /** Proactive mode's gate and offers for the tools; null while the mode is off. */
   proactive?: ToolDeps['proactive']
+  /** The read-only GitLab token as `GITLAB_TOKEN` (`AgentToken.env`), for Regent's shells; empty when none is set. */
+  agentEnv?: () => Promise<Record<string, string>>
 }): ResidentService {
   const searchPath = (): string => searchPathFrom(process.env.PATH)
   // Kinds the user dropped in as folders: read once at start, never watched (ADR-0022).
@@ -72,6 +74,7 @@ export function createResidents(o: {
     exec: createExec({ scope: 'residents', timeoutMs: PROBE_TIMEOUT_MS, env: { PATH: searchPath() } }),
     searchPath,
     files: nodeKindFiles,
+    ...(o.agentEnv !== undefined ? { agentEnv: o.agentEnv } : {}),
     warn: (message, fields) => { log.warn('residents', message, fields) },
   }, dataKinds)
   // The window last in front (or the first, before any was focused): where a resident's "open this session" goes.

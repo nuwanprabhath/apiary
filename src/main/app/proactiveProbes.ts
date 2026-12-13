@@ -3,6 +3,11 @@ import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import { derivePresence, type PresenceProbe } from '../proactive/presence'
 
 /** The parts of Electron's `powerMonitor` the probes read. */
+/** The tab the window shows in its first pane that shows one, from the layout the window last reported; null when none. */
+export function frontTabOf(layout: { panes: { activeTab: string | null }[] } | undefined): string | null {
+  return layout?.panes.find((p) => p.activeTab !== null)?.activeTab ?? null
+}
+
 export interface PowerSource {
   getSystemIdleTime(): number
   on(event: 'lock-screen' | 'unlock-screen' | 'suspend' | 'resume', listener: () => void): unknown
@@ -65,6 +70,9 @@ export class PresenceProbes {
     this.arm()
   }
 
+  /** The settings changed: listeners follow `awayDetection.enabled` at once, not at the next sample. */
+  refresh(): void { this.reconcile() }
+
   stop(): void {
     if (this.timer !== null) this.d.clearTimer(this.timer)
     this.timer = null
@@ -105,7 +113,8 @@ export class PresenceProbes {
 
   private sample(): void {
     const { gate, powerMonitor } = this.d
-    if (!this.d.settings().awayDetection.enabled || !gate.allows('presenceDetection')) { this.reconcile(); return }
+    this.reconcile()
+    if (!this.d.settings().awayDetection.enabled || !gate.allows('presenceDetection')) return
     this.idleSeconds = powerMonitor.getSystemIdleTime()
     if (this.idleSeconds < PROBE_MS / 1000) this.lastInputAt = this.d.now() - this.idleSeconds * 1000
     this.update()
