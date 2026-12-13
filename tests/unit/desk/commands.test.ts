@@ -6,7 +6,7 @@ import { deskWorld } from './deskWorld'
 function proactive() {
   const calls: string[] = []
   const c: ProactiveDeskControl = {
-    offerByThread: () => null, answer: () => null, recordPost: () => undefined, nameUsers: () => false,
+    offerByThread: () => null, answer: () => null, recordPost: () => undefined, nameUsers: () => false, enabled: () => true,
     setOffToday: (on) => { calls.push(`off:${String(on)}`) },
     pause: (ms) => { calls.push(`pause:${String(ms)}`) },
     brief: () => { calls.push('brief'); return Promise.resolve() },
@@ -124,6 +124,14 @@ describe('commands', () => {
       commands({ ...w.parts, proactive: null })
       expect(await w.say('', text, 'task')).toBe(true)
       expect(w.slack.posts().at(-1)?.text).toBe('Proactive mode is off.')
+    })
+    it.each(['off today', 'back', 'pause 2h', 'brief', 'goals'])('"%s" with a control whose mode is off says so and does nothing', async (text) => {
+      const w = await deskWorld()
+      const p = proactive()
+      commands({ ...w.parts, proactive: { ...p.c, enabled: () => false } })
+      expect(await w.say('', text, 'task')).toBe(true)
+      expect(w.slack.posts().at(-1)?.text).toBe('Proactive mode is off.')
+      expect(p.calls).toEqual([])
     })
   })
 

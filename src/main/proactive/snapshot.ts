@@ -1,3 +1,4 @@
+import { oneLine } from '@shared/text'
 import { subjectKey, type Goal, type Offer, type Presence, type Signal, type SubjectRef } from '@shared/domain/proactive'
 
 export interface ItemState { subject: SubjectRef; state: string; since: number; facts: Record<string, string | number | boolean> }
@@ -24,13 +25,6 @@ const CLOCK = /^now: .*\n/
 
 const hhmm = (ms: number): string => new Date(ms).toISOString().slice(11, 16)
 
-/**
- * One line of safe text: control characters and line breaks become spaces, and every `>` becomes
- * `›`, so no run of `>` can appear inside the text and close the fence around it.
- */
-export function oneLine(s: string, max: number): string {
-  return s.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/>/g, '›').slice(0, max)
-}
 const field = (s: string): string => oneLine(s, FIELD_CUT)
 const facts = (f: Record<string, string | number | boolean>): string => Object.entries(f).map(([k, v]) => `${field(k)}=${field(String(v))}`).join(' ')
 const key = (s: SubjectRef): string => field(subjectKey(s))

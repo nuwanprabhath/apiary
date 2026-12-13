@@ -7,6 +7,8 @@
 // By default, per user message: initialize, notifications/initialized, tools/list, find_sessions
 // with the message, open_session with the first id found, then an answer citing that session.
 //
+// Started with `--replay-user-messages`, as residents are, it replays each message when it takes it in.
+//
 // When FAKE_RESIDENT_LOG names a file, each message received is appended to it as `{ "text": … }`.
 // Scripted turns: when FAKE_RESIDENT_SCENARIOS names a JSON file (the spec's wrapper sets it),
 // that file is `{ "path": "<dirs put first on PATH for commands>", "scenarios": { "<start>": [step] } }`
@@ -20,8 +22,13 @@
 //                                                            keeps a group of the tool's answer for `{{x}}` later
 //   a scenario key starting with `*` matches a message that merely contains the rest of the key
 //   { "text": "…" }                                        streamed text ({decision} is the last answer)
+//   { "then": [step] }                                     after this turn's result, a turn of claude's own
+//                                                            (a background task ended) runs these steps, before any queued message
 // and any step may carry "until": "<name>", which holds after it (a text holds after its first word)
 // until the file `<scenario dir>/release-<name>` exists, so a spec can observe each state.
+//
+// An `interrupt` control request ends the running turn (a hold lets go, no later step runs, its
+// `result` still comes) and drops every message queued behind it unreplayed, as claude does.
 import { randomUUID } from 'node:crypto'
 import { execSync } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
@@ -60,10 +67,15 @@ const assistant = (content) => out({ type: 'assistant', uuid: randomUUID(), sess
 const rawToolUse = (name, input) => assistant([{ type: 'tool_use', id: `toolu_${randomUUID()}`, name, input }])
 const toolUse = (name, input) => rawToolUse(`mcp__apiary__${name}`, input)
 
+/** Set by an `interrupt` control request; the turn it stops ends, and the next one clears it. */
+let interrupted = false
+/** Bumped by an interrupt: a message queued under an older generation is dropped. */
+let generation = 0
+
 async function release(name) {
   if (name === undefined) return
   const file = join(dirname(scenarioFile), `release-${name}`)
-  while (!existsSync(file)) await sleep(50)
+  while (!existsSync(file) && !interrupted) await sleep(50)
 }
 
 async function stream(text, until) {
@@ -104,10 +116,13 @@ function ask(tool, input) {
 
 /** Values a step captured from a tool's answer, for `{{name}}` in a later step's args. */
 const captured = {}
+/** Steps of turns claude opens on its own once the current turn's `result` is out (a background task ended), before any queued message. */
+const ownTurns = []
 
 async function runScript(script, steps) {
   let decision = 'none'
   for (const step of steps) {
+    if (interrupted) return
     if (step.tool === 'Bash') {
       rawToolUse('Bash', { command: step.command })
       if (step.run === true) {
@@ -121,6 +136,8 @@ async function runScript(script, steps) {
       toolUse(step.mcp, given)
       const said = await callTool(step.mcp, given)
       if (step.capture !== undefined) captured[step.capture.as] = new RegExp(step.capture.pattern).exec(said)?.[1] ?? ''
+    } else if (step.then !== undefined) {
+      ownTurns.push(step.then)
     } else if (step.ask !== undefined) {
       const reply = await ask(step.ask.tool, { command: step.ask.command })
       decision = reply?.behavior === 'allow' ? 'allowed' : 'denied'
@@ -143,6 +160,19 @@ async function answer(question) {
     await stream(`MCP FAILED: ${e instanceof Error ? e.message : String(e)}`)
   }
   out({ type: 'result', subtype: 'success', session_id: sessionId, is_error: false })
+  while (ownTurns.length > 0) {
+    const steps = ownTurns.shift()
+    try { await runScript(JSON.parse(readFileSync(scenarioFile, 'utf8')), steps) } catch (e) { await stream(`MCP FAILED: ${e instanceof Error ? e.message : String(e)}`) }
+    out({ type: 'result', subtype: 'success', session_id: sessionId, is_error: false })
+  }
+}
+
+// With `--replay-user-messages`, each message written comes back when claude takes it in, shaped as
+// 2.1.325 recorded it (tests/fixtures/chat/mid-turn-2.1.325.stdout.jsonl).
+const replaying = args.includes('--replay-user-messages')
+const replay = (text) => {
+  if (!replaying) return
+  out({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] }, session_id: sessionId, parent_tool_use_id: null, uuid: randomUUID(), timestamp: new Date().toISOString(), isReplay: true })
 }
 
 let queue = Promise.resolve()
@@ -152,6 +182,12 @@ const folding = () => scenarioFile !== undefined && JSON.parse(readFileSync(scen
 createInterface({ input: process.stdin }).on('line', (line) => {
   let msg
   try { msg = JSON.parse(line) } catch { return }
+  if (msg.type === 'control_request' && msg.request?.subtype === 'interrupt') {
+    interrupted = true
+    generation += 1
+    out({ type: 'control_response', response: { subtype: 'success', request_id: msg.request_id, response: {} } })
+    return
+  }
   if (msg.type === 'control_response') {
     const id = msg.response?.request_id
     answers.get(id)?.(msg.response?.response)
@@ -161,7 +197,14 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   if (msg.type !== 'user') return
   const content = msg.message?.content
   const text = typeof content === 'string' ? content : (content ?? []).map((c) => c.text ?? '').join('')
-  if (turnRunning && folding()) return
+  // A folded message is taken in mid-turn, so it is replayed then; any other when its own turn starts.
+  if (turnRunning && folding()) { replay(text); return }
   turnRunning = true
-  queue = queue.then(() => answer(text)).finally(() => { turnRunning = false })
+  const queuedIn = generation
+  queue = queue.then(() => {
+    if (queuedIn !== generation) return undefined
+    interrupted = false
+    replay(text)
+    return answer(text)
+  }).finally(() => { turnRunning = false })
 })

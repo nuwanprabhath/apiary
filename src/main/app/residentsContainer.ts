@@ -60,6 +60,8 @@ export function createResidents(o: {
   isolation?: ProcessIsolation
   /** Proactive mode's gate and offers for the tools; null while the mode is off. */
   proactive?: ToolDeps['proactive']
+  /** The person's own CI job ops for `ci_job`, set once the proactive runtime is built. */
+  ciJobs?: ToolDeps['ciJobs']
   /** The read-only GitLab token as `GITLAB_TOKEN` (`AgentToken.env`), for Regent's shells; empty when none is set. */
   agentEnv?: () => Promise<Record<string, string>>
 }): ResidentService {
@@ -107,6 +109,7 @@ export function createResidents(o: {
     launchEnv: () => o.accounts.launchEnv(o.accounts.defaultId()),
     tools: {
       ...(o.proactive !== undefined ? { proactive: o.proactive } : {}),
+      ...(o.ciJobs !== undefined ? { ciJobs: o.ciJobs } : {}),
       session: scoped.session,
       openSession: (id) => { sendOpenSession(o.virtualContents.list(), front(), id) },
       openTabs: () => o.tabRegistry.list(),

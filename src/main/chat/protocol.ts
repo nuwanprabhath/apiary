@@ -48,6 +48,21 @@ export function userLine(text: string): Line {
   }
 }
 
+/** A `user` line's text, trimmed, as `userLine` wrote it; null for a line that is no user message. */
+function userTextOf(event: Line): string | null {
+  const message = event.type === 'user' ? toMessage(event) : null
+  return message === null ? null : message.blocks.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n').trim()
+}
+
+/**
+ * The text of a message of ours claude replays at the point it takes it in (`isReplay`, with
+ * `--replay-user-messages`; measured on 2.1.325: one replay per message written, its text as written,
+ * before the `result` of the turn that answers it, folded ones included); null for any other line.
+ */
+export function replayedTextOf(event: Line): string | null {
+  return event.isReplay === true && (event.parent_tool_use_id ?? null) === null ? userTextOf(event) : null
+}
+
 export function controlLine(requestId: string, request: Line): Line {
   return { type: 'control_request', request_id: requestId, request }
 }
@@ -320,7 +335,7 @@ export function reduce(state: ChatState, event: Line, now: number = Date.now()):
       if (event.type === 'user') {
         // A message we sent, now read: claude replays it (`isReplay`) at the point it took it in.
         // One that comes back without the flag is still ours when its text is a queued one's.
-        const text = message.blocks.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n').trim()
+        const text = userTextOf(event) ?? ''
         const at = text === '' ? -1 : state.queued.findIndex((q) => q.text.trim() === text)
         if (event.isReplay !== true && at < 0) return { ...state, live }
         return { ...working(state, now), live, queued: at < 0 ? state.queued : state.queued.filter((_, i) => i !== at) }

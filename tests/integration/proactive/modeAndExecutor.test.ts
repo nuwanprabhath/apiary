@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Signal } from '@shared/domain/proactive'
 import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
 import { stays } from '../../fixtures/stays'
-import { buildWorld, EXISTING, NIGHT, PROJECT, type World } from './support'
+import { buildWorld, consents, EXISTING, NIGHT, PROJECT, type World } from './support'
 
 const SLOW = { timeout: 30_000 }
 let world: World | null = null
@@ -77,6 +77,69 @@ describe("shadow mode stops Regent's own writes", () => {
     expect(said(w).join('\n')).toMatch(/proactive mode is off/i)
     expect(send).not.toHaveBeenCalled()
   }, 60_000)
+
+  it('with the proactiveRegent consent withdrawn mid-turn, a write its group allows is refused', async () => {
+    world = await buildWorld()
+    const w = world
+    mode(w)
+    const send = vi.spyOn(w.driver, 'send')
+    w.script({ '[Proactive signals': [{ text: 'Thinking about it first.', until: 'go' }, { mcp: 'send_to_session', args: { sessionId: EXISTING, text: 'late' } }, { text: 'Sent.' }] })
+    wake(w)
+    await vi.waitFor(() => { expect(wakesSent(w)).toBe(1) }, SLOW)
+    w.settings.patch({ privacyConsents: consents(['proactiveRegent']) })
+    writeFileSync(join(w.home, 'release-go'), '')
+    await vi.waitFor(() => { expect(failed(w, 'send_to_session')).toBe(true) }, SLOW)
+    expect(send).not.toHaveBeenCalled()
+  }, 60_000)
+})
+
+describe('ci_job on the person\'s own request', () => {
+  it('with proactive mode off, a user turn shows the card, and on Allow glab ci retry runs; a proactive turn is still refused', async () => {
+    world = await buildWorld()
+    const w = world
+    mode(w, { enabled: false })
+    const offCards = w.residents.onPermissions((id, requests) => {
+      for (const r of requests) if (r.tool === 'glab ci retry') w.residents.answerPermission(id, r.requestId, true)
+    })
+    w.script({
+      'retry job 7': [{ mcp: 'ci_job', args: { op: 'retry', project: PROJECT, jobId: 7 } }, { text: 'Retried.' }],
+      '[Proactive signals': [{ mcp: 'ci_job', args: { op: 'cancel', project: PROJECT, jobId: 7 } }, { text: 'Cancelled.' }],
+    })
+    await w.residents.send('regent', 'retry job 7')
+    await vi.waitFor(() => { expect(w.glabCalls().filter((c) => c[0] === 'ci')).toEqual([['ci', 'retry', '7', '-R', PROJECT]]) }, SLOW)
+    await vi.waitFor(() => { expect(said(w).join('\n')).toContain('Retried.') }, SLOW)
+    expect(said(w).join('\n')).not.toMatch(/MCP FAILED/)
+    await w.residents.outside.sendProactive('regent', '[Proactive signals none]\nnothing')
+    await vi.waitFor(() => { expect(failed(w, 'ci_job')).toBe(true) }, SLOW)
+    expect(w.glabCalls().filter((c) => c[0] === 'ci' && c[1] === 'cancel')).toEqual([])
+    offCards()
+  }, 60_000)
+})
+
+describe("Apiary's own notes for an open Slack task", () => {
+  const RESUME = { mcp: 'send_to_session', args: { sessionId: EXISTING, text: 'please continue' } }
+
+  it('with proactive mode off, an [Apiary memory] note for a Slack task still resumes its session', async () => {
+    world = await buildWorld()
+    const w = world
+    mode(w, { enabled: false })
+    const send = vi.spyOn(w.driver, 'send')
+    w.script({ '[Apiary memory]': [RESUME, { text: 'Resumed.' }] })
+    w.residents.note('regent', { label: 'Apiary memory', text: '[Apiary memory] Apiary stopped; resume the task sessions.', origin: 'slack' })
+    await vi.waitFor(() => { expect(send).toHaveBeenCalledTimes(1) }, SLOW)
+    expect(said(w).join('\n')).not.toMatch(/MCP FAILED/)
+  }, 60_000)
+
+  it('the same note outside any Slack task is gated: with proactive mode off it writes nothing', async () => {
+    world = await buildWorld()
+    const w = world
+    mode(w, { enabled: false })
+    const send = vi.spyOn(w.driver, 'send')
+    w.script({ '[Apiary memory]': [RESUME, { text: 'Resumed.' }] })
+    w.residents.note('regent', { label: 'Apiary memory', text: '[Apiary memory] A chat was killed.' })
+    await vi.waitFor(() => { expect(failed(w, 'send_to_session')).toBe(true) }, SLOW)
+    expect(send).not.toHaveBeenCalled()
+  }, 60_000)
 })
 
 describe('Regent\'s writes go through the executor', () => {
@@ -121,13 +184,13 @@ describe('the read-only token', () => {
   it('is the environment of a gitlab_read once one is set, and nothing changes without one', async () => {
     world = await buildWorld()
     const w = world
-    await w.runtime.control.gitlabRead(PATH)
+    await w.runtime.control.gitlabRead(PATH, 'proactive')
     expect(w.glabTokens().at(-1)).toBeNull()
     await w.proactive.service.setAgentToken('glpat-readonly-token-1')
-    await w.runtime.control.gitlabRead(PATH)
+    await w.runtime.control.gitlabRead(PATH, 'proactive')
     expect(w.glabTokens().at(-1)).toBe('glpat-readonly-token-1')
     await w.proactive.service.setAgentToken(null)
-    await w.runtime.control.gitlabRead(PATH)
+    await w.runtime.control.gitlabRead(PATH, 'proactive')
     expect(w.glabTokens().at(-1)).toBeNull()
   }, 60_000)
 })

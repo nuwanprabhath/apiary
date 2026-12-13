@@ -2,7 +2,7 @@ import { errorMessage } from '@shared/errors'
 import { GITLAB_PROJECT_SEGMENT, IMPORTANCES, isActionGroup, isOfferAction, isSubjectRef, type NewOfferInput, type Offer, type OfferAction } from '@shared/domain/proactive'
 import { isOneOf } from '@shared/guards'
 import { GOAL_TOOLS } from './goalTools'
-import { fail, ok, reportSpent, text, tool, type Tool } from './toolKit'
+import { fail, ok, reportSpent, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
 import { OFFER, withProactive } from './withProactive'
 
 
@@ -57,6 +57,18 @@ function parseBrief(a: Record<string, unknown>): BriefArgs | string {
 }
 
 interface CiArgs { op: 'retry' | 'cancel'; project: string; jobId: number; offerId: string | null }
+
+/** A CI job op on the person's own request: their card, then glab on Allow. */
+async function ownCiJob(deps: ToolDeps, residentId: string, a: CiArgs): Promise<ToolResult> {
+  const jobs = deps.ciJobs?.() ?? null
+  if (jobs === null) return fail('CI jobs cannot be run from here.')
+  try {
+    const done = await jobs.run(residentId, a.op, a.project, a.jobId)
+    return ok(done ?? 'The user said no. Nothing was done.')
+  } catch (e) {
+    return fail(errorMessage(e).slice(0, 300))
+  }
+}
 
 export const PROACTIVE_TOOLS: Tool[] = [
   tool<NewOfferInput>({
@@ -114,31 +126,34 @@ export const PROACTIVE_TOOLS: Tool[] = [
       if (project === null || typeof a.jobId !== 'number' || !Number.isInteger(a.jobId) || a.jobId < 1) return 'project and jobId are required.'
       return a.offerId !== undefined && offerId === null ? 'offerId is an offer id.' : { op: a.op, project, jobId: a.jobId, offerId }
     },
-    run: (a, call, deps) => withProactive(deps, async (c) => {
-      const action: OfferAction = { kind: 'ciJob', op: a.op, project: a.project, jobId: a.jobId }
+    run: async (a, call, deps) => {
       if (deps.residents.kindOf(call.residentId) === null) return fail('This call could not be tied to a resident, so nothing was done.')
       const origin = deps.residents.currentOrigin(call.residentId)
-      const gate = c.gate({ action, offerId: a.offerId, origin })
-      if (!gate.ok) return fail(gate.why)
-      const spent = gate.offerId
-      // An offer or a rule allowed it: no card, but the executor's caps and pre-flight still apply.
-      const allowed = origin !== 'user' && origin !== 'slack'
-      const held = allowed ? await c.guard(action, spent) : null
-      if (held !== null && !held.ok) {
-        if (!held.settled) reportSpent(c, spent, false, held.why)
-        return fail(held.why)
-      }
-      try {
-        const done = await c.ciCard(a.op, a.project, a.jobId, allowed)
-        if (done === null) held?.release()
-        reportSpent(c, spent, done !== null, done ?? 'the user said no.')
-        return ok(done ?? 'The user said no. Nothing was done.')
-      } catch (e) {
-        held?.release()
-        reportSpent(c, spent, false, errorMessage(e))
-        throw e
-      }
-    }),
+      // The person's own request always shows their card, with proactive mode on or off.
+      if (origin === 'user' || origin === 'slack') return ownCiJob(deps, call.residentId, a)
+      return withProactive(deps, async (c) => {
+        const action: OfferAction = { kind: 'ciJob', op: a.op, project: a.project, jobId: a.jobId }
+        const gate = c.gate({ action, offerId: a.offerId, origin })
+        if (!gate.ok) return fail(gate.why)
+        const spent = gate.offerId
+        // An offer or a rule allowed it: no card, but the executor's caps and pre-flight still apply.
+        const held = await c.guard(action, spent)
+        if (!held.ok) {
+          if (!held.settled) reportSpent(c, spent, false, held.why)
+          return fail(held.why)
+        }
+        try {
+          const done = await c.ciCard(a.op, a.project, a.jobId, true)
+          if (done === null) held.release()
+          reportSpent(c, spent, done !== null, done ?? 'the user said no.')
+          return ok(done ?? 'The user said no. Nothing was done.')
+        } catch (e) {
+          held.release()
+          reportSpent(c, spent, false, errorMessage(e))
+          throw e
+        }
+      })
+    },
   }),
   tool<{ path: string }>({
     name: 'gitlab_read', capability: 'gitlab.read',
@@ -149,7 +164,7 @@ export const PROACTIVE_TOOLS: Tool[] = [
       const path = text(a.path, 500)
       return path !== null && isAllowedReadPath(path) ? { path } : 'That path is not one gitlab_read may read.'
     },
-    run: (a, _c, deps) => withProactive(deps, async (c) => ok(await c.gitlabRead(a.path))),
+    run: (a, call, deps) => withProactive(deps, async (c) => ok(await c.gitlabRead(a.path, deps.residents.currentOrigin(call.residentId)))),
   }),
   tool<BriefArgs>({
     name: 'send_brief', capability: OFFER,

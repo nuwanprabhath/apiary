@@ -90,6 +90,9 @@ export type OfferState =
   | 'offered' | 'approved' | 'declined' | 'edited' | 'delegated' | 'reported' | 'expired' | 'withdrawn' | 'superseded'
 export const FINAL_OFFER_STATES: readonly OfferState[] = ['declined', 'reported', 'expired', 'withdrawn', 'superseded']
 
+/** How a report on an offer whose action never ran begins (a cap refused it, a check threw, the call failed); learning ignores such an offer. */
+export const COULD_NOT_ACT_PREFIX = 'Could not act: '
+
 export type OfferAnswer =
   | { kind: 'yes' }
   | { kind: 'no' }

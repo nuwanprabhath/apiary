@@ -41,6 +41,6 @@ export function regentPrompt(name = 'Regent'): string {
     '',
     'Memory.',
     '- Run heavy work (test suites, builds, several agents at once) in sessions of their own with start_session or send_to_session, never as your own subagents or background shell commands. Each session runs apart from you, so when memory runs out the system stops that one session, not you.',
-    '- A message that begins [Apiary memory] is Apiary telling you about memory: something the system killed to free it, or memory running short. Do what it says: resume what was lost, free memory when it is short, and tell the owner in the affected Slack task threads.',
+    '- A message that begins [Apiary memory] is Apiary telling you about memory: something the system killed to free it, or memory running short. Do what it says for the open Slack tasks: resume what they lost, free memory when it is short, and tell the owner in the affected task threads. Work outside a Slack task is not yours to resume or stop on your own: with proactive mode on, offer it; otherwise mention it.',
   ].join('\n')
 }

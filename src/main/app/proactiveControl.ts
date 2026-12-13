@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import type { CardAnswer } from '@shared/domain/residents'
-import type { Goal, NewOfferInput, Offer, OfferAction, OfferAnswer, SubjectRef } from '@shared/domain/proactive'
+import { errorMessage } from '@shared/errors'
+import { COULD_NOT_ACT_PREFIX, type Goal, type NewOfferInput, type Offer, type OfferAction, type OfferAnswer, type SubjectRef } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { ProactiveDeskControl } from '../desk/deskPiece'
-import type { GuardRefusal, ProactiveControl } from '../residents/mcp/toolKit'
+import type { CiJobs, GuardRefusal, ProactiveControl } from '../residents/mcp/toolKit'
 import type { Engine } from '../proactive/engine'
 import type { Executor } from '../proactive/executor'
 import { allows, groupOf } from '../proactive/gate'
@@ -47,6 +48,10 @@ export interface ControlDeps {
   /** The read-only investigation start the executor uses too; null where there is none, and then no investigation starts. */
   investigations: InvestigationStarter | null
   now: () => number
+  /** Whether the `proactiveRegent` consent holds now; without it no turn but the person's own may write. */
+  consented: () => boolean
+  /** Whether the `gitlabWatching` consent holds now. */
+  watchingConsented: () => boolean
 }
 
 /** `ProactiveControl` plus the brief, which Regent's tools and the desk's command both send. */
@@ -72,7 +77,33 @@ const describeAction = (a: OfferAction): string => {
   }
 }
 
-const OFF_SENTENCE = 'Proactive mode is off, so nothing was done.'
+type CiOp = 'retry' | 'cancel'
+type CiQueue = Pick<GlabQueue, 'ciJob' | 'job'>
+
+/** The person's card for a CI job op, in GitLab's words for the job; true only on Allow. */
+async function allowedOnCard(queue: CiQueue, askCard: ControlDeps['askCard'], op: CiOp, project: string, jobId: number): Promise<boolean> {
+  const job = await queue.job(project, jobId)
+  const what = job === null ? `job ${String(jobId)}` : `job "${job.name}" (#${String(job.id)}, ${job.status})`
+  return (await askCard(`glab ci ${op}`, `${op === 'retry' ? 'Retry' : 'Cancel'} ${what} in ${project}`, CARD_WAIT_MS)) === 'allow'
+}
+
+async function runCiJob(queue: CiQueue, op: CiOp, project: string, jobId: number): Promise<string> {
+  const out = (await queue.ciJob(op, project, jobId)).trim()
+  return out === '' ? `Job ${String(jobId)}: ${op} done.` : out.slice(0, 300)
+}
+
+/** The person's own CI job ops: their card in the asking resident's chat, then glab on Allow. Built whatever proactive mode is doing. */
+export function ciJobs(d: { queue: CiQueue; askCard: (residentId: string, tool: string, summary: string, waitMs: number | null) => Promise<CardAnswer> }): CiJobs {
+  return {
+    run: async (residentId, op, project, jobId) => {
+      const ask: ControlDeps['askCard'] = (tool, summary, waitMs) => d.askCard(residentId, tool, summary, waitMs)
+      return (await allowedOnCard(d.queue, ask, op, project, jobId)) ? runCiJob(d.queue, op, project, jobId) : null
+    },
+  }
+}
+
+const OFF_SENTENCE ='Proactive mode is off, so nothing was done.'
+const NO_CONSENT_SENTENCE = 'Proactive Regent has no consent in Settings → Privacy, so nothing was done.'
 const SHADOW_SENTENCE = 'Shadow mode is on, so nothing was run. It is noted as "Would have run".'
 
 export function proactiveControl(d: ControlDeps): ProactiveControlParts {
@@ -81,6 +112,7 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
     const ctx = { routineAllowsInvestigate: d.engine.currentRoutine()?.allowsInvestigate ?? false, now: d.now() }
     // A person's own request is never held back; everything else obeys the mode.
     if (call.origin !== 'user' && call.origin !== 'slack') {
+      if (!d.consented()) return { ok: false, why: NO_CONSENT_SENTENCE }
       if (!s.enabled) return { ok: false, why: OFF_SENTENCE }
       if (s.shadow) {
         // A call refused anyway gets its normal refusal, not a "Would have run" it never could have.
@@ -118,12 +150,18 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
       const real = offerId === null ? null : d.service.offers.get(offerId)
       const offer = real ?? ruleOffer(action, d.now())
       const settle = (why: string, change: 'supersede' | 'report'): GuardRefusal => {
-        if (real !== null) d.service.apply(real.id, change === 'supersede' ? { kind: 'supersede', why } : { kind: 'report', text: why })
+        if (real !== null) d.service.apply(real.id, change === 'supersede' ? { kind: 'supersede', why } : { kind: 'report', text: `${COULD_NOT_ACT_PREFIX}${why}` })
         return { ok: false, why, settled: real !== null }
       }
       const slot = d.executor.reserve(offer)
       if (typeof slot === 'string') return settle(slot, 'report')
-      const stale = await d.executor.preflight(offer, action)
+      let stale: string | null
+      try {
+        stale = await d.executor.preflight(offer, action)
+      } catch (e) {
+        slot.release()
+        return settle(`The check before acting failed: ${errorMessage(e)}`, 'report')
+      }
       if (stale === null) return { ok: true, release: () => { slot.release() }, slotId: offer.id }
       slot.release()
       return settle(stale, 'supersede')
@@ -133,15 +171,14 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
       return d.investigations.startInvestigation({ folderId: a.folderId, worktree: a.worktree ?? undefined, message: a.message, offerId: a.slotId ?? randomUUID() })
     },
     ciCard: async (op, project, jobId, skipCard) => {
-      if (!skipCard) {
-        const job = await d.queue.job(project, jobId)
-        const what = job === null ? `job ${String(jobId)}` : `job "${job.name}" (#${String(job.id)}, ${job.status})`
-        if ((await d.askCard(`glab ci ${op}`, `${op === 'retry' ? 'Retry' : 'Cancel'} ${what} in ${project}`, CARD_WAIT_MS)) !== 'allow') return null
-      }
-      const out = (await d.queue.ciJob(op, project, jobId)).trim()
-      return out === '' ? `Job ${String(jobId)}: ${op} done.` : out.slice(0, 300)
+      if (!skipCard && !(await allowedOnCard(d.queue, d.askCard, op, project, jobId))) return null
+      return runCiJob(d.queue, op, project, jobId)
     },
-    gitlabRead: async (path) => JSON.stringify(await d.queue.agentGet(path)).slice(0, GITLAB_READ_MAX),
+    gitlabRead: async (path, origin) => {
+      // A read the person did not ask for is an automatic request to the GitLab server, as the watchers' are.
+      if (origin !== 'user' && origin !== 'slack' && !d.watchingConsented()) throw new Error('GitLab watching has no consent in Settings → Privacy, so nothing was read.')
+      return JSON.stringify(await d.queue.agentGet(path)).slice(0, GITLAB_READ_MAX)
+    },
     goals: d.goals,
     remindAt: (at, about, subject) => d.checkBacks.add(at, about, subject),
     brief: async (b) => { await d.engine.brief(b); return 'Brief sent.' },
@@ -185,5 +222,6 @@ export function deskControl(d: DeskControlDeps): ProactiveDeskControl {
       d.service.addOffer({ ...offer, slack: { channel, ts, ...shown } })
     },
     nameUsers: () => d.settings().nameUsersInSlack,
+    enabled: () => d.settings().enabled,
   }
 }

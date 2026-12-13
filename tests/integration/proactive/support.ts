@@ -131,7 +131,7 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
     writeTurnOrigin: () => undefined, claudeBin: () => bin, launchEnv: () => ({ FAKE_RESIDENT_SCENARIOS: scenarioFile }),
     tools: {
       session: (id) => { const s = built.store.getSession(id); return s === null || s.archived ? null : { title: s.title ?? s.firstPrompt ?? 'Untitled session' } },
-      openSession: () => {}, openTabs: () => [], focusedWindow: () => null, proactive: () => control,
+      openSession: () => {}, openTabs: () => [], focusedWindow: () => null, proactive: () => control, ciJobs: () => runtime.ciJobs,
     },
     onChanged: () => {}, onMessage: () => {}, version: '0.0.0', now: () => NIGHT,
   })

@@ -9,6 +9,7 @@ import { fail, ok, reportSpent, text, tool, type Tool, type ToolDeps, type ToolR
 const NOT_CONNECTED = 'Slack is not connected on this machine.'
 const UNKNOWN_CALLER = 'This call could not be tied to a resident, so nothing was done.'
 const PROACTIVE_OFF = 'Proactive mode is off, so nothing was done.'
+const PROACTIVE_SLACK = 'A proactive turn does not post to Slack: offer, and Apiary reaches the owner with it.'
 const INVESTIGATIONS_NEED_MODE = 'Investigations run only while proactive mode is on, so no session was started.'
 const TASK_ID = /^\d{9,12}\.\d{1,8}$/
 const DESK_TEXT_MAX = 20000
@@ -66,6 +67,12 @@ async function withWrite(
   if (result.isError) held?.release()
   reportSpent(control, verdict.offerId, !result.isError, result.text)
   return result
+}
+
+/** A refusal for Regent's proactive turn, whose Slack output goes through offers and the brief (`proactiveSlack`); null otherwise. */
+function notProactive(deps: ToolDeps, residentId: string): ToolResult | null {
+  if (deps.residents.kindOf(residentId) !== REGENT_KIND || deps.residents.currentOrigin(residentId) !== 'proactive') return null
+  return fail(PROACTIVE_SLACK)
 }
 
 function optionalWorktree(w: WorktreeCreateRequest | null): { worktree?: { name: string; branch: string } } {
@@ -269,7 +276,7 @@ export const DESK_TOOLS: Tool[] = [
       if (typeof task !== 'string') return TASK_HELP
       return body === null ? `text is 1 to ${String(DESK_TEXT_MAX)} characters.` : { taskId: task, text: body }
     },
-    run: (a, _c, deps) => withDesk(deps, async (d) => { await d.slack.post(a.taskId, a.text); return ok('Posted.') }),
+    run: (a, call, deps) => notProactive(deps, call.residentId) ?? withDesk(deps, async (d) => { await d.slack.post(a.taskId, a.text); return ok('Posted.') }),
   }),
   tool<{ taskId: string; summary: string }>({
     name: 'finish_task', capability: SLACK,
@@ -281,7 +288,7 @@ export const DESK_TOOLS: Tool[] = [
       if (typeof task !== 'string') return TASK_HELP
       return body === null ? `summary is 1 to ${String(DESK_TEXT_MAX)} characters.` : { taskId: task, summary: body }
     },
-    run: (a, _c, deps) => withDesk(deps, async (d) => { await d.slack.finish(a.taskId, a.summary); return ok('Task finished.') }),
+    run: (a, call, deps) => notProactive(deps, call.residentId) ?? withDesk(deps, async (d) => { await d.slack.finish(a.taskId, a.summary); return ok('Task finished.') }),
   }),
   tool<Record<string, never>>({
     name: 'list_tasks', capability: SLACK,

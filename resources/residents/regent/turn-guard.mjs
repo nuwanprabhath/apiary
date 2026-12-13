@@ -1,11 +1,13 @@
 // Claude Code PreToolUse hook. It only ever takes permission away: a deny prints a decision, and
 // everything else prints nothing, so Claude Code's own permission flow decides. In a proactive turn
-// only Apiary's tools and reads may run; in every turn a GitLab write or a push in the shell is
-// refused. Any error here denies. Mirrors hookDecision in src/shared/turnGuard.ts (a test runs both).
+// only Apiary's tools and reads may run; in every turn but the person's own (user, slack) a GitLab
+// write or a push in the shell is refused, so the person's own request keeps its permission prompt.
+// Any error here denies. Mirrors hookDecision in src/shared/turnGuard.ts (a test runs both).
 import { readFileSync } from 'node:fs'
 import { bashWrite } from './bash-guard.mjs'
 
-const KNOWN = new Set(['user', 'slack', 'note', 'cycle', 'own', 'proactive'])
+const KNOWN = new Set(['user', 'slack', 'note', 'cycle', 'own', 'proactive', 'investigation'])
+const OWN = new Set(['user', 'slack'])
 const allowedInProactive = (t) => t.startsWith('mcp__apiary__') || t === 'Read' || t === 'Grep' || t === 'Glob'
 
 function originOf(file) {
@@ -16,9 +18,10 @@ function reasonToDeny() {
   const origin = originOf(process.argv[2])
   const input = JSON.parse(readFileSync(0, 'utf8'))
   const tool = String(input.tool_name ?? '')
-  const eff = origin === null ? null : KNOWN.has(origin) ? origin : 'proactive'
+  if (origin === null) return 'The turn origin file is missing, so the turn guard refuses.'
+  const eff = KNOWN.has(origin) ? origin : 'proactive'
   if (eff === 'proactive' && !allowedInProactive(tool)) return 'Proactive turns act only through Apiary tools: use offer, gitlab_read or the session tools.'
-  if (tool === 'Bash') {
+  if (tool === 'Bash' && !OWN.has(eff)) {
     const command = input.tool_input && typeof input.tool_input.command === 'string' ? input.tool_input.command : ''
     const found = bashWrite(command)
     if (found !== null) return `Blocked: ${found}. Writes to GitLab and pushes go through the user, not this shell.`

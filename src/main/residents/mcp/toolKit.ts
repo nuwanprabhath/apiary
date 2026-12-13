@@ -3,7 +3,7 @@ import { isRecord } from '@shared/guards'
 import { log } from '../../log/logger'
 import type { WorktreeCreateRequest } from '@shared/domain/git'
 import type { SessionId } from '@shared/domain/ids'
-import type { CheckBack, GatedCall, Goal, NewOfferInput, Offer, OfferAction, SubjectRef } from '@shared/domain/proactive'
+import { COULD_NOT_ACT_PREFIX, type CheckBack, type GatedCall, type Goal, type NewOfferInput, type Offer, type OfferAction, type SubjectRef } from '@shared/domain/proactive'
 import type { CardAnswer, CardPolicy, ResidentAttention, ResidentTurnOrigin } from '@shared/domain/residents'
 import type { SessionKnowledge } from '../../knowledge/types'
 import type { ResidentCapability } from '../kinds'
@@ -35,6 +35,14 @@ export interface ToolDeps {
   desk?: () => DeskControls | null
   /** Proactive mode's gate, offers and reads; null (or absent) while the mode is off. */
   proactive?: () => ProactiveControl | null
+  /** The person's own CI job ops behind their card, whatever proactive mode is doing; null (or absent) where none is wired. */
+  ciJobs?: () => CiJobs | null
+}
+
+/** A CI job op the person asked for: their card in the resident's chat, then glab on Allow. */
+export interface CiJobs {
+  /** What glab said, or null when the person did not allow it. */
+  run(residentId: string, op: 'retry' | 'cancel', project: string, jobId: number): Promise<string | null>
 }
 
 /** What the offer tools and the write-tool gate reach; the container's adapter implements it. */
@@ -65,8 +73,8 @@ export interface ProactiveControl {
   list(): Offer[]
   /** Runs a CI job op. `skipCard` is true when an approved offer or a rule already allows it; null when the user denied. */
   ciCard(op: 'retry' | 'cancel', project: string, jobId: number, skipCard: boolean): Promise<string | null>
-  /** An allowlisted GET through glab, as text. */
-  gitlabRead(path: string): Promise<string>
+  /** An allowlisted GET through glab, as text. Any turn but the person's own reads only with the GitLab watching consent. */
+  gitlabRead(path: string, origin: ResidentTurnOrigin): Promise<string>
   goals: GoalControl
   brief(b: BriefInput): Promise<string>
   /** Regent's own check-back at `at`; the clock wakes it then. */
@@ -168,7 +176,7 @@ const REPORT_MAX = 500
  */
 export function reportSpent(control: ProactiveControl, offerId: string | null, worked: boolean, what: string): void {
   if (offerId === null) return
-  const line = `${worked ? 'Done' : 'Could not act'}: ${what}`
+  const line = `${worked ? 'Done: ' : COULD_NOT_ACT_PREFIX}${what}`
   try {
     control.report(offerId, line.length > REPORT_MAX ? `${line.slice(0, REPORT_MAX - 1)}…` : line)
   } catch (e) {

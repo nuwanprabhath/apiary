@@ -18,7 +18,7 @@ function controls() {
     start: vi.fn(async () => ({ sessionId: asSessionId(SID), folderName: 'paratoo' })),
     interrupt: vi.fn(), watch: vi.fn(), unwatch: vi.fn(), watching: vi.fn(() => ['one']),
   }
-  const slack = { post: vi.fn(async () => {}), finish: vi.fn(async () => {}), openTasks: vi.fn(() => ['t']), addResident: vi.fn() }
+  const slack = { post: vi.fn(async () => {}), finish: vi.fn(async () => {}), openTasks: vi.fn(() => ['t']), addResident: vi.fn(), servesOpenTask: vi.fn(() => true) }
   return { drive, slack, desk: { drive, slack } satisfies DeskControls }
 }
 

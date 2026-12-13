@@ -11,6 +11,15 @@ export function flattenText(text: string): string {
 }
 
 /**
+ * One line of safe text to put inside an `<<<UNTRUSTED` … `>>>` fence: control characters and line
+ * breaks become spaces, and every `>` becomes `›`, so no run of `>` can appear inside the text and
+ * close the fence around it.
+ */
+export function oneLine(s: string, max: number): string {
+  return s.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/>/g, '›').slice(0, max)
+}
+
+/**
  * The last part of a file or folder path, `/` or `\` separated, ignoring a trailing separator; ''
  * for an empty path. What a person recognises a folder by: a full path says where it is on disk,
  * which is mostly noise in a list (and a temp path in a test fixture).

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { REGENT_KIND, type ResidentConfig } from '@shared/domain/residents'
-import { REGENT_DISALLOWED } from '@shared/turnGuard'
 import { allows } from '../../../src/main/proactive/gate'
 import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
 import { builtinKinds, newResident } from '../../../src/main/residents/kinds'
@@ -22,16 +21,17 @@ const regent = (): ReturnType<typeof builtinKinds>[number] => {
 const config = (): ResidentConfig => ({ ...newResident(regent(), new Set()), enabled: true })
 
 describe('Regent\'s tool policy', () => {
-  it('refuses the CI and MR writes in every permission mode and guards its turns', () => {
+  it('guards its turns, and refuses no tool outright: the person\'s own turn keeps the normal permission prompt for a CI write', () => {
     const kind = regent()
     expect(kind.turnGuard).toBe(true)
-    expect(kind.toolPolicy?.disallowedTools).toEqual(REGENT_DISALLOWED)
+    expect(kind.toolPolicy?.disallowedTools ?? []).toEqual([])
   })
 
-  it('starts claude with the settings file and every disallowed tool', () => {
+  it('starts claude with the settings file and no disallowed tools', () => {
     const { launch } = residentLaunch(regent(), config(), '/space', '/space/mcp.json', new Date(0))
     const flags = residentFlags(launch, null)
-    expect(flags).toEqual(expect.arrayContaining(['--settings', '/space/claude-settings.json', '--disallowedTools', ...REGENT_DISALLOWED]))
+    expect(flags).toEqual(expect.arrayContaining(['--settings', '/space/claude-settings.json']))
+    expect(flags).not.toContain('--disallowedTools')
   })
 
   it('prepare writes a PreToolUse hook for every tool that runs the guard on the space\'s turn.json', async () => {

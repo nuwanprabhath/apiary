@@ -1,8 +1,9 @@
 import { errorMessage } from '@shared/errors'
-import { subjectKey, type Offer, type OfferAction } from '@shared/domain/proactive'
+import { COULD_NOT_ACT_PREFIX, subjectKey, type Offer, type OfferAction } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import { groupOf } from './gate'
 import { localDate } from './hours'
+import { FAILED_RUN_PREFIX } from './learning'
 import { spendApproval } from './gateKeeper'
 import type { ActionRunner, PipelineReads, SessionReads } from './ports'
 import type { ProactiveService } from './proactiveService'
@@ -78,11 +79,11 @@ export class Executor {
     const group = groupOf(action)
     if (this.deps.settings().groups[group] === 'off') {
       const why = `${group} is switched off in Settings → Regent → Proactive.`
-      service.apply(offerId, { kind: 'report', text: why })
+      service.apply(offerId, { kind: 'report', text: `${COULD_NOT_ACT_PREFIX}${why}` })
       return refused(why)
     }
     const slot = this.reserve(offer)
-    if (typeof slot === 'string') { service.apply(offerId, { kind: 'report', text: slot }); return refused(slot) }
+    if (typeof slot === 'string') { service.apply(offerId, { kind: 'report', text: `${COULD_NOT_ACT_PREFIX}${slot}` }); return refused(slot) }
     this.running.add(offerId)
     try {
       if (!spendApproval(service, offerId)) { slot.release(); return refused('This offer was already used.') }
@@ -97,7 +98,7 @@ export class Executor {
       return { ran: true, text: result }
     } catch (e) {
       slot.release()
-      const text = `Failed: ${errorMessage(e)}`
+      const text = `${FAILED_RUN_PREFIX}${errorMessage(e)}`
       service.apply(offerId, { kind: 'report', text })
       return refused(text)
     } finally {

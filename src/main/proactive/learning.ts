@@ -1,4 +1,4 @@
-import { isActionGroup, isFailureKind, type ActionEvent, type LearnedRule, type Offer, type OfferEvidence, type RuleSuggestion } from '@shared/domain/proactive'
+import { COULD_NOT_ACT_PREFIX, hasEnforcedScope, isFailureKind, type ActionEvent, type LearnedRule, type Offer, type OfferEvidence, type RuleSuggestion } from '@shared/domain/proactive'
 
 export const LEARN_DAY_MS = 86_400_000
 const LEARN_WINDOW_MS = 30 * LEARN_DAY_MS
@@ -20,14 +20,33 @@ export function scopeKeyOf(o: Offer): string {
   return `${o.group}|${project}|${failureKindOf(o.why)}`
 }
 
+/** The text a run that threw is reported with (`Executor`); such a run is no evidence for a rule. */
+export const FAILED_RUN_PREFIX = 'Failed: '
+
+const neverRan = (o: Offer): boolean => o.reports.some((r) => r.text.startsWith(FAILED_RUN_PREFIX) || r.text.startsWith(COULD_NOT_ACT_PREFIX))
+
+/** What an offer says about the person's wishes: only an approval whose action then ran, or is running, counts as one. */
+export function learnedOutcome(o: Offer): OfferEvidence['outcome'] {
+  switch (o.state) {
+    case 'reported': return neverRan(o) ? 'withdrawn' : 'approved'
+    case 'approved': case 'delegated': return 'approved'
+    case 'declined': return 'declined'
+    case 'superseded': return 'superseded'
+    case 'expired': return 'expired'
+    case 'withdrawn': case 'offered': case 'edited': return 'withdrawn'
+  }
+}
+
+/**
+ * Only a CI rule with a project is ever suggested: the gate holds a call to its project, while a
+ * session, start or investigation rule has no scope the gate can hold it to.
+ */
 function ruleFor(key: string): SuggestedRule | null {
   const [group, project = '', failureKind = ''] = key.split('|')
-  if (!isActionGroup(group)) return null
-  return {
-    group, mode: 'act',
-    scope: { ...(project === '' ? {} : { project }), ...(isFailureKind(failureKind) ? { failureKind } : {}) },
-    evidence: { offerIds: [], actionIds: [] },
-  }
+  if (group !== 'ciWrite' || project === '') return null
+  const scope = { project, ...(isFailureKind(failureKind) ? { failureKind } : {}) }
+  if (!hasEnforcedScope(scope)) return null
+  return { group, mode: 'act', scope, evidence: { offerIds: [], actionIds: [] } }
 }
 
 const covered = (rules: LearnedRule[], r: SuggestedRule): boolean =>
@@ -53,8 +72,8 @@ export function suggest(i: { evidence: OfferEvidence[]; offers: Offer[]; actions
   for (const e of i.evidence) if (e.at >= since) note(e.scopeKey, e.id, e.outcome)
   for (const o of i.offers) {
     if (o.createdAt < since || o.autonomous) continue
-    if (o.state === 'declined') note(scopeKeyOf(o), o.id, 'declined')
-    else if (o.chosen !== null) note(scopeKeyOf(o), o.id, 'approved')
+    const outcome = learnedOutcome(o)
+    if (outcome === 'declined' || (outcome === 'approved' && o.chosen !== null)) note(scopeKeyOf(o), o.id, outcome)
   }
   const out = new Map<string, RuleSuggestion>()
   for (const [key, e] of byKey) {

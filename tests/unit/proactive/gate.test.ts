@@ -48,6 +48,9 @@ describe('act only after yes', () => {
     expect(allows({ action: retry, offerId: null, origin: 'proactive' }, [], [{ ...rule, scope: { project: 'g/p', jobPattern: 'e2e' } }], modes, ctx).ok).toBe(false)
     expect(allows({ action: retry, offerId: null, origin: 'proactive' }, [], [{ ...rule, scope: { failureKind: 'timeout' } }], modes, ctx).ok).toBe(false)
   })
+  it('a rule scoped to a schedule never allows a direct call', () => {
+    expect(allows({ action: retry, offerId: null, origin: 'proactive' }, [], [{ ...rule, scope: { project: 'g/p', scheduleId: 1 } }], modes, ctx).ok).toBe(false)
+  })
   it('a start must carry the offer\'s worktree, compared by name and branch', () => {
     const wt = { name: 'w', branch: 'b' }
     const base = { kind: 'startSession', folderId: 'f', message: 'm', investigate: false } as const

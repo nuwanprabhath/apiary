@@ -2,7 +2,9 @@ import { clockTime } from '@shared/domain/remote'
 import type { ResidentAttention } from '@shared/domain/residents'
 import type { DeathCause } from '../exec/processIsolation'
 import { log } from '../log/logger'
+import type { NoteInput } from './residentDelegation'
 import { Listeners } from './residentListeners'
+import type { SlackControl } from './mcp/deskControl'
 
 /** Restarts allowed per resident inside `RECOVERY_WINDOW_MS`: a resident that keeps eating memory is not restarted forever. */
 export const RECOVERY_LIMIT = 3
@@ -16,7 +18,9 @@ export interface ResidentRecovered { residentId: string; name: string; cause: De
 export interface ResidentRecoveryDeps {
   now: () => number
   /** Tells the resident (starting its claude, resumed on its session) what happened. Throws when it may not run (disabled). */
-  note: (id: string, o: { text: string; label: string }) => void
+  outside: { note(id: string, o: NoteInput): void }
+  /** The Slack desk, null while it is stopped: a resident working for an open task gets its recovery as that task's (`slack` origin). */
+  desk: () => { slack: Pick<SlackControl, 'servesOpenTask'> } | null
   setAttention: (id: string, attention: ResidentAttention) => void
   schedule?: (fn: () => void, ms: number) => void
 }
@@ -63,7 +67,8 @@ export class ResidentRecovery {
     this.schedule(() => {
       let restarted = true
       try {
-        this.deps.note(id, { label: 'Restarted after being killed for memory', text: recoveryNote(cause, at, recent.length) })
+        const origin = this.deps.desk()?.slack.servesOpenTask(id) === true ? 'slack' : 'note'
+        this.deps.outside.note(id, { label: 'Restarted after being killed for memory', text: recoveryNote(cause, at, recent.length), origin })
         log.info('residents', 'restarted after a kill', { resident: id, cause })
       } catch {
         restarted = false

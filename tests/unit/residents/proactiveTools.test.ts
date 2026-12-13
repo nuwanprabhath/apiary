@@ -43,7 +43,7 @@ function deps(c: ProactiveControl | null, driveOver: Partial<DeskControls['drive
         folders: () => [], send: async () => 'sent' as const, start: async () => ({ sessionId: asSessionId(SID), folderName: 'f' }),
         interrupt: () => {}, watch: () => {}, unwatch: () => {}, watching: () => [], ...driveOver,
       },
-      slack: { post: async () => {}, finish: async () => {}, openTasks: () => [], addResident: () => {} },
+      slack: { post: async () => {}, finish: async () => {}, openTasks: () => [], addResident: () => {}, servesOpenTask: () => false },
     }),
   }
 }
@@ -77,10 +77,23 @@ describe('proactive tools', () => {
     expect(r.isError).toBe(true)
     expect(r.text).toMatch(/proactive mode is off/i)
   })
-  it('ci_job in a reactive turn calls ciCard and returns its result', async () => {
+  it('ci_job in the person\'s own turn shows the card through ciJobs, whether proactive mode is on or off, and never the gate', async () => {
     const c = control()
-    expect(await call('ci_job', { op: 'retry', project: 'g/p', jobId: 1 }, deps(c, {}, 'user'))).toEqual({ text: 'Retried.', isError: false })
-    expect(c.ciCard).toHaveBeenCalledWith('retry', 'g/p', 1, false)
+    for (const control of [c, null]) {
+      const run = vi.fn(async (_id: string, _op: string, _project: string, _jobId: number): Promise<string | null> => 'Retried.')
+      for (const origin of ['user', 'slack'] as const) {
+        const d: ToolDeps = { ...deps(control, {}, origin), ciJobs: () => ({ run }) }
+        expect(await call('ci_job', { op: 'retry', project: 'g/p', jobId: 1 }, d)).toEqual({ text: 'Retried.', isError: false })
+      }
+      expect(run.mock.calls).toEqual([['regent', 'retry', 'g/p', 1], ['regent', 'retry', 'g/p', 1]])
+    }
+    expect(c.gate).not.toHaveBeenCalled()
+    expect(c.ciCard).not.toHaveBeenCalled()
+  })
+  it('ci_job in the person\'s own turn: a no on the card runs nothing and says so; with no CI wiring it says so', async () => {
+    const d: ToolDeps = { ...deps(null, {}, 'user'), ciJobs: () => ({ run: async () => null }) }
+    expect(await call('ci_job', { op: 'cancel', project: 'g/p', jobId: 1 }, d)).toEqual({ text: 'The user said no. Nothing was done.', isError: false })
+    expect((await call('ci_job', { op: 'cancel', project: 'g/p', jobId: 1 }, deps(null, {}, 'user'))).isError).toBe(true)
   })
   it('ci_job in a proactive turn needs the gate, and skips the card when allowed', async () => {
     const refused = control({ gate: () => ({ ok: false, why: 'Make an offer first.' }) })
@@ -93,6 +106,31 @@ describe('proactive tools', () => {
     expect(byRule.ciCard).toHaveBeenCalledWith('cancel', 'g/p', 2, true)
     expect(byRule.guard).toHaveBeenCalledWith({ kind: 'ciJob', op: 'cancel', project: 'g/p', jobId: 2 }, null)
   })
+  it('gitlab_read tells the control which turn asks, so it can hold a proactive read to the watching consent', async () => {
+    const read = vi.fn(async (_path: string, _origin: ResidentTurnOrigin) => '{}')
+    const c = control({ gitlabRead: read })
+    await call('gitlab_read', { path: '/projects/12/runners' }, deps(c))
+    await call('gitlab_read', { path: '/projects/12/runners' }, deps(c, {}, 'user'))
+    expect(read.mock.calls).toEqual([['/projects/12/runners', 'proactive'], ['/projects/12/runners', 'user']])
+  })
+
+  it('slack_post and finish_task are refused in a proactive turn, and still work on the person\'s request', async () => {
+    const post = vi.fn(async () => {})
+    const withPost = (origin: ResidentTurnOrigin): ToolDeps => {
+      const d = deps(control(), {}, origin)
+      const desk = d.desk?.()
+      return { ...d, desk: () => (desk === undefined || desk === null ? null : { ...desk, slack: { ...desk.slack, post, finish: post } }) }
+    }
+    const slackTools = toolsFor(['slack.post'])
+    const run = (name: string, args: unknown, d: ToolDeps) => slackTools.find((t) => t.name === name)?.call(args, { residentId: 'regent', space: {} as ResidentSpace }, d)
+    for (const [name, args] of [['slack_post', { taskId: '1700000000.123456', text: 'hi' }], ['finish_task', { taskId: '1700000000.123456', summary: 'done' }]] as const) {
+      expect(await run(name, args, withPost('proactive'))).toMatchObject({ isError: true })
+      expect(post).not.toHaveBeenCalled()
+      expect(await run(name, args, withPost('slack'))).toMatchObject({ isError: false })
+      post.mockClear()
+    }
+  })
+
   it('gitlab_read allows only the listed paths and never a method', async () => {
     const c = control()
     for (const p of ['/projects/12/pipelines', '/projects/g%2Fp/pipelines/5/jobs', '/projects/g%2Fsub%2Fp/runners', '/projects/g%2fp/jobs/3','/projects/12/jobs/3', '/projects/12/pipeline_schedules/4/pipelines', '/projects/12/runners', '/projects/12/merge_requests/9']) {

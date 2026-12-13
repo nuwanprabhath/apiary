@@ -4,7 +4,7 @@ import { hasEnforcedScope, isActionGroup, isFailureKind, type HistorySuggestion,
 import { TIME_RE } from '@shared/settings/residents'
 import { extractThemeJson } from '@shared/theme/prompt'
 import { realPathInside } from '../fs/confine'
-import { oneLine } from './snapshot'
+import { oneLine } from '@shared/text'
 
 /** What one scan sends at most: topic summaries, never transcript text. */
 const MAX_PROMPT_CHARS = 40_000

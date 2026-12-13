@@ -9,7 +9,8 @@
   that allows it. Every allowed write is reserved through the `Executor` (caps and a pre-flight).
   Beyond the gate, a PreToolUse hook (`resources/residents/regent/turn-guard.mjs`) reads the
   turn's origin file and removes the shell and file writes for proactive turns, `bash-guard.mjs` refuses
-  pushes and GitLab writes in any turn, and CI writes go through `ci_job` in GitLab's own words.
+  pushes and GitLab writes in every turn but the person's own (`user`, `slack`, which keep the normal
+  permission prompt) and in investigation sessions, and CI writes go through `ci_job` in GitLab's own words.
   Investigation sessions cannot use Edit, Write or NotebookEdit, push, or write to GitLab; their shell
   can still change local files. An optional GitLab token is given to Regent's shells and Apiary's
   `glab` reads; its scope is the person's to set and is not checked, and `git push` uses the user's

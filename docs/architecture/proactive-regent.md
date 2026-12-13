@@ -47,7 +47,9 @@ The guard is a mistake-stopper, not an isolation boundary.
 
 `resources/residents/regent/turn-guard.mjs` is a PreToolUse hook that reads the turn's origin file and denies
 everything but Apiary's tools, Read, Grep and Glob in a proactive turn; `bash-guard.mjs` tokenises a
-Bash command and refuses `git push` and GitLab writes in any turn.
+Bash command and refuses `git push` and GitLab writes in every turn but the person's own (`user`,
+`slack`: there the normal permission prompt decides, as before proactive mode) and in investigation
+sessions (their guard writes the origin `investigation`).
 
 ## What the guards do not cover
 

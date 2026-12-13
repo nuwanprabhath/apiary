@@ -1,5 +1,5 @@
 import type { Reach, Routine } from '@shared/domain/proactive'
-import { oneLine } from './snapshot'
+import { oneLine } from '@shared/text'
 
 const ABOUT_MAX = 500
 const WAKE_EDIT_MAX = 2000

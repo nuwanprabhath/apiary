@@ -159,7 +159,7 @@ describe('writeInvestigationGuard', () => {
     const hook = join(dir, 'turn-guard.mjs')
     writeFileSync(hook, '')
     const file = writeInvestigationGuard(join(dir, 'g'), hook, turnGuardSettings)
-    expect(JSON.parse(readFileSync(join(dir, 'g', 'turn.json'), 'utf8'))).toEqual({ origin: 'user' })
+    expect(JSON.parse(readFileSync(join(dir, 'g', 'turn.json'), 'utf8'))).toEqual({ origin: 'investigation' })
     const settings = readFileSync(file, 'utf8')
     expect(settings).toContain('PreToolUse')
     expect(settings).toContain(hook)

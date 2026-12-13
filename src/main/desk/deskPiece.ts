@@ -39,6 +39,8 @@ export interface ProactiveDeskControl {
   recordPost(offerId: string, channel: string, ts: string, shown: { shown: number[]; cut: number[] }): void
   /** Whether Slack text may name people (the `nameUsers` setting); false hides `@handles`. */
   nameUsers(): boolean
+  /** Whether proactive mode is on now; the commands answer "Proactive mode is off." while it is not. */
+  enabled(): boolean
 }
 
 export interface DeskParts {
@@ -47,7 +49,7 @@ export interface DeskParts {
   residents: ResidentService
   repos: DeskRepos
   memory: DeskMemory
-  /** Null with proactive mode off. */
+  /** Null where nothing proactive is wired (a test); whether the mode is on is `enabled()`. */
   proactive: ProactiveDeskControl | null
 }
 
