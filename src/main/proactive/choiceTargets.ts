@@ -30,7 +30,6 @@ export function describeChoice(a: OfferAction, look: TargetLookup): ChoiceTarget
   }
 }
 
-/** The sentence a refused approval says, naming what could not be found. */
 export function unresolvedReply(t: ChoiceTarget): string {
   return `${t.name}${t.detail === '' ? '' : ` (${t.detail})`}: Apiary cannot find the target of that choice, so it cannot be approved. Open Apiary to read the offer.`
 }

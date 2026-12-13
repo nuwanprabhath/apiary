@@ -114,7 +114,6 @@ export interface DeliverDeps {
   settings: () => ProactiveSettings
   bridge: SlackBridge
   desk: ProactiveDeskControl
-  /** Names what a choice acts on, for the offer's Slack post. */
   describe: (a: OfferAction) => ChoiceTarget
   /** Regent's badge: how many offers wait, and the newest one's words. */
   attend: (attention: { count: number; summary: string } | null) => void

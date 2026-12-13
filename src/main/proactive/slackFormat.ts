@@ -18,7 +18,6 @@ export interface Brief {
 }
 
 const ICON = { urgent: ':red_circle:', important: ':large_orange_circle:', minor: ':white_circle:' } as const
-/** The longest message or prompt a post shows whole. */
 const MESSAGE_MAX = 1500
 const EDIT_MAX = 2000
 
