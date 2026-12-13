@@ -110,20 +110,8 @@ test('the plugin can be switched off, and its button goes with it', async () => 
   await expect(h.page.getByTestId('plugin-gitlab-mr-mr')).toHaveCount(0)
 })
 
-test('a plugin\'s own settings are drawn from what it declares, under the plugin itself', async () => {
-  await launch({ glabEmpty: true })
-
-  await h.app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()[0]?.webContents.send('apiary:open-settings-dialog')
-  })
-  await h.page.getByTestId('settings-nav-plugins').click()
-
-  // Everything about this section is generic: the field exists because the plugin declared it.
-  const block = h.page.getByTestId('plugin-gitlab-mr')
-  await expect(block).toContainText('GitLab merge request')
-  await expect(block.getByTestId('plugin-setting-gitlab-mr-targetBranch')).toBeVisible()
-})
-
+// How the settings dialog draws a plugin's declared fields is a component test (settings.test.tsx);
+// this one proves the real plugin declares its field and acts on what is saved there.
 test('the target branch setting is used when creating a merge request, and persists', async () => {
   await launch({ glabEmpty: true })
   const opened = await captureOpenExternal(h.page, h)
@@ -152,19 +140,6 @@ test('the target branch setting is used when creating a merge request, and persi
   })
   await h.page.getByTestId('settings-nav-plugins').click()
   await expect(h.page.getByTestId('plugin-setting-gitlab-mr-targetBranch')).toHaveValue('dev/1.0.12')
-})
-
-test('a plugin\'s settings are hidden while the plugin is off', async () => {
-  await launch()
-
-  await h.app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()[0]?.webContents.send('apiary:open-settings-dialog')
-  })
-  await h.page.getByTestId('settings-nav-plugins').click()
-  await expect(h.page.getByTestId('plugin-setting-gitlab-mr-targetBranch')).toBeVisible()
-
-  await h.page.getByTestId('setting-plugin-gitlab-mr').uncheck()
-  await expect(h.page.getByTestId('plugin-setting-gitlab-mr-targetBranch')).toHaveCount(0)
 })
 
 test('a merged merge request says so, instead of looking like an open one', async () => {

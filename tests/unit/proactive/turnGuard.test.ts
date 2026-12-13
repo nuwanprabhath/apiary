@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -33,22 +33,37 @@ describe('the proactive turn guard', () => {
     expect(statSync(join(dir, 'turn.json')).mode & 0o777).toBe(0o600)
   })
 
-  describe('the hook script agrees with hookDecision', () => {
+  // Each case spawns the real hook script, several hundred in all: the spawns of a case run side by
+  // side, and the cases run concurrently, each reading an origin file no other case writes.
+  describe.concurrent('the hook script agrees with hookDecision', () => {
     const dir = mkdtempSync(join(tmpdir(), 'turn-guard-hook-'))
-    const file = join(dir, 'turn.json')
-    const run = (input: string, path = file): { stdout: string; status: number | null } =>
-      spawnSync(process.execPath, [SCRIPT, path], { input, encoding: 'utf8' })
+    let written = 0
+    const fileWith = (contents: string): string => {
+      const path = join(dir, `turn-${String(++written)}.json`)
+      writeFileSync(path, contents)
+      return path
+    }
+    const ORIGIN_FILES = new Map(['user', 'slack', 'note', 'cycle', 'own', 'investigation', 'proactive'].map((o) => [o, fileWith(JSON.stringify({ origin: o }))]))
+    const fileOf = (origin: string): string => ORIGIN_FILES.get(origin) ?? fileWith(JSON.stringify({ origin }))
+    const run = (input: string, path: string): Promise<{ stdout: string; status: number | null }> =>
+      new Promise((done, fail) => {
+        const child = spawn(process.execPath, [SCRIPT, path], { stdio: ['pipe', 'pipe', 'ignore'] })
+        let stdout = ''
+        child.stdout.setEncoding('utf8').on('data', (chunk: string) => { stdout += chunk })
+        child.on('error', fail)
+        child.on('close', (status) => { done({ stdout, status }) })
+        child.stdin.end(input)
+      })
     /** What the hook decides: it only ever prints a deny; printing nothing leaves the decision to Claude Code. */
-    const ask = (tool: string, path = file, command?: string): string => {
-      const out = run(JSON.stringify({ tool_name: tool, ...(command === undefined ? {} : { tool_input: { command } }) }), path).stdout
+    const ask = async (tool: string, path: string, command?: string): Promise<string> => {
+      const out = (await run(JSON.stringify({ tool_name: tool, ...(command === undefined ? {} : { tool_input: { command } }) }), path)).stdout
       return out === '' ? 'allow' : (JSON.parse(out) as { hookSpecificOutput: { permissionDecision: string } }).hookSpecificOutput.permissionDecision
     }
-    it('prints nothing at all when it allows, so no tool is pre-approved', () => {
-      writeFileSync(file, JSON.stringify({ origin: 'user' }))
-      expect(run(JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'ls' } }))).toMatchObject({ stdout: '', status: 0 })
+    it('prints nothing at all when it allows, so no tool is pre-approved', async () => {
+      expect(await run(JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'ls' } }), fileOf('user'))).toMatchObject({ stdout: '', status: 0 })
     })
-    it('garbage on stdin denies instead of crashing open', () => {
-      const out = run('not json at all')
+    it('garbage on stdin denies instead of crashing open', async () => {
+      const out = await run('not json at all', fileOf('user'))
       expect(out.status).toBe(0)
       expect(JSON.parse(out.stdout)).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny' } })
     })
@@ -68,39 +83,34 @@ describe('the proactive turn guard', () => {
       'glab mr accept 4', 'glab mr new', 'glab mr for 4',
       'git \\\npush', 'glab ci \\\n  retry 1', 'git push \\\n origin',
       'echo hi && glab ci retry 3', 'ls | git push', 'bash -c "git push"', 'glab -R g/p mr merge 4', 'echo $(git push)',
-    ])('denies the shell command %s in every turn but the person\'s own, an investigation included', (command) => {
-      for (const origin of ['note', 'cycle', 'own', 'investigation', 'proactive']) {
-        writeFileSync(file, JSON.stringify({ origin }))
-        expect({ origin, decision: ask('Bash', file, command) }).toEqual({ origin, decision: 'deny' })
-      }
+    ])('denies the shell command %s in every turn but the person\'s own, an investigation included', async (command) => {
+      const origins = ['note', 'cycle', 'own', 'investigation', 'proactive']
+      const decisions = await Promise.all(origins.map(async (origin) => ({ origin, decision: await ask('Bash', fileOf(origin), command) })))
+      for (const [i, origin] of origins.entries()) expect(decisions[i]).toEqual({ origin, decision: 'deny' })
     })
-    it.each(['glab ci retry 5 -R g/p', 'glab ci cancel 3', 'glab mr create', 'git push'])('leaves %s in the person\'s own turn to the normal permission prompt', (command) => {
-      for (const origin of ['user', 'slack']) {
-        writeFileSync(file, JSON.stringify({ origin }))
-        expect(ask('Bash', file, command)).toBe('allow')
-      }
+    it.each(['glab ci retry 5 -R g/p', 'glab ci cancel 3', 'glab mr create', 'git push'])('leaves %s in the person\'s own turn to the normal permission prompt', async (command) => {
+      const decisions = await Promise.all(['user', 'slack'].map((origin) => ask('Bash', fileOf(origin), command)))
+      for (const decision of decisions) expect(decision).toBe('allow')
     })
     it.each([
       'glab api projects/1/jobs/2', 'glab api -X GET projects/1', 'glab api --method=get x', 'glab ci status', 'glab ci view', 'glab mr list', 'glab mr view 4',
       "bash -lc 'git status'", "sh -ec 'glab ci status'", 'if true; then git log; fi', 'for x in a; do glab mr view 1; done', '! git diff', '( git status )', 'time git log',
       'git \\\nstatus', 'glab mr list \\\n --all',
       'git status', 'git log -1', 'git -C dir diff', 'echo "git push is a word"', 'grep push file', 'ls && git fetch',
-    ])('lets the shell command %s through to the normal permission flow', (command) => {
-      writeFileSync(file, JSON.stringify({ origin: 'user' }))
-      expect(ask('Bash', file, command)).toBe('allow')
+    ])('lets the shell command %s through to the normal permission flow', async (command) => {
+      expect(await ask('Bash', fileOf('user'), command)).toBe('allow')
     })
     const origins: (string | null)[] = ['proactive', 'user', 'slack', 'note', 'cycle', 'own', 'investigation', 'garbage', null]
     const tools = ['Bash', 'Write', 'Read', 'Grep', 'Glob', 'Agent', 'mcp__apiary__offer', 'mcp__claude_ai_Gitlab__create_note']
     for (const origin of origins) {
-      it(`origin ${String(origin)}`, () => {
-        const path = origin === null ? join(dir, 'absent.json') : file
-        if (origin !== null) writeFileSync(file, JSON.stringify({ origin }))
-        for (const tool of tools) expect(ask(tool, path), `${String(origin)} ${tool}`).toBe(hookDecision(origin, tool))
+      it(`origin ${String(origin)}`, async () => {
+        const path = origin === null ? join(dir, 'absent.json') : fileOf(origin)
+        const decisions = await Promise.all(tools.map((tool) => ask(tool, path)))
+        for (const [i, tool] of tools.entries()) expect(decisions[i], `${String(origin)} ${tool}`).toBe(hookDecision(origin, tool))
       })
     }
-    it('a file that is not JSON denies Bash', () => {
-      writeFileSync(file, 'not json')
-      expect(ask('Bash')).toBe('deny')
+    it('a file that is not JSON denies Bash', async () => {
+      expect(await ask('Bash', fileWith('not json'))).toBe('deny')
       expect(hookDecision('unreadable', 'Bash')).toBe('deny')
     })
   })
