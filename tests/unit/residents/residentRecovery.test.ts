@@ -12,8 +12,8 @@ function recovery(o: { refuse?: boolean; serving?: Set<string> } = {}) {
   const heard: ResidentRecovered[] = []
   const r = new ResidentRecovery({
     now: () => clock.now,
-    note: (id, n) => { if (o.refuse === true) throw new Error('Regent is not enabled'); notes.push({ id, ...n }) },
-    servesOpenTask: (id) => o.serving?.has(id) ?? false,
+    outside: { note: (id, n) => { if (o.refuse === true) throw new Error('Regent is not enabled'); notes.push({ id, ...n, origin: n.origin ?? 'note' }) } },
+    desk: () => ({ slack: { servesOpenTask: (id) => o.serving?.has(id) ?? false } }),
     setAttention: (id, a) => { attention.push({ id, attention: a }) },
     schedule: (fn, ms) => { scheduled.push({ fn, ms }) },
   })

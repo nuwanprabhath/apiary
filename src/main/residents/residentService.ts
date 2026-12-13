@@ -24,7 +24,7 @@ import { requireFolderOption, runKindAction, withFolderOption } from './resident
 import { prepareResident } from './residentPrepare'
 import { ResidentDigest } from './residentDigest'
 import { createResident } from './residentCreate'
-import { ResidentOutside, type ResidentName } from './residentDelegation'
+import { ResidentOutside, type NoteInput, type ResidentName } from './residentDelegation'
 import { Listeners } from './residentListeners'
 import { residentStatusReport } from './residentStatusReport'
 import { isOnDuty } from '@shared/residentSchedule'
@@ -117,8 +117,7 @@ export class ResidentService {
   private readonly kindSignals = new Listeners<[string, string]>()
   private readonly recovery = new ResidentRecovery({
     now: () => this.now().getTime(),
-    note: (id, o) => { this.outside.note(id, o) },
-    servesOpenTask: (id) => this.desk?.slack.servesOpenTask(id) ?? false,
+    outside: this.outside, desk: () => this.desk,
     setAttention: (id, attention) => { this.setAttention(id, attention) },
   })
   private readonly permissionsHeard = new Listeners<[string, ResidentPermissionRequest[]]>()
@@ -198,7 +197,7 @@ export class ResidentService {
   sendFrom(id: string, o: { text: string; shown: string; via: 'slack' }): void { this.outside.sendFrom(id, o) }
 
   /** Tells the resident something main knows: claude is sent `text`, the chat shows `label` as a chip. */
-  note(id: string, o: { text: string; label: string; origin?: 'note' | 'slack' }): void { this.outside.note(id, o) }
+  note(id: string, o: NoteInput): void { this.outside.note(id, o) }
 
   /** Keeps the resident running off duty until the returned function is called. */
   keepAwake(id: string, reason: string): () => void { return this.outside.keepAwake(id, reason) }
