@@ -9,7 +9,10 @@ import { ActionLog } from '../../../src/main/proactive/actionLog'
 import { Engine } from '../../../src/main/proactive/engine'
 import { Executor } from '../../../src/main/proactive/executor'
 import { GoalBoardImpl } from '../../../src/main/proactive/goals'
-import { compact } from '../../../src/main/proactive/compaction'
+import { Investigations } from '../../../src/main/proactive/investigations'
+import { createProactive } from '../../../src/main/app/proactiveContainer'
+import { SettingsService } from '../../../src/main/settings/settingsService'
+import { memoryCipher } from '../../fixtures/memoryCipher'
 import { ProactiveService } from '../../../src/main/proactive/proactiveService'
 import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
 import { deleteRecentPosts, watchProactiveConsent } from '../../../src/main/proactive/proactiveRights'
@@ -70,21 +73,31 @@ const purgeAll = (): ReturnType<ReturnType<typeof createPurgeService>['purge']> 
 
 describe('purging the proactive data', () => {
   it('empties both files, removes the token, resets rules and routines, and leaves a key it does not know', async () => {
-    writeFileSync(main, JSON.stringify({ offers: [], investigations: { sessions: ['s1'] } }))
+    writeFileSync(main, JSON.stringify({ offers: [], somethingNew: { keep: 1 } }))
     store = new ProactiveStore({ main, actions })
+    let tokenCleared = 0
     service = new ProactiveService({
       store, settings: () => settings, saveSettings: (s) => { settings = s }, now: () => NOW, emit: () => {},
-      agentToken: { set: async () => {}, clear: () => {}, isSet: () => false },
+      agentToken: { set: async () => {}, clear: () => { tokenCleared += 1 }, isSet: () => false },
     })
+    const investigations = new Investigations(store, { env: async () => ({}) }, { guardSettingsFile: () => join(dir, 'guard.json'), now: () => NOW })
+    investigations.mark('inv-session', 'o1')
     seed()
     store.flush()
     expect(readJson(main).offers).toHaveLength(1)
+    expect(await investigations.launchPolicy('inv-session')).not.toBeNull()
 
     expect((await purgeAll()).failed).toEqual([])
+    expect(tokenCleared).toBe(1)
 
     const disk = readJson(main)
     expect(disk).toMatchObject({ offers: [], evidence: [], goals: [], checkBacks: [], activity: [], routineRuns: {}, agentToken: null })
-    expect(disk.investigations).toEqual({ sessions: ['s1'] })
+    expect(disk.somethingNew).toEqual({ keep: 1 })
+    expect(disk.investigations).toEqual([{ sessionId: 'inv-session', offerId: 'o1', startedAt: NOW }])
+    expect(investigations.isInvestigation('inv-session')).toBe(true)
+    expect((await investigations.launchPolicy('inv-session'))?.disallowedTools).toContain('Edit')
+    const reloaded = new Investigations(new ProactiveStore({ main, actions }), { env: async () => ({}) }, { guardSettingsFile: () => join(dir, 'guard.json') })
+    expect(reloaded.isInvestigation('inv-session')).toBe(true)
     expect(readJson(actions)).toMatchObject({ events: [] })
     expect(service.offers.all()).toEqual([])
     expect(settings.rules).toEqual([])
@@ -192,7 +205,7 @@ describe('deleting Regent’s recent Slack posts', () => {
     const calls: [string, string][] = []
     const deleted = await deleteRecentPosts({
       offers: [offerAt('new', 1), offerAt('edge', 6.9), offerAt('old', 8), offerAt('none', null)],
-      days: 7, now: NOW, deletePost: async (c, ts) => { calls.push([c, ts]) },
+      now: NOW, deletePost: async (c, ts) => { calls.push([c, ts]) },
     })
     expect(deleted).toBe(2)
     expect(calls.map(([, ts]) => ts)).toEqual([secs(NOW - DAY), secs(NOW - 6.9 * DAY)])
@@ -201,7 +214,7 @@ describe('deleting Regent’s recent Slack posts', () => {
   it('keeps going when one deletion fails, and says so', async () => {
     const calls: string[] = []
     await expect(deleteRecentPosts({
-      offers: [offerAt('a', 1), offerAt('b', 2)], days: 7, now: NOW,
+      offers: [offerAt('a', 1), offerAt('b', 2)], now: NOW,
       deletePost: async (_c, ts) => { calls.push(ts); if (calls.length === 1) throw new Error('ratelimited') },
     })).rejects.toThrow(/1 of 2/)
     expect(calls).toHaveLength(2)
@@ -209,25 +222,27 @@ describe('deleting Regent’s recent Slack posts', () => {
 })
 
 describe('the retention sweep', () => {
-  it('compacts the proactive files with the current dataRetentionDays', async () => {
-    let days = 30
-    store = new ProactiveStore({ main, actions }, { compact: (d, a) => { compact(d, a, NOW, days) } })
-    service = new ProactiveService({
-      store, settings: () => settings, saveSettings: (s) => { settings = s }, now: () => NOW, emit: () => {},
-      agentToken: { set: async () => {}, clear: () => {}, isSet: () => false },
+  it('compacts the proactive files through the production wiring, at the dataRetentionDays in force', async () => {
+    const appSettings = new SettingsService(join(dir, 'settings.json'))
+    appSettings.patch({ dataRetentionDays: 30 })
+    const built = createProactive({
+      paths: { proactiveFile: main, proactiveActionsFile: actions, investigationGuardDir: join(dir, 'guard') },
+      settings: appSettings, cipher: memoryCipher(), resourcesDir: join(__dirname, '../../../resources'),
     })
-    store.updateActions((a) => ({ ...a, events: [{ id: 'e2', at: NOW - 10 * DAY, kind: 'openedItem', subject: { type: 'session', id: 's1' } }, { id: 'e3', at: NOW - DAY, kind: 'openedItem', subject: { type: 'session', id: 's1' } }] }))
-    store.flush()
+    const now = Date.now()
+    const event = (id: string, ageDays: number) => ({ id, at: now - ageDays * DAY, kind: 'openedItem' as const, subject: { type: 'session' as const, id: 's1' } })
+    built.store.updateActions((a) => ({ ...a, events: [event('old', 10), event('new', 1)] }))
+    built.store.flush()
     const sweeper = createRetentionSweeper({
-      settings: () => ({ dataRetentionDays: days, residents: [] }), knowledge: null, liveSessionIds: () => new Set(),
+      settings: () => ({ dataRetentionDays: appSettings.get().dataRetentionDays, residents: [] }), knowledge: null, liveSessionIds: () => new Set(),
       images: { pruneOlderThan: async () => 0 }, referencedImages: async () => new Set(), scheduled: { pruneFinished: () => 0 },
       residentsDir: dir, residentSpace: { pruneHistoryOlderThan: () => 0, removeOrphans: async () => [] },
       residentPrograms: { pruneOlderThanDays: async () => 0 }, slackAwaiting: null,
-      proactive: { compact: () => service.compactNow() },
-      now: () => NOW, setTimer: () => 0, clearTimer: () => {},
+      proactive: { compact: () => built.service.compactNow() },
+      now: () => now, setTimer: () => 0, clearTimer: () => {},
     })
     expect((await sweeper.runOnce()).proactiveData).toBe(0)
-    days = 7
+    appSettings.patch({ dataRetentionDays: 7 })
     expect((await sweeper.runOnce()).proactiveData).toBe(1)
     expect(readJson(actions).events).toHaveLength(1)
   })

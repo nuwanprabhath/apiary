@@ -9,15 +9,15 @@ describe('what withdrawing a proactive consent offers to delete', () => {
   })
 
   it('Slack consent deletes Slack messages and the last 7 days of Regent posts, nothing else', () => {
-    expect(purgeFor('proactiveSlack')).toMatchObject({ slackMessages: true, slackPostsDays: 7, proactiveData: false, digests: false })
+    expect(purgeFor('proactiveSlack')).toMatchObject({ slackMessages: true, deleteRecentSlackPosts: true, proactiveData: false, digests: false })
   })
 
-  it('the guard accepts the optional post window only as a whole number of days', () => {
+  it('the guard accepts the Slack post deletion only as a boolean, never a window', () => {
     const base = purgeFor('proactiveRegent')
     expect(isPurgeRequest(base)).toBe(true)
-    expect(isPurgeRequest({ ...base, slackPostsDays: 7 })).toBe(true)
-    expect(isPurgeRequest({ ...base, slackPostsDays: '7' })).toBe(false)
-    expect(isPurgeRequest({ ...base, slackPostsDays: -1 })).toBe(false)
+    expect(isPurgeRequest({ ...base, deleteRecentSlackPosts: true })).toBe(true)
+    expect(isPurgeRequest({ ...base, deleteRecentSlackPosts: 3650 })).toBe(false)
+    expect(isPurgeRequest({ ...base, slackPostsDays: 3650 })).toBe(false)
     expect(isPurgeRequest({ ...base, extra: true })).toBe(false)
   })
 })

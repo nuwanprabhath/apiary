@@ -18,10 +18,10 @@ export interface PurgeServiceDeps {
   /** null: this item cannot be purged in this build (its store does not exist). */
   targets: Record<PurgeItem, PurgeTarget | null>
   /**
-   * Deletes Regent's Slack posts from the last `days` days when a request names them. Runs before the
+   * Deletes Regent's recent Slack posts (main decides how far back) when a request asks. Runs before the
    * items, because the proactive data it reads the posts from is one of them. null: not available here.
    */
-  slackPosts?: ((days: number) => Promise<void>) | null
+  slackPosts?: (() => Promise<void>) | null
 }
 
 /** Bytes under `path`, never following a symlink; 0 for a path that is not there. */
@@ -62,13 +62,12 @@ export function createPurgeService(deps: PurgeServiceDeps): { purge(req: PurgeRe
   return {
     purge: async (req) => {
       const result: PurgeResult = { removedBytes: 0, failed: [] }
-      const postDays = req.slackPostsDays ?? 0
-      if (postDays > 0) {
+      if (req.deleteRecentSlackPosts === true) {
         try {
           if (deps.slackPosts === undefined || deps.slackPosts === null) throw new Error('Not available here.')
-          await deps.slackPosts(postDays)
+          await deps.slackPosts()
         } catch (e) {
-          result.failed.push({ item: 'slackMessages', reason: errorMessage(e) })
+          result.failed.push({ item: 'slackPosts', reason: errorMessage(e) })
         }
       }
       for (const item of Object.keys(deps.targets) as PurgeItem[]) {

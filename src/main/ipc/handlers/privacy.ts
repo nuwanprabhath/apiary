@@ -24,7 +24,7 @@ export function privacyHandlers(privacy: PrivacyIpc | null): Pick<Handlers, Hand
     privacyRevoke: async (_e, feature, alsoPurge) => {
       await p().gate.revoke(feature)
       const items = alsoPurge ? purgeFor(feature) : null
-      if (items !== null) await p().service.purge(items)
+      return items === null ? null : p().service.purge(items)
     },
     privacySetStrict: (_e, strict) => { p().setStrict(strict) },
     privacyPurge: (_e, req) => p().service.purge(req),

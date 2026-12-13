@@ -119,6 +119,21 @@ describe('the purge', () => {
     expect(existsSync(join(outside, 'keep.txt'))).toBe(true)
   })
 
+  it('files a failed Slack post deletion under its own item, and still purges the items', async () => {
+    const none = { paths: [], run: async () => undefined }
+    let ran = 0
+    const result = await createPurgeService({
+      roots: [userData],
+      targets: {
+        searchIndex: none, digests: none, residentHistory: none, scheduledLogs: none, sessionMetadata: none, pastedImages: none, logs: none,
+        slackMessages: { paths: [], run: async () => { ran += 1 } }, proactiveData: none,
+      },
+      slackPosts: async () => { throw new Error('2 of 3 posts could not be deleted: ratelimited') },
+    }).purge({ ...ALL, searchIndex: false, digests: false, logs: false, residentHistory: false, pastedImages: false, scheduledLogs: false, sessionMetadata: false, proactiveData: false, deleteRecentSlackPosts: true })
+    expect(result.failed).toEqual([{ item: 'slackPosts', reason: '2 of 3 posts could not be deleted: ratelimited' }])
+    expect(ran).toBe(1)
+  })
+
   it('does only what was asked', async () => {
     writeFileSync(join(userData, 'logs', 'apiary.log'), 'x')
     const none = { paths: [], run: async () => undefined }

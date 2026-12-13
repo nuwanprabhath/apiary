@@ -92,11 +92,11 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
   })
   const purge = createPurgeService({
     roots: [paths.userData, dirname(paths.dbPath)],
-    slackPosts: async (days) => {
-      await deleteRecentPosts({ offers: proactive.service.offers.all(), days, now: Date.now(), deletePost: (channel, ts) => slack.deletePost(channel, ts) })
+    slackPosts: async () => {
+      await deleteRecentPosts({ offers: proactive.service.offers.all(), now: Date.now(), deletePost: (channel, ts) => slack.deletePost(channel, ts) })
     },
     targets: {
-      proactiveData: { paths: [paths.proactiveFile, paths.proactiveActionsFile], run: async () => { proactive.service.forgetAll() } },
+      proactiveData: { paths: [paths.proactiveFile, paths.proactiveActionsFile], run: async () => { proactive.service.forgetAll(); c.proactiveRuntime.engine.quiet() } },
       searchIndex: { paths: [join(dirname(paths.dbPath), 'search.db')], run: () => c.service.rebuildSearchIndex() },
       digests: { paths: [paths.knowledgeDbPath], run: () => knowledge.digester.reset() },
       logs: { paths: [join(paths.userData, 'logs')], run: async () => { log.clear() } },

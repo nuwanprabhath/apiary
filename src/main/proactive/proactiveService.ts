@@ -181,6 +181,7 @@ export class ProactiveService {
   forgetAll(): void {
     this.offers.clear()
     this.deps.store.clearAll()
+    this.deps.agentToken.clear()
     this.suggestions = []
     this.historySuggestions = []
     this.deps.saveSettings({ ...this.deps.settings(), rules: [], routines: structuredClone(PROACTIVE_DEFAULTS.routines) })

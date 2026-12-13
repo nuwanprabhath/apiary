@@ -93,6 +93,19 @@ describe('UI: Settings → Privacy', () => {
     await reviewUi('privacy withdraw proactive regent', { widths: WIDTHS })
   })
 
+  it('privacy: withdraw confirm after some Slack posts could not be deleted', async () => {
+    const fake = await openPrivacy((f) => {
+      f.state.settings = { ...f.state.settings, privacyConsents: { proactiveSlack: { grantedAt: Date.now(), source: 'user' } } }
+    })
+    fake.override('privacyRevoke', async () => ({ removedBytes: 0, failed: [{ item: 'slackPosts', reason: '1 of 2 posts could not be deleted: ratelimited' }] }))
+    await userEvent.click(page.getByTestId('privacy-withdraw-proactiveSlack'))
+    await until(() => q('privacy-withdraw-purge') !== null)
+    await userEvent.click(page.getByTestId('privacy-withdraw-purge'))
+    await userEvent.click(page.getByTestId('privacy-withdraw-confirm'))
+    await until(() => q('privacy-withdraw-failure') !== null)
+    await reviewUi('privacy withdraw posts stayed up', { widths: WIDTHS })
+  })
+
   it('privacy: purge dialog', async () => {
     await openPrivacy()
     await userEvent.click(page.getByTestId('privacy-purge'))

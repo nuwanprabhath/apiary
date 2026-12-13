@@ -4,21 +4,22 @@ import { errorMessage } from '@shared/errors'
 import { log } from '../log/logger'
 
 const POST_DAY_MS = 24 * 60 * 60 * 1000
+/** How far back withdrawing Slack consent can delete Regent's posts; a request cannot widen it. */
+const SLACK_POSTS_DAYS = 7
 
 /** The features Regent's offers and wakes rest on. */
 const PROACTIVE_CONSENTS: readonly PrivacyFeature[] = ['proactiveRegent', 'proactiveSlack', 'learningFromActions', 'gitlabWatching', 'presenceDetection']
 
 /**
- * Deletes the Slack posts of offers posted within the last `days`; one that fails does not stop the others.
+ * Deletes the Slack posts of offers posted within the last 7 days; one that fails does not stop the others.
  * Rejects, after trying them all, when any failed. Resolves with how many were deleted.
  */
 export async function deleteRecentPosts(o: {
   offers: readonly Offer[]
-  days: number
   now: number
   deletePost: (channel: string, ts: string) => Promise<void>
 }): Promise<number> {
-  const since = o.now - o.days * POST_DAY_MS
+  const since = o.now - SLACK_POSTS_DAYS * POST_DAY_MS
   const posts = o.offers.flatMap((x) => (x.slack !== undefined && Number(x.slack.ts) * 1000 >= since ? [x.slack] : []))
   let deleted = 0
   let lastError = ''

@@ -79,6 +79,34 @@ describe('Settings → Privacy', () => {
     expect(q('privacy-withdraw-dialog')?.textContent).toContain('Also delete proactive mode’s offers, goals, activity and learned rules')
   })
 
+  it('says so, and stays open, when some of Regent’s Slack posts could not be deleted', async () => {
+    const fake = await openPrivacy((f) => {
+      f.state.settings = { ...f.state.settings, privacyConsents: { proactiveSlack: { grantedAt: Date.now(), source: 'user' } } }
+    })
+    fake.override('privacyRevoke', async () => ({ removedBytes: 0, failed: [{ item: 'slackPosts', reason: '1 of 2 posts could not be deleted: ratelimited' }] }))
+    await userEvent.click(page.getByTestId('privacy-withdraw-proactiveSlack'))
+    await until(() => q('privacy-withdraw-purge') !== null)
+    await userEvent.click(page.getByTestId('privacy-withdraw-purge'))
+    await userEvent.click(page.getByTestId('privacy-withdraw-confirm'))
+    await until(() => q('privacy-withdraw-failure') !== null)
+    expect(q('privacy-withdraw-failure')?.textContent).toBe('Some of Regent’s Slack posts could not be deleted. You can remove them in Slack.')
+    expect(q('privacy-withdraw-confirm')).toBeNull()
+    await userEvent.click(page.getByTestId('privacy-withdraw-cancel'))
+    await until(() => q('privacy-withdraw-dialog') === null)
+  })
+
+  it('closes at once when every post was deleted', async () => {
+    const fake = await openPrivacy((f) => {
+      f.state.settings = { ...f.state.settings, privacyConsents: { proactiveSlack: { grantedAt: Date.now(), source: 'user' } } }
+    })
+    await userEvent.click(page.getByTestId('privacy-withdraw-proactiveSlack'))
+    await until(() => q('privacy-withdraw-purge') !== null)
+    await userEvent.click(page.getByTestId('privacy-withdraw-purge'))
+    await userEvent.click(page.getByTestId('privacy-withdraw-confirm'))
+    await until(() => q('privacy-withdraw-dialog') === null)
+    expect(fake.callsTo('privacyRevoke')).toHaveLength(1)
+  })
+
   it('the purge confirm is disabled with nothing checked and sends exactly the checked keys', async () => {
     const fake = await openPrivacy()
     await userEvent.click(page.getByTestId('privacy-purge'))

@@ -1,6 +1,7 @@
 import { type JSX, useState } from 'react'
 import type { AppSettingsPayload } from '@shared/api'
 import { PRIVACY_FEATURES, PRIVACY_DISCLOSURES, type PrivacyFeature, type PrivacyStatus } from '@shared/domain/privacy'
+import { errorMessage } from '@shared/errors'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Switch } from '../../../ui/Switch'
 import { focusAskedFor } from '../../../ui/focusUnlessTyping'
@@ -28,14 +29,25 @@ function stateLine(status: PrivacyStatus, feature: PrivacyFeature): string {
 }
 
 /** What the withdraw box offers to delete, for a feature whose data is not just "what it produced". */
+const PROACTIVE_DATA_LABEL = 'Also delete proactive mode’s offers, goals, activity and learned rules'
+const POSTS_STAYED_UP = 'Some of Regent’s Slack posts could not be deleted. You can remove them in Slack.'
 const ALSO_DELETE: Partial<Record<PrivacyFeature, string>> = {
-  proactiveRegent: 'Also delete proactive mode’s offers, goals, activity and learned rules',
-  learningFromActions: 'Also delete proactive mode’s offers, goals, activity and learned rules',
+  proactiveRegent: PROACTIVE_DATA_LABEL,
+  learningFromActions: PROACTIVE_DATA_LABEL,
   proactiveSlack: 'Also delete Regent’s Slack posts from the last 7 days',
 }
 
 function WithdrawDialog({ feature, onCancel }: { feature: PrivacyFeature; onCancel: () => void }): JSX.Element {
   const [purge, setPurge] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
+  const withdraw = (): void => {
+    setBusy(true)
+    revokePrivacy(feature, purge).then((result) => {
+      if (result?.failed.some((f) => f.item === 'slackPosts')) setFailure(POSTS_STAYED_UP)
+      else onCancel()
+    }).catch((e: unknown) => { setFailure(errorMessage(e)) }).finally(() => { setBusy(false) })
+  }
   return (
     <ErrorBoundary label="This dialog">
       <Modal testId="privacy-withdraw-dialog" titleId="privacy-withdraw-title" onClose={onCancel}>
@@ -45,14 +57,12 @@ function WithdrawDialog({ feature, onCancel }: { feature: PrivacyFeature; onCanc
           <input type="checkbox" data-testid="privacy-withdraw-purge" checked={purge} onChange={(e) => { setPurge(e.target.checked) }} />
           <span>{ALSO_DELETE[feature] ?? 'Also delete what it produced'}</span>
         </label>
+        {failure !== null && <p className="settings-help privacy-error" role="alert" data-testid="privacy-withdraw-failure">{failure}</p>}
         <div className="modal-actions">
-          <button className="btn" data-testid="privacy-withdraw-cancel" ref={focusAskedFor} onClick={onCancel}>Cancel</button>
-          <button
-            className="btn danger" data-testid="privacy-withdraw-confirm"
-            onClick={() => { revokePrivacy(feature, purge); onCancel() }}
-          >
-            Withdraw
-          </button>
+          <button className="btn" data-testid="privacy-withdraw-cancel" ref={focusAskedFor} onClick={onCancel}>{failure === null ? 'Cancel' : 'Close'}</button>
+          {failure === null && (
+            <button className="btn danger" data-testid="privacy-withdraw-confirm" disabled={busy} onClick={withdraw}>Withdraw</button>
+          )}
         </div>
       </Modal>
     </ErrorBoundary>

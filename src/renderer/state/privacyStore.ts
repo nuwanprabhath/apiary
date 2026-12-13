@@ -28,8 +28,9 @@ export function grantPrivacyAndWait(feature: PrivacyFeature): Promise<void> {
   return window.apiary.privacyGrant(feature)
 }
 
-export function revokePrivacy(feature: PrivacyFeature, alsoPurge: boolean): void {
-  surface(window.apiary.privacyRevoke(feature, alsoPurge), 'Could not withdraw your consent')
+/** Policy 3: the withdraw dialog shows a refusal and any post that stayed up itself. Resolves with the purge's result, or null when nothing was deleted. */
+export function revokePrivacy(feature: PrivacyFeature, alsoPurge: boolean): Promise<PurgeResult | null> {
+  return window.apiary.privacyRevoke(feature, alsoPurge)
 }
 
 export function setStrictMode(strict: boolean): void {

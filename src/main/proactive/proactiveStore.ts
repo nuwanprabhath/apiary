@@ -82,9 +82,12 @@ export class ProactiveStore {
   update(fn: (d: ProactiveData) => ProactiveData): void { this.data = fn(this.data); this.schedule('main') }
   updateActions(fn: (a: ActionData) => ActionData): void { this.actionData = fn(this.actionData); this.schedule('actions') }
 
-  /** Empties every personal collection and the agent token, and writes at once. Keys this version does not know stay. */
+  /**
+   * Empties the personal collections and the agent token, and writes at once. Every other key keeps its
+   * value: the investigation marks (a safety restriction holding only session ids) and any key unknown here.
+   */
   clearAll(): void {
-    this.data = nothingStored()
+    this.data = { ...this.data, offers: [], evidence: [], goals: [], checkBacks: [], activity: [], routineRuns: {}, agentToken: null }
     this.actionData = { events: [] }
     this.dirty.main = true
     this.dirty.actions = true
