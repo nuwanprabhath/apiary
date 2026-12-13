@@ -12,6 +12,7 @@ import { turnGuardSettings } from '../../../src/main/residents/claudeSettings'
 import { INVESTIGATION_DISALLOWED, Investigations, startInvestigation } from '../../../src/main/proactive/investigations'
 import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
 import { buildServices } from '../../fixtures/buildService'
+import { initRepo } from '../../fixtures/gitRepo'
 import { makeSession } from '../../fixtures/makeSession'
 import { asSessionId } from '@shared/domain/ids'
 import type { Services } from '../../../src/main/app/servicesContainer'
@@ -39,7 +40,7 @@ beforeEach(async () => {
   launches = join(home, 'launches.log')
   // Records each launch's argv and token, then becomes the chat fixture.
   const wrapper = join(home, 'claude-wrapper.sh')
-  writeFileSync(wrapper, `#!/bin/sh\necho "ARGS $* TOKEN=$GITLAB_TOKEN" >> '${launches}'\nexec node '${FAKE}' "$@"\n`)
+  writeFileSync(wrapper, `#!/bin/sh\necho "ARGS $* TOKEN=$GITLAB_TOKEN CWD=$(pwd)" >>'${launches}'\nexec node '${FAKE}' "$@"\n`)
   chmodSync(wrapper, 0o755)
   const investigations = new Investigations(new ProactiveStore({ main: join(home, 'p.json'), actions: join(home, 'a.json') }), token, {
     guardSettingsFile: () => writeInvestigationGuard(join(home, 'guard'), HOOK, turnGuardSettings),
@@ -74,7 +75,8 @@ describe('an investigation session', () => {
   it('launches without the write tools and with the token, and keeps both when restarted', async () => {
     const folder = driver.folders().find((f) => f.name === basename(workdir))
     const action = { kind: 'startSession' as const, folderId: folder?.id ?? '', message: 'look into it', investigate: true }
-    const sessionId = await startInvestigation(driver, investigated, action, { id: 'offer-1' })
+    const { sessionId, text } = await startInvestigation(driver, investigated, action, { id: 'offer-1' })
+    expect(text).toMatch(/is not a git repository, so it runs in the folder itself/)
     await vi.waitFor(() => { expect(lines()).toHaveLength(1) }, { timeout: 15_000 })
     for (const tool of INVESTIGATION_DISALLOWED) expect(lines()[0]).toContain(tool)
     expect(lines()[0]).toContain('TOKEN=glpat-fake-token')
@@ -98,6 +100,22 @@ describe('an investigation session', () => {
     await startInvestigation(driver, investigated, action, { id: 'offer-2' })
     await vi.waitFor(() => { expect(lines()).toHaveLength(1) }, { timeout: 15_000 })
     expect(lines()[0]).toContain('--permission-mode default')
+  }, 40_000)
+
+  it('runs in a new worktree when the folder is a git repository, leaving the checkout alone', async () => {
+    const repo = initRepo(join(workdir, 'repo'))
+    makeSession(join(home, '.claude', 'projects'), '-r', { sessionId: asSessionId('22222222-2222-4222-8222-222222222222'), cwd: repo, title: 'Repo work' })
+    await built.service.refresh()
+    await built.service.importSessions([asSessionId('22222222-2222-4222-8222-222222222222')], [])
+    const folder = driver.folders().find((f) => f.name === 'repo')
+    expect(folder?.isRepo).toBe(true)
+    const action = { kind: 'startSession' as const, folderId: folder?.id ?? '', message: 'look into it', investigate: true }
+    const { text } = await startInvestigation(driver, investigated, action, { id: 'abcdef12-offer' })
+    expect(text).toMatch(/in a new worktree, repo-investigate-abcdef12/)
+    await vi.waitFor(() => { expect(lines()).toHaveLength(1) }, { timeout: 15_000 })
+    expect(lines()[0]).toContain('CWD=')
+    expect(lines()[0]).toContain('repo-investigate-abcdef12')
+    expect(lines()[0]).not.toMatch(/CWD=\S*\/repo$/)
   }, 40_000)
 
   it('stays restricted when archived, through a restart of Apiary, and once restored', async () => {

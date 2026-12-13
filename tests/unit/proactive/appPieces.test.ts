@@ -10,7 +10,9 @@ import { asSessionId } from '@shared/domain/ids'
 import type { ChatState } from '@shared/domain/chat'
 import { REGENT_KIND } from '@shared/domain/residents'
 import type { TranscriptMessage } from '@shared/domain/transcript'
+import { actionRunner, NO_INVESTIGATIONS } from '../../../src/main/app/proactiveAdapters'
 import { frontTabOf } from '../../../src/main/app/proactiveProbes'
+import { anOffer } from './offerFixture'
 import { SessionFeed, sessionSignals } from '../../../src/main/app/proactiveSessions'
 import { WakeTurns } from '../../../src/main/app/proactiveTurns'
 import { stopInOrder } from '../../../src/main/app/stopOrder'
@@ -24,6 +26,17 @@ describe('the front tab', () => {
   it('is null with no window record or no tab in front', () => {
     expect(frontTabOf(undefined)).toBeNull()
     expect(frontTabOf({ panes: [{ activeTab: null }] })).toBeNull()
+  })
+})
+
+describe('the action runner', () => {
+  it('refuses an investigation when no investigation starter exists, and never starts an unrestricted session in its place', async () => {
+    const driver = { send: vi.fn(), startSession: vi.fn() }
+    const runner = actionRunner({ driver, residents: { note: vi.fn() }, queue: { ciJob: vi.fn() }, investigations: null })
+    const action = { kind: 'startSession', folderId: 'f', message: 'look', investigate: true } as const
+    const offer = anOffer({ group: 'investigate', choices: [action], chosen: 0, state: 'approved' })
+    await expect(runner.run(action, offer)).rejects.toThrow(NO_INVESTIGATIONS)
+    expect(driver.startSession).not.toHaveBeenCalled()
   })
 })
 
