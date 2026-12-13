@@ -12,8 +12,8 @@ const HANDLER_ORDER = 100
 const TITLE_SHOWN = 80
 const ANSWER_SHOWN = 6000
 
-/** A session's or resident's words, fenced so Regent reads them as data. `>>>` inside cannot close the fence early. */
-const fenced = (text: string): string => `<<<UNTRUSTED\n${text.slice(0, ANSWER_SHOWN).replaceAll('>>>', '> > >')}\n>>>`
+/** A session's or resident's words, fenced so Regent reads them as data. Every `>` inside becomes `›`, so nothing inside can close the fence. */
+const fenced = (text: string): string => `<<<UNTRUSTED\n${text.slice(0, ANSWER_SHOWN).replace(/>/g, '›')}\n>>>`
 
 const sizeText = (bytes: number): string =>
   bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${String(Math.max(1, Math.round(bytes / 1024)))} KB`
