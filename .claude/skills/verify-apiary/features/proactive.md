@@ -44,5 +44,5 @@ Regent, answers Yes in the Offers tab and checks the glab log. Specs: `tests/e2e
   `workHours.days` to none and puts the quiet window twelve hours away.
 - Saving a Slack token needs a keychain: the world passes `--use-mock-keychain --password-store=basic`; without
   them macOS asks the person for a password.
-- Never put a real `glab` first on the PATH-less run: `glabPath` is the stand-in, and a spec asserts the stand-in's log.
+- The real `glab` never runs: `glabPath` is the stand-in and the real one is taken off the PATH, and each spec asserts the stand-in's log.
 - Answering in Slack marks the reply with a reaction; nothing posts a text follow-up to the thread.
