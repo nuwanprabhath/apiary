@@ -5,7 +5,7 @@ import type { LibraryStateService } from '../library/libraryStateService'
 import { Investigations } from '../proactive/investigations'
 import { turnGuardSettings } from '../residents/claudeSettings'
 import { writeInvestigationGuard } from '../proactive/investigationGuard'
-import { subjectKey, type ActivityEntry, type Presence, type SubjectRef } from '@shared/domain/proactive'
+import { subjectKey, type ActivityEntry, type ChoiceTarget, type OfferAction, type Presence, type SubjectRef } from '@shared/domain/proactive'
 import { REGENT_KIND } from '@shared/domain/residents'
 import { errorMessage } from '@shared/errors'
 import type { ChatService } from '../chat/chatService'
@@ -25,6 +25,7 @@ import { broadcast } from '../windows/broadcast'
 import { ActionLog } from '../proactive/actionLog'
 import { AgentToken } from '../proactive/agentToken'
 import { compact } from '../proactive/compaction'
+import { describeChoice } from '../proactive/choiceTargets'
 import { Engine } from '../proactive/engine'
 import { GlabQueue, type GlabExec } from '../proactive/glabQueue'
 import { GoalBoardImpl } from '../proactive/goals'
@@ -79,7 +80,7 @@ export interface ProactiveInputs {
   residents: ResidentService
   /** Hands the tools' gate to the residents while proactive mode is on (null when off). */
   setControl: (control: ProactiveControlParts | null) => void
-  driver: Pick<SessionDriver, 'send' | 'startSession'>
+  driver: Pick<SessionDriver, 'send' | 'startSession' | 'folders'>
   bridge: SlackBridge
   chat: Pick<ChatService, 'onState'>
   sessions: Pick<SessionStore, 'getSession'>
@@ -205,6 +206,18 @@ function controlHandover(gate: Pick<PrivacyGate, 'allows' | 'onChange'>, set: (c
   return { update, dispose: gate.onChange(update) }
 }
 
+/** Names a choice's target from the session store, the folders and the residents: main's data, never the agent's text. */
+function targetDescriber(o: Pick<ProactiveInputs, 'sessions' | 'driver' | 'settings'>): (a: OfferAction) => ChoiceTarget {
+  return (a) => describeChoice(a, {
+    session: (id) => {
+      const s = o.sessions.getSession(id)
+      return s === null ? null : { title: s.title ?? s.firstPrompt ?? 'Untitled session' }
+    },
+    folder: (id) => o.driver.folders().find((f) => f.id === id) ?? null,
+    resident: (id) => o.settings.get().residents.find((r) => r.id === id) ?? null,
+  })
+}
+
 /** The engine and everything it drives, over `base`. Built by `createContainer`; nothing runs until `start`. */
 export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs): ProactiveRuntime {
   const { service, store } = base
@@ -216,6 +229,8 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
   const watching = (): boolean => settings().enabled && gate.allows('gitlabWatching')
   const regentAllowed = (f: 'proactiveRegent' | 'proactiveSlack'): boolean => settings().enabled && gate.allows(f)
   const usagePaused = (): boolean => overLimit(o.settings.get().residents.find((r) => r.kind === REGENT_KIND)?.pauseAboveUsagePercent ?? 0, o.usagePercent())
+
+  service.setDescriber(targetDescriber(o))
 
   const exec = o.glabExec ?? glabExec()
   const glabPath = o.glabPath ?? 'glab'
@@ -241,7 +256,7 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
     engine: { brief: (b) => engineRef().brief(b), pause: (ms) => { engineRef().pause(ms) }, resume: () => { engineRef().resume() } },
   })
   const deliver = deliverTo({
-    settings, bridge: o.bridge, desk, notify: () => notify, focused: () => focused(),
+    settings, bridge: o.bridge, desk, describe: targetDescriber(o), notify: () => notify, focused: () => focused(),
     attend: (attention) => { o.residents.outside.attend(regent(), attention) },
     openOffers: () => service.offers.all().filter((x) => x.state === 'offered'),
   })
@@ -266,7 +281,7 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
   // The person's own and Slack turns are not the engine's; `WakeTurns` pairs the rest with its wakes.
   const offTurn = o.residents.onTurnEnded((e) => { if (e.residentId === regent()) wakes.ended(e.origin) })
   const control = proactiveControl({
-    service, settings, engine, queue, executor, goals: board, checkBacks: clock, now,
+    service, settings, engine, queue, executor, goals: board, checkBacks: clock, now, investigations: o.investigations ?? null,
     askCard: (tool, summary, waitMs) => o.residents.outside.askCard(regent(), tool, summary, waitMs),
     consented: () => gate.allows('proactiveRegent'), watchingConsented: () => gate.allows('gitlabWatching'),
   })

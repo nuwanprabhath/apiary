@@ -43,7 +43,7 @@ describe('Regent\'s tool policy', () => {
 
   it('a proactive turn is gated; only user and slack turns are not', () => {
     const call = { action: { kind: 'ciJob', op: 'retry', project: 'g/p', jobId: 1 } as const, offerId: null }
-    const ctx = { routineAllowsInvestigate: false }
+    const ctx = { routineAllowsInvestigate: false, now: 0 }
     expect(allows({ ...call, origin: 'proactive' }, [], [], PROACTIVE_DEFAULTS.groups, ctx).ok).toBe(false)
     expect(allows({ ...call, origin: 'user' }, [], [], PROACTIVE_DEFAULTS.groups, ctx).ok).toBe(true)
   })

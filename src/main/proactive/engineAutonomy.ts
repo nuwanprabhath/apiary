@@ -9,7 +9,7 @@ import { scopeKeyOf } from './learning'
  * would take it now (its daily, investigation and retry caps). A rule's failure kind is read off the
  * offer; a rule with a job pattern never allows, because an offer carries no job name.
  */
-export function mayActAlone(i: { offer: Offer; settings: ProactiveSettings; routine: Routine | null; executor: Pick<Executor, 'reserve'> }): boolean {
+export function mayActAlone(i: { offer: Offer; settings: ProactiveSettings; routine: Routine | null; executor: Pick<Executor, 'reserve'>; now: number }): boolean {
   const action = i.offer.choices[0]
   if (action === undefined) return false
   const s = i.settings
@@ -19,7 +19,7 @@ export function mayActAlone(i: { offer: Offer; settings: ProactiveSettings; rout
     if (r.scope.jobPattern !== undefined || (wanted !== undefined && wanted !== failureKind)) return []
     return [{ ...r, scope }]
   })
-  const verdict = allows({ action, offerId: null, origin: 'cycle' }, [], rules, s.groups, { routineAllowsInvestigate: i.routine?.allowsInvestigate ?? false })
+  const verdict = allows({ action, offerId: null, origin: 'cycle' }, [], rules, s.groups, { routineAllowsInvestigate: i.routine?.allowsInvestigate ?? false, now: i.now })
   if (!verdict.ok) return false
   const slot = i.executor.reserve({ ...i.offer, chosen: 0, autonomous: true })
   if (typeof slot === 'string') return false

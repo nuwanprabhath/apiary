@@ -51,6 +51,8 @@ export interface World {
   chat: ReturnType<typeof buildServices>['service']['chat']
   /** Polls Slack once. */
   poll: () => void
+  /** Every chat claude launched, one line each: `ARGS <argv> TOKEN=<GITLAB_TOKEN> CWD=<folder>`. */
+  launches: () => string[]
   /** Every glab call, as argv. */
   glabCalls: () => string[][]
   /** The `GITLAB_TOKEN` each glab call ran with (null when it had none). */
@@ -82,8 +84,13 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
   const savedRoot = process.env.APIARY_CONFIG_ROOT
   process.env.APIARY_CONFIG_ROOT = configRoot
   const later: { investigations: Investigations | null } = { investigations: null }
+  // Records each chat launch's argv, token and folder, then becomes the chat fixture.
+  const launchLog = join(home, 'launches.log')
+  const chatBin = join(home, 'chat-claude.sh')
+  writeFileSync(chatBin, `#!/bin/sh\necho "ARGS $* TOKEN=$GITLAB_TOKEN CWD=$(pwd)" >> ${JSON.stringify(launchLog)}\nexec node ${JSON.stringify(CHAT_CLAUDE)} "$@"\n`)
+  chmodSync(chatBin, 0o755)
   const built = buildServices({
-    configRoot, dbPath: join(home, 'apiary.db'), detectLive: async () => new Map(), claudeBin: CHAT_CLAUDE, homeDir: home,
+    configRoot, dbPath: join(home, 'apiary.db'), detectLive: async () => new Map(), claudeBin: chatBin, homeDir: home,
     launchPolicy: async (id) => (await later.investigations?.launchPolicy(id)) ?? null,
     accountsOutside: { exec: async () => '', platform: 'linux' },
   })
@@ -176,6 +183,7 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
   return {
     home, repo, slack, bridge, residents, settings, runtime, proactive, driver, chat: built.service.chat, script,
     poll: () => { poll() },
+    launches: () => { try { return readFileSync(launchLog, 'utf8').split('\n').filter((l) => l !== '') } catch { return [] } },
     glabCalls: () => glabLines().map((l) => l.args),
     glabTokens: () => glabLines().map((l) => l.token),
     powerListeners: () => power,

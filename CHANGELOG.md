@@ -33,12 +33,15 @@ All notable changes to Apiary are documented here. Format follows
 
 ### Fixed
 
+- An approval shows what it approves: each choice on an offer card names its target from Apiary's own data (session title and short id, resident, folder and worktree, or CI project and job) with the full message or prompt in a scrollable block ("Show all" when long); a choice whose target Apiary cannot find says so and cannot be approved. Slack posts name the target and carry the whole message when it fits; when it would be cut, the post says to open Apiary and a Slack "yes" for that choice is refused. Choices are keyed by place, not label.
+- The withdraw dialog stays open and lists each item that was not erased, with the reason, when a purge item fails, instead of closing as if the data were gone.
 - The chat clause on a message sent while the chat is being stopped failed on a loaded machine: it waits for a full turn from a chat process started through a login shell under the default 5 s; it now waits 20 s, as the other chat clauses do. `ChatSession` was not at fault: `stopping` is set synchronously, before any later `send`.
 - The contract clause on a chat running while a background task is in flight failed on a loaded machine: its waits gave the chat process 5 s to start through a login shell and finish its turn, where it was heard from after 4 s; they now wait 20 s, as the other chat clauses do.
 - Asking Regent to retry or cancel a CI job works with proactive mode off: `ci_job` shows its card on your own request in the popup or on Slack, and runs on Allow, whatever the mode.
 - Apiary's memory notes about an open Slack task's work (memory running short while one of the task's sessions is among the heaviest, Apiary restarted after a crash while a task drove a session, a task's resident restarted after a kill) let Regent resume and stop that task's sessions again with proactive mode off; other notes stay held to the proactive rules, and the session titles a pressure note names are fenced as untrusted text.
 - On Slack, `off today`, `back`, `pause 2h`, `brief` and `goals` answer "Proactive mode is off." while it is off, instead of acting or staying silent.
 - Regent suggests a rule only for CI retries and cancels on one project, and counts only approvals whose action ran.
+- Proactive mode's clock keeps running when a routine's run cannot be recorded: the error is logged, check-backs still fire, and the routine is tried again on the next tick.
 
 ### Security
 
@@ -49,6 +52,9 @@ All notable changes to Apiary are documented here. Format follows
 - In a turn Regent starts on its own, `gitlab_read` needs the GitLab watching consent, and `slack_post` and `finish_task` are refused (its Slack messages go through offers and the brief).
 
 - An optional GitLab token for reads: when you set one (make it read-only), Regent's GitLab lookups and the `glab` calls in its shells use it instead of your login. A `git push` still uses your own git credentials. It is kept sealed by the keychain and never shown to a window (`proactiveSetAgentToken`).
+- An investigation Regent starts with its `start_session` tool is the same read-only investigation an approved offer starts: marked before its claude launches (file-editing tools denied, prompts never skipped, the shell guard and the read-only token), never a plain session in its place, and its slot is free again when it ends. In a git repository an investigation runs in a new worktree, so its shell cannot change your checkout; in any other folder it runs there and its report says so.
+- A yes is spent only while it holds: an approval given while proactive mode is off or in shadow mode is settled at once ("Shadow mode: would have run …", "Proactive mode is off: not run."), an offer still approved when Apiary starts is settled as "Not run: Apiary restarted.", and an approval past its offer's expiry no longer lets a write through.
+- Session and resident words fenced for Regent can no longer close the fence early: every `>` in them becomes `›`.
 
 ## [1.108.35] - 2026-12-12
 

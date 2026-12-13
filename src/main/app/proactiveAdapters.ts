@@ -2,13 +2,15 @@ import { tmpdir } from 'node:os'
 import { asSessionId } from '@shared/domain/ids'
 import type { ChatState } from '@shared/domain/chat'
 import type { WorktreeCreateRequest } from '@shared/domain/git'
-import type { Offer, OfferAction } from '@shared/domain/proactive'
+import type { ChoiceTarget, Offer, OfferAction } from '@shared/domain/proactive'
+import type { SlackTextOptions } from '../proactive/slackFormat'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import { createExec } from '../exec/run'
 import type { SessionDriver } from '../driving/sessionDriver'
 import type { Deliver } from '../proactive/engine'
 import type { GlabExec, GlabQueue } from '../proactive/glabQueue'
 import { rec } from '../proactive/glabQueries'
+import type { StartedInvestigation } from '../proactive/investigations'
 import type { ActionRunner, SessionReads } from '../proactive/ports'
 import { postBrief, postOffer, postReport } from '../desk/proactiveDesk'
 import type { ProactiveDeskControl } from '../desk/deskPiece'
@@ -66,10 +68,12 @@ export class SessionTurns implements SessionReads {
   lastTurnAt(sessionId: string): number | null { return this.started.get(sessionId) ?? null }
 }
 
-/** Starts an investigation session in a worktree of the folder (the investigation feature's own start). */
+/** Starts a read-only investigation session, marked under `offerId`, which is also the executor's slot key. */
 export interface InvestigationStarter {
-  startInvestigation(a: { folderId: string; worktree: WorktreeCreateRequest | undefined; message: string; offerId: string }): Promise<string>
+  startInvestigation(a: { folderId: string; worktree: WorktreeCreateRequest | undefined; message: string; offerId: string }): Promise<StartedInvestigation>
 }
+
+export const NO_INVESTIGATIONS = 'Investigations are not available here, so no session was started.'
 
 export interface RunnerDeps {
   driver: Pick<SessionDriver, 'send' | 'startSession'>
@@ -91,8 +95,9 @@ export function actionRunner(d: RunnerDeps): ActionRunner {
       }
       case 'startSession': {
         // The driver puts `[From Regent]` on every message it sends.
-        if (action.investigate && d.investigations !== null) {
-          return d.investigations.startInvestigation({ folderId: action.folderId, worktree: worktreeRequest(action.worktree), message: action.message, offerId: offer.id })
+        if (action.investigate) {
+          if (d.investigations === null) throw new Error(NO_INVESTIGATIONS)
+          return (await d.investigations.startInvestigation({ folderId: action.folderId, worktree: worktreeRequest(action.worktree), message: action.message, offerId: offer.id })).text
         }
         const started = await d.driver.startSession(action.folderId, action.message, worktreeRequest(action.worktree))
         return `Started a session in ${started.folder.name}.`
@@ -113,6 +118,7 @@ export interface DeliverDeps {
   settings: () => ProactiveSettings
   bridge: SlackBridge
   desk: ProactiveDeskControl
+  describe: (a: OfferAction) => ChoiceTarget
   /** Regent's badge: how many offers wait, and the newest one's words. */
   attend: (attention: { count: number; summary: string } | null) => void
   openOffers: () => Offer[]
@@ -123,7 +129,7 @@ export interface DeliverDeps {
 
 /** Where an offer, a batch or the brief goes: Regent's badge and a notification, or Slack. */
 export function deliverTo(d: DeliverDeps): Deliver {
-  const slackOptions = (): { ownerId: string; nameUsers: boolean } => ({ ownerId: d.bridge.status().ownerId ?? '', nameUsers: d.settings().nameUsersInSlack })
+  const slackOptions = (): SlackTextOptions => ({ ownerId: d.bridge.status().ownerId ?? '', nameUsers: d.settings().nameUsersInSlack, describe: d.describe })
   return {
     inApp: (offer, notify) => {
       const open = d.openOffers()

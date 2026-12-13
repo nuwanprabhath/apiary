@@ -69,6 +69,23 @@ export type OfferAction =
   | { kind: 'askResident'; residentId: string; message: string }
   | { kind: 'ciJob'; op: 'retry' | 'cancel'; project: string; jobId: number }
 
+/** The message or prompt a choice sends or starts with; a CI job carries none. */
+export function actionText(a: OfferAction): string | null {
+  return a.kind === 'ciJob' ? null : a.message
+}
+
+/**
+ * What one choice acts on, named by main from its own data (the session store, the folders, the residents), never from the
+ * agent's text. `resolved` is false when main cannot find the target; such a choice cannot be approved.
+ */
+export interface ChoiceTarget {
+  resolved: boolean
+  /** The session title, folder name, resident name or project, or why it is unknown. */
+  name: string
+  /** A short id, a branch or a job id; empty when there is none. */
+  detail: string
+}
+
 export type OfferState =
   | 'offered' | 'approved' | 'declined' | 'edited' | 'delegated' | 'reported' | 'expired' | 'withdrawn' | 'superseded'
 export const FINAL_OFFER_STATES: readonly OfferState[] = ['declined', 'reported', 'expired', 'withdrawn', 'superseded']
@@ -101,7 +118,8 @@ export interface Offer {
   answers: { at: number; via: 'slack' | 'apiary'; answer: OfferAnswer }[]
   reports: { at: number; text: string }[]
   autonomous: boolean
-  slack?: { channel: string; ts: string }
+  /** Where it was posted, and which choices that post showed in full (`shown`) or only as "open Apiary to read it" (`cut`); a Slack yes is judged by these. */
+  slack?: { channel: string; ts: string; shown?: number[]; cut?: number[] }
 }
 
 /** What an old final offer shrinks to after 14 days: enough for learning, no text. */
@@ -196,6 +214,8 @@ export interface ProactiveState {
   enabled: boolean
   shadow: boolean
   offers: Offer[]
+  /** For each offer id, what each of its choices acts on, in choice order. */
+  targets: Record<string, ChoiceTarget[]>
   goals: Goal[]
   activity: ActivityEntry[]
   /** The suggestions waiting for a yes ("stop asking about X?"). */

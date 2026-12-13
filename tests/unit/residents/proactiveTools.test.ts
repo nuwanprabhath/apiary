@@ -19,7 +19,8 @@ const stored: Offer = {
 function control(over: Partial<ProactiveControl> = {}) {
   return {
     gate: vi.fn((): ReturnType<ProactiveControl['gate']> => ({ ok: true, offerId: null })),
-    guard: vi.fn(async () => ({ ok: true as const, release: () => {} })),
+    guard: vi.fn(async () => ({ ok: true as const, release: () => {}, slotId: 'slot-1' })),
+    investigate: vi.fn(async (a: { slotId: string | null }) => ({ sessionId: 'inv-1', text: `Started an investigation (slot ${a.slotId ?? 'none'}).` })),
     offer: vi.fn((i: NewOfferInput): Offer => ({ ...stored, ...i, id: 'o9' })),
     report: vi.fn((id: string) => (id === 'o1' ? 'Reported.' : `There is no offer ${id}.`)),
     list: vi.fn(() => [stored]),
@@ -187,12 +188,35 @@ describe('proactive tools', () => {
   })
   it('the guard gets the action and the spent offer, and gives its caps back when the write fails', async () => {
     const release = vi.fn()
-    const c = control({ gate: () => ({ ok: true, offerId: 'o1' }), guard: vi.fn(async () => ({ ok: true as const, release })) })
+    const c = control({ gate: () => ({ ok: true, offerId: 'o1' }), guard: vi.fn(async () => ({ ok: true as const, release, slotId: 'o1' })) })
     await call('send_to_session', { sessionId: SID, text: 'go', offerId: 'o1' }, deps(c))
     expect(c.guard).toHaveBeenCalledWith({ kind: 'sendToSession', sessionId: SID, message: 'go' }, 'o1')
     expect(release).not.toHaveBeenCalled()
     await call('send_to_session', { sessionId: 'nope', text: 'go', offerId: 'o1' }, deps(c))
     expect(release).toHaveBeenCalledTimes(1)
+  })
+  it('start_session with investigate: true goes only through the investigation start, under the guard\'s slot', async () => {
+    const start = vi.fn(async () => ({ sessionId: asSessionId(SID), folderName: 'f' }))
+    const c = control({ gate: () => ({ ok: true, offerId: 'o1' }), guard: vi.fn(async () => ({ ok: true as const, release: () => {}, slotId: 'o1' })) })
+    const r = await call('start_session', { folderId: 'f', text: 'look', investigate: true, offerId: 'o1' }, deps(c, { start }))
+    expect(r).toEqual({ text: 'Started an investigation (slot o1).', isError: false })
+    expect(c.investigate).toHaveBeenCalledWith({ folderId: 'f', message: 'look', worktree: null, slotId: 'o1' })
+    expect(start).not.toHaveBeenCalled()
+    // A person's own request takes no slot, and still starts restricted.
+    const own = control()
+    await call('start_session', { folderId: 'f', text: 'look', investigate: true }, deps(own, { start }, 'user'))
+    expect(own.investigate).toHaveBeenCalledWith(expect.objectContaining({ slotId: null }))
+    expect(start).not.toHaveBeenCalled()
+  })
+  it('start_session with investigate: true is refused, never started plainly, when investigations cannot start', async () => {
+    const start = vi.fn(async () => ({ sessionId: asSessionId(SID), folderName: 'f' }))
+    const none = control({ investigate: vi.fn(async () => { throw new Error('Investigations are not available here, so no session was started.') }) })
+    const r = await call('start_session', { folderId: 'f', text: 'look', investigate: true }, deps(none, { start }))
+    expect(r).toEqual({ text: 'Investigations are not available here, so no session was started.', isError: true })
+    const off = await call('start_session', { folderId: 'f', text: 'look', investigate: true }, deps(null, { start }, 'user'))
+    expect(off.isError).toBe(true)
+    expect(start).not.toHaveBeenCalled()
+    expect((await call('start_session', { folderId: 'f', text: 'look', investigate: true, taskId: '1700000000.123456' }, deps(control(), { start }, 'user'))).text).toMatch(/not tied to a Slack task/)
   })
   it('a person\'s own request is not held to the executor\'s caps', async () => {
     const c = control()

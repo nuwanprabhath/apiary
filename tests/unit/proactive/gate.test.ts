@@ -9,7 +9,7 @@ const offer = (state: Offer['state'], chosen: number | null = 0): Offer => ({
   summary: '', why: '', choices: [retry], state, chosen, answers: [], reports: [], autonomous: false,
 })
 const rule: LearnedRule = { id: 'r1', group: 'ciWrite', mode: 'act', scope: { project: 'g/p' }, source: 'suggested', createdAt: 0, evidence: { offerIds: [], actionIds: [] } }
-const ctx = { routineAllowsInvestigate: false }
+const ctx = { routineAllowsInvestigate: false, now: 0 }
 const modes = PROACTIVE_DEFAULTS.groups
 
 describe('act only after yes', () => {
@@ -68,7 +68,14 @@ describe('act only after yes', () => {
   })
   it('investigate acts inside a routine that allows it', () => {
     const start = { kind: 'startSession', folderId: 'f', message: 'look', investigate: true } as const
-    expect(allows({ action: start, offerId: null, origin: 'proactive' }, [], [], modes, { routineAllowsInvestigate: true })).toMatchObject({ ok: true, via: 'rule' })
+    expect(allows({ action: start, offerId: null, origin: 'proactive' }, [], [], modes, { routineAllowsInvestigate: true, now: 0 })).toMatchObject({ ok: true, via: 'rule' })
     expect(allows({ action: start, offerId: null, origin: 'proactive' }, [], [], modes, ctx).ok).toBe(false)
+  })
+  it('an approval is refused once its offer is past expiresAt', () => {
+    const late = { routineAllowsInvestigate: false, now: 1e12 + 1 }
+    const r = allows({ action: retry, offerId: 'o1', origin: 'proactive' }, [offer('approved')], [], modes, late)
+    expect(r.ok).toBe(false)
+    expect(!r.ok && r.why).toMatch(/expired/)
+    expect(allows({ action: retry, offerId: 'o1', origin: 'proactive' }, [offer('approved')], [], modes, { ...late, now: 1e12 }).ok).toBe(true)
   })
 })

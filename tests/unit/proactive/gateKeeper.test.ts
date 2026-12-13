@@ -13,7 +13,7 @@ const offer = (): Offer => ({
   id: 'o1', createdAt: 0, expiresAt: 1e12, group: 'ciWrite', importance: 'minor', signalIds: [], subject: { type: 'job', project: 'g/p', id: 7 },
   summary: '', why: '', choices: [retry], state: 'approved', chosen: 0, answers: [], reports: [], autonomous: false,
 })
-const ctx = { routineAllowsInvestigate: false }
+const ctx = { routineAllowsInvestigate: false, now: 0 }
 const call = { action: retry, offerId: 'o1', origin: 'proactive' } as const
 
 function build() {

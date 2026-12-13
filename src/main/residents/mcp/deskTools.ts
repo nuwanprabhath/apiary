@@ -10,6 +10,7 @@ const NOT_CONNECTED = 'Slack is not connected on this machine.'
 const UNKNOWN_CALLER = 'This call could not be tied to a resident, so nothing was done.'
 const PROACTIVE_OFF = 'Proactive mode is off, so nothing was done.'
 const PROACTIVE_SLACK = 'A proactive turn does not post to Slack: offer, and Apiary reaches the owner with it.'
+const INVESTIGATIONS_NEED_MODE = 'Investigations run only while proactive mode is on, so no session was started.'
 const TASK_ID = /^\d{9,12}\.\d{1,8}$/
 const DESK_TEXT_MAX = 20000
 const NAME_MAX = 200
@@ -39,17 +40,20 @@ function optionalTask(v: unknown): string | null | { problem: string } {
  * A tool that acts. In a proactive turn the gate comes first (it spends the offer it allows);
  * whatever then happens is reported on that offer, so an approval is never left `delegated`.
  */
-async function withWrite(deps: ToolDeps, residentId: string, action: OfferAction, offerId: string | null, body: (desk: DeskControls) => Promise<ToolResult> | ToolResult): Promise<ToolResult> {
+async function withWrite(
+  deps: ToolDeps, residentId: string, action: OfferAction, offerId: string | null,
+  body: (desk: DeskControls, slotId: string | null) => Promise<ToolResult> | ToolResult,
+): Promise<ToolResult> {
   // Only Regent has proactive turns; no other resident is gated.
   // The kind is read whether or not the resident is still enabled: a Regent turned off mid-turn is still Regent.
   const kind = deps.residents.kindOf(residentId)
   if (kind === null) return fail(UNKNOWN_CALLER)
-  if (kind !== REGENT_KIND) return withDesk(deps, body)
+  if (kind !== REGENT_KIND) return withDesk(deps, (d) => body(d, null))
   const origin = deps.residents.currentOrigin(residentId)
   const control = deps.proactive?.() ?? null
   if (control === null) {
     // Proactive mode is off: only a person's own request may still write.
-    return origin === 'user' || origin === 'slack' ? withDesk(deps, body) : fail(PROACTIVE_OFF)
+    return origin === 'user' || origin === 'slack' ? withDesk(deps, (d) => body(d, null)) : fail(PROACTIVE_OFF)
   }
   const verdict = control.gate({ action, offerId, origin })
   if (!verdict.ok) return fail(verdict.why)
@@ -59,7 +63,7 @@ async function withWrite(deps: ToolDeps, residentId: string, action: OfferAction
     if (!held.settled) reportSpent(control, verdict.offerId, false, held.why)
     return fail(held.why)
   }
-  const result = await withDesk(deps, body)
+  const result = await withDesk(deps, (d) => body(d, held?.ok === true ? held.slotId : null))
   if (result.isError) held?.release()
   reportSpent(control, verdict.offerId, !result.isError, result.text)
   return result
@@ -176,9 +180,15 @@ export const DESK_TOOLS: Tool[] = [
       if (body === null) return `text is 1 to ${String(DESK_TEXT_MAX)} characters.`
       if (typeof worktree === 'string') return worktree
       if (typeof task === 'object' && task !== null) return task.problem
+      if (a.investigate === true && task !== null) return 'An investigation is not tied to a Slack task: leave taskId out.'
       return { folderId, text: body, worktree, taskId: task, offerId: offerIdOf(a), investigate: a.investigate === true }
     },
-    run: (a, call, deps) => withWrite(deps, call.residentId, { kind: 'startSession', folderId: a.folderId, message: a.text, investigate: a.investigate, ...optionalWorktree(a.worktree) }, a.offerId, async (d) => {
+    run: (a, call, deps) => withWrite(deps, call.residentId, { kind: 'startSession', folderId: a.folderId, message: a.text, investigate: a.investigate, ...optionalWorktree(a.worktree) }, a.offerId, async (d, slotId) => {
+      if (a.investigate) {
+        const control = deps.proactive?.() ?? null
+        if (control === null) return fail(INVESTIGATIONS_NEED_MODE)
+        return ok((await control.investigate({ folderId: a.folderId, message: a.text, worktree: a.worktree, slotId })).text)
+      }
       const started = await d.drive.start(a.folderId, a.text, a.worktree, a.taskId)
       return ok(`Started a new session in ${started.folderName} (id: ${started.sessionId}).`)
     }),

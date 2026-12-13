@@ -25,7 +25,7 @@ function build(settings: Partial<ProactiveSettings>, stale: string | null | Erro
     engine: { offered: () => {}, currentRoutine: () => (routineAllowsInvestigate ? { id: 'r', name: 'R', enabled: true, days: [1], time: '06:00', instructions: 'x', allowsInvestigate: true } : null), brief: async () => {} },
     queue: { agentGet: async () => null, ciJob: async () => '', job: async () => null },
     executor: { reserve: () => ({ release }), preflight: async () => { if (stale instanceof Error) throw stale; return stale } },
-    askCard: async () => 'deny', now: () => 1, consented: () => consent.given, watchingConsented: () => watching.given,
+    askCard: async () => 'deny', now: () => 1, consented: () => consent.given, watchingConsented: () => watching.given, investigations: null,
   })
   return { service, control, release }
 }
@@ -119,9 +119,9 @@ describe("the desk's record of an offer's Slack post", () => {
     const { service } = build({})
     service.addOffer(anOffer({ id: 'o1' }))
     const desk = deskControl({ service, settings: () => PROACTIVE_DEFAULTS, saveSettings: () => {}, engine: { brief: async () => {}, pause: () => {}, resume: () => {} }, now: () => 1 })
-    desk.recordPost('o1', 'C1', '5.1')
-    desk.recordPost('o1', 'C1', '9.9')
-    expect(service.offers.get('o1')?.slack).toEqual({ channel: 'C1', ts: '5.1' })
+    desk.recordPost('o1', 'C1', '5.1', { shown: [0], cut: [] })
+    desk.recordPost('o1', 'C1', '9.9', { shown: [], cut: [0] })
+    expect(service.offers.get('o1')?.slack).toEqual({ channel: 'C1', ts: '5.1', shown: [0], cut: [] })
     expect(desk.offerByThread('5.1')?.id).toBe('o1')
     expect(desk.offerByThread('9.9')).toBeNull()
   })

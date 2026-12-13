@@ -124,14 +124,32 @@ describe('Investigations', () => {
     vi.useFakeTimers()
     const inv = new Investigations(new ProactiveStore(files()), token, deps)
     const driver = {
+      folders: () => [{ id: 'f', name: 'scratch', isRepo: false }],
       startSession: vi.fn((_f: string, _t: string, _w: unknown, o?: { onSessionId?: (id: string) => void }) => {
         o?.onSessionId?.('s9')
-        return Promise.resolve({ sessionId: 's9' })
+        return Promise.resolve({ sessionId: 's9', folder: { name: 'scratch' } })
       }),
     }
-    const id = await startInvestigation(driver, inv, { folderId: 'f', message: 'look' }, { id: 'o7' })
-    expect(id).toBe('s9')
+    const started = await startInvestigation(driver, inv, { folderId: 'f', message: 'look' }, { id: 'o7' })
+    expect(started.sessionId).toBe('s9')
     expect(inv.sessionEnded('s9')).toBe('o7')
+    // Not a repository: it runs in the folder itself, and the report says so.
+    expect(driver.startSession.mock.calls[0]?.[2]).toBeUndefined()
+    expect(started.text).toMatch(/scratch is not a git repository, so it runs in the folder itself/)
+  })
+  it('startInvestigation starts in a new worktree when the folder is a git repository', async () => {
+    const inv = new Investigations(new ProactiveStore(files()), token, deps)
+    const driver = {
+      folders: () => [{ id: 'f', name: 'repo', isRepo: true }],
+      startSession: vi.fn((_f: string, _t: string, _w: unknown) => Promise.resolve({ sessionId: 's1', folder: { name: 'repo-investigate-o7abc123' } })),
+    }
+    const started = await startInvestigation(driver, inv, { folderId: 'f', message: 'look' }, { id: 'o7abc123-ffff' })
+    expect(driver.startSession.mock.calls[0]?.[2]).toEqual({ name: 'repo-investigate-o7abc123', branch: { kind: 'new', branch: 'regent/investigate-o7abc123' } })
+    expect(started.text).toMatch(/in a new worktree, repo-investigate-o7abc123/)
+    // A worktree the action already names is kept.
+    const named = { name: 'mine', branch: { kind: 'new' as const, branch: 'b' } }
+    await startInvestigation(driver, inv, { folderId: 'f', message: 'look', worktree: named }, { id: 'o8' })
+    expect(driver.startSession.mock.calls[1]?.[2]).toEqual(named)
   })
 })
 

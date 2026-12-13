@@ -15,6 +15,7 @@ import { inWindow, localDate } from '../proactive/hours'
 import type { CheckBacks } from '../proactive/ports'
 import type { ProactiveService } from '../proactive/proactiveService'
 import type { Brief } from '../proactive/slackFormat'
+import { NO_INVESTIGATIONS, type InvestigationStarter } from './proactiveAdapters'
 
 const URGENT_EXPIRY_MS = 2 * 3_600_000
 const WORK_DAY_MS = 86_400_000
@@ -44,6 +45,8 @@ export interface ControlDeps {
   checkBacks: Pick<CheckBacks, 'add'>
   /** The calling resident's own card, so the person sees what is about to run. */
   askCard: (tool: string, summary: string, waitMs: number | null) => Promise<CardAnswer>
+  /** The read-only investigation start the executor uses too; null where there is none, and then no investigation starts. */
+  investigations: InvestigationStarter | null
   now: () => number
   /** Whether the `proactiveRegent` consent holds now; without it no turn but the person's own may write. */
   consented: () => boolean
@@ -106,20 +109,21 @@ const SHADOW_SENTENCE = 'Shadow mode is on, so nothing was run. It is noted as "
 export function proactiveControl(d: ControlDeps): ProactiveControlParts {
   const gate: ProactiveControl['gate'] = (call) => {
     const s = d.settings()
+    const ctx = { routineAllowsInvestigate: d.engine.currentRoutine()?.allowsInvestigate ?? false, now: d.now() }
     // A person's own request is never held back; everything else obeys the mode.
     if (call.origin !== 'user' && call.origin !== 'slack') {
       if (!d.consented()) return { ok: false, why: NO_CONSENT_SENTENCE }
       if (!s.enabled) return { ok: false, why: OFF_SENTENCE }
       if (s.shadow) {
         // A call refused anyway gets its normal refusal, not a "Would have run" it never could have.
-        const verdict = allows(call, d.service.offers.all(), s.rules, s.groups, { routineAllowsInvestigate: d.engine.currentRoutine()?.allowsInvestigate ?? false })
+        const verdict = allows(call, d.service.offers.all(), s.rules, s.groups, ctx)
         if (!verdict.ok) return { ok: false, why: verdict.why }
         const at = d.now()
         d.service.addActivity({ id: randomUUID(), at, kind: 'shadow', text: `Would have run: ${describeAction(call.action)}`, undoable: false })
         return { ok: false, why: SHADOW_SENTENCE }
       }
     }
-    return gateAndConsume(call, d.service, s.rules, s.groups, { routineAllowsInvestigate: d.engine.currentRoutine()?.allowsInvestigate ?? false })
+    return gateAndConsume(call, d.service, s.rules, s.groups, ctx)
   }
   return {
     gate,
@@ -158,9 +162,13 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
         slot.release()
         return settle(`The check before acting failed: ${errorMessage(e)}`, 'report')
       }
-      if (stale === null) return { ok: true, release: () => { slot.release() } }
+      if (stale === null) return { ok: true, release: () => { slot.release() }, slotId: offer.id }
       slot.release()
       return settle(stale, 'supersede')
+    },
+    investigate: async (a) => {
+      if (d.investigations === null) throw new Error(NO_INVESTIGATIONS)
+      return d.investigations.startInvestigation({ folderId: a.folderId, worktree: a.worktree ?? undefined, message: a.message, offerId: a.slotId ?? randomUUID() })
     },
     ciCard: async (op, project, jobId, skipCard) => {
       if (!skipCard && !(await allowedOnCard(d.queue, d.askCard, op, project, jobId))) return null
@@ -207,11 +215,11 @@ export function deskControl(d: DeskControlDeps): ProactiveDeskControl {
     pause: (ms) => { d.engine.pause(ms) },
     brief: async () => { await d.engine.brief(briefOf(d.service.offers.all(), open(), d.now())) },
     goals: open,
-    recordPost: (offerId, channel, ts) => {
+    recordPost: (offerId, channel, ts, shown) => {
       const offer = d.service.offers.get(offerId)
       if (offer === null || offer.slack !== undefined) return
       d.service.offers.remove(offerId)
-      d.service.addOffer({ ...offer, slack: { channel, ts } })
+      d.service.addOffer({ ...offer, slack: { channel, ts, ...shown } })
     },
     nameUsers: () => d.settings().nameUsersInSlack,
     enabled: () => d.settings().enabled,

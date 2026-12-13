@@ -29,7 +29,7 @@ function size(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-const labelOf = (key: PurgeItem | 'slackPosts'): string => (key === 'slackPosts' ? 'Regent’s Slack posts' : ITEMS.find((i) => i.key === key)?.label ?? key)
+export const labelOf =(key: PurgeItem | 'slackPosts'): string => (key === 'slackPosts' ? 'Regent’s Slack posts' : ITEMS.find((i) => i.key === key)?.label ?? key)
 
 /** Pick what to delete, confirm, then read what was freed and what could not be removed. */
 export function PurgeDialog({ onClose, initialResult }: { onClose: () => void; initialResult?: PurgeResult }): JSX.Element {

@@ -1,5 +1,6 @@
 /** Slack's message text to plain text, Markdown to Slack's mrkdwn, and long text into posts. Pure. */
 
+import { SLACK_POST_LIMIT } from '@shared/domain/slack'
 import { findMentions } from '@shared/mentions/kinds'
 import type { RepoWebLocation } from '@shared/mentions/repoWebLocation'
 
@@ -72,8 +73,6 @@ function linkProse(text: string, repo: RepoWebLocation): string {
   }
   return out + text.slice(at)
 }
-
-const SLACK_POST_LIMIT = 3500
 
 /** Splits `text` into pieces of at most `limit` characters on blank lines, else line breaks, never inside a code fence unless the fence alone is too long. */
 export function splitForSlack(text: string, limit = SLACK_POST_LIMIT): string[] {
