@@ -1,6 +1,7 @@
 import { errorMessage } from '@shared/errors'
 import { isRecord } from '@shared/guards'
 import { log } from '../../log/logger'
+import type { WorktreeCreateRequest } from '@shared/domain/git'
 import type { SessionId } from '@shared/domain/ids'
 import type { CheckBack, GatedCall, Goal, NewOfferInput, Offer, OfferAction, SubjectRef } from '@shared/domain/proactive'
 import type { CardAnswer, CardPolicy, ResidentAttention, ResidentTurnOrigin } from '@shared/domain/residents'
@@ -50,7 +51,14 @@ export interface ProactiveControl {
    * pre-flight (the job or session still fits). `release` gives the caps back when the write fails; `offerId` is the offer the
    * gate spent, or null for a rule.
    */
-  guard(action: OfferAction, offerId: string | null): Promise<{ ok: true; release(): void } | GuardRefusal>
+  guard(action: OfferAction, offerId: string | null): Promise<{ ok: true; release(): void; slotId: string } | GuardRefusal>
+  /**
+   * Starts a read-only investigation session (a new worktree in a repository), marked under `slotId`
+   * before its claude launches; the executor's slot taken under that id is freed when the session
+   * ends. `slotId` null (a person's own request) takes no slot. Throws when investigations are not
+   * available: there is never an unrestricted start in its place.
+   */
+  investigate(a: { folderId: string; message: string; worktree: WorktreeCreateRequest | null; slotId: string | null }): Promise<{ sessionId: string; text: string }>
   offer(input: NewOfferInput): Offer
   /** Adds a report to an offer (the `report` transition); the answer says so when there is no such offer. */
   report(offerId: string, text: string): string

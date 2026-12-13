@@ -21,7 +21,8 @@ function setup() {
   const remindAt = vi.fn((): CheckBack => check)
   const control = {
     gate: () => ({ ok: true, offerId: null }),
-    guard: () => Promise.resolve({ ok: true as const, release: () => {} }),
+    guard: () => Promise.resolve({ ok: true as const, release: () => {}, slotId: 'slot' }),
+    investigate: () => Promise.reject(new Error('unexpected investigation')),
     offer: (i: NewOfferInput): Offer => { throw new Error(`unexpected offer ${i.summary}`) },
     report: () => '',
     list: () => [],
