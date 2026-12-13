@@ -5,11 +5,11 @@ while it is closed (`src/main/schedule/CLAUDE.md`).
 
 ## Sub-features
 
-- Dialog (`schedule-text`, `schedule-date`, `schedule-time`, quick picks `schedule-pick-limit`,
-  `schedule-pick-hour`, `schedule-pick-tomorrow`; `schedule-save`, `schedule-cancel`,
+- Dialog (`schedule-text`, `schedule-date`, `schedule-time`, quick picks `schedule-pick-limit`
+  (only when a usage-limit reset time is known), `schedule-pick-hour`, `schedule-pick-tomorrow`; `schedule-save`, `schedule-cancel`,
   `schedule-delete`). Empty text sends "continue"; the default time is five minutes after the usage
-  limit resets when a reset time is known, else an hour from now (`schedule-source` says where the
-  time came from; `schedule-summary` in the dialog reads "Sends …").
+  limit resets when a reset time is known, else an hour from now (`schedule-source`, shown only when
+  creating, says where the time came from; `schedule-summary` in the dialog reads "Sends …").
 - `schedule-open-only` shows when no OS scheduler exists: it sends only while Apiary is open.
 - The bar above the message box (`schedule-bar`, `schedule-chip`; several read "N scheduled
   messages"; a single missed one sets `data-missed`, several never do). Clicking the chip opens
@@ -21,7 +21,8 @@ while it is closed (`src/main/schedule/CLAUDE.md`).
 
 ## How to get to it (user POV)
 
-Right-click a sidebar row or a tab → "Schedule a message…", or type "/" in the chat box and pick it.
+Right-click a sidebar row or a tab → "Schedule a message…" (disabled until the session has started),
+or type "/" in the chat box and pick it (absent when the session's folder is gone).
 
 ## Driving it with launchApiary
 

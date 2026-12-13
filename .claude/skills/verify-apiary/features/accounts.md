@@ -7,7 +7,9 @@ remembers its account; new sessions start in the default one.
 
 - Settings → Accounts (`settings-nav-accounts`, `accounts-section`): add (`account-add`,
   `account-name`, `account-add-confirm`, `account-add-cancel`, `account-add-error`), remove with a
-  confirm, pick the default (`account-default-select`). Applied at once.
+  confirm, pick the default (`account-default-select`). Remove and the default apply at once; an open "Add
+  account" name or rename is an open edit that the dialog's Save commits (Cancel asks first). Add
+  from its own button also starts the new account's login as a tab.
 - Switching the account of a session that is mid-reply asks now, later or not
   (`account-switch-now`, `account-switch-later`, `account-switch-none`); an idle one switches at once.
   With more than one account the chat's "/" menu has an Account action, the tab menu an Account

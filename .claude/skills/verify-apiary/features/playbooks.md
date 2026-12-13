@@ -16,7 +16,7 @@ the follow. Source: `src/main/playbooks/` (its `CLAUDE.md`), `src/shared/playboo
   ("Not followed yet", or the sessions behind `playbook-follows-open-<id>`).
 - The editor (`playbook-editor`): `playbook-name`, `playbook-when`, `playbook-mode-follow` /
   `playbook-mode-ask`, `playbook-text` (each `{{x}}` becomes a `playbook-fill-in-<x>` chip),
-  `playbook-copy-from` when others exist, `playbook-save`, `playbook-cancel`, `playbook-errors`.
+  `playbook-copy-from` on a new playbook when others exist, `playbook-save`, `playbook-cancel`, `playbook-errors`.
   An open editor is an open edit: Settings' own Save saves it and Cancel asks first
   ([settings.md](settings.md)).
 - Projects: a playbook's own (`playbook-projects-choose`, `-input`, `-add`, `playbook-project-chip-<path>`)
