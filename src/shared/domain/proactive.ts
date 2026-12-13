@@ -69,6 +69,11 @@ export type OfferAction =
   | { kind: 'askResident'; residentId: string; message: string }
   | { kind: 'ciJob'; op: 'retry' | 'cancel'; project: string; jobId: number }
 
+/** The message or prompt a choice sends or starts with; a CI job carries none. */
+export function actionText(a: OfferAction): string | null {
+  return a.kind === 'ciJob' ? null : a.message
+}
+
 /**
  * What one choice acts on, named by main from its own data (the session store, the folders, the residents), never from the
  * agent's text. `resolved` is false when main cannot find the target; such a choice cannot be approved.

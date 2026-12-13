@@ -10,7 +10,7 @@ export interface TargetLookup {
 const SHORT_ID = 8
 
 /** The target of one choice, named from main's own data. A target main cannot find is `resolved: false`. */
-export function describeAction(a: OfferAction, look: TargetLookup): ChoiceTarget {
+export function describeChoice(a: OfferAction, look: TargetLookup): ChoiceTarget {
   switch (a.kind) {
     case 'askResident': {
       const r = look.resident(a.residentId)

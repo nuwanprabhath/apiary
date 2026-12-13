@@ -78,6 +78,25 @@ describe('UI: Settings → Privacy', () => {
     await reviewUi('privacy withdraw confirm', { widths: WIDTHS })
   })
 
+  it('privacy: withdraw stays open and lists what was not erased', async () => {
+    const fake = await openPrivacy((f) => {
+      f.state.settings = { ...f.state.settings, privacyConsents: { proactiveRegent: { grantedAt: Date.now(), source: 'user' as const } } }
+    })
+    fake.override('privacyRevoke', async () => ({
+      removedBytes: 0,
+      failed: [
+        { item: 'proactiveData', reason: 'EACCES: permission denied, unlink /home/someone/.config/Apiary/proactive.json' },
+        { item: 'slackPosts', reason: '1 of 2 posts could not be deleted: ratelimited' },
+      ],
+    }))
+    await userEvent.click(page.getByTestId('privacy-withdraw-proactiveRegent'))
+    await until(() => q('privacy-withdraw-purge') !== null)
+    await userEvent.click(page.getByTestId('privacy-withdraw-purge'))
+    await userEvent.click(page.getByTestId('privacy-withdraw-confirm'))
+    await until(() => q('privacy-withdraw-failure') !== null)
+    await reviewUi('privacy withdraw failed items', { widths: WIDTHS })
+  })
+
   it('privacy: withdraw confirm for the proactive features (long checkbox labels)', async () => {
     await openPrivacy((f) => {
       const grant = { grantedAt: Date.now(), source: 'user' as const }

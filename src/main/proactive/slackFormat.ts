@@ -1,4 +1,4 @@
-import type { ChoiceTarget, Offer, OfferAction, OfferAnswer } from '@shared/domain/proactive'
+import { actionText, type ChoiceTarget, type Offer, type OfferAction, type OfferAnswer } from '@shared/domain/proactive'
 
 export interface SlackTextOptions {
   ownerId: string
@@ -34,25 +34,20 @@ export function plainForSlack(t: string, nameUsers: boolean): string {
   return nameUsers ? noFence : noFence.replace(HANDLE, 'a reviewer')
 }
 
-/** The text a choice would send or start with; ci jobs carry none. */
-function bodyOf(a: OfferAction): string | null {
-  return a.kind === 'ciJob' ? null : a.message
-}
-
 /**
  * The sentence for a choice whose text Slack would not show whole, else null. A yes to such a choice is refused
  * with the same sentence: the person approves only what the post showed.
  */
 export function cutChoice(a: OfferAction): string | null {
-  const body = bodyOf(a)
+  const body = actionText(a)
   return body !== null && body.length > MESSAGE_MAX ? `The message is ${String(body.length)} characters; open Apiary to read it before approving.` : null
 }
 
-const UNKNOWN: ChoiceTarget = { resolved: false, name: 'a target Apiary cannot name', detail: '' }
+const NO_TARGET: ChoiceTarget = { resolved: false, name: 'a target Apiary cannot name', detail: '' }
 
 function slackActionLabel(a: OfferAction, target: ChoiceTarget): string {
   const who = `${target.name}${target.detail === '' ? '' : ` (${target.detail})`}${target.resolved ? '' : ', which Apiary cannot find, so it cannot be approved'}`
-  const body = bodyOf(a)
+  const body = actionText(a)
   const text = body === null ? '' : `: ${cutChoice(a) ?? body}`
   switch (a.kind) {
     case 'ciJob': return `${a.op === 'retry' ? 'Retry' : 'Cancel'} job ${String(a.jobId)} on ${a.project}`
@@ -64,7 +59,7 @@ function slackActionLabel(a: OfferAction, target: ChoiceTarget): string {
 
 export function offerText(o: Offer, opts: SlackTextOptions): string {
   const lines = [`${ICON[o.importance]} <@${opts.ownerId}>  ${plainForSlack(o.summary, opts.nameUsers)}`, plainForSlack(o.why, opts.nameUsers)]
-  o.choices.forEach((c, i) => { lines.push(`  ${String(i + 1)}  ${plainForSlack(slackActionLabel(c, opts.describe?.(c) ?? UNKNOWN), opts.nameUsers)}`) })
+  o.choices.forEach((c, i) => { lines.push(`  ${String(i + 1)}  ${plainForSlack(slackActionLabel(c, opts.describe?.(c) ?? NO_TARGET), opts.nameUsers)}`) })
   const picks = o.choices.length === 1 ? ['yes'] : o.choices.map((_, i) => String(i + 1))
   lines.push(`Reply ${[...picks, 'no'].join(', ')}, or tell me what to do instead.`)
   return lines.join('\n')

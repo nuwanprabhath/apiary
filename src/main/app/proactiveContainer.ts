@@ -25,7 +25,7 @@ import { broadcast } from '../windows/broadcast'
 import { ActionLog } from '../proactive/actionLog'
 import { AgentToken } from '../proactive/agentToken'
 import { compact } from '../proactive/compaction'
-import { describeAction } from '../proactive/choiceTargets'
+import { describeChoice } from '../proactive/choiceTargets'
 import { Engine } from '../proactive/engine'
 import { GlabQueue, type GlabExec } from '../proactive/glabQueue'
 import { GoalBoardImpl } from '../proactive/goals'
@@ -176,7 +176,7 @@ function regentId(settings: SettingsService): string {
 
 /** Names a choice's target from the session store, the folders and the residents: main's data, never the agent's text. */
 function targetDescriber(o: Pick<ProactiveInputs, 'sessions' | 'driver' | 'settings'>): (a: OfferAction) => ChoiceTarget {
-  return (a) => describeAction(a, {
+  return (a) => describeChoice(a, {
     session: (id) => {
       const s = o.sessions.getSession(id)
       return s === null ? null : { title: s.title ?? s.firstPrompt ?? 'Untitled session' }
