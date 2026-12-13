@@ -11,7 +11,8 @@ architecture tests. A test goes in the cheapest one that can prove what it claim
   guards the unit/integration split.
 - **Integration** (`npm run test:integration`, part of `npm test`): drives a real git or pty
   subprocess, or loads a native module (`better-sqlite3`, `node-pty`). Runs on half the cores
-  (`maxWorkers: '50%'`), with `expect.poll` waiting up to 5 s: on every core the subprocesses
+  (`maxWorkers: '50%'`), with a 20 s test timeout (a login shell alone took 4 s under load, so a
+  new test needs no `, 20000` of its own) and `expect.poll` waiting up to 5 s: on every core the subprocesses
   contended until real git work overran its timeouts, and one at a time it took 294 s by 1.59 (110 s
   now). The contract runs build a real world per clause, so each is split in two files (`part` in
   `tests/contract/bridgeContract.ts`) that run on separate workers.
