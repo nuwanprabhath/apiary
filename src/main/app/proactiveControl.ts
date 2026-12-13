@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { CardAnswer } from '@shared/domain/residents'
-import type { Goal, NewOfferInput, Offer, OfferAction, OfferAnswer, SubjectRef } from '@shared/domain/proactive'
+import { errorMessage } from '@shared/errors'
+import { COULD_NOT_ACT_PREFIX, type Goal, type NewOfferInput, type Offer, type OfferAction, type OfferAnswer, type SubjectRef } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { ProactiveDeskControl } from '../desk/deskPiece'
 import type { CiJobs, GuardRefusal, ProactiveControl } from '../residents/mcp/toolKit'
@@ -145,12 +146,18 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
       const real = offerId === null ? null : d.service.offers.get(offerId)
       const offer = real ?? ruleOffer(action, d.now())
       const settle = (why: string, change: 'supersede' | 'report'): GuardRefusal => {
-        if (real !== null) d.service.apply(real.id, change === 'supersede' ? { kind: 'supersede', why } : { kind: 'report', text: why })
+        if (real !== null) d.service.apply(real.id, change === 'supersede' ? { kind: 'supersede', why } : { kind: 'report', text: `${COULD_NOT_ACT_PREFIX}${why}` })
         return { ok: false, why, settled: real !== null }
       }
       const slot = d.executor.reserve(offer)
       if (typeof slot === 'string') return settle(slot, 'report')
-      const stale = await d.executor.preflight(offer, action)
+      let stale: string | null
+      try {
+        stale = await d.executor.preflight(offer, action)
+      } catch (e) {
+        slot.release()
+        return settle(`The check before acting failed: ${errorMessage(e)}`, 'report')
+      }
       if (stale === null) return { ok: true, release: () => { slot.release() } }
       slot.release()
       return settle(stale, 'supersede')

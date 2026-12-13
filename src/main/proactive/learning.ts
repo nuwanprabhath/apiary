@@ -1,4 +1,4 @@
-import { hasEnforcedScope, isFailureKind, type ActionEvent, type LearnedRule, type Offer, type OfferEvidence, type RuleSuggestion } from '@shared/domain/proactive'
+import { COULD_NOT_ACT_PREFIX, hasEnforcedScope, isFailureKind, type ActionEvent, type LearnedRule, type Offer, type OfferEvidence, type RuleSuggestion } from '@shared/domain/proactive'
 
 export const LEARN_DAY_MS = 86_400_000
 const LEARN_WINDOW_MS = 30 * LEARN_DAY_MS
@@ -23,10 +23,12 @@ export function scopeKeyOf(o: Offer): string {
 /** The text a run that threw is reported with (`Executor`); such a run is no evidence for a rule. */
 export const FAILED_RUN_PREFIX = 'Failed: '
 
+const neverRan = (o: Offer): boolean => o.reports.some((r) => r.text.startsWith(FAILED_RUN_PREFIX) || r.text.startsWith(COULD_NOT_ACT_PREFIX))
+
 /** What an offer says about the person's wishes: only an approval whose action then ran, or is running, counts as one. */
 export function learnedOutcome(o: Offer): OfferEvidence['outcome'] {
   switch (o.state) {
-    case 'reported': return o.reports.some((r) => r.text.startsWith(FAILED_RUN_PREFIX)) ? 'withdrawn' : 'approved'
+    case 'reported': return neverRan(o) ? 'withdrawn' : 'approved'
     case 'approved': case 'delegated': return 'approved'
     case 'declined': return 'declined'
     case 'superseded': return 'superseded'

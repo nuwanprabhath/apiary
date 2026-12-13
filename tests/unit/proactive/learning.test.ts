@@ -31,6 +31,17 @@ describe('rule suggestion', () => {
     const ran: Offer = { ...failed(1), reports: [{ at: DAY, text: 'Retried.' }] }
     expect(learnedOutcome(ran)).toBe('approved')
   })
+  it('an offer a cap refused, or whose check or call could not act, is no approval: three of them suggest nothing', () => {
+    const base = { group: 'ciWrite' as const, importance: 'minor' as const, signalIds: [], subject: { type: 'job' as const, project: 'g/p', id: 1 }, summary: '', why: 'offline', choices: [{ kind: 'ciJob' as const, op: 'retry' as const, project: 'g/p', jobId: 1 }], chosen: 0, answers: [], autonomous: false }
+    const refused = (n: number, text: string): Offer => ({ ...base, id: `c${String(n)}`, createdAt: n * DAY, expiresAt: n * DAY + 1, state: 'reported', reports: [{ at: n * DAY, text }] })
+    const offers = [
+      refused(1, 'Could not act: This job was already retried once.'),
+      refused(2, 'Could not act: The check before acting failed: GitLab answered 502'),
+      refused(3, 'Could not act: retry job 1 on g/p: forbidden'),
+    ]
+    for (const o of offers) expect(learnedOutcome(o)).toBe('withdrawn')
+    expect(suggest({ evidence: [], offers, actions: [], rules: [], now: 10 * DAY })).toEqual([])
+  })
   it('a decline in the window blocks it', () => {
     expect(suggest({ evidence: [ev(1), ev(5, 'declined'), ev(9), ev(9.5)], offers: [], actions: [], rules: [], now: 10 * DAY })).toEqual([])
   })

@@ -6,13 +6,14 @@ import type { OfferAction } from '@shared/domain/proactive'
 import { PROACTIVE_DEFAULTS, type ProactiveSettings } from '@shared/settings/proactiveSettings'
 import { deskControl, proactiveControl } from '../../../src/main/app/proactiveControl'
 import { AgentToken } from '../../../src/main/proactive/agentToken'
+import { learnedOutcome } from '../../../src/main/proactive/learning'
 import { ProactiveService } from '../../../src/main/proactive/proactiveService'
 import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
 import { anOffer } from './offerFixture'
 
 const RETRY: OfferAction = { kind: 'ciJob', op: 'retry', project: 'g/p', jobId: 7 }
 
-function build(settings: Partial<ProactiveSettings>, stale: string | null = null, consent = { given: true }, routineAllowsInvestigate = false, watching = { given: true }) {
+function build(settings: Partial<ProactiveSettings>, stale: string | null | Error = null, consent = { given: true }, routineAllowsInvestigate = false, watching = { given: true }) {
   vi.useFakeTimers()
   const dir = mkdtempSync(join(tmpdir(), 'pcontrol-'))
   const store = new ProactiveStore({ main: join(dir, 'p.json'), actions: join(dir, 'a.json') })
@@ -23,7 +24,7 @@ function build(settings: Partial<ProactiveSettings>, stale: string | null = null
     service, settings: () => merged, goals: {} as never, checkBacks: { add: (at, about) => ({ id: 'c', at, about }) },
     engine: { offered: () => {}, currentRoutine: () => (routineAllowsInvestigate ? { id: 'r', name: 'R', enabled: true, days: [1], time: '06:00', instructions: 'x', allowsInvestigate: true } : null), brief: async () => {} },
     queue: { agentGet: async () => null, ciJob: async () => '', job: async () => null },
-    executor: { reserve: () => ({ release }), preflight: async () => stale },
+    executor: { reserve: () => ({ release }), preflight: async () => { if (stale instanceof Error) throw stale; return stale } },
     askCard: async () => 'deny', now: () => 1, consented: () => consent.given, watchingConsented: () => watching.given,
   })
   return { service, control, release }
@@ -74,6 +75,18 @@ describe('a write an approved offer allowed', () => {
     expect(held).toEqual({ ok: false, why: 'The job already passed.', settled: true })
     expect(service.offers.get('o1')).toMatchObject({ state: 'superseded', reports: [{ text: 'The job already passed.' }] })
     expect(release).toHaveBeenCalledTimes(1)
+  })
+
+  it('a pre-flight that throws frees the slot and reports on the offer that it could not act, so learning never counts it as approved', async () => {
+    const { service, control, release } = build({ groups: { ...PROACTIVE_DEFAULTS.groups, ciWrite: 'ask' } }, new Error('GitLab answered 502'))
+    service.addOffer(anOffer({ state: 'approved', chosen: 0 }))
+    expect(control.gate({ action: RETRY, offerId: 'o1', origin: 'proactive' }).ok).toBe(true)
+    const held = await control.guard(RETRY, 'o1')
+    expect(held).toMatchObject({ ok: false, settled: true })
+    expect(release).toHaveBeenCalledTimes(1)
+    const offer = service.offers.get('o1')
+    expect(offer).toMatchObject({ state: 'reported', reports: [{ text: 'Could not act: The check before acting failed: GitLab answered 502' }] })
+    expect(offer === null ? null : learnedOutcome(offer)).toBe('withdrawn')
   })
 
   it('leaves a call no offer covered with nothing to settle', async () => {

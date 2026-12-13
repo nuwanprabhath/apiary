@@ -2,7 +2,7 @@ import { errorMessage } from '@shared/errors'
 import { isRecord } from '@shared/guards'
 import { log } from '../../log/logger'
 import type { SessionId } from '@shared/domain/ids'
-import type { CheckBack, GatedCall, Goal, NewOfferInput, Offer, OfferAction, SubjectRef } from '@shared/domain/proactive'
+import { COULD_NOT_ACT_PREFIX, type CheckBack, type GatedCall, type Goal, type NewOfferInput, type Offer, type OfferAction, type SubjectRef } from '@shared/domain/proactive'
 import type { CardAnswer, CardPolicy, ResidentAttention, ResidentTurnOrigin } from '@shared/domain/residents'
 import type { SessionKnowledge } from '../../knowledge/types'
 import type { ResidentCapability } from '../kinds'
@@ -168,7 +168,7 @@ const REPORT_MAX = 500
  */
 export function reportSpent(control: ProactiveControl, offerId: string | null, worked: boolean, what: string): void {
   if (offerId === null) return
-  const line = `${worked ? 'Done' : 'Could not act'}: ${what}`
+  const line = `${worked ? 'Done: ' : COULD_NOT_ACT_PREFIX}${what}`
   try {
     control.report(offerId, line.length > REPORT_MAX ? `${line.slice(0, REPORT_MAX - 1)}…` : line)
   } catch (e) {
