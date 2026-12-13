@@ -116,6 +116,7 @@ export class ChatService {
   private readonly owedWhole = new Map<number, Set<string>>()
 
   private readonly stateListeners = new Set<(state: ChatState) => void>()
+  private readonly restarting = new Set<SessionId>()
 
   constructor(private readonly deps: ChatServiceDeps) {}
 
@@ -245,8 +246,16 @@ export class ChatService {
     return 'terminal'
   }
 
-  /** Stops the session's chat and starts it again under `accountId`, keeping its model, mode and effort. */
+  /** Whether the session's chat is being stopped to start again: the `exited` it emits then is not the session ending. */
+  isRestarting(sessionId: SessionId): boolean { return this.restarting.has(sessionId) }
+
   private async restartChat(sessionId: SessionId, accountId: AccountId): Promise<void> {
+    this.restarting.add(sessionId)
+    try { await this.restartChatNow(sessionId, accountId) } finally { this.restarting.delete(sessionId) }
+  }
+
+  /** Stops the session's chat and starts it again under `accountId`, keeping its model, mode and effort. */
+  private async restartChatNow(sessionId: SessionId, accountId: AccountId): Promise<void> {
     const { chats } = this.deps
     const launch = chats.launchOf(sessionId)
     if (launch === null) return

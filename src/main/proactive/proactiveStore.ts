@@ -21,7 +21,7 @@ export interface ProactiveData {
   /** Sessions Regent started to investigate an offer; they launch read-only (`investigations.ts`). */
   investigations: InvestigationMark[]
 }
-/** `endedAt`: when its session ended (its slot is free from then); the restriction stays until the mark is pruned. */
+/** `endedAt`: when its session ended (its slot is free from then); the restriction stays until the store no longer knows the session. */
 export interface InvestigationMark { sessionId: string; offerId: string; startedAt: number; endedAt?: number }
 export interface ActionData { events: ActionEvent[] }
 

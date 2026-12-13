@@ -7,13 +7,14 @@ import { Investigations } from '../../../src/main/proactive/investigations'
 import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
 import { asSessionId } from '@shared/domain/ids'
 import { emptyChatState, type ChatState } from '@shared/domain/chat'
+import type { StoredSession } from '../../../src/main/store/sessionStore'
 import { parseLibraryState, type LibraryPatch, type LibrarySnapshot } from '@shared/libraryState'
 
 const A = asSessionId('11111111-1111-4111-8111-111111111111')
 const B = asSessionId('22222222-2222-4222-8222-222222222222')
 afterEach(() => { vi.useRealTimers() })
 
-function setup(exists: (id: string) => boolean = () => true) {
+function setup(exists: (id: string) => boolean = () => true, restarting: (id: string) => boolean = () => false) {
   vi.useFakeTimers()
   const dir = mkdtempSync(join(tmpdir(), 'wiring-'))
   const investigations = new Investigations(new ProactiveStore({ main: join(dir, 'p.json'), actions: join(dir, 'a.json') }), { env: () => Promise.resolve({}) }, { guardSettingsFile: () => '/g' })
@@ -25,8 +26,8 @@ function setup(exists: (id: string) => boolean = () => true) {
   investigations.mark(B, 'o2')
   const wired = wireInvestigations({
     investigations,
-    chat: { onState: (l) => { listener = l; return () => {} } },
-    sessionExists: exists,
+    chat: { onState: (l) => { listener = l; return () => {} }, isRestarting: restarting },
+    store: { getSession: (id) => (exists(id) ? ({ sessionId: id } as StoredSession) : null) },
     library: { snapshot, set },
   })
   return { investigations, wired, hear: (s: ChatState) => { listener(s) }, nudges: () => nudges }
@@ -42,6 +43,17 @@ describe('wireInvestigations', () => {
     hear({ ...emptyChatState(A), status: 'exited' })
     expect(freed).toEqual(['o1'])
     expect(await investigations.launchPolicy(A)).not.toBeNull()
+  })
+  it('the exit a restart causes does not free the slot; the exit that ends the session does', () => {
+    let restarting = true
+    const { investigations, hear } = setup(() => true, () => restarting)
+    const freed: string[] = []
+    investigations.onSlotFree((offer) => { freed.push(offer) })
+    hear({ ...emptyChatState(A), status: 'exited' })
+    expect(freed).toEqual([])
+    restarting = false
+    hear({ ...emptyChatState(A), status: 'exited' })
+    expect(freed).toEqual(['o1'])
   })
   it('a fourth investigation fits once one of three has ended', () => {
     const { investigations, hear } = setup()

@@ -275,7 +275,7 @@ export async function buildLoopbackWorld(
   // The app's own factory, with no OS job: the loopback never touches the machine's scheduler.
   const schedules = createSchedules({
     paths: { userData: home, scheduledMessagesFile: join(home, 'scheduled-messages.json'), configRoot: join(home, '.claude') }, os: null, store: built.store, accounts, chat: service.chat, service,
-    model: undefined,
+    model: undefined, isRestricted: () => false,
   })
   await schedules.service.start()
   // The fake Slack and an in-memory keychain: never the network. Not started, so nothing polls.

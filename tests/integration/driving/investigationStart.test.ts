@@ -3,6 +3,9 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { createDriving } from '../../../src/main/app/drivingContainer'
+import { wireInvestigations } from '../../../src/main/app/proactiveContainer'
+import { createSchedules, RESTRICTED_NOTE } from '../../../src/main/app/scheduleContainer'
+import { parseLibraryState } from '@shared/libraryState'
 import type { AgentToken } from '../../../src/main/proactive/agentToken'
 import { writeInvestigationGuard } from '../../../src/main/proactive/investigationGuard'
 import { turnGuardSettings } from '../../../src/main/residents/claudeSettings'
@@ -96,4 +99,31 @@ describe('an investigation session', () => {
     await vi.waitFor(() => { expect(lines()).toHaveLength(1) }, { timeout: 15_000 })
     expect(lines()[0]).toContain('--permission-mode default')
   }, 40_000)
+
+  it('stays restricted when archived, through a restart of Apiary, and once restored', async () => {
+    investigated.mark(EXISTING, 'offer-3')
+    built.store.setArchived(EXISTING, true)
+    const wire = (): void => {
+      wireInvestigations({
+        investigations: investigated, chat: built.service.chat, store: built.store,
+        library: { snapshot: () => ({ state: parseLibraryState({}), seeded: true }), set: () => ({ state: parseLibraryState({}), seeded: true }) },
+      })
+    }
+    wire()
+    built.store.setArchived(EXISTING, false)
+    expect(await investigated.launchPolicy(EXISTING)).not.toBeNull()
+    expect(investigated.isInvestigation(EXISTING)).toBe(true)
+  })
+
+  it('refuses a scheduled message into an investigation session, and into an ordinary one it accepts', async () => {
+    const schedules = createSchedules({
+      paths: { userData: home, scheduledMessagesFile: join(home, 'scheduled-messages.json'), configRoot: join(home, '.claude') },
+      os: null, store: built.store, accounts: built.accounts, chat: built.service.chat, service: built.service, model: undefined,
+      isRestricted: (id) => investigated.isInvestigation(id),
+    })
+    const request = { id: null, sessionId: EXISTING, text: 'later', at: Date.now() + 3_600_000 }
+    await expect(schedules.service.set(request)).resolves.toMatchObject({ sessionId: EXISTING })
+    investigated.mark(EXISTING, 'offer-4')
+    await expect(schedules.service.set({ ...request, id: null })).rejects.toThrow(RESTRICTED_NOTE)
+  })
 })

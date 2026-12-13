@@ -64,7 +64,15 @@ export class Investigations {
     return found.offerId
   }
 
-  /** Forgets the marks of sessions that no longer exist (their slots are freed first). */
+  /** Whether the session is one Regent started to investigate: it stays so for as long as the session exists. */
+  isInvestigation(sessionId: string): boolean {
+    return this.store.read().investigations.some((i) => i.sessionId === sessionId)
+  }
+
+  /**
+   * Forgets the marks of sessions the store no longer knows in any form (an archived session is
+   * known: restoring it must find it restricted). Their slots are freed first.
+   */
   prune(exists: (sessionId: string) => boolean): void {
     for (const mark of this.store.read().investigations) {
       if (exists(mark.sessionId)) continue
@@ -75,7 +83,7 @@ export class Investigations {
 
   /** Asynchronous because unsealing the token is. Rejects when the guard cannot be written. */
   async launchPolicy(sessionId: string): Promise<InvestigationLaunchPolicy | null> {
-    if (!this.store.read().investigations.some((i) => i.sessionId === sessionId)) return null
+    if (!this.isInvestigation(sessionId)) return null
     const settingsFile = this.deps.guardSettingsFile()
     return { disallowedTools: INVESTIGATION_DISALLOWED, env: await this.token.env(), settingsFile }
   }

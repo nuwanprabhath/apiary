@@ -237,12 +237,11 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     settingsService, paths, store, accounts, knowledge, tabRegistry, service, ipcState, windowManager, virtualContents,
     version: inputs.appVersion, resourcesDir: inputs.resourcesDir, privacyGate, isolation: memory.isolation,
   })
-  const sessionExists = (id: string): boolean => { const s = store.getSession(id); return s !== null && !s.archived }
-  const { nudged } = wireInvestigations({ investigations: proactive.investigations, chat: service.chat, sessionExists, library })
+  const { nudged } = wireInvestigations({ investigations: proactive.investigations, chat: service.chat, store, library })
   const driving = createDriving({ store, chat: service.chat, git, catalog, tabMover: ipcState.tabMover, virtualContents, nudged })
   const schedules = createSchedules({
     paths, os: osJobsWanted(env) ? { homeDir: inputs.homeDir } : null, store, accounts, chat: service.chat, service,
-    model: env.scheduleModel,
+    model: env.scheduleModel, isRestricted: (id) => proactive.investigations.isInvestigation(id),
   })
   const slack = createAppSlack(paths, env, privacyGate)
   return withPrivacyTargets({

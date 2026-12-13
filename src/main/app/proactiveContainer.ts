@@ -9,6 +9,7 @@ import { AgentToken } from '../proactive/agentToken'
 import { Investigations } from '../proactive/investigations'
 import { ProactiveService } from '../proactive/proactiveService'
 import { ProactiveStore } from '../proactive/proactiveStore'
+import type { SessionStore } from '../store/sessionStore'
 import { turnGuardSettings } from '../residents/claudeSettings'
 import { writeInvestigationGuard } from '../proactive/investigationGuard'
 import { broadcast } from '../windows/broadcast'
@@ -52,19 +53,23 @@ export function createProactive(o: {
 }
 
 /**
- * Frees an investigation's slot when its chat exits, forgets the marks and nudge times of sessions
+ * Frees an investigation's slot when its chat exits (not when it exits to be restarted), forgets the marks and nudge times of sessions
  * that are gone, and hands back what the driver calls when Regent sends into a session.
  */
 export function wireInvestigations(o: {
   investigations: Investigations
-  chat: Pick<ChatService, 'onState'>
-  sessionExists: (sessionId: string) => boolean
+  chat: Pick<ChatService, 'onState' | 'isRestarting'>
+  store: Pick<SessionStore, 'getSession'>
   library: Pick<LibraryStateService, 'snapshot' | 'set'>
 }): { nudged: (sessionId: SessionId) => void } {
-  o.chat.onState((state) => { if (state.status === 'exited') o.investigations.sessionEnded(state.sessionId) })
-  o.investigations.prune(o.sessionExists)
+  o.chat.onState((state) => {
+    if (state.status === 'exited' && !o.chat.isRestarting(state.sessionId)) o.investigations.sessionEnded(state.sessionId)
+  })
+  // Known in any form, archived included: a restored session must still find its restriction.
+  const known = (id: string): boolean => o.store.getSession(id) !== null
+  o.investigations.prune(known)
   const nudged = (sessionId: SessionId): void => {
-    const kept = Object.entries(o.library.snapshot().state.regentNudged).filter(([id]) => o.sessionExists(id))
+    const kept = Object.entries(o.library.snapshot().state.regentNudged).filter(([id]) => known(id))
     o.library.set({ regentNudged: { ...Object.fromEntries(kept), [sessionId]: Date.now() } })
   }
   return { nudged }

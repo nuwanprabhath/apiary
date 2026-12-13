@@ -3,8 +3,13 @@ import type { ChatService } from '../../chat/chatService'
 import { windowLifetimeWatcher } from '../../windows/windowAttachments'
 import type { Handlers, Listeners } from '../registrar'
 
+/** What the chat handlers call of `ChatService`, so a test hands them a typed fake. */
+export type ChatHandlerService = Pick<ChatService,
+  'answerElicitation' | 'askAside' | 'attach' | 'detach' | 'detachWindow' | 'interrupt' | 'mcp' | 'reload' | 'respond' | 'send' | 'sendNow'
+  | 'setEffort' | 'setModel' | 'setPermissionMode' | 'start' | 'state' | 'stop' | 'stopTask' | 'terminalBusy'>
+
 export interface ChatDeps {
-  chat: ChatService
+  chat: ChatHandlerService
 }
 
 type HandledKeys = 'chatState' | 'chatStart' | 'chatSend' | 'chatAside' | 'chatSendNow' | 'chatInterrupt' | 'chatRespond' | 'chatElicitationAnswer'

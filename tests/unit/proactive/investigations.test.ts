@@ -69,12 +69,16 @@ describe('Investigations', () => {
     expect(await inv.launchPolicy('gone')).toBeNull()
     expect(await inv.launchPolicy('here')).not.toBeNull()
   })
-  it('compaction drops an ended mark after the retention window and keeps a running one', () => {
+  it('compaction never drops a mark: an old ended investigation is still restricted', async () => {
+    vi.useFakeTimers()
     const DAY = 86_400_000
-    const now = 100 * DAY
-    const d = { offers: [], evidence: [], goals: [], activity: [], investigations: [{ endedAt: now - 40 * DAY }, { endedAt: now - DAY }, {}] }
-    compact(d, { events: [] }, now, 30)
-    expect(d.investigations).toEqual([{ endedAt: now - DAY }, {}])
+    vi.setSystemTime(100 * DAY)
+    const store = new ProactiveStore(files())
+    const inv = new Investigations(store, token, { ...deps, now: () => 10 * DAY })
+    inv.mark('old', 'o1')
+    inv.sessionEnded('old')
+    compact(store.read(), store.readActions(), 100 * DAY, 30)
+    expect(await inv.launchPolicy('old')).not.toBeNull()
   })
   it('startInvestigation marks the session as soon as it has an id', async () => {
     vi.useFakeTimers()
