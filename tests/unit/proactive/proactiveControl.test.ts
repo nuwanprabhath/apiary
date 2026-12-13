@@ -24,7 +24,7 @@ function build(settings: Partial<ProactiveSettings>, stale: string | null = null
     engine: { offered: () => {}, currentRoutine: () => null, brief: async () => {} },
     queue: { agentGet: async () => null, ciJob: async () => '', job: async () => null },
     executor: { reserve: () => ({ release }), preflight: async () => stale },
-    askCard: async () => 'deny', now: () => 1,
+    askCard: async () => 'deny', now: () => 1, investigations: null,
   })
   return { service, control, release }
 }

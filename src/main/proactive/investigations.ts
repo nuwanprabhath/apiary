@@ -1,3 +1,4 @@
+import type { WorktreeCreateRequest } from '@shared/domain/git'
 import type { Offer } from '@shared/domain/proactive'
 import type { AgentToken } from './agentToken'
 import type { InvestigationMark, ProactiveStore } from './proactiveStore'
@@ -23,11 +24,15 @@ export interface InvestigationDeps {
 
 /** The part of `SessionDriver` an investigation start needs. */
 export interface InvestigationDriver {
+  folders(): { id: string; name: string; isRepo: boolean }[]
   startSession(
-    folderId: string, text: string, worktree?: unknown,
+    folderId: string, text: string, worktree?: WorktreeCreateRequest,
     opts?: { investigate?: boolean; onSessionId?: (sessionId: string) => void },
-  ): Promise<{ sessionId: string }>
+  ): Promise<{ sessionId: string; folder: { name: string } }>
 }
+
+/** A started investigation: its session, and the sentence that goes on the offer's report. */
+export interface StartedInvestigation { sessionId: string; text: string }
 
 /**
  * The sessions Regent started to look into an offer. Two things are kept apart: the slot (free
@@ -116,13 +121,28 @@ export class Investigations {
   }
 }
 
-/** Starts a session on the offer's action. It is marked as soon as it has an id, before its claude launches, so the restrictions hold from the first start. */
+/** A short, git-safe tag from the offer id, for the worktree's folder and branch names. */
+const tagOf = (offerId: string): string => offerId.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'x'
+
+/**
+ * Starts a session on the offer's action. It is marked as soon as it has an id, before its claude
+ * launches, so the restrictions hold from the first start. In a git repository it runs in a new
+ * worktree (the action's own, or one named after the offer), so its shell cannot change the
+ * person's checkout; in any other folder it runs there, and the report says so.
+ */
 export async function startInvestigation(
   driver: InvestigationDriver, investigations: Investigations,
-  action: { folderId: string; message: string; worktree?: unknown }, offer: Pick<Offer, 'id'>,
-): Promise<string> {
-  const { sessionId } = await driver.startSession(action.folderId, action.message, action.worktree, {
+  action: { folderId: string; message: string; worktree?: WorktreeCreateRequest }, offer: Pick<Offer, 'id'>,
+): Promise<StartedInvestigation> {
+  const folder = driver.folders().find((f) => f.id === action.folderId)
+  if (folder === undefined) throw new Error(`Unknown folder id: ${action.folderId.slice(0, 80)}`)
+  const tag = tagOf(offer.id)
+  const worktree = action.worktree ?? (folder.isRepo ? { name: `${folder.name}-investigate-${tag}`, branch: { kind: 'new' as const, branch: `regent/investigate-${tag}` } } : undefined)
+  const started = await driver.startSession(action.folderId, action.message, worktree, {
     investigate: true, onSessionId: (id) => { investigations.mark(id, offer.id) },
   })
-  return sessionId
+  const where = worktree !== undefined
+    ? `in a new worktree, ${started.folder.name}`
+    : `in ${folder.name}; ${folder.name} is not a git repository, so it runs in the folder itself, not in a new worktree`
+  return { sessionId: started.sessionId, text: `Started an investigation ${where} (session ${started.sessionId}).` }
 }

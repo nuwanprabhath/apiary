@@ -347,6 +347,21 @@ describe('Engine shadow, caps and failures', () => {
     await h.settle()
     expect(h.calls.execute).toHaveLength(0)
     expect(activity(h)).toMatchObject([{ kind: 'shadow', text: `Would have run: ${o.summary}`, offerId: o.id }])
+    // Settled, so the yes cannot be spent later once shadow mode is off.
+    const settled = h.service.offers.get(o.id)
+    expect(settled?.state).toBe('reported')
+    expect(settled?.reports.at(-1)?.text).toBe(`Shadow mode: would have run ${o.summary}`)
+  })
+
+  it('with proactive mode off an approved offer is settled as not run', async () => {
+    const h = harness({ settings: { enabled: false, shadow: false } })
+    const o = h.offer()
+    h.service.answer(o.id, { kind: 'yes' }, 'apiary')
+    await h.settle()
+    expect(h.calls.execute).toHaveLength(0)
+    const settled = h.service.offers.get(o.id)
+    expect(settled?.state).toBe('reported')
+    expect(settled?.reports.at(-1)?.text).toBe('Proactive mode is off: not run.')
   })
 
   it('once the daily cap is reached an offer an act rule allows goes to the person instead', async () => {

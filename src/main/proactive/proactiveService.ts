@@ -36,6 +36,20 @@ export class ProactiveService {
 
   constructor(private readonly deps: ProactiveServiceDeps) {
     this.offers = new OfferBook(deps.store.read().offers)
+    this.settleLeftApproved()
+  }
+
+  /**
+   * A yes the last run did not act on (a quit or crash between approval and run) is settled, never
+   * run later: whatever it was for may have moved on, and the person was not told it would wait.
+   */
+  private settleLeftApproved(): void {
+    const left = this.offers.all().filter((o) => o.state === 'approved')
+    if (left.length === 0) return
+    const now = this.deps.now()
+    for (const o of left) this.offers.apply(o.id, { kind: 'report', text: 'Not run: Apiary restarted.' }, now)
+    const offers = this.offers.all()
+    this.deps.store.update((d) => ({ ...d, offers }))
   }
 
   state(): ProactiveState {

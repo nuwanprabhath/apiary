@@ -9,6 +9,7 @@ import type { SessionDriver } from '../driving/sessionDriver'
 import type { Deliver } from '../proactive/engine'
 import type { GlabExec, GlabQueue } from '../proactive/glabQueue'
 import { rec } from '../proactive/glabQueries'
+import type { StartedInvestigation } from '../proactive/investigations'
 import type { ActionRunner, SessionReads } from '../proactive/ports'
 import { postBrief, postOffer, postReport } from '../desk/proactiveDesk'
 import type { ProactiveDeskControl } from '../desk/deskPiece'
@@ -66,10 +67,12 @@ export class SessionTurns implements SessionReads {
   lastTurnAt(sessionId: string): number | null { return this.started.get(sessionId) ?? null }
 }
 
-/** Starts an investigation session in a worktree of the folder (the investigation feature's own start). */
+/** Starts a read-only investigation session, marked under `offerId`, which is also the executor's slot key. */
 export interface InvestigationStarter {
-  startInvestigation(a: { folderId: string; worktree: WorktreeCreateRequest | undefined; message: string; offerId: string }): Promise<string>
+  startInvestigation(a: { folderId: string; worktree: WorktreeCreateRequest | undefined; message: string; offerId: string }): Promise<StartedInvestigation>
 }
+
+export const NO_INVESTIGATIONS = 'Investigations are not available here, so no session was started.'
 
 export interface RunnerDeps {
   driver: Pick<SessionDriver, 'send' | 'startSession'>
@@ -91,8 +94,9 @@ export function actionRunner(d: RunnerDeps): ActionRunner {
       }
       case 'startSession': {
         // The driver puts `[From Regent]` on every message it sends.
-        if (action.investigate && d.investigations !== null) {
-          return d.investigations.startInvestigation({ folderId: action.folderId, worktree: worktreeRequest(action.worktree), message: action.message, offerId: offer.id })
+        if (action.investigate) {
+          if (d.investigations === null) throw new Error(NO_INVESTIGATIONS)
+          return (await d.investigations.startInvestigation({ folderId: action.folderId, worktree: worktreeRequest(action.worktree), message: action.message, offerId: offer.id })).text
         }
         const started = await d.driver.startSession(action.folderId, action.message, worktreeRequest(action.worktree))
         return `Started a session in ${started.folder.name}.`

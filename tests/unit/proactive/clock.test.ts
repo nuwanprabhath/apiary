@@ -229,4 +229,21 @@ describe('ProactiveClock', () => {
     b.stop()
     expect(kinds()).toEqual(['checkBackDue', 'checkBackDue'])
   })
+
+  it('a store that cannot record a routine run keeps the clock going: check-backs still fire and it re-arms', () => {
+    const c = make()
+    routines = [routine('daily', '12:00')]
+    c.add(NOON + 1000, 'look again')
+    const real = store.update.bind(store)
+    let failing = true
+    vi.spyOn(store, 'update').mockImplementation((fn) => { if (failing) throw new Error('disk full'); real(fn) })
+    c.start()
+    vi.advanceTimersByTime(2000)
+    // The routine is not signalled while its run cannot be recorded, or it would fire again on every tick.
+    expect(kinds()).toEqual(['checkBackDue'])
+    failing = false
+    vi.advanceTimersByTime(5 * 60_000)
+    c.stop()
+    expect([...kinds(), ...missed.map(() => 'missed')]).toContain('routineDue')
+  })
 })

@@ -95,7 +95,7 @@ describe('Executor', () => {
   it('a tool call that races the pre-flight is refused and the action runs once', async () => {
     let raced: ReturnType<typeof gateAndConsume> | null = null
     const { service, executor, run } = build({
-      duringPreflight: (s) => { raced = gateAndConsume({ action: retry, offerId: 'o1', origin: 'proactive' }, s, [], PROACTIVE_DEFAULTS.groups, { routineAllowsInvestigate: false }) },
+      duringPreflight: (s) => { raced = gateAndConsume({ action: retry, offerId: 'o1', origin: 'proactive' }, s, [], PROACTIVE_DEFAULTS.groups, { routineAllowsInvestigate: false, now: 0 }) },
     })
     service.addOffer(mk('o1'))
     await executor.execute('o1')
