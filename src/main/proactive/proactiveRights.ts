@@ -7,7 +7,6 @@ const POST_DAY_MS = 24 * 60 * 60 * 1000
 /** How far back withdrawing Slack consent can delete Regent's posts; a request cannot widen it. */
 const SLACK_POSTS_DAYS = 7
 
-/** The features Regent's offers and wakes rest on. */
 const PROACTIVE_CONSENTS: readonly PrivacyFeature[] = ['proactiveRegent', 'proactiveSlack', 'learningFromActions', 'gitlabWatching', 'presenceDetection']
 
 /**
