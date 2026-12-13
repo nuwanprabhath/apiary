@@ -35,8 +35,16 @@ All notable changes to Apiary are documented here. Format follows
 
 - The chat clause on a message sent while the chat is being stopped failed on a loaded machine: it waits for a full turn from a chat process started through a login shell under the default 5 s; it now waits 20 s, as the other chat clauses do. `ChatSession` was not at fault: `stopping` is set synchronously, before any later `send`.
 - The contract clause on a chat running while a background task is in flight failed on a loaded machine: its waits gave the chat process 5 s to start through a login shell and finish its turn, where it was heard from after 4 s; they now wait 20 s, as the other chat clauses do.
+- Asking Regent to retry or cancel a CI job works with proactive mode off: `ci_job` shows its card on your own request in the popup or on Slack, and runs on Allow, whatever the mode.
+- Apiary's memory notes about an open Slack task's work (memory running short, Apiary restarted after a crash, a task's resident restarted after a kill) let Regent resume and stop that task's sessions again with proactive mode off; other notes stay held to the proactive rules.
+- On Slack, `off today`, `back`, `pause 2h`, `brief` and `goals` answer "Proactive mode is off." while it is off, instead of acting or staying silent.
+- Regent suggests a rule only for CI retries and cancels on one project, and counts only approvals whose action ran.
 
 ### Security
+
+- A turn Regent starts on its own stays held to the proactive rules while any of its messages is still unanswered, even when you write in between.
+- Withdrawing the Proactive Regent consent stops a turn already running from writing, through an act group, a learned rule or a routine; a rule scoped to a schedule allows nothing on its own; a missing turn file denies every tool.
+- In a turn Regent starts on its own, `gitlab_read` needs the GitLab watching consent, and `slack_post` and `finish_task` are refused (its Slack messages go through offers and the brief).
 
 - An optional GitLab token for reads: when you set one (make it read-only), Regent's GitLab lookups and the `glab` calls in its shells use it instead of your login. A `git push` still uses your own git credentials. It is kept sealed by the keychain and never shown to a window (`proactiveSetAgentToken`).
 
