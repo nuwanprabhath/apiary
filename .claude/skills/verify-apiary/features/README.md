@@ -21,3 +21,4 @@ named in each file; when one stops matching, that spec is the place to look firs
 | Reference links and hover cards | [references.md](references.md) | none (`tests/component/referencesFeature.test.tsx`) | `features-1-91` (title links), `features-1-104` (MR and pipeline cards, links in a folder with no repository) |
 | Playbooks | [playbooks.md](playbooks.md) | none (`tests/component/playbook*.test.tsx`) | `features-1-108` (the chip and its menu, the pencil, Alt+arrow reorder) |
 | Slack connection | [slack.md](slack.md) | none (`tests/integration/desk/`) | `features-1-89` (the section and its status, no token) |
+| Proactive Regent | [proactive.md](proactive.md) | `proactive.spec.ts` | `proactive` (consent with all five, an offer answered from the Offers tab) |
