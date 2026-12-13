@@ -25,13 +25,14 @@ import { ActiveTabsService } from '../terminals/activeTabsService'
 import { VsCodeService } from '../vscode/vscodeService'
 import { ImageStore } from '../media/imageStore'
 import { ChatManager, type SpawnChat } from '../chat/chatManager'
-import { ChatService } from '../chat/chatService'
+import { ChatService, type ChatServiceDeps } from '../chat/chatService'
 import { ClaudeOneShot } from '../claude/claudeOneShot'
 import { createKnowledge, type KnowledgeParts, type KnowledgePaths } from './knowledgeContainer'
 import { PluginRegistry } from '../plugins/registry'
 import { PluginService } from '../plugins/pluginService'
 import { StatusBarRegistry } from '../statusBar/registry'
 import type { ChatLifecycle } from '@shared/domain/chat'
+import type { SessionId } from '@shared/domain/ids'
 import type { PluginSettingValues } from '@shared/domain/plugins'
 import { ptysOnSession } from '../claude/trackerAccounts'
 import { type TabRegistry } from '../windows/tabRegistry'
@@ -53,6 +54,10 @@ export interface ServicesOptions {
   configRoot: string
   /** The playbook launch (`app/playbooksContainer.ts`); none when left out. */
   playbooks?: SessionPlaybooks
+  /** What a session always launches with (an investigation's restrictions); none when left out. */
+  launchPolicy?: ChatServiceDeps['launchPolicy']
+  /** A fork of a restricted session started under this pty id (`TerminalService`). */
+  forked?: (ptyId: string, parent: SessionId) => void
   dbPath: string
   /** Where the Claude accounts live: the list file and the folders. Default: beside the database. */
   accountsFile?: string
@@ -181,6 +186,8 @@ export function createServices(options: ServicesOptions): Services {
   pty.onExit((id) => { playbooks.release(id) })
   const terminals = new TerminalService({
     pty, resolver, store, worktrees, accounts, homeDir, playbooks,
+    ...(options.launchPolicy !== undefined ? { launchPolicy: options.launchPolicy } : {}),
+    ...(options.forked !== undefined ? { forked: options.forked } : {}),
     claudeBin: options.claudeBin,
     promptPath: options.promptPath,
     zshPromptShim: options.zshPromptShim,
@@ -222,6 +229,7 @@ export function createServices(options: ServicesOptions): Services {
     announce: options.chat?.announce ?? (() => {}),
     activityChanged: options.chat?.activityChanged ?? (() => {}),
     playbooks,
+    launchPolicy: options.launchPolicy ?? (() => Promise.resolve(null)),
   })
   chat.onState((state) => {
     if (state.previousSessionId !== null) playbooks.rekey(state.previousSessionId, state.sessionId)

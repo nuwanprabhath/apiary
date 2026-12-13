@@ -14,8 +14,6 @@ import { postBrief, postOffer } from '../desk/proactiveDesk'
 import type { ProactiveDeskControl } from '../desk/deskPiece'
 import type { SlackBridge } from '../slack/slackBridge'
 
-/** What Regent's messages into a session start with, so the session knows who is speaking. */
-const FROM_REGENT = '[From Regent]'
 const GLAB_TIMEOUT_MS = 30_000
 const BASELINE_JOBS_PER_PAGE = 100
 
@@ -88,15 +86,15 @@ export function actionRunner(d: RunnerDeps): ActionRunner {
   const run = async (action: OfferAction, offer: Offer): Promise<string> => {
     switch (action.kind) {
       case 'sendToSession': {
-        const how = await d.driver.send(asSessionId(action.sessionId), `${FROM_REGENT} ${action.message}`)
+        const how = await d.driver.send(asSessionId(action.sessionId), action.message)
         return how === 'sent' ? 'Sent to the session.' : 'The session is busy in a terminal; the message waits and is delivered when it is free.'
       }
       case 'startSession': {
-        const message = `${FROM_REGENT} ${action.message}`
+        // The driver puts `[From Regent]` on every message it sends.
         if (action.investigate && d.investigations !== null) {
-          return d.investigations.startInvestigation({ folderId: action.folderId, worktree: worktreeRequest(action.worktree), message, offerId: offer.id })
+          return d.investigations.startInvestigation({ folderId: action.folderId, worktree: worktreeRequest(action.worktree), message: action.message, offerId: offer.id })
         }
-        const started = await d.driver.startSession(action.folderId, message, worktreeRequest(action.worktree))
+        const started = await d.driver.startSession(action.folderId, action.message, worktreeRequest(action.worktree))
         return `Started a session in ${started.folder.name}.`
       }
       case 'askResident':

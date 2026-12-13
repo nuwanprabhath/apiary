@@ -275,12 +275,12 @@ export async function buildLoopbackWorld(
   // The app's own factory, with no OS job: the loopback never touches the machine's scheduler.
   const schedules = createSchedules({
     paths: { userData: home, scheduledMessagesFile: join(home, 'scheduled-messages.json'), configRoot: join(home, '.claude') }, os: null, store: built.store, accounts, chat: service.chat, service,
-    model: undefined,
+    model: undefined, isRestricted: () => false,
   })
   await schedules.service.start()
   // The fake Slack and an in-memory keychain: never the network. Not started, so nothing polls.
   const slack = createSlack({ paths: { slackFile: join(home, 'slack.json'), slackFilesDir: join(home, 'slack-files') }, env: { slackApi: undefined }, cipher: memoryCipher(), onResume: () => () => undefined, api: fakeSlack() })
-  const proactive = createProactive({ paths: { proactiveFile: join(home, 'proactive.json'), proactiveActionsFile: join(home, 'proactive-actions.json') }, settings })
+  const proactive = createProactive({ paths: { proactiveFile: join(home, 'proactive.json'), proactiveActionsFile: join(home, 'proactive-actions.json'), investigationGuardDir: join(home, 'investigation-guard') }, settings, resourcesDir: join(home, 'resources') })
   const ipc = registerIpc({
     senderPolicy: UNCHECKED_SENDERS,
     remoteServer, remotePairing, remoteClient,

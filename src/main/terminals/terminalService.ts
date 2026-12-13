@@ -5,7 +5,7 @@ import type { PtyManager } from '../pty/ptyManager'
 import type { SessionResolver } from '../sessions/sessionResolver'
 import type { SessionStore } from '../store/sessionStore'
 import type { WorktreeResolver } from '../git/worktreeResolver'
-import { buildResumeCommand, buildNewSessionCommand, type LaunchExtra, type LaunchPlaybooks } from '../pty/resumeCommand'
+import { buildResumeCommand, buildNewSessionCommand, type LaunchExtra, type LaunchPlaybooks, type LaunchPolicy } from '../pty/resumeCommand'
 import { promptPathEnv, type PromptPathOptions } from '../pty/promptPath'
 import { forkLabel } from '@shared/forkLabel'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
@@ -35,6 +35,10 @@ export interface TerminalServiceDeps {
   homeDir: string
   /** Asked before every `claude` it starts (but a login's): the playbook flags, if the project has any. */
   playbooks: LaunchPlaybooks
+  /** Asked before every `claude` it resumes: what that session must always launch with (an investigation's restrictions); none when left out. */
+  launchPolicy?: (sessionId: SessionId) => Promise<LaunchPolicy | null>
+  /** Told when a fork of a restricted session starts: its new session id descends from the parent's. */
+  forked?: (ptyId: string, parent: SessionId) => void
 }
 
 /** `extra` for a command builder, or nothing. */
@@ -71,11 +75,15 @@ export class TerminalService {
   private readonly accounts: LaunchAccounts
   private readonly homeDir: string
   private readonly playbooks: LaunchPlaybooks
+  private readonly launchPolicy: (sessionId: SessionId) => Promise<LaunchPolicy | null>
+  private readonly forked: ((ptyId: string, parent: SessionId) => void) | undefined
   /** Pty id → the `resume` starting it, so two windows asking at once start one `claude`. */
   private readonly resuming = new Map<string, Promise<void>>()
 
   constructor(deps: TerminalServiceDeps) {
     this.playbooks = deps.playbooks
+    this.launchPolicy = deps.launchPolicy ?? (() => Promise.resolve(null))
+    this.forked = deps.forked
     this.accounts = deps.accounts
     this.homeDir = deps.homeDir
     this.pty = deps.pty
@@ -133,10 +141,11 @@ export class TerminalService {
     const account = this.accounts.accountOf(sessionId)
     if ((await this.pty.killAndWait(id)) === 'alive') throw new Error("The session's terminal did not stop")
     const extra = await this.playbooks.prepare(cwd, id)
+    const policy = await this.launchPolicy(sessionId)
     this.pty.spawn({
       id, cwd, tui: true, account, ...this.pty.sizeOf(id),
-      command: buildResumeCommand(sessionId, { claudeBin: this.claudeBin }, withExtra(extra)),
-      env: this.claudeEnv(account),
+      command: buildResumeCommand(sessionId, { claudeBin: this.claudeBin, ...(policy !== null ? { policy } : {}) }, withExtra(extra)),
+      env: { ...this.claudeEnv(account), ...policy?.env },
     })
   }
 
@@ -187,14 +196,15 @@ export class TerminalService {
     }
     const account = this.accounts.accountOf(asSessionId(sessionId))
     const extra = await this.playbooks.prepare(cwd, id)
+    const policy = await this.launchPolicy(asSessionId(sessionId))
     this.pty.spawn({
       id,
       cwd,
-      command: buildResumeCommand(sessionId, { claudeBin: this.claudeBin }, withExtra(extra)),
+      command: buildResumeCommand(sessionId, { claudeBin: this.claudeBin, ...(policy !== null ? { policy } : {}) }, withExtra(extra)),
       tui: true,
       account,
       // The shell under Claude is what is left on screen when Claude exits, so it needs the prompt settings too.
-      env: this.claudeEnv(account),
+      env: { ...this.claudeEnv(account), ...policy?.env },
     })
   }
 
@@ -283,13 +293,15 @@ export class TerminalService {
     // A fork runs under its parent's account.
     const account = this.accounts.accountOf(asSessionId(sessionId))
     const extra = await this.playbooks.prepare(cwd, ptyId)
+    const policy = await this.launchPolicy(asSessionId(sessionId))
+    if (policy !== null) this.forked?.(ptyId, asSessionId(sessionId))
     this.pty.spawn({
       id: ptyId,
       cwd,
-      command: buildResumeCommand(sessionId, { fork: true, claudeBin: this.claudeBin }, withExtra(extra)),
+      command: buildResumeCommand(sessionId, { fork: true, claudeBin: this.claudeBin, ...(policy !== null ? { policy } : {}) }, withExtra(extra)),
       tui: true,
       account,
-      env: this.claudeEnv(account),
+      env: { ...this.claudeEnv(account), ...policy?.env },
     })
     return { ptyId, cwd, label: forkLabel(session.title ?? (basename(cwd) || cwd)) }
   }

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { ChatDecision, ChatPermissionRequest, ChatState, TerminalBusy } from '@shared/domain/chat'
+import { sentByRegent, type ChatDecision, type ChatPermissionRequest, type ChatState, type TerminalBusy } from '@shared/domain/chat'
 import type { WorktreeCreateRequest } from '@shared/domain/git'
 import type { SessionId } from '@shared/domain/ids'
 import { errorMessage } from '@shared/errors'
@@ -52,6 +52,8 @@ export interface SessionDriverDeps {
   openSession: (id: SessionId) => void
   /** Asks the catalog for a scoped refresh, so a new session's file is scanned. */
   refresh: () => Promise<void>
+  /** Told when Regent sends into a session (existing or new), for the "Regent nudged" marker. */
+  nudged?: (sessionId: SessionId) => void
   now: () => number
   sleep: (ms: number) => Promise<void>
 }
@@ -107,9 +109,12 @@ export class SessionDriver {
     return this.deps.folders().map((f) => this.toDrive(f))
   }
 
-  async send(sessionId: SessionId, text: string): Promise<'sent' | 'waiting'> {
-    checkText(text)
+  /** Everything the driver sends is Regent's: it goes out as `[From Regent] …` and counts as a nudge. */
+  async send(sessionId: SessionId, raw: string): Promise<'sent' | 'waiting'> {
+    checkText(raw)
+    const text = sentByRegent(raw)
     this.requireSession(sessionId)
+    this.deps.nudged?.(sessionId)
     const live = this.deps.chat.state(sessionId)
     if (live !== null && live.status !== 'exited') {
       this.deps.chat.send(sessionId, text)
@@ -124,13 +129,20 @@ export class SessionDriver {
     return 'waiting'
   }
 
-  async startSession(folderId_: string, text: string, worktree?: WorktreeCreateRequest): Promise<{ sessionId: SessionId; folder: DriveFolder }> {
-    checkText(text)
+  async startSession(
+    folderId_: string, raw: string, worktree?: WorktreeCreateRequest,
+    opts?: { investigate?: boolean; onSessionId?: (sessionId: SessionId) => void },
+  ): Promise<{ sessionId: SessionId; folder: DriveFolder }> {
+    checkText(raw)
+    const text = sentByRegent(raw)
     const base = this.findFolder(folderId_)
     const target = worktree === undefined ? base : this.deps.describeFolder(await this.deps.createWorktree(base.path, worktree), base.name)
-    const { sessionId } = await this.deps.chat.startNew(target.path)
+    const { sessionId } = opts?.investigate === true
+      ? await this.deps.chat.startNew(target.path, { investigate: true, ...(opts.onSessionId !== undefined ? { onSessionId: opts.onSessionId } : {}) })
+      : await this.deps.chat.startNew(target.path)
     // Watched before the first message goes, so a first turn that ends before the store knows the session is still heard.
     this.track(sessionId)
+    this.deps.nudged?.(sessionId)
     this.deps.chat.send(sessionId, text)
     await this.untilKnown(sessionId)
     this.open(sessionId)

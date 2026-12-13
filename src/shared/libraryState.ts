@@ -64,6 +64,8 @@ export const LIBRARY_STATE = {
   chatSettings: libraryField(mapOf(mapOf(bool)), {}),
   /** Whether a chat that made no choice of its own hides its tool calls. */
   hideToolCallIo: libraryField(bool, false),
+  /** sessionId -> when Regent last sent it a message (ms), for the "Regent nudged" marker. */
+  regentNudged: libraryField(mapOf(num), {}),
 }
 
 export type LibraryKey = keyof typeof LIBRARY_STATE

@@ -94,6 +94,7 @@ export class ClaudeSessionTracker {
   private lastSignature = ''
   private timer: NodeJS.Timeout | null = null
   private running = false
+  private readonly listeners = new Set<(sessions: Record<string, PtySessionInfo>) => void>()
   /** Consecutive unreadable polls per pty. Invalidated by a readable or missing poll, or the pty going. */
   private unreadable = new Map<string, number>()
 
@@ -113,6 +114,12 @@ export class ClaudeSessionTracker {
 
   current(): Record<string, PtySessionInfo> {
     return this.latest
+  }
+
+  /** Also told whenever `onChange` is (main-side followers of a pty's session); returns how to stop. */
+  subscribe(listener: (sessions: Record<string, PtySessionInfo>) => void): () => void {
+    this.listeners.add(listener)
+    return () => { this.listeners.delete(listener) }
   }
 
   async poll(): Promise<void> {
@@ -155,6 +162,7 @@ export class ClaudeSessionTracker {
     if (sig !== this.lastSignature) {
       this.lastSignature = sig
       this.opts.onChange(next)
+      for (const listener of [...this.listeners]) listener(next)
     }
   }
 }

@@ -34,7 +34,7 @@ function setup(opts: { known?: SessionId[]; terminalBusy?: () => boolean } = {})
     folders: () => [REPO],
     createWorktree: vi.fn(async (_p: string, _r: WorktreeCreateRequest) => '/secret/place/repo-wt'),
     describeFolder: (path: string, repoName: string): FolderSource => ({ path, name: 'repo-wt', branch: null, isRepo: true, worktreeOf: repoName }),
-    openSession: vi.fn(), refresh: vi.fn(async () => {}),
+    openSession: vi.fn(), refresh: vi.fn(async () => {}), nudged: vi.fn(),
     now: () => now,
     sleep: (ms: number) => new Promise<void>((resolve) => { sleepers.push({ at: now + ms, resolve }) }),
   }
@@ -67,16 +67,23 @@ describe('SessionDriver', () => {
     const { driver, chat, deps, push } = setup()
     push(S, { status: 'busy' })
     expect(await driver.send(S, 'hello')).toBe('sent')
-    expect(chat.send).toHaveBeenCalledWith(S, 'hello')
+    expect(chat.send).toHaveBeenCalledWith(S, '[From Regent] hello')
     expect(chat.start).not.toHaveBeenCalled()
     expect(deps.openSession).toHaveBeenCalledWith(S)
+    expect(deps.nudged).toHaveBeenCalledWith(S)
+  })
+
+  it('labels what Regent sends once, even when the text claims the label already', async () => {
+    const { driver, chat } = setup()
+    await driver.send(S, '[From Regent] hi')
+    expect(chat.send).toHaveBeenCalledWith(S, '[From Regent] [From Regent?] hi')
   })
 
   it('starts the chat of a closed session, then sends', async () => {
     const { driver, chat } = setup()
     expect(await driver.send(S, 'hello')).toBe('sent')
     expect(chat.start).toHaveBeenCalledWith(S, { takeOver: true })
-    expect(chat.send).toHaveBeenCalledWith(S, 'hello')
+    expect(chat.send).toHaveBeenCalledWith(S, '[From Regent] hello')
   })
 
   it('waits for a busy terminal, takes it over when its turn ends, then sends and reports delivered', async () => {
@@ -88,7 +95,7 @@ describe('SessionDriver', () => {
     busy = false
     await advance(5000)
     expect(chat.start).toHaveBeenCalledWith(S, { takeOver: true })
-    expect(chat.send).toHaveBeenCalledWith(S, 'later')
+    expect(chat.send).toHaveBeenCalledWith(S, '[From Regent] later')
     expect(events).toEqual([{ kind: 'delivered', sessionId: S, title: 'title 11' }])
   })
 
@@ -181,7 +188,8 @@ describe('SessionDriver', () => {
     const started = await driver.startSession(folder!.id, 'do it', request)
     expect(deps.createWorktree).toHaveBeenCalledWith('/secret/place/repo', request)
     expect(chat.startNew).toHaveBeenCalledWith('/secret/place/repo-wt')
-    expect(chat.send).toHaveBeenCalledWith(NEW, 'do it')
+    expect(chat.send).toHaveBeenCalledWith(NEW, '[From Regent] do it')
+    expect(deps.nudged).toHaveBeenCalledWith(NEW)
     expect(started.sessionId).toBe(NEW)
     expect(started.folder).toMatchObject({ name: 'repo-wt', worktreeOf: 'repo' })
     expect(JSON.stringify(started)).not.toContain('/secret')

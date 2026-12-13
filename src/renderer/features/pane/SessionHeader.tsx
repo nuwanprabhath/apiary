@@ -6,6 +6,7 @@ import type { Handoff } from './useTerminalHandoff'
 import type { PendingTabInfo } from './paneTypes'
 import { LinkedTitle } from './LinkedTitle'
 import { useMrStatuses } from '../../state/useMrStatuses'
+import { useLibraryState } from '../../state/libraryStateStore'
 
 /** The title (editable), with the folder in its tooltip, and the wait-for-Claude line while a handoff is pending. */
 export function SessionHeader({
@@ -20,6 +21,8 @@ export function SessionHeader({
   const cwd = activePending !== null ? activePending.cwd : activeSession?.cwd
   const title = activePending !== null ? activePending.label : activeSession?.title
   const mrStatuses = useMrStatuses(activeSession?.sessionId ?? null, activeSession?.title ?? '')
+  const { regentNudged } = useLibraryState()
+  const nudgedAt = activeSession === null ? undefined : regentNudged[activeSession.sessionId]
   return (
     <header className="session-header">
       <h1
@@ -46,6 +49,11 @@ export function SessionHeader({
           />
         ) : null}
       </h1>
+      {nudgedAt !== undefined && (
+        <span className="regent-nudged muted" data-testid="regent-nudged" title="Regent sent this session a message">
+          Regent nudged &middot; {new Date(nudgedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+        </span>
+      )}
       {handoff !== null && (
         <p className="resume-handoff" data-testid="resume-handoff" role="status">
           <span className="muted">Moving to the terminal after {handoff.waitingFor}…</span>

@@ -15,6 +15,7 @@
 .view-toggle-segment:hover:not(:disabled) { color: var(--text); }
 .view-toggle-segment[data-active="true"] { color: var(--text); border-color: var(--accent); }
 @container (max-width: 240px) { .view-toggle-segment { padding: 0 var(--space-sm); } }
+.regent-nudged { display: block; font-size: 12px; margin: var(--space-xs) 0 0; }
 .resume-handoff { display: flex; gap: var(--space-sm); align-items: center; min-width: 0; font-size: 12px; margin: var(--space-xs) 0 0; }
 .spacer { flex: 1; }
 

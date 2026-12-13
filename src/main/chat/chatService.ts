@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { IPC } from '@shared/api'
 import type { McpAnswer, McpRequest } from '@shared/domain/mcp'
+import { errorMessage } from '@shared/errors'
 import {
-  isChatPermissionMode,
+  emptyChatState, isChatPermissionMode,
   type AsideTurn, type ChatDecision, type ChatElicitationAnswer, type ChatEffort, type ChatLifecycle, type ChatModel, type ChatPermissionMode, type ChatPush, type ChatState, type TerminalBusy,
 } from '@shared/domain/chat'
 import type { ResumeConflict } from '@shared/types'
@@ -13,7 +14,7 @@ import { extractText, type ClaudeOneShot } from '../claude/claudeOneShot'
 import { asSessionId, UUID_RE, type AccountId, type PtyId, type SessionId } from '@shared/domain/ids'
 import type { LaunchAccounts } from '../accounts/accountService'
 import type { PtyManager } from '../pty/ptyManager'
-import type { LaunchPlaybooks } from '../pty/resumeCommand'
+import type { LaunchPlaybooks, LaunchPolicy } from '../pty/resumeCommand'
 import type { SessionResolver } from '../sessions/sessionResolver'
 import type { SessionCatalog } from '../sessions/sessionCatalog'
 import type { SessionStore } from '../store/sessionStore'
@@ -70,6 +71,8 @@ export interface ChatServiceDeps {
   terminalsOn: (sessionId: SessionId) => string[]
   /** Asked before every chat starts: the playbook flags, if the session's project has any. */
   playbooks: LaunchPlaybooks
+  /** Asked on every start, fresh or resumed: the restrictions and env a session always launches with (investigations), or null. */
+  launchPolicy: (sessionId: SessionId) => Promise<LaunchPolicy | null>
 }
 
 /**
@@ -114,6 +117,7 @@ export class ChatService {
   private readonly owedWhole = new Map<number, Set<string>>()
 
   private readonly stateListeners = new Set<(state: ChatState) => void>()
+  private readonly restarting = new Set<SessionId>()
 
   constructor(private readonly deps: ChatServiceDeps) {}
 
@@ -149,7 +153,10 @@ export class ChatService {
     }
     const permissionMode = opts.permissionMode ?? chatStartMode(configRoot, cwd)
     const extra = await this.deps.playbooks.prepare(cwd, sessionId)
-    return chats.start(sessionId, cwd, { model: opts.model, permissionMode, effort: opts.effort, ...(extra !== null ? { extra } : {}) })
+    const policy = await this.deps.launchPolicy(sessionId)
+    return chats.start(sessionId, cwd, {
+      model: opts.model, permissionMode, effort: opts.effort, ...(extra !== null ? { extra } : {}), ...(policy !== null ? { policy } : {}),
+    })
   }
 
   /**
@@ -159,7 +166,11 @@ export class ChatService {
    */
   async startNew(
     folder: string,
-    opts: { model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort } = {},
+    opts: {
+      model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort
+      /** An investigation: `onSessionId` hears the new id before claude launches, so the policy finds it marked. */
+      investigate?: boolean; onSessionId?: (sessionId: SessionId) => void
+    } = {},
   ): Promise<ChatState> {
     const { chats, resolver, accounts, configRoot } = this.deps
     const cwd = resolver.isKnownWorktree(folder) ? folder : resolver.requireFolder(folder)
@@ -169,7 +180,11 @@ export class ChatService {
     accounts.setAccountOf(sessionId, account)
     const permissionMode = opts.permissionMode ?? chatStartMode(configRoot, cwd)
     const extra = await this.deps.playbooks.prepare(cwd, sessionId)
-    return chats.start(sessionId, cwd, { model: opts.model, permissionMode, effort: opts.effort, fresh: true, ...(extra !== null ? { extra } : {}) }, account)
+    if (opts.investigate === true) opts.onSessionId?.(sessionId)
+    const policy = await this.deps.launchPolicy(sessionId)
+    return chats.start(sessionId, cwd, {
+      model: opts.model, permissionMode, effort: opts.effort, fresh: true, ...(extra !== null ? { extra } : {}), ...(policy !== null ? { policy } : {}),
+    }, account)
   }
 
   /** Hears every state `onChanged` is given (observation only); returns how to stop. */
@@ -232,8 +247,25 @@ export class ChatService {
     return 'terminal'
   }
 
-  /** Stops the session's chat and starts it again under `accountId`, keeping its model, mode and effort. */
+  /** Whether the session's chat is being stopped to start again: the `exited` it emits then is not the session ending. */
+  isRestarting(sessionId: SessionId): boolean { return this.restarting.has(sessionId) }
+
   private async restartChat(sessionId: SessionId, accountId: AccountId): Promise<void> {
+    this.restarting.add(sessionId)
+    try {
+      await this.restartChatNow(sessionId, accountId)
+    } catch (e) {
+      // Stopped and not started again: the session really ended, which the suppressed exit did not say.
+      this.restarting.delete(sessionId)
+      this.hear({ ...emptyChatState(sessionId), status: 'exited', error: errorMessage(e) })
+      throw e
+    } finally { this.restarting.delete(sessionId) }
+  }
+
+  private hear(state: ChatState): void { for (const l of this.stateListeners) l(state) }
+
+  /** Stops the session's chat and starts it again under `accountId`, keeping its model, mode and effort. */
+  private async restartChatNow(sessionId: SessionId, accountId: AccountId): Promise<void> {
     const { chats } = this.deps
     const launch = chats.launchOf(sessionId)
     if (launch === null) return
@@ -243,7 +275,9 @@ export class ChatService {
     // Asked again rather than reusing `launch.opts.extra`: the exit released that token, and a
     // playbook added since applies from this restart.
     const extra = await this.deps.playbooks.prepare(launch.cwd, sessionId)
+    const policy = await this.deps.launchPolicy(sessionId)
     chats.start(sessionId, launch.cwd, {
+      ...(policy !== null ? { policy } : {}),
       model: live?.model ?? launch.opts.model,
       permissionMode: isChatPermissionMode(live?.permissionMode) ? live.permissionMode : launch.opts.permissionMode,
       effort: live?.effort ?? launch.opts.effort,
@@ -273,7 +307,11 @@ export class ChatService {
    * would both append to its JSONL, so a running chat is stopped first.
    */
   async resumeInTerminal(sessionId: SessionId, ptyId: PtyId | null = null): Promise<void> {
-    if (this.deps.chats.has(sessionId)) await this.deps.chats.stop(sessionId)
+    // The session goes on in a terminal, so the exit of its chat is not its end.
+    this.restarting.add(sessionId)
+    try {
+      if (this.deps.chats.has(sessionId)) await this.deps.chats.stop(sessionId)
+    } finally { this.restarting.delete(sessionId) }
     return this.deps.terminals.resume(sessionId, ptyId)
   }
 
