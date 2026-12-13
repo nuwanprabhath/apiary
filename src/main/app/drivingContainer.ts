@@ -20,7 +20,6 @@ export function createDriving(o: {
   tabMover: { recentFirst(): readonly number[] }
   /** The remote windows showing this machine: where "open this session" goes first. */
   virtualContents: Pick<VirtualContentsRegistry, 'list'>
-  /** Told when Regent sends into a session (the "Regent nudged" marker). */
   nudged?: (sessionId: SessionId) => void
 }): SessionDriver {
   const nameOf = (path: string): string => basename(path)

@@ -2,7 +2,6 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { ensurePrivateDir, writePrivateJson } from '../fs/atomicWrite'
 
-/** The settings file name Claude Code is given with `--settings`. */
 const GUARD_SETTINGS_FILE = 'claude-settings.json'
 
 /**
