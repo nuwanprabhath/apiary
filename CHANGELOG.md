@@ -42,7 +42,9 @@ All notable changes to Apiary are documented here. Format follows
 
 ### Security
 
-- A turn Regent starts on its own stays held to the proactive rules while any of its messages is still unanswered, even when you write in between.
+- A turn Regent starts on its own stays held to the proactive rules while any of its messages is still unanswered, even when you write in between. The answer to a turn Regent opened by itself when a background task ended no longer counts as answering one, and an unanswered note or check-in holds your turn to its own rules the same way.
+- A proactive action whose check before acting failed frees its place under the limits and reports "Could not act", and Regent learns only from approved actions that actually ran, never from ones a limit refused or that failed.
+- Withdrawing proactive consent while a routine's turn is running no longer lets a routine woken afterwards start investigations as if it were the only turn.
 - Withdrawing the Proactive Regent consent stops a turn already running from writing, through an act group, a learned rule or a routine; a rule scoped to a schedule allows nothing on its own; a missing turn file denies every tool.
 - In a turn Regent starts on its own, `gitlab_read` needs the GitLab watching consent, and `slack_post` and `finish_task` are refused (its Slack messages go through offers and the brief).
 
