@@ -59,12 +59,15 @@ export function createProactive(o: {
 export function wireInvestigations(o: {
   investigations: Investigations
   chat: Pick<ChatService, 'onState' | 'isRestarting'>
+  tracker: { subscribe(listener: (sessions: Record<string, { sessionId: string }>) => void): () => void }
   store: Pick<SessionStore, 'getSession'>
   library: Pick<LibraryStateService, 'snapshot' | 'set'>
 }): { nudged: (sessionId: SessionId) => void } {
   o.chat.onState((state) => {
+    if (state.previousSessionId !== null) o.investigations.follow(state.previousSessionId, state.sessionId)
     if (state.status === 'exited' && !o.chat.isRestarting(state.sessionId)) o.investigations.sessionEnded(state.sessionId)
   })
+  o.tracker.subscribe((sessions) => o.investigations.followPtys(sessions))
   // Known in any form, archived included: a restored session must still find its restriction.
   const known = (id: string): boolean => o.store.getSession(id) !== null
   o.investigations.prune(known)

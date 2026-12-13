@@ -37,6 +37,8 @@ export interface TerminalServiceDeps {
   playbooks: LaunchPlaybooks
   /** Asked before every `claude` it resumes: what that session must always launch with (an investigation's restrictions); none when left out. */
   launchPolicy?: (sessionId: SessionId) => Promise<LaunchPolicy | null>
+  /** Told when a fork of a restricted session starts: its new session id descends from the parent's. */
+  forked?: (ptyId: string, parent: SessionId) => void
 }
 
 /** `extra` for a command builder, or nothing. */
@@ -74,12 +76,14 @@ export class TerminalService {
   private readonly homeDir: string
   private readonly playbooks: LaunchPlaybooks
   private readonly launchPolicy: (sessionId: SessionId) => Promise<LaunchPolicy | null>
+  private readonly forked: ((ptyId: string, parent: SessionId) => void) | undefined
   /** Pty id → the `resume` starting it, so two windows asking at once start one `claude`. */
   private readonly resuming = new Map<string, Promise<void>>()
 
   constructor(deps: TerminalServiceDeps) {
     this.playbooks = deps.playbooks
     this.launchPolicy = deps.launchPolicy ?? (() => Promise.resolve(null))
+    this.forked = deps.forked
     this.accounts = deps.accounts
     this.homeDir = deps.homeDir
     this.pty = deps.pty
@@ -290,6 +294,7 @@ export class TerminalService {
     const account = this.accounts.accountOf(asSessionId(sessionId))
     const extra = await this.playbooks.prepare(cwd, ptyId)
     const policy = await this.launchPolicy(asSessionId(sessionId))
+    if (policy !== null) this.forked?.(ptyId, asSessionId(sessionId))
     this.pty.spawn({
       id: ptyId,
       cwd,

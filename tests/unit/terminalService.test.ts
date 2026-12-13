@@ -163,14 +163,17 @@ describe('TerminalService', () => {
       const store = fakeStore({ sessions: { [SID]: { sessionId: SID, cwd: realDir } as StoredSession } })
       const fake = fakePty(new Set())
       const launchPolicy = vi.fn((id: string) => Promise.resolve(id === SID ? { disallowedTools: ['Edit'], env: { GITLAB_TOKEN: 't' }, settingsFile: '/g/s.json' } : null))
+      const forked = vi.fn()
       const terminals = new TerminalService({
         pty: fake.pty, resolver: new SessionResolver({ store, pty: fake.pty }), store, worktrees, accounts: stubAccounts(), homeDir: realDir,
-        playbooks: NO_PLAYBOOKS, launchPolicy: (id) => launchPolicy(id),
+        playbooks: NO_PLAYBOOKS, launchPolicy: (id) => launchPolicy(id), forked,
       })
       await terminals.resume(SID)
       await terminals.respawn(asSessionId(SID))
       await terminals.forkSession(SID)
       expect(fake.spawned).toHaveLength(3)
+      expect(forked).toHaveBeenCalledTimes(1)
+      expect(forked).toHaveBeenCalledWith(must(fake.spawned[2]).id, SID)
       for (const s of fake.spawned) {
         expect(must(s).command).toContain("--disallowedTools 'Edit'")
         expect(must(s).command).toContain("--settings '/g/s.json'")

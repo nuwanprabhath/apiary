@@ -24,13 +24,15 @@ function setup(exists: (id: string) => boolean = () => true, restarting: (id: st
   const set = (patch: LibraryPatch): LibrarySnapshot => { nudges = patch.regentNudged ?? nudges; return snapshot() }
   investigations.mark(A, 'o1')
   investigations.mark(B, 'o2')
+  let tracked: (s: Record<string, { sessionId: string }>) => void = () => {}
   const wired = wireInvestigations({
     investigations,
     chat: { onState: (l) => { listener = l; return () => {} }, isRestarting: restarting },
+    tracker: { subscribe: (l) => { tracked = l; return () => {} } },
     store: { getSession: (id) => (exists(id) ? ({ sessionId: id } as StoredSession) : null) },
     library: { snapshot, set },
   })
-  return { investigations, wired, hear: (s: ChatState) => { listener(s) }, nudges: () => nudges }
+  return { investigations, wired, hear: (s: ChatState) => { listener(s) }, track: (s: Record<string, { sessionId: string }>) => { tracked(s) }, nudges: () => nudges }
 }
 
 describe('wireInvestigations', () => {
@@ -53,6 +55,25 @@ describe('wireInvestigations', () => {
     expect(freed).toEqual([])
     restarting = false
     hear({ ...emptyChatState(A), status: 'exited' })
+    expect(freed).toEqual(['o1'])
+  })
+  it('a chat that /clear moves onto a new session id keeps the investigation restriction', async () => {
+    const { investigations, hear } = setup()
+    const next = asSessionId('33333333-3333-4333-8333-333333333333')
+    hear({ ...emptyChatState(next), previousSessionId: A })
+    expect(investigations.isInvestigation(next)).toBe(true)
+    expect(await investigations.launchPolicy(next)).not.toBeNull()
+  })
+  it('a terminal whose session moves to a new id (/clear) marks the new id', () => {
+    const { investigations, track } = setup()
+    track({ [A]: { sessionId: 'cleared' } })
+    expect(investigations.isInvestigation('cleared')).toBe(true)
+  })
+  it('a fork that fails to restart frees the slot through the exit it emits', () => {
+    const { investigations, hear } = setup()
+    const freed: string[] = []
+    investigations.onSlotFree((offer) => { freed.push(offer) })
+    hear({ ...emptyChatState(A), status: 'exited', error: 'guard file could not be written' })
     expect(freed).toEqual(['o1'])
   })
   it('a fourth investigation fits once one of three has ended', () => {

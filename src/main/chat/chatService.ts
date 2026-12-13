@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { IPC } from '@shared/api'
 import type { McpAnswer, McpRequest } from '@shared/domain/mcp'
+import { errorMessage } from '@shared/errors'
 import {
-  isChatPermissionMode,
+  emptyChatState, isChatPermissionMode,
   type AsideTurn, type ChatDecision, type ChatElicitationAnswer, type ChatEffort, type ChatLifecycle, type ChatModel, type ChatPermissionMode, type ChatPush, type ChatState, type TerminalBusy,
 } from '@shared/domain/chat'
 import type { ResumeConflict } from '@shared/types'
@@ -251,8 +252,17 @@ export class ChatService {
 
   private async restartChat(sessionId: SessionId, accountId: AccountId): Promise<void> {
     this.restarting.add(sessionId)
-    try { await this.restartChatNow(sessionId, accountId) } finally { this.restarting.delete(sessionId) }
+    try {
+      await this.restartChatNow(sessionId, accountId)
+    } catch (e) {
+      // Stopped and not started again: the session really ended, which the suppressed exit did not say.
+      this.restarting.delete(sessionId)
+      this.hear({ ...emptyChatState(sessionId), status: 'exited', error: errorMessage(e) })
+      throw e
+    } finally { this.restarting.delete(sessionId) }
   }
+
+  private hear(state: ChatState): void { for (const l of this.stateListeners) l(state) }
 
   /** Stops the session's chat and starts it again under `accountId`, keeping its model, mode and effort. */
   private async restartChatNow(sessionId: SessionId, accountId: AccountId): Promise<void> {
@@ -297,7 +307,11 @@ export class ChatService {
    * would both append to its JSONL, so a running chat is stopped first.
    */
   async resumeInTerminal(sessionId: SessionId, ptyId: PtyId | null = null): Promise<void> {
-    if (this.deps.chats.has(sessionId)) await this.deps.chats.stop(sessionId)
+    // The session goes on in a terminal, so the exit of its chat is not its end.
+    this.restarting.add(sessionId)
+    try {
+      if (this.deps.chats.has(sessionId)) await this.deps.chats.stop(sessionId)
+    } finally { this.restarting.delete(sessionId) }
     return this.deps.terminals.resume(sessionId, ptyId)
   }
 

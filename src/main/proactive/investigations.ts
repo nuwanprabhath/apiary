@@ -1,6 +1,6 @@
 import type { Offer, OfferAction } from '@shared/domain/proactive'
 import type { AgentToken } from './agentToken'
-import type { ProactiveStore } from './proactiveStore'
+import type { InvestigationMark, ProactiveStore } from './proactiveStore'
 
 /**
  * What an investigation session may not run: it reads, tests and debugs, never edits files,
@@ -36,6 +36,8 @@ export interface InvestigationDriver {
  */
 export class Investigations {
   private readonly freed = new Set<(offerId: string) => void>()
+  /** Pty id → the investigation session it was forked from. Invalidated by: the app quitting (a fork's id is learned within seconds). */
+  private readonly forks = new Map<string, string>()
   private readonly now: () => number
 
   constructor(private readonly store: ProactiveStore, private readonly token: Pick<AgentToken, 'env'>, private readonly deps: InvestigationDeps) {
@@ -43,9 +45,34 @@ export class Investigations {
   }
 
   mark(sessionId: string, offerId: string): void {
-    this.store.update((d) => ({
-      ...d, investigations: [...d.investigations.filter((i) => i.sessionId !== sessionId), { sessionId, offerId, startedAt: this.now() }],
-    }))
+    this.put({ sessionId, offerId, startedAt: this.now() })
+  }
+
+  /** Written at once: a quit straight after the mark must not lose the restriction. */
+  private put(mark: InvestigationMark): void {
+    this.store.update((d) => ({ ...d, investigations: [...d.investigations.filter((i) => i.sessionId !== mark.sessionId), mark] }))
+    this.store.flush()
+  }
+
+  /**
+   * `to` continues the investigation `from` (a `/clear`, a fork, a terminal that moved to another
+   * session): it is restricted from its next launch on. It holds no slot of its own, so it starts ended.
+   */
+  follow(from: string, to: string): void {
+    const source = this.store.read().investigations.find((i) => i.sessionId === from)
+    if (source === undefined || from === to || this.isInvestigation(to)) return
+    const at = this.now()
+    this.put({ sessionId: to, offerId: source.offerId, startedAt: at, endedAt: at })
+  }
+
+  /** A pty was started to fork `parent`; the session it ends up on descends from it. */
+  noteFork(ptyId: string, parent: string): void {
+    if (this.isInvestigation(parent)) this.forks.set(ptyId, parent)
+  }
+
+  /** What `ClaudeSessionTracker` reports: each pty's current session. One that is on another session than it began as is followed. */
+  followPtys(sessions: Record<string, { sessionId: string }>): void {
+    for (const [ptyId, info] of Object.entries(sessions)) this.follow(this.forks.get(ptyId) ?? ptyId, info.sessionId)
   }
 
   /** Told the offer id of each investigation whose slot is freed. */

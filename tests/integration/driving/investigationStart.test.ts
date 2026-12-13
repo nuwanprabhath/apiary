@@ -105,7 +105,7 @@ describe('an investigation session', () => {
     built.store.setArchived(EXISTING, true)
     const wire = (): void => {
       wireInvestigations({
-        investigations: investigated, chat: built.service.chat, store: built.store,
+        investigations: investigated, chat: built.service.chat, tracker: { subscribe: () => () => {} }, store: built.store,
         library: { snapshot: () => ({ state: parseLibraryState({}), seeded: true }), set: () => ({ state: parseLibraryState({}), seeded: true }) },
       })
     }

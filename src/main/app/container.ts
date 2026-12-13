@@ -170,7 +170,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   const proactive = createProactive({ paths, settings: settingsService, resourcesDir: inputs.resourcesDir })
   const { service, source, activeTabs, vscode, accounts, knowledge, store, git, catalog } = createServices({
     remoteClients: remoteServer, configRoot: paths.configRoot, playbooks: playbooks.launch,
-    launchPolicy: (sessionId) => proactive.investigations.launchPolicy(sessionId), dbPath: paths.dbPath, claudeBin: settings.claudeBin ?? undefined,
+    launchPolicy: (sessionId) => proactive.investigations.launchPolicy(sessionId), forked: (pty, parent) => proactive.investigations.noteFork(pty, parent), dbPath: paths.dbPath, claudeBin: settings.claudeBin ?? undefined,
     accountsFile: paths.accountsFile, accountsDir: paths.accountsDir, homeDir: inputs.homeDir, knowledge: paths,
     onAccountsChanged: () => { broadcast(IPC.accountsChanged, accounts.list()) },
     onSessionAccountsChanged: () => { broadcast(IPC.sessionAccountsChanged, service.chat.liveSessionAccounts()) },
@@ -237,7 +237,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     settingsService, paths, store, accounts, knowledge, tabRegistry, service, ipcState, windowManager, virtualContents,
     version: inputs.appVersion, resourcesDir: inputs.resourcesDir, privacyGate, isolation: memory.isolation,
   })
-  const { nudged } = wireInvestigations({ investigations: proactive.investigations, chat: service.chat, store, library })
+  const { nudged } = wireInvestigations({ investigations: proactive.investigations, chat: service.chat, tracker: ipcState.sessionTracker, store, library })
   const driving = createDriving({ store, chat: service.chat, git, catalog, tabMover: ipcState.tabMover, virtualContents, nudged })
   const schedules = createSchedules({
     paths, os: osJobsWanted(env) ? { homeDir: inputs.homeDir } : null, store, accounts, chat: service.chat, service,
