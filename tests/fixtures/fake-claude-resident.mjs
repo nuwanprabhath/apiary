@@ -136,6 +136,9 @@ async function answer(question) {
 }
 
 let queue = Promise.resolve()
+let turnRunning = false
+// With `"fold": true` in the scenario file, a message that arrives mid-turn joins that turn: one `result` for both, as claude does.
+const folding = () => scenarioFile !== undefined && JSON.parse(readFileSync(scenarioFile, 'utf8')).fold === true
 createInterface({ input: process.stdin }).on('line', (line) => {
   let msg
   try { msg = JSON.parse(line) } catch { return }
@@ -148,5 +151,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   if (msg.type !== 'user') return
   const content = msg.message?.content
   const text = typeof content === 'string' ? content : (content ?? []).map((c) => c.text ?? '').join('')
-  queue = queue.then(() => answer(text))
+  if (turnRunning && folding()) return
+  turnRunning = true
+  queue = queue.then(() => answer(text)).finally(() => { turnRunning = false })
 })

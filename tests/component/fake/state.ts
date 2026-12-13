@@ -19,7 +19,7 @@ import type { EventKey, PayloadOf } from '@shared/ipc/contract'
 import type { LibraryPatch, LibrarySnapshot } from '@shared/libraryState'
 import type { AccountsState } from '@shared/domain/accounts'
 import type { SlackStatus } from '@shared/domain/slack'
-import type { ProactiveState } from '@shared/domain/proactive'
+import type { HistorySuggestion, ProactiveState } from '@shared/domain/proactive'
 import type { ScheduleDefault, SchedulesState } from '@shared/domain/schedule'
 import type { Playbook } from '@shared/playbooks/types'
 import type { ResidentAttention, ResidentMessage, ResidentPending, ResidentProgress, ResidentPermissionRequest } from '@shared/domain/residents'
@@ -108,6 +108,12 @@ export interface FakeOptions {
   slack?: Partial<SlackStatus>
   /** Main's proactive Regent state. Default: off, nothing to show. */
   proactive?: Partial<ProactiveState>
+  /** What a history scan finds. Default: nothing. */
+  historyScan?: HistorySuggestion[]
+  /** The scan waits until cancelled. */
+  historyScanHeld?: boolean
+  /** The scan refuses with this sentence. */
+  historyScanRefusal?: string
 }
 
 export interface FakeCall { name: string; args: unknown[] }
@@ -183,6 +189,10 @@ export interface FakeState {
   scheduleDefault: ScheduleDefault | null
   slack: SlackStatus
   proactive: ProactiveState
+  /** What "Learn from my history" finds next; held until kept. */
+  historyScan: HistorySuggestion[]
+  historyScanHeld: boolean
+  historyScanRefusal: string | null
   /** Main's playbooks, and the sessions that followed each (by playbook id). */
   playbooks: Playbook[]
   playbookFollows: Map<string, { sessionId: string; at: string }[]>

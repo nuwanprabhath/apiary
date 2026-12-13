@@ -21,18 +21,19 @@ function setup() {
   const remindAt = vi.fn((): CheckBack => check)
   const control = {
     gate: () => ({ ok: true, offerId: null }),
+    guard: () => Promise.resolve({ ok: true as const, release: () => {} }),
     offer: (i: NewOfferInput): Offer => { throw new Error(`unexpected offer ${i.summary}`) },
     report: () => '',
     list: () => [],
     ciCard: () => Promise.resolve(null),
     gitlabRead: () => Promise.resolve(''),
-    turnOrigin: () => 'proactive',
     goals,
     remindAt,
+    brief: () => Promise.resolve(''),
   } satisfies ProactiveControl
   const deps: ToolDeps = {
     knowledge: null, session: () => null, openSession: () => {}, openTabs: () => [], focusedWindow: () => null,
-    residents: { statusText: () => '', setAttention: () => {}, setActivity: () => {}, names: () => [], ask: () => ({ id: 'r', name: 'r' }), check: () => ({ id: 'r', name: 'r' }) },
+    residents: { statusText: () => '', setAttention: () => {}, setActivity: () => {}, names: () => [], ask: () => ({ id: 'r', name: 'r' }), check: () => ({ id: 'r', name: 'r' }), kindOf: () => 'regent', currentOrigin: () => 'user' },
     proactive: () => control,
   }
   const tools = toolsFor(['proactive.offer'])

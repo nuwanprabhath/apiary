@@ -27,6 +27,14 @@ describe('proactive desk', () => {
     expect(await w.say('5.1', '1')).toBe(true)
     expect(answered).toEqual([{ id: 'o1', a: { kind: 'choice', index: 0 } }])
   })
+  it('an answered offer thread is finished, so no task keeps the poller fast', async () => {
+    const w = await deskWorld()
+    const { c } = control([anOffer({ slack: { channel: 'C0FAKE001', ts: '5.1' } })])
+    proactiveDesk({ ...w.parts, proactive: c })
+    w.bridge.tasks.open('5.1', 'the offer')
+    expect(await w.say('5.1', '1')).toBe(true)
+    expect(w.bridge.tasks.list().filter((t) => t.state === 'open')).toEqual([])
+  })
   it('a reply in another thread is not taken', async () => {
     const w = await deskWorld()
     const { c, answered } = control([anOffer({ slack: { channel: 'C0FAKE001', ts: '5.1' } })])

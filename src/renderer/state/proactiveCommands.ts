@@ -1,7 +1,7 @@
-import type { GoalAction, OfferAnswer, RuleAction } from '@shared/domain/proactive'
+import type { GoalAction, HistorySuggestion, OfferAnswer, RuleAction } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import { readSavedSettings, saveInstantSetting } from './settingsStore'
-import { attempt, surface } from './policy'
+import { attempt, background, surface } from './policy'
 
 type ProactiveUpdate = Partial<ProactiveSettings> | ((saved: ProactiveSettings) => Partial<ProactiveSettings>)
 
@@ -43,6 +43,20 @@ export function goalAction(goalId: string, action: GoalAction): void {
 
 export function ruleAction(ruleId: string, action: RuleAction): void {
   surface(window.apiary.proactiveRuleAction(ruleId, action), 'Could not update the rule')
+}
+
+/** Rejects with main's sentence (consent missing, no answer), which the dialog shows. */
+export function runHistoryScan(): Promise<HistorySuggestion[]> {
+  return window.apiary.proactiveHistoryScan()
+}
+
+/** Ends the scan in flight and makes main forget what it found. */
+export function cancelHistoryScan(): void {
+  background(window.apiary.proactiveHistoryCancel(), 'proactive')
+}
+
+export function keepHistory(ids: string[]): Promise<boolean> {
+  return attempt(window.apiary.proactiveHistoryKeep(ids), 'Could not save the suggestions')
 }
 
 /** Returned policy: the sentence main says about what the undo did, or why it could not. */

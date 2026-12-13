@@ -129,7 +129,7 @@ describe('Investigations', () => {
         return Promise.resolve({ sessionId: 's9' })
       }),
     }
-    const id = await startInvestigation(driver, inv, { kind: 'startSession', folderId: 'f', message: 'look', investigate: true }, { id: 'o7' })
+    const id = await startInvestigation(driver, inv, { folderId: 'f', message: 'look' }, { id: 'o7' })
     expect(id).toBe('s9')
     expect(inv.sessionEnded('s9')).toBe('o7')
   })

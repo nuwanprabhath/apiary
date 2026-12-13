@@ -44,7 +44,7 @@ export function createResident(config: ResidentConfig, host: ResidentHost): Resi
     space,
     name: () => resident.config.name,
     claudeBin: host.claudeBin,
-    env: () => ({ ...host.launchEnv(), ...(kind.env?.(resident.config, space.dir) ?? {}) }),
+    env: async () => ({ ...host.launchEnv(), ...((await kind.env?.(resident.config, space.dir)) ?? {}) }),
     titleOf: host.titleOf,
     launch: async () => {
       await resident.ready

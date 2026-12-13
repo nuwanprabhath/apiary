@@ -132,6 +132,10 @@ export interface RuleScope {
   folderId?: string
 }
 
+/** The scope keys that narrow a rule: `gate.ts` checks project and folder on a call, the engine job name and failure kind on an offer. `scheduleId` is none of these. */
+const ENFORCED_SCOPE_KEYS = ['project', 'folderId', 'jobPattern', 'failureKind'] as const
+export const hasEnforcedScope = (scope: RuleScope): boolean => ENFORCED_SCOPE_KEYS.some((k) => scope[k] !== undefined)
+
 export interface LearnedRule {
   id: string
   group: ActionGroup
@@ -314,3 +318,15 @@ const ACTION_KINDS: readonly ActionKind[] = ['jobRetried', 'jobCancelled', 'answ
 export function isActionEvent(v: unknown): v is ActionEvent {
   return isRecord(v) && isId(v.id) && isNum(v.at) && isOneOf(ACTION_KINDS, v.kind) && isSubjectRef(v.subject) && (v.label === undefined || isShortText(v.label, 200))
 }
+
+/** One thing "Learn from my history" suggests; the person ticks the ones to keep. */
+export interface HistorySuggestion {
+  id: string
+  kind: 'rule' | 'routine'
+  text: string
+  sessions: string[]
+  rule?: Omit<LearnedRule, 'id' | 'createdAt' | 'source'>
+  routine?: Routine
+}
+
+export const isHistoryKeepIds = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 20 && v.every(isId)

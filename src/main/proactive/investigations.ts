@@ -1,4 +1,4 @@
-import type { Offer, OfferAction } from '@shared/domain/proactive'
+import type { Offer } from '@shared/domain/proactive'
 import type { AgentToken } from './agentToken'
 import type { InvestigationMark, ProactiveStore } from './proactiveStore'
 
@@ -119,7 +119,7 @@ export class Investigations {
 /** Starts a session on the offer's action. It is marked as soon as it has an id, before its claude launches, so the restrictions hold from the first start. */
 export async function startInvestigation(
   driver: InvestigationDriver, investigations: Investigations,
-  action: Extract<OfferAction, { kind: 'startSession' }>, offer: Pick<Offer, 'id'>,
+  action: { folderId: string; message: string; worktree?: unknown }, offer: Pick<Offer, 'id'>,
 ): Promise<string> {
   const { sessionId } = await driver.startSession(action.folderId, action.message, action.worktree, {
     investigate: true, onSessionId: (id) => { investigations.mark(id, offer.id) },

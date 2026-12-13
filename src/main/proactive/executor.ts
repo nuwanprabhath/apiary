@@ -15,11 +15,14 @@ export interface ExecutorDeps {
   sessions: SessionReads
   /** The GitLab username of the owner (from `glab auth status`), or null when unknown. */
   ownerGitlab: () => string | null
+  /** Whether Apiary itself retried this job (the project in the form the watcher uses), so the retry is not the person's. */
+  isOwnRetry: (project: string, jobId: number) => boolean
   now: () => number
   onUserSuperseded: (offer: Offer, at: number) => void
 }
 
 export interface Reservation { release(): void }
+export interface ExecOutcome { ran: boolean; text: string }
 
 const chosenAction = (offer: Offer): OfferAction | undefined => (offer.chosen === null ? undefined : offer.choices[offer.chosen])
 /** The action's own job, never the subject the agent wrote on the offer. */
@@ -62,50 +65,54 @@ export class Executor {
 
   investigationEnded(offerId: string): void { this.investigations.delete(offerId) }
 
-  async execute(offerId: string): Promise<string> {
+  async execute(offerId: string): Promise<string> { return (await this.executeOutcome(offerId)).text }
+
+  /** `ran` is true only when the action itself ran and succeeded. */
+  async executeOutcome(offerId: string): Promise<ExecOutcome> {
     const { service } = this.deps
-    if (this.running.has(offerId)) return 'Already running.'
+    const refused = (text: string): ExecOutcome => ({ ran: false, text })
+    if (this.running.has(offerId)) return refused('Already running.')
     const offer = service.offers.get(offerId)
     const action = offer === null ? undefined : chosenAction(offer)
-    if (offer === null || offer.state !== 'approved' || action === undefined) return 'Nothing to run.'
+    if (offer === null || offer.state !== 'approved' || action === undefined) return refused('Nothing to run.')
     const group = groupOf(action)
     if (this.deps.settings().groups[group] === 'off') {
       const why = `${group} is switched off in Settings → Regent → Proactive.`
       service.apply(offerId, { kind: 'report', text: why })
-      return why
+      return refused(why)
     }
     const slot = this.reserve(offer)
-    if (typeof slot === 'string') { service.apply(offerId, { kind: 'report', text: slot }); return slot }
+    if (typeof slot === 'string') { service.apply(offerId, { kind: 'report', text: slot }); return refused(slot) }
     this.running.add(offerId)
     try {
-      if (!spendApproval(service, offerId)) { slot.release(); return 'This offer was already used.' }
+      if (!spendApproval(service, offerId)) { slot.release(); return refused('This offer was already used.') }
       const stale = await this.preflight(offer, action)
       if (stale !== null) {
         slot.release()
         service.apply(offerId, { kind: 'supersede', why: stale })
-        return stale
+        return refused(stale)
       }
       const result = await this.deps.runner.run(action, offer)
       service.apply(offerId, { kind: 'report', text: result })
-      return result
+      return { ran: true, text: result }
     } catch (e) {
       slot.release()
       const text = `Failed: ${errorMessage(e)}`
       service.apply(offerId, { kind: 'report', text })
-      return text
+      return refused(text)
     } finally {
       this.running.delete(offerId)
     }
   }
 
   /** Why the action no longer fits, or null. */
-  private async preflight(offer: Offer, action: OfferAction): Promise<string | null> {
+  async preflight(offer: Offer, action: OfferAction): Promise<string | null> {
     if (action.kind === 'ciJob') {
       const job = await this.deps.pipelines.job(action.project, action.jobId)
       if (job === null) return 'The job is gone.'
       if (action.op === 'retry' && job.status !== 'failed' && job.status !== 'canceled') {
         const owner = this.deps.ownerGitlab()
-        if (owner !== null && job.userName === owner) {
+        if (owner !== null && job.userName === owner && !this.deps.isOwnRetry(action.project, job.id) && !this.deps.isOwnRetry(action.project, action.jobId)) {
           const at = this.deps.now()
           this.deps.onUserSuperseded(offer, at)
           return `You retried it yourself at ${timeOfDayAt(at)}.`

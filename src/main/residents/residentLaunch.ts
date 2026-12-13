@@ -2,7 +2,7 @@ import type { ResidentConfig } from '@shared/domain/residents'
 import { CLAUDE_SETTINGS_FILE } from './claudeSettings'
 import { cycleMinutesOf } from './cycle'
 import type { ResidentKind } from './kinds'
-import { RESIDENT_ALLOWED_TOOLS, type ResidentLaunch } from './residentChat'
+import { RESIDENT_ALLOWED_TOOLS, type ResidentLaunch } from './residentFlags'
 import type { ResidentPermissions } from './statusText'
 
 /** How a resident's claude is started, and the permissions that start gives it (what `apiary_status` reports). */

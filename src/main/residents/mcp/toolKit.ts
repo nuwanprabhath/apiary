@@ -2,7 +2,7 @@ import { errorMessage } from '@shared/errors'
 import { isRecord } from '@shared/guards'
 import { log } from '../../log/logger'
 import type { SessionId } from '@shared/domain/ids'
-import type { CheckBack, GatedCall, Goal, NewOfferInput, Offer, SubjectRef } from '@shared/domain/proactive'
+import type { CheckBack, GatedCall, Goal, NewOfferInput, Offer, OfferAction, SubjectRef } from '@shared/domain/proactive'
 import type { CardAnswer, CardPolicy, ResidentAttention, ResidentTurnOrigin } from '@shared/domain/residents'
 import type { SessionKnowledge } from '../../knowledge/types'
 import type { ResidentCapability } from '../kinds'
@@ -45,6 +45,12 @@ export interface ProactiveControl {
    * `report`, whether the action worked or not.
    */
   gate(call: GatedCall): { ok: true; offerId: string | null } | { ok: false; why: string }
+  /**
+   * What a write allowed without the person's own request owes the executor: the daily and retry caps, taken now, and the
+   * pre-flight (the job or session still fits). `release` gives the caps back when the write fails; `offerId` is the offer the
+   * gate spent, or null for a rule.
+   */
+  guard(action: OfferAction, offerId: string | null): Promise<{ ok: true; release(): void } | GuardRefusal>
   offer(input: NewOfferInput): Offer
   /** Adds a report to an offer (the `report` transition); the answer says so when there is no such offer. */
   report(offerId: string, text: string): string
@@ -53,11 +59,18 @@ export interface ProactiveControl {
   ciCard(op: 'retry' | 'cancel', project: string, jobId: number, skipCard: boolean): Promise<string | null>
   /** An allowlisted GET through glab, as text. */
   gitlabRead(path: string): Promise<string>
-  /** What started the turn now running for the calling resident. */
-  turnOrigin(): ResidentTurnOrigin
   goals: GoalControl
+  brief(b: BriefInput): Promise<string>
   /** Regent's own check-back at `at`; the clock wakes it then. */
   remindAt(at: number, about: string, subject?: SubjectRef): CheckBack
+}
+
+/** What the morning brief says; `proactive/slackFormat.ts` declares the same shape. */
+export interface BriefInput {
+  nightlies: string[]
+  doneForYou: string[]
+  goalsAtRisk: string[]
+  offers: Offer[]
 }
 
 export interface GoalControl {
@@ -79,6 +92,10 @@ export interface ResidentControl {
   ask(fromId: string, toName: string, text: string): { id: string; name: string }
   /** Runs the other resident's cycle now; throws, in words, when it cannot. */
   check(fromId: string, toName: string): { id: string; name: string }
+  /** The kind of a configured resident, enabled or not (a claude turned off mid-turn keeps running); null for an id that is none. */
+  kindOf(residentId: string): string | null
+  /** What started the turn the resident is in, or its last one (`own` before any). */
+  currentOrigin(residentId: string): ResidentTurnOrigin
 }
 
 /** What `approve_mr` and `request_user_action` reach for the resident the token names. */
@@ -131,6 +148,9 @@ export function tool<A>(spec: ToolSpec<A>): Tool {
     },
   }
 }
+
+/** `settled`: the offer the call spent already carries the reason (superseded or reported), so the caller reports nothing more. */
+export interface GuardRefusal { ok: false; why: string; settled: boolean }
 
 const REPORT_MAX = 500
 

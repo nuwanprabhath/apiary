@@ -1,5 +1,5 @@
 import { errorMessage } from '@shared/errors'
-import { GITLAB_PROJECT_SEGMENT, IMPORTANCES, isActionGroup, isOfferAction, isSubjectRef, type NewOfferInput, type OfferAction } from '@shared/domain/proactive'
+import { GITLAB_PROJECT_SEGMENT, IMPORTANCES, isActionGroup, isOfferAction, isSubjectRef, type NewOfferInput, type Offer, type OfferAction } from '@shared/domain/proactive'
 import { isOneOf } from '@shared/guards'
 import { GOAL_TOOLS } from './goalTools'
 import { fail, ok, reportSpent, text, tool, type Tool } from './toolKit'
@@ -34,6 +34,26 @@ function parseOffer(a: Record<string, unknown>): NewOfferInput | string {
   const signals = a.signalIds === undefined ? [] : a.signalIds
   if (!Array.isArray(signals) || !signals.every((s) => typeof s === 'string' && s.length <= 64)) return 'signalIds is a list of signal ids.'
   return { group: a.group, importance: a.importance, subject: a.subject, summary, why, choices, signalIds: signals as string[], ...(goalId === undefined ? {} : { goalId }) }
+}
+
+interface BriefArgs { nightlies: string[]; doneForYou: string[]; goalsAtRisk: string[]; offerIds: string[] }
+const BRIEF_ITEM_MAX = 300
+const BRIEF_LIST_MAX = 20
+const BRIEF_LIST = { type: 'array', maxItems: BRIEF_LIST_MAX, items: { type: 'string', maxLength: BRIEF_ITEM_MAX } }
+
+function briefList(v: unknown): string[] | null {
+  return Array.isArray(v) && v.length <= BRIEF_LIST_MAX && v.every((s) => typeof s === 'string' && s.length <= BRIEF_ITEM_MAX) ? (v as string[]) : null
+}
+
+function parseBrief(a: Record<string, unknown>): BriefArgs | string {
+  const nightlies = briefList(a.nightlies)
+  const doneForYou = briefList(a.doneForYou)
+  const goalsAtRisk = briefList(a.goalsAtRisk)
+  const offerIds = briefList(a.offerIds)
+  if (nightlies === null || doneForYou === null || goalsAtRisk === null || offerIds === null) {
+    return `nightlies, doneForYou, goalsAtRisk and offerIds are each a list of at most ${BRIEF_LIST_MAX} strings of at most ${BRIEF_ITEM_MAX} characters.`
+  }
+  return { nightlies, doneForYou, goalsAtRisk, offerIds }
 }
 
 interface CiArgs { op: 'retry' | 'cancel'; project: string; jobId: number; offerId: string | null }
@@ -94,17 +114,27 @@ export const PROACTIVE_TOOLS: Tool[] = [
       if (project === null || typeof a.jobId !== 'number' || !Number.isInteger(a.jobId) || a.jobId < 1) return 'project and jobId are required.'
       return a.offerId !== undefined && offerId === null ? 'offerId is an offer id.' : { op: a.op, project, jobId: a.jobId, offerId }
     },
-    run: (a, _c, deps) => withProactive(deps, async (c) => {
+    run: (a, call, deps) => withProactive(deps, async (c) => {
       const action: OfferAction = { kind: 'ciJob', op: a.op, project: a.project, jobId: a.jobId }
-      const origin = c.turnOrigin()
+      if (deps.residents.kindOf(call.residentId) === null) return fail('This call could not be tied to a resident, so nothing was done.')
+      const origin = deps.residents.currentOrigin(call.residentId)
       const gate = c.gate({ action, offerId: a.offerId, origin })
       if (!gate.ok) return fail(gate.why)
       const spent = gate.offerId
+      // An offer or a rule allowed it: no card, but the executor's caps and pre-flight still apply.
+      const allowed = origin !== 'user' && origin !== 'slack'
+      const held = allowed ? await c.guard(action, spent) : null
+      if (held !== null && !held.ok) {
+        if (!held.settled) reportSpent(c, spent, false, held.why)
+        return fail(held.why)
+      }
       try {
-        const done = await c.ciCard(a.op, a.project, a.jobId, spent !== null)
+        const done = await c.ciCard(a.op, a.project, a.jobId, allowed)
+        if (done === null) held?.release()
         reportSpent(c, spent, done !== null, done ?? 'the user said no.')
         return ok(done ?? 'The user said no. Nothing was done.')
       } catch (e) {
+        held?.release()
         reportSpent(c, spent, false, errorMessage(e))
         throw e
       }
@@ -120,6 +150,23 @@ export const PROACTIVE_TOOLS: Tool[] = [
       return path !== null && isAllowedReadPath(path) ? { path } : 'That path is not one gitlab_read may read.'
     },
     run: (a, _c, deps) => withProactive(deps, async (c) => ok(await c.gitlabRead(a.path))),
+  }),
+  tool<BriefArgs>({
+    name: 'send_brief', capability: OFFER,
+    description: 'Send the morning brief: what the nightlies did, what was done for the user, goals at risk, and the open offers (by id) worth their attention.',
+    inputSchema: {
+      type: 'object',
+      properties: { nightlies: BRIEF_LIST, doneForYou: BRIEF_LIST, goalsAtRisk: BRIEF_LIST, offerIds: BRIEF_LIST },
+      required: ['nightlies', 'doneForYou', 'goalsAtRisk', 'offerIds'],
+    },
+    parse: parseBrief,
+    run: (a, _c, deps) => withProactive(deps, async (c) => {
+      const open = c.list()
+      const unknown = a.offerIds.filter((id) => !open.some((o) => o.id === id))
+      if (unknown.length > 0) return fail(`No such offer: ${unknown.join(', ')}.`)
+      const offers: Offer[] = open.filter((o) => a.offerIds.includes(o.id))
+      return ok(await c.brief({ nightlies: a.nightlies, doneForYou: a.doneForYou, goalsAtRisk: a.goalsAtRisk, offers }))
+    }),
   }),
   ...GOAL_TOOLS,
 ]

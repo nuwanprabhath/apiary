@@ -74,5 +74,11 @@ export class OfferBook {
     this.byId.set(id, t.offer)
     return { ...t, found: true }
   }
+  markAutonomous(id: string): boolean {
+    const o = this.byId.get(id)
+    if (o === undefined || o.autonomous) return false
+    this.byId.set(id, { ...o, autonomous: true })
+    return true
+  }
   remove(id: string): void { this.byId.delete(id) }
 }
