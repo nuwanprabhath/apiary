@@ -42,6 +42,7 @@ All notable changes to Apiary are documented here. Format follows
 - On Slack, `off today`, `back`, `pause 2h`, `brief` and `goals` answer "Proactive mode is off." while it is off, instead of acting or staying silent.
 - Regent suggests a rule only for CI retries and cancels on one project, and counts only approvals whose action ran.
 - Proactive mode's clock keeps running when a routine's run cannot be recorded: the error is logged, check-backs still fire, and the routine is tried again on the next tick.
+- A hand-edited or partial `proactive` in settings.json is checked when Apiary starts: each missing or malformed field takes its default, so proactive mode reads as off and shadow mode as on unless the file says otherwise in the right form.
 
 ### Security
 
