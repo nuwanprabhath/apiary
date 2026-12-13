@@ -4,7 +4,7 @@ import { withoutPasteTags } from '@shared/text'
 /** How a skill's instructions begin when Claude Code loads them (measured on 2.1.302). */
 const SKILL_BASE = /^Base directory for this skill: (\S+)/
 
-const joinedText =(blocks: TranscriptBlock[]): string => blocks.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n')
+const joinedText = (blocks: TranscriptBlock[]): string => blocks.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n')
 
 /**
  * Text Claude Code put in the conversation for a tool, not from you: a `user` entry with `isMeta`

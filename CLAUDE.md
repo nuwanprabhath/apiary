@@ -126,6 +126,7 @@ When a check fires, its message names the replacement. The `apiary/*` rules are 
 | A main folder imports only the folders its row allows | dependency-cruiser `main-domain-edges`, built from `MAIN_EDGES` in `.dependency-cruiser.cjs` (a cycle outside `MAIN_PEER_GROUPS` throws) | move the shared piece down (`exec`, `util`, `fs`) or inject it |
 | A handler validates and delegates; no fs, process or store | dependency-cruiser `ipc-handlers-are-adapters` | move the work into a service in `main/<domain>/` |
 | A feature is imported only through its `index.ts`; no cycles; no orphan files | dependency-cruiser `renderer-feature-public-face`, `no-circular`, `no-orphans` | export from `index.ts`, lift the shared piece, or delete the file |
+| An operator has a space on each side (`const x = (…)`, never `const x =(…)`): no formatter runs, and five 1.109 tasks shipped the squeezed form | ESLint `space-infix-ops` | `npm run lint:fix` |
 | One import line per module (a separate `import type` line is fine) | ESLint `no-duplicate-imports` | merge them into one statement |
 | Imports respect the process: no `electron`/`node:*` in renderer or shared, no renderer in main | ESLint `no-restricted-imports`; `tsc` | `window.apiary`, or move the helper to `src/shared/` |
 | Components never touch `window.apiary` | `bridge-via-state`; `no-void-bridge-call` | a store or command in `src/renderer/state/` |

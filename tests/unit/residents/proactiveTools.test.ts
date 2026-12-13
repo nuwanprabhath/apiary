@@ -10,7 +10,7 @@ import type { ProactiveControl, ToolDeps } from '../../../src/main/residents/mcp
 const warn = vi.hoisted(() => vi.fn())
 vi.mock('../../../src/main/log/logger', () => ({ log: { warn, info: () => {}, debug: () => {}, error: () => {} } }))
 
-const SID ='11111111-1111-4111-8111-111111111111'
+const SID = '11111111-1111-4111-8111-111111111111'
 const stored: Offer = {
   id: 'o1', createdAt: 0, expiresAt: 1, group: 'ciWrite', importance: 'minor', signalIds: [], subject: { type: 'job', project: 'g/p', id: 1 },
   summary: 's', why: 'w', choices: [{ kind: 'ciJob', op: 'retry', project: 'g/p', jobId: 1 }], state: 'offered', chosen: null, answers: [], reports: [], autonomous: false,

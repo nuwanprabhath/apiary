@@ -55,6 +55,8 @@ export default defineConfig([
       eqeqeq: ['error', 'always'],
       'no-console': ['error', { allow: ['warn', 'error'] }],
       'prefer-const': 'error',
+      // No formatter runs here, so `const x =(…)` left by an edit that ate a space reaches review.
+      'space-infix-ops': 'error',
       // One import line per module (a separate `import type` line is fine): the 1.38 barrel rewrite
       // left the same module imported on two or three lines in 14 places.
       'no-duplicate-imports': ['error', { allowSeparateTypeImports: true }],

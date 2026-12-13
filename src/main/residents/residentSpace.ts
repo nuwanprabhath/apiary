@@ -124,7 +124,7 @@ export class ResidentSpace {
     if (key.trim() === '' || key.length > NOTE_KEY_MAX) throw new Error(`A note key is 1 to ${String(NOTE_KEY_MAX)} characters.`)
     if (text.length > NOTE_TEXT_MAX) throw new Error(`A note is at most ${String(NOTE_TEXT_MAX)} characters.`)
     const notes = this.notes()
-    if (!Object.hasOwn(notes, key) &&Object.keys(notes).length >= NOTES_MAX) throw new Error(`There are already ${String(NOTES_MAX)} notes; replace one instead.`)
+    if (!Object.hasOwn(notes, key) && Object.keys(notes).length >= NOTES_MAX) throw new Error(`There are already ${String(NOTES_MAX)} notes; replace one instead.`)
     this.ensure()
     this.notesStore.save({ notes: { ...notes, [key]: text } })
   }
