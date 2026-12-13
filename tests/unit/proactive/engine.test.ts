@@ -34,13 +34,14 @@ function harness(opts: { presence?: Presence; settings?: Partial<ProactiveSettin
   const woken: string[] = []
   const calls = {
     inApp: [] as { offer: Offer; notify: boolean }[], slack: [] as Offer[], slackBatch: [] as Offer[][],
-    brief: [] as string[], awayCard: [] as string[], execute: [] as string[], clear: 0,
+    report: [] as { offer: Offer; text: string }[], brief: [] as string[], awayCard: [] as string[], execute: [] as string[], clear: 0,
   }
   const deliver: Deliver = {
     inApp: (offer, notify) => { calls.inApp.push({ offer, notify }) },
     slack: async (offer) => { if (state.slackFails) throw new Error('slack is down'); calls.slack.push(offer) },
     slackBatch: async (offers) => { if (state.slackFails) throw new Error('slack is down'); calls.slackBatch.push(offers) },
     brief: async (_b, reach) => { calls.brief.push(reach) },
+    report: async (offer, text) => { if (state.slackFails) throw new Error('slack is down'); calls.report.push({ offer, text }) },
     awayCard: (text) => { calls.awayCard.push(text) },
   }
   const service = new ProactiveService({
@@ -173,6 +174,34 @@ describe('Engine offers', () => {
     expect(h.calls.slackBatch).toHaveLength(0)
     await h.advance(30 * MIN)
     expect(h.calls.slackBatch.map((os) => os.map((o) => o.id))).toEqual([[b.id]])
+  })
+
+  it("a report on an offer that has a Slack post goes to that post's thread; one with no post, or without proactiveSlack, goes nowhere", async () => {
+    const h = harness({ presence: AWAY })
+    const posted = h.offer({ slack: { channel: 'C1', ts: '5.1' } })
+    const unposted = h.offer()
+    h.service.apply(posted.id, { kind: 'report', text: 'Retried job 101' })
+    h.service.apply(unposted.id, { kind: 'report', text: 'Retried job 102' })
+    await h.settle()
+    expect(h.calls.report.map((r) => [r.offer.id, r.text])).toEqual([[posted.id, 'Retried job 101']])
+    const other = h.offer({ slack: { channel: 'C1', ts: '5.2' } })
+    h.state.slack = false
+    h.service.apply(other.id, { kind: 'supersede', why: 'The job is gone.' })
+    await h.settle()
+    expect(h.calls.report).toHaveLength(1)
+  })
+
+  it("a superseded offer's reason reaches its thread, and a shadow-mode engine posts nothing", async () => {
+    const h = harness({ presence: AWAY })
+    const a = h.offer({ slack: { channel: 'C1', ts: '5.1' } })
+    h.service.apply(a.id, { kind: 'supersede', why: 'You retried it yourself.' })
+    await h.settle()
+    expect(h.calls.report.map((r) => r.text)).toEqual(['You retried it yourself.'])
+    h.set({ shadow: true })
+    const b = h.offer({ slack: { channel: 'C1', ts: '5.2' } })
+    h.service.apply(b.id, { kind: 'report', text: 'x' })
+    await h.settle()
+    expect(h.calls.report).toHaveLength(1)
   })
 
   it('without proactiveSlack the offer is shown in the app instead', async () => {

@@ -53,7 +53,9 @@ export class Engine {
 
   constructor(private readonly d: EngineDeps) {
     this.limiter = new ReachLimiter(d.now)
-    this.unsubscribe = d.service.onAnswered((offer, t) => { this.answered(offer, t) })
+    const stopAnswers = d.service.onAnswered((offer, t) => { this.answered(offer, t) })
+    const stopReports = d.service.onReported((offer, text) => { this.reported(offer, text) })
+    this.unsubscribe = () => { stopAnswers(); stopReports() }
     this.armTick()
   }
 
@@ -80,6 +82,13 @@ export class Engine {
       return
     }
     fireAndForget(this.deliver(offer), 'proactive')
+  }
+
+  /** The thread of an offer already posted to Slack hears what came of it; consent and the mode gate it like every proactive post. */
+  private reported(offer: Offer, text: string): void {
+    const s = this.d.settings()
+    if (this.disposed || !s.enabled || s.shadow || !this.d.allows('proactiveSlack')) return
+    fireAndForget(this.d.deliver.report(offer, text).catch((e: unknown) => { log.warn('proactive', 'follow-up to Slack failed', { error: errorMessage(e) }) }), 'proactive')
   }
 
   /** Called by `send_brief`: it follows the reach ladder but not the Slack rate limit. */

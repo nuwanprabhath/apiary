@@ -13,6 +13,8 @@ export interface Deliver {
   slack(offer: Offer): Promise<void>
   slackBatch(offers: Offer[]): Promise<void>
   brief(b: Brief, reach: Reach): Promise<void>
+  /** What came of an offer that has a Slack post, as a reply in its thread. */
+  report(offer: Offer, text: string): Promise<void>
   awayCard(text: string): void
 }
 

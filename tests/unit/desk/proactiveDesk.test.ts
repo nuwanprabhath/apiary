@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { log } from '../../../src/main/log/logger'
 import type { Offer, OfferAnswer } from '@shared/domain/proactive'
-import { postBrief, postOffer, proactiveDesk } from '../../../src/main/desk/proactiveDesk'
+import { postBrief, postOffer, postReport, proactiveDesk } from '../../../src/main/desk/proactiveDesk'
 import type { ProactiveDeskControl } from '../../../src/main/desk/deskPiece'
 import { anOffer } from '../proactive/offerFixture'
 import { deskWorld } from './deskWorld'
@@ -72,6 +72,36 @@ describe('proactive desk', () => {
     expect(posts.every((p) => p.thread === null)).toBe(true)
     expect(recorded.map((r) => r.id)).toEqual(['a', 'b'])
     expect(recorded.map((r) => r.ts)).toEqual([posts[1]?.ts, posts[2]?.ts])
+  })
+  it('a brief naming an offer the engine is still posting waits for that post and makes no second one', async () => {
+    const w = await deskWorld()
+    const { c, recorded } = control()
+    const offer = anOffer({ id: 'a' })
+    const first = postOffer(w.bridge, c, offer, opts)
+    await postBrief(w.bridge, c, { nightlies: [], doneForYou: [], goalsAtRisk: [], offers: [offer] }, opts)
+    await first
+    expect(w.slack.posts().filter((p) => p.text.includes(offer.summary) && p.text.includes('Reply'))).toHaveLength(1)
+    expect(recorded).toHaveLength(1)
+  })
+  it('a brief names an offer that already has a post but does not post it again', async () => {
+    const w = await deskWorld()
+    const { c, recorded } = control()
+    const posted = anOffer({ id: 'a', slack: { channel: 'C0FAKE001', ts: '5.1' } })
+    await postBrief(w.bridge, c, { nightlies: [], doneForYou: [], goalsAtRisk: [], offers: [posted, anOffer({ id: 'b' })] }, opts)
+    const posts = w.slack.posts()
+    expect(posts).toHaveLength(2)
+    expect(posts[0]?.text).toContain(posted.summary)
+    expect(recorded.map((r) => r.id)).toEqual(['b'])
+  })
+  it("postReport posts the report in the offer's thread, with its text made inert", async () => {
+    const w = await deskWorld()
+    await postReport(w.bridge, anOffer({ slack: { channel: 'C0FAKE001', ts: '5.1' } }), 'Retried <!channel> job 11', opts)
+    expect(w.slack.posts().at(-1)).toMatchObject({ thread: '5.1', text: 'Retried &lt;!channel&gt; job 11' })
+  })
+  it('postReport says nothing for an offer with no post', async () => {
+    const w = await deskWorld()
+    await postReport(w.bridge, anOffer(), 'Retried job 11', opts)
+    expect(w.slack.posts()).toHaveLength(0)
   })
   it("a reply in a brief offer's own thread answers that offer", async () => {
     const w = await deskWorld()
