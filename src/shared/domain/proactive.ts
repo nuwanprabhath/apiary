@@ -153,9 +153,14 @@ export interface RuleScope {
   folderId?: string
 }
 
-/** The scope keys that narrow a rule: `gate.ts` checks project and folder on a call, the engine job name and failure kind on an offer. `scheduleId` is none of these. */
-const ENFORCED_SCOPE_KEYS = ['project', 'folderId', 'jobPattern', 'failureKind'] as const
-export const hasEnforcedScope = (scope: RuleScope): boolean => ENFORCED_SCOPE_KEYS.some((k) => scope[k] !== undefined)
+/**
+ * Which scope keys narrow a rule: `gate.ts` checks project and folder on a call, the engine job name
+ * and failure kind on an offer; nothing checks `scheduleId`. A key added to `RuleScope` does not
+ * compile until it is listed here.
+ */
+const SCOPE_NARROWS: Record<keyof RuleScope, boolean> = { project: true, folderId: true, jobPattern: true, failureKind: true, scheduleId: false }
+export const hasEnforcedScope = (scope: RuleScope): boolean =>
+  (Object.keys(SCOPE_NARROWS) as (keyof RuleScope)[]).some((k) => SCOPE_NARROWS[k] && scope[k] !== undefined)
 
 export interface LearnedRule {
   id: string
