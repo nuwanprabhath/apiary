@@ -78,6 +78,21 @@ describe('UI: Settings → Privacy', () => {
     await reviewUi('privacy withdraw confirm', { widths: WIDTHS })
   })
 
+  it('privacy: withdraw confirm for the proactive features (long checkbox labels)', async () => {
+    await openPrivacy((f) => {
+      const grant = { grantedAt: Date.now(), source: 'user' as const }
+      f.state.settings = { ...f.state.settings, privacyConsents: { proactiveSlack: grant, proactiveRegent: grant } }
+    })
+    await userEvent.click(page.getByTestId('privacy-withdraw-proactiveSlack'))
+    await until(() => q('privacy-withdraw-dialog') !== null)
+    await reviewUi('privacy withdraw proactive slack', { widths: WIDTHS })
+    await userEvent.click(page.getByTestId('privacy-withdraw-cancel'))
+    await until(() => q('privacy-withdraw-dialog') === null)
+    await userEvent.click(page.getByTestId('privacy-withdraw-proactiveRegent'))
+    await until(() => q('privacy-withdraw-dialog') !== null)
+    await reviewUi('privacy withdraw proactive regent', { widths: WIDTHS })
+  })
+
   it('privacy: purge dialog', async () => {
     await openPrivacy()
     await userEvent.click(page.getByTestId('privacy-purge'))
