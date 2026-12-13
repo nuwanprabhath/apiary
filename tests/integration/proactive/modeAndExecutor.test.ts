@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Signal } from '@shared/domain/proactive'
 import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
 import { stays } from '../../fixtures/stays'
-import { buildWorld, EXISTING, NIGHT, PROJECT, type World } from './support'
+import { buildWorld, consents, EXISTING, NIGHT, PROJECT, type World } from './support'
 
 const SLOW = { timeout: 30_000 }
 let world: World | null = null
@@ -75,6 +75,20 @@ describe("shadow mode stops Regent's own writes", () => {
     writeFileSync(join(w.home, 'release-go'), '')
     await vi.waitFor(() => { expect(failed(w, 'send_to_session')).toBe(true) }, SLOW)
     expect(said(w).join('\n')).toMatch(/proactive mode is off/i)
+    expect(send).not.toHaveBeenCalled()
+  }, 60_000)
+
+  it('with the proactiveRegent consent withdrawn mid-turn, a write its group allows is refused', async () => {
+    world = await buildWorld()
+    const w = world
+    mode(w)
+    const send = vi.spyOn(w.driver, 'send')
+    w.script({ '[Proactive signals': [{ text: 'Thinking about it first.', until: 'go' }, { mcp: 'send_to_session', args: { sessionId: EXISTING, text: 'late' } }, { text: 'Sent.' }] })
+    wake(w)
+    await vi.waitFor(() => { expect(wakesSent(w)).toBe(1) }, SLOW)
+    w.settings.patch({ privacyConsents: consents(['proactiveRegent']) })
+    writeFileSync(join(w.home, 'release-go'), '')
+    await vi.waitFor(() => { expect(failed(w, 'send_to_session')).toBe(true) }, SLOW)
     expect(send).not.toHaveBeenCalled()
   }, 60_000)
 })

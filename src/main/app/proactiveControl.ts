@@ -44,6 +44,8 @@ export interface ControlDeps {
   /** The calling resident's own card, so the person sees what is about to run. */
   askCard: (tool: string, summary: string, waitMs: number | null) => Promise<CardAnswer>
   now: () => number
+  /** Whether the `proactiveRegent` consent holds now; without it no turn but the person's own may write. */
+  consented: () => boolean
 }
 
 /** `ProactiveControl` plus the brief, which Regent's tools and the desk's command both send. */
@@ -70,6 +72,7 @@ const describeAction = (a: OfferAction): string => {
 }
 
 const OFF_SENTENCE = 'Proactive mode is off, so nothing was done.'
+const NO_CONSENT_SENTENCE = 'Proactive Regent has no consent in Settings → Privacy, so nothing was done.'
 const SHADOW_SENTENCE = 'Shadow mode is on, so nothing was run. It is noted as "Would have run".'
 
 export function proactiveControl(d: ControlDeps): ProactiveControlParts {
@@ -77,6 +80,7 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
     const s = d.settings()
     // A person's own request is never held back; everything else obeys the mode.
     if (call.origin !== 'user' && call.origin !== 'slack') {
+      if (!d.consented()) return { ok: false, why: NO_CONSENT_SENTENCE }
       if (!s.enabled) return { ok: false, why: OFF_SENTENCE }
       if (s.shadow) {
         // A call refused anyway gets its normal refusal, not a "Would have run" it never could have.

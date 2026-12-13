@@ -181,6 +181,9 @@ export class Engine {
     this.held = []
     this.dueDuringPause = []
     this.editsDuringPause = []
+    // The running routine's turn loses what its routine allowed.
+    this.routine = null
+    this.inFlight = 0
   }
 
   dispose(): void {

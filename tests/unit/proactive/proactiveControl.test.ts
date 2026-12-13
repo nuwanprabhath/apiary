@@ -12,7 +12,7 @@ import { anOffer } from './offerFixture'
 
 const RETRY: OfferAction = { kind: 'ciJob', op: 'retry', project: 'g/p', jobId: 7 }
 
-function build(settings: Partial<ProactiveSettings>, stale: string | null = null) {
+function build(settings: Partial<ProactiveSettings>, stale: string | null = null, consent = { given: true }, routineAllowsInvestigate = false) {
   vi.useFakeTimers()
   const dir = mkdtempSync(join(tmpdir(), 'pcontrol-'))
   const store = new ProactiveStore({ main: join(dir, 'p.json'), actions: join(dir, 'a.json') })
@@ -21,14 +21,35 @@ function build(settings: Partial<ProactiveSettings>, stale: string | null = null
   const release = vi.fn()
   const control = proactiveControl({
     service, settings: () => merged, goals: {} as never, checkBacks: { add: (at, about) => ({ id: 'c', at, about }) },
-    engine: { offered: () => {}, currentRoutine: () => null, brief: async () => {} },
+    engine: { offered: () => {}, currentRoutine: () => (routineAllowsInvestigate ? { id: 'r', name: 'R', enabled: true, days: [1], time: '06:00', instructions: 'x', allowsInvestigate: true } : null), brief: async () => {} },
     queue: { agentGet: async () => null, ciJob: async () => '', job: async () => null },
     executor: { reserve: () => ({ release }), preflight: async () => stale },
-    askCard: async () => 'deny', now: () => 1,
+    askCard: async () => 'deny', now: () => 1, consented: () => consent.given,
   })
   return { service, control, release }
 }
 afterEach(() => { vi.useRealTimers() })
+
+describe('the proactiveRegent consent', () => {
+  it('withdrawn mid-turn, an act-group call, a rule-covered call and a routine investigation are refused; the person\'s own calls are not', () => {
+    const consent = { given: true }
+    const rule = { id: 'r1', group: 'ciWrite' as const, mode: 'act' as const, scope: { project: 'g/p' }, source: 'suggested' as const, createdAt: 0, evidence: { offerIds: [], actionIds: [] } }
+    const { control } = build({ groups: { ...PROACTIVE_DEFAULTS.groups, nudgeSession: 'act' }, rules: [rule] }, null, consent, true)
+    const nudge: OfferAction = { kind: 'sendToSession', sessionId: 's', message: 'go on' }
+    const investigate: OfferAction = { kind: 'startSession', folderId: 'f', message: 'look', investigate: true }
+    expect(control.gate({ action: nudge, offerId: null, origin: 'proactive' }).ok).toBe(true)
+    consent.given = false
+    for (const action of [nudge, RETRY, investigate]) {
+      for (const origin of ['proactive', 'note', 'own', 'cycle'] as const) {
+        const verdict = control.gate({ action, offerId: null, origin })
+        expect(verdict.ok).toBe(false)
+        expect(verdict.ok === false && verdict.why).toMatch(/consent/i)
+      }
+    }
+    expect(control.gate({ action: nudge, offerId: null, origin: 'user' }).ok).toBe(true)
+    expect(control.gate({ action: RETRY, offerId: null, origin: 'slack' }).ok).toBe(true)
+  })
+})
 
 describe('a write an approved offer allowed', () => {
   it('moves the offer to superseded with the reason when the pre-flight finds it stale', async () => {

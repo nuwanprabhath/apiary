@@ -173,6 +173,35 @@ function regentId(settings: SettingsService): string {
   return found.id
 }
 
+/** The pipelines the goals ask to watch: `sync` follows the goal board, `clear` unwatches them all. */
+function goalWatches(board: GoalBoardImpl, pipelines: PipelinesWatcher, now: () => number): { sync(): void; clear(): void } {
+  let watched = new Map<string, SubjectRef>()
+  return {
+    sync: () => {
+      const next = new Map(board.watched().map((x) => [subjectKey(x), x]))
+      for (const subject of next.values()) pipelines.watch(subject, board.dueToday(subject, new Date(now())))
+      for (const [key, subject] of watched) if (!next.has(key)) pipelines.unwatch(subject)
+      watched = next
+    },
+    clear: () => {
+      for (const subject of watched.values()) pipelines.unwatch(subject)
+      watched = new Map()
+    },
+  }
+}
+
+/** Hands the tools the control only while the mode runs and the `proactiveRegent` consent holds; follows both. */
+function controlHandover(gate: Pick<PrivacyGate, 'allows' | 'onChange'>, set: (c: ProactiveControlParts | null) => void, control: ProactiveControlParts, running: () => boolean): { update(): void; dispose(): void } {
+  let handed = false
+  const update = (): void => {
+    const next = running() && gate.allows('proactiveRegent')
+    if (next === handed) return
+    handed = next
+    set(next ? control : null)
+  }
+  return { update, dispose: gate.onChange(update) }
+}
+
 /** The engine and everything it drives, over `base`. Built by `createContainer`; nothing runs until `start`. */
 export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs): ProactiveRuntime {
   const { service, store } = base
@@ -236,40 +265,35 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
   const control = proactiveControl({
     service, settings, engine, queue, executor, goals: board, checkBacks: clock, now,
     askCard: (tool, summary, waitMs) => o.residents.outside.askCard(regent(), tool, summary, waitMs),
+    consented: () => gate.allows('proactiveRegent'),
   })
 
-  let watched = new Map<string, SubjectRef>()
-  function syncWatches(): void {
-    const next = new Map(board.watched().map((x) => [subjectKey(x), x]))
-    for (const subject of next.values()) pipelines.watch(subject, board.dueToday(subject, new Date(now())))
-    for (const [key, subject] of watched) if (!next.has(key)) pipelines.unwatch(subject)
-    watched = next
-  }
+  const watches = goalWatches(board, pipelines, now)
+  const syncWatches = (): void => { watches.sync() }
 
   const unwire = wireService({
     service, settings, saveSettings: (next) => { o.settings.patch({ proactive: next }) }, queue, residents: o.residents,
     sink, enabled: () => settings().enabled, now,
   })
   let running = false
+  const handover = controlHandover(gate, o.setControl, control, () => running)
   const offChat = o.chat.onState((state) => { sessions.hear(state); if (running) sessionFeed.hear(state) })
   const reconcile = (started: boolean): void => {
     const on = started && settings().enabled
     if (on === running) return
     running = on
+    handover.update()
     if (on) {
-      o.setControl(control)
       probeHost.start()
       sessionFeed.start()
       clock.start()
       syncWatches()
       if (gate.allows('gitlabWatching')) fireAndForget(owner.load().catch((e: unknown) => { log.warn('proactive', 'GitLab user unknown', { error: errorMessage(e) }) }), 'proactive')
     } else {
-      o.setControl(null)
       probeHost.stop()
       sessionFeed.stop()
       clock.stop()
-      for (const subject of watched.values()) pipelines.unwatch(subject)
-      watched = new Map()
+      watches.clear()
     }
   }
 
@@ -296,6 +320,7 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
     },
     dispose: () => {
       unwire()
+      handover.dispose()
       offSlot()
       offTurn()
       offChat()
