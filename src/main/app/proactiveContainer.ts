@@ -36,7 +36,8 @@ import { ProactiveService, type ProactiveServiceDeps } from '../proactive/proact
 import { ProactiveStore } from '../proactive/proactiveStore'
 import type { ContainerPaths } from './containerPaths'
 import { actionRunner, deliverTo, glabExec, ownerReader, SessionTurns, type InvestigationStarter } from './proactiveAdapters'
-import { deskControl, proactiveControl, type ProactiveControlParts } from './proactiveControl'
+import { ciJobs, deskControl, proactiveControl, type ProactiveControlParts } from './proactiveControl'
+import type { CiJobs } from '../residents/mcp/toolKit'
 import { PresenceProbes, type FocusSource, type PowerSource } from './proactiveProbes'
 import { ProbeHost } from './proactiveProbeHost'
 import { sessionSignals } from './proactiveSessions'
@@ -60,6 +61,8 @@ export interface ProactiveRuntime {
   sessions: SessionTurns
   executor: Executor
   control: ProactiveControlParts
+  /** The person's own CI job ops (`ci_job` in their turn), whatever the mode. */
+  ciJobs: CiJobs
   /** What the Slack desk reaches. */
   desk: ProactiveDeskControl
   /** Starts the clock, watchers and probes while proactive mode is on, and follows the setting. Returns how to stop. */
@@ -299,6 +302,7 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
 
   return {
     engine, clock, pipelines, sessions, executor, control, desk,
+    ciJobs: ciJobs({ queue, askCard: (id, tool, summary, waitMs) => o.residents.outside.askCard(id, tool, summary, waitMs) }),
     start: (env) => {
       notify = env.notify
       focused = () => env.focus.focused()

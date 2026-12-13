@@ -34,6 +34,14 @@ export interface ToolDeps {
   desk?: () => DeskControls | null
   /** Proactive mode's gate, offers and reads; null (or absent) while the mode is off. */
   proactive?: () => ProactiveControl | null
+  /** The person's own CI job ops behind their card, whatever proactive mode is doing; null (or absent) where none is wired. */
+  ciJobs?: () => CiJobs | null
+}
+
+/** A CI job op the person asked for: their card in the resident's chat, then glab on Allow. */
+export interface CiJobs {
+  /** What glab said, or null when the person did not allow it. */
+  run(residentId: string, op: 'retry' | 'cancel', project: string, jobId: number): Promise<string | null>
 }
 
 /** What the offer tools and the write-tool gate reach; the container's adapter implements it. */

@@ -76,10 +76,23 @@ describe('proactive tools', () => {
     expect(r.isError).toBe(true)
     expect(r.text).toMatch(/proactive mode is off/i)
   })
-  it('ci_job in a reactive turn calls ciCard and returns its result', async () => {
+  it('ci_job in the person\'s own turn shows the card through ciJobs, whether proactive mode is on or off, and never the gate', async () => {
     const c = control()
-    expect(await call('ci_job', { op: 'retry', project: 'g/p', jobId: 1 }, deps(c, {}, 'user'))).toEqual({ text: 'Retried.', isError: false })
-    expect(c.ciCard).toHaveBeenCalledWith('retry', 'g/p', 1, false)
+    for (const control of [c, null]) {
+      const run = vi.fn(async (_id: string, _op: string, _project: string, _jobId: number): Promise<string | null> => 'Retried.')
+      for (const origin of ['user', 'slack'] as const) {
+        const d: ToolDeps = { ...deps(control, {}, origin), ciJobs: () => ({ run }) }
+        expect(await call('ci_job', { op: 'retry', project: 'g/p', jobId: 1 }, d)).toEqual({ text: 'Retried.', isError: false })
+      }
+      expect(run.mock.calls).toEqual([['regent', 'retry', 'g/p', 1], ['regent', 'retry', 'g/p', 1]])
+    }
+    expect(c.gate).not.toHaveBeenCalled()
+    expect(c.ciCard).not.toHaveBeenCalled()
+  })
+  it('ci_job in the person\'s own turn: a no on the card runs nothing and says so; with no CI wiring it says so', async () => {
+    const d: ToolDeps = { ...deps(null, {}, 'user'), ciJobs: () => ({ run: async () => null }) }
+    expect(await call('ci_job', { op: 'cancel', project: 'g/p', jobId: 1 }, d)).toEqual({ text: 'The user said no. Nothing was done.', isError: false })
+    expect((await call('ci_job', { op: 'cancel', project: 'g/p', jobId: 1 }, deps(null, {}, 'user'))).isError).toBe(true)
   })
   it('ci_job in a proactive turn needs the gate, and skips the card when allowed', async () => {
     const refused = control({ gate: () => ({ ok: false, why: 'Make an offer first.' }) })

@@ -242,7 +242,8 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   })
   const proactiveSlot: { control: ProactiveControlParts | null; agentEnv: () => Promise<Record<string, string>> } = { control: null, agentEnv: () => Promise.resolve({}) }
   const residents = createResidents({
-    proactive: () => proactiveSlot.control, agentEnv: () => proactiveSlot.agentEnv(),
+    // The runtime is built below; a tool runs only once the app has started, after it.
+    proactive: () => proactiveSlot.control, ciJobs: () => proactiveRuntime.ciJobs, agentEnv: () => proactiveSlot.agentEnv(),
     settingsService, paths, store, accounts, knowledge, tabRegistry, service, ipcState, windowManager, virtualContents,
     version: inputs.appVersion, resourcesDir: inputs.resourcesDir, privacyGate, isolation: memory.isolation,
   })

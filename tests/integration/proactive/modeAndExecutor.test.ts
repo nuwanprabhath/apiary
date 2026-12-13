@@ -93,6 +93,29 @@ describe("shadow mode stops Regent's own writes", () => {
   }, 60_000)
 })
 
+describe('ci_job on the person\'s own request', () => {
+  it('with proactive mode off, a user turn shows the card, and on Allow glab ci retry runs; a proactive turn is still refused', async () => {
+    world = await buildWorld()
+    const w = world
+    mode(w, { enabled: false })
+    const offCards = w.residents.onPermissions((id, requests) => {
+      for (const r of requests) if (r.tool === 'glab ci retry') w.residents.answerPermission(id, r.requestId, true)
+    })
+    w.script({
+      'retry job 7': [{ mcp: 'ci_job', args: { op: 'retry', project: PROJECT, jobId: 7 } }, { text: 'Retried.' }],
+      '[Proactive signals': [{ mcp: 'ci_job', args: { op: 'cancel', project: PROJECT, jobId: 7 } }, { text: 'Cancelled.' }],
+    })
+    await w.residents.send('regent', 'retry job 7')
+    await vi.waitFor(() => { expect(w.glabCalls().filter((c) => c[0] === 'ci')).toEqual([['ci', 'retry', '7', '-R', PROJECT]]) }, SLOW)
+    await vi.waitFor(() => { expect(said(w).join('\n')).toContain('Retried.') }, SLOW)
+    expect(said(w).join('\n')).not.toMatch(/MCP FAILED/)
+    await w.residents.outside.sendProactive('regent', '[Proactive signals none]\nnothing')
+    await vi.waitFor(() => { expect(failed(w, 'ci_job')).toBe(true) }, SLOW)
+    expect(w.glabCalls().filter((c) => c[0] === 'ci' && c[1] === 'cancel')).toEqual([])
+    offCards()
+  }, 60_000)
+})
+
 describe("Apiary's own notes for an open Slack task", () => {
   const RESUME = { mcp: 'send_to_session', args: { sessionId: EXISTING, text: 'please continue' } }
 
