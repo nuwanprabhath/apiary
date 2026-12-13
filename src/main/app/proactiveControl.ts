@@ -170,13 +170,12 @@ export function deskControl(d: DeskControlDeps): ProactiveDeskControl {
     pause: (ms) => { d.engine.pause(ms) },
     brief: async () => { await d.engine.brief(briefOf(d.service.offers.all(), open(), d.now())) },
     goals: open,
-    recordPost: (offerId, channel, ts) => {
+    recordPost: (offerId, channel, ts, shown) => {
       const offer = d.service.offers.get(offerId)
       if (offer === null || offer.slack !== undefined) return
       d.service.offers.remove(offerId)
-      d.service.addOffer({ ...offer, slack: { channel, ts } })
+      d.service.addOffer({ ...offer, slack: { channel, ts, ...shown } })
     },
     nameUsers: () => d.settings().nameUsersInSlack,
-    describe: (a) => d.service.describeChoices({ choices: [a] })[0] ?? { resolved: false, name: 'a target Apiary cannot name', detail: '' },
   }
 }

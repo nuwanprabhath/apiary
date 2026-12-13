@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { briefText, cutChoice, offerText, parseAnswer, plainForSlack } from '../../../src/main/proactive/slackFormat'
+import { briefText, offerPost, offerText, parseAnswer, plainForSlack, unshownReply } from '../../../src/main/proactive/slackFormat'
 import { SLACK_POST_LIMIT } from '@shared/domain/slack'
 import { splitForSlack } from '../../../src/main/slack/slackText'
 import { anOffer } from './offerFixture'
@@ -30,9 +30,40 @@ describe('Slack offer text shows what a yes approves', () => {
     expect(t).toContain('cannot find')
   })
   const ask = (...lengths: number[]) => anOffer({ choices: lengths.map((n) => ({ kind: 'askResident' as const, residentId: 'r', message: 'x'.repeat(n) })) })
-  it('cutChoice gives the sentence for a long message and null for a short one', () => {
-    expect(cutChoice(ask(2000), 0, opts)).toMatch(/2000 characters; open Apiary/)
-    expect(cutChoice(ask(5), 0, opts)).toBeNull()
+  /** The offer as Apiary records it after posting: what the sent post showed, kept on the offer. */
+  const posted = (o: ReturnType<typeof ask>, o2 = opts) => {
+    const { text, shown, cut } = offerPost(o, o2)
+    return { text, offer: { ...o, slack: { channel: 'C', ts: '1.1', shown, cut } } }
+  }
+  it('a long message is refused with its length and a short one is accepted, judged by the recorded post', () => {
+    expect(unshownReply(posted(ask(2000)).offer, 0)).toMatch(/2000 characters; open Apiary/)
+    expect(unshownReply(posted(ask(5)).offer, 0)).toBeNull()
+  })
+  it('a record with no lists shows nothing in full: a text choice is refused as cut, a CI job as not in the post', () => {
+    expect(unshownReply({ ...ask(5), slack: { channel: 'C', ts: '1' } }, 0)).toMatch(/5 characters; open Apiary/)
+    expect(unshownReply({ ...anOffer(), slack: { channel: 'C', ts: '1' } }, 0)).toMatch(/not in the Slack post/)
+  })
+  it('a choice posted cut stays refused after its session title changes to something short', () => {
+    const o = anOffer({ choices: [{ kind: 'sendToSession', sessionId: 'abcd1234-ffff', message: 'm'.repeat(1490) }, { kind: 'sendToSession', sessionId: 'abcd1234-ffff', message: 'n'.repeat(1490) }, { kind: 'sendToSession', sessionId: 'abcd1234-ffff', message: 'o'.repeat(1490) }] })
+    const longTitle = { ...opts, describe: () => ({ resolved: true, name: 'T'.repeat(300), detail: 'abcd1234' }) }
+    const { offer } = posted(o, longTitle)
+    const cutOnes = offer.slack.cut
+    expect(cutOnes.length).toBeGreaterThan(0)
+    // The title is short now; recomputing would fit all three, the record does not change.
+    expect(offerPost(o, { ...opts, describe: () => ({ resolved: true, name: 'T', detail: '' }) }).cut.length).toBeLessThan(cutOnes.length)
+    for (const i of cutOnes) expect(unshownReply(offer, i)).toMatch(/1490 characters; open Apiary/)
+  })
+  it('a choice the last-resort clip dropped is refused as not in the post; one shown in full is accepted', () => {
+    const o = anOffer({ why: 'w'.repeat(200), choices: [{ kind: 'ciJob', op: 'retry', project: 'g/p', jobId: 1 }, { kind: 'ciJob', op: 'cancel', project: 'g/p', jobId: 2 }] })
+    const huge = { ...o, summary: 's'.repeat(4000) }
+    const p = posted(huge)
+    expect(p.text.length).toBeLessThanOrEqual(SLACK_POST_LIMIT)
+    expect(p.offer.slack.shown).toEqual([])
+    expect(unshownReply(p.offer, 1)).toMatch(/not in the Slack post; open Apiary to answer it/)
+    const ok = posted(o)
+    expect(ok.offer.slack.shown).toEqual([0, 1])
+    expect(unshownReply(ok.offer, 0)).toBeNull()
+    expect(unshownReply(ok.offer, 1)).toBeNull()
   })
   it('three 1500-character choices become one post under the limit, the longest cut first, and a yes for a cut one is refused', () => {
     const o = ask(1500, 1500, 1500)
@@ -40,7 +71,7 @@ describe('Slack offer text shows what a yes approves', () => {
     expect(t.length).toBeLessThanOrEqual(SLACK_POST_LIMIT)
     expect(splitForSlack(t)).toHaveLength(1)
     expect(t).toContain('Reply 1, 2, 3, no')
-    const cut = [0, 1, 2].filter((i) => cutChoice(o, i, opts) !== null)
+    const cut = [0, 1, 2].filter((i) => unshownReply(posted(o).offer, i) !== null)
     expect(cut.length).toBeGreaterThan(0)
     expect(t.split('x'.repeat(1500))).toHaveLength(3 - cut.length + 1)
     expect(cut.length).toBeLessThan(3)
@@ -50,7 +81,7 @@ describe('Slack offer text shows what a yes approves', () => {
     const t = offerText(o, opts)
     expect(splitForSlack(t)).toHaveLength(1)
     expect(t.length).toBeLessThanOrEqual(SLACK_POST_LIMIT)
-    expect(cutChoice(o, 0, opts)).toMatch(/1400 characters; open Apiary to read it before approving/)
+    expect(unshownReply(posted(o).offer, 0)).toMatch(/1400 characters; open Apiary to read it before approving/)
   })
   it('says a nudge resumes the session first', () => {
     const t = offerText(anOffer({ choices: [{ kind: 'sendToSession', sessionId: 'abcd1234-ffff', message: 'go', resumeFirst: true }] }), opts)

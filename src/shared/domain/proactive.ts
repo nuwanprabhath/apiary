@@ -115,7 +115,8 @@ export interface Offer {
   answers: { at: number; via: 'slack' | 'apiary'; answer: OfferAnswer }[]
   reports: { at: number; text: string }[]
   autonomous: boolean
-  slack?: { channel: string; ts: string }
+  /** Where it was posted, and which choices that post showed in full (`shown`) or only as "open Apiary to read it" (`cut`); a Slack yes is judged by these. */
+  slack?: { channel: string; ts: string; shown?: number[]; cut?: number[] }
 }
 
 /** What an old final offer shrinks to after 14 days: enough for learning, no text. */

@@ -1,5 +1,5 @@
 import type { SessionId } from '@shared/domain/ids'
-import type { ChoiceTarget, Goal, Offer, OfferAction, OfferAnswer } from '@shared/domain/proactive'
+import type { Goal, Offer, OfferAnswer } from '@shared/domain/proactive'
 import type { RepoWebLocation } from '@shared/mentions/repoWebLocation'
 import type { SessionDriver } from '../driving/sessionDriver'
 import type { ResidentService } from '../residents/residentService'
@@ -35,11 +35,10 @@ export interface ProactiveDeskControl {
   pause(ms: number): void
   brief(): Promise<void>
   goals(): Goal[]
-  recordPost(offerId: string, channel: string, ts: string): void
+  /** Remembers where an offer was posted and which of its choices that post showed in full (`shown`) or cut (`cut`). */
+  recordPost(offerId: string, channel: string, ts: string, shown: { shown: number[]; cut: number[] }): void
   /** Whether Slack text may name people (the `nameUsers` setting); false hides `@handles`. */
   nameUsers(): boolean
-  /** Names a choice's target, as the offer's post did; absent where nothing is named (a test's control). */
-  describe?(a: OfferAction): ChoiceTarget
 }
 
 export interface DeskParts {

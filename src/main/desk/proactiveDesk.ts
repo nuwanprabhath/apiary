@@ -1,6 +1,6 @@
-import type { Offer, OfferAction } from '@shared/domain/proactive'
+import type { Offer } from '@shared/domain/proactive'
 import { log } from '../log/logger'
-import { briefText, cutChoice, offerText, parseAnswer, plainForSlack, type Brief, type SlackTextOptions } from '../proactive/slackFormat'
+import { briefText, offerPost, parseAnswer, plainForSlack, unshownReply, type Brief, type SlackTextOptions } from '../proactive/slackFormat'
 import type { SlackBridge } from '../slack/slackBridge'
 import type { DeskParts, DeskPiece, ProactiveDeskControl } from './deskPiece'
 
@@ -13,10 +13,11 @@ export function postOffer(bridge: SlackBridge, control: ProactiveDeskControl, of
   const running = postsInFlight.get(offer.id)
   if (running !== undefined) return running
   const posting = (async (): Promise<void> => {
-    const ts = await bridge.post(null, offerText(offer, opts), ASKING_NOT_ANSWERING)
+    const { text, shown, cut } = offerPost(offer, opts)
+    const ts = await bridge.post(null, text, ASKING_NOT_ANSWERING)
     const channel = bridge.status().channel?.id ?? ''
     if (channel === '') log.warn('desk', 'an offer was posted with no channel id to record', { offer: offer.id })
-    control.recordPost(offer.id, channel, ts)
+    control.recordPost(offer.id, channel, ts, { shown, cut })
   })().finally(() => { postsInFlight.delete(offer.id) })
   postsInFlight.set(offer.id, posting)
   return posting
@@ -51,8 +52,7 @@ export const proactiveDesk: DeskPiece = ({ bridge, proactive }: DeskParts) => {
     const answer = parseAnswer(m.text, offer.choices.length)
     if (answer === null) return false
     const index = answer.kind === 'yes' ? 0 : answer.kind === 'choice' ? answer.index : -1
-    const textOpts = { ownerId: bridge.status().ownerId ?? '', nameUsers: proactive.nameUsers(), ...(proactive.describe === undefined ? {} : { describe: (a: OfferAction) => proactive.describe?.(a) ?? { resolved: false, name: '', detail: '' } }) }
-    const cut = index < 0 ? null : cutChoice(offer, index, textOpts)
+    const cut = index < 0 ? null : unshownReply(offer, index)
     const reply = cut ?? proactive.answer(offer.id, answer)
     if (reply === null) await bridge.actioned(m.thread, m.ts)
     else await bridge.post(m.thread, reply, { answers: true, plain: true })
