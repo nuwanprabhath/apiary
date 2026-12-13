@@ -268,7 +268,7 @@ export async function buildLoopbackWorld(
   // from the file (null, so PATH), and a clause enables a resident through the setting.
   const residents = createResidents({
     // The node the test runs on: the loopback never asks the machine's login shell.
-    node: new NodeProbe(() => Promise.resolve(process.execPath), '/bin/sh'),
+    node: new NodeProbe(() => Promise.resolve(process.execPath), '/bin/sh', () => Promise.resolve(null)),
     settingsService: settings, paths: { residentsDir: join(home, 'residents') }, store: built.store, accounts, knowledge: built.knowledge, tabRegistry,
     service: { claudeBin: FAKE_CLAUDE, plugins: service.plugins }, ipcState, windowManager: { windowNumberFor: (id) => (id === fakeContents.id ? THIS_WINDOW.number : null) }, version: '0.0.0',
     virtualContents: extras.virtualContents ?? { list: () => [] },

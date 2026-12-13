@@ -152,7 +152,8 @@ earlier turn is known; after a background task the turn claude opens itself repo
 `turnGuard` (Regent) gets `<space>/turn.json` written by `onTurnStarting` before a turn's first message, and a PreToolUse hook
 in the space's settings file that refuses everything but Apiary's tools and reads in a proactive turn (`proactive/CLAUDE.md`).
 The hook runs on the absolute `node` the login shell names (`NodeProbe`, `kinds/nodeProbe.ts`, asked in each `prepare`): Electron
-cannot run it (`runAsNode` is off) and `sh -l -c` reads no `.zshrc`. With none found the hook still fails closed and Regent's
+cannot run it (`runAsNode` is off) and `sh -l -c` reads no `.zshrc`. When the login shell names none, `installedNode` (`kinds/installedNode.ts`)
+looks in nvm's (its default alias), fnm's, volta's, asdf's and mise's folders, then the system's and Homebrew's bin folders. With none found the hook still fails closed and Regent's
 `setup` says so (`NODE_MISSING`), which the popup shows and which holds back its cycles, wakes and outside sends.
 A turn is held at the strictest origin (proactive, then note/cycle/own, then slack/user) of the lines written and not yet answered,
 a line being answered by the first `result` after claude replays it (`--replay-user-messages`, `TurnOrigins` in `turnOrigins.ts`).

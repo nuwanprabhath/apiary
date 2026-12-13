@@ -118,7 +118,7 @@ beforeEach(async () => {
     state,
     settings,
     residents: createResidents({
-      node: new NodeProbe(() => Promise.resolve(process.execPath), '/bin/sh'),
+      node: new NodeProbe(() => Promise.resolve(process.execPath), '/bin/sh', () => Promise.resolve(null)),
       settingsService: settings, paths: { residentsDir: join(home, 'residents') }, store: built.store, accounts: built.accounts, knowledge: built.knowledge,
       tabRegistry: new TabRegistry(), service, ipcState: state, windowManager: { windowNumberFor: () => null }, virtualContents: { list: () => [] }, version: '0.0.0', resourcesDir: join(home, 'resources'),
     }),

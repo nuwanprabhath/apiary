@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.109.1] - 2026-12-14
+
+### Fixed
+
+- Regent no longer reports "Regent's tool guard needs Node.js" on a machine where node comes from nvm, fnm, volta, asdf or mise and the login shell Apiary asks does not load it (a packaged Apiary started without `SHELL` asks `bash -l`, which skips the `.bashrc` that loads nvm). It now looks in those version managers' folders, following nvm's default alias, then `/usr/local/bin`, `/opt/homebrew/bin` and `/usr/bin`.
+
 ## [1.109.0] - 2026-12-12
 
 ### Added

@@ -1,3 +1,4 @@
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { ProcessIsolation } from '../exec/processIsolation'
 import { BrowserWindow, webContents, type WebContents } from 'electron'
@@ -12,6 +13,7 @@ import { log } from '../log/logger'
 import { builtinKindIds, kindLookup, showDataKinds } from '../residents/kinds'
 import { nodeKindFiles } from '../residents/kinds/kindHost'
 import { NodeProbe } from '../residents/kinds/nodeProbe'
+import { installedNode } from '../residents/kinds/installedNode'
 import { loginShell } from '../exec/loginShell'
 
 /** A login shell may load nvm or a slow profile before it answers. */
@@ -19,7 +21,7 @@ const NODE_PROBE_TIMEOUT_MS = 15_000
 
 /** Where `node` is for the turn guard's hook, asked of the login shell Apiary starts claude through. */
 export function createNodeProbe(): NodeProbe {
-  return new NodeProbe(createExec({ scope: 'residents', timeoutMs: NODE_PROBE_TIMEOUT_MS }), loginShell())
+  return new NodeProbe(createExec({ scope: 'residents', timeoutMs: NODE_PROBE_TIMEOUT_MS }), loginShell(), () => installedNode(homedir(), process.env))
 }
 import { searchPathFrom } from '../exec/toolPath'
 import { readManifestKinds } from '../residents/kinds/manifestKind'
