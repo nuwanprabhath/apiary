@@ -57,8 +57,8 @@ export interface ProactiveControl {
   list(): Offer[]
   /** Runs a CI job op. `skipCard` is true when an approved offer or a rule already allows it; null when the user denied. */
   ciCard(op: 'retry' | 'cancel', project: string, jobId: number, skipCard: boolean): Promise<string | null>
-  /** An allowlisted GET through glab, as text. */
-  gitlabRead(path: string): Promise<string>
+  /** An allowlisted GET through glab, as text. Any turn but the person's own reads only with the GitLab watching consent. */
+  gitlabRead(path: string, origin: ResidentTurnOrigin): Promise<string>
   goals: GoalControl
   brief(b: BriefInput): Promise<string>
   /** Regent's own check-back at `at`; the clock wakes it then. */

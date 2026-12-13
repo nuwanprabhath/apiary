@@ -12,7 +12,7 @@ import { anOffer } from './offerFixture'
 
 const RETRY: OfferAction = { kind: 'ciJob', op: 'retry', project: 'g/p', jobId: 7 }
 
-function build(settings: Partial<ProactiveSettings>, stale: string | null = null, consent = { given: true }, routineAllowsInvestigate = false) {
+function build(settings: Partial<ProactiveSettings>, stale: string | null = null, consent = { given: true }, routineAllowsInvestigate = false, watching = { given: true }) {
   vi.useFakeTimers()
   const dir = mkdtempSync(join(tmpdir(), 'pcontrol-'))
   const store = new ProactiveStore({ main: join(dir, 'p.json'), actions: join(dir, 'a.json') })
@@ -24,11 +24,23 @@ function build(settings: Partial<ProactiveSettings>, stale: string | null = null
     engine: { offered: () => {}, currentRoutine: () => (routineAllowsInvestigate ? { id: 'r', name: 'R', enabled: true, days: [1], time: '06:00', instructions: 'x', allowsInvestigate: true } : null), brief: async () => {} },
     queue: { agentGet: async () => null, ciJob: async () => '', job: async () => null },
     executor: { reserve: () => ({ release }), preflight: async () => stale },
-    askCard: async () => 'deny', now: () => 1, consented: () => consent.given,
+    askCard: async () => 'deny', now: () => 1, consented: () => consent.given, watchingConsented: () => watching.given,
   })
   return { service, control, release }
 }
 afterEach(() => { vi.useRealTimers() })
+
+describe('gitlab_read', () => {
+  it('in any turn but the person\'s own, reads only with the GitLab watching consent', async () => {
+    const watching = { given: false }
+    const { control } = build({}, null, { given: true }, false, watching)
+    for (const origin of ['proactive', 'note', 'cycle', 'own'] as const) await expect(control.gitlabRead('/projects/1/runners', origin)).rejects.toThrow(/watching/i)
+    await expect(control.gitlabRead('/projects/1/runners', 'user')).resolves.toBe('null')
+    await expect(control.gitlabRead('/projects/1/runners', 'slack')).resolves.toBe('null')
+    watching.given = true
+    await expect(control.gitlabRead('/projects/1/runners', 'proactive')).resolves.toBe('null')
+  })
+})
 
 describe('the proactiveRegent consent', () => {
   it('withdrawn mid-turn, an act-group call, a rule-covered call and a routine investigation are refused; the person\'s own calls are not', () => {

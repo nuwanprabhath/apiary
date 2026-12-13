@@ -265,7 +265,7 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
   const control = proactiveControl({
     service, settings, engine, queue, executor, goals: board, checkBacks: clock, now,
     askCard: (tool, summary, waitMs) => o.residents.outside.askCard(regent(), tool, summary, waitMs),
-    consented: () => gate.allows('proactiveRegent'),
+    consented: () => gate.allows('proactiveRegent'), watchingConsented: () => gate.allows('gitlabWatching'),
   })
 
   const watches = goalWatches(board, pipelines, now)

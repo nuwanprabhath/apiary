@@ -92,6 +92,31 @@ describe('proactive tools', () => {
     expect(byRule.ciCard).toHaveBeenCalledWith('cancel', 'g/p', 2, true)
     expect(byRule.guard).toHaveBeenCalledWith({ kind: 'ciJob', op: 'cancel', project: 'g/p', jobId: 2 }, null)
   })
+  it('gitlab_read tells the control which turn asks, so it can hold a proactive read to the watching consent', async () => {
+    const read = vi.fn(async (_path: string, _origin: ResidentTurnOrigin) => '{}')
+    const c = control({ gitlabRead: read })
+    await call('gitlab_read', { path: '/projects/12/runners' }, deps(c))
+    await call('gitlab_read', { path: '/projects/12/runners' }, deps(c, {}, 'user'))
+    expect(read.mock.calls).toEqual([['/projects/12/runners', 'proactive'], ['/projects/12/runners', 'user']])
+  })
+
+  it('slack_post and finish_task are refused in a proactive turn, and still work on the person\'s request', async () => {
+    const post = vi.fn(async () => {})
+    const withPost = (origin: ResidentTurnOrigin): ToolDeps => {
+      const d = deps(control(), {}, origin)
+      const desk = d.desk?.()
+      return { ...d, desk: () => (desk === undefined || desk === null ? null : { ...desk, slack: { ...desk.slack, post, finish: post } }) }
+    }
+    const slackTools = toolsFor(['slack.post'])
+    const run = (name: string, args: unknown, d: ToolDeps) => slackTools.find((t) => t.name === name)?.call(args, { residentId: 'regent', space: {} as ResidentSpace }, d)
+    for (const [name, args] of [['slack_post', { taskId: '1700000000.123456', text: 'hi' }], ['finish_task', { taskId: '1700000000.123456', summary: 'done' }]] as const) {
+      expect(await run(name, args, withPost('proactive'))).toMatchObject({ isError: true })
+      expect(post).not.toHaveBeenCalled()
+      expect(await run(name, args, withPost('slack'))).toMatchObject({ isError: false })
+      post.mockClear()
+    }
+  })
+
   it('gitlab_read allows only the listed paths and never a method', async () => {
     const c = control()
     for (const p of ['/projects/12/pipelines', '/projects/g%2Fp/pipelines/5/jobs', '/projects/g%2Fsub%2Fp/runners', '/projects/g%2fp/jobs/3','/projects/12/jobs/3', '/projects/12/pipeline_schedules/4/pipelines', '/projects/12/runners', '/projects/12/merge_requests/9']) {

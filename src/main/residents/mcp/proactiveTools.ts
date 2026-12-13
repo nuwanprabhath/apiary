@@ -149,7 +149,7 @@ export const PROACTIVE_TOOLS: Tool[] = [
       const path = text(a.path, 500)
       return path !== null && isAllowedReadPath(path) ? { path } : 'That path is not one gitlab_read may read.'
     },
-    run: (a, _c, deps) => withProactive(deps, async (c) => ok(await c.gitlabRead(a.path))),
+    run: (a, call, deps) => withProactive(deps, async (c) => ok(await c.gitlabRead(a.path, deps.residents.currentOrigin(call.residentId)))),
   }),
   tool<BriefArgs>({
     name: 'send_brief', capability: OFFER,

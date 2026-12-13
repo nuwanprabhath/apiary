@@ -46,6 +46,8 @@ export interface ControlDeps {
   now: () => number
   /** Whether the `proactiveRegent` consent holds now; without it no turn but the person's own may write. */
   consented: () => boolean
+  /** Whether the `gitlabWatching` consent holds now. */
+  watchingConsented: () => boolean
 }
 
 /** `ProactiveControl` plus the brief, which Regent's tools and the desk's command both send. */
@@ -137,7 +139,11 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
       const out = (await d.queue.ciJob(op, project, jobId)).trim()
       return out === '' ? `Job ${String(jobId)}: ${op} done.` : out.slice(0, 300)
     },
-    gitlabRead: async (path) => JSON.stringify(await d.queue.agentGet(path)).slice(0, GITLAB_READ_MAX),
+    gitlabRead: async (path, origin) => {
+      // A read the person did not ask for is an automatic request to the GitLab server, as the watchers' are.
+      if (origin !== 'user' && origin !== 'slack' && !d.watchingConsented()) throw new Error('GitLab watching has no consent in Settings → Privacy, so nothing was read.')
+      return JSON.stringify(await d.queue.agentGet(path)).slice(0, GITLAB_READ_MAX)
+    },
     goals: d.goals,
     remindAt: (at, about, subject) => d.checkBacks.add(at, about, subject),
     brief: async (b) => { await d.engine.brief(b); return 'Brief sent.' },

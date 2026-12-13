@@ -161,13 +161,13 @@ describe('the read-only token', () => {
   it('is the environment of a gitlab_read once one is set, and nothing changes without one', async () => {
     world = await buildWorld()
     const w = world
-    await w.runtime.control.gitlabRead(PATH)
+    await w.runtime.control.gitlabRead(PATH, 'proactive')
     expect(w.glabTokens().at(-1)).toBeNull()
     await w.proactive.service.setAgentToken('glpat-readonly-token-1')
-    await w.runtime.control.gitlabRead(PATH)
+    await w.runtime.control.gitlabRead(PATH, 'proactive')
     expect(w.glabTokens().at(-1)).toBe('glpat-readonly-token-1')
     await w.proactive.service.setAgentToken(null)
-    await w.runtime.control.gitlabRead(PATH)
+    await w.runtime.control.gitlabRead(PATH, 'proactive')
     expect(w.glabTokens().at(-1)).toBeNull()
   }, 60_000)
 })
