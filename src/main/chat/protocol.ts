@@ -49,7 +49,7 @@ export function userLine(text: string): Line {
 }
 
 /** A `user` line's text, trimmed, as `userLine` wrote it; null for a line that is no user message. */
-export function userTextOf(event: Line): string | null {
+function userTextOf(event: Line): string | null {
   const message = event.type === 'user' ? toMessage(event) : null
   return message === null ? null : message.blocks.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n').trim()
 }
