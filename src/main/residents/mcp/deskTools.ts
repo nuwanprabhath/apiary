@@ -39,7 +39,7 @@ function optionalTask(v: unknown): string | null | { problem: string } {
  * whatever then happens is reported on that offer, so an approval is never left `delegated`.
  */
 async function withWrite(deps: ToolDeps, residentId: string, action: OfferAction, offerId: string | null, body: (desk: DeskControls) => Promise<ToolResult> | ToolResult): Promise<ToolResult> {
-  // Only Regent has proactive turns; any other resident keeps the behaviour it had before proactive mode.
+  // Only Regent has proactive turns; no other resident is gated.
   // The kind is read whether or not the resident is still enabled: a Regent turned off mid-turn is still Regent.
   const kind = deps.residents.kindOf(residentId)
   if (kind === null) return fail(UNKNOWN_CALLER)
