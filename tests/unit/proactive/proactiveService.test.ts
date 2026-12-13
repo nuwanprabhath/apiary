@@ -30,6 +30,18 @@ function build(settings: ProactiveSettings = PROACTIVE_DEFAULTS) {
 afterEach(() => { vi.useRealTimers() })
 
 describe('ProactiveService', () => {
+  it('an offer left approved by the last run is settled as not run when the service starts', () => {
+    const { store } = build()
+    const approved: Offer = { ...offer(), id: 'left', state: 'approved', chosen: 0 }
+    store.update((d) => ({ ...d, offers: [approved, { ...offer(), id: 'open' }] }))
+    const again = new ProactiveService({
+      store, settings: () => PROACTIVE_DEFAULTS, saveSettings: () => {}, now: () => 60, emit: () => {}, agentToken: { set: async () => {}, clear: () => {}, isSet: () => false },
+    })
+    expect(again.offers.get('left')).toMatchObject({ state: 'reported', reports: [{ at: 60, text: 'Not run: Apiary restarted.' }] })
+    expect(again.offers.get('open')?.state).toBe('offered')
+    expect(store.read().offers.find((o) => o.id === 'left')?.state).toBe('reported')
+  })
+
   it('an answer that changes nothing neither saves nor tells the windows', () => {
     const { service, store, emitted } = build()
     service.addOffer(offer())

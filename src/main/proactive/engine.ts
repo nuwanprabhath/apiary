@@ -330,8 +330,11 @@ export class Engine {
     if (offer.state === 'declined') this.declined(offer)
     if (t.effect === 'execute') {
       const s = this.d.settings()
-      if (!s.enabled || s.shadow) this.activity('shadow', `Would have run: ${offer.summary}`, false, offer.id)
-      else fireAndForget(this.run(offer), 'proactive')
+      if (!s.enabled || s.shadow) {
+        // Settled at once: a yes given while nothing may run is never spent later.
+        if (s.enabled) this.activity('shadow', `Would have run: ${offer.summary}`, false, offer.id)
+        this.d.service.apply(offer.id, { kind: 'report', text: s.enabled ? `Shadow mode: would have run ${offer.summary}` : 'Proactive mode is off: not run.' })
+      } else fireAndForget(this.run(offer), 'proactive')
     }
     const answer = offer.answers.at(-1)?.answer
     if (t.effect === 'toRegent' && answer?.kind === 'edit') {
