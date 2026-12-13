@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { isRecord } from '@shared/guards'
 import { parseLine, replayedTextOf, userLine, type Line } from '../../src/main/chat/protocol'
 import { residentFlags } from '../../src/main/residents/residentFlags'
 import { cleanup, MODEL, newSession } from './liveClaude'
@@ -38,7 +39,8 @@ async function run(): Promise<Line[]> {
   child.stdin.write(`${JSON.stringify(userLine(FIRST))}\n`)
   child.stdin.write(`${JSON.stringify(userLine(SECOND))}\n`)
   try {
-    await vi.waitFor(() => { expect(lines.filter((l) => l.type === 'result')).toHaveLength(2) }, { timeout: 240_000, interval: 500 })
+    // Done at the second `result`, or at the first when claude folded SECOND into that turn.
+    await vi.waitFor(() => { expect(results(lines).length >= 2 || folded(lines)).toBe(true) }, { timeout: 240_000, interval: 500 })
   } finally {
     child.stdin.end()
     child.kill()
@@ -46,17 +48,38 @@ async function run(): Promise<Line[]> {
   return lines
 }
 
+const results = (lines: Line[]): number[] => lines.flatMap((l, i) => (l.type === 'result' ? [i] : []))
+
+/** The text of an `assistant` message (a subagent's included), or ''. */
+function assistantText(line: Line): string {
+  if (line.type !== 'assistant' || !isRecord(line.message) || !Array.isArray(line.message.content)) return ''
+  return line.message.content.map((b: unknown) => (isRecord(b) && typeof b.text === 'string' ? b.text : '')).join('')
+}
+
+/** Claude answered SECOND in the first turn: its reply came before the first `result`. */
+function folded(lines: Line[]): boolean {
+  const first = results(lines)[0]
+  return first !== undefined && lines.slice(0, first).some((l) => /\btwo\b/i.test(assistantText(l)))
+}
+
 describe.skipIf(!LIVE)("a resident's messages are replayed on the installed Claude Code", () => {
-  it('replays each message once, as written, before the result that answers it', async () => {
+  it('replays each message once, as written, in order, and SECOND after the first result unless that turn answered it', async () => {
     const lines = await run()
     const replays = lines.flatMap((l, i) => {
       const text = replayedTextOf(l)
       return text === null ? [] : [{ text, at: i }]
     })
     expect(replays.map((r) => r.text)).toEqual([FIRST, SECOND])
-    const lastResult = lines.map((l) => l.type).lastIndexOf('result')
-    for (const r of replays) expect(r.at).toBeLessThan(lastResult)
-    const firstResult = lines.findIndex((l) => l.type === 'result')
-    expect(replays[0]?.at).toBeLessThan(firstResult)
+    const [firstResult, secondResult] = results(lines)
+    expect(firstResult).toBeDefined()
+    expect(replays[0]?.at).toBeLessThan(firstResult ?? -1)
+    if (folded(lines)) {
+      // One turn took both: both replays come before the result that answers them.
+      expect(replays[1]?.at).toBeLessThan(firstResult ?? -1)
+    } else {
+      // SECOND got a turn of its own: a replay before the first result would let that result answer it early.
+      expect(replays[1]?.at).toBeGreaterThan(firstResult ?? Infinity)
+      expect(replays[1]?.at).toBeLessThan(secondResult ?? -1)
+    }
   }, 300_000)
 })
