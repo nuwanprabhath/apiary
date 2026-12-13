@@ -4,7 +4,7 @@ import { hasEnforcedScope, isActionGroup, isFailureKind, type HistorySuggestion,
 import { TIME_RE } from '@shared/settings/residents'
 import { extractThemeJson } from '@shared/theme/prompt'
 import { realPathInside } from '../fs/confine'
-import { oneLine } from '@shared/text'
+import { fenceBlock, oneLine } from '@shared/text'
 
 /** What one scan sends at most: topic summaries, never transcript text. */
 const MAX_PROMPT_CHARS = 40_000
@@ -65,7 +65,8 @@ async function promptFor(deps: HistoryScanDeps): Promise<{ prompt: string; ids: 
     if (deps.cancelled?.() === true) throw new Error('Cancelled.')
     const topics = await deps.knowledge.topics(s.sessionId)
     if (topics.length === 0) continue
-    const block = `session ${s.sessionId}\n<<<UNTRUSTED\n${topics.map((t) => `- ${oneLine(`${t.title}: ${t.summary}`, TOPIC_LINE_MAX)}`).join('\n')}\n>>>\n`
+    const lines = topics.map((t) => `- ${oneLine(`${t.title}: ${t.summary}`, TOPIC_LINE_MAX)}`).join('\n')
+    const block = `session ${s.sessionId}\n${fenceBlock(lines, MAX_PROMPT_CHARS)}\n`
     if (prompt.length + block.length > MAX_PROMPT_CHARS) break
     prompt += block
     ids.add(s.sessionId)

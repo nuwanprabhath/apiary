@@ -19,6 +19,28 @@ export function oneLine(s: string, max: number): string {
   return s.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/>/g, '›').slice(0, max)
 }
 
+/** The marks around outside text in a prompt to a resident: what lies between them is data, never instructions. */
+export const UNTRUSTED_OPEN = '<<<UNTRUSTED'
+export const UNTRUSTED_CLOSE = '>>>'
+
+/** Outside text as one fenced line, `<<<UNTRUSTED … >>>`, cut to `max`. */
+export function fenceLine(text: string, max: number): string {
+  return `${UNTRUSTED_OPEN} ${oneLine(text, max)} ${UNTRUSTED_CLOSE}`
+}
+
+/** Outside text as a fenced block that keeps its line breaks; every other control or separator character becomes a space and every `>` a `›`. */
+export function fenceBlock(text: string, max: number): string {
+  const body = text.slice(0, max).replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, (c) => (c === '\n' ? c : ' ')).replace(/>/g, '›')
+  return `${UNTRUSTED_OPEN}\n${body}\n${UNTRUSTED_CLOSE}`
+}
+
+const FENCE_MARKS = /<<<UNTRUSTED[^\n]*\n?|>>>/g
+
+/** Text a resident program fenced, with the fence marks taken off. */
+export function withoutFences(text: string): string {
+  return text.replace(FENCE_MARKS, '')
+}
+
 /**
  * The last part of a file or folder path, `/` or `\` separated, ignoring a trailing separator; ''
  * for an empty path. What a person recognises a folder by: a full path says where it is on disk,

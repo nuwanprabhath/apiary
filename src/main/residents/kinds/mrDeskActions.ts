@@ -1,4 +1,5 @@
 import { isRecord } from '@shared/guards'
+import { withoutFences } from '@shared/text'
 import type { ResidentPending } from '@shared/domain/residents'
 import type { MrHead, ResidentUserActions, UserAction } from '../kindTypes'
 
@@ -22,7 +23,7 @@ export function mrHeadOf(stdout: string): MrHead | null {
 }
 
 const noteLine = (text: string): string => {
-  const line = text.replace(/<<<UNTRUSTED[^\n]*\n?|>>>/g, '').trim().split('\n')[0] ?? ''
+  const line = withoutFences(text).trim().split('\n')[0] ?? ''
   return line.length > LINE_MAX ? `${line.slice(0, LINE_MAX - 1)}…` : line
 }
 

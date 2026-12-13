@@ -1,4 +1,4 @@
-import { oneLine } from '@shared/text'
+import { fenceLine, oneLine } from '@shared/text'
 import { subjectKey, type Goal, type Offer, type Presence, type Signal, type SubjectRef } from '@shared/domain/proactive'
 
 export interface ItemState { subject: SubjectRef; state: string; since: number; facts: Record<string, string | number | boolean> }
@@ -40,7 +40,7 @@ const presenceText = (p: Presence): string => {
 function signalLines(s: Signal): string[] {
   const head = `${field(s.id)} ${s.kind} ${key(s.subject)}${Object.keys(s.facts).length > 0 ? ` · ${facts(s.facts)}` : ''}`
   if (s.untrustedText === undefined) return [head]
-  return [head, `<<<UNTRUSTED ${oneLine(s.untrustedText, UNTRUSTED_CUT)} >>>`]
+  return [head, fenceLine(s.untrustedText, UNTRUSTED_CUT)]
 }
 
 /** Header, then whole lines up to the section's cap and the head's budget; the rest is one "... N more" line. */
