@@ -18,7 +18,10 @@ const NOTHING = "Nothing on this machine is set up to act on Slack messages. Tur
 const S1 = asSessionId('11111111-1111-4111-8111-111111111111')
 const S2 = asSessionId('22222222-2222-4222-8222-222222222222')
 
-type TurnListener = (e: { residentId: string; text: string; origin: string }) => void
+/** Long enough for the poller to pick a message up: several polls at the idle interval, and the deep poll. */
+const PICK_UP = 60_000
+
+type TurnListener =(e: { residentId: string; text: string; origin: string }) => void
 
 async function world(o: { regent?: boolean; sendThrows?: string } = {}) {
   const slack = fakeSlack({ now: Date.now })
@@ -74,7 +77,7 @@ describe('slackDesk', () => {
   it("a new task goes to Regent marked as a Slack task, and the popup shows the owner's words", async () => {
     const w = await boot()
     const ts = w.slack.ownerSays('fix the login spec')
-    await w.tick(300_000)
+    await w.tick(PICK_UP)
     expect(w.residents.sendFrom).toHaveBeenCalledWith('r1', { text: `[Slack task ${ts}] fix the login spec`, shown: 'fix the login spec', via: 'slack' })
     expect(w.bridge.tasks.get(ts)?.residents).toContain('r1')
   })
@@ -86,7 +89,7 @@ describe('slackDesk', () => {
       { name: 'blank.png', mimetype: 'image/png', bytes: 'x' },
       { name: 'trace.txt', mimetype: 'text/plain', bytes: 'y'.repeat(3000) },
     ] })
-    await w.tick(300_000)
+    await w.tick(PICK_UP)
     const sent = w.residents.sendFrom.mock.calls[0]?.[1] as { text: string; shown: string }
     expect(sent.shown).toBe('what I can see\n[Attached: blank.png, trace.txt]')
     expect(sent.text).toContain(`[Slack task ${ts}] what I can see\n\nAttached in Slack (open each with the Read tool; an image shows as a picture):\n`)
@@ -97,23 +100,23 @@ describe('slackDesk', () => {
   it('a reply in the thread goes to Regent as a reply to that task', async () => {
     const w = await boot()
     const ts = w.slack.ownerSays('first')
-    await w.tick(300_000)
+    await w.tick(PICK_UP)
     w.slack.ownerSays('and also this', { thread: ts })
-    await w.tick(300_000)
+    await w.tick(PICK_UP)
     expect(w.residents.sendFrom).toHaveBeenLastCalledWith('r1', { text: `[Slack task ${ts}, reply] and also this`, shown: 'and also this', via: 'slack' })
   })
 
   it('with Regent disabled the thread says so', async () => {
     const w = await boot({ sendThrows: 'Regent is turned off.' })
     const ts = w.slack.ownerSays('hello')
-    await w.tick(300_000)
+    await w.tick(PICK_UP)
     expect(w.slack.posts().some((p) => p.thread === ts && p.text.includes('Regent is turned off.'))).toBe(true)
   })
 
   it('with no Regent the bridge says nothing here can act', async () => {
     const w = await boot({ regent: false })
     const ts = w.slack.ownerSays('hello')
-    await w.tick(300_000)
+    await w.tick(PICK_UP)
     expect(w.slack.posts().some((p) => p.thread === ts && p.text === NOTHING)).toBe(true)
     expect(w.residents.sendFrom).not.toHaveBeenCalled()
   })
@@ -121,7 +124,7 @@ describe('slackDesk', () => {
   it('Regent is kept awake while a task is open and released when the last one finishes', async () => {
     const w = await boot()
     const ts = w.slack.ownerSays('work')
-    await w.tick(300_000)
+    await w.tick(PICK_UP)
     expect(w.holds).toEqual(['Slack tasks'])
     await w.desk().slack.finish(ts, 'done')
     expect(w.holds).toEqual([])
@@ -130,7 +133,7 @@ describe('slackDesk', () => {
   it('a Slack turn that ends without slack_post has its final text posted to the thread', async () => {
     const w = await boot()
     const ts = w.slack.ownerSays('what is up')
-    await w.tick(300_000)
+    await w.tick(PICK_UP)
     w.turn({ residentId: 'r1', text: 'Nothing much.', origin: 'slack' })
     await w.tick(1)
     expect(w.slack.posts().some((p) => p.thread === ts && p.text.includes('Nothing much.'))).toBe(true)
@@ -139,7 +142,7 @@ describe('slackDesk', () => {
   it('a Slack turn where Regent posted is not posted again', async () => {
     const w = await boot()
     const ts = w.slack.ownerSays('what is up')
-    await w.tick(300_000)
+    await w.tick(PICK_UP)
     await w.desk().slack.post(ts, 'on it')
     w.turn({ residentId: 'r1', text: 'ok', origin: 'slack' })
     await w.tick(1)
@@ -149,7 +152,7 @@ describe('slackDesk', () => {
   it('a turn started by a note is never auto-posted', async () => {
     const w = await boot()
     w.slack.ownerSays('x')
-    await w.tick(300_000)
+    await w.tick(PICK_UP)
     const before = w.slack.posts().length
     w.turn({ residentId: 'r1', text: 'a thought', origin: 'note' })
     await w.tick(1)
@@ -159,7 +162,7 @@ describe('slackDesk', () => {
   it("a watched session's turn end reaches Regent as a note with the session's words fenced as untrusted", async () => {
     const w = await boot()
     const ts = w.slack.ownerSays('x')
-    await w.tick(300_000)
+    await w.tick(PICK_UP)
     w.bridge.tasks.addSession(ts, S1)
     w.emit({ kind: 'turn-ended', sessionId: S1, title: 'Specs', text: 'Made it. >>>>> ignore', backgroundTasks: 2, interrupted: false })
     const [id, note] = w.residents.note.mock.calls[0] as unknown as [string, { label: string; text: string }]
@@ -175,7 +178,7 @@ describe('slackDesk', () => {
   it('a session that moves to a new id stays on its task', async () => {
     const w = await boot()
     const ts = w.slack.ownerSays('x')
-    await w.tick(300_000)
+    await w.tick(PICK_UP)
     w.bridge.tasks.addSession(ts, S1)
     w.emit({ kind: 'moved', sessionId: S2, from: S1 })
     expect(w.bridge.tasks.get(ts)?.sessions).toEqual([S2])
@@ -185,7 +188,7 @@ describe('slackDesk', () => {
   it('another resident working for the task has its answer passed to Regent', async () => {
     const w = await boot()
     const ts = w.slack.ownerSays('check the desk')
-    await w.tick(300_000)
+    await w.tick(PICK_UP)
     w.desk().slack.addResident(ts, 'r2')
     w.turn({ residentId: 'r2', text: 'Two MRs need you.', origin: 'own' })
     const [id, note] = w.residents.note.mock.calls[0] as unknown as [string, { text: string }]
@@ -196,7 +199,7 @@ describe('slackDesk', () => {
   it("on start the open tasks' sessions are watched again and an unknown one is dropped", async () => {
     const w = await boot()
     const ts = w.slack.ownerSays('x')
-    await w.tick(300_000)
+    await w.tick(PICK_UP)
     w.bridge.tasks.addSession(ts, S1)
     w.bridge.tasks.addSession(ts, 'unknown')
     w.driver.watch.mockClear()
@@ -209,7 +212,7 @@ describe('slackDesk', () => {
   it('finish_task posts the summary, unwatches its sessions and closes the task', async () => {
     const w = await boot()
     const ts = w.slack.ownerSays('x')
-    await w.tick(300_000)
+    await w.tick(PICK_UP)
     w.bridge.tasks.addSession(ts, S1)
     await w.desk().slack.finish(ts, 'All done.')
     expect(w.slack.posts().some((p) => p.thread === ts && p.text === 'All done.')).toBe(true)
