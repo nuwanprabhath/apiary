@@ -7,6 +7,7 @@
 // By default, per user message: initialize, notifications/initialized, tools/list, find_sessions
 // with the message, open_session with the first id found, then an answer citing that session.
 //
+// When FAKE_RESIDENT_LOG names a file, each message received is appended to it as `{ "text": … }`.
 // Scripted turns: when FAKE_RESIDENT_SCENARIOS names a JSON file (the spec's wrapper sets it),
 // that file is `{ "path": "<dirs put first on PATH for commands>", "scenarios": { "<start>": [step] } }`
 // and a message starting with `<start>` runs its steps in order instead. The file is read per
@@ -23,7 +24,7 @@
 // until the file `<scenario dir>/release-<name>` exists, so a spec can observe each state.
 import { randomUUID } from 'node:crypto'
 import { execSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 
@@ -130,6 +131,7 @@ async function runScript(script, steps) {
 }
 
 async function answer(question) {
+  if (process.env.FAKE_RESIDENT_LOG) appendFileSync(process.env.FAKE_RESIDENT_LOG, `${JSON.stringify({ text: question })}\n`)
   out({ type: 'system', subtype: 'init', session_id: sessionId, model: 'claude-fake-1' })
   try {
     await connect()

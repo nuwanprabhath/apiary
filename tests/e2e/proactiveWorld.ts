@@ -25,6 +25,8 @@ export interface ProactiveWorld {
   slackServer: FakeSlackServer
   /** Every glab call the app made, as argv. */
   glabCalls(): string[][]
+  /** Every message Regent's stand-in claude received, oldest first. */
+  regentMessages(): string[]
   /** Replaces the scripted Regent turns (see tests/fixtures/fake-claude-resident.mjs). */
   script(scenarios: Record<string, unknown[]>): void
   close(): Promise<void>
@@ -44,13 +46,15 @@ export async function launchProactive(o: { glab: GlabWorld; routines?: (nowMinut
   const scenarios = join(dir, 'scenarios.json')
   const state = join(dir, 'glab-state.json')
   const glabLog = join(dir, 'glab.log')
+  const regentLog = join(dir, 'regent-messages.log')
+  writeFileSync(regentLog, '')
   writeFileSync(state, JSON.stringify(o.glab))
   writeFileSync(glabLog, '')
   const script = (s: Record<string, unknown[]>): void => { writeFileSync(scenarios, JSON.stringify({ path: '', scenarios: s })) }
   script({})
 
   const claude = join(dir, 'claude')
-  writeFileSync(claude, `#!/bin/sh\nFAKE_RESIDENT_SCENARIOS=${JSON.stringify(scenarios)} exec node ${JSON.stringify(FAKE_CLAUDE)} "$@"\n`)
+  writeFileSync(claude, `#!/bin/sh\nFAKE_RESIDENT_LOG=${JSON.stringify(regentLog)} FAKE_RESIDENT_SCENARIOS=${JSON.stringify(scenarios)} exec node ${JSON.stringify(FAKE_CLAUDE)} "$@"\n`)
   mkdirSync(join(dir, 'bin'))
   const glab = join(dir, 'bin', 'glab')
   writeFileSync(glab, `#!/bin/sh\nFAKE_GLAB_LOG=${JSON.stringify(glabLog)} FAKE_GLAB_STATE=${JSON.stringify(state)} exec node ${JSON.stringify(FAKE_GLAB)} "$@"\n`)
@@ -88,6 +92,7 @@ export async function launchProactive(o: { glab: GlabWorld; routines?: (nowMinut
   }))
   return {
     h, slackServer, script,
+    regentMessages: () => readFileSync(regentLog, 'utf8').split('\n').filter((l) => l !== '').map((l) => (JSON.parse(l) as { text: string }).text),
     glabCalls: () => readFileSync(glabLog, 'utf8').split('\n').filter((l) => l !== '').map((l) => (JSON.parse(l) as { args: string[] }).args),
     close: async () => { await h.close(); await slackServer.close(); rmSync(dir, { recursive: true, force: true }) },
   }

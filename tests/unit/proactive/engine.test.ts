@@ -201,6 +201,20 @@ describe('Engine offers', () => {
     expect(h.calls.report).toHaveLength(1)
   })
 
+  it("at most three reports per offer reach its thread; later ones are recorded, noted once, and another offer's still post", async () => {
+    const h = harness({ presence: AWAY })
+    const a = h.offer({ slack: { channel: 'C1', ts: '5.1' } })
+    for (const n of [1, 2, 3, 4, 5]) h.service.apply(a.id, { kind: 'report', text: `report ${String(n)}` })
+    await h.settle()
+    expect(h.calls.report.map((r) => r.text)).toEqual(['report 1', 'report 2', 'report 3'])
+    expect(h.service.offers.get(a.id)?.reports).toHaveLength(5)
+    expect(activity(h).filter((e) => e.text === "Regent's further reports on this offer are in Apiary only.")).toHaveLength(1)
+    const b = h.offer({ slack: { channel: 'C1', ts: '5.2' } })
+    h.service.apply(b.id, { kind: 'report', text: 'other offer' })
+    await h.settle()
+    expect(h.calls.report.at(-1)?.text).toBe('other offer')
+  })
+
   it("a superseded offer's reason reaches its thread, and a shadow-mode engine posts nothing", async () => {
     const h = harness({ presence: AWAY })
     const a = h.offer({ slack: { channel: 'C1', ts: '5.1' } })

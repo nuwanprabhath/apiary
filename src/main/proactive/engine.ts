@@ -19,6 +19,8 @@ interface Pending { signal: Signal; firstSeenAt: number; importance: Importance 
 interface Batched { signal: Signal; reach: Reach }
 
 const BATCH_MS = 30_000
+/** Reports on one offer posted to its Slack thread; later ones are recorded on the offer only. */
+const REPORT_POSTS_MAX = 3
 const ENGINE_TICK_MS = 60_000
 const KEPT_MAX = 50
 const BRIEF_SUBJECT: SubjectRef = { type: 'routine', id: 'brief' }
@@ -88,6 +90,11 @@ export class Engine {
   private reported(offer: Offer, text: string): void {
     const s = this.d.settings()
     if (this.disposed || !s.enabled || s.shadow || !this.d.allows('proactiveSlack')) return
+    // The offer keeps every report, so the count survives a restart; those past the cap stay in Apiary.
+    if (offer.reports.length > REPORT_POSTS_MAX) {
+      if (offer.reports.length === REPORT_POSTS_MAX + 1) this.activity('report', "Regent's further reports on this offer are in Apiary only.", false, offer.id)
+      return
+    }
     fireAndForget(this.d.deliver.report(offer, text).catch((e: unknown) => { log.warn('proactive', 'follow-up to Slack failed', { error: errorMessage(e) }) }), 'proactive')
   }
 

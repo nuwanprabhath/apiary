@@ -119,6 +119,8 @@ test('stuck builds: a Slack task becomes a goal watching three pipelines, the wa
   await expect.poll(() => world().glabCalls().some((a) => a[0] === 'api' && (a[1] ?? '').includes('/runners')), { timeout: 60_000 }).toBe(true)
   await expect.poll(() => slack().posts().filter((p) => p.text.includes('58 minutes')).length, { timeout: 60_000 }).toBeGreaterThan(0)
   const offerPost = slack().posts().filter((p) => p.text.includes('58 minutes')).at(-1)
+  // The wake that led to the offer was the stuck-pipeline signal for the prod build, not the Slack task.
+  expect(world().regentMessages().some((m) => m.startsWith('[Proactive signals') && /pipelineStuck (job|pipeline):g\/p:32/.test(m))).toBe(true)
   expect(offerPost?.text).toContain('1  Cancel job 321')
   expect(offerPost?.text).toMatch(/2 {2}Ask the resident/)
 
