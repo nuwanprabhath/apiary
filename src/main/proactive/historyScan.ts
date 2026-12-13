@@ -26,7 +26,6 @@ export interface HistoryScanDeps {
   cancelled?: () => boolean
   knowledge: { topics(sessionId: string): Promise<{ title: string; summary: string }[]> }
   runner: { run(req: HistoryRequest): Promise<string> }
-  /** The account the call runs under. */
   env?: Record<string, string>
   model: string
   newId?: () => string

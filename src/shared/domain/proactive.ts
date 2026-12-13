@@ -324,11 +324,9 @@ export interface HistorySuggestion {
   id: string
   kind: 'rule' | 'routine'
   text: string
-  /** The sessions it was noticed in. */
   sessions: string[]
   rule?: Omit<LearnedRule, 'id' | 'createdAt' | 'source'>
   routine?: Routine
 }
 
-/** The ids of the suggestions to keep. */
 export const isHistoryKeepIds = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 20 && v.every(isId)
