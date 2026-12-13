@@ -39,6 +39,14 @@ describe('an offer card shows what a yes approves', () => {
     expect(card().querySelector('.proactive-choice-body')?.getAttribute('data-expanded')).toBe('true')
   })
 
+  it('says a nudge resumes the session first', async () => {
+    await open({
+      offers: [offer({ choices: [{ kind: 'sendToSession', sessionId: 'abcd1234-0000', message: 'go on', resumeFirst: true }] })],
+      targets: { o1: [{ resolved: true, name: 'Fix login', detail: 'abcd1234' }] },
+    })
+    expect(card().textContent).toContain('Resumes the session first')
+  })
+
   it('a start shows the folder, the worktree and the prompt', async () => {
     await open({
       offers: [offer({ choices: [{ kind: 'startSession', folderId: 'f1', message: 'Fix the types', investigate: false, worktree: { name: 'fix', branch: 'fix/types' } }] })],

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { briefText, cutChoice, offerText, parseAnswer, plainForSlack } from '../../../src/main/proactive/slackFormat'
+import { SLACK_POST_LIMIT } from '@shared/domain/slack'
+import { splitForSlack } from '../../../src/main/slack/slackText'
 import { anOffer } from './offerFixture'
 
 describe('Slack offer text shows what a yes approves', () => {
@@ -27,9 +29,32 @@ describe('Slack offer text shows what a yes approves', () => {
     expect(t).toContain('feat/x')
     expect(t).toContain('cannot find')
   })
+  const ask = (...lengths: number[]) => anOffer({ choices: lengths.map((n) => ({ kind: 'askResident' as const, residentId: 'r', message: 'x'.repeat(n) })) })
   it('cutChoice gives the sentence for a long message and null for a short one', () => {
-    expect(cutChoice({ kind: 'askResident', residentId: 'r', message: 'x'.repeat(2000) })).toMatch(/2000 characters; open Apiary/)
-    expect(cutChoice({ kind: 'askResident', residentId: 'r', message: 'short' })).toBeNull()
+    expect(cutChoice(ask(2000), 0, opts)).toMatch(/2000 characters; open Apiary/)
+    expect(cutChoice(ask(5), 0, opts)).toBeNull()
+  })
+  it('three 1500-character choices become one post under the limit, the longest cut first, and a yes for a cut one is refused', () => {
+    const o = ask(1500, 1500, 1500)
+    const t = offerText(o, opts)
+    expect(t.length).toBeLessThanOrEqual(SLACK_POST_LIMIT)
+    expect(splitForSlack(t)).toHaveLength(1)
+    expect(t).toContain('Reply 1, 2, 3, no')
+    const cut = [0, 1, 2].filter((i) => cutChoice(o, i, opts) !== null)
+    expect(cut.length).toBeGreaterThan(0)
+    expect(t.split('x'.repeat(1500))).toHaveLength(3 - cut.length + 1)
+    expect(cut.length).toBeLessThan(3)
+  })
+  it('a choice of 1400 ampersands (escaped to 5x) is one post under the limit, and its yes is refused', () => {
+    const o = anOffer({ choices: [{ kind: 'askResident', residentId: 'r', message: '&'.repeat(1400) }] })
+    const t = offerText(o, opts)
+    expect(splitForSlack(t)).toHaveLength(1)
+    expect(t.length).toBeLessThanOrEqual(SLACK_POST_LIMIT)
+    expect(cutChoice(o, 0, opts)).toMatch(/1400 characters; open Apiary to read it before approving/)
+  })
+  it('says a nudge resumes the session first', () => {
+    const t = offerText(anOffer({ choices: [{ kind: 'sendToSession', sessionId: 'abcd1234-ffff', message: 'go', resumeFirst: true }] }), opts)
+    expect(t).toContain('Resumes the session first')
   })
 })
 

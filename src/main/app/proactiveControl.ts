@@ -177,5 +177,6 @@ export function deskControl(d: DeskControlDeps): ProactiveDeskControl {
       d.service.addOffer({ ...offer, slack: { channel, ts } })
     },
     nameUsers: () => d.settings().nameUsersInSlack,
+    describe: (a) => d.service.describeChoices({ choices: [a] })[0] ?? { resolved: false, name: 'a target Apiary cannot name', detail: '' },
   }
 }

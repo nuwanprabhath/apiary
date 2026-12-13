@@ -58,6 +58,14 @@ describe('proactive desk', () => {
     expect(answered).toEqual([])
     expect(w.slack.posts().at(-1)?.text).toContain('The message is 2500 characters; open Apiary to read it before approving')
   })
+  it('a choice cut only to fit the one post (1400 ampersands escape to 5x) has its yes refused too', async () => {
+    const w = await deskWorld()
+    const { c, answered } = control([anOffer({ slack: { channel: 'C0FAKE001', ts: '5.1' }, choices: [{ kind: 'askResident', residentId: 'r', message: '&'.repeat(1400) }] })])
+    proactiveDesk({ ...w.parts, proactive: c })
+    expect(await w.say('5.1', 'yes')).toBe(true)
+    expect(answered).toEqual([])
+    expect(w.slack.posts().at(-1)?.text).toContain('The message is 1400 characters; open Apiary to read it before approving')
+  })
   it('does nothing with proactive mode off', async () => {
     const w = await deskWorld()
     proactiveDesk({ ...w.parts, proactive: null })

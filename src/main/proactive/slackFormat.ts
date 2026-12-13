@@ -1,3 +1,4 @@
+import { SLACK_POST_LIMIT } from '@shared/domain/slack'
 import { actionText, type ChoiceTarget, type Offer, type OfferAction, type OfferAnswer } from '@shared/domain/proactive'
 
 export interface SlackTextOptions {
@@ -34,21 +35,15 @@ export function plainForSlack(t: string, nameUsers: boolean): string {
   return nameUsers ? noFence : noFence.replace(HANDLE, 'a reviewer')
 }
 
-/**
- * The sentence for a choice whose text Slack would not show whole, else null. A yes to such a choice is refused
- * with the same sentence: the person approves only what the post showed.
- */
-export function cutChoice(a: OfferAction): string | null {
-  const body = actionText(a)
-  return body !== null && body.length > MESSAGE_MAX ? `The message is ${String(body.length)} characters; open Apiary to read it before approving.` : null
-}
+const cutSentence = (a: OfferAction): string => `The message is ${String(actionText(a)?.length ?? 0)} characters; open Apiary to read it before approving.`
 
 const NO_TARGET: ChoiceTarget = { resolved: false, name: 'a target Apiary cannot name', detail: '' }
 
-function slackActionLabel(a: OfferAction, target: ChoiceTarget): string {
-  const who = `${target.name}${target.detail === '' ? '' : ` (${target.detail})`}${target.resolved ? '' : ', which Apiary cannot find, so it cannot be approved'}`
+function slackActionLabel(a: OfferAction, target: ChoiceTarget, cut: boolean): string {
+  const resumes = a.kind === 'sendToSession' && a.resumeFirst === true ? ' (Resumes the session first)' : ''
+  const who = `${target.name}${target.detail === '' ? '' : ` (${target.detail})`}${resumes}${target.resolved ? '' : ', which Apiary cannot find, so it cannot be approved'}`
   const body = actionText(a)
-  const text = body === null ? '' : `: ${cutChoice(a) ?? body}`
+  const text = body === null ? '' : `: ${cut ? cutSentence(a) : body}`
   switch (a.kind) {
     case 'ciJob': return `${a.op === 'retry' ? 'Retry' : 'Cancel'} job ${String(a.jobId)} on ${a.project}`
     case 'sendToSession': return `Tell the session ${who}${text}`
@@ -57,12 +52,44 @@ function slackActionLabel(a: OfferAction, target: ChoiceTarget): string {
   }
 }
 
-export function offerText(o: Offer, opts: SlackTextOptions): string {
+function renderOffer(o: Offer, opts: SlackTextOptions, cut: ReadonlySet<number>): string {
   const lines = [`${ICON[o.importance]} <@${opts.ownerId}>  ${plainForSlack(o.summary, opts.nameUsers)}`, plainForSlack(o.why, opts.nameUsers)]
-  o.choices.forEach((c, i) => { lines.push(`  ${String(i + 1)}  ${plainForSlack(slackActionLabel(c, opts.describe?.(c) ?? NO_TARGET), opts.nameUsers)}`) })
+  o.choices.forEach((c, i) => { lines.push(`  ${String(i + 1)}  ${plainForSlack(slackActionLabel(c, opts.describe?.(c) ?? NO_TARGET, cut.has(i)), opts.nameUsers)}`) })
   const picks = o.choices.length === 1 ? ['yes'] : o.choices.map((_, i) => String(i + 1))
   lines.push(`Reply ${[...picks, 'no'].join(', ')}, or tell me what to do instead.`)
   return lines.join('\n')
+}
+
+/**
+ * The choices whose text the post does not show: any message over `MESSAGE_MAX`, then, longest first, as many more as it takes
+ * for the escaped post, exactly as it is sent, to fit one Slack post (a longer one is split, and only the first piece is a thread
+ * that can be answered).
+ */
+function cutSet(o: Offer, opts: SlackTextOptions): Set<number> {
+  const cut = new Set(o.choices.flatMap((c, i) => ((actionText(c)?.length ?? 0) > MESSAGE_MAX ? [i] : [])))
+  const longestFirst = o.choices.map((c, i) => ({ i, n: actionText(c)?.length ?? 0 })).filter(({ i, n }) => n > 0 && !cut.has(i)).sort((a, b) => b.n - a.n)
+  for (const { i } of longestFirst) {
+    if (renderOffer(o, opts, cut).length <= SLACK_POST_LIMIT) break
+    cut.add(i)
+  }
+  return cut
+}
+
+/**
+ * The sentence for choice `index` when its text is not in the post, else null. A yes to such a choice is refused with the
+ * same sentence: the person approves only what the post showed.
+ */
+export function cutChoice(o: Offer, index: number, opts: SlackTextOptions): string | null {
+  const choice = o.choices[index]
+  return choice !== undefined && cutSet(o, opts).has(index) ? cutSentence(choice) : null
+}
+
+/** The offer as one post: when it would not fit, the longest messages give way to "open Apiary to read it", and the reason line is clipped as a last resort. */
+export function offerText(o: Offer, opts: SlackTextOptions): string {
+  const text = renderOffer(o, opts, cutSet(o, opts))
+  if (text.length <= SLACK_POST_LIMIT) return text
+  const over = text.length - SLACK_POST_LIMIT + 1
+  return renderOffer({ ...o, why: o.why.slice(0, Math.max(0, o.why.length - over * 5)) }, opts, cutSet(o, opts)).slice(0, SLACK_POST_LIMIT)
 }
 
 /** The brief's head message: the offers in it are numbered here and each is posted on its own (`offerText`). */

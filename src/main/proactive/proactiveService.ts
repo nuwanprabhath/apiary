@@ -52,7 +52,7 @@ export class ProactiveService {
   setDescriber(describe: (a: OfferAction) => ChoiceTarget): void { this.describer = describe }
 
   /** What each choice of an offer acts on. The runtime always sets a describer; a bare service (a unit test's) names nothing. */
-  describeChoices(offer: Offer): ChoiceTarget[] {
+  describeChoices(offer: Pick<Offer, 'choices'>): ChoiceTarget[] {
     const describe = this.describer
     return offer.choices.map((c) => (describe === null ? { resolved: true, name: '', detail: '' } : describe(c)))
   }

@@ -1,4 +1,4 @@
-import type { Offer } from '@shared/domain/proactive'
+import type { Offer, OfferAction } from '@shared/domain/proactive'
 import { log } from '../log/logger'
 import { briefText, cutChoice, offerText, parseAnswer, plainForSlack, type Brief, type SlackTextOptions } from '../proactive/slackFormat'
 import type { SlackBridge } from '../slack/slackBridge'
@@ -50,8 +50,9 @@ export const proactiveDesk: DeskPiece = ({ bridge, proactive }: DeskParts) => {
     if (offer === null) return false
     const answer = parseAnswer(m.text, offer.choices.length)
     if (answer === null) return false
-    const chosen = answer.kind === 'yes' ? offer.choices[0] : answer.kind === 'choice' ? offer.choices[answer.index] : undefined
-    const cut = chosen === undefined ? null : cutChoice(chosen)
+    const index = answer.kind === 'yes' ? 0 : answer.kind === 'choice' ? answer.index : -1
+    const textOpts = { ownerId: bridge.status().ownerId ?? '', nameUsers: proactive.nameUsers(), ...(proactive.describe === undefined ? {} : { describe: (a: OfferAction) => proactive.describe?.(a) ?? { resolved: false, name: '', detail: '' } }) }
+    const cut = index < 0 ? null : cutChoice(offer, index, textOpts)
     const reply = cut ?? proactive.answer(offer.id, answer)
     if (reply === null) await bridge.actioned(m.thread, m.ts)
     else await bridge.post(m.thread, reply, { answers: true, plain: true })

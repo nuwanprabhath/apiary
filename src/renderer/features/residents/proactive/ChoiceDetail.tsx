@@ -40,7 +40,8 @@ export function ChoiceDetail({ action, target, index, numbered }: { action: Offe
   return (
     <div className="proactive-choice" data-testid={`choice-${String(index)}`} data-resolved={t.resolved}>
       <div className="proactive-choice-head">{`${numbered ? `${String(index + 1)} ` : ''}${choiceHead(action, t)}`}</div>
-      {!t.resolved && <p className="proactive-refusal">Apiary cannot find the target of this choice, so it cannot be approved.</p>}
+      {action.kind === 'sendToSession' && action.resumeFirst === true && <p className="proactive-offer-state">Resumes the session first</p>}
+      {!t.resolved &&<p className="proactive-refusal">Apiary cannot find the target of this choice, so it cannot be approved.</p>}
       {body !== null && <Body text={body} />}
     </div>
   )
