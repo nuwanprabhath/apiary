@@ -1,0 +1,39 @@
+import type { ResidentTurnOrigin } from '@shared/domain/residents'
+
+/**
+ * The origins of the lines written to a resident's claude that no `result` has answered yet, oldest
+ * first, and the origin the turn guard holds. Claude may answer a line that arrived mid-turn in that
+ * turn or in one of its own after the `result`, so a proactive line counts as unanswered until a
+ * `result` of its own could have answered it: until then every turn is held as `proactive`, a
+ * person's line included. Each `result` answers at least the oldest line; when claude folded several
+ * lines into one turn the rest stay counted until later results, which holds a turn too many, never
+ * one too few.
+ */
+export class TurnOrigins {
+  private unanswered: ResidentTurnOrigin[] = []
+  private latest: ResidentTurnOrigin | null = null
+
+  /** What started the latest turn a message opened, as the guard holds it; null before any. */
+  get last(): ResidentTurnOrigin | null { return this.latest }
+
+  /** A line asked for with `asked` is about to be written; the origin its turn must carry. */
+  written(asked: ResidentTurnOrigin): ResidentTurnOrigin {
+    this.unanswered.push(asked)
+    return this.unanswered.includes('proactive') ? 'proactive' : asked
+  }
+
+  /** The line was never written (claude could not start). */
+  unwritten(asked: ResidentTurnOrigin): void {
+    const at = this.unanswered.lastIndexOf(asked)
+    if (at >= 0) this.unanswered.splice(at, 1)
+  }
+
+  /** A turn opened (or was closed further) with `origin`. */
+  opened(origin: ResidentTurnOrigin): void { this.latest = origin }
+
+  /** A `result`: the oldest line is answered. */
+  answered(): void { this.unanswered.shift() }
+
+  /** The process went with nothing waiting to be written to the next one: no line is left to answer. */
+  lost(): void { this.unanswered = [] }
+}

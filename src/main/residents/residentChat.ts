@@ -16,6 +16,7 @@ import { EMIT_EVERY_MS, INTERRUPT_SETTLE_MS, STDERR_TAIL, STOP_GRACE_MS } from '
 import { log } from '../log/logger'
 import { activityForTool, backgroundActivity, clipActivity, permissionSummary, THINKING, WRITING } from './activity'
 import { TOOL_WAIT_MS, type ResidentSpace } from './residentSpace'
+import { TurnOrigins } from './turnOrigins'
 
 export interface ResidentChatDeps {
   space: ResidentSpace
@@ -82,9 +83,8 @@ export class ResidentChat {
   private stderr = ''
   private messages: ResidentMessage[]
   private turn: Turn | null = null
-  /** What started the last turn Apiary sent a message for; a turn claude opens itself after a background task reports it. */
-  /** What started the latest turn a message opened; null before any. */
-  lastOrigin: ResidentTurnOrigin | null = null
+  /** Lines written and not yet answered; a turn claude opens itself after a background task reports `lastOrigin`. */
+  private readonly origins = new TurnOrigins()
   private activityText: string | null = null
   private emitTimer: NodeJS.Timeout | null = null
   private interruptId: string | null = null
@@ -100,6 +100,8 @@ export class ResidentChat {
   }
 
   history(): ResidentMessage[] { return this.messages }
+  /** What started the latest turn a message opened, as the turn guard holds it (`TurnOrigins`); null before any. */
+  get lastOrigin(): ResidentTurnOrigin | null { return this.origins.last }
   get running(): boolean { return this.proc !== null || this.starting !== null }
   /** A turn runs. Background tasks alone do not make it busy: claude takes a message then. */
   get busy(): boolean { return this.turn !== null }
@@ -196,11 +198,12 @@ export class ResidentChat {
       id: randomUUID(), role: 'user', text: shape.shown ?? text, at: Date.now(), streaming: false,
       ...(shape.via !== undefined ? { via: shape.via } : {}), ...(shape.note === true ? { note: true as const } : {}),
     })
-    const origin = shape.origin ?? 'user'
-    // A proactive message that joins a user's or Slack's turn closes that turn's guard for the rest of it.
+    const asked = shape.origin ?? 'user'
+    // Proactive while a proactive line is unanswered; one that joins a user's or Slack's turn closes its guard for the rest of it.
+    const origin = this.origins.written(asked)
     const reopen = this.turn === null || (origin === 'proactive' && this.turn.origin !== 'proactive')
     this.turn ??= newTurn(null, origin)
-    if (reopen) { this.turn.origin = origin; this.lastOrigin = origin }
+    if (reopen) { this.turn.origin = origin; this.origins.opened(origin) }
     this.activityText = doing === null ? null : clipActivity(doing)
     this.deps.onActivity()
     try {
@@ -208,6 +211,7 @@ export class ResidentChat {
       if (reopen) this.deps.onTurnStarting?.(origin)
       proc.child.stdin.write(`${JSON.stringify(userLine(text))}\n`)
     } catch (e) {
+      this.origins.unwritten(asked)
       this.endTurn(startFailureNote(this.deps.name(), e))
     }
   }
@@ -327,6 +331,7 @@ export class ResidentChat {
     if (this.proc !== proc) return
     this.proc = null
     this.denyAsked()
+    if (this.starting === null) this.origins.lost()
     if (this.waiting.size > 0 || this.background.length > 0) { this.waiting.clear(); this.background = []; this.deps.onActivity() }
     if (this.stopping) {
       // A start waiting on this exit owns the turn: the message that opened it goes to the next process.
@@ -367,6 +372,7 @@ export class ResidentChat {
     const own = line.parent_tool_use_id === null || line.parent_tool_use_id === undefined
     if (line.type === 'stream_event' && own) { this.openOwnTurn(); this.streamed(line.event); return }
     if (line.type === 'assistant' && own) { this.openOwnTurn(); this.assistant(line.message); return }
+    if (line.type === 'result') this.origins.answered()
     if (line.type === 'result') this.endTurn(this.turn?.message.text === '' && typeof line.result === 'string' ? line.result : null)
   }
 
