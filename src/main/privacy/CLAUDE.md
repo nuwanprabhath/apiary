@@ -44,3 +44,10 @@ A new userData store that holds personal data joins both:
   erase and then empties its `dirs` (confined to the space) even when it could not run, and the
   export writes its `exportFile`. Reached through `ResidentService.programData`
   (`residents/residentProgramData.ts`).
+
+## Proactive Regent
+
+Five features (`proactiveRegent`, `proactiveSlack`, `gitlabWatching`, `presenceDetection`, `learningFromActions`) each have a
+consent and a gated start site. A purge clears the proactive collections by name and never replaces the main proactive file;
+investigation marks there are a safety restriction, hold only session ids, and survive it. See
+[proactive-regent](../../../docs/architecture/proactive-regent.md).

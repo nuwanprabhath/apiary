@@ -25,6 +25,11 @@ default; shadow mode (offers recorded, nothing sent or run) on by default.
 
 ## Rules
 
+- Why the gate, the guard and the read-only investigations exist, and what the turn guard does not cover:
+  [ADR-0028](../../../docs/adr/0028-proactive-regent-acts-only-after-yes.md) and
+  [proactive-regent](../../../docs/architecture/proactive-regent.md). Tests: `gate.test.ts`, `turnGuard.test.ts`,
+  `tests/integration/proactive/actOnlyAfterYes.test.ts`.
+
 - This folder imports only `exec`, `fs` and `log` (`MAIN_EDGES`). The rest of main (driving,
   residents, sessions) is reached through the interfaces in `ports.ts`, which the container fills.
 - Every offer state change goes through `transition`: a second answer changes nothing and says who
