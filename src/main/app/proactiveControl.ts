@@ -124,7 +124,6 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
       const slot = d.executor.reserve(offer)
       if (typeof slot === 'string') return settle(slot, 'report')
       const stale = await d.executor.preflight(offer, action)
-      // The slot's key: an investigation marked under it frees the slot when its session ends.
       if (stale === null) return { ok: true, release: () => { slot.release() }, slotId: offer.id }
       slot.release()
       return settle(stale, 'supersede')

@@ -178,7 +178,6 @@ export const DESK_TOOLS: Tool[] = [
     },
     run: (a, call, deps) => withWrite(deps, call.residentId, { kind: 'startSession', folderId: a.folderId, message: a.text, investigate: a.investigate, ...optionalWorktree(a.worktree) }, a.offerId, async (d, slotId) => {
       if (a.investigate) {
-        // Only the investigation start: marked before launch, so it runs read-only. Never a plain start in its place.
         const control = deps.proactive?.() ?? null
         if (control === null) return fail(INVESTIGATIONS_NEED_MODE)
         return ok((await control.investigate({ folderId: a.folderId, message: a.text, worktree: a.worktree, slotId })).text)

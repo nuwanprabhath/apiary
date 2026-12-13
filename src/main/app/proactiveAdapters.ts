@@ -67,10 +67,7 @@ export class SessionTurns implements SessionReads {
   lastTurnAt(sessionId: string): number | null { return this.started.get(sessionId) ?? null }
 }
 
-/**
- * Starts a read-only investigation session (a new worktree in a repository), marked under `offerId`
- * before it launches. `offerId` is also the executor's slot key, freed when the session ends.
- */
+/** Starts a read-only investigation session, marked under `offerId`, which is also the executor's slot key. */
 export interface InvestigationStarter {
   startInvestigation(a: { folderId: string; worktree: WorktreeCreateRequest | undefined; message: string; offerId: string }): Promise<StartedInvestigation>
 }
@@ -98,7 +95,6 @@ export function actionRunner(d: RunnerDeps): ActionRunner {
       case 'startSession': {
         // The driver puts `[From Regent]` on every message it sends.
         if (action.investigate) {
-          // Never an unrestricted start in its place.
           if (d.investigations === null) throw new Error(NO_INVESTIGATIONS)
           return (await d.investigations.startInvestigation({ folderId: action.folderId, worktree: worktreeRequest(action.worktree), message: action.message, offerId: offer.id })).text
         }
