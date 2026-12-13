@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import type { CardAnswer, ResidentTurnOrigin } from '@shared/domain/residents'
+import type { CardAnswer } from '@shared/domain/residents'
 import type { Goal, NewOfferInput, Offer, OfferAction, OfferAnswer, SubjectRef } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { ProactiveDeskControl } from '../desk/deskPiece'
-import type { ProactiveControl } from '../residents/mcp/toolKit'
+import type { GuardRefusal, ProactiveControl } from '../residents/mcp/toolKit'
 import type { Engine } from '../proactive/engine'
 import type { Executor } from '../proactive/executor'
-import { groupOf } from '../proactive/gate'
+import { allows, groupOf } from '../proactive/gate'
 import { gateAndConsume } from '../proactive/gateKeeper'
 import type { GlabQueue } from '../proactive/glabQueue'
 import type { GoalBoardImpl } from '../proactive/goals'
@@ -43,7 +43,6 @@ export interface ControlDeps {
   checkBacks: Pick<CheckBacks, 'add'>
   /** The calling resident's own card, so the person sees what is about to run. */
   askCard: (tool: string, summary: string, waitMs: number | null) => Promise<CardAnswer>
-  origin: () => ResidentTurnOrigin
   now: () => number
 }
 
@@ -80,6 +79,9 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
     if (call.origin !== 'user' && call.origin !== 'slack') {
       if (!s.enabled) return { ok: false, why: OFF_SENTENCE }
       if (s.shadow) {
+        // A call refused anyway gets its normal refusal, not a "Would have run" it never could have.
+        const verdict = allows(call, d.service.offers.all(), s.rules, s.groups, { routineAllowsInvestigate: d.engine.currentRoutine()?.allowsInvestigate ?? false })
+        if (!verdict.ok) return { ok: false, why: verdict.why }
         const at = d.now()
         d.service.addActivity({ id: randomUUID(), at, kind: 'shadow', text: `Would have run: ${describeAction(call.action)}`, undoable: false })
         return { ok: false, why: SHADOW_SENTENCE }
@@ -106,13 +108,21 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
     },
     list: () => d.service.offers.all().filter((o) => o.state === 'offered'),
     guard: async (action, offerId) => {
-      const offer = (offerId === null ? null : d.service.offers.get(offerId)) ?? ruleOffer(action, d.now())
+      // The gate has already spent the offer's approval and the tool performs the action itself, so
+      // this repeats `Executor.executeOutcome`'s settling: a stale subject supersedes the offer, a
+      // refused cap reports on it. The caller then has nothing left to report.
+      const real = offerId === null ? null : d.service.offers.get(offerId)
+      const offer = real ?? ruleOffer(action, d.now())
+      const settle = (why: string, change: 'supersede' | 'report'): GuardRefusal => {
+        if (real !== null) d.service.apply(real.id, change === 'supersede' ? { kind: 'supersede', why } : { kind: 'report', text: why })
+        return { ok: false, why, settled: real !== null }
+      }
       const slot = d.executor.reserve(offer)
-      if (typeof slot === 'string') return { ok: false, why: slot }
+      if (typeof slot === 'string') return settle(slot, 'report')
       const stale = await d.executor.preflight(offer, action)
       if (stale === null) return { ok: true, release: () => { slot.release() } }
       slot.release()
-      return { ok: false, why: stale }
+      return settle(stale, 'supersede')
     },
     ciCard: async (op, project, jobId, skipCard) => {
       if (!skipCard) {
@@ -124,7 +134,6 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
       return out === '' ? `Job ${String(jobId)}: ${op} done.` : out.slice(0, 300)
     },
     gitlabRead: async (path) => JSON.stringify(await d.queue.agentGet(path)).slice(0, GITLAB_READ_MAX),
-    turnOrigin: d.origin,
     goals: d.goals,
     remindAt: (at, about, subject) => d.checkBacks.add(at, about, subject),
     brief: async (b) => { await d.engine.brief(b); return 'Brief sent.' },

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, vi } from 'vitest'
+import type { SpawnOptions } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -54,9 +55,12 @@ function fakeDigest(): DigestJob & { calls: string[]; emit: (a: string | null) =
 
 /** A claude that starts and says nothing unless a test writes its stdout; a kill ends it as SIGTERM would. */
 export const spawned: string[][] = []
+/** The environment each claude was started with, in the order of `spawned`. */
+export const spawnedEnv: (NodeJS.ProcessEnv | undefined)[] = []
 export const children: { stdin: PassThrough; stdout: PassThrough; written: string[] }[] = []
-function quietChild(_file: string, args: string[]): never {
+function quietChild(_file: string, args: string[], options: SpawnOptions): never {
   spawned.push(args)
+  spawnedEnv.push(options.env)
   const events = new EventEmitter()
   const stdin = new PassThrough()
   const stdout = new PassThrough()
@@ -76,6 +80,7 @@ let services: ResidentService[] = []
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'apiary-residents-'))
   spawned.length = 0
+  spawnedEnv.length = 0
   children.length = 0
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
 })

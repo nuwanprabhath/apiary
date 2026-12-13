@@ -2,6 +2,7 @@ import type { WorktreeCreateRequest } from '@shared/domain/git'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
 import { errorMessage } from '@shared/errors'
 import type { OfferAction } from '@shared/domain/proactive'
+import { REGENT_KIND } from '@shared/domain/residents'
 import type { DeskControls } from './deskControl'
 import { fail, ok, reportSpent, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
 
@@ -37,19 +38,20 @@ function optionalTask(v: unknown): string | null | { problem: string } {
  * whatever then happens is reported on that offer, so an approval is never left `delegated`.
  */
 async function withWrite(deps: ToolDeps, residentId: string, action: OfferAction, offerId: string | null, body: (desk: DeskControls) => Promise<ToolResult> | ToolResult): Promise<ToolResult> {
+  // Only Regent has proactive turns; any other resident keeps the behaviour it had before proactive mode.
+  if (deps.residents.names().find((r) => r.id === residentId)?.kindId !== REGENT_KIND) return withDesk(deps, body)
+  const origin = deps.residents.currentOrigin(residentId)
   const control = deps.proactive?.() ?? null
   if (control === null) {
     // Proactive mode is off: only a person's own request may still write.
-    const origin = deps.residents.currentOrigin(residentId)
     return origin === 'user' || origin === 'slack' ? withDesk(deps, body) : fail(PROACTIVE_OFF)
   }
-  const origin = control.turnOrigin()
   const verdict = control.gate({ action, offerId, origin })
   if (!verdict.ok) return fail(verdict.why)
   const own = origin === 'user' || origin === 'slack'
   const held = own ? null : await control.guard(action, verdict.offerId)
   if (held !== null && !held.ok) {
-    reportSpent(control, verdict.offerId, false, held.why)
+    if (!held.settled) reportSpent(control, verdict.offerId, false, held.why)
     return fail(held.why)
   }
   const result = await withDesk(deps, body)

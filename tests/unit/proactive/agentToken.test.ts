@@ -6,6 +6,7 @@ import type { CodeCipher } from '../../../src/main/fs/codeCipher'
 import { AgentToken } from '../../../src/main/proactive/agentToken'
 import { ProactiveService } from '../../../src/main/proactive/proactiveService'
 import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
+import { log } from '../../../src/main/log/logger'
 import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
 
 const reverse = (s: string): string => [...s].reverse().join('')
@@ -16,12 +17,12 @@ const cipher: CodeCipher = {
 }
 const TOKEN = 'glpat-abcdefghijklmnop1234'
 
-function build() {
+function build(c: CodeCipher = cipher) {
   vi.useFakeTimers()
   const dir = mkdtempSync(join(tmpdir(), 'agent-token-'))
   const main = join(dir, 'p.json')
   const store = new ProactiveStore({ main, actions: join(dir, 'a.json') })
-  const token = new AgentToken(store, cipher)
+  const token = new AgentToken(store, c)
   const service = new ProactiveService({ store, settings: () => PROACTIVE_DEFAULTS, saveSettings: () => {}, now: () => 1, emit: () => {}, agentToken: token })
   return { store, token, service, main }
 }
@@ -60,5 +61,22 @@ describe('the agents\' read-only token', () => {
     expect(JSON.stringify(service.state())).not.toContain(TOKEN)
     await service.setAgentToken(null)
     expect(service.state().agentTokenSet).toBe(false)
+  })
+
+  it('runs without a token it cannot decrypt, keeps it set, and warns once', async () => {
+    const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
+    const sealedElsewhere: CodeCipher = { ...cipher, decrypt: async () => { throw new Error('bad signature') } }
+    const { token, service } = build(sealedElsewhere)
+    await token.set(TOKEN)
+    expect(await token.env()).toEqual({})
+    expect(await token.env()).toEqual({})
+    expect(token.isSet()).toBe(true)
+    expect(service.state().agentTokenSet).toBe(true)
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(TOKEN)
+    await token.set(TOKEN)
+    await token.env()
+    expect(warn).toHaveBeenCalledTimes(2)
+    warn.mockRestore()
   })
 })

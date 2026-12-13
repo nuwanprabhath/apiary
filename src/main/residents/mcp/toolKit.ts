@@ -50,7 +50,7 @@ export interface ProactiveControl {
    * pre-flight (the job or session still fits). `release` gives the caps back when the write fails; `offerId` is the offer the
    * gate spent, or null for a rule.
    */
-  guard(action: OfferAction, offerId: string | null): Promise<{ ok: true; release(): void } | { ok: false; why: string }>
+  guard(action: OfferAction, offerId: string | null): Promise<{ ok: true; release(): void } | GuardRefusal>
   offer(input: NewOfferInput): Offer
   /** Adds a report to an offer (the `report` transition); the answer says so when there is no such offer. */
   report(offerId: string, text: string): string
@@ -59,8 +59,6 @@ export interface ProactiveControl {
   ciCard(op: 'retry' | 'cancel', project: string, jobId: number, skipCard: boolean): Promise<string | null>
   /** An allowlisted GET through glab, as text. */
   gitlabRead(path: string): Promise<string>
-  /** What started the turn now running for the calling resident. */
-  turnOrigin(): ResidentTurnOrigin
   goals: GoalControl
   brief(b: BriefInput): Promise<string>
   /** Regent's own check-back at `at`; the clock wakes it then. */
@@ -148,6 +146,9 @@ export function tool<A>(spec: ToolSpec<A>): Tool {
     },
   }
 }
+
+/** `settled`: the offer the call spent already carries the reason (superseded or reported), so the caller reports nothing more. */
+export interface GuardRefusal { ok: false; why: string; settled: boolean }
 
 const REPORT_MAX = 500
 

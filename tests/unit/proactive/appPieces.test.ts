@@ -1,4 +1,11 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import type { CodeCipher } from '../../../src/main/fs/codeCipher'
+import { log } from '../../../src/main/log/logger'
+import { AgentToken } from '../../../src/main/proactive/agentToken'
+import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
 import { asSessionId } from '@shared/domain/ids'
 import type { ChatState } from '@shared/domain/chat'
 import { REGENT_KIND } from '@shared/domain/residents'
@@ -75,6 +82,17 @@ describe("Regent's shells", () => {
   it('get the read-only GitLab token as GITLAB_TOKEN when one is set', async () => {
     const kind = regent({ ...UNWIRED_KIND_DEPS, agentEnv: () => Promise.resolve({ GITLAB_TOKEN: 'glpat-readonly' }) })
     expect(await kind.env?.(config(), '/space')).toEqual({ GITLAB_TOKEN: 'glpat-readonly' })
+  })
+  it('still start, without the token, when the keychain cannot open it', async () => {
+    const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
+    const store = new ProactiveStore({ main: join(mkdtempSync(join(tmpdir(), 'regent-env-')), 'p.json'), actions: join(tmpdir(), 'unused-actions.json') })
+    const cipher: CodeCipher = { available: async () => true, encrypt: async (t) => t, decrypt: async () => { throw new Error('sealed by another build') } }
+    const token = new AgentToken(store, cipher)
+    await token.set('glpat-readonly-1234')
+    const kind = regent({ ...UNWIRED_KIND_DEPS, agentEnv: () => token.env() })
+    expect(await kind.env?.(config(), '/space')).toEqual({})
+    expect(token.isSet()).toBe(true)
+    warn.mockRestore()
   })
   it('get nothing extra with no token', async () => {
     expect(await regent().env?.(config(), '/space')).toEqual({})

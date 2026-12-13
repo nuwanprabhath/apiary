@@ -27,7 +27,6 @@ function setup() {
     list: () => [],
     ciCard: () => Promise.resolve(null),
     gitlabRead: () => Promise.resolve(''),
-    turnOrigin: () => 'proactive',
     goals,
     remindAt,
     brief: () => Promise.resolve(''),

@@ -5,7 +5,7 @@ import { MR_DESK_KIND, REGENT_KIND, isResidentKindId } from '@shared/domain/resi
 import { log } from '../../../src/main/log/logger'
 import { at } from '../../contract/must'
 import type { ResidentConfig, SessionHit } from '@shared/domain/residents'
-import { FRIDAY, build, children, dir, regent, spawned } from './support'
+import { FRIDAY, build, children, dir, regent, spawned, spawnedEnv } from './support'
 
 describe('ResidentService', () => {
   it('drops a resident whose kind this build does not have, and logs the kind id', () => {
@@ -64,6 +64,14 @@ describe('ResidentService', () => {
     digest.emit('Digesting 1/3')
     await vi.advanceTimersByTimeAsync(100)
     expect(changes).toHaveLength(2)
+  })
+
+  it('starts a resident\'s claude with the environment its kind makes, even when the kind makes it asynchronously', async () => {
+    vi.setSystemTime(FRIDAY(12))
+    const { service } = build([regent()], { kinds: { env: async () => ({ GITLAB_TOKEN: 'glpat-readonly' }) } })
+    service.start()
+    await vi.waitFor(() => { expect(spawned).toHaveLength(1) })
+    expect(spawnedEnv[0]).toMatchObject({ GITLAB_TOKEN: 'glpat-readonly' })
   })
 
   it('warm-starts claude on duty in a private space, with the user\'s tools, Apiary\'s added and chat-mode permissions', async () => {

@@ -114,9 +114,9 @@ export const PROACTIVE_TOOLS: Tool[] = [
       if (project === null || typeof a.jobId !== 'number' || !Number.isInteger(a.jobId) || a.jobId < 1) return 'project and jobId are required.'
       return a.offerId !== undefined && offerId === null ? 'offerId is an offer id.' : { op: a.op, project, jobId: a.jobId, offerId }
     },
-    run: (a, _c, deps) => withProactive(deps, async (c) => {
+    run: (a, call, deps) => withProactive(deps, async (c) => {
       const action: OfferAction = { kind: 'ciJob', op: a.op, project: a.project, jobId: a.jobId }
-      const origin = c.turnOrigin()
+      const origin = deps.residents.currentOrigin(call.residentId)
       const gate = c.gate({ action, offerId: a.offerId, origin })
       if (!gate.ok) return fail(gate.why)
       const spent = gate.offerId
@@ -124,7 +124,7 @@ export const PROACTIVE_TOOLS: Tool[] = [
       const allowed = origin !== 'user' && origin !== 'slack'
       const held = allowed ? await c.guard(action, spent) : null
       if (held !== null && !held.ok) {
-        reportSpent(c, spent, false, held.why)
+        if (!held.settled) reportSpent(c, spent, false, held.why)
         return fail(held.why)
       }
       try {

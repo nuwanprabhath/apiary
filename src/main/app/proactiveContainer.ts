@@ -191,7 +191,6 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
   const control = proactiveControl({
     service, settings, engine, queue, executor, goals: board, checkBacks: clock, now,
     askCard: (tool, summary, waitMs) => o.residents.outside.askCard(regent(), tool, summary, waitMs),
-    origin: () => o.residents.outside.currentOrigin(regent()),
   })
 
   let watched = new Map<string, SubjectRef>()

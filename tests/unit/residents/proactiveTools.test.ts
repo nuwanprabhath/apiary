@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { NewOfferInput, Offer } from '@shared/domain/proactive'
 import { asSessionId } from '@shared/domain/ids'
+import type { ResidentTurnOrigin } from '@shared/domain/residents'
 import type { DeskControls } from '../../../src/main/residents/mcp/deskControl'
 import type { ResidentSpace } from '../../../src/main/residents/residentSpace'
 import { toolsFor } from '../../../src/main/residents/mcp/tools'
@@ -24,17 +25,17 @@ function control(over: Partial<ProactiveControl> = {}) {
     list: vi.fn(() => [stored]),
     ciCard: vi.fn(async (): Promise<string | null> => 'Retried.'),
     gitlabRead: vi.fn(async () => '{}'),
-    turnOrigin: vi.fn((): ReturnType<ProactiveControl['turnOrigin']> => 'proactive'),
     goals: { all: () => [], track: vi.fn(), update: vi.fn(), watch: vi.fn() },
     remindAt: vi.fn(),
     brief: vi.fn(() => Promise.resolve('')),
     ...over,
   } satisfies ProactiveControl
 }
-function deps(c: ProactiveControl | null, driveOver: Partial<DeskControls['drive']> = {}): ToolDeps {
+/** `origin` is what Regent's own turn started from; any other resident is on a person's request. */
+function deps(c: ProactiveControl | null, driveOver: Partial<DeskControls['drive']> = {}, origin: ResidentTurnOrigin = 'proactive'): ToolDeps {
   return {
     knowledge: null, session: (id) => (id === SID ? { title: 'T' } : null), openSession: () => {}, openTabs: () => [], focusedWindow: () => null,
-    residents: { statusText: () => '', setAttention: () => {}, setActivity: () => {}, names: () => [{ id: 'res-1', name: 'MR desk', kindId: 'mr-desk', state: 'idle', setupNeeded: null }], ask: () => ({ id: 'res-1', name: 'MR desk' }), check: () => ({ id: 'res-1', name: 'MR desk' }), currentOrigin: () => 'user' },
+    residents: { statusText: () => '', setAttention: () => {}, setActivity: () => {}, names: () => [{ id: 'regent', name: 'Regent', kindId: 'regent', state: 'idle', setupNeeded: null }, { id: 'res-1', name: 'MR desk', kindId: 'mr-desk', state: 'idle', setupNeeded: null }], ask: () => ({ id: 'res-1', name: 'MR desk' }), check: () => ({ id: 'res-1', name: 'MR desk' }), currentOrigin: (id) => (id === 'regent' ? origin : 'user') },
     ...(c === null ? {} : { proactive: () => c }),
     desk: () => ({
       drive: {
@@ -76,8 +77,8 @@ describe('proactive tools', () => {
     expect(r.text).toMatch(/proactive mode is off/i)
   })
   it('ci_job in a reactive turn calls ciCard and returns its result', async () => {
-    const c = control({ turnOrigin: () => 'user' })
-    expect(await call('ci_job', { op: 'retry', project: 'g/p', jobId: 1 }, deps(c))).toEqual({ text: 'Retried.', isError: false })
+    const c = control()
+    expect(await call('ci_job', { op: 'retry', project: 'g/p', jobId: 1 }, deps(c, {}, 'user'))).toEqual({ text: 'Retried.', isError: false })
     expect(c.ciCard).toHaveBeenCalledWith('retry', 'g/p', 1, false)
   })
   it('ci_job in a proactive turn needs the gate, and skips the card when allowed', async () => {
@@ -140,7 +141,7 @@ describe('proactive tools', () => {
   })
   it('a write the guard refuses never runs, and the spent offer hears why', async () => {
     const send = vi.fn(async () => 'sent' as const)
-    const c = control({ gate: () => ({ ok: true, offerId: 'o1' }), guard: vi.fn(async () => ({ ok: false as const, why: 'Daily limit of 1 actions without asking reached.' })) })
+    const c = control({ gate: () => ({ ok: true, offerId: 'o1' }), guard: vi.fn(async () => ({ ok: false as const, why: 'Daily limit of 1 actions without asking reached.', settled: false })) })
     const r = await call('send_to_session', { sessionId: SID, text: 'go', offerId: 'o1' }, deps(c, { send }))
     expect(r).toEqual({ text: 'Daily limit of 1 actions without asking reached.', isError: true })
     expect(send).not.toHaveBeenCalled()
@@ -156,8 +157,8 @@ describe('proactive tools', () => {
     expect(release).toHaveBeenCalledTimes(1)
   })
   it('a person\'s own request is not held to the executor\'s caps', async () => {
-    const c = control({ turnOrigin: () => 'user' })
-    expect((await call('send_to_session', { sessionId: SID, text: 'go' }, deps(c))).isError).toBe(false)
+    const c = control()
+    expect((await call('send_to_session', { sessionId: SID, text: 'go' }, deps(c, {}, 'user'))).isError).toBe(false)
     expect(c.guard).not.toHaveBeenCalled()
   })
   it.each(['proactive', 'own', 'cycle', 'note'] as const)('with proactive mode off, a write from a %s turn is refused', async (origin) => {
@@ -169,6 +170,21 @@ describe('proactive tools', () => {
     const base = deps(null)
     const off: ToolDeps = { ...base, residents: { ...base.residents, currentOrigin: () => origin } }
     expect((await call('send_to_session', { sessionId: SID, text: 'go' }, off)).isError).toBe(false)
+  })
+  it('a refusal that already settled the offer is not reported again', async () => {
+    const c = control({ gate: () => ({ ok: true, offerId: 'o1' }), guard: vi.fn(async () => ({ ok: false as const, why: 'The job is gone.', settled: true })) })
+    expect(await call('send_to_session', { sessionId: SID, text: 'go', offerId: 'o1' }, deps(c))).toEqual({ text: 'The job is gone.', isError: true })
+    expect(c.report).not.toHaveBeenCalled()
+  })
+  it('a data resident\'s write is not held by Regent\'s proactive turn, and Regent\'s own still is', async () => {
+    const c = control({ gate: vi.fn((): ReturnType<ProactiveControl['gate']> => ({ ok: false, why: 'Make an offer first.' })) })
+    const t = ALL.find((x) => x.name === 'send_to_session')
+    if (t === undefined) throw new Error('no send_to_session')
+    const asMrDesk = await t.call({ sessionId: SID, text: 'go' }, { residentId: 'res-1', space: {} as ResidentSpace }, deps(c))
+    expect(asMrDesk.isError).toBe(false)
+    expect(c.gate).not.toHaveBeenCalled()
+    expect(await call('send_to_session', { sessionId: SID, text: 'go' }, deps(c))).toEqual({ text: 'Make an offer first.', isError: true })
+    expect(c.gate).toHaveBeenCalledWith(expect.objectContaining({ origin: 'proactive' }))
   })
   it('caps the report text at 500 characters', async () => {
     const report = vi.fn((_id: string, _text: string) => 'Reported.')
