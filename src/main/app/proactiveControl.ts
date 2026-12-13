@@ -75,19 +75,20 @@ const SHADOW_SENTENCE = 'Shadow mode is on, so nothing was run. It is noted as "
 export function proactiveControl(d: ControlDeps): ProactiveControlParts {
   const gate: ProactiveControl['gate'] = (call) => {
     const s = d.settings()
+    const ctx = { routineAllowsInvestigate: d.engine.currentRoutine()?.allowsInvestigate ?? false, now: d.now() }
     // A person's own request is never held back; everything else obeys the mode.
     if (call.origin !== 'user' && call.origin !== 'slack') {
       if (!s.enabled) return { ok: false, why: OFF_SENTENCE }
       if (s.shadow) {
         // A call refused anyway gets its normal refusal, not a "Would have run" it never could have.
-        const verdict = allows(call, d.service.offers.all(), s.rules, s.groups, { routineAllowsInvestigate: d.engine.currentRoutine()?.allowsInvestigate ?? false })
+        const verdict = allows(call, d.service.offers.all(), s.rules, s.groups, ctx)
         if (!verdict.ok) return { ok: false, why: verdict.why }
         const at = d.now()
         d.service.addActivity({ id: randomUUID(), at, kind: 'shadow', text: `Would have run: ${describeAction(call.action)}`, undoable: false })
         return { ok: false, why: SHADOW_SENTENCE }
       }
     }
-    return gateAndConsume(call, d.service, s.rules, s.groups, { routineAllowsInvestigate: d.engine.currentRoutine()?.allowsInvestigate ?? false })
+    return gateAndConsume(call, d.service, s.rules, s.groups, ctx)
   }
   return {
     gate,

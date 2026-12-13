@@ -41,8 +41,11 @@ function ruleCovers(r: LearnedRule, a: OfferAction): boolean {
 
 const REFUSED = 'Not allowed without a yes. Call offer with this action as a choice; it runs once the user approves.'
 
+/** What the gate reads besides the call: whether the routine in flight allows investigations, and the time an approval's expiry is checked against. */
+export interface GateContext { routineAllowsInvestigate: boolean; now: number }
+
 /** Whether a write may run now. Only a person's own request (`user`, `slack`) is ungated; every other origin fails closed. */
-export function allows(call: GatedCall, offers: readonly Offer[], rules: readonly LearnedRule[], modes: Record<ActionGroup, GroupMode>, ctx: { routineAllowsInvestigate: boolean }): GateResult {
+export function allows(call: GatedCall, offers: readonly Offer[], rules: readonly LearnedRule[], modes: Record<ActionGroup, GroupMode>, ctx: GateContext): GateResult {
   if (call.origin === 'user' || call.origin === 'slack') return { ok: true, via: 'reactive' }
   const group = groupOf(call.action)
   if (modes[group] === 'off') return { ok: false, why: `${group} is switched off in Settings → Regent → Proactive.` }
@@ -50,6 +53,7 @@ export function allows(call: GatedCall, offers: readonly Offer[], rules: readonl
     const o = offers.find((x) => x.id === call.offerId)
     const chosen = o?.chosen ?? null
     const choice = o !== undefined && chosen !== null ? o.choices[chosen] : undefined
+    if (o?.state === 'approved' && ctx.now > o.expiresAt) return { ok: false, why: `Offer ${call.offerId} has expired; its yes no longer holds. ${REFUSED}` }
     if (o !== undefined && o.state === 'approved' && choice !== undefined && sameAction(choice, call.action)) return { ok: true, via: 'offer' }
     return { ok: false, why: `Offer ${call.offerId} is not approved for this action, or was already used. ${REFUSED}` }
   }

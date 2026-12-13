@@ -1,12 +1,12 @@
 import type { ActionGroup, GatedCall, GroupMode, LearnedRule } from '@shared/domain/proactive'
-import { allows } from './gate'
+import { allows, type GateContext } from './gate'
 import type { ProactiveService } from './proactiveService'
 
 export type Spent = { ok: true; offerId: string | null } | { ok: false; why: string }
 
 /** The tool-side gate: an approval is spent by the call it allows (compare-and-set to `delegated`). */
 export function gateAndConsume(
-  call: GatedCall, service: ProactiveService, rules: readonly LearnedRule[], modes: Record<ActionGroup, GroupMode>, ctx: { routineAllowsInvestigate: boolean },
+  call: GatedCall, service: ProactiveService, rules: readonly LearnedRule[], modes: Record<ActionGroup, GroupMode>, ctx: GateContext,
 ): Spent {
   const verdict = allows(call, service.offers.all(), rules, modes, ctx)
   if (!verdict.ok) return verdict

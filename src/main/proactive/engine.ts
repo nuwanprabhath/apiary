@@ -78,7 +78,7 @@ export class Engine {
     const s = this.d.settings()
     if (!s.enabled) return
     if (s.shadow) { this.activity('shadow', `Would have offered: ${offer.summary}`, false, offer.id); return }
-    if (!this.paused() && mayActAlone({ offer, settings: s, routine: this.currentRoutine(), executor: this.d.executor })) {
+    if (!this.paused() && mayActAlone({ offer, settings: s, routine: this.currentRoutine(), executor: this.d.executor, now: this.d.now() })) {
       this.d.service.markAutonomous(offer.id)
       this.d.service.answer(offer.id, { kind: 'yes' }, 'apiary')
       return
