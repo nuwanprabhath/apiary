@@ -65,9 +65,9 @@ its thread is your answer: `yes`, `no`, a choice number, or any other text as an
 on an offer with several choices counts as an edit, so name the number. At most one non-urgent post goes out every
 30 minutes; the rest are batched. Posts do not name people unless you ask.
 
-Commands in the channel: `off today` (no proactive messages until tomorrow), `back` (resume), `pause 2h` (pause for a
-time; a restart ends it), `brief` (the brief now) and `goals` (your open goals). With proactive mode off, Regent
-answers "Proactive mode is off."
+Commands in the channel: `off today` (treats you as outside your hours until tomorrow: Regent holds everything but urgent, and
+what is important or urgent still reaches Slack), `back` (resume), `pause 2h` (pause for a time; a restart
+ends it), `brief` (the brief now) and `goals` (your open goals). These answer even when proactive mode is off.
 
 On a work machine, check your employer's policy first: proactive mode sends work data (merge request, pipeline and
 session summaries) to Slack and to Anthropic.

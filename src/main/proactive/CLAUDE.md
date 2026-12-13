@@ -45,5 +45,5 @@ default; shadow mode (offers recorded, nothing sent or run) on by default.
 - A write from any turn but the person's own (`user`, `slack`) is refused while proactive mode is off or shadow is on; shadow
   records "Would have run: …" (`app/proactiveControl.ts`, `gate`). A write a proactive turn is allowed to make still takes
   `Executor.reserve` and the pre-flight first (`ProactiveControl.guard`), so the caps and own-retry check apply.
-- Regent's shells get the read-only GitLab token as `GITLAB_TOKEN` (the kind's `env`, unsealed per launch); `gitlab_read` reads under it.
+- Regent's shells get the optional GitLab token (its scope is never checked) as `GITLAB_TOKEN` (the kind's `env`, unsealed per launch); `gitlab_read` reads under it.
 - Settings live in `shared/settings/proactiveSettings.ts`; the types in `shared/domain/proactive.ts`.
