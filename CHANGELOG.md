@@ -35,10 +35,14 @@ All notable changes to Apiary are documented here. Format follows
 
 - The chat clause on a message sent while the chat is being stopped failed on a loaded machine: it waits for a full turn from a chat process started through a login shell under the default 5 s; it now waits 20 s, as the other chat clauses do. `ChatSession` was not at fault: `stopping` is set synchronously, before any later `send`.
 - The contract clause on a chat running while a background task is in flight failed on a loaded machine: its waits gave the chat process 5 s to start through a login shell and finish its turn, where it was heard from after 4 s; they now wait 20 s, as the other chat clauses do.
+- Proactive mode's clock keeps running when a routine's run cannot be recorded: the error is logged, check-backs still fire, and the routine is tried again on the next tick.
 
 ### Security
 
 - An optional GitLab token for reads: when you set one (make it read-only), Regent's GitLab lookups and the `glab` calls in its shells use it instead of your login. A `git push` still uses your own git credentials. It is kept sealed by the keychain and never shown to a window (`proactiveSetAgentToken`).
+- An investigation Regent starts with its `start_session` tool is the same read-only investigation an approved offer starts: marked before its claude launches (file-editing tools denied, prompts never skipped, the shell guard and the read-only token), never a plain session in its place, and its slot is free again when it ends. In a git repository an investigation runs in a new worktree, so its shell cannot change your checkout; in any other folder it runs there and its report says so.
+- A yes is spent only while it holds: an approval given while proactive mode is off or in shadow mode is settled at once ("Shadow mode: would have run …", "Proactive mode is off: not run."), an offer still approved when Apiary starts is settled as "Not run: Apiary restarted.", and an approval past its offer's expiry no longer lets a write through.
+- Session and resident words fenced for Regent can no longer close the fence early: every `>` in them becomes `›`.
 
 ## [1.108.35] - 2026-12-12
 
