@@ -5,7 +5,7 @@ import {
 
 const NOTHING = {
   searchIndex: false, digests: false, logs: false, residentHistory: false,
-  slackMessages: false, pastedImages: false, scheduledLogs: false, sessionMetadata: false,
+  slackMessages: false, pastedImages: false, scheduledLogs: false, sessionMetadata: false, proactiveData: false,
 }
 const GRANT = { grantedAt: 1_700_000_000_000, source: 'user' as const }
 

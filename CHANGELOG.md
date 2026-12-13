@@ -8,6 +8,7 @@ All notable changes to Apiary are documented here. Format follows
 
 ### Added
 
+- Export, "Delete my data" and the retention sweep cover proactive Regent's offers, goals and action log; withdrawing Slack consent can also delete Regent's recent posts.
 - Regent knows how to handle proactive turns: routines, situation reviews, check-backs and edited offers, ending a routine with the morning brief.
 - The engine joins it up: signals wake Regent in batches, offers reach you where you are, approved offers run, and coming back shows what happened while you were away.
 - Learn from my history: one click reads your sessions' topic summaries once and suggests rules and routines for you to tick; nothing is kept from the scan.

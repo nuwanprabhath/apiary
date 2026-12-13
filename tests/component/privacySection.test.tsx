@@ -61,11 +61,29 @@ describe('Settings → Privacy', () => {
     expect(fake.callsTo('privacyRevoke')[0]).toEqual(['backgroundDigest', true])
   })
 
+  it('withdrawing Slack posting offers to delete the last 7 days of posts, and Regent to delete its data', async () => {
+    const fake = await openPrivacy((f) => {
+      const grant = { grantedAt: Date.now(), source: 'user' as const }
+      f.state.settings = { ...f.state.settings, privacyConsents: { proactiveSlack: grant, proactiveRegent: grant } }
+    })
+    await userEvent.click(page.getByTestId('privacy-withdraw-proactiveSlack'))
+    await until(() => q('privacy-withdraw-purge') !== null)
+    expect(q('privacy-withdraw-dialog')?.textContent).toContain('Also delete Regent’s Slack posts from the last 7 days')
+    await userEvent.click(page.getByTestId('privacy-withdraw-purge'))
+    await userEvent.click(page.getByTestId('privacy-withdraw-confirm'))
+    await until(() => fake.callsTo('privacyRevoke').length === 1)
+    expect(fake.callsTo('privacyRevoke')[0]).toEqual(['proactiveSlack', true])
+    await until(() => q('privacy-withdraw-proactiveRegent') !== null)
+    await userEvent.click(page.getByTestId('privacy-withdraw-proactiveRegent'))
+    await until(() => q('privacy-withdraw-purge') !== null)
+    expect(q('privacy-withdraw-dialog')?.textContent).toContain('Also delete proactive mode’s offers, goals, activity and learned rules')
+  })
+
   it('the purge confirm is disabled with nothing checked and sends exactly the checked keys', async () => {
     const fake = await openPrivacy()
     await userEvent.click(page.getByTestId('privacy-purge'))
     await until(() => q('privacy-purge-dialog') !== null)
-    for (const key of ['searchIndex', 'digests', 'logs', 'residentHistory', 'slackMessages', 'pastedImages', 'scheduledLogs']) {
+    for (const key of ['searchIndex', 'digests', 'logs', 'residentHistory', 'slackMessages', 'pastedImages', 'scheduledLogs', 'proactiveData']) {
       await userEvent.click(page.getByTestId(`privacy-purge-${key}`))
     }
     expect((q('privacy-purge-confirm') as HTMLButtonElement).disabled).toBe(true)
@@ -74,7 +92,7 @@ describe('Settings → Privacy', () => {
     await until(() => q('privacy-purge-result') !== null)
     expect(fake.callsTo('privacyPurge')[0]).toEqual([{
       searchIndex: false, digests: false, logs: true, residentHistory: false,
-      slackMessages: false, pastedImages: false, scheduledLogs: false, sessionMetadata: false,
+      slackMessages: false, pastedImages: false, scheduledLogs: false, sessionMetadata: false, proactiveData: false,
     }])
   })
 

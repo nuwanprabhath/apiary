@@ -149,6 +149,24 @@ export class Engine {
   /** The routine whose turn is running, for the gate's `routineAllowsInvestigate`; null when another turn may overlap it. */
   currentRoutine(): Routine | null { return this.inFlight === 1 ? this.routine : null }
 
+  /**
+   * A consent Regent rests on was withdrawn: its timers stop and what it was holding (waiting, batched,
+   * kept signals, edits and routines due during a pause) is dropped. The minute tick keeps running.
+   */
+  quiet(): void {
+    for (const t of [...this.recheckTimers, this.batchTimer, this.pauseTimer]) if (t !== null) this.d.clearTimer(t)
+    this.recheckTimers.clear()
+    this.batchTimer = null
+    this.pauseTimer = null
+    this.pausedUntil = null
+    this.pending.clear()
+    this.batch = []
+    this.kept = []
+    this.held = []
+    this.dueDuringPause = []
+    this.editsDuringPause = []
+  }
+
   dispose(): void {
     this.disposed = true
     this.unsubscribe()

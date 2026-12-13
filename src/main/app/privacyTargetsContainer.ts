@@ -7,6 +7,8 @@ import type { KnowledgeParts } from './knowledgeContainer'
 import type { ContainerPaths } from './containerPaths'
 import type { PrivacyParts, PrivacyWorkers } from './privacyContainer'
 import type { ScheduleParts } from './scheduleContainer'
+import type { ProactiveParts, ProactiveRuntime } from './proactiveContainer'
+import { deleteRecentPosts, watchProactiveConsent } from '../proactive/proactiveRights'
 import type { ResidentService } from '../residents/residentService'
 import type { SlackBridge } from '../slack/slackBridge'
 import type { SessionStore } from '../store/sessionStore'
@@ -21,13 +23,15 @@ import { createExportService } from '../privacy/exportService'
 /** What `withPrivacyTargets` reads off the finished container. */
 export interface PrivacyTargetsHost {
   paths: ContainerPaths
-  settingsService: { get(): AppSettings }
+  settingsService: { get(): AppSettings; onChange(fn: () => void): () => void }
   privacy: PrivacyParts
   service: AppService
   knowledge: KnowledgeParts
   residents: ResidentService
   schedules: ScheduleParts
   slack: SlackBridge
+  proactive: ProactiveParts
+  proactiveRuntime: Pick<ProactiveRuntime, 'engine'>
 }
 
 const PASTED_IMAGE_NAME = /pasted-images[\\/]+([\w.-]+\.(?:png|jpe?g|gif|webp))/g
@@ -61,7 +65,8 @@ function clearSessionMetadata(store: SessionStore): void {
  * `privacy`. Pure: the sweeper's timer starts only from `privacy.startSweeper()` in `index.ts`.
  */
 export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: SessionStore): T {
-  const { paths, knowledge, residents, schedules, slack } = c
+  const { paths, knowledge, residents, schedules, slack, proactive } = c
+  watchProactiveConsent({ settings: c.settingsService, service: proactive.service, engine: c.proactiveRuntime.engine })
   const images = new ImageStore({ dir: join(paths.userData, 'pasted-images') })
   const space = (id: string): ResidentSpace => new ResidentSpace(paths.residentsDir, id)
   const residentIds = (): string[] => c.settingsService.get().residents.map((r) => r.id)
@@ -80,13 +85,18 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
     },
     // The awaiting list lives in the Slack store; the bridge already drops entries older than a day on every poll.
     slackAwaiting: null,
+    proactive: { compact: () => proactive.service.compactNow() },
     now: Date.now,
     setTimer: (fn, ms) => setTimeout(fn, ms).unref(),
     clearTimer: (t) => { clearTimeout(t as NodeJS.Timeout) },
   })
   const purge = createPurgeService({
     roots: [paths.userData, dirname(paths.dbPath)],
+    slackPosts: async (days) => {
+      await deleteRecentPosts({ offers: proactive.service.offers.all(), days, now: Date.now(), deletePost: (channel, ts) => slack.deletePost(channel, ts) })
+    },
     targets: {
+      proactiveData: { paths: [paths.proactiveFile, paths.proactiveActionsFile], run: async () => { proactive.service.forgetAll() } },
       searchIndex: { paths: [join(dirname(paths.dbPath), 'search.db')], run: () => c.service.rebuildSearchIndex() },
       digests: { paths: [paths.knowledgeDbPath], run: () => knowledge.digester.reset() },
       logs: { paths: [join(paths.userData, 'logs')], run: async () => { log.clear() } },
@@ -119,6 +129,7 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
       id, history: () => space(id).loadHistory(), notes: () => space(id).notes(), programData: () => residents.programData.exportOf(id),
     })),
     settings: () => c.settingsService.get(),
+    proactive: () => proactive.service.exportable(),
   })
   const workers: PrivacyWorkers = { purge: (req) => purge.purge(req), export: () => exporter.export(), sweeper }
   c.privacy.attach(workers)

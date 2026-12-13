@@ -27,6 +27,13 @@ function stateLine(status: PrivacyStatus, feature: PrivacyFeature): string {
   return consent.source === 'migrated' ? 'Allowed — you had this on before privacy mode' : `Allowed on ${dateOf(consent.grantedAt)}`
 }
 
+/** What the withdraw box offers to delete, for a feature whose data is not just "what it produced". */
+const ALSO_DELETE: Partial<Record<PrivacyFeature, string>> = {
+  proactiveRegent: 'Also delete proactive mode’s offers, goals, activity and learned rules',
+  learningFromActions: 'Also delete proactive mode’s offers, goals, activity and learned rules',
+  proactiveSlack: 'Also delete Regent’s Slack posts from the last 7 days',
+}
+
 function WithdrawDialog({ feature, onCancel }: { feature: PrivacyFeature; onCancel: () => void }): JSX.Element {
   const [purge, setPurge] = useState(false)
   return (
@@ -36,7 +43,7 @@ function WithdrawDialog({ feature, onCancel }: { feature: PrivacyFeature; onCanc
         <p>Apiary stops sending this until you allow it again.</p>
         <label className="privacy-check">
           <input type="checkbox" data-testid="privacy-withdraw-purge" checked={purge} onChange={(e) => { setPurge(e.target.checked) }} />
-          <span>Also delete what it produced</span>
+          <span>{ALSO_DELETE[feature] ?? 'Also delete what it produced'}</span>
         </label>
         <div className="modal-actions">
           <button className="btn" data-testid="privacy-withdraw-cancel" ref={focusAskedFor} onClick={onCancel}>Cancel</button>

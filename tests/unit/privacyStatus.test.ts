@@ -37,7 +37,7 @@ describe('privacy status', () => {
     await expect(privacy.service.export()).resolves.toBe('/picked/apiary-export')
     await expect(privacy.service.purge({
       searchIndex: true, digests: false, logs: false, residentHistory: false,
-      slackMessages: false, pastedImages: false, scheduledLogs: false, sessionMetadata: false,
+      slackMessages: false, pastedImages: false, scheduledLogs: false, sessionMetadata: false, proactiveData: false,
     })).resolves.toEqual({ removedBytes: 7, failed: [] })
     privacy.startSweeper()()
     expect(started).toBe(1)

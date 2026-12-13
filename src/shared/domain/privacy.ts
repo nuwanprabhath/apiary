@@ -141,33 +141,46 @@ export interface PurgeRequest {
   scheduledLogs: boolean
   /** apiary.db renames, notes, archived rows. */
   sessionMetadata: boolean
+  /** proactive.json and proactive-actions.json emptied, learned rules and routines reset, the agent token removed. */
+  proactiveData: boolean
+  /** Also delete the posts Regent made to Slack in the last this many days. Not an item: it has no target of its own. */
+  slackPostsDays?: number
 }
 
+/** The boolean items of a request, each with a purge target. */
+export type PurgeItem = Exclude<keyof PurgeRequest, 'slackPostsDays'>
+
 const PURGE_ITEMS = [
-  'searchIndex', 'digests', 'logs', 'residentHistory', 'slackMessages', 'pastedImages', 'scheduledLogs', 'sessionMetadata',
-] as const satisfies readonly (keyof PurgeRequest)[]
+  'searchIndex', 'digests', 'logs', 'residentHistory', 'slackMessages', 'pastedImages', 'scheduledLogs', 'sessionMetadata', 'proactiveData',
+] as const satisfies readonly PurgeItem[]
 
 export interface PurgeResult {
   removedBytes: number
-  failed: { item: keyof PurgeRequest; reason: string }[]
+  failed: { item: PurgeItem; reason: string }[]
 }
 
 /** Every item a boolean, and nothing else. */
 export const isPurgeRequest: Guard<PurgeRequest> = (v): v is PurgeRequest =>
   isRecord(v)
-  && Object.keys(v).length === PURGE_ITEMS.length
+  && Object.keys(v).every((k) => k === 'slackPostsDays' || (PURGE_ITEMS as readonly string[]).includes(k))
   && PURGE_ITEMS.every((k) => typeof v[k] === 'boolean')
+  && (v.slackPostsDays === undefined || (typeof v.slackPostsDays === 'number' && Number.isInteger(v.slackPostsDays) && v.slackPostsDays >= 0))
 
 /** A request for nothing, to set the items one feature produced on. */
 const NO_PURGE: PurgeRequest = Object.freeze({
   searchIndex: false, digests: false, logs: false, residentHistory: false,
-  slackMessages: false, pastedImages: false, scheduledLogs: false, sessionMetadata: false,
+  slackMessages: false, pastedImages: false, scheduledLogs: false, sessionMetadata: false, proactiveData: false,
 })
+
+/** How far back withdrawing Slack consent can also delete Regent's posts. */
+const SLACK_POSTS_DAYS = 7
 
 /** What withdrawing a feature's consent offers to delete with it. */
 export function purgeFor(feature: PrivacyFeature): PurgeRequest | null {
   if (feature === 'backgroundDigest') return { ...NO_PURGE, digests: true }
   if (feature === 'slackBridge') return { ...NO_PURGE, slackMessages: true }
+  if (feature === 'proactiveRegent' || feature === 'learningFromActions') return { ...NO_PURGE, proactiveData: true }
+  if (feature === 'proactiveSlack') return { ...NO_PURGE, slackMessages: true, slackPostsDays: SLACK_POSTS_DAYS }
   return null
 }
 

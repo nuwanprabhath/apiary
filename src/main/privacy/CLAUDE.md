@@ -29,6 +29,20 @@ A new userData store that holds personal data joins both:
   paths it empties, and the owning store's own clear) in `privacyTargetsContainer.ts`;
 - and the export, when the person would want a copy of it.
 
+## Proactive Regent's data
+
+- Purge `proactiveData` calls `ProactiveService.forgetAll`: it empties named collections (offers, goals,
+  activity, action log, the agent token) and resets rules and routines to their defaults. It never writes a
+  fresh document: `ProactiveStore` writes back the keys it does not know (the investigations record), and
+  a test seeds one.
+- `slackPostsDays` on a purge request deletes the Slack posts of offers newer than that many days
+  (`proactive/proactiveRights.ts`'s `deleteRecentPosts`), before the items, since it reads them from the offers.
+  Only the user's click in the withdraw dialog sends it.
+- Export adds `proactive/` (the token left out). The sweeper's `proactiveData` step is the store's own
+  compaction at the retention in force.
+- Withdrawing (or strict mode taking away) any proactive consent withdraws every live offer and `Engine.quiet()`
+  stops its timers (`watchProactiveConsent`, wired in `privacyTargetsContainer.ts`).
+
 ## Known gaps
 
 - Slack `awaiting` lives in `slack/slackStore.ts`; the sweeper's step is `skipped` (the bridge

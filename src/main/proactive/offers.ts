@@ -81,4 +81,5 @@ export class OfferBook {
     return true
   }
   remove(id: string): void { this.byId.delete(id) }
+  clear(): void { this.byId.clear() }
 }

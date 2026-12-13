@@ -37,6 +37,8 @@ export class ProactiveStore {
   private readonly actions: JsonStore<ActionData>
   private data: ProactiveData
   private actionData: ActionData
+  /** Keys of the file this version does not know, written back as they were so a purge or a save never drops them. */
+  private extras: Record<string, unknown> = {}
   private readonly timers: Record<Which, ReturnType<typeof setTimeout> | null> = { main: null, actions: null }
   /** Set by an update, cleared by a save that worked: a failed save leaves it for the next flush. */
   private readonly dirty: Record<Which, boolean> = { main: false, actions: false }
@@ -47,12 +49,12 @@ export class ProactiveStore {
   ) {
     this.main = new JsonStore<ProactiveData>({
       file: files.main, version: 1, private: true, fallback: nothingStored,
-      parse: (raw) => (isRecord(raw) ? {
+      parse: (raw) => (isRecord(raw) ? this.keepingExtras(raw, {
         offers: entries(raw.offers).filter(isOffer), evidence: entries(raw.evidence).filter(isOfferEvidence), goals: entries(raw.goals).filter(isGoal),
         checkBacks: entries(raw.checkBacks).filter(isCheckBack), activity: entries(raw.activity).filter(isActivityEntry),
         routineRuns: runs(raw.routineRuns),
         agentToken: typeof raw.agentToken === 'string' ? raw.agentToken : null,
-      } : nothingStored()),
+      }) : nothingStored()),
     })
     this.actions = new JsonStore<ActionData>({
       file: files.actions, version: 1, private: true, fallback: () => ({ events: [] }),
@@ -62,10 +64,35 @@ export class ProactiveStore {
     this.actionData = this.actions.load()
   }
 
+  private keepingExtras(raw: Record<string, unknown>, known: ProactiveData): ProactiveData {
+    this.extras = Object.fromEntries(Object.entries(raw).filter(([k]) => !(k in known)))
+    return known
+  }
+
   read(): ProactiveData { return this.data }
   readActions(): ActionData { return this.actionData }
   update(fn: (d: ProactiveData) => ProactiveData): void { this.data = fn(this.data); this.schedule('main') }
   updateActions(fn: (a: ActionData) => ActionData): void { this.actionData = fn(this.actionData); this.schedule('actions') }
+
+  /** Empties every personal collection and the agent token, and writes at once. Keys this version does not know stay. */
+  clearAll(): void {
+    this.data = nothingStored()
+    this.actionData = { events: [] }
+    this.dirty.main = true
+    this.dirty.actions = true
+    this.flush()
+  }
+
+  /** Bounds both files by the retention in force and writes at once; returns how many entries went. */
+  compactNow(): number {
+    const count = (): number => this.data.offers.length + this.data.evidence.length + this.data.goals.length + this.data.activity.length + this.actionData.events.length
+    const before = count()
+    this.compactInPlace()
+    this.dirty.main = true
+    this.dirty.actions = true
+    this.flush()
+    return Math.max(0, before - count())
+  }
 
   /** Writes anything not yet saved, now (quit, purge, export). */
   flush(): void {
@@ -74,6 +101,11 @@ export class ProactiveStore {
       if (t !== null) { clearTimeout(t); this.timers[k] = null }
       if (this.dirty[k]) this.write(k)
     }
+  }
+
+  private compactInPlace(): void {
+    if (this.options.compact !== undefined) this.options.compact(this.data, this.actionData)
+    else compact(this.data, this.actionData, Date.now(), this.options.retentionDays?.() ?? 30)
   }
 
   private schedule(k: Which): void {
@@ -85,9 +117,8 @@ export class ProactiveStore {
   /** A failed save is logged and keeps the data; it must never throw out of a timer. */
   private write(k: Which): void {
     try {
-      if (this.options.compact !== undefined) this.options.compact(this.data, this.actionData)
-      else compact(this.data, this.actionData, Date.now(), this.options.retentionDays?.() ?? 30)
-      if (k === 'main') this.main.save(this.data)
+      this.compactInPlace()
+      if (k === 'main') this.main.save({ ...this.extras, ...this.data })
       else this.actions.save(this.actionData)
       this.dirty[k] = false
     } catch (e) {

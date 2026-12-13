@@ -1,5 +1,5 @@
 import { hasEnforcedScope, type ActivityEntry, type GoalAction, type HistorySuggestion, type LearnedRule, type Offer, type OfferAnswer, type OfferEvidence, type ProactiveState, type RuleAction, type RuleSuggestion } from '@shared/domain/proactive'
-import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
+import { PROACTIVE_DEFAULTS, type ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { AgentToken } from './agentToken'
 import { OfferBook, type Applied, type OfferEvent, type Transition } from './offers'
 import type { ProactiveStore } from './proactiveStore'
@@ -166,6 +166,36 @@ export class ProactiveService {
     else await this.deps.agentToken.set(token)
     this.changed()
   }
+
+  /** Withdraws every offer still live: a consent the offers rested on is gone. Returns how many. */
+  withdrawLive(): number {
+    let n = 0
+    for (const o of this.offers.all()) {
+      const t = this.apply(o.id, { kind: 'withdraw' })
+      if (t.found && t.offer !== o) n += 1
+    }
+    return n
+  }
+
+  /** Forgets everything personal: offers, goals, events, the token, and the rules and routines back to their defaults. */
+  forgetAll(): void {
+    this.offers.clear()
+    this.deps.store.clearAll()
+    this.suggestions = []
+    this.historySuggestions = []
+    this.deps.saveSettings({ ...this.deps.settings(), rules: [], routines: structuredClone(PROACTIVE_DEFAULTS.routines) })
+    this.changed()
+  }
+
+  /** What an export holds: both files without the token, and the rules and routines. */
+  exportable(): { main: object; actions: object; settings: object } {
+    const { agentToken: _token, ...main } = { ...this.deps.store.read(), offers: this.offers.all() }
+    const { rules, routines } = this.deps.settings()
+    return { main, actions: this.deps.store.readActions(), settings: { rules, routines } }
+  }
+
+  /** Applies the retention now, through the store's own compaction; returns how many entries went. */
+  compactNow(): number { return this.deps.store.compactNow() }
 
   private persist(): void {
     const offers = this.offers.all()

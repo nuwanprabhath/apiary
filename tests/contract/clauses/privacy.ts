@@ -4,7 +4,7 @@ import type { Ctx } from '../support'
 
 const NOTHING = {
   searchIndex: false, digests: false, logs: false, residentHistory: false,
-  slackMessages: false, pastedImages: false, scheduledLogs: false, sessionMetadata: false,
+  slackMessages: false, pastedImages: false, scheduledLogs: false, sessionMetadata: false, proactiveData: false,
 }
 
 export function definePrivacyClauses(ctx: Ctx): void {
