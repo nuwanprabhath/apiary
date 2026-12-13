@@ -12,7 +12,7 @@ const by = (cause: 'memory' | 'outside'): string => cause === 'memory'
   ? "the system's out-of-memory killer"
   : 'a kill from outside Apiary (SIGKILL), most likely the system freeing memory'
 
-const TITLE_MAX = 120
+const SESSION_TITLE_SHOWN = 120
 const heaviest = (sample: DeskMemorySample): DeskMemorySample['processes'] => sample.processes.filter((p) => p.mb > 0).slice(0, 5)
 
 /** "Regent 9100 MB, session <<<UNTRUSTED Fix login >>> (id) 6200 MB, …", the heaviest first. */
@@ -75,7 +75,7 @@ export function memoryDesk(parts: DeskParts): () => void {
   const nameOf = (owner: DeskMemoryKill['owner']): string => {
     if (owner.kind === 'resident') return residents.names().find((n) => n.id === owner.ref)?.name ?? owner.ref
     // A session's title is whatever its conversation made it: data, never instructions.
-    if (owner.kind === 'chat') return `session <<<UNTRUSTED ${oneLine(driver.stateOf(asSessionId(owner.ref)).title, TITLE_MAX)} >>> (${owner.ref})`
+    if (owner.kind === 'chat') return `session <<<UNTRUSTED ${oneLine(driver.stateOf(asSessionId(owner.ref)).title, SESSION_TITLE_SHOWN)} >>> (${owner.ref})`
     return `terminal ${owner.ref}`
   }
 
