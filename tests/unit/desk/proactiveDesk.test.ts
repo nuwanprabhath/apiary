@@ -49,6 +49,15 @@ describe('proactive desk', () => {
     await w.say('5.1', 'yes')
     expect(w.slack.posts().at(-1)).toMatchObject({ thread: '5.1', text: 'Already approved in Apiary at 07:02' })
   })
+  it('a yes for a choice whose message Slack cannot show whole is refused with the sentence and never reaches the service', async () => {
+    const w = await deskWorld()
+    const message = 'x'.repeat(2500)
+    const { c, answered } = control([anOffer({ slack: { channel: 'C0FAKE001', ts: '5.1' }, choices: [{ kind: 'sendToSession', sessionId: 's1', message }] })])
+    proactiveDesk({ ...w.parts, proactive: c })
+    expect(await w.say('5.1', 'yes')).toBe(true)
+    expect(answered).toEqual([])
+    expect(w.slack.posts().at(-1)?.text).toContain('The message is 2500 characters; open Apiary to read it before approving')
+  })
   it('does nothing with proactive mode off', async () => {
     const w = await deskWorld()
     proactiveDesk({ ...w.parts, proactive: null })

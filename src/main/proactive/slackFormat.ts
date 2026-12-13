@@ -1,9 +1,11 @@
-import type { Offer, OfferAction, OfferAnswer } from '@shared/domain/proactive'
+import type { ChoiceTarget, Offer, OfferAction, OfferAnswer } from '@shared/domain/proactive'
 
 export interface SlackTextOptions {
   ownerId: string
   /** False replaces anything that looks like a username with "a reviewer". */
   nameUsers: boolean
+  /** Names a choice's target from main's own data; without it every target reads as unknown. */
+  describe?: (a: OfferAction) => ChoiceTarget
 }
 
 /** What the morning brief says; each list holds one line per item. */
@@ -15,7 +17,8 @@ export interface Brief {
 }
 
 const ICON = { urgent: ':red_circle:', important: ':large_orange_circle:', minor: ':white_circle:' } as const
-const MESSAGE_MAX = 140
+/** The longest message or prompt a post shows whole. */
+const MESSAGE_MAX = 1500
 const EDIT_MAX = 2000
 
 /** A handle at a word start: not inside an email (`ci@x.com`) and not a package scope (`@scope/pkg`). */
@@ -31,18 +34,37 @@ export function plainForSlack(t: string, nameUsers: boolean): string {
   return nameUsers ? noFence : noFence.replace(HANDLE, 'a reviewer')
 }
 
-function slackActionLabel(a: OfferAction): string {
+/** The text a choice would send or start with; ci jobs carry none. */
+function bodyOf(a: OfferAction): string | null {
+  return a.kind === 'ciJob' ? null : a.message
+}
+
+/**
+ * The sentence for a choice whose text Slack would not show whole, else null. A yes to such a choice is refused
+ * with the same sentence: the person approves only what the post showed.
+ */
+export function cutChoice(a: OfferAction): string | null {
+  const body = bodyOf(a)
+  return body !== null && body.length > MESSAGE_MAX ? `The message is ${String(body.length)} characters; open Apiary to read it before approving.` : null
+}
+
+const UNKNOWN: ChoiceTarget = { resolved: false, name: 'a target Apiary cannot name', detail: '' }
+
+function slackActionLabel(a: OfferAction, target: ChoiceTarget): string {
+  const who = `${target.name}${target.detail === '' ? '' : ` (${target.detail})`}${target.resolved ? '' : ', which Apiary cannot find, so it cannot be approved'}`
+  const body = bodyOf(a)
+  const text = body === null ? '' : `: ${cutChoice(a) ?? body}`
   switch (a.kind) {
     case 'ciJob': return `${a.op === 'retry' ? 'Retry' : 'Cancel'} job ${String(a.jobId)} on ${a.project}`
-    case 'sendToSession': return `Tell the session: ${a.message.slice(0, MESSAGE_MAX)}`
-    case 'startSession': return `${a.investigate ? 'Investigate' : 'Start work'} in a new ${a.worktree === undefined ? 'session' : `worktree ${a.worktree.name}`}`
-    case 'askResident': return `Ask the resident: ${a.message.slice(0, MESSAGE_MAX)}`
+    case 'sendToSession': return `Tell the session ${who}${text}`
+    case 'startSession': return `${a.investigate ? 'Investigate' : 'Start work'} in ${who}${a.worktree === undefined ? '' : `, new worktree ${a.worktree.name} on branch ${a.worktree.branch}`}${text}`
+    case 'askResident': return `Ask the resident ${who}${text}`
   }
 }
 
 export function offerText(o: Offer, opts: SlackTextOptions): string {
   const lines = [`${ICON[o.importance]} <@${opts.ownerId}>  ${plainForSlack(o.summary, opts.nameUsers)}`, plainForSlack(o.why, opts.nameUsers)]
-  o.choices.forEach((c, i) => { lines.push(`  ${String(i + 1)}  ${plainForSlack(slackActionLabel(c), opts.nameUsers)}`) })
+  o.choices.forEach((c, i) => { lines.push(`  ${String(i + 1)}  ${plainForSlack(slackActionLabel(c, opts.describe?.(c) ?? UNKNOWN), opts.nameUsers)}`) })
   const picks = o.choices.length === 1 ? ['yes'] : o.choices.map((_, i) => String(i + 1))
   lines.push(`Reply ${[...picks, 'no'].join(', ')}, or tell me what to do instead.`)
   return lines.join('\n')

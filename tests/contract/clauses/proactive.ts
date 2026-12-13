@@ -5,7 +5,7 @@ export function defineProactiveClauses(ctx: Ctx): void {
   describe('proactive Regent', () => {
     it('nothing stored: off, shadow on, nothing to show', async () => {
       expect(await ctx.api.proactiveState()).toEqual({
-        enabled: false, shadow: true, offers: [], goals: [], activity: [], suggestions: [], agentTokenSet: false,
+        enabled: false, shadow: true, offers: [], targets: {}, goals: [], activity: [], suggestions: [], agentTokenSet: false,
       })
     })
 

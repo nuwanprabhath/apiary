@@ -10,7 +10,7 @@ import type { Env } from './state'
 
 type ProactiveApi = Pick<ApiaryApi, 'proactiveState' | 'proactiveAnswer' | 'proactiveGoalAction' | 'proactiveRuleAction' | 'proactiveUndo' | 'proactiveRunRoutine' | 'proactiveSetAgentToken' | 'proactiveHistoryScan' | 'proactiveHistoryKeep' | 'proactiveHistoryCancel'>
 
-export const EMPTY_PROACTIVE: ProactiveState = { enabled: false, shadow: true, offers: [], goals: [], activity: [], suggestions: [], agentTokenSet: false }
+export const EMPTY_PROACTIVE: ProactiveState = { enabled: false, shadow: true, offers: [], targets: {}, goals: [], activity: [], suggestions: [], agentTokenSet: false }
 
 export function proactiveApi(env: Env): ProactiveApi {
   const { state, emit } = env
@@ -24,6 +24,8 @@ export function proactiveApi(env: Env): ProactiveApi {
       if (offer.state !== 'offered') return `This offer is already ${offer.state}.`
       const next = answer.kind === 'no' ? 'declined' : answer.kind === 'edit' ? 'edited' : 'approved'
       if (next === 'approved' && (answer.kind === 'choice' ? answer.index : 0) >= offer.choices.length) return `Reply 1, no, or what to do instead.`
+      const picked = state.proactive.targets[offerId]?.[answer.kind === 'choice' ? answer.index : 0]
+      if (next === 'approved' && picked?.resolved === false) return `${picked.name}: Apiary cannot find the target of that choice, so it cannot be approved. Open Apiary to read the offer.`
       const chosen = next === 'approved' ? (answer.kind === 'choice' ? answer.index : 0) : null
       state.proactive = { ...state.proactive, offers: state.proactive.offers.map((o) => (o.id === offerId ? { ...o, state: next, chosen } : o)) }
       changed()

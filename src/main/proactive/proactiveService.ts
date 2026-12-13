@@ -1,6 +1,7 @@
-import { hasEnforcedScope, type ActivityEntry, type GoalAction, type HistorySuggestion, type LearnedRule, type Offer, type OfferAnswer, type OfferEvidence, type ProactiveState, type RuleAction, type RuleSuggestion } from '@shared/domain/proactive'
+import { hasEnforcedScope, type ActivityEntry, type ChoiceTarget, type OfferAction, type GoalAction, type HistorySuggestion, type LearnedRule, type Offer, type OfferAnswer, type OfferEvidence, type ProactiveState, type RuleAction, type RuleSuggestion } from '@shared/domain/proactive'
 import { PROACTIVE_DEFAULTS, type ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { AgentToken } from './agentToken'
+import { unresolvedReply } from './choiceTargets'
 import { OfferBook, type Applied, type OfferEvent, type Transition } from './offers'
 import type { ProactiveStore } from './proactiveStore'
 
@@ -32,6 +33,7 @@ export class ProactiveService {
   private readonly answered = new Set<AnsweredListener>()
   private readonly reported = new Set<ReportedListener>()
   private readonly runRoutineListeners = new Set<RunRoutineListener>()
+  private describer: ((a: OfferAction) => ChoiceTarget) | null = null
   private undoHandler: ((entry: ActivityEntry) => Promise<string>) | null = null
 
   constructor(private readonly deps: ProactiveServiceDeps) {
@@ -41,9 +43,22 @@ export class ProactiveService {
   state(): ProactiveState {
     const s = this.deps.settings(), d = this.deps.store.read()
     return {
-      enabled: s.enabled, shadow: s.shadow, offers: this.offers.all(), goals: d.goals,
+      enabled: s.enabled, shadow: s.shadow, offers: this.offers.all(), targets: this.targets(), goals: d.goals,
       activity: d.activity.slice(-200), suggestions: this.suggestions, agentTokenSet: this.deps.agentToken.isSet(),
     }
+  }
+
+  /** How a choice's target is named from main's own data; set once the session store and residents exist. */
+  setDescriber(describe: (a: OfferAction) => ChoiceTarget): void { this.describer = describe }
+
+  /** What each choice of an offer acts on. The runtime always sets a describer; a bare service (a unit test's) names nothing. */
+  describeChoices(offer: Offer): ChoiceTarget[] {
+    const describe = this.describer
+    return offer.choices.map((c) => (describe === null ? { resolved: true, name: '', detail: '' } : describe(c)))
+  }
+
+  private targets(): Record<string, ChoiceTarget[]> {
+    return Object.fromEntries(this.offers.all().map((o) => [o.id, this.describeChoices(o)]))
   }
 
   addOffer(offer: Offer): void { this.offers.add(offer); this.persist() }
@@ -77,6 +92,11 @@ export class ProactiveService {
 
   /** A line for the person when the answer changed nothing, else null. */
   answer(id: string, answer: OfferAnswer, via: 'slack' | 'apiary'): string | null {
+    const offer = this.offers.get(id)
+    if (offer !== null && offer.state === 'offered' && (answer.kind === 'yes' || answer.kind === 'choice')) {
+      const target = this.describeChoices(offer)[answer.kind === 'yes' ? 0 : answer.index]
+      if (target !== undefined && !target.resolved) return unresolvedReply(target)
+    }
     return this.apply(id, { kind: 'answer', via, answer }).reply ?? null
   }
 

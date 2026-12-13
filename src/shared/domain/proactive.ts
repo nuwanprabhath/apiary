@@ -69,6 +69,18 @@ export type OfferAction =
   | { kind: 'askResident'; residentId: string; message: string }
   | { kind: 'ciJob'; op: 'retry' | 'cancel'; project: string; jobId: number }
 
+/**
+ * What one choice acts on, named by main from its own data (the session store, the folders, the residents), never from the
+ * agent's text. `resolved` is false when main cannot find the target; such a choice cannot be approved.
+ */
+export interface ChoiceTarget {
+  resolved: boolean
+  /** The session title, folder name, resident name or project, or why it is unknown. */
+  name: string
+  /** A short id, a branch or a job id; empty when there is none. */
+  detail: string
+}
+
 export type OfferState =
   | 'offered' | 'approved' | 'declined' | 'edited' | 'delegated' | 'reported' | 'expired' | 'withdrawn' | 'superseded'
 export const FINAL_OFFER_STATES: readonly OfferState[] = ['declined', 'reported', 'expired', 'withdrawn', 'superseded']
@@ -193,6 +205,8 @@ export interface ProactiveState {
   enabled: boolean
   shadow: boolean
   offers: Offer[]
+  /** For each offer id, what each of its choices acts on, in choice order. */
+  targets: Record<string, ChoiceTarget[]>
   goals: Goal[]
   activity: ActivityEntry[]
   /** The suggestions waiting for a yes ("stop asking about X?"). */

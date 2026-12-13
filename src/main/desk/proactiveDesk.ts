@@ -1,6 +1,6 @@
 import type { Offer } from '@shared/domain/proactive'
 import { log } from '../log/logger'
-import { briefText, offerText, parseAnswer, plainForSlack, type Brief, type SlackTextOptions } from '../proactive/slackFormat'
+import { briefText, cutChoice, offerText, parseAnswer, plainForSlack, type Brief, type SlackTextOptions } from '../proactive/slackFormat'
 import type { SlackBridge } from '../slack/slackBridge'
 import type { DeskParts, DeskPiece, ProactiveDeskControl } from './deskPiece'
 
@@ -50,7 +50,9 @@ export const proactiveDesk: DeskPiece = ({ bridge, proactive }: DeskParts) => {
     if (offer === null) return false
     const answer = parseAnswer(m.text, offer.choices.length)
     if (answer === null) return false
-    const reply = proactive.answer(offer.id, answer)
+    const chosen = answer.kind === 'yes' ? offer.choices[0] : answer.kind === 'choice' ? offer.choices[answer.index] : undefined
+    const cut = chosen === undefined ? null : cutChoice(chosen)
+    const reply = cut ?? proactive.answer(offer.id, answer)
     if (reply === null) await bridge.actioned(m.thread, m.ts)
     else await bridge.post(m.thread, reply, { answers: true, plain: true })
     // The reply opened a task for this thread; an answered offer is done, so the poller can slow down again.

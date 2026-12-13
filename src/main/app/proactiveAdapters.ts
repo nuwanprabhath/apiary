@@ -2,7 +2,8 @@ import { tmpdir } from 'node:os'
 import { asSessionId } from '@shared/domain/ids'
 import type { ChatState } from '@shared/domain/chat'
 import type { WorktreeCreateRequest } from '@shared/domain/git'
-import type { Offer, OfferAction } from '@shared/domain/proactive'
+import type { ChoiceTarget, Offer, OfferAction } from '@shared/domain/proactive'
+import type { SlackTextOptions } from '../proactive/slackFormat'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import { createExec } from '../exec/run'
 import type { SessionDriver } from '../driving/sessionDriver'
@@ -113,6 +114,8 @@ export interface DeliverDeps {
   settings: () => ProactiveSettings
   bridge: SlackBridge
   desk: ProactiveDeskControl
+  /** Names what a choice acts on, for the offer's Slack post. */
+  describe: (a: OfferAction) => ChoiceTarget
   /** Regent's badge: how many offers wait, and the newest one's words. */
   attend: (attention: { count: number; summary: string } | null) => void
   openOffers: () => Offer[]
@@ -123,7 +126,7 @@ export interface DeliverDeps {
 
 /** Where an offer, a batch or the brief goes: Regent's badge and a notification, or Slack. */
 export function deliverTo(d: DeliverDeps): Deliver {
-  const slackOptions = (): { ownerId: string; nameUsers: boolean } => ({ ownerId: d.bridge.status().ownerId ?? '', nameUsers: d.settings().nameUsersInSlack })
+  const slackOptions = (): SlackTextOptions => ({ ownerId: d.bridge.status().ownerId ?? '', nameUsers: d.settings().nameUsersInSlack, describe: d.describe })
   return {
     inApp: (offer, notify) => {
       const open = d.openOffers()

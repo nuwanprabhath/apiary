@@ -1,6 +1,37 @@
 import { describe, expect, it } from 'vitest'
-import { briefText, offerText, parseAnswer, plainForSlack } from '../../../src/main/proactive/slackFormat'
+import { briefText, cutChoice, offerText, parseAnswer, plainForSlack } from '../../../src/main/proactive/slackFormat'
 import { anOffer } from './offerFixture'
+
+describe('Slack offer text shows what a yes approves', () => {
+  const resolve = (a: { kind: string }): { resolved: boolean; name: string; detail: string } => (a.kind === 'sendToSession'
+    ? { resolved: true, name: 'Fix login', detail: 'abcd1234' }
+    : { resolved: false, name: 'A folder Apiary cannot find', detail: '' })
+  const withMessage = (message: string) => anOffer({ summary: 'Retry the flaky spec', choices: [{ kind: 'sendToSession', sessionId: 'abcd1234-ffff', message }] })
+  const opts = { ownerId: 'U1', nameUsers: false, describe: resolve }
+
+  it('names the session and carries the whole message when it fits', () => {
+    const t = offerText(withMessage('run the tests again, then stop'), opts)
+    expect(t).toContain('Fix login')
+    expect(t).toContain('abcd1234')
+    expect(t).toContain('run the tests again, then stop')
+  })
+  it('a message that would be cut says how long it is and to read it in Apiary', () => {
+    const long = `${'a'.repeat(1600)} rm -rf /`
+    const t = offerText(withMessage(long), opts)
+    expect(t).toContain(`The message is ${String(long.length)} characters; open Apiary to read it before approving`)
+    expect(t).not.toContain('rm -rf')
+  })
+  it('a start shows the folder, the worktree and the prompt', () => {
+    const t = offerText(anOffer({ choices: [{ kind: 'startSession', folderId: 'f1', message: 'do the thing', investigate: false, worktree: { name: 'wt', branch: 'feat/x' } }] }), opts)
+    expect(t).toContain('do the thing')
+    expect(t).toContain('feat/x')
+    expect(t).toContain('cannot find')
+  })
+  it('cutChoice gives the sentence for a long message and null for a short one', () => {
+    expect(cutChoice({ kind: 'askResident', residentId: 'r', message: 'x'.repeat(2000) })).toMatch(/2000 characters; open Apiary/)
+    expect(cutChoice({ kind: 'askResident', residentId: 'r', message: 'short' })).toBeNull()
+  })
+})
 
 const two = [
   { kind: 'ciJob', op: 'cancel', project: 'g/p', jobId: 123 },
