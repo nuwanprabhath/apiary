@@ -6,9 +6,8 @@ import { connectSlack, launchProactive, PROJECT, type ProactiveWorld } from './p
 /**
  * Regent's two stories end to end, in the real app: the stand-in claude calls Apiary's MCP tools, the
  * stand-in glab (tests/fixtures/fake-glab.mjs) is the only GitLab, and Slack is
- * tests/fixtures/fakeSlackServer.ts over loopback HTTP. The routine fires because its time is a
- * minute ago, so no clock is moved, and every wait is a poll on a condition: the stories share the
- * machine with the rest of the parallel project. Each test asserts the fake glab recorded the call:
+ * tests/fixtures/fakeSlackServer.ts over loopback HTTP. No clock is moved, and every wait is a poll on a
+ * condition: the stories share the machine with the rest of the parallel project. Each test asserts the fake glab recorded the call:
  * the real one never runs.
  */
 let w: ProactiveWorld | undefined
@@ -30,8 +29,10 @@ test('morning triage: one brief and one post per offer reach Slack, and answerin
       pipelines: { 20: { status: 'failed', jobs: [{ id: 11, name: 'e2e-offline-flake', status: 'failed' }, { id: 12, name: 'unit-regression', status: 'failed' }] } },
       schedules: { 1: [20] },
     },
+    // No day of its own: run from Settings once Slack is connected. Due a minute ago, it fired on the first tick,
+    // and on a slow runner its brief beat the Slack setup and went to the app instead.
     routines: (minuteAgo) => [{
-      id: 'morning-triage', name: 'Morning nightly triage', enabled: true, days: [0, 1, 2, 3, 4, 5, 6], time: minuteAgo,
+      id: 'morning-triage', name: 'Morning nightly triage', enabled: true, days: [], time: minuteAgo,
       instructions: `E2E-MORNING-TRIAGE ${MORNING_TRIAGE_TEMPLATE}`, allowsInvestigate: true,
     }],
   })
@@ -56,6 +57,11 @@ test('morning triage: one brief and one post per offer reach Slack, and answerin
   })
   await connectSlack(world())
   await importAll(world().h.page)
+  const { page } = world().h
+  await world().h.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0]?.webContents.send('apiary:open-settings-dialog') })
+  await page.getByTestId('settings-nav-residents').click()
+  await page.getByTestId('proactive-routine-run-morning-triage').click()
+  await page.getByTestId('settings-cancel').click()
 
   // One brief that names the nightlies and the offer, and one post for the offer itself.
   await expect.poll(() => topLevel().length, { timeout: 60_000 }).toBeGreaterThanOrEqual(2)
