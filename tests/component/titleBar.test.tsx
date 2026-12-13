@@ -28,6 +28,13 @@ describe('the themed title bar', () => {
     expect(document.querySelector('[data-testid="title-bar"]')).toBeNull()
   })
 
+  it('keeps the system menu on a Mac window and draws only a themed strip beside the traffic lights', async () => {
+    history.replaceState(null, '', `${location.pathname}?chrome=mac`)
+    await renderApp()
+    await expect.element(page.getByTestId('title-bar')).toHaveAttribute('data-chrome', 'mac')
+    expect(document.querySelector('[data-testid="menu-bar"]')).toBeNull()
+  })
+
   it('names what is in front, and gives the OS window controls the theme\'s colours', async () => {
     const { fake } = await renderCustomChrome()
     await expect.element(page.getByTestId('title-bar-title')).toHaveTextContent('Apiary')

@@ -80,6 +80,8 @@ export interface RuntimeEnv {
   scheduleModel: string | undefined
   /** `APIARY_SLACK_API`: the base URL of Slack's Web API — test-only (a stand-in server); never set when packaged. Default `https://slack.com/api`. */
   slackApi: string | undefined
+  /** `APIARY_PROACTIVE_TICK_MS`: how often the pipeline watcher loops and how long the engine batches signals, in ms (default 30000 each) — test-only, so a spec need not wait out half a minute twice; never set when packaged. */
+  proactiveTickMs: number | undefined
   /** `--background`: services and remote server with no window (`app/launchMode.ts`). A launch flag, honoured when packaged. */
   background: boolean
   /** `--update`: the command-line update (`app/launchMode.ts`). A launch flag, honoured when packaged. */
@@ -125,6 +127,7 @@ export function parseRuntimeEnv(env: NodeJS.ProcessEnv, argv: string[], isPackag
     osScheduler: onOff(test('APIARY_OS_SCHEDULER')),
     scheduleModel: test('APIARY_SCHEDULE_MODEL'),
     slackApi: test('APIARY_SLACK_API'),
+    proactiveTickMs: positiveInt(test('APIARY_PROACTIVE_TICK_MS')),
     background: parseLaunchMode(argv).background,
     update: parseLaunchMode(argv).update,
     service: parseLaunchMode(argv).service,

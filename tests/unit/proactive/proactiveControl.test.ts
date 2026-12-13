@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OfferAction } from '@shared/domain/proactive'
 import { PROACTIVE_DEFAULTS, type ProactiveSettings } from '@shared/settings/proactiveSettings'
-import { proactiveControl } from '../../../src/main/app/proactiveControl'
+import { deskControl, proactiveControl } from '../../../src/main/app/proactiveControl'
 import { AgentToken } from '../../../src/main/proactive/agentToken'
 import { ProactiveService } from '../../../src/main/proactive/proactiveService'
 import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
@@ -65,5 +65,18 @@ describe('shadow mode', () => {
     const verdict = control.gate({ action: RETRY, offerId: null, origin: 'proactive' })
     expect(verdict.ok === false && verdict.why).toMatch(/shadow mode is on/i)
     expect(noted(service)).toBe(1)
+  })
+})
+
+describe("the desk's record of an offer's Slack post", () => {
+  it('keeps the first post: a later one for the same offer changes nothing', () => {
+    const { service } = build({})
+    service.addOffer(anOffer({ id: 'o1' }))
+    const desk = deskControl({ service, settings: () => PROACTIVE_DEFAULTS, saveSettings: () => {}, engine: { brief: async () => {}, pause: () => {}, resume: () => {} }, now: () => 1 })
+    desk.recordPost('o1', 'C1', '5.1')
+    desk.recordPost('o1', 'C1', '9.9')
+    expect(service.offers.get('o1')?.slack).toEqual({ channel: 'C1', ts: '5.1' })
+    expect(desk.offerByThread('5.1')?.id).toBe('o1')
+    expect(desk.offerByThread('9.9')).toBeNull()
   })
 })

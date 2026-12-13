@@ -34,20 +34,8 @@ export const PROJECT = 'g/p'
 export const NIGHT = new Date(2026, 9, 31, 3, 0)
 
 /** A `glab` that records every call and answers the few the feature makes: a pending job queued for an hour, its REST twin, the user. */
-const FAKE_GLAB = (log: string): string => `#!/usr/bin/env node
-const fs = require('fs')
-const args = process.argv.slice(2)
-fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, token: process.env.GITLAB_TOKEN || null }) + '\\n')
-const say = (v) => { process.stdout.write(typeof v === 'string' ? v : JSON.stringify(v)) }
-const iso = new Date(Date.now() - 3600_000).toISOString()
-const job = { id: 7, name: 'e2e', status: 'pending', stage: 'test', queued_duration: 3600, tag_list: [], user: { username: 'owner' }, pipeline: { id: 5 }, created_at: iso }
-if (args[0] === 'api' && args[1] === 'user') say({ username: 'owner' })
-else if (args[0] === 'api' && args[1] === 'graphql') {
-  say({ data: { project: { p0: { id: 'gid://gitlab/Ci::Pipeline/5', status: 'PENDING', ref: 'main', createdAt: iso, finishedAt: null, user: { username: 'owner' },
-    jobs: { nodes: [{ id: 'gid://gitlab/Ci::Build/7', name: 'e2e', status: 'PENDING', stage: { name: 'test' }, queuedDuration: 3600, duration: null, tags: [], manualJob: false, retried: false, queuedAt: iso, createdAt: iso, pipeline: { id: 'gid://gitlab/Ci::Pipeline/5' } }] } } } } })
-} else if (args[0] === 'api' && /\\/jobs\\/7/.test(args[1])) say(job)
-else if (args[0] === 'api') say([])
-else say('ok')
+const FAKE_GLAB = (log: string): string => `#!/bin/sh
+FAKE_GLAB_LOG=${JSON.stringify(log)} exec node ${JSON.stringify(resolve(__dirname, '../../fixtures/fake-glab.mjs'))} "$@"
 `
 
 export interface World {
@@ -114,6 +102,8 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
   const script = (scenarios: Record<string, unknown[]>, fold = false): void => { writeFileSync(scenarioFile, JSON.stringify({ path: '', fold, scenarios })) }
   script({})
   const glabLog = join(home, 'glab.log')
+  // The fake logs only into a log that exists, so a `glab` that starts after the world is removed does not bring the folder back.
+  writeFileSync(glabLog, '')
   const glab = join(home, 'glab')
   writeFileSync(glab, FAKE_GLAB(glabLog))
   chmodSync(glab, 0o755)

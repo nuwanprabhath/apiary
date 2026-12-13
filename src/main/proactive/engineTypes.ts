@@ -13,6 +13,8 @@ export interface Deliver {
   slack(offer: Offer): Promise<void>
   slackBatch(offers: Offer[]): Promise<void>
   brief(b: Brief, reach: Reach): Promise<void>
+  /** What came of an offer that has a Slack post, as a reply in its thread. */
+  report(offer: Offer, text: string): Promise<void>
   awayCard(text: string): void
 }
 
@@ -33,6 +35,8 @@ export interface EngineDeps {
   /** True while the 5-hour usage is at or above Regent's `pauseAboveUsagePercent`; the situation review waits. */
   usagePaused: () => boolean
   now: () => number
+  /** How long signals are batched before one wake; 30 s unless a test sets it. */
+  batchMs?: number
   setTimer: (fn: () => void, ms: number) => unknown
   clearTimer: (t: unknown) => void
 }

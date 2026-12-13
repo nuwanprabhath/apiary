@@ -24,6 +24,7 @@ carry it: `tests/unit/architecture/noTestBuildMarker.test.ts` fails if `package.
 | `APIARY_PET_EXPORT_PATH` | test harness | answers the pet export save dialog with this path |
 | `APIARY_PET_IMPORT_PATH` | test harness | answers the pet import open dialog with this path |
 | `APIARY_WINDOW_CHROME` | test harness | forces a window's title bar: `custom` (Windows/Linux themed bar and menus), `mac` or `system` |
+| `APIARY_PROACTIVE_TICK_MS` | test harness | how often the pipeline watcher loops and how long the engine batches signals before waking Regent, in ms (default 30000 for each). Unset when packaged |
 | `APIARY_CLOSE_GRACE_MS` | test harness | how long a window closed while others stay open keeps its layout, in ms (default a minute; 3 s on a Mac) |
 | `APIARY_SSH_CONFIG` | test harness | A file passed to ssh as `-F` for every remote connection (`src/main/remote/sshCommand.ts`): the Docker SSH test bed's host aliases and keys. Unset when packaged. Host-key checking stays strict |
 | `APIARY_OS_SCHEDULER` | test harness | `on` or `off`: whether a scheduled message also gets an OS job to send it while Apiary is closed (`main/app/scheduleContainer.ts`). Unset: on, except under `APIARY_HEADLESS=1`, so a test run leaves no job on the machine. Unset when packaged |

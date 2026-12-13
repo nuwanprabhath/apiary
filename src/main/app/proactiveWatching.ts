@@ -27,6 +27,7 @@ export interface WatchingDeps {
   /** Whether GitLab may be asked about now (proactive on and the consent given). */
   watching: () => boolean
   activity: (entry: ActivityEntry) => void
+  loopMs?: number
 }
 
 const activityEntryOf = (kind: ActivityEntry['kind'], text: string, at: number, offerId?: string): ActivityEntry =>
@@ -41,7 +42,7 @@ const timers = {
 export function createWatching(d: WatchingDeps): { pipelines: PipelinesWatcher; clock: ProactiveClock; executor: Executor } {
   const { settings, now } = d
   const pipelines = new PipelinesWatcher({
-    queue: d.queue, baselines: new Baselines(baselineLoader(d.queue), now), sink: d.sink, owner: d.owner.read, now, ...timers,
+    queue: d.queue, baselines: new Baselines(baselineLoader(d.queue), now), sink: d.sink, owner: d.owner.read, now, ...timers, ...(d.loopMs === undefined ? {} : { loopMs: d.loopMs }),
     onUserAction: ({ id: _id, at: _at, ...event }) => { d.actionLog.add(event) },
     allowed: d.watching, isOwnRetry: (project, jobId) => d.queue.isOwnRetry(project, jobId),
   })

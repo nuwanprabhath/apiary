@@ -20,6 +20,8 @@ export interface ProactiveServiceDeps {
 
 export type RunRoutineListener = (routineId: string) => void
 export type AnsweredListener = (offer: Offer, t: Transition) => void
+/** An offer that has a Slack post gained a report, or a reason it was superseded: its text. */
+export type ReportedListener = (offer: Offer, text: string) => void
 
 export class ProactiveService {
   readonly offers: OfferBook
@@ -28,6 +30,7 @@ export class ProactiveService {
   /** Bumped by each scan and each cancel; a scan whose turn has passed is discarded. */
   private historyTurn = 0
   private readonly answered = new Set<AnsweredListener>()
+  private readonly reported = new Set<ReportedListener>()
   private readonly runRoutineListeners = new Set<RunRoutineListener>()
   private undoHandler: ((entry: ActivityEntry) => Promise<string>) | null = null
 
@@ -52,6 +55,10 @@ export class ProactiveService {
     if (!t.found || t.offer === before) return t
     this.persist()
     if (event.kind === 'answer') for (const l of this.answered) l(t.offer, t)
+    if ((event.kind === 'report' || event.kind === 'supersede') && t.offer.slack !== undefined) {
+      const text = event.kind === 'report' ? event.text : event.why
+      for (const l of this.reported) l(t.offer, text)
+    }
     return t
   }
 
@@ -72,6 +79,8 @@ export class ProactiveService {
   answer(id: string, answer: OfferAnswer, via: 'slack' | 'apiary'): string | null {
     return this.apply(id, { kind: 'answer', via, answer }).reply ?? null
   }
+
+  onReported(l: ReportedListener): () => void { this.reported.add(l); return () => { this.reported.delete(l) } }
 
   onAnswered(l: AnsweredListener): () => void { this.answered.add(l); return () => { this.answered.delete(l) } }
 

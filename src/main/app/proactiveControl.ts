@@ -172,7 +172,7 @@ export function deskControl(d: DeskControlDeps): ProactiveDeskControl {
     goals: open,
     recordPost: (offerId, channel, ts) => {
       const offer = d.service.offers.get(offerId)
-      if (offer === null) return
+      if (offer === null || offer.slack !== undefined) return
       d.service.offers.remove(offerId)
       d.service.addOffer({ ...offer, slack: { channel, ts } })
     },

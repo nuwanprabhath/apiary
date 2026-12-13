@@ -17,7 +17,7 @@ export function evidenceDir(): string {
 /** A screenshot of the window, or of one region of it, saved as evidence. */
 export async function shot(page: Page, name: string, clip?: { x: number; y: number; width: number; height: number }): Promise<string> {
   const path = join(evidenceDir(), `${name}.png`)
-  await page.screenshot({ path, clip })
+  await page.screenshot({ path, clip, animations: 'disabled' })
   return path
 }
 

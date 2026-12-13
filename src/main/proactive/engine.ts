@@ -19,6 +19,8 @@ interface Pending { signal: Signal; firstSeenAt: number; importance: Importance 
 interface Batched { signal: Signal; reach: Reach }
 
 const BATCH_MS = 30_000
+/** Reports on one offer posted to its Slack thread; later ones are recorded on the offer only. */
+const REPORT_POSTS_MAX = 3
 const ENGINE_TICK_MS = 60_000
 const KEPT_MAX = 50
 const BRIEF_SUBJECT: SubjectRef = { type: 'routine', id: 'brief' }
@@ -53,7 +55,9 @@ export class Engine {
 
   constructor(private readonly d: EngineDeps) {
     this.limiter = new ReachLimiter(d.now)
-    this.unsubscribe = d.service.onAnswered((offer, t) => { this.answered(offer, t) })
+    const stopAnswers = d.service.onAnswered((offer, t) => { this.answered(offer, t) })
+    const stopReports = d.service.onReported((offer, text) => { this.reported(offer, text) })
+    this.unsubscribe = () => { stopAnswers(); stopReports() }
     this.armTick()
   }
 
@@ -80,6 +84,18 @@ export class Engine {
       return
     }
     fireAndForget(this.deliver(offer), 'proactive')
+  }
+
+  /** The thread of an offer already posted to Slack hears what came of it; consent and the mode gate it like every proactive post. */
+  private reported(offer: Offer, text: string): void {
+    const s = this.d.settings()
+    if (this.disposed || !s.enabled || s.shadow || !this.d.allows('proactiveSlack')) return
+    // The offer keeps every report, so the count survives a restart; those past the cap stay in Apiary.
+    if (offer.reports.length > REPORT_POSTS_MAX) {
+      if (offer.reports.length === REPORT_POSTS_MAX + 1) this.activity('report', "Regent's further reports on this offer are in Apiary only.", false, offer.id)
+      return
+    }
+    fireAndForget(this.d.deliver.report(offer, text).catch((e: unknown) => { log.warn('proactive', 'follow-up to Slack failed', { error: errorMessage(e) }) }), 'proactive')
   }
 
   /** Called by `send_brief`: it follows the reach ladder but not the Slack rate limit. */
@@ -199,7 +215,7 @@ export class Engine {
     this.pending.delete(p.signal.id)
     this.batch.push({ signal: p.signal, reach: d.reach })
     if (this.batchTimer === null) {
-      this.batchTimer = this.d.setTimer(() => { this.batchTimer = null; fireAndForget(this.flush(), 'proactive') }, BATCH_MS)
+      this.batchTimer = this.d.setTimer(() => { this.batchTimer = null; fireAndForget(this.flush(), 'proactive') }, this.d.batchMs ?? BATCH_MS)
     }
   }
 

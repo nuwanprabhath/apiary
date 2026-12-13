@@ -31,14 +31,3 @@ test('the custom title bar draws the real menu and runs its commands', async () 
   await expect(h.page.getByTestId('sidebar-rail')).toBeVisible()
 })
 
-test('a Mac window keeps the system menu and gets a themed strip beside the traffic lights', async () => {
-  h = await launchApiary({ windowChrome: 'mac' })
-  await expect(h.page.getByTestId('title-bar')).toHaveAttribute('data-chrome', 'mac')
-  await expect(h.page.getByTestId('menu-bar')).toHaveCount(0)
-})
-
-test('the system title bar leaves the OS to draw everything', async () => {
-  h = await launchApiary({ windowChrome: 'system' })
-  await expect(h.page.getByTestId('sidebar')).toBeVisible()
-  await expect(h.page.getByTestId('title-bar')).toHaveCount(0)
-})

@@ -10,7 +10,7 @@ import type { Deliver } from '../proactive/engine'
 import type { GlabExec, GlabQueue } from '../proactive/glabQueue'
 import { rec } from '../proactive/glabQueries'
 import type { ActionRunner, SessionReads } from '../proactive/ports'
-import { postBrief, postOffer } from '../desk/proactiveDesk'
+import { postBrief, postOffer, postReport } from '../desk/proactiveDesk'
 import type { ProactiveDeskControl } from '../desk/deskPiece'
 import type { SlackBridge } from '../slack/slackBridge'
 
@@ -137,6 +137,7 @@ export function deliverTo(d: DeliverDeps): Deliver {
       if (reach === 'slack') { await postBrief(d.bridge, d.desk, b, slackOptions()); return }
       d.attend({ count: Math.max(b.offers.length, 1), summary: 'Your brief is ready' })
     },
+    report: async (offer, text) => { await postReport(d.bridge, offer, text, slackOptions()) },
     awayCard: (text) => { d.attend({ count: 1, summary: text.slice(0, 120) }) },
   }
 }

@@ -1,6 +1,6 @@
 import type { Offer } from '@shared/domain/proactive'
 import { log } from '../log/logger'
-import { briefText, offerText, parseAnswer, type Brief, type SlackTextOptions } from '../proactive/slackFormat'
+import { briefText, offerText, parseAnswer, plainForSlack, type Brief, type SlackTextOptions } from '../proactive/slackFormat'
 import type { SlackBridge } from '../slack/slackBridge'
 import type { DeskParts, DeskPiece, ProactiveDeskControl } from './deskPiece'
 
@@ -8,20 +8,37 @@ import type { DeskParts, DeskPiece, ProactiveDeskControl } from './deskPiece'
 const ASKING_NOT_ANSWERING = { answers: false, plain: true }
 
 /** One offer as a top-level message, remembered by its ts so a reply in its thread answers it. */
-export async function postOffer(bridge: SlackBridge, control: ProactiveDeskControl, offer: Offer, opts: SlackTextOptions): Promise<void> {
-  const ts = await bridge.post(null, offerText(offer, opts), ASKING_NOT_ANSWERING)
-  const channel = bridge.status().channel?.id ?? ''
-  if (channel === '') log.warn('desk', 'an offer was posted with no channel id to record', { offer: offer.id })
-  control.recordPost(offer.id, channel, ts)
+export function postOffer(bridge: SlackBridge, control: ProactiveDeskControl, offer: Offer, opts: SlackTextOptions): Promise<void> {
+  if (offer.slack !== undefined) return Promise.resolve()
+  const running = postsInFlight.get(offer.id)
+  if (running !== undefined) return running
+  const posting = (async (): Promise<void> => {
+    const ts = await bridge.post(null, offerText(offer, opts), ASKING_NOT_ANSWERING)
+    const channel = bridge.status().channel?.id ?? ''
+    if (channel === '') log.warn('desk', 'an offer was posted with no channel id to record', { offer: offer.id })
+    control.recordPost(offer.id, channel, ts)
+  })().finally(() => { postsInFlight.delete(offer.id) })
+  postsInFlight.set(offer.id, posting)
+  return posting
 }
 
+/** The offers being posted now, so a brief naming one the engine is still posting waits for that post instead of making a second. Cleared when the post ends. */
+const postsInFlight = new Map<string, Promise<void>>()
+
 /**
- * The brief as a top-level message that lists the offers, then each offer as a top-level post of its own:
- * a thread is one level deep, so an offer under the brief could never be answered in its own thread.
+ * The brief as a top-level message that names the offers, then each offer that has no post yet as a top-level
+ * post of its own: a thread is one level deep, so an offer under the brief could never be answered in its own
+ * thread, and an offer already posted keeps its one post.
  */
 export async function postBrief(bridge: SlackBridge, control: ProactiveDeskControl, brief: Brief, opts: SlackTextOptions): Promise<void> {
   await bridge.post(null, briefText(brief, opts), ASKING_NOT_ANSWERING)
   for (const offer of brief.offers) await postOffer(bridge, control, offer, opts)
+}
+
+/** What came of an offer, in the thread of its post. The text is untrusted (a job's output can reach it), so it is made inert. */
+export async function postReport(bridge: SlackBridge, offer: Offer, text: string, opts: SlackTextOptions): Promise<void> {
+  if (offer.slack === undefined) return
+  await bridge.post(offer.slack.ts, plainForSlack(text, opts.nameUsers), ASKING_NOT_ANSWERING)
 }
 
 /** A reply in an offer's thread answers that offer; the handler runs after approvals and before Regent's piece. */

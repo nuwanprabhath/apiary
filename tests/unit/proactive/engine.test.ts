@@ -19,7 +19,7 @@ const MIN = 60_000
 
 interface Timer { id: number; at: number; fn: () => void }
 
-function harness(opts: { presence?: Presence; settings?: Partial<ProactiveSettings> } = {}) {
+function harness(opts: { presence?: Presence; settings?: Partial<ProactiveSettings>; batchMs?: number } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'engine-'))
   const store = new ProactiveStore({ main: join(dir, 'p.json'), actions: join(dir, 'a.json') })
   let t = START
@@ -34,13 +34,14 @@ function harness(opts: { presence?: Presence; settings?: Partial<ProactiveSettin
   const woken: string[] = []
   const calls = {
     inApp: [] as { offer: Offer; notify: boolean }[], slack: [] as Offer[], slackBatch: [] as Offer[][],
-    brief: [] as string[], awayCard: [] as string[], execute: [] as string[], clear: 0,
+    report: [] as { offer: Offer; text: string }[], brief: [] as string[], awayCard: [] as string[], execute: [] as string[], clear: 0,
   }
   const deliver: Deliver = {
     inApp: (offer, notify) => { calls.inApp.push({ offer, notify }) },
     slack: async (offer) => { if (state.slackFails) throw new Error('slack is down'); calls.slack.push(offer) },
     slackBatch: async (offers) => { if (state.slackFails) throw new Error('slack is down'); calls.slackBatch.push(offers) },
     brief: async (_b, reach) => { calls.brief.push(reach) },
+    report: async (offer, text) => { if (state.slackFails) throw new Error('slack is down'); calls.report.push({ offer, text }) },
     awayCard: (text) => { calls.awayCard.push(text) },
   }
   const service = new ProactiveService({
@@ -58,6 +59,7 @@ function harness(opts: { presence?: Presence; settings?: Partial<ProactiveSettin
     presence: () => state.presence, seenAt: (id) => state.seen.get(id) ?? null, settings: () => settings,
     wake: async (text) => { if (state.wakeFails) throw new Error('no claude'); woken.push(text) }, deliver, itemStates: () => state.items, sessions: () => [],
     allows: (f) => (f === 'proactiveRegent' ? state.regent : state.slack), usagePaused: () => state.paused, now: () => t,
+    ...(opts.batchMs === undefined ? {} : { batchMs: opts.batchMs }),
     setTimer: (fn, ms) => { nextTimer += 1; timers.push({ id: nextTimer, at: t + ms, fn }); return nextTimer },
     clearTimer: (h) => { calls.clear += 1; const i = timers.findIndex((x) => x.id === h); if (i >= 0) timers.splice(i, 1) },
   })
@@ -120,6 +122,15 @@ describe('Engine signals', () => {
     expect(h.woken[0]).toContain('pipeline:g/p:2')
   })
 
+  it('the batch window is the configured one when a test sets it', async () => {
+    const h = harness({ presence: AWAY, batchMs: 2000 })
+    h.engine.ingest(h.signal({ kind: 'pipelineStuck', subject: jobSubject(1) }))
+    await h.advance(1900)
+    expect(h.woken).toHaveLength(0)
+    await h.advance(100)
+    expect(h.woken).toHaveLength(1)
+  })
+
   it('without proactiveRegent nothing is woken, and at most 50 signals wait for the next allowed wake', async () => {
     const h = harness({ presence: AWAY })
     h.state.regent = false
@@ -173,6 +184,48 @@ describe('Engine offers', () => {
     expect(h.calls.slackBatch).toHaveLength(0)
     await h.advance(30 * MIN)
     expect(h.calls.slackBatch.map((os) => os.map((o) => o.id))).toEqual([[b.id]])
+  })
+
+  it("a report on an offer that has a Slack post goes to that post's thread; one with no post, or without proactiveSlack, goes nowhere", async () => {
+    const h = harness({ presence: AWAY })
+    const posted = h.offer({ slack: { channel: 'C1', ts: '5.1' } })
+    const unposted = h.offer()
+    h.service.apply(posted.id, { kind: 'report', text: 'Retried job 101' })
+    h.service.apply(unposted.id, { kind: 'report', text: 'Retried job 102' })
+    await h.settle()
+    expect(h.calls.report.map((r) => [r.offer.id, r.text])).toEqual([[posted.id, 'Retried job 101']])
+    const other = h.offer({ slack: { channel: 'C1', ts: '5.2' } })
+    h.state.slack = false
+    h.service.apply(other.id, { kind: 'supersede', why: 'The job is gone.' })
+    await h.settle()
+    expect(h.calls.report).toHaveLength(1)
+  })
+
+  it("at most three reports per offer reach its thread; later ones are recorded, noted once, and another offer's still post", async () => {
+    const h = harness({ presence: AWAY })
+    const a = h.offer({ slack: { channel: 'C1', ts: '5.1' } })
+    for (const n of [1, 2, 3, 4, 5]) h.service.apply(a.id, { kind: 'report', text: `report ${String(n)}` })
+    await h.settle()
+    expect(h.calls.report.map((r) => r.text)).toEqual(['report 1', 'report 2', 'report 3'])
+    expect(h.service.offers.get(a.id)?.reports).toHaveLength(5)
+    expect(activity(h).filter((e) => e.text === "Regent's further reports on this offer are in Apiary only.")).toHaveLength(1)
+    const b = h.offer({ slack: { channel: 'C1', ts: '5.2' } })
+    h.service.apply(b.id, { kind: 'report', text: 'other offer' })
+    await h.settle()
+    expect(h.calls.report.at(-1)?.text).toBe('other offer')
+  })
+
+  it("a superseded offer's reason reaches its thread, and a shadow-mode engine posts nothing", async () => {
+    const h = harness({ presence: AWAY })
+    const a = h.offer({ slack: { channel: 'C1', ts: '5.1' } })
+    h.service.apply(a.id, { kind: 'supersede', why: 'You retried it yourself.' })
+    await h.settle()
+    expect(h.calls.report.map((r) => r.text)).toEqual(['You retried it yourself.'])
+    h.set({ shadow: true })
+    const b = h.offer({ slack: { channel: 'C1', ts: '5.2' } })
+    h.service.apply(b.id, { kind: 'report', text: 'x' })
+    await h.settle()
+    expect(h.calls.report).toHaveLength(1)
   })
 
   it('without proactiveSlack the offer is shown in the app instead', async () => {

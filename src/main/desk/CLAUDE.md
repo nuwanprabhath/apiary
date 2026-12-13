@@ -20,7 +20,8 @@ back to the task's thread.
   question answers typed back. `allow all` never covers a question or a resident's card.
 - `proactiveDesk.ts` (order 30): a reply in an offer's thread (its `slack.ts`) is that offer's answer
   (`parseAnswer`, `ProactiveDeskControl.answer`), consumed before Regent's piece; `postOffer` and `postBrief`
-  post top-level with `answers: false` and record each ts. `commands.ts` also takes `off today`, `back`,
+  post top-level with `answers: false` and record each ts; an offer has one post (an offer with a `slack` ts, or one being
+  posted, is never posted again, and the brief only names it), and `postReport` puts what came of an offer in that post's thread. `commands.ts` also takes `off today`, `back`,
   `pause 2h`, `brief` and `goals`; it says "Proactive mode is off." only with no control, which `backgroundWork.ts` never passes. Text comes from
   `main/proactive/slackFormat.ts`, which never carries code fences or, unless asked, usernames.
   Proactive posts are gated by the `proactiveSlack` consent; the user-facing guide is `docs/slack.md` ("Proactive messages").
