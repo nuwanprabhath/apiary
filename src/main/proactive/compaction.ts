@@ -2,7 +2,7 @@ import { FINAL_OFFER_STATES, type ActionEvent, type ActivityEntry, type Goal, ty
 import { LEARN_DAY_MS, scopeKeyOf } from './learning'
 
 /** The parts of the store's data this bounds; the store's own types satisfy them. */
-interface Bounded { offers: Offer[]; evidence: OfferEvidence[]; goals: Goal[]; activity: ActivityEntry[] }
+interface Bounded { offers: Offer[]; evidence: OfferEvidence[]; goals: Goal[]; activity: ActivityEntry[]; investigations: { endedAt?: number }[] }
 interface BoundedActions { events: ActionEvent[] }
 
 const ACTION_MAX = 2000
@@ -36,5 +36,7 @@ export function compact(d: Bounded, a: BoundedActions, now: number, retentionDay
   d.offers = keep
   d.evidence = [...d.evidence, ...shrunk].filter((e) => e.at >= cutoff(EVIDENCE_DAYS))
   d.goals = d.goals.filter((g) => g.closedAt === undefined || g.closedAt >= cutoff(GOAL_DAYS))
+  // A running investigation has no `endedAt` and is kept; an ended one is restricted until the retention window passes.
+  d.investigations = d.investigations.filter((i) => i.endedAt === undefined || i.endedAt >= cutoff(EVIDENCE_DAYS))
   d.activity = d.activity.filter((x) => x.at >= cutoff(EVIDENCE_DAYS)).slice(-ACTIVITY_KEPT)
 }

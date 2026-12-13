@@ -183,6 +183,7 @@ export function createServices(options: ServicesOptions): Services {
   pty.onExit((id) => { playbooks.release(id) })
   const terminals = new TerminalService({
     pty, resolver, store, worktrees, accounts, homeDir, playbooks,
+    ...(options.launchPolicy !== undefined ? { launchPolicy: options.launchPolicy } : {}),
     claudeBin: options.claudeBin,
     promptPath: options.promptPath,
     zshPromptShim: options.zshPromptShim,

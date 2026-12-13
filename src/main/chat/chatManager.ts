@@ -75,11 +75,9 @@ export class ChatManager {
     const existing = this.sessions.get(sessionId)
     if (existing?.running === true) return existing.current
     // `extra` is what the caller's `PlaybookLaunch.prepare` gave for this start.
-    const { extra, ...withPolicy } = opts
-    const { policy, ...flags } = withPolicy
-    const command = buildChatCommand(sessionId, {
-      claudeBin: this.deps.claudeBin(), ...flags, ...(policy !== undefined ? { disallowedTools: policy.disallowedTools } : {}),
-    }, extra)
+    const { extra, ...flags } = opts
+    const policy = opts.policy
+    const command = buildChatCommand(sessionId, { claudeBin: this.deps.claudeBin(), ...flags }, extra)
     const isolation = this.deps.isolation
     const proc = spawnLoginShell({
       command, cwd, extraEnv: { ...this.deps.accounts.launchEnv(account), ...policy?.env },

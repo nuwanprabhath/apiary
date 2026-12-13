@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildResumeCommand, buildNewSessionCommand, buildChatCommand, PLAYBOOK_PROMPT } from '../../src/main/pty/resumeCommand'
+import { buildResumeCommand, buildNewSessionCommand, buildChatCommand, PLAYBOOK_PROMPT, type LaunchPolicy } from '../../src/main/pty/resumeCommand'
 
 const ID = 'c8af2f41-ff45-41cc-8d23-0f71067c7865'
 
@@ -65,15 +65,36 @@ describe('the playbook flags (`extra`)', () => {
   })
 })
 
-describe('disallowed tools in a chat command', () => {
-  it('quotes each entry after --disallowedTools', () => {
-    expect(buildChatCommand(ID, { disallowedTools: ['Bash(git push:*)'] })).toContain("--disallowedTools 'Bash(git push:*)'")
+const policy = (disallowedTools: string[]): LaunchPolicy => ({ disallowedTools, env: {}, settingsFile: '/g/claude-settings.json' })
+
+describe('a launch policy in a chat command', () => {
+  it('quotes each entry after --disallowedTools and passes the guard settings', () => {
+    const command = buildChatCommand(ID, { policy: policy(['Bash(git push:*)']) })
+    expect(command).toContain("--disallowedTools 'Bash(git push:*)'")
+    expect(command).toContain("--settings '/g/claude-settings.json'")
   })
   it('quotes an entry with a single quote safely', () => {
-    expect(buildChatCommand(ID, { disallowedTools: ["Bash(echo 'x':*)"] })).toContain("--disallowedTools 'Bash(echo '\\''x'\\'':*)'")
+    expect(buildChatCommand(ID, { policy: policy(["Bash(echo 'x':*)"]) })).toContain("--disallowedTools 'Bash(echo '\\''x'\\'':*)'")
   })
-  it('adds no flag for no entries', () => {
-    expect(buildChatCommand(ID, { disallowedTools: [] })).not.toContain('--disallowedTools')
+  it('adds no flag without a policy', () => {
     expect(buildChatCommand(ID, {})).not.toContain('--disallowedTools')
+    expect(buildChatCommand(ID, {})).not.toContain('--settings')
+  })
+  it('never starts in a mode that skips the prompts: none and acceptEdits become default, the others stay', () => {
+    expect(buildChatCommand(ID, { policy: policy([]) })).toContain('--permission-mode default')
+    expect(buildChatCommand(ID, { policy: policy([]), permissionMode: 'acceptEdits' })).toContain('--permission-mode default')
+    expect(buildChatCommand(ID, { policy: policy([]), permissionMode: 'plan' })).toContain('--permission-mode plan')
+    expect(buildChatCommand(ID, { permissionMode: 'acceptEdits' })).toContain('--permission-mode acceptEdits')
+  })
+})
+
+describe('a launch policy in a terminal resume', () => {
+  it('restricts a resume and a fork the same way', () => {
+    const command = buildResumeCommand(ID, { policy: policy(['Edit']) })
+    expect(command).toContain('--permission-mode default')
+    expect(command).toContain("--disallowedTools 'Edit'")
+    expect(command).toContain("--settings '/g/claude-settings.json'")
+    expect(buildResumeCommand(ID, { fork: true, policy: policy(['Edit']) })).toContain("--disallowedTools 'Edit'")
+    expect(buildResumeCommand(ID)).toBe(`exec claude --resume ${ID}`)
   })
 })

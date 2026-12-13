@@ -39,7 +39,7 @@ import { createAppPrivacy,  type PrivacyParts } from './privacyContainer'
 import { withPrivacyTargets } from './privacyTargetsContainer'
 import { createAppSlack } from './slackContainer'
 import { createSchedules, osJobsWanted, type ScheduleParts } from './scheduleContainer'
-import { createProactive, type ProactiveParts } from './proactiveContainer'
+import { createProactive, wireInvestigations, type ProactiveParts } from './proactiveContainer'
 import { createPlaybooks, type PlaybooksParts } from './playbooksContainer'
 import { ptysOnSession } from '../claude/trackerAccounts'
 import type { VirtualContentsRegistry } from '../remote/virtualContents'
@@ -167,7 +167,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     paths, version: inputs.appVersion, keysOn: (sessionId) => ptysOnSession(service.pty, paths.configRoot, accounts, sessionId),
     cwdOf: (sessionId) => store.getSession(sessionId)?.cwd ?? null,
   })
-  const proactive = createProactive({ paths, settings: settingsService })
+  const proactive = createProactive({ paths, settings: settingsService, resourcesDir: inputs.resourcesDir })
   const { service, source, activeTabs, vscode, accounts, knowledge, store, git, catalog } = createServices({
     remoteClients: remoteServer, configRoot: paths.configRoot, playbooks: playbooks.launch,
     launchPolicy: (sessionId) => proactive.investigations.launchPolicy(sessionId), dbPath: paths.dbPath, claudeBin: settings.claudeBin ?? undefined,
@@ -237,7 +237,9 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     settingsService, paths, store, accounts, knowledge, tabRegistry, service, ipcState, windowManager, virtualContents,
     version: inputs.appVersion, resourcesDir: inputs.resourcesDir, privacyGate, isolation: memory.isolation,
   })
-  const driving = createDriving({ store, chat: service.chat, git, catalog, tabMover: ipcState.tabMover, virtualContents })
+  const sessionExists = (id: string): boolean => { const s = store.getSession(id); return s !== null && !s.archived }
+  const { nudged } = wireInvestigations({ investigations: proactive.investigations, chat: service.chat, sessionExists, library })
+  const driving = createDriving({ store, chat: service.chat, git, catalog, tabMover: ipcState.tabMover, virtualContents, nudged })
   const schedules = createSchedules({
     paths, os: osJobsWanted(env) ? { homeDir: inputs.homeDir } : null, store, accounts, chat: service.chat, service,
     model: env.scheduleModel,

@@ -8,7 +8,7 @@ All notable changes to Apiary are documented here. Format follows
 
 ### Added
 
-- Investigation sessions can read, test and debug but cannot commit, push or open MRs, even after a restart; messages Regent sends into a session are labelled From Regent, and a session Regent nudged says when.
+- Investigation sessions are read-only by tool policy and a shell guard, on every start (chat, terminal, resume, fork): file-editing tools are denied, the permission mode never skips prompts, a PreToolUse hook refuses `git push` and GitLab writes in their common spellings in any mode, and the read-only token stops GitLab writes at the server. It is a guard against mistakes, not a sandbox. An investigation's slot is free once its session ends; the restriction stays while the session exists. Messages Regent sends into a session are labelled From Regent (a person typing that prefix does not get the label), and a session Regent nudged says when, on its tab and in its header.
 - The MR desk reports conflicts, failed MR pipelines, reviewers asking for a pipeline run and stale drafts to Regent.
 - Proactive Regent's foundation: offers, goals and settings (off by default). Six channels (`proactiveState`, `proactiveAnswer`, `proactiveGoalAction`, `proactiveRuleAction`, `proactiveUndo`, `proactiveChanged`), two private files (`proactive.json`, `proactive-actions.json`) and a `proactive` setting.
 - Regent's write tools refuse to act on their own unless you approved an offer or taught it a rule; CI retries and cancels go through a card in GitLab's own words.

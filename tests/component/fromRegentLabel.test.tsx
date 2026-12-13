@@ -34,5 +34,8 @@ describe('messages Regent sends into a session', () => {
     fake.emit('libraryStateChanged', fake.state.library)
     await userEvent.click(sidebarSession(TITLE))
     await expect.poll(() => document.querySelector('[data-testid="regent-nudged"]')?.textContent ?? '').toMatch(/^Regent nudged · \d{1,2}:05/)
+    const tab = document.querySelector('[data-testid="tab-regent-nudged"]')
+    expect(tab?.getAttribute('aria-label')).toMatch(/^Regent nudged · \d{1,2}:05/)
+    expect(tab?.closest('[data-testid="session-tab"]')?.textContent).toContain(TITLE)
   })
 })

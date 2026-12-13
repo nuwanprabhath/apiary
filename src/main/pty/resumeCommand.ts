@@ -11,6 +11,26 @@ export interface LaunchPlaybooks {
   prepare(cwd: string, sessionKey: string): Promise<LaunchExtra | null>
 }
 
+/**
+ * What a session launches with every time, fresh or resumed, whatever started it (an investigation):
+ * tools it may not use, extra environment, and a Claude Code settings file (a PreToolUse hook) passed
+ * with `--settings`.
+ */
+export interface LaunchPolicy { disallowedTools: readonly string[]; env: Record<string, string>; settingsFile: string }
+
+/** The permission mode a restricted session runs in: one that skips the prompts becomes `default`. */
+export function restrictedMode(mode: string | undefined): string {
+  return mode === undefined || mode === 'acceptEdits' || mode === 'bypassPermissions' ? 'default' : mode
+}
+
+/** The flags a policy adds; every value is a constant or a path Apiary made, quoted. */
+export function policyFlags(policy: LaunchPolicy): string[] {
+  return [
+    ...(policy.disallowedTools.length > 0 ? [`--disallowedTools ${policy.disallowedTools.map(shellQuote).join(' ')}`] : []),
+    `--settings ${shellQuote(policy.settingsFile)}`,
+  ]
+}
+
 /** The line appended to Claude's system prompt in a session that has playbooks. */
 export const PLAYBOOK_PROMPT = 'This user keeps playbooks: ways they want certain work done. Call the playbooks tool to see them; when your work reaches the moment a playbook\'s "when" describes, call following before doing it.'
 
@@ -31,13 +51,15 @@ function playbookFlags(extra: LaunchExtra | undefined): string {
  */
 export function buildResumeCommand(
   sessionId: string,
-  opts: { fork?: boolean; claudeBin?: string } = {},
+  opts: { fork?: boolean; claudeBin?: string; policy?: LaunchPolicy } = {},
   extra?: LaunchExtra,
 ): string {
   if (!UUID_RE.test(sessionId)) throw new Error(`Invalid session id: ${sessionId}`)
   const bin = opts.claudeBin ? shellQuote(opts.claudeBin) : 'claude'
   const fork = opts.fork ? ' --fork-session' : ''
-  return `exec ${bin} --resume ${sessionId}${fork}${playbookFlags(extra)}`
+  // A terminal cannot read the user's default mode, so a restricted one always starts in `default`.
+  const restricted = opts.policy === undefined ? '' : ` --permission-mode ${restrictedMode(undefined)} ${policyFlags(opts.policy).join(' ')}`
+  return `exec ${bin} --resume ${sessionId}${fork}${restricted}${playbookFlags(extra)}`
 }
 
 /**
@@ -58,7 +80,7 @@ export function buildNewSessionCommand(opts: { claudeBin?: string } = {}, extra?
  */
 export function buildChatCommand(
   sessionId: string,
-  opts: { claudeBin?: string; model?: string; permissionMode?: string; effort?: string; fresh?: true; disallowedTools?: readonly string[] } = {},
+  opts: { claudeBin?: string; model?: string; permissionMode?: string; effort?: string; fresh?: true; policy?: LaunchPolicy } = {},
   extra?: LaunchExtra,
 ): string {
   if (!UUID_RE.test(sessionId)) throw new Error(`Invalid session id: ${sessionId}`)
@@ -78,13 +100,12 @@ export function buildChatCommand(
     if (!SAFE.test(opts.effort)) throw new Error(`Invalid effort: ${opts.effort}`)
     flags.push(`--effort ${opts.effort}`)
   }
-  if (opts.permissionMode !== undefined) {
-    if (!SAFE.test(opts.permissionMode)) throw new Error(`Invalid permission mode: ${opts.permissionMode}`)
-    flags.push(`--permission-mode ${opts.permissionMode}`)
+  const mode = opts.policy === undefined ? opts.permissionMode : restrictedMode(opts.permissionMode)
+  if (mode !== undefined) {
+    if (!SAFE.test(mode)) throw new Error(`Invalid permission mode: ${mode}`)
+    flags.push(`--permission-mode ${mode}`)
   }
-  if (opts.disallowedTools !== undefined && opts.disallowedTools.length > 0) {
-    flags.push(`--disallowedTools ${opts.disallowedTools.map(shellQuote).join(' ')}`)
-  }
+  if (opts.policy !== undefined) flags.push(...policyFlags(opts.policy))
   // `fresh` starts a session that does not exist yet under this id.
   return `exec ${bin} ${flags.join(' ')}${playbookFlags(extra)} ${opts.fresh === true ? '--session-id' : '--resume'} ${sessionId}`
 }

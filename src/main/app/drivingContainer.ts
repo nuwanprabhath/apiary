@@ -1,6 +1,7 @@
 import { basename } from 'node:path'
 import type { VirtualContentsRegistry } from '../remote/virtualContents'
 import { frontWindow, sendOpenSession } from './residentsContainer'
+import type { SessionId } from '@shared/domain/ids'
 import type { ChatService } from '../chat/chatService'
 import { SessionDriver, type FolderSource } from '../driving/sessionDriver'
 import type { GitService } from '../git/gitService'
@@ -19,6 +20,8 @@ export function createDriving(o: {
   tabMover: { recentFirst(): readonly number[] }
   /** The remote windows showing this machine: where "open this session" goes first. */
   virtualContents: Pick<VirtualContentsRegistry, 'list'>
+  /** Told when Regent sends into a session (the "Regent nudged" marker). */
+  nudged?: (sessionId: SessionId) => void
 }): SessionDriver {
   const nameOf = (path: string): string => basename(path)
   return new SessionDriver({
@@ -35,6 +38,7 @@ export function createDriving(o: {
     describeFolder: (path, repoName) => ({ path, name: nameOf(path), branch: null, isRepo: true, worktreeOf: repoName }),
     openSession: (id) => { sendOpenSession(o.virtualContents.list(), frontWindow(o.tabMover), id) },
     refresh: () => o.catalog.refresh({ paths: [] }),
+    ...(o.nudged !== undefined ? { nudged: o.nudged } : {}),
     now: () => Date.now(),
     sleep: (ms) => new Promise((resolve) => { setTimeout(resolve, ms) }),
   })

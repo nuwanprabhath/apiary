@@ -25,7 +25,7 @@ async function open(chat: boolean): Promise<void> {
   }
   fake.emit('libraryStateChanged', fake.state.library)
   await userEvent.click(sidebarSession('Nudged session'))
-  await until(() => document.querySelector('[data-testid="regent-nudged"]') !== null)
+  await until(() => document.querySelector('[data-testid="regent-nudged"]') !== null && document.querySelector('[data-testid="tab-regent-nudged"]') !== null)
 }
 
 describe('From Regent', () => {

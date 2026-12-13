@@ -85,6 +85,7 @@ carry it: `tests/unit/architecture/noTestBuildMarker.test.ts` fails if `package.
 | `slack.json` | `main/slack/slackStore.ts` — the Slack connection: on or off, the bot token (encrypted with the OS keychain, never plaintext), the channel, the owner's member id, the poll cursors and the tasks; a waiting message's text is encrypted too |
 | `proactive.json` | `main/proactive/proactiveStore.ts` — proactive Regent's offers, compacted offer evidence, goals, check-backs, activity and the sealed agents' token (mode 0600) |
 | `proactive-actions.json` | `main/proactive/proactiveStore.ts` — the action log: what happened, when and to which item, with no text (mode 0600) |
+| `investigation-guard/` | `main/app/proactiveContainer.ts` — `claude-settings.json` (the PreToolUse shell guard) and `turn.json` (origin `user`, so the guard always applies), rewritten before each investigation session launches (mode 0600) |
 | `slack-files/<thread>/` | `main/slack/slackFiles.ts` — files attached to the owner's Slack messages (mode 0600, at most 50 MB each), removed a week after a thread's last file and by Settings → Privacy's purge of Slack messages |
 | `pasted-images/` | `main/` `ImageStore` (chat image attachments) |
 | `logs/` | `main/log/` — only exists once Diagnostics is switched on. In privacy mode it keeps content keys out, cuts values at 200 characters and holds at most 7 days |

@@ -1,3 +1,4 @@
+import { neutraliseFromRegent } from '@shared/domain/chat'
 import type { ChatService } from '../../chat/chatService'
 import { windowLifetimeWatcher } from '../../windows/windowAttachments'
 import type { Handlers, Listeners } from '../registrar'
@@ -22,7 +23,7 @@ export function chatHandlers(deps: ChatDeps): {
     handlers: {
       chatState: (_e, sessionId) => chat.state(sessionId),
       chatStart: (_e, sessionId, opts) => chat.start(sessionId, opts),
-      chatSend: (_e, sessionId, text) => { chat.send(sessionId, text) },
+      chatSend: (_e, sessionId, text) => { chat.send(sessionId, neutraliseFromRegent(text)) },
       chatAside: (_e, sessionId, question, earlier) => chat.askAside(sessionId, question, earlier),
       chatInterrupt: (_e, sessionId) => { chat.interrupt(sessionId) },
       chatSendNow: (_e, sessionId, queuedId) => { chat.sendNow(sessionId, queuedId) },

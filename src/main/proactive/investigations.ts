@@ -2,13 +2,24 @@ import type { Offer, OfferAction } from '@shared/domain/proactive'
 import type { AgentToken } from './agentToken'
 import type { ProactiveStore } from './proactiveStore'
 
-/** What an investigation session may not run: it reads, tests and debugs, never commits, pushes or writes to GitLab. */
+/**
+ * What an investigation session may not run: it reads, tests and debugs, never edits files,
+ * commits, pushes or writes to GitLab. A guard against mistakes, not a sandbox: the shell guard
+ * hook and the read-only token back it up.
+ */
 export const INVESTIGATION_DISALLOWED: readonly string[] = [
+  'Edit', 'Write', 'NotebookEdit',
   'Bash(git commit:*)', 'Bash(git push:*)', 'Bash(glab mr create:*)', 'Bash(glab mr merge:*)', 'Bash(glab mr note:*)',
   'Bash(glab ci retry:*)', 'Bash(glab ci cancel:*)', 'Bash(glab ci run:*)', 'Bash(glab api -X:*)', 'Bash(glab api --method:*)',
 ]
 
-export interface InvestigationLaunchPolicy { disallowedTools: readonly string[]; env: Record<string, string> }
+export interface InvestigationLaunchPolicy { disallowedTools: readonly string[]; env: Record<string, string>; settingsFile: string }
+
+export interface InvestigationDeps {
+  /** Writes the shell guard's settings and returns their path; throws when it cannot, so no session launches without it. */
+  guardSettingsFile: () => string
+  now?: () => number
+}
 
 /** The part of `SessionDriver` an investigation start needs. */
 export interface InvestigationDriver {
@@ -19,11 +30,17 @@ export interface InvestigationDriver {
 }
 
 /**
- * The sessions Regent started to look into an offer. A marked session launches with the
- * restrictions every time it starts, fresh or resumed; the marks live in `proactive.json`.
+ * The sessions Regent started to look into an offer. Two things are kept apart: the slot (free
+ * once the session ends, `sessionEnded`) and the restriction (kept while the session exists, so a
+ * resume is restricted too). The marks live in `proactive.json`.
  */
 export class Investigations {
-  constructor(private readonly store: ProactiveStore, private readonly token: AgentToken, private readonly now: () => number = Date.now) {}
+  private readonly freed = new Set<(offerId: string) => void>()
+  private readonly now: () => number
+
+  constructor(private readonly store: ProactiveStore, private readonly token: Pick<AgentToken, 'env'>, private readonly deps: InvestigationDeps) {
+    this.now = deps.now ?? Date.now
+  }
 
   mark(sessionId: string, offerId: string): void {
     this.store.update((d) => ({
@@ -31,18 +48,36 @@ export class Investigations {
     }))
   }
 
-  /** Clears the mark and returns the offer the session was investigating, or null if it was not marked. */
-  release(sessionId: string): string | null {
+  /** Told the offer id of each investigation whose slot is freed. */
+  onSlotFree(listener: (offerId: string) => void): () => void {
+    this.freed.add(listener)
+    return () => { this.freed.delete(listener) }
+  }
+
+  /** The session ended or was closed: its slot is free; it stays restricted. Returns the offer id the first time, null otherwise. */
+  sessionEnded(sessionId: string): string | null {
     const found = this.store.read().investigations.find((i) => i.sessionId === sessionId)
-    if (found === undefined) return null
-    this.store.update((d) => ({ ...d, investigations: d.investigations.filter((i) => i.sessionId !== sessionId) }))
+    if (found === undefined || found.endedAt !== undefined) return null
+    const endedAt = this.now()
+    this.store.update((d) => ({ ...d, investigations: d.investigations.map((i) => (i.sessionId === sessionId ? { ...i, endedAt } : i)) }))
+    for (const listener of this.freed) listener(found.offerId)
     return found.offerId
   }
 
-  /** Asynchronous because unsealing the token is. */
+  /** Forgets the marks of sessions that no longer exist (their slots are freed first). */
+  prune(exists: (sessionId: string) => boolean): void {
+    for (const mark of this.store.read().investigations) {
+      if (exists(mark.sessionId)) continue
+      this.sessionEnded(mark.sessionId)
+      this.store.update((d) => ({ ...d, investigations: d.investigations.filter((i) => i.sessionId !== mark.sessionId) }))
+    }
+  }
+
+  /** Asynchronous because unsealing the token is. Rejects when the guard cannot be written. */
   async launchPolicy(sessionId: string): Promise<InvestigationLaunchPolicy | null> {
     if (!this.store.read().investigations.some((i) => i.sessionId === sessionId)) return null
-    return { disallowedTools: INVESTIGATION_DISALLOWED, env: await this.token.env() }
+    const settingsFile = this.deps.guardSettingsFile()
+    return { disallowedTools: INVESTIGATION_DISALLOWED, env: await this.token.env(), settingsFile }
   }
 }
 

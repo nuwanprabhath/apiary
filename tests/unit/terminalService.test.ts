@@ -159,6 +159,25 @@ describe('TerminalService', () => {
       expect(must(spawned[0]).env).toMatchObject({ CLAUDE_CONFIG_DIR: '/accounts/work' })
     })
 
+    it('every start of a restricted session carries its policy: respawn, resume and fork', async () => {
+      const store = fakeStore({ sessions: { [SID]: { sessionId: SID, cwd: realDir } as StoredSession } })
+      const fake = fakePty(new Set())
+      const launchPolicy = vi.fn((id: string) => Promise.resolve(id === SID ? { disallowedTools: ['Edit'], env: { GITLAB_TOKEN: 't' }, settingsFile: '/g/s.json' } : null))
+      const terminals = new TerminalService({
+        pty: fake.pty, resolver: new SessionResolver({ store, pty: fake.pty }), store, worktrees, accounts: stubAccounts(), homeDir: realDir,
+        playbooks: NO_PLAYBOOKS, launchPolicy: (id) => launchPolicy(id),
+      })
+      await terminals.resume(SID)
+      await terminals.respawn(asSessionId(SID))
+      await terminals.forkSession(SID)
+      expect(fake.spawned).toHaveLength(3)
+      for (const s of fake.spawned) {
+        expect(must(s).command).toContain("--disallowedTools 'Edit'")
+        expect(must(s).command).toContain("--settings '/g/s.json'")
+        expect(must(s).env).toMatchObject({ GITLAB_TOKEN: 't' })
+      }
+    })
+
     it('resumes under the session\'s account, and a main session gets no config folder', async () => {
       const accounts = stubAccounts()
       accounts.stored.set(SID, WORK)
