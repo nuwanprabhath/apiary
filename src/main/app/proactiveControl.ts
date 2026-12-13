@@ -187,5 +187,6 @@ export function deskControl(d: DeskControlDeps): ProactiveDeskControl {
       d.service.addOffer({ ...offer, slack: { channel, ts } })
     },
     nameUsers: () => d.settings().nameUsersInSlack,
+    enabled: () => d.settings().enabled,
   }
 }

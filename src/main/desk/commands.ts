@@ -32,7 +32,7 @@ export const commands: DeskPiece = ({ bridge, driver, residents, proactive }: De
     const known = t === 'off today' || t === 'back' || t === 'brief' || t === 'goals' || pause !== null
     if (!known) return null
     return async (thread) => {
-      if (proactive === null) { await reply(thread, 'Proactive mode is off.'); return }
+      if (proactive === null || !proactive.enabled()) { await reply(thread, 'Proactive mode is off.'); return }
       if (t === 'off today') { proactive.setOffToday(true); await reply(thread, 'Off today: I will hold everything but urgent.') }
       else if (t === 'back') { proactive.setOffToday(false); await reply(thread, 'Back: I will offer again.') }
       else if (t === 'brief') {
