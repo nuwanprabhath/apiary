@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { MORNING_TRIAGE_TEMPLATE } from '@shared/settings/proactiveSettings'
-import { importAll } from './helpers'
+import { expectStays, importAll } from './helpers'
 import { connectSlack, launchProactive, PROJECT, type ProactiveWorld } from './proactiveWorld'
 
 /**
@@ -10,14 +10,20 @@ import { connectSlack, launchProactive, PROJECT, type ProactiveWorld } from './p
  * minute ago, so no clock is moved. Each test asserts the fake glab recorded the call: the real one
  * never runs.
  */
-let w: ProactiveWorld
+let w: ProactiveWorld | undefined
 
-test.afterEach(async () => { await w.close() })
+test.afterEach(async () => {
+  const done = w
+  w = undefined
+  await done?.close()
+})
 
-const idsOf = (calls: string[][], verb: string): string[] => calls.filter((a) => a[0] === 'ci' && a[1] === verb).map((a) => a[2] ?? '')
-const postsAbout = (word: string): { ts: string; thread: string | null; text: string }[] => w.slackServer.slack.posts().filter((p) => p.text.includes(word))
+const world = (): ProactiveWorld => { if (w === undefined) throw new Error('the world is not launched'); return w }
+const slack = () => world().slackServer.slack
+const topLevel = (): { ts: string; thread: string | null; text: string }[] => slack().posts().filter((p) => p.thread === null)
+const idsOf = (verb: string): string[] => world().glabCalls().filter((a) => a[0] === 'ci' && a[1] === verb).map((a) => a[2] ?? '')
 
-test('morning triage: a brief and an offer per flake reach Slack, replying 1 retries the job and the thread hears back', { tag: '@serial' }, async () => {
+test('morning triage: one brief and one post per offer reach Slack, and answering yes retries the job and posts the result in the offer\'s thread', { tag: '@serial' }, async () => {
   w = await launchProactive({
     glab: {
       pipelines: { 20: { status: 'failed', jobs: [{ id: 11, name: 'e2e-offline-flake', status: 'failed' }, { id: 12, name: 'unit-regression', status: 'failed' }] } },
@@ -28,6 +34,7 @@ test('morning triage: a brief and an offer per flake reach Slack, replying 1 ret
       instructions: `E2E-MORNING-TRIAGE ${MORNING_TRIAGE_TEMPLATE}`, allowsInvestigate: true,
     }],
   })
+  const SUMMARY = 'Retry e2e-offline-flake, it ran on an offline runner'
   w.script({
     '*E2E-MORNING-TRIAGE': [
       { mcp: 'gitlab_read', args: { path: `/projects/${encodeURIComponent(PROJECT)}/pipeline_schedules/1/pipelines` } },
@@ -35,7 +42,7 @@ test('morning triage: a brief and an offer per flake reach Slack, replying 1 ret
         mcp: 'offer', capture: { as: 'flake', pattern: 'Offered (\\S+?)\\.' },
         args: {
           group: 'ciWrite', importance: 'important', subject: { type: 'job', project: PROJECT, id: 11 },
-          summary: 'Retry e2e-offline-flake, it ran on an offline runner', why: 'The runner went offline mid-job; the same job passed the night before.',
+          summary: SUMMARY, why: 'The runner went offline mid-job; the same job passed the night before.',
           choices: [{ kind: 'ciJob', op: 'retry', project: PROJECT, jobId: 11 }],
         },
       },
@@ -46,20 +53,27 @@ test('morning triage: a brief and an offer per flake reach Slack, replying 1 ret
       { text: 'Brief sent.' },
     ],
   })
-  await connectSlack(w)
-  await importAll(w.h.page)
+  await connectSlack(world())
+  await importAll(world().h.page)
 
-  await expect.poll(() => postsAbout('Retry e2e-offline-flake').length, { timeout: 60_000 }).toBeGreaterThan(0)
-  const offerPost = postsAbout('Retry e2e-offline-flake').at(-1)!
-  expect(w.glabCalls().length).toBeGreaterThan(0)
+  // One brief that names the nightlies and the offer, and one post for the offer itself.
+  await expect.poll(() => topLevel().length, { timeout: 60_000 }).toBeGreaterThanOrEqual(2)
+  await expectStays(() => topLevel().length === 2, 2000, 'exactly one brief and one offer post')
+  const brief = topLevel().find((p) => p.text.includes('Good morning'))
+  const offerPost = topLevel().find((p) => p.text.includes('Reply'))
+  expect(brief?.text).toContain('One offline flake (e2e-offline-flake) and one regression (unit-regression).')
+  expect(brief?.text).toContain(SUMMARY)
+  expect(offerPost?.text).toContain(SUMMARY)
+  expect(world().glabCalls().length).toBeGreaterThan(0)
 
-  const answer = w.slackServer.slack.ownerSays('1', { thread: offerPost.ts })
-  await expect.poll(() => idsOf(w.glabCalls(), 'retry'), { timeout: 60_000 }).toEqual(['11'])
-  // The thread is told its answer was taken: the answering message is marked, not answered with text.
-  await expect.poll(() => w.slackServer.slack.reactions().some((r) => r.ts === answer), { timeout: 60_000 }).toBe(true)
+  const answer = slack().ownerSays('yes', { thread: offerPost?.ts })
+  await expect.poll(() => idsOf('retry'), { timeout: 60_000 }).toEqual(['11'])
+  // The answering message is marked, and the offer's thread is told what came of it.
+  await expect.poll(() => slack().reactions().some((r) => r.ts === answer), { timeout: 60_000 }).toBe(true)
+  await expect.poll(() => slack().posts().filter((p) => p.thread === offerPost?.ts).map((p) => p.text), { timeout: 60_000 }).toEqual([expect.stringContaining('Retried job 11')])
 })
 
-test('stuck builds: a Slack task becomes a goal with three watched pipelines, an urgent offer is answered in its thread and the app shows it reported', { tag: '@serial' }, async () => {
+test('stuck builds: a Slack task becomes a goal watching three pipelines, the watcher finds the stuck build and Regent offers, answering 1 cancels it', { tag: '@serial' }, async () => {
   const job = (id: number, name: string, status: string, queuedSec: number): { id: number; name: string; status: string; queuedSec: number } => ({ id, name, status, queuedSec })
   w = await launchProactive({
     glab: {
@@ -73,9 +87,13 @@ test('stuck builds: a Slack task becomes a goal with three watched pipelines, an
   })
   const watch = (id: number): object => ({ mcp: 'watch_item', args: { goalId: '{{goal}}', subject: { type: 'pipeline', project: PROJECT, id } } })
   w.script({
+    // The Slack task only sets up the goal and the watch; the offer comes from what the watcher finds.
     '*find the dev, staging and prod builds': [
       { mcp: 'track_goal', args: { title: 'Go to prod today' }, capture: { as: 'goal', pattern: 'goal (\\S+) ' } },
       watch(30), watch(31), watch(32),
+      { text: 'Watching all three.' },
+    ],
+    '*[Proactive signals': [
       { mcp: 'gitlab_read', args: { path: `/projects/${encodeURIComponent(PROJECT)}/jobs/321` } },
       {
         mcp: 'offer',
@@ -89,22 +107,28 @@ test('stuck builds: a Slack task becomes a goal with three watched pipelines, an
           ],
         },
       },
-      { text: 'Watching all three; one is stuck.' },
+      { text: 'One is stuck.' },
     ],
   })
-  await connectSlack(w)
-  await importAll(w.h.page)
-  w.slackServer.slack.ownerSays('find the dev, staging and prod builds, we want to go to prod today')
+  await connectSlack(world())
+  await importAll(world().h.page)
+  slack().ownerSays('find the dev, staging and prod builds, we want to go to prod today')
 
-  await expect.poll(() => postsAbout('58 minutes').length, { timeout: 60_000 }).toBeGreaterThan(0)
-  // The three pipelines are read (one batched query) because the goal watches them.
-  await expect.poll(() => w.glabCalls().some((a) => a[1] === 'graphql' && a.join(' ').match(/Ci::Pipeline\/3[012]/g)?.length === 3), { timeout: 60_000 }).toBe(true)
-  const offerPost = postsAbout('58 minutes').at(-1)!
-  w.slackServer.slack.ownerSays('1', { thread: offerPost.ts })
-  await expect.poll(() => idsOf(w.glabCalls(), 'cancel'), { timeout: 60_000 }).toEqual(['321'])
+  // The watcher reads the three pipelines in one query, then asks for the online runners of the project holding the late job.
+  await expect.poll(() => world().glabCalls().some((a) => a[1] === 'graphql' && a.join(' ').match(/Ci::Pipeline\/3[012]/g)?.length === 3), { timeout: 60_000 }).toBe(true)
+  await expect.poll(() => world().glabCalls().some((a) => a[0] === 'api' && (a[1] ?? '').includes('/runners')), { timeout: 60_000 }).toBe(true)
+  await expect.poll(() => slack().posts().filter((p) => p.text.includes('58 minutes')).length, { timeout: 60_000 }).toBeGreaterThan(0)
+  const offerPost = slack().posts().filter((p) => p.text.includes('58 minutes')).at(-1)
+  expect(offerPost?.text).toContain('1  Cancel job 321')
+  expect(offerPost?.text).toMatch(/2 {2}Ask the resident/)
 
-  const { page } = w.h
+  slack().ownerSays('1', { thread: offerPost?.ts })
+  await expect.poll(() => idsOf('cancel'), { timeout: 60_000 }).toEqual(['321'])
+
+  const { page } = world().h
   await page.getByTestId('resident-badge-regent').click()
   await page.getByTestId('proactive-tab-offers').click()
-  await expect(page.locator('[data-testid^="offer-"][data-state="reported"]')).toHaveCount(1)
+  const offer = page.locator('[data-testid^="offer-"][data-state="reported"]')
+  await expect(offer).toHaveCount(1)
+  await expect(offer).toHaveAttribute('data-importance', 'urgent')
 })

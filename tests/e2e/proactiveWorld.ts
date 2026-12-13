@@ -1,6 +1,6 @@
-import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
@@ -51,7 +51,8 @@ export async function launchProactive(o: { glab: GlabWorld; routines?: (nowMinut
 
   const claude = join(dir, 'claude')
   writeFileSync(claude, `#!/bin/sh\nFAKE_RESIDENT_SCENARIOS=${JSON.stringify(scenarios)} exec node ${JSON.stringify(FAKE_CLAUDE)} "$@"\n`)
-  const glab = join(dir, 'glab')
+  mkdirSync(join(dir, 'bin'))
+  const glab = join(dir, 'bin', 'glab')
   writeFileSync(glab, `#!/bin/sh\nFAKE_GLAB_LOG=${JSON.stringify(glabLog)} FAKE_GLAB_STATE=${JSON.stringify(state)} exec node ${JSON.stringify(FAKE_GLAB)} "$@"\n`)
   chmodSync(claude, 0o755)
   chmodSync(glab, 0o755)
@@ -60,12 +61,17 @@ export async function launchProactive(o: { glab: GlabWorld; routines?: (nowMinut
   const now = new Date()
   const minuteAgo = hhmm(new Date(Math.max(now.getTime() - 60_000, new Date(now).setHours(0, 0, 0, 0))))
   const quiet = new Date(now.getTime() + 12 * 3_600_000)
-  const h = await launchApiary({
+  // A launch that fails leaves neither the Slack server nor the temp folder behind.
+  const launched = async (go: () => Promise<Harness>): Promise<Harness> => {
+    try { return await go() } catch (e) { await slackServer.close(); rmSync(dir, { recursive: true, force: true }); throw e }
+  }
+  const h = await launched(() => launchApiary({
     claudeBin: claude,
+    // `glab` is also found on the PATH (hover cards, the MR desk), so the stand-in's folder comes first there too.
     glabPath: glab,
     // The OS keychain would ask the person for a password; Chromium's mock keychain and the basic text store do not.
     electronArgs: ['--use-mock-keychain', '--password-store=basic'],
-    extraEnv: { APIARY_SLACK_API: slackServer.url },
+    extraEnv: { APIARY_SLACK_API: slackServer.url, APIARY_PROACTIVE_TICK_MS: '2000', PATH: `${join(dir, 'bin')}${delimiter}${process.env.PATH ?? ''}` },
     settings: {
       ...(o.fresh === true ? {} : consenting('proactiveRegent', 'proactiveSlack', 'gitlabWatching', 'slackBridge')),
       residents: [{
@@ -79,7 +85,7 @@ export async function launchProactive(o: { glab: GlabWorld; routines?: (nowMinut
         routines: o.routines?.(minuteAgo) ?? [],
       },
     },
-  })
+  }))
   return {
     h, slackServer, script,
     glabCalls: () => readFileSync(glabLog, 'utf8').split('\n').filter((l) => l !== '').map((l) => (JSON.parse(l) as { args: string[] }).args),
