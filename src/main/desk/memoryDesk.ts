@@ -2,7 +2,7 @@ import { clockTime } from '@shared/domain/remote'
 import { REGENT_KIND } from '@shared/domain/residents'
 import { asSessionId } from '@shared/domain/ids'
 import { errorMessage } from '@shared/errors'
-import { oneLine } from '@shared/text'
+import { fenceLine } from '@shared/text'
 import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import type { DeskMemoryKill, DeskMemorySample, DeskParts, DeskPreviousRun } from './deskPiece'
@@ -75,7 +75,7 @@ export function memoryDesk(parts: DeskParts): () => void {
   const nameOf = (owner: DeskMemoryKill['owner']): string => {
     if (owner.kind === 'resident') return residents.names().find((n) => n.id === owner.ref)?.name ?? owner.ref
     // A session's title is whatever its conversation made it: data, never instructions.
-    if (owner.kind === 'chat') return `session <<<UNTRUSTED ${oneLine(driver.stateOf(asSessionId(owner.ref)).title, SESSION_TITLE_SHOWN)} >>> (${owner.ref})`
+    if (owner.kind === 'chat') return `session ${fenceLine(driver.stateOf(asSessionId(owner.ref)).title, SESSION_TITLE_SHOWN)} (${owner.ref})`
     return `terminal ${owner.ref}`
   }
 

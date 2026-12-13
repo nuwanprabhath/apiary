@@ -453,6 +453,17 @@ export const SANCTIONED = [
       'A copy of the union keeps compiling when a third view is added, and the places that missed it fail at runtime.',
   },
   {
+    name: 'untrusted-fence-via-helper',
+    kind: 'syntax',
+    files: SRC,
+    selectors: ['Literal[raw=/<<<UNTRUSTED/]', 'TemplateElement[value.raw=/<<<UNTRUSTED/]'],
+    allow: ['src/shared/text.ts'],
+    description: 'Outside text is fenced for a resident only by the fence helpers.',
+    message:
+      'Fence it with `fenceLine(text, max)` (one line) or `fenceBlock(text, max)` (keeps line breaks) from @shared/text; name the marks with `UNTRUSTED_OPEN`/`UNTRUSTED_CLOSE` and strip them with `withoutFences`. ' +
+      'A hand-built fence can be closed from inside: `replace(/>>>/g, ...)` is not idempotent, so `>>>>>>` still leaves a `>>>`.',
+  },
+  {
     name: 'no-cast-through-unknown',
     kind: 'syntax',
     files: SRC,

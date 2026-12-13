@@ -35,7 +35,7 @@ Not included: your Claude Code transcripts (they are Claude Code's, under ~/.cla
 index (rebuilt from those transcripts), and any token or password.
 `
 
-const asJsonText =(data: unknown): string => `${JSON.stringify(data, null, 2)}\n`
+const asJsonText = (data: unknown): string => `${JSON.stringify(data, null, 2)}\n`
 
 /** Writes `apiary-export-<date>/` where the person chooses; files 0600, folders 0700. */
 export function createExportService(deps: ExportServiceDeps): { export(): Promise<string | null> } {

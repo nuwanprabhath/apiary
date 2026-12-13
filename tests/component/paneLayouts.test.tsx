@@ -156,7 +156,7 @@ describe('pane layouts', () => {
     await userEvent.click(sidebarSession('Fix CSV export bug'))
     await userEvent.click(page.getByTestId('window-layout-button'))
     await until(() => all('layout-picker').length > 0)
-    const other =document.createElement('input')
+    const other = document.createElement('input')
     document.body.append(other)
     other.focus()
     await userEvent.keyboard('{Escape}')

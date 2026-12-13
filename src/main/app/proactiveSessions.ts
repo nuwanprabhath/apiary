@@ -8,7 +8,7 @@ const RECENT_MESSAGES = 12
 
 interface Run { startedAt: number; lastOutputAt: number; seq: number }
 
-const assistantTextOf =(m: TranscriptMessage): string => m.blocks.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n')
+const assistantTextOf = (m: TranscriptMessage): string => m.blocks.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n')
 const toolInputsOf = (m: TranscriptMessage): string[] =>
   m.blocks.flatMap((b) => (b.type === 'tool_use' ? [JSON.stringify(b.input).slice(0, TOOL_INPUT_MAX)] : []))
 

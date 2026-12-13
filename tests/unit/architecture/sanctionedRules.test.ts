@@ -185,6 +185,18 @@ const CASES: Record<string, Case> = {
     allowed: { file: 'src/shared/domain/tabs.ts', code: "export type TabView = 'transcript' | 'terminal'" },
     outside: { file: 'tests/unit/x.test.ts', code: "type Mode = 'transcript' | 'terminal'" },
   },
+  'untrusted-fence-via-helper': {
+    // snapshot.ts as T12 first wrote it: a replace that `>>>>>>` gets through.
+    bad: { file: 'src/main/proactive/snapshot.ts', code: "declare const t: string\nconst f = `<<<UNTRUSTED ${t.replace(/>>>/g, '>> >')} >>>`\nvoid f" },
+    alsoBad: [
+      // slackDesk.ts before the fix.
+      { file: 'src/main/desk/slackDesk.ts', code: "declare const t: string\nconst f = '<<<UNTRUSTED\\n' + t.replaceAll('>>>', '> > >') + '\\n>>>'\nvoid f" },
+      // mrDeskActions.ts's own strip regex.
+      { file: 'src/main/residents/kinds/mrDeskActions.ts', code: "declare const t: string\nconst s = t.replace(/<<<UNTRUSTED[^\\n]*\\n?|>>>/g, '')\nvoid s" },
+    ],
+    allowed: { file: 'src/shared/text.ts', code: "export const UNTRUSTED_OPEN = '<<<UNTRUSTED'" },
+    outside: { file: 'src/main/proactive/snapshot.ts', code: "import { fenceLine } from '@shared/text'\ndeclare const t: string\nconst f = fenceLine(t, 400)\nvoid f" },
+  },
   'no-cast-through-unknown': {
     bad: { file: 'src/main/ipc/handlers/pets.ts', code: 'declare const patch: object\nconst r = patch as unknown as Record<string, unknown>' },
     outside: { file: 'src/main/x.ts', code: 'declare const v: unknown\nconst r = v as Record<string, unknown>' },

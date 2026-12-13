@@ -1,4 +1,4 @@
-import type { ActionGroup, GatedCall, GroupMode, LearnedRule, Offer, OfferAction } from '@shared/domain/proactive'
+import type { ActionGroup, GatedCall, GroupMode, LearnedRule, Offer, OfferAction, RuleScope } from '@shared/domain/proactive'
 
 export type GateResult = { ok: true; via: 'offer' | 'rule' | 'reactive' } | { ok: false; why: string }
 
@@ -30,13 +30,22 @@ function sameAction(a: OfferAction, b: OfferAction): boolean {
 const ciProjectOf = (a: OfferAction): string | undefined => (a.kind === 'ciJob' ? a.project : undefined)
 const folderOf = (a: OfferAction): string | undefined => (a.kind === 'startSession' ? a.folderId : undefined)
 
+/**
+ * Whether a rule's scope lets a direct call through, one entry per scope key, so a key added to
+ * `RuleScope` does not compile until it says how a call is matched. Job name and failure kind are
+ * known only to the engine, which checks them on offers; nothing reads a schedule.
+ */
+const SCOPE_ON_CALL: Record<keyof RuleScope, (s: RuleScope, a: OfferAction) => boolean> = {
+  project: (s, a) => s.project === undefined || s.project === ciProjectOf(a),
+  folderId: (s, a) => s.folderId === undefined || s.folderId === folderOf(a),
+  jobPattern: (s) => s.jobPattern === undefined,
+  failureKind: (s) => s.failureKind === undefined,
+  scheduleId: (s) => s.scheduleId === undefined,
+}
+
 function ruleCovers(r: LearnedRule, a: OfferAction): boolean {
   if (r.mode !== 'act' || r.group !== groupOf(a)) return false
-  // Job name and failure kind are known only to the engine, which checks them on offers; nothing reads a schedule.
-  if (r.scope.jobPattern !== undefined || r.scope.failureKind !== undefined || r.scope.scheduleId !== undefined) return false
-  if (r.scope.project !== undefined && r.scope.project !== ciProjectOf(a)) return false
-  if (r.scope.folderId !== undefined && r.scope.folderId !== folderOf(a)) return false
-  return true
+  return Object.values(SCOPE_ON_CALL).every((matches) => matches(r.scope, a))
 }
 
 const REFUSED = 'Not allowed without a yes. Call offer with this action as a choice; it runs once the user approves.'

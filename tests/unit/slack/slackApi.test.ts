@@ -12,7 +12,7 @@ function stub(answers: (call: Call) => Response): { fetch: typeof fetch; calls: 
   return { fetch: stubbed, calls }
 }
 const bodyOf = (init: RequestInit | undefined): string => (typeof init?.body === 'string' ? init.body : '')
-const json =(body: unknown, init: ResponseInit = {}): Response => new Response(JSON.stringify(body), init)
+const json = (body: unknown, init: ResponseInit = {}): Response => new Response(JSON.stringify(body), init)
 const api = (f: typeof fetch) => createSlackApi({ fetch: f, baseUrl: 'https://slack.test/api', token: async () => 'xoxb-secret-1' })
 
 describe('slackApi', () => {

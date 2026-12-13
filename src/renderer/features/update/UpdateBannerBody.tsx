@@ -12,7 +12,7 @@ export function UpdateBannerBody({ status, host }: { status: UpdateStatusPayload
   if (status.installedVersion !== null) {
     return <span>Apiary {formatVersion(status.installedVersion)} is installed. Restart to use it.</span>
   }
-  const installing =<span>Installing Apiary {version}{host === null ? '' : ` on ${host}`}…</span>
+  const installing = <span>Installing Apiary {version}{host === null ? '' : ` on ${host}`}…</span>
   switch (phase) {
     case 'up-to-date':
       return <span>Apiary {formatVersion(status.currentVersion)} is the latest version.</span>

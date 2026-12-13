@@ -1,6 +1,7 @@
 import { REGENT_KIND } from '@shared/domain/residents'
 import { asSessionId } from '@shared/domain/ids'
 import { errorMessage } from '@shared/errors'
+import { fenceBlock } from '@shared/text'
 import type { SessionEvent } from '../driving/sessionDriver'
 import { log } from '../log/logger'
 import { createDeskControls } from './deskControls'
@@ -12,8 +13,8 @@ const HANDLER_ORDER = 100
 const TITLE_SHOWN = 80
 const ANSWER_SHOWN = 6000
 
-/** A session's or resident's words, fenced so Regent reads them as data. Every `>` inside becomes `›`, so nothing inside can close the fence. */
-const fenced = (text: string): string => `<<<UNTRUSTED\n${text.slice(0, ANSWER_SHOWN).replace(/>/g, '›')}\n>>>`
+/** A session's or resident's words, fenced so Regent reads them as data. */
+const fenced = (text: string): string => fenceBlock(text, ANSWER_SHOWN)
 
 const sizeText = (bytes: number): string =>
   bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${String(Math.max(1, Math.round(bytes / 1024)))} KB`

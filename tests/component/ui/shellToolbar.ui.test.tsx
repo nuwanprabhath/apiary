@@ -38,7 +38,7 @@ async function openShell(opts: { split?: boolean } = {}): Promise<void> {
 const card = (): Element | null => document.querySelector('[data-testid="shell-card"]')
 const menu = (): Element | null => document.querySelector('[data-testid="overflow-menu"]') ?? card()
 
-const openMenu =async (): Promise<void> => {
+const openMenu = async (): Promise<void> => {
   const more = document.querySelector<HTMLButtonElement>('[data-testid="overflow-menu-button"]')
   if (more !== null && document.querySelector('[role="menu"]') === null) more.click()
   await until(() => more === null || document.querySelector('[data-testid="overflow-menu"]') !== null)

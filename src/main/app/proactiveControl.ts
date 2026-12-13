@@ -102,7 +102,7 @@ export function ciJobs(d: { queue: CiQueue; askCard: (residentId: string, tool: 
   }
 }
 
-const OFF_SENTENCE ='Proactive mode is off, so nothing was done.'
+const OFF_SENTENCE = 'Proactive mode is off, so nothing was done.'
 const NO_CONSENT_SENTENCE = 'Proactive Regent has no consent in Settings → Privacy, so nothing was done.'
 const SHADOW_SENTENCE = 'Shadow mode is on, so nothing was run. It is noted as "Would have run".'
 

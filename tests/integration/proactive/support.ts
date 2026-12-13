@@ -27,7 +27,7 @@ import { memoryCipher } from '../../fixtures/memoryCipher'
 
 const CHAT_CLAUDE = resolve(__dirname, '../../fixtures/fake-claude-chat.mjs')
 const RESOURCES = resolve(__dirname, '../../../resources')
-const RESIDENT_CLAUDE =resolve(__dirname, '../../fixtures/fake-claude-resident.mjs')
+const RESIDENT_CLAUDE = resolve(__dirname, '../../fixtures/fake-claude-resident.mjs')
 export const EXISTING = asSessionId('11111111-1111-4111-8111-111111111111')
 export const PROJECT = 'g/p'
 /** A Saturday at 03:00: outside work hours, so Regent reaches the person on Slack. */

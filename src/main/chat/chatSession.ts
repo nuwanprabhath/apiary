@@ -48,7 +48,7 @@ function errorOf(answer: Line): string {
 }
 
 /** A line longer than this (in characters) is dropped: no stream-json event is that large. */
-export const MAX_STREAM_LINE_CHARS =64 * 1024 * 1024
+export const MAX_STREAM_LINE_CHARS = 64 * 1024 * 1024
 
 /**
  * Splits a stream into lines in time linear in its length: the unterminated tail is kept as parts,

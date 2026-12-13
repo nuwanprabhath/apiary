@@ -43,7 +43,7 @@ esac
 `
 /** A resident's first claude starts through a login shell: slow when four of these run on a busy machine. */
 const FIRST_START_MS = 30_000
-const HAS_PYTHON =spawnSync('python3', ['--version']).status === 0
+const HAS_PYTHON = spawnSync('python3', ['--version']).status === 0
 
 const SCENARIOS = {
   'Can you check it now': [{ text: 'I looked, and there is nothing new.' }],

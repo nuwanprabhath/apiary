@@ -4,7 +4,7 @@ import { at } from '../../contract/must'
 import { FRIDAY, build, children, regent, spawned } from '../../integration/residents/support'
 
 const vi_time = (d: Date): void => { vi.setSystemTime(d) }
-const SAT =(hh: number): Date => new Date(2026, 10, 1, hh)
+const SAT = (hh: number): Date => new Date(2026, 10, 1, hh)
 const desk = (over: Partial<ResidentConfig> = {}): ResidentConfig => regent({ id: 'desk', name: 'MR desk', ...over })
 const written = (i: number): string[] => (children[i]?.written ?? []).map((l) => JSON.stringify(JSON.parse(l)))
 const say = (i: number, line: unknown): void => { children[i]?.stdout.write(`${JSON.stringify(line)}\n`) }

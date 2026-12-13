@@ -10,7 +10,7 @@ import { CHUNK_CHARS, MAX_TEXT_PER_SESSION, WRITE_BATCH_CHUNKS, type SearchIndex
 export const MAX_LINE_LENGTH = MAX_LINE_CHARS
 
 /** The byte form of `MAX_LINE_LENGTH` for the line reader (up to three bytes a character). */
-const INDEX_LINE_BYTE_CAP =MAX_LINE_LENGTH * 3
+const INDEX_LINE_BYTE_CAP = MAX_LINE_LENGTH * 3
 
 /**
  * Keeps the search index up to date on the main thread.

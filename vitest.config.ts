@@ -56,6 +56,9 @@ export default defineConfig({
           // Its own group, after unit's: Vitest runs one group's projects with one worker count.
           sequence: { groupOrder: 1 },
           expect: { poll: { timeout: 5000 } },
+          // A chat or a pty starts through a login shell, which alone took 4 s on a loaded machine;
+          // at Vitest's 5 s default, tests that only drive one timed out a few per full run.
+          testTimeout: 20_000,
         },
       },
     ],

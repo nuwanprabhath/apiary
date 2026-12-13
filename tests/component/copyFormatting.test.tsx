@@ -70,7 +70,7 @@ function selectBetween(a: Node, aOffset: number, b: Node, bOffset: number): void
   sel.removeAllRanges()
   sel.addRange(range)
 }
-const textOf =(): string => selectionText(selectionFragmentWithin(region())!)
+const textOf = (): string => selectionText(selectionFragmentWithin(region())!)
 
 describe('selectionText', () => {
   it('numbers an ordered list and indents a nested bullet list', async () => {
