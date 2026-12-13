@@ -496,6 +496,22 @@ describe('Engine wake hygiene', () => {
     h.engine.turnEnded()
     expect(h.engine.currentRoutine()).toBeNull()
   })
+
+  it('after quiet, a routine woken while the earlier turn still runs gets no marker: the turns overlap', async () => {
+    const first: Routine = { id: 'triage', name: 'Triage', enabled: true, days: [1], time: '06:00', instructions: 'x', allowsInvestigate: true }
+    const second: Routine = { ...first, id: 'sweep', name: 'Sweep' }
+    const h = harness({ presence: AWAY, settings: { routines: [first, second] } })
+    h.engine.ingest(h.signal({ kind: 'routineDue', subject: { type: 'routine', id: 'triage' } }))
+    await h.settle()
+    h.engine.quiet()
+    h.engine.ingest(h.signal({ kind: 'routineDue', subject: { type: 'routine', id: 'sweep' } }))
+    await h.settle()
+    expect(h.woken).toHaveLength(2)
+    expect(h.engine.currentRoutine()).toBeNull()
+    h.engine.turnEnded()
+    h.engine.turnEnded()
+    expect(h.engine.currentRoutine()).toBeNull()
+  })
 })
 
 describe('Engine pause', () => {

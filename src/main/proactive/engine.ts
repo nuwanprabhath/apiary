@@ -181,9 +181,8 @@ export class Engine {
     this.held = []
     this.dueDuringPause = []
     this.editsDuringPause = []
-    // The running routine's turn loses what its routine allowed.
+    // The running routine's turn loses what its routine allowed; the count still falls as turns end, so a routine woken meanwhile sees the overlap.
     this.routine = null
-    this.inFlight = 0
   }
 
   dispose(): void {
