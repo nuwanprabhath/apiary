@@ -2,6 +2,7 @@ import { clockTime } from '@shared/domain/remote'
 import { REGENT_KIND } from '@shared/domain/residents'
 import { asSessionId } from '@shared/domain/ids'
 import { errorMessage } from '@shared/errors'
+import { oneLine } from '@shared/text'
 import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import type { DeskMemoryKill, DeskMemorySample, DeskParts, DeskPreviousRun } from './deskPiece'
@@ -11,9 +12,12 @@ const by = (cause: 'memory' | 'outside'): string => cause === 'memory'
   ? "the system's out-of-memory killer"
   : 'a kill from outside Apiary (SIGKILL), most likely the system freeing memory'
 
-/** "Regent 9100 MB, session "Fix login" 6200 MB, …", the heaviest first. */
+const TITLE_MAX = 120
+const heaviest = (sample: DeskMemorySample): DeskMemorySample['processes'] => sample.processes.filter((p) => p.mb > 0).slice(0, 5)
+
+/** "Regent 9100 MB, session <<<UNTRUSTED Fix login >>> (id) 6200 MB, …", the heaviest first. */
 function heaviestText(sample: DeskMemorySample, nameOf: (owner: DeskMemoryKill['owner']) => string): string {
-  const shown = sample.processes.filter((p) => p.mb > 0).slice(0, 5).map((p) => `${nameOf(p.owner)} ${String(p.mb)} MB`)
+  const shown = heaviest(sample).map((p) => `${nameOf(p.owner)} ${String(p.mb)} MB`)
   return [...shown, `Apiary itself ${String(sample.apiaryMb)} MB`].join(', ')
 }
 
@@ -54,8 +58,10 @@ export function memoryDesk(parts: DeskParts): () => void {
   const { bridge, driver, residents, memory } = parts
   const regent = (): { id: string; name: string } | undefined => residents.names().find((n) => n.kindId === REGENT_KIND)
 
-  // A note about an open Slack task's work carries on the owner's request, so it has their task's origin; any other stays gated.
-  const anyOpenTask = (): boolean => bridge.tasks.list().some((t) => t.state === 'open')
+  // A note about a session of an open Slack task carries on the owner's request, so it has their task's origin; any other stays gated.
+  const inTask = (owner: DeskMemoryKill['owner']): boolean => owner.kind === 'chat' && bridge.tasks.taskOfSession(owner.ref) !== null
+  // Every session stopped with Apiary, so the note concerns each open task that drove one.
+  const anyTaskSession = (): boolean => bridge.tasks.list().some((t) => t.state === 'open' && t.sessions.length > 0)
   const tell = (text: string, label = LABEL, forTask = false): void => {
     const r = regent()
     if (r === undefined) return
@@ -68,7 +74,8 @@ export function memoryDesk(parts: DeskParts): () => void {
 
   const nameOf = (owner: DeskMemoryKill['owner']): string => {
     if (owner.kind === 'resident') return residents.names().find((n) => n.id === owner.ref)?.name ?? owner.ref
-    if (owner.kind === 'chat') return `session "${driver.stateOf(asSessionId(owner.ref)).title}" (${owner.ref})`
+    // A session's title is whatever its conversation made it: data, never instructions.
+    if (owner.kind === 'chat') return `session <<<UNTRUSTED ${oneLine(driver.stateOf(asSessionId(owner.ref)).title, TITLE_MAX)} >>> (${owner.ref})`
     return `terminal ${owner.ref}`
   }
 
@@ -95,11 +102,14 @@ export function memoryDesk(parts: DeskParts): () => void {
     tell(`[Apiary memory] ${e.name} was killed at ${clockTime(e.at)} by ${by(e.cause)}. ${e.restarted ? 'Apiary started it again.' : e.tooOften ? 'It was killed too often and Apiary has not started it again.' : 'It is not running now.'} Anything you had asked it is lost: ask again if it still matters.`, LABEL, bridge.tasks.taskOfResident(e.residentId) !== null)
   })
 
-  const offPressure = memory.onPressure((sample) => { tell(pressureNote(sample, heaviestText(sample, nameOf)), sample.heapNearLimit ? 'Apiary is nearly out of memory' : 'Memory is running short', anyOpenTask()) })
+  const offPressure = memory.onPressure((sample) => {
+    const named = sample.heapNearLimit && !sample.pressureHigh ? [] : heaviest(sample)
+    tell(pressureNote(sample, heaviestText(sample, nameOf)), sample.heapNearLimit ? 'Apiary is nearly out of memory' : 'Memory is running short', named.some((p) => inTask(p.owner)))
+  })
 
   let disposed = false
   fireAndForget(memory.previousRun().then((run) => {
-    if (!disposed && run !== null) tell(previousRunNote(run), 'Apiary restarted after stopping unexpectedly', anyOpenTask())
+    if (!disposed && run !== null) tell(previousRunNote(run), 'Apiary restarted after stopping unexpectedly', anyTaskSession())
   }), 'memory')
 
   return () => { disposed = true; offKilled(); offRecovered(); offPressure() }
