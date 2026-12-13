@@ -154,7 +154,7 @@ describe('withdrawing a proactive consent', () => {
       service, executor, goals: new GoalBoardImpl(store, () => NOW, () => {}), actions: new ActionLog(store, () => NOW, () => true),
       presence: () => ({ kind: 'inApiary', idleSeconds: 0 }), seenAt: () => null, settings: () => settings,
       wake: async (text) => { woken.push(text) },
-      deliver: { inApp: () => {}, slack: async () => {}, slackBatch: async () => {}, brief: async () => {}, awayCard: () => {} },
+      deliver: { inApp: () => {}, slack: async () => {}, slackBatch: async () => {}, brief: async () => {}, awayCard: () => {}, report: async () => {} },
       itemStates: () => [], sessions: () => [], allows: () => true, usagePaused: () => false, now: () => NOW,
       setTimer: (fn, ms) => { const t = { fn, at: ms }; timers.push(t); return t },
       clearTimer: (h) => { const i = timers.indexOf(h as { fn: () => void; at: number }); if (i >= 0) timers.splice(i, 1) },
