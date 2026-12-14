@@ -149,6 +149,23 @@ describe('the resident popup', () => {
     expect(popup()).toBeNull()
   })
 
+  it('opens at the size another window gave it, and follows a resize made in another window while open', async () => {
+    await page.viewport(1200, 820)
+    // Another window (its own place key) resized the popup to 520 by 400.
+    localStorage.setItem('apiary.ui.2.residentPopup', JSON.stringify({ right: 300, bottom: 200, width: 520, height: 400 }))
+    localStorage.setItem('apiary.residentPopupSize', JSON.stringify({ width: 520, height: 400 }))
+    await openPopup()
+    await until(() => Math.round(popup()!.getBoundingClientRect().width) === 520)
+    expect(Math.round(popup()!.getBoundingClientRect().height)).toBe(400)
+    // This window keeps its own place: bottom-right, not the other window's.
+    expect(Math.round(window.innerWidth - popup()!.getBoundingClientRect().right)).toBeLessThan(40)
+    const size = JSON.stringify({ width: 600, height: 450 })
+    localStorage.setItem('apiary.residentPopupSize', size)
+    window.dispatchEvent(new StorageEvent('storage', { key: 'apiary.residentPopupSize', newValue: size }))
+    await until(() => Math.round(popup()!.getBoundingClientRect().width) === 600)
+    expect(Math.round(popup()!.getBoundingClientRect().height)).toBe(450)
+  })
+
   it('the moved and resized rect persists and is clamped into the window', async () => {
     await page.viewport(1200, 820)
     await openPopup()

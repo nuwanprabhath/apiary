@@ -1,5 +1,5 @@
 import { type PointerEvent as ReactPointerEvent, type RefObject, useEffect, useRef, useState } from 'react'
-import { readResidentPopupRect, type ResidentPopupRect, writeResidentPopupRect } from '../../state/uiState'
+import { onResidentPopupSizeStored, readResidentPopupRect, readResidentPopupSize, type ResidentPopupRect, writeResidentPopupRect } from '../../state/uiState'
 import { type DragStart, useResizeDrag } from '../../ui/useResizeDrag'
 
 const DEFAULT_SIZE = { width: 380, height: 480 }
@@ -58,14 +58,17 @@ function applyRect(el: HTMLElement | null, rect: ResidentPopupRect): void {
 }
 
 /**
- * The popup's rectangle: the one this window saved, or bottom-right above the status bar, clamped
+ * The popup's rectangle: the place this window saved (or bottom-right above the status bar) at the size
+ * every window shares, following a resize made in another window, clamped
  * into the window on open and on every resize. A drag writes the DOM live and saves on release.
  */
 export function usePopupRect(panel: RefObject<HTMLElement | null>): {
   rect: ResidentPopupRect
   handle: (which: Handle) => (e: ReactPointerEvent<HTMLElement>) => void
 } {
-  const [rect, setRect] = useState(() => clampRect(readResidentPopupRect() ?? defaultRect(), viewport()))
+  const [rect, setRect] = useState(() => clampRect(readResidentPopupRect() ?? { ...defaultRect(), ...readResidentPopupSize() }, viewport()))
+  // A resize in another window: the size is every window's, the place stays this one's.
+  useEffect(() => onResidentPopupSizeStored((size) => { setRect((cur) => clampRect({ ...cur, ...size }, viewport())) }), [])
   // Clamped again when the window or the status bar changes size: a taller bar, chosen or grown for
   // a working resident, pushes the popup up rather than sliding under it.
   useEffect(() => {

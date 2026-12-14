@@ -217,14 +217,36 @@ const isPopupRect = (v: unknown): v is ResidentPopupRect => {
   return [r.right, r.bottom, r.width, r.height].every((n) => typeof n === 'number' && Number.isFinite(n))
 }
 
-/** This window's popup rectangle; null until it has been moved or resized here. */
+/** The popup's size, shared by every window of this machine; its place is each window's own. */
+const RESIDENT_POPUP_SIZE_KEY = 'apiary.residentPopupSize'
+
+/** The popup's width and height as last saved in any window; null when never resized. */
+export function readResidentPopupSize(): Pick<ResidentPopupRect, 'width' | 'height'> | null {
+  const s = read(RESIDENT_POPUP_SIZE_KEY)
+  return typeof s.width === 'number' && Number.isFinite(s.width) && typeof s.height === 'number' && Number.isFinite(s.height) ? { width: s.width, height: s.height } : null
+}
+
+/** This window's popup rectangle, at the size every window shares; null until it has been moved or resized here. */
 export function readResidentPopupRect(): ResidentPopupRect | null {
   const stored = read(`${KEY}.${RESIDENT_POPUP_KEY}`)
-  return isPopupRect(stored) ? stored : null
+  return isPopupRect(stored) ? { ...stored, ...readResidentPopupSize() } : null
 }
 
 export function writeResidentPopupRect(rect: ResidentPopupRect): void {
-  ignoreErrors(() => { localStorage.setItem(`${KEY}.${RESIDENT_POPUP_KEY}`, JSON.stringify(rect)) }, 'storage can be full or blocked; the popup then opens where it opens by default')
+  ignoreErrors(() => {
+    localStorage.setItem(`${KEY}.${RESIDENT_POPUP_KEY}`, JSON.stringify(rect))
+    localStorage.setItem(RESIDENT_POPUP_SIZE_KEY, JSON.stringify({ width: rect.width, height: rect.height }))
+  }, 'storage can be full or blocked; the popup then opens where it opens by default')
+}
+
+/** Calls `listener` when another window of this machine resizes the popup. */
+export function onResidentPopupSizeStored(listener: (size: Pick<ResidentPopupRect, 'width' | 'height'>) => void): () => void {
+  const onStorage = (e: StorageEvent): void => {
+    const size = e.key === RESIDENT_POPUP_SIZE_KEY ? readResidentPopupSize() : null
+    if (size !== null) listener(size)
+  }
+  window.addEventListener('storage', onStorage)
+  return () => { window.removeEventListener('storage', onStorage) }
 }
 
 /** One string per resident, in one record every window shares. */

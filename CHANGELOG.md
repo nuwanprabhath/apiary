@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.109.7] - 2026-12-14
+
+### Changed
+
+- A resident's chat popup is the same size in every Apiary window: resizing it in one window resizes it in the others, open or not. Where it sits stays each window's own.
+
 ## [1.109.6] - 2026-12-14
 
 ### Changed
