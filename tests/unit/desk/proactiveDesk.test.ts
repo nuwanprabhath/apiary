@@ -16,6 +16,7 @@ function control(given: Offer[] = [], reply: string | null = null) {
     answer: (id, a) => { answered.push({ id, a }); return reply },
     nameUsers: () => false, setOffToday: () => undefined, pause: () => undefined, brief: () => Promise.resolve(), goals: () => [], enabled: () => true,
     recordPost: (id, channel, ts) => { recorded.push({ id, channel, ts }) },
+    posted: (id) => recorded.some((r) => r.id === id),
   }
   return { c, answered, recorded }
 }
@@ -113,6 +114,15 @@ describe('proactive desk', () => {
     expect(w.slack.posts().filter((p) => p.text.includes(offer.summary) && p.text.includes('Reply'))).toHaveLength(1)
     expect(recorded).toHaveLength(1)
   })
+  it('a brief carrying the copy of an offer from before its post finished does not post it again', async () => {
+    const w = await deskWorld()
+    const { c, recorded } = control()
+    const stale = anOffer({ id: 'a' })
+    await postOffer(w.bridge, c, stale, opts)
+    await postBrief(w.bridge, c, { nightlies: [], doneForYou: [], goalsAtRisk: [], offers: [stale] }, opts)
+    expect(w.slack.posts().filter((p) => p.text.includes(stale.summary) && p.text.includes('Reply'))).toHaveLength(1)
+    expect(recorded).toHaveLength(1)
+  })
   it('a brief names an offer that already has a post but does not post it again', async () => {
     const w = await deskWorld()
     const { c, recorded } = control()
@@ -141,6 +151,7 @@ describe('proactive desk', () => {
       offerByThread: (ts) => offers.find((o) => o.slack?.ts === ts) ?? null,
       answer: (id) => { answered.push(id); return null },
       recordPost: (id, channel, ts, shown) => { const o = offers.find((x) => x.id === id); if (o !== undefined) o.slack = { channel, ts, ...shown } },
+      posted: (id) => offers.some((o) => o.id === id && o.slack !== undefined),
       nameUsers: () => false, setOffToday: () => undefined, pause: () => undefined, brief: () => Promise.resolve(), goals: () => [], enabled: () => true,
     }
     proactiveDesk({ ...w.parts, proactive: c })

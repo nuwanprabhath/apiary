@@ -4,7 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.109.9] - 2026-12-14
+## [1.109.10] - 2026-12-14
+
+### Fixed
+
+- An offer could be posted to Slack twice, once on its own and again under the morning brief that named it, when the brief was built before the first post was recorded. A brief now checks the offer's current record.
+
+## [1.109.9] - 2026-12-14 (tagged, never released: the release's e2e run found the fix in 1.109.10)
 
 ### Changed
 

@@ -9,7 +9,7 @@ const ASKING_NOT_ANSWERING = { answers: false, plain: true }
 
 /** One offer as a top-level message, remembered by its ts so a reply in its thread answers it. */
 export function postOffer(bridge: SlackBridge, control: ProactiveDeskControl, offer: Offer, opts: SlackTextOptions): Promise<void> {
-  if (offer.slack !== undefined) return Promise.resolve()
+  if (offer.slack !== undefined || control.posted(offer.id)) return Promise.resolve()
   const running = postsInFlight.get(offer.id)
   if (running !== undefined) return running
   const posting = (async (): Promise<void> => {

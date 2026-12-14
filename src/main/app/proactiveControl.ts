@@ -221,6 +221,7 @@ export function deskControl(d: DeskControlDeps): ProactiveDeskControl {
       d.service.offers.remove(offerId)
       d.service.addOffer({ ...offer, slack: { channel, ts, ...shown } })
     },
+    posted: (offerId) => d.service.offers.get(offerId)?.slack !== undefined,
     nameUsers: () => d.settings().nameUsersInSlack,
     enabled: () => d.settings().enabled,
   }

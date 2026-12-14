@@ -37,6 +37,8 @@ export interface ProactiveDeskControl {
   goals(): Goal[]
   /** Remembers where an offer was posted and which of its choices that post showed in full (`shown`) or cut (`cut`). */
   recordPost(offerId: string, channel: string, ts: string, shown: { shown: number[]; cut: number[] }): void
+  /** Whether the offer's current record has a post: a brief carries copies taken before their posts were recorded. */
+  posted(offerId: string): boolean
   /** Whether Slack text may name people (the `nameUsers` setting); false hides `@handles`. */
   nameUsers(): boolean
   /** Whether proactive mode is on now; the commands answer "Proactive mode is off." while it is not. */

@@ -547,11 +547,21 @@ export async function relaunchApiaryAfter(h: Harness, whileClosed: () => Promise
  */
 export async function relaunchApiaryViaWindowClose(h: Harness): Promise<void> {
   await settleUiState(h.page)
+  const tabs = await h.page.getByTestId('session-tab').count()
+  await h.app.evaluate(({ BrowserWindow }) => {
+    for (const win of BrowserWindow.getAllWindows()) win.close()
+  })
+  // A window with two or more tabs asks first (`CloseGuard`), as the X does for a person.
+  if (tabs >= 2) {
+    // The window is gone before the click returns, so its closing is the proof, not the click.
+    const closed = h.page.waitForEvent('close')
+    await h.page.getByTestId('window-close-confirm').click().catch(() => {})
+    await closed
+  }
   await h.app.evaluate(async ({ app, BrowserWindow }) => {
-    const windows = BrowserWindow.getAllWindows()
-    await Promise.all(windows.map((win) => new Promise<void>((resolve) => {
+    await Promise.all(BrowserWindow.getAllWindows().map((win) => new Promise<void>((resolve) => {
       win.once('closed', () => { resolve() })
-      win.close()
+      if (win.isDestroyed()) resolve()
     })))
     app.quit()
     // Not awaited by the caller: the reply may never come back, because the main process can be
