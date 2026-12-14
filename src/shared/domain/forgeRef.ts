@@ -84,7 +84,8 @@ const PIPELINE_TABS = new Set(['failures', 'builds', 'test_report', 'dag', 'secu
 
 /**
  * The issue, merge request or pipeline an http(s) URL is the page of, or null. GitLab:
- * `https://host/group/project/-/issues/N`, `/-/merge_requests/N` and `/-/pipelines/N`; GitHub:
+ * `https://host/group/project/-/issues/N`, `/-/merge_requests/N` and `/-/pipelines/N`, and `/-/work_items/N`,
+ * GitLab's newer page for an issue (its issues API answers the same number); GitHub:
  * `https://github.com/owner/repo/issues/N`, `/pull/N` and `/actions/runs/N`. A fragment or query (a comment anchor)
  * still points at the same one.
  */
@@ -106,9 +107,10 @@ export function parseForgeRefUrl(href: string): ForgeRef | null {
   if (!/^\d+$/.test(at(-1)) || iid <= 0 || iid > MAX_PIPELINE_ID) return null
   const numbered = (kind: ForgeRef['kind']): boolean => kind === 'pipeline' || iid <= MAX_IID
   if (dash >= 2 && parts.length === dash + 3) {
-    const kind = at(-2) === 'issues' ? 'issue' : at(-2) === 'merge_requests' ? 'mr' : at(-2) === 'pipelines' ? 'pipeline' : null
+    const kind = at(-2) === 'issues' || at(-2) === 'work_items' ? 'issue' : at(-2) === 'merge_requests' ? 'mr' : at(-2) === 'pipelines' ? 'pipeline' : null
     const project = parts.slice(0, dash)
-    if (kind === null || !numbered(kind) || !project.every((s) => PATH_SEGMENT.test(s))) return null
+    // A group's work item (an epic) has no project to ask.
+    if (kind === null || !numbered(kind) || project[0] === 'groups' || !project.every((s) => PATH_SEGMENT.test(s))) return null
     return { forge: 'gitlab', host, project: project.join('/'), kind, iid }
   }
   if (!GITHUB_HOST.test(host) || !PATH_SEGMENT.test(parts[0] ?? '') || !PATH_SEGMENT.test(parts[1] ?? '')) return null

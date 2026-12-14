@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.109.3] - 2026-12-14
+
+### Fixed
+
+- A link to a GitLab work item page (`…/-/work_items/2744`, how Scout links its tickets) shows the ticket's hover card, as an `…/-/issues/` link does.
+
 ## [1.109.2] - 2026-12-14
 
 ### Fixed

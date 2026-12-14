@@ -15,6 +15,12 @@ describe('parseForgeRefUrl', () => {
     expect(parseForgeRefUrl('https://github.com/o/r/issues/8')?.kind).toBe('issue')
   })
 
+  it('reads a GitLab work item page (how Scout links tickets) as the issue of that number, but not a group\'s', () => {
+    expect(parseForgeRefUrl('https://gitlab.com/ternandsparrow/paratoo-fdcp/-/work_items/2744'))
+      .toEqual({ forge: 'gitlab', host: 'gitlab.com', project: 'ternandsparrow/paratoo-fdcp', kind: 'issue', iid: 2744 })
+    expect(parseForgeRefUrl('https://gitlab.com/groups/ternandsparrow/-/work_items/12')).toBeNull()
+  })
+
   it('reads pipelines and Actions runs, whose ids pass a billion, and a pipeline tab as the same pipeline', () => {
     expect(parseForgeRefUrl('https://gitlab.com/ternandsparrow/paratoo-fdcp/-/pipelines/3141270415'))
       .toEqual({ forge: 'gitlab', host: 'gitlab.com', project: 'ternandsparrow/paratoo-fdcp', kind: 'pipeline', iid: 3141270415 })
