@@ -2,9 +2,11 @@ import { join } from 'node:path'
 import { app, BrowserWindow, Notification, powerMonitor } from 'electron'
 import { createExec } from '../exec/run'
 import { startDesk } from '../desk/desk'
+import { ClaudeLogin } from '../accounts/claudeLogin'
 import { startSignInWarnings } from '../accounts/signInWarnings'
 import { mrDeskRepo } from '../desk/references'
 import { fireAndForget } from '../log/fireAndForget'
+import { startLoginPty } from '../pty/loginPty'
 import type { Container } from './container'
 import { previousRun, stalePid } from './previousRun'
 import { stopInOrder } from './stopOrder'
@@ -29,6 +31,10 @@ export function startBackgroundWork(container: Container): () => Promise<void> {
       mrDesk: () => mrDeskRepo(container.settingsService.get().residents),
     },
     proactive: container.proactiveRuntime.desk,
+    login: {
+      account: () => container.accounts.loginTarget(),
+      start: () => new ClaudeLogin(startLoginPty(container.service.claudeBin, container.accounts.loginTarget().env)),
+    },
     memory: {
       onKilled: (listener) => isolation.onKilled(listener),
       onPressure: (listener) => watch.onPressure(listener),

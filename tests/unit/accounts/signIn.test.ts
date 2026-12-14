@@ -43,6 +43,15 @@ describe('sign-in tokens', () => {
     expect(s.launchEnv(work)).toEqual({ CLAUDE_CONFIG_DIR: join(dir, 'accounts', work), CLAUDE_CODE_OAUTH_TOKEN: OTHER })
   })
 
+  it("a sign-in from Slack is for the default account, run without its token, and says when a token stands in", async () => {
+    const s = make()
+    const work = s.add('Work')
+    s.setDefault(work)
+    expect(s.loginTarget()).toEqual({ label: 'Work', token: false, env: { CLAUDE_CONFIG_DIR: join(dir, 'accounts', work) } })
+    await s.setSignIn(work, OTHER)
+    expect(s.loginTarget()).toEqual({ label: 'Work', token: true, env: { CLAUDE_CONFIG_DIR: join(dir, 'accounts', work) } })
+  })
+
   it('writes only the sealed token, and the list says when it was set and stops working, never the token', async () => {
     const s = make()
     await s.setSignIn(MAIN_ACCOUNT_ID, TOKEN)

@@ -189,6 +189,18 @@ export class AccountService {
     return this.launchEnv(this.defaultId())
   }
 
+  /**
+   * What signing the default account in again needs (residents run under it): its name, whether a
+   * sign-in token stands in for the login (a new login then changes nothing), and the environment
+   * `claude auth login` runs under, without the token, which would make claude skip the login.
+   */
+  loginTarget(): { label: string; token: boolean; env: Record<string, string> } {
+    const id = this.defaultId()
+    const { CLAUDE_CODE_OAUTH_TOKEN: token, ...env } = this.launchEnv(id)
+    const label = this.list().accounts.find((a) => a.id === id)?.label ?? MAIN_LABEL
+    return { label, token: token !== undefined, env }
+  }
+
   /** Before launching under an account: its links are in place and it shares the main MCP servers and trust. */
   prepareLaunch(id: AccountId): void {
     const resolved = this.resolve(id)

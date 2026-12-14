@@ -36,6 +36,8 @@ export async function deskWorld() {
   }
   const notes: { id: string; label: string; text: string; origin?: 'note' | 'slack' }[] = []
   const recoveredListeners = new Set<(e: ResidentRecovered) => void>()
+  const turnListeners = new Set<(e: { residentId: string; text: string; origin: string }) => void>()
+  const restarted: string[] = []
   const killListeners = new Set<(k: DeskMemoryKill) => void>()
   const pressureListeners = new Set<(s: DeskMemorySample) => void>()
   const memoryState: { previous: DeskPreviousRun | null } = { previous: null }
@@ -50,6 +52,8 @@ export async function deskWorld() {
     onPermissions: (l: (id: string, r: ResidentPermissionRequest[]) => void) => { permListeners.add(l); return () => { permListeners.delete(l) } },
     answerPermission: (id: string, requestId: string, allow: boolean) => { residentAnswers.push({ id, requestId, allow }) },
     stop: (id: string) => { stopped.push(id) },
+    restart: (id: string) => { restarted.push(id); return Promise.resolve() },
+    onTurnEnded: (l: (e: { residentId: string; text: string; origin: string }) => void) => { turnListeners.add(l); return () => { turnListeners.delete(l) } },
     names: () => [{ id: 'r1', name: 'Regent', kindId: 'regent', state: 'idle', setupNeeded: null }],
   }
   const parts = { bridge, driver, residents, memory } as unknown as DeskParts
@@ -57,7 +61,8 @@ export async function deskWorld() {
   const realHandle = bridge.handle.bind(bridge)
   vi.spyOn(bridge, 'handle').mockImplementation((order, fn) => { handlers.push({ order, fn }); return realHandle(order, fn) })
   return {
-    slack, bridge, parts, answers, residentAnswers, interrupted, stopped, states, notes, memoryState,
+    slack, bridge, parts, answers, residentAnswers, interrupted, stopped, restarted, states, notes, memoryState,
+    turnEnded: (e: { residentId: string; text: string; origin: string }) => { for (const l of [...turnListeners]) l(e) },
     kill: (k: DeskMemoryKill) => { for (const l of [...killListeners]) l(k) },
     pressure: (s: DeskMemorySample) => { for (const l of [...pressureListeners]) l(s) },
     recovered: (e: ResidentRecovered) => { for (const l of [...recoveredListeners]) l(e) },

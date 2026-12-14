@@ -56,6 +56,23 @@ records that as a `migrated` consent, once. Messages waiting for your `yes` are 
 - Apiary must be open on the machine. Regent's schedule may have put it off duty; a message wakes it.
 - Only your member id counts. Everyone else, and every bot, is ignored.
 
+## Signing Claude in again from Slack
+
+When Claude's login on the machine stops working, a resident's answer is Claude's error ("Please run
+/login"). Apiary then posts once, at the top of the channel, that the sign-in has stopped working.
+
+1. Reply `login` in that post's thread (or send `login` as a message of its own).
+2. Apiary runs `claude auth login` for the account the residents run under and posts a link to the
+   Claude sign-in page. Open it, sign in, and copy the code the page shows.
+3. Reply in the thread with only the code. Apiary types it into `claude auth login`, says whether the
+   sign-in worked, and restarts the residents so they use it.
+
+`cancel` stops it; it also stops by itself after 10 minutes. The code works once and only with the
+sign-in Apiary started. Only your replies count, as everywhere else.
+
+An account with a sign-in token (Settings → Accounts) does not use the login, so for it the post says
+to run `claude setup-token` and paste a new token there instead. A token is never sent over Slack.
+
 ## Proactive messages
 
 With proactive Regent on (Settings → Proactive, and "Proactive Slack messages" allowed in Privacy), Regent posts

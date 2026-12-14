@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.111.0] - 2026-12-14
+
+### Added
+
+- Sign Claude in again from Slack. When a resident's answer is Claude refusing its login, Apiary posts once in the channel; reply `login` and it runs `claude auth login` on the machine, posts the sign-in page's link, takes the code you reply with, and restarts the residents once signed in. `cancel` stops it, and it stops by itself after 10 minutes. No browser opens on the machine, and an account with a sign-in token is told to make a new token instead. See "Signing Claude in again from Slack" in `docs/slack.md`.
+
 ## [1.110.0] - 2026-12-14
 
 ### Added

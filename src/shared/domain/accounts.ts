@@ -70,3 +70,8 @@ export function signInDaysLeft(info: SignInInfo, now: number): number | null {
   const left = info.expiresAt - now
   return left > SIGN_IN_WARN_MS ? null : Math.max(0, Math.ceil(left / DAY_MS))
 }
+
+/** What a person copies from Claude's sign-in page for `claude auth login`: one word of letters, digits and `#_-.~`. */
+export function isLoginCode(text: string): boolean {
+  return /^[A-Za-z0-9#_.~-]{8,512}$/.test(text)
+}

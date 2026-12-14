@@ -15,6 +15,11 @@ back to the task's thread.
   a Slack turn that ended without `slack_post` has its text posted. Hands `residents.setDesk` the controls.
 - `deskControls.ts`: the `DriveControl` / `SlackControl` adapters over the driver and the bridge.
 - `commands.ts` (order 10): a top-level `status` and a `stop` reply in a task's thread, with no model.
+- `loginDesk.ts` (order 15): a resident's turn that is Claude refusing its login (`SIGNED_OUT`, short text only)
+  gets one top-level offer per 6 hours; `login` in its thread, or top-level, runs `parts.login` (`ClaudeLogin` over
+  `pty/loginPty.ts`, the default account without its token), posts the sign-in page, takes the owner's next reply
+  there as the code (never forwarded to Regent), and restarts the residents when claude exits 0. `cancel`, or 10
+  minutes, stops it. An account with a sign-in token is told to make a new token instead.
 - `approvals.ts` (order 20): a watched session's permission prompts and questions, and a task's
   residents' approval cards, posted to the thread in main's words; `allow`, `deny`, `allow all` and
   question answers typed back. `allow all` never covers a question or a resident's card.
@@ -32,7 +37,7 @@ back to the task's thread.
 - `memoryDesk.ts`: `[Apiary memory]` notes to Regent for a killed chat or terminal, another resident
   restarted after a kill, memory pressure (`parts.memory.onPressure`) and an unclean previous run; when
   Regent itself is killed too often it posts in every open task thread instead.
-- `deskPiece.ts`: the `DeskParts` (with `repos`, wired in `app/backgroundWork.ts`) and `DeskPiece` types. `DESK_PIECES` runs references, commands, approvals, proactive,
+- `deskPiece.ts`: the `DeskParts` (with `repos`, wired in `app/backgroundWork.ts`) and `DeskPiece` types. `DESK_PIECES` runs references, commands, the sign-in, approvals, proactive,
   then Regent's piece, so the cheaper handlers see a message first.
 
 The folder imports `driving`, `log`, `residents` and `slack`; nothing imports it but `app`.

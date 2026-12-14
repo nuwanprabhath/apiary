@@ -45,6 +45,22 @@ export interface ProactiveDeskControl {
   enabled(): boolean
 }
 
+/** One `claude auth login` run (`accounts/claudeLogin.ts`'s `ClaudeLogin`). */
+export interface DeskLoginRun {
+  /** The sign-in page's address once claude waits for the code; rejects with what went wrong. */
+  url(timeoutMs: number): Promise<string>
+  /** Types the code in; `ok` when claude says it is signed in. */
+  submit(code: string, timeoutMs: number): Promise<{ ok: boolean; detail: string }>
+  cancel(): void
+}
+
+/** Signing the residents' account in again from Slack. */
+export interface DeskLogin {
+  /** The account the residents run under, and whether a sign-in token stands in for its login. */
+  account(): { label: string; token: boolean }
+  start(): DeskLoginRun
+}
+
 export interface DeskParts {
   bridge: SlackBridge
   driver: SessionDriver
@@ -53,6 +69,8 @@ export interface DeskParts {
   memory: DeskMemory
   /** Null where nothing proactive is wired (a test); whether the mode is on is `enabled()`. */
   proactive: ProactiveDeskControl | null
+  /** Null where nothing can sign in (a test). */
+  login: DeskLogin | null
 }
 
 /** One piece of the desk: it hangs its handlers and listeners on the parts and returns how to remove them. */

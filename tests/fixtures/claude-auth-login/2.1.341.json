@@ -1,0 +1,6 @@
+{
+ "claudeVersion": "2.1.341",
+ "command": "claude auth login --claudeai",
+ "output": "Opening browser to sign in…\r\nIf the browser didn't open, visit:\r\n\u001b]8;;https://claude.ai/oauth/authorize?<query>\u0007\u001b[94mhttps://claude.ai/oauth/authorize?<query>\u001b[39m\u001b]8;;\u0007\r\nPaste code here if prompted > ",
+ "exitAfterCtrlC": 130
+}

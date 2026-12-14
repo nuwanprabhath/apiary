@@ -24,5 +24,10 @@ Added accounts live in the `accounts` folder of userData, one folder per id.
   environment synchronously. The renderer sees only when it was given and when it stops working (a
   year later, `signInInfo`); `signInWarnings.ts` notifies in its last two weeks. Every process the
   `claude` starts (its Bash tool, a hook) inherits the variable, as with any `CLAUDE_CODE_OAUTH_TOKEN`.
+- `claudeLogin.ts`: `ClaudeLogin`, `claude auth login` driven over an injected terminal for the Slack sign-in
+  (`desk/loginDesk.ts`): the sign-in address once it waits at "Paste code here if prompted >", then the
+  code typed in; signed in when it exits 0. `loginTarget` is the default account's name and environment
+  without its token. The prompts are checked against the installed Claude Code by
+  `tests/claude-compat/authLogin.compat.test.ts`.
 
 Nothing here launches `claude`: the launchers ask `envFor` and call `prepareLaunch` first.
