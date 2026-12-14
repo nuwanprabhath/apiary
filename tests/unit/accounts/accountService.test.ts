@@ -6,6 +6,7 @@ import { MAIN_ACCOUNT_ID } from '@shared/domain/accounts'
 import { asAccountId, asSessionId } from '@shared/domain/ids'
 import { JsonStore } from '../../../src/main/fs/jsonStore'
 import { AccountService, parseAccountsFile, type AccountsFile } from '../../../src/main/accounts/accountService'
+import { SignInTokens } from '../../../src/main/accounts/signInTokens'
 
 let dir: string
 let home: string
@@ -21,7 +22,7 @@ function make(platform: NodeJS.Platform = 'linux', root = mainRoot): AccountServ
       fallback: () => ({ version: 1, accounts: [], defaultId: MAIN_ACCOUNT_ID }),
     }),
     sessions: { get: (id) => rows.get(id) ?? null, set: (id, a) => { rows.set(id, a) } },
-    exec: exec as never, platform,
+    exec: exec as never, platform, signIn: new SignInTokens(null),
   })
 }
 

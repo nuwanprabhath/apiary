@@ -152,7 +152,7 @@ async function pollLimits(
 /** The accounts of a caller that has none to offer (a test harness): main alone. */
 function mainOnlyAccounts(configRoot: string): UsageAccounts {
   return {
-    list: () => ({ accounts: [{ id: MAIN_ACCOUNT_ID, label: 'Main', email: null, isMain: true }], defaultId: MAIN_ACCOUNT_ID }),
+    list: () => ({ accounts: [{ id: MAIN_ACCOUNT_ID, label: 'Main', email: null, isMain: true, signIn: null }], defaultId: MAIN_ACCOUNT_ID }),
     configRootFor: () => configRoot,
     accountOf: () => MAIN_ACCOUNT_ID,
     onChanged: () => () => {},

@@ -87,7 +87,7 @@ function stuckAt80(o: { sessions?: Record<string, string> } = {}) {
   let answer: Response | (() => Response) = () => new Response(JSON.stringify({ five_hour: { utilization: 80, resets_at: iso(local(2026, 11, 25, 14, 20)) }, seven_day: { utilization: 31 } }))
   const fetchImpl = (async () => (typeof answer === 'function' ? answer() : answer)) as unknown as typeof fetch
   const feed = new UsageFeed()
-  const state: AccountsState = { accounts: [{ id: MAIN_ACCOUNT_ID, label: 'Main', email: 'me@x', isMain: true }, { id: asAccountId('work'), label: 'Work', email: 'w@x', isMain: false }], defaultId: MAIN_ACCOUNT_ID }
+  const state: AccountsState = { accounts: [{ id: MAIN_ACCOUNT_ID, label: 'Main', email: 'me@x', isMain: true, signIn: null }, { id: asAccountId('work'), label: 'Work', email: 'w@x', isMain: false, signIn: null }], defaultId: MAIN_ACCOUNT_ID }
   const plugin = createClaudeUsagePlugin({
     configRoot: root, useKeychain: false, fetchImpl, feed, now: () => new Date(clock),
     consent: new ConsentStore(memoryConsentStorage('granted')),

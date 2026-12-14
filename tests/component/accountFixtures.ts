@@ -6,8 +6,8 @@ import { must } from './must'
 /** The two accounts the status-bar scenarios use: main, and "Work" (signed in as another person). */
 export const TWO_ACCOUNTS: AccountsState = {
   accounts: [
-    { id: asAccountId('main'), label: 'Main', email: 'me@example.com', isMain: true },
-    { id: asAccountId('work'), label: 'Work', email: 'me@work.example', isMain: false },
+    { id: asAccountId('main'), label: 'Main', email: 'me@example.com', isMain: true, signIn: null },
+    { id: asAccountId('work'), label: 'Work', email: 'me@work.example', isMain: false, signIn: null },
   ],
   defaultId: asAccountId('main'),
 }

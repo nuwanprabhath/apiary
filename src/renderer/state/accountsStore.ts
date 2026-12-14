@@ -70,6 +70,9 @@ export const removeAccount = (id: AccountId): Promise<void> => window.apiary.acc
 /** Makes `id` the account new sessions start in. Returned, for the Settings section's error line. */
 export const setDefaultAccount = (id: AccountId): Promise<void> => window.apiary.accountsSetDefault(id)
 
+/** Gives `id` a `claude setup-token` token, or takes it away with null. Returned, for the editor's inline error. */
+export const setAccountSignIn = (id: AccountId, token: string | null): Promise<void> => window.apiary.accountsSetSignIn(id, token)
+
 /** Starts a terminal session under `id` for the user to type `/login` in; the caller opens its tab. */
 export const startAccountLogin = (id: AccountId): Promise<NewSessionInfo> => window.apiary.accountsLogin(id)
 

@@ -6,18 +6,18 @@
  * (`tests/contract/clauses/accounts.ts`) pins it.
  */
 import type { ApiaryApi } from '@shared/api'
-import { MAIN_ACCOUNT_ID, accountSlug, type AccountsState } from '@shared/domain/accounts'
+import { MAIN_ACCOUNT_ID, accountSlug, signInInfo, type AccountsState } from '@shared/domain/accounts'
 import { asAccountId, asSessionId, type AccountId, type SessionId } from '@shared/domain/ids'
 import type { Env } from './state'
 
 type AccountsApi = Pick<ApiaryApi,
-  'accountsList' | 'accountsAdd' | 'accountsRename' | 'accountsRemove' | 'accountsSetDefault' | 'sessionAccountGet'
+  'accountsList' | 'accountsAdd' | 'accountsRename' | 'accountsRemove' | 'accountsSetDefault' | 'accountsSetSignIn' | 'sessionAccountGet'
   | 'accountsLogin' | 'sessionAccountSwitch' | 'sessionAccountsList'>
 
 const FAKE_HOME = '/fixture'
 
 export function initialAccounts(): AccountsState {
-  return { accounts: [{ id: MAIN_ACCOUNT_ID, label: 'Main', email: null, isMain: true }], defaultId: MAIN_ACCOUNT_ID }
+  return { accounts: [{ id: MAIN_ACCOUNT_ID, label: 'Main', email: null, isMain: true, signIn: null }], defaultId: MAIN_ACCOUNT_ID }
 }
 
 export function accountsApi(env: Env): AccountsApi {
@@ -40,7 +40,7 @@ export function accountsApi(env: Env): AccountsApi {
     accountsList: async () => state.accounts,
     accountsAdd: async (label) => {
       const id = asAccountId(accountSlug(label, new Set(state.accounts.accounts.map((a) => a.id))))
-      set({ ...state.accounts, accounts: [...state.accounts.accounts, { id, label: label.trim(), email: null, isMain: false }] })
+      set({ ...state.accounts, accounts: [...state.accounts.accounts, { id, label: label.trim(), email: null, isMain: false, signIn: null }] })
       return id
     },
     accountsRename: async (id, label) => {
@@ -58,6 +58,11 @@ export function accountsApi(env: Env): AccountsApi {
     accountsSetDefault: async (id) => {
       if (!state.accounts.accounts.some((a) => a.id === id)) throw new Error(`Unknown account ${id}`)
       set({ ...state.accounts, defaultId: id })
+    },
+    accountsSetSignIn: async (id, token) => {
+      if (!state.accounts.accounts.some((a) => a.id === id)) throw new Error(`Unknown account ${id}`)
+      const signIn = token === null ? null : signInInfo(Date.now())
+      set({ ...state.accounts, accounts: state.accounts.accounts.map((a) => (a.id === id ? { ...a, signIn } : a)) })
     },
     sessionAccountGet: async (sessionId) => accountOf(sessionId),
     accountsLogin: async (id) => {

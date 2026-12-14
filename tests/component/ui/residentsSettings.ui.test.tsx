@@ -84,8 +84,8 @@ describe('UI: Settings → Residents', () => {
     const two = (f: FakeApiary): void => {
       f.state.accounts = {
         accounts: [
-          { id: MAIN_ACCOUNT_ID, label: 'Main', email: 'someone@example.test', isMain: true },
-          { id: asAccountId('work'), label: 'Work account with a rather long label', email: null, isMain: false },
+          { id: MAIN_ACCOUNT_ID, label: 'Main', email: 'someone@example.test', isMain: true, signIn: null },
+          { id: asAccountId('work'), label: 'Work account with a rather long label', email: null, isMain: false, signIn: null },
         ],
         defaultId: MAIN_ACCOUNT_ID,
       }

@@ -51,6 +51,21 @@ export function defineAccountsClauses(ctx: Ctx): void {
       await expect(ctx.api.accountsRename(asAccountId('ghost'), 'X')).rejects.toThrow()
     })
 
+    it('a sign-in token is never shown back: the list says when it was given and when it stops working, until it is taken away', async (t) => {
+      skipOnRemote(t, ctx.bridge, LOCAL_ONLY)
+      const token = 'sk-ant-oat01-contractcontractcontract_-0123456789'
+      await ctx.api.accountsSetSignIn(MAIN_ACCOUNT_ID, token)
+      const now = await ctx.api.accountsList()
+      const signIn = now.accounts[0]?.signIn
+      expect(signIn?.expiresAt).toBe((signIn?.setAt ?? 0) + 365 * 24 * 60 * 60 * 1000)
+      expect(JSON.stringify(now)).not.toContain(token)
+      await expect.poll(() => ctx.heard.payloads('accountsChanged').at(-1)?.[0]).toEqual(now)
+      await ctx.api.accountsSetSignIn(MAIN_ACCOUNT_ID, null)
+      expect((await ctx.api.accountsList()).accounts[0]?.signIn).toBeNull()
+      await expect(ctx.api.accountsSetSignIn(MAIN_ACCOUNT_ID, 'sk-ant-api03-an-api-key-not-a-sign-in-token')).rejects.toThrow()
+      await expect(ctx.api.accountsSetSignIn(asAccountId('ghost'), token)).rejects.toThrow()
+    })
+
     it('main cannot be removed, and an unknown account cannot be the default', async (t) => {
       skipOnRemote(t, ctx.bridge, LOCAL_ONLY)
       await expect(ctx.api.accountsRemove(MAIN_ACCOUNT_ID)).rejects.toThrow()

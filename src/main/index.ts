@@ -278,6 +278,8 @@ async function start(): Promise<void> {
   settingsService = container.settingsService
   // Whether each long-lived child can run in a scope of its own (Linux): asked now, awaited before the first terminal or resident starts.
   const isolationProbed = container.memory.isolation.probe()
+  // The accounts' sign-in tokens, opened by the keychain: awaited at the same point, so no `claude` starts without its token.
+  const signInsUnlocked = container.accounts.unlockSignIns()
   ;({ sessionLayoutStore, layoutFlushCoordinator, tabRegistry, windowManager, service, knowledge } = container)
   updater = container.updater
   themeGenerator = container.themeGenerator
@@ -349,7 +351,7 @@ async function start(): Promise<void> {
     otherRemoteHost: showRemoteDialog,
     resetTheme: (route) => { resetTheme(route) },
   })
-  await isolationProbed
+  await Promise.all([isolationProbed, signInsUnlocked])
   if (joining) joinBackground(container.remoteClient)
   else restoreWindows(container, shouldOpenFirstWindow(launchMode, false))
   // Every window the restore will open is open: a pet whose window did not come back goes to one that did.

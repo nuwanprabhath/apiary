@@ -2,6 +2,7 @@ import { type JSX, useState } from 'react'
 import type { AppSettingsPayload } from '@shared/api'
 import { PRIVACY_FEATURES, PRIVACY_DISCLOSURES, type PrivacyFeature, type PrivacyStatus } from '@shared/domain/privacy'
 import { errorMessage } from '@shared/errors'
+import { formatDay } from '@shared/time'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Switch } from '../../../ui/Switch'
 import { focusAskedFor } from '../../../ui/focusUnlessTyping'
@@ -19,13 +20,11 @@ type Dialog =
   | { kind: 'purge' }
   | null
 
-const dateOf = (ms: number): string => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-
 function stateLine(status: PrivacyStatus, feature: PrivacyFeature): string {
   if (!status.strict) return 'Allowed (privacy mode is off)'
   const consent = status.consents[feature]
   if (consent === undefined) return 'Not allowed'
-  return consent.source === 'migrated' ? 'Allowed — you had this on before privacy mode' : `Allowed on ${dateOf(consent.grantedAt)}`
+  return consent.source === 'migrated' ? 'Allowed — you had this on before privacy mode' : `Allowed on ${formatDay(consent.grantedAt)}`
 }
 
 /** What the withdraw box offers to delete, for a feature whose data is not just "what it produced". */

@@ -3,7 +3,7 @@ import type { ChatService } from '../../chat/chatService'
 import type { AppService } from '../../appService'
 import type { Handlers } from '../registrar'
 
-type HandledKeys = 'accountsList' | 'accountsAdd' | 'accountsRename' | 'accountsRemove' | 'accountsSetDefault' | 'sessionAccountGet'
+type HandledKeys = 'accountsList' | 'accountsAdd' | 'accountsRename' | 'accountsRemove' | 'accountsSetDefault' | 'accountsSetSignIn' | 'sessionAccountGet'
   | 'accountsLogin' | 'sessionAccountSwitch' | 'sessionAccountsList'
 
 /**
@@ -26,6 +26,7 @@ export function accountsHandlers(
       accounts.remove(id)
     },
     accountsSetDefault: (_e, id) => { accounts.setDefault(id) },
+    accountsSetSignIn: (_e, id, token) => accounts.setSignIn(id, token),
     sessionAccountGet: (_e, sessionId) => accounts.accountOf(sessionId),
     accountsLogin: (_e, id) => service.loginToAccount(accounts.resolve(id)),
     sessionAccountSwitch: (_e, sessionId, id) => chat.switchAccount(sessionId, accounts.resolve(id)),

@@ -207,6 +207,7 @@ export const CHANNEL_SCOPES = {
   accountsRename: 'local',
   accountsRemove: 'local',
   accountsSetDefault: 'local',
+  accountsSetSignIn: 'local',
   accountsChanged: 'remote',
   // A session's account is read and switched on the machine the session runs on; a login opens a
   // `claude` in the work machine's home folder, so it follows the other account calls and stays local.

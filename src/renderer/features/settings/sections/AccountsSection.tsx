@@ -10,6 +10,7 @@ import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Modal } from '../../../ui/Modal'
 import { focusAskedFor } from '../../../ui/focusUnlessTyping'
 import { useOpenEdit } from '../openEdits'
+import { SignInStatus, SignInTokenEditor } from './SignInToken'
 
 const MAX_LABEL = 40
 
@@ -137,6 +138,8 @@ export function AccountsSection({ onLoginStarted }: { onLoginStarted: (info: New
   const { accounts, defaultId } = useAccounts()
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [removing, setRemoving] = useState<AccountInfo | null>(null)
+  const [tokenFor, setTokenFor] = useState<AccountId | null>(null)
+  const [now] = useState(Date.now)
   const renameEdit = useOpenEdit<Renaming>('account-rename', 'accounts', commitRename)
   const renaming = renameEdit.value?.id ?? null
   const setRenaming = (id: AccountId | null): void => {
@@ -175,6 +178,12 @@ export function AccountsSection({ onLoginStarted }: { onLoginStarted: (info: New
                     onSave={(label) => { void rename(a.id, label) }} onCancel={() => { setRenaming(null) }} />
                 : <strong className="account-label">{a.label}</strong>}
               <span className="settings-help account-detail">{detail(a)}</span>
+              <SignInStatus account={a} now={now} />
+              {renaming !== a.id && tokenFor !== a.id && (
+                <button className="btn quiet small account-token-open" data-testid={`account-token-${a.id}`} onClick={() => { setTokenFor(a.id) }}>
+                  {a.signIn === null ? 'Add sign-in token…' : 'Change sign-in token…'}
+                </button>
+              )}
             </span>
             {renaming !== a.id && <span className="account-actions">
               <button className="btn quiet small" data-testid={`account-rename-${a.id}`} onClick={() => { setRenaming(a.id) }}>Rename</button>
@@ -184,6 +193,7 @@ export function AccountsSection({ onLoginStarted }: { onLoginStarted: (info: New
               )}
             </span>}
           </div>
+          {tokenFor === a.id && <SignInTokenEditor account={a} onDone={() => { setTokenFor(null) }} />}
           {(errors[a.id] ?? '') !== '' && (
             <span className="settings-help remote-pairing-error" role="alert" data-testid={`account-error-${a.id}`}>{errors[a.id]}</span>
           )}

@@ -17,8 +17,8 @@ const WORK = asAccountId('work')
 function twoAccounts(fake: FakeApiary): void {
   fake.state.accounts = {
     accounts: [
-      { id: MAIN_ACCOUNT_ID, label: 'Main', email: 'me@home.test', isMain: true },
-      { id: WORK, label: 'Work', email: null, isMain: false },
+      { id: MAIN_ACCOUNT_ID, label: 'Main', email: 'me@home.test', isMain: true, signIn: null },
+      { id: WORK, label: 'Work', email: null, isMain: false, signIn: null },
     ],
     defaultId: MAIN_ACCOUNT_ID,
   }

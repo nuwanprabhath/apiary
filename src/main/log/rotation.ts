@@ -8,6 +8,7 @@
  *
  * Pure, so the decisions are testable without a filesystem.
  */
+import { DAY_MS } from '@shared/time'
 
 export interface LogFile {
   name: string
@@ -23,7 +24,6 @@ export interface PruneOptions {
   activeName: string
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000
 
 /**
  * The files to remove, oldest first.

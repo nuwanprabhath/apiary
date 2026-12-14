@@ -40,6 +40,7 @@ import { WindowAttachments } from '../windows/windowAttachments'
 import type { RemoteClientsFeed } from '../statusBar/remoteClients'
 import { type ConsentStorage, type PrivacyGate } from './privacyContainer'
 import { AccountService, createAccountsStore } from '../accounts/accountService'
+import { SignInTokens, type CodeCipher } from '../accounts/signInTokens'
 import { createExec, type ExecFn } from '../exec/run'
 import type { PlaybookLauncher } from '../playbooks/playbookLaunch'
 
@@ -66,6 +67,8 @@ export interface ServicesOptions {
   homeDir: string
   /** Test-only: the command runner and platform removing an account's Keychain item goes through. */
   accountsOutside?: { exec: ExecFn; platform: NodeJS.Platform }
+  /** Seals the accounts' sign-in tokens; null (a test) refuses to store one. */
+  accountsCipher?: CodeCipher | null
   /** An account was added, removed or made the default. */
   onAccountsChanged?: () => void
   /** A live session's account changed (`sessionAccountsChanged`). */
@@ -179,6 +182,7 @@ export function createServices(options: ServicesOptions): Services {
     store: createAccountsStore(options.accountsFile ?? join(dataDir, 'accounts.json')),
     sessions: { get: (id) => store.getSessionAccount(id), set: (id, accountId) => { store.setSessionAccount(id, accountId) } },
     ...(options.accountsOutside ?? { exec: createExec({ scope: 'accounts' }), platform: process.platform }),
+    signIn: new SignInTokens(options.accountsCipher ?? null),
   })
   accounts.onChanged(() => { options.onAccountsChanged?.() })
   const playbooks = options.playbooks ?? NO_PLAYBOOKS

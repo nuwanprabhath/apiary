@@ -1015,3 +1015,5 @@ button.folder-crumb:hover:not(:disabled) { background: var(--selected); color: v
 
 /* Closing a window with tabs: "Don't ask again" sits at the left of the buttons, as a browser has it. */
 .window-close-dont-ask { display: flex; align-items: center; gap: var(--space-sm); margin-right: auto; color: var(--muted); }
+.account-sign-in-warning { color: var(--warning); }
+.account-token-open { align-self: flex-start; }

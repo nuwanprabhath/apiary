@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { app, BrowserWindow, Notification, powerMonitor } from 'electron'
 import { createExec } from '../exec/run'
 import { startDesk } from '../desk/desk'
+import { startSignInWarnings } from '../accounts/signInWarnings'
 import { mrDeskRepo } from '../desk/references'
 import { fireAndForget } from '../log/fireAndForget'
 import type { Container } from './container'
@@ -36,6 +37,7 @@ export function startBackgroundWork(container: Container): () => Promise<void> {
   })
   const disposeSweeper = container.privacy.startSweeper()
   const stopProactive = startProactive(container)
+  const stopSignInWarnings = startSignInWarnings(container.accounts, notifySystem)
   return () => stopInOrder({
     proactive: () => {
       stopProactive()
@@ -51,6 +53,7 @@ export function startBackgroundWork(container: Container): () => Promise<void> {
       await container.playbooks.launch.dispose()
       disposeSchedules()
       disposeSweeper()
+      stopSignInWarnings()
       await disposeSlack()
     },
   })
@@ -74,6 +77,11 @@ function startSchedules(container: Container): () => void {
   }
 }
 
+/** An operating-system notification, where the system has them. */
+function notifySystem(title: string, body: string): void {
+  if (Notification.isSupported()) new Notification({ title, body }).show()
+}
+
 /** The front window and an operating-system notification, for proactive mode's presence probes and offers. */
 function startProactive(container: Container): () => void {
   const { proactiveRuntime } = container
@@ -88,7 +96,7 @@ function startProactive(container: Container): () => void {
       frontSessionId: () => null,
       onChange: (l) => { focusChanged.add(l); return () => { focusChanged.delete(l) } },
     },
-    notify: (title, body) => { if (Notification.isSupported()) new Notification({ title, body }).show() },
+    notify: notifySystem,
   })
   const onResume = (): void => { fireAndForget(proactiveRuntime.resumed(), 'proactive') }
   powerMonitor.on('resume', onResume)

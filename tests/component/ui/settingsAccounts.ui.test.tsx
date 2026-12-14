@@ -3,13 +3,13 @@ import { page, userEvent } from 'vitest/browser'
 import { renderApp } from '../renderApp'
 import { until } from '../helpers'
 import type { FakeApiary } from '../fakeApiary'
-import { MAIN_ACCOUNT_ID, type AccountInfo } from '@shared/domain/accounts'
+import { MAIN_ACCOUNT_ID, signInInfo, type AccountInfo } from '@shared/domain/accounts'
 import { asAccountId } from '@shared/domain/ids'
 import { reviewUi, type UiWidth } from './review'
 import { must } from '../must'
 
-const MAIN: AccountInfo = { id: MAIN_ACCOUNT_ID, label: 'Main', email: 'me@example.com', isMain: true }
-const added = (id: string, label: string, email: string | null): AccountInfo => ({ id: asAccountId(id), label, email, isMain: false })
+const MAIN: AccountInfo = { id: MAIN_ACCOUNT_ID, label: 'Main', email: 'me@example.com', isMain: true, signIn: null }
+const added = (id: string, label: string, email: string | null): AccountInfo => ({ id: asAccountId(id), label, email, isMain: false, signIn: null })
 
 /** Settings → Accounts with `accounts` already in main's list. */
 async function openAccounts(accounts: AccountInfo[], arrange: (fake: FakeApiary) => void = () => undefined): Promise<FakeApiary> {
@@ -49,6 +49,23 @@ describe('UI: Settings → Accounts', () => {
     await userEvent.click(page.getByTestId('account-rename-main'))
     await userEvent.fill(page.getByTestId('account-rename-input-main'), 'Personal account on this Mac')
     await reviewUi('accounts rename row', { widths: WIDTHS })
+  })
+
+  it('accounts: the sign-in token editor open on an account that has one, with a refusal', async () => {
+    await openAccounts([{ ...MAIN, signIn: signInInfo(Date.now()) }, added('work', 'Work', 'work@example.com')])
+    await userEvent.click(page.getByTestId('account-token-main'))
+    await userEvent.fill(page.getByTestId('account-token-input-main'), 'not-a-token')
+    await userEvent.click(page.getByTestId('account-token-save-main'))
+    await until(() => document.querySelector('[data-testid="account-token-error-main"]') !== null)
+    await reviewUi('accounts sign-in token editor', { widths: WIDTHS })
+  })
+
+  it('accounts: one token in its last days, one well within its year', async () => {
+    await openAccounts([
+      { ...MAIN, signIn: signInInfo(Date.now() - 362 * 24 * 60 * 60 * 1000) },
+      { ...added('work', 'Work', 'work@example.com'), signIn: signInInfo(Date.now()) },
+    ])
+    await reviewUi('accounts sign-in expiry', { widths: WIDTHS })
   })
 
   it('accounts: a refused remove', async () => {

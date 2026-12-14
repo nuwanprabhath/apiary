@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.110.0] - 2026-12-14
+
+### Added
+
+- Settings → Accounts → "Add sign-in token…": paste a token from `claude setup-token` and that account's Claude sessions and residents stay signed in for a year without a browser login. The token is sealed by the system keychain, opened once when Apiary starts, and never shown again; each `claude` of the account gets it as `CLAUDE_CODE_OAUTH_TOKEN`. Change or remove it from the same place.
+- In a token's last two weeks the account's row says how many days are left, and Apiary sends a system notification once a day, with what to do.
+
 ## [1.109.12] - 2026-12-14
 
 ### Fixed

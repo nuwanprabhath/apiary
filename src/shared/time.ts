@@ -33,3 +33,11 @@ export function formatMessageDateTime(ms: number, locale?: string): string {
   return new Date(ms).toLocaleString(locale, { dateStyle: 'full', timeStyle: 'medium' })
 }
 
+
+/** A day as people write it in Settings: "14 Dec 2026". */
+export function formatDay(ms: number): string {
+  return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+/** A day in milliseconds, as a duration (not a calendar day across a clock change). */
+export const DAY_MS = 24 * 60 * 60 * 1000

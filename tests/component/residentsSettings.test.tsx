@@ -36,8 +36,8 @@ describe('Settings → Residents', () => {
     const fake = await openResidents([], (f) => {
       f.state.accounts = {
         accounts: [
-          { id: MAIN_ACCOUNT_ID, label: 'Main', email: null, isMain: true },
-          { id: asAccountId('work'), label: 'Work', email: null, isMain: false },
+          { id: MAIN_ACCOUNT_ID, label: 'Main', email: null, isMain: true, signIn: null },
+          { id: asAccountId('work'), label: 'Work', email: null, isMain: false, signIn: null },
         ],
         defaultId: MAIN_ACCOUNT_ID,
       }

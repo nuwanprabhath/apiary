@@ -171,6 +171,11 @@ export const SEARCH_ENTRIES: readonly SettingEntry[] = [
     keywords: ['new', 'login', 'sign in', 'config', 'remove'], testIds: ['account-add*', 'account-name', 'account-*'],
   },
   {
+    id: 'account-sign-in-token', section: 'accounts', label: 'Sign-in token',
+    description: 'Paste a token from claude setup-token so an account stays signed in for a year without a browser login.',
+    keywords: ['token', 'setup-token', 'oauth', 'expired', 'logged out', 'login'], testIds: ['account-token-*'],
+  },
+  {
     id: 'diagnostics-enabled', section: 'diagnostics', label: 'Write a diagnostic log',
     description: 'Off by default, and off means nothing is written at all. Switch it on when something is going wrong, reproduce it, then send the folder on. Never includes your conversations.',
     keywords: ['debug', 'bug', 'privacy', 'logging'], testIds: ['setting-diagnostics-enabled', 'diagnostics-privacy'],

@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { isRecord } from '@shared/guards'
 import {
-  MAIN_ACCOUNT_ID, accountSlug, isAccountId, isAccountLabel, type AccountId, type AccountInfo, type AccountsState,
+  MAIN_ACCOUNT_ID, accountSlug, isAccountId, isAccountLabel, signInInfo, type AccountId, type AccountInfo, type AccountsState,
 } from '@shared/domain/accounts'
 import { asAccountId, type SessionId } from '@shared/domain/ids'
 import type { ExecFn } from '../exec/run'
@@ -9,13 +9,15 @@ import { JsonStore } from '../fs/jsonStore'
 import { fireAndForget } from '../log/fireAndForget'
 import { ensureAccountLinks, removeAccountFolder } from './accountFolder'
 import { claudeJsonStamp, readOauthEmail, syncClaudeJson } from './claudeJsonSync'
+import { parseSealedSignIn, type SealedSignIn, type SignInTokens } from './signInTokens'
 
 export interface AccountsFile {
   version: 1
-  accounts: Array<{ id: string; label: string }>
+  accounts: Array<{ id: string; label: string; signIn?: SealedSignIn }>
   defaultId: string
   /** The main account's name when the user renamed it; absent means "Main". */
   mainLabel?: string
+  mainSignIn?: SealedSignIn
 }
 
 const MAIN_LABEL = 'Main'
@@ -29,6 +31,8 @@ export interface AccountServiceDeps {
   sessions: { get(id: SessionId): string | null; set(id: SessionId, accountId: AccountId): void }
   exec: ExecFn
   platform: NodeJS.Platform
+  signIn: SignInTokens
+  now?: () => number
 }
 
 /** What the launchers (terminals, chats, one-shot calls) need of the accounts. */
@@ -51,10 +55,15 @@ export function parseAccountsFile(raw: unknown): AccountsFile {
       // The id names a folder that removing the account deletes, so only a slug is kept: a hand-edited
       // `../x` would otherwise point that delete outside `accounts/`.
       if (isRecord(a) && isAccountId(a.id) && typeof a.label === 'string' && a.id !== MAIN_ACCOUNT_ID
-        && !out.accounts.some((x) => x.id === a.id)) out.accounts.push({ id: a.id, label: a.label })
+        && !out.accounts.some((x) => x.id === a.id)) {
+        const signIn = parseSealedSignIn(a.signIn)
+        out.accounts.push({ id: a.id, label: a.label, ...(signIn === undefined ? {} : { signIn }) })
+      }
     }
   }
   if (isAccountLabel(raw.mainLabel)) out.mainLabel = raw.mainLabel.trim()
+  const mainSignIn = parseSealedSignIn(raw.mainSignIn)
+  if (mainSignIn !== undefined) out.mainSignIn = mainSignIn
   if (typeof raw.defaultId === 'string' && (raw.defaultId === MAIN_ACCOUNT_ID || out.accounts.some((a) => a.id === raw.defaultId))) {
     out.defaultId = raw.defaultId
   }
@@ -80,10 +89,13 @@ export class AccountService {
   }
 
   list(): AccountsState {
+    const signIn = (sealed: SealedSignIn | undefined): AccountInfo['signIn'] => (sealed === undefined ? null : signInInfo(sealed.setAt))
     const added = this.file.accounts.map((a): AccountInfo => ({
-      id: asAccountId(a.id), label: a.label, email: this.emailIn(this.folderOf(a.id)), isMain: false,
+      id: asAccountId(a.id), label: a.label, email: this.emailIn(this.folderOf(a.id)), isMain: false, signIn: signIn(a.signIn),
     }))
-    const main: AccountInfo = { id: MAIN_ACCOUNT_ID, label: this.file.mainLabel ?? MAIN_LABEL, email: this.emailIn(null), isMain: true }
+    const main: AccountInfo = {
+      id: MAIN_ACCOUNT_ID, label: this.file.mainLabel ?? MAIN_LABEL, email: this.emailIn(null), isMain: true, signIn: signIn(this.file.mainSignIn),
+    }
     return { accounts: [main, ...added], defaultId: this.defaultId() }
   }
 
@@ -106,6 +118,7 @@ export class AccountService {
     if (id === MAIN_ACCOUNT_ID) throw new Error('The main account cannot be removed')
     if (!this.file.accounts.some((a) => a.id === id)) return
     const folder = this.folderOf(id)
+    this.deps.signIn.forget(id)
     this.update({
       ...this.file,
       accounts: this.file.accounts.filter((a) => a.id !== id),
@@ -133,10 +146,36 @@ export class AccountService {
     return this.resolve(id) === MAIN_ACCOUNT_ID ? this.deps.mainRoot : this.folderOf(this.resolve(id))
   }
 
-  /** The environment a `claude` for this account runs under: none for main, so it is today's. */
+  /**
+   * The environment a `claude` for this account runs under: none for main, so it is today's, and
+   * `CLAUDE_CODE_OAUTH_TOKEN` when the account has a sign-in token.
+   */
   envFor(id: AccountId): Record<string, string> {
     const resolved = this.resolve(id)
-    return resolved === MAIN_ACCOUNT_ID ? {} : { CLAUDE_CONFIG_DIR: this.folderOf(resolved) }
+    const folder: Record<string, string> = resolved === MAIN_ACCOUNT_ID ? {} : { CLAUDE_CONFIG_DIR: this.folderOf(resolved) }
+    return { ...folder, ...this.deps.signIn.envFor(resolved) }
+  }
+
+  /** Opens every stored sign-in token, once at startup; until then the accounts sign in as before. */
+  async unlockSignIns(): Promise<void> {
+    const stored: Array<[string, SealedSignIn]> = this.file.accounts.flatMap((a) => (a.signIn === undefined ? [] : [[a.id, a.signIn] as [string, SealedSignIn]]))
+    if (this.file.mainSignIn !== undefined) stored.push([MAIN_ACCOUNT_ID, this.file.mainSignIn])
+    await this.deps.signIn.unlock(stored)
+  }
+
+  /** Gives the account a `claude setup-token` token (sealed before it is written), or takes it away with null. */
+  async setSignIn(id: AccountId, token: string | null): Promise<void> {
+    if (id !== MAIN_ACCOUNT_ID && !this.file.accounts.some((a) => a.id === id)) throw new Error(`Unknown account ${id}`)
+    const sealed = token === null ? undefined : await this.deps.signIn.seal(token, (this.deps.now ?? Date.now)())
+    if (token === null) this.deps.signIn.forget(id)
+    else this.deps.signIn.remember(id, token)
+    const withSignIn = <T extends object>(o: T, key: 'signIn' | 'mainSignIn'): T => {
+      const { [key]: _old, ...rest } = o as T & Record<typeof key, unknown>
+      return (sealed === undefined ? rest : { ...rest, [key]: sealed }) as T
+    }
+    this.update(id === MAIN_ACCOUNT_ID
+      ? withSignIn(this.file, 'mainSignIn')
+      : { ...this.file, accounts: this.file.accounts.map((a) => (a.id === id ? withSignIn(a, 'signIn') : a)) })
   }
 
   /** What every launcher asks: `prepareLaunch`, then `envFor`, so no `claude` starts in a half-made account. */

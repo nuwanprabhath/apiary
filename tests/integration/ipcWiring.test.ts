@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AppService } from '../../src/main/appService'
 import { CHANNELS } from '@shared/api'
+import { SignInTokens } from '../../src/main/accounts/signInTokens'
 
 /**
  * A loopback bridge for `registerIpc`/`registerThemeIpc`: `electron` itself is mocked, so
@@ -113,7 +114,7 @@ beforeEach(async () => {
     library: new LibraryStateService({ file: join(home, 'library-state.json'), moved: {}, onChanged: () => {} }),
     accounts: new AccountService({
       mainRoot: join(home, '.claude'), accountsDir: join(home, 'accounts'), homeDir: home, store: createAccountsStore(join(home, 'accounts.json')),
-      sessions: { get: () => null, set: () => {} }, exec: async () => '', platform: 'linux',
+      sessions: { get: () => null, set: () => {} }, exec: async () => '', platform: 'linux', signIn: new SignInTokens(null),
     }),
     state,
     settings,

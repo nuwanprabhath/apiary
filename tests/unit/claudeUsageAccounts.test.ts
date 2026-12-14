@@ -19,7 +19,7 @@ const tmp = (): string => {
 }
 
 const info = (id: string, label: string, email: string | null): AccountInfo =>
-  ({ id: asAccountId(id), label, email, isMain: id === 'main' })
+  ({ id: asAccountId(id), label, email, isMain: id === 'main', signIn: null })
 const tokenJson = (t: string): string => JSON.stringify({ claudeAiOauth: { accessToken: t } })
 
 interface Timer { fn: () => void; ms: number }

@@ -1,4 +1,5 @@
 import { webContents } from 'electron'
+import { safeStorageCipher } from '../remote/safeStorageCipher'
 import { type AppService } from '../appService'
 import { PtyManager, type LinkHelper } from '../pty/ptyManager'
 import { createMemory, type MemoryParts } from './memoryContainer'
@@ -180,7 +181,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   const { service, source, activeTabs, vscode, accounts, knowledge, store, git, catalog } = createServices({
     remoteClients: remoteServer, configRoot: paths.configRoot, playbooks: playbooks.launch,
     launchPolicy: (sessionId) => later.investigations().launchPolicy(sessionId), forked: (pty, parent) => later.investigations().noteFork(pty, parent), dbPath: paths.dbPath, claudeBin: settings.claudeBin ?? undefined,
-    accountsFile: paths.accountsFile, accountsDir: paths.accountsDir, homeDir: inputs.homeDir, knowledge: paths,
+    accountsFile: paths.accountsFile, accountsDir: paths.accountsDir, accountsCipher: safeStorageCipher(), homeDir: inputs.homeDir, knowledge: paths,
     onAccountsChanged: () => { broadcast(IPC.accountsChanged, accounts.list()) },
     onSessionAccountsChanged: () => { broadcast(IPC.sessionAccountsChanged, service.chat.liveSessionAccounts()) },
     autoImportAll: settings.autoImportAll, searchChatContent: settings.searchChatContent, searchSessionNotes: settings.searchSessionNotes,

@@ -38,7 +38,7 @@ import type { BackgroundTaskModel, BackgroundTaskOutput } from '../backgroundTas
 import type { BrowseView } from '../domain/folders'
 import type { AppSettingsPayload } from '../domain/settings'
 import { isLibraryPatch, type LibraryPatch, type LibrarySnapshot } from '../libraryState'
-import { isAccountId, isAccountLabel, type AccountId, type AccountsState } from '../domain/accounts'
+import { isAccountId, isAccountLabel, isSignInTokenOrNull, type AccountId, type AccountsState } from '../domain/accounts'
 import type { LogLevel, LogScope, LogStatusPayload } from '../domain/log'
 import { isInstallRequest, type InstallOutcome, type InstallRequest, type PrepareInstallResult, type UpdateStatusPayload } from '../domain/update'
 import type { PluginInfoPayload, PluginBarItem as PluginBarItemPayload } from '../domain/plugins'
@@ -241,6 +241,7 @@ export const IPC = {
   accountsRename: invoke<[id: AccountId, label: string], void>('apiary:accounts-rename', tuple(isAccountId, isAccountLabel)),
   accountsRemove: invoke<[id: AccountId], void>('apiary:accounts-remove', tuple(isAccountId)),
   accountsSetDefault: invoke<[id: AccountId], void>('apiary:accounts-set-default', tuple(isAccountId)),
+  accountsSetSignIn: invoke<[id: AccountId, token: string | null], void>('apiary:accounts-set-sign-in', tuple(isAccountId, isSignInTokenOrNull)),
   sessionAccountGet: invoke<[sessionId: SessionId], AccountId>('apiary:session-account-get', tuple(sessionIdArg)),
   accountsChanged: event<[state: AccountsState]>('apiary:accounts-changed'),
   /** Starts a new session under the account, for it to log in; the window puts it in a tab. */

@@ -218,7 +218,7 @@ export async function buildLoopbackWorld(
     accountsDir: join(home, 'accounts'),
     accountsFile: join(home, 'accounts.json'),
     // No Keychain: removing an account must not reach the machine's.
-    accountsOutside: { exec: async () => '', platform: 'linux' },
+    accountsOutside: { exec: async () => '', platform: 'linux' }, accountsCipher: memoryCipher(),
     onAccountsChanged: () => { broadcast(IPC.accountsChanged, built.accounts.list()) },
     onSessionAccountsChanged: () => { broadcast(IPC.sessionAccountsChanged, built.service.chat.liveSessionAccounts()) },
     tabs: tabRegistry,

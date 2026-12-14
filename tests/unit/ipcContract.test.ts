@@ -150,6 +150,7 @@ describe('the IPC contract', () => {
       accountsRename: 'apiary:accounts-rename',
       accountsRemove: 'apiary:accounts-remove',
       accountsSetDefault: 'apiary:accounts-set-default',
+      accountsSetSignIn: 'apiary:accounts-set-sign-in',
       sessionAccountGet: 'apiary:session-account-get',
       accountsChanged: 'apiary:accounts-changed',
       accountsLogin: 'apiary:accounts-login',

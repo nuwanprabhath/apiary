@@ -20,8 +20,8 @@ async function openChat(onWork = false): Promise<{ fake: FakeApiary; id: string 
     if (onWork) f.state.sessionAccounts.set(f.state.sessions.find((s) => s.title === TITLE)?.sessionId ?? '', WORK)
     f.state.accounts = {
       accounts: [
-        { id: MAIN_ACCOUNT_ID, label: 'Main', email: 'someone.with.a.long.address@example.test', isMain: true },
-        { id: WORK, label: 'Work account with a rather long label', email: null, isMain: false },
+        { id: MAIN_ACCOUNT_ID, label: 'Main', email: 'someone.with.a.long.address@example.test', isMain: true, signIn: null },
+        { id: WORK, label: 'Work account with a rather long label', email: null, isMain: false, signIn: null },
       ],
       defaultId: MAIN_ACCOUNT_ID,
     }

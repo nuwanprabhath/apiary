@@ -3,6 +3,7 @@
  * Code runs under; `main` is the one Apiary already resolves, the others live under
  * `<userData>/accounts/`. The email is read from the folder's `.claude.json` and never stored.
  */
+import { DAY_MS } from '../time'
 import type { AccountId } from './ids'
 
 export type { AccountId }
@@ -10,7 +11,10 @@ export type { AccountId }
 /** The account whose behaviour is byte-for-byte what Apiary did before accounts existed. */
 export const MAIN_ACCOUNT_ID = 'main' as AccountId
 
-export interface AccountInfo { id: AccountId; label: string; email: string | null; isMain: boolean }
+/** When a `claude setup-token` token was given to an account and when it stops working; the token never leaves main. */
+export interface SignInInfo { setAt: number; expiresAt: number }
+
+export interface AccountInfo { id: AccountId; label: string; email: string | null; isMain: boolean; signIn: SignInInfo | null }
 export interface AccountsState { accounts: AccountInfo[]; defaultId: AccountId }
 
 /** Longest label `accountsAdd` accepts. */
@@ -41,4 +45,28 @@ export function isAccountId(v: unknown): v is AccountId {
 /** The status-bar item id of an account's usage meter: `usage` for main, `usage:<id>` for the rest. */
 export function usageItemId(id: AccountId): string {
   return id === MAIN_ACCOUNT_ID ? 'usage' : `usage:${id}`
+}
+
+/** `claude setup-token` makes a token that works for a year. */
+const SIGN_IN_TOKEN_MS = 365 * DAY_MS
+/** How long before a token stops working Apiary starts saying so. */
+const SIGN_IN_WARN_MS = 14 * DAY_MS
+
+/** A token as `claude setup-token` prints it: `sk-ant-oat01-` and its secret, one line. */
+export function isSignInToken(v: unknown): v is string {
+  return typeof v === 'string' && /^sk-ant-oat\d{2}-[A-Za-z0-9_-]{20,400}$/.test(v)
+}
+
+export function isSignInTokenOrNull(v: unknown): v is string | null {
+  return v === null || isSignInToken(v)
+}
+
+export function signInInfo(setAt: number): SignInInfo {
+  return { setAt, expiresAt: setAt + SIGN_IN_TOKEN_MS }
+}
+
+/** Whole days until the token stops working (0 once it has), or null while it is further off than the warning. */
+export function signInDaysLeft(info: SignInInfo, now: number): number | null {
+  const left = info.expiresAt - now
+  return left > SIGN_IN_WARN_MS ? null : Math.max(0, Math.ceil(left / DAY_MS))
 }
