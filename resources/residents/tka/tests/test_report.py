@@ -97,13 +97,13 @@ class ReportTest(unittest.TestCase):
         text = self.update()
         self.assertIn('## Newly pickable', text)
 
-    def test_unlinked_branches_listed(self):
+    def test_unlinked_branches_not_listed(self):
         self.add(issue(12), j())
         self.store.replace_wip('/r', [dict(wipref(None, ref='refs/heads/wip/cache-prototype',
                                                   at='2026-11-01T00:00:00Z'))])
         text = self.update()
-        self.assertIn('Unlinked branches', text)
-        self.assertIn('wip/cache-prototype', text)
+        self.assertNotIn('Unlinked branches', text)
+        self.assertNotIn('wip/cache-prototype', text)
         self.assertEqual(report.link_wip(self.store, 'wip/cache-prototype', 12), 1)
         self.assertEqual(self.store.orphan_wip(), [])
         self.assertEqual(self.store.wip(12)[0]['ref'], 'refs/heads/wip/cache-prototype')

@@ -165,11 +165,11 @@ class F08SignatureTest(Base):
         self.clarify(13)
         self.assertEqual(report.render_update(self.store, CFG, NOW), 'No changes.')
 
-    def test_new_orphan_is_a_change(self):
+    def test_new_orphan_is_no_change(self):
         self.clarify(1)
         report.render_update(self.store, CFG, NOW)
         self.store.replace_wip('/r', [wipref(None, ref='refs/heads/wip/new-idea')])
-        self.assertIn('wip/new-idea', report.render_update(self.store, CFG, NOW))
+        self.assertEqual(report.render_update(self.store, CFG, NOW), 'No changes.')
 
 
 class F09FenceTest(Base):

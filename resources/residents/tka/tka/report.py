@@ -109,7 +109,7 @@ def _baseline(store, cfg, r, snap, unseen, assigned_now):
 
 
 def _body(store, cfg, r, prev, moved):
-    """The ranked sections, and a signature of what they show (ids per section, orphan refs).
+    """The ranked sections, and a signature of what they show (ids per section).
 
     The signature leaves out derived lines (moved because, newly pickable) and tail counts, so it
     changes only when what the user would see changes.
@@ -127,16 +127,8 @@ def _body(store, cfg, r, prev, moved):
             if iid not in [x['iid'] for x in top]:
                 lines.append(f"- #{iid} {why}")
     _section(lines, sig, 'Data-loss bugs', r['data_loss'], cfg, 'data_loss')
-    orphans = [w for w in store.orphan_wip() if w.get('mine')]
-    if r['dropped'] or orphans:
-        _section(lines, sig, SECTION_TITLES['dropped'], r['dropped'], cfg, 'dropped')
-        if not r['dropped']:
-            lines += ['', f"## {SECTION_TITLES['dropped']}"]
-        if orphans:
-            lines.append('- Unlinked branches (say `tka link-wip <branch> <ticket>` to tie one to a ticket):')
-            for w in orphans[:cfg['top_n']]:
-                lines.append(f"   - {w['ref']} ({(w.get('last_commit_at') or '')[:10]}): {_excerpt(w.get('last_subject'), 80)}")
-                sig.append(('orphan', w['repo'], w['ref']))
+    # Tickets only: a branch tied to no ticket is not listed (the user found it noise); `tka link-wip` still ties one.
+    _section(lines, sig, SECTION_TITLES['dropped'], r['dropped'], cfg, 'dropped')
     was = {s['iid']: s['tier'] for s in prev}
     newly = [x for x in r['ready'] if was.get(x['iid']) == 'clarify']
     _section(lines, [], 'Newly pickable', newly, cfg, 'ready')

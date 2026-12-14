@@ -53,6 +53,9 @@ repo root.
 
 ---
 
+- **Tickets only** (`tka/report.py`, `tests/test_report.py`): an update no longer lists the user's branches tied to
+  no ticket ("Unlinked branches"), and a new one is not a change; `tka link-wip` still ties one.
+
 ## Upstream README (gitlab-ticket-agent)
 
 A GitLab ticket desk for [Claude Code](https://claude.com/claude-code).

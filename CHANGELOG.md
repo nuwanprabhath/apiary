@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.109.6] - 2026-12-14
+
+### Changed
+
+- Scout's updates list tickets only: the "Unlinked branches" lines (your branches tied to no ticket) are gone, and a new such branch no longer counts as a change.
+
 ## [1.109.5] - 2026-12-14
 
 ### Fixed
