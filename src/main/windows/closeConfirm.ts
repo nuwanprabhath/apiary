@@ -6,9 +6,7 @@ export interface CloseAsk {
   remote: boolean
   /** The person already said yes to this window's close. */
   confirmed: boolean
-  /** `confirmCloseWindowWithTabs`. */
   setting: boolean
-  /** Tabs the window last reported. */
   tabs: number
   /** Its page is running and answering: a crashed or hung page could never show the question, and the window would not close. */
   pageAnswers: boolean

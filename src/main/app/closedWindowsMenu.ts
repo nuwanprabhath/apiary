@@ -1,7 +1,6 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import type { ClosedWindowRecord } from '../windows/sessionLayoutStore'
 
-/** Longest a tab title runs in the label before it is cut. */
 const MENU_TITLE_MAX = 40
 
 const clip = (text: string): string => (text.length > MENU_TITLE_MAX ? `${text.slice(0, MENU_TITLE_MAX - 1)}…` : text)

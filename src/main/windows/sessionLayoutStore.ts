@@ -57,7 +57,6 @@ function isClosedRecord(v: unknown): v is ClosedWindowRecord {
   return isWindowRecord(v) && isRecord(v) && isFiniteNumber(v.closedAt)
 }
 
-/** How many tabs the record's layout holds. */
 function recordTabCount(record: WindowLayoutReport): number {
   return record.layout.panes.reduce((n, pane) => n + pane.tabs.length, 0)
 }
