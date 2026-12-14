@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { dropOuterGitEnv } from '../../fixtures/outerGitEnv'
+import { dropOuterGitEnv, OUTER_REPO_VARS } from '../../fixtures/outerGitEnv'
 
 const ROOT = resolve(__dirname, '../../..')
 const FIRST_LINE = "import './tests/fixtures/outerGitEnv'"
@@ -12,6 +12,18 @@ describe('no test run can write to the repository it is run from', () => {
     expect(configs.length).toBeGreaterThan(5)
     const missing = configs.filter((f) => readFileSync(join(ROOT, f), 'utf8').split('\n')[0] !== FIRST_LINE)
     expect(missing, `make \`${FIRST_LINE}\` the first line of these configs: a test that inherits GIT_DIR (git bisect run, a worktree hook) writes its fixture repos' config into this repo`).toEqual([])
+  })
+
+  it("every bundled resident program's Python tests drop the same variables before any test runs git", () => {
+    const residents = join(ROOT, 'resources', 'residents')
+    const packages = readdirSync(residents).map((name) => join(residents, name, 'tests', '__init__.py'))
+      .filter((file) => { try { readFileSync(file); return true } catch { return false } })
+    expect(packages.length).toBeGreaterThan(1)
+    const missing = packages.flatMap((file) => {
+      const text = readFileSync(file, 'utf8')
+      return OUTER_REPO_VARS.filter((name) => !text.includes(`'${name}'`)).map((name) => `${file}: ${name}`)
+    })
+    expect(missing, 'pop these from os.environ in the tests package\'s __init__.py: inherited, they point the tests\' git at this repository').toEqual([])
   })
 
   it('drops the variables that point git at another repository, and keeps the rest', () => {

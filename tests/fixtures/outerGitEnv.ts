@@ -5,7 +5,7 @@
  * `git bisect run` of the e2e suite wrote `core.bare=true` and `user.name=Test` into Apiary's own
  * .git/config, and 27 commits went out authored by "Test". Every test config imports this first.
  */
-const OUTER_REPO_VARS = [
+export const OUTER_REPO_VARS = [
   'GIT_DIR',
   'GIT_WORK_TREE',
   'GIT_INDEX_FILE',

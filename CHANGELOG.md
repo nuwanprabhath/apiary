@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.109.11] - 2026-12-14
+
+### Fixed
+
+- The bundled resident programs' Python tests drop the `GIT_DIR` that a push hook in a linked worktree exports. They inherited it and ran their throwaway repos' git against Apiary's own repository: commits on the branch being pushed, `core.bare` and a fixture email in its config, and a refused push.
+
 ## [1.109.10] - 2026-12-14
 
 ### Fixed
