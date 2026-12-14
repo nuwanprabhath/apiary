@@ -52,13 +52,16 @@ export function versionsToAnnotate(changelog, releasedTags) {
 }
 
 /**
- * Tags (newest first) that have no GitHub release.
+ * Tags (newest first) newer than the newest published release: a release that failed and nothing has
+ * replaced yet. An older tag with no release was superseded by a later one that shipped, so it is history,
+ * not a gap; counting those stopped every release on eleven of them.
  * @param {string[]} tags
  * @param {string[]} releaseTags
  * @returns {string[]}
  */
 export function tagsWithoutRelease(tags, releaseTags) {
-  return tags.filter((t) => !releaseTags.includes(t))
+  const newestReleased = tags.findIndex((t) => releaseTags.includes(t))
+  return newestReleased === -1 ? tags : tags.slice(0, newestReleased)
 }
 
 /**

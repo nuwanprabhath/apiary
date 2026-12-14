@@ -36,7 +36,7 @@ jobs:
       - uses: ./.github/actions/setup
 
       - run: |
-          sudo apt-get update && sudo apt-get install -y cpulimit
+          bash scripts/apt-install.sh cpulimit
           npx playwright install --with-deps chromium
 
       - name: Pick a CPU limiter

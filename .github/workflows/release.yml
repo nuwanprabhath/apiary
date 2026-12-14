@@ -69,7 +69,7 @@ jobs:
 
       # shellcheck ships preinstalled on GitHub's ubuntu runners, but pin the install explicitly
       # rather than depend on that staying true.
-      - run: command -v shellcheck || sudo apt-get update && sudo apt-get install -y shellcheck
+      - run: command -v shellcheck || bash scripts/apt-install.sh shellcheck
 
       - run: npm run lint
 

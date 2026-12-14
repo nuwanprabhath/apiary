@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.109.12] - 2026-12-14
+
+### Fixed
+
+- The release script no longer stops on old tags whose release failed and was replaced by a later one; it stops only for a tag newer than the newest published release, so `--allow-gap` is no longer needed every time.
+- CI, the release and the nightlies install Ubuntu packages through `scripts/apt-install.sh`, which drops the runner's Microsoft apt repository first: its 403 failed `apt-get update` and the whole job before any test ran. The shellcheck step no longer installs shellcheck when it is already there.
+
 ## [1.109.11] - 2026-12-14
 
 ### Fixed
