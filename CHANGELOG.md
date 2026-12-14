@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.109.4] - 2026-12-14
+
+### Fixed
+
+- Regent's chat links `#12` and `!34` too. Regent has no GitLab project of its own, so it links to the one project the MR desk and Scout name; when they name different projects it links none rather than guess.
+
 ## [1.109.3] - 2026-12-14
 
 ### Fixed

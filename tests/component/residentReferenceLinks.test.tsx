@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { renderApp } from './renderApp'
 import { until } from './helpers'
-import { message, withMrDesk, withScout } from './residentFixtures'
+import { message, withMrDesk, withRegent, withScout } from './residentFixtures'
 import type { FakeApiary } from './fakeApiary'
 
 const refLinks = (): Array<[string, string]> =>
@@ -47,5 +47,17 @@ describe('references in a resident\'s chat', () => {
       ['!1830', 'https://gitlab.com/group/project/-/merge_requests/1830'],
       ['#2592', 'https://gitlab.com/group/project/-/issues/2592'],
     ])
+  })
+
+  it('Regent, which has no project of its own, links to the one the MR desk and Scout name, written either way', async () => {
+    await openChat('regent', (f) => {
+      withRegent(f)
+      withMrDesk(f)
+      withScout(f)
+      withProject(f, 'mr-desk', 'https://gitlab.com/ternandsparrow/paratoo-fdcp')
+      withProject(f, 'scout', 'ternandsparrow/paratoo-fdcp')
+      f.state.residentHistory.set('regent', [message('assistant', '!1474: the MR desk was idle.')])
+    })
+    await expect.poll(refLinks).toEqual([['!1474', 'https://gitlab.com/ternandsparrow/paratoo-fdcp/-/merge_requests/1474']])
   })
 })

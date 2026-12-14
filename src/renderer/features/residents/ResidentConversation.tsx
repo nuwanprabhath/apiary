@@ -1,7 +1,7 @@
 import { lastPathSegment } from '@shared/text'
 import { type JSX, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@shared/domain/ids'
-import { gitlabProjectWebLocation } from '@shared/mentions/gitlabProject'
+import { referenceProject } from '@shared/mentions/gitlabProject'
 import { RepoMentionsProvider } from '../../ui/message/FileMentions'
 import { SESSION_LINK_PREFIX, type ResidentMessage, type ResidentStatus, type SessionHit } from '@shared/domain/residents'
 import { useAppSettings } from '../../state/settingsStore'
@@ -166,10 +166,10 @@ export function ResidentConversation({ resident, messages, hits, onOpen, onExamp
     onOpen: (id) => { onOpen(id as SessionId) },
   }), [onOpen])
   const settings = useAppSettings()
-  const config = settings.residents.find((c) => c.id === resident.id)
-  const projectKey = useResidentKinds().find((k) => k.id === config?.kind)?.optionFields.find((f) => f.linksReferences === true)?.key
-  const project = projectKey === undefined ? '' : (config?.options[projectKey] ?? '')
-  const repo = useMemo(() => gitlabProjectWebLocation(project), [project])
+  const kinds = useResidentKinds()
+  const repo = useMemo(() => referenceProject(resident.id, settings.residents.map((config) => ({
+    config, projectKey: kinds.find((k) => k.id === config.kind)?.optionFields.find((f) => f.linksReferences === true)?.key,
+  }))), [resident.id, settings.residents, kinds])
   const find = useTranscriptFind({ containerRef: body, visible: true, sessionId: null, contentKey: messages, scope: '.resident-popup' })
   return (
     <RepoMentionsProvider repo={repo}>
