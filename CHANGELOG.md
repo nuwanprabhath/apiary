@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.109.9] - 2026-12-14
+
+### Changed
+
+- Dependency updates from Dependabot (#67, #68): Electron 45.6.1, Playwright 1.65.2, DOMPurify 3.5.1, marked 18.4.0, the bundled fonts and the lint and build tools, and GitHub Actions' `setup-node` 7.2.0 and `action-gh-release` 3.0.5.
+
 ## [1.109.8] - 2026-12-14
 
 ### Added
