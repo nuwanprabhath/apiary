@@ -13,9 +13,13 @@ function countingSource(lines: number, width: number): ByteSource & { readBytes:
     lowest: size,
     read(buffer: Buffer, position: number): Promise<number> {
       const n = Math.max(0, Math.min(buffer.length, size - position))
+      let rowIndex = -1
+      let text = ''
       for (let k = 0; k < n; k++) {
         const at = position + k
-        buffer[k] = row(Math.floor(at / (width + 1))).charCodeAt(at % (width + 1))
+        const i = Math.floor(at / (width + 1))
+        if (i !== rowIndex) { rowIndex = i; text = row(i) }
+        buffer[k] = text.charCodeAt(at % (width + 1))
       }
       source.readBytes += n
       source.lowest = Math.min(source.lowest, position)
@@ -52,7 +56,7 @@ describe('readTranscriptTail', () => {
   it('completes a line that straddles a step boundary', async () => {
     const source = countingSource(30_000, 99)
     const tail = await readTranscriptTail(source, 2.5 * MB, render)
-    for (const l of tail.lines) expect(l.text).toHaveLength(99)
+    expect(tail.lines.filter((l) => l.text.length !== 99)).toEqual([])
     expect(source.readBytes).toBeGreaterThan(MB)
   })
 
