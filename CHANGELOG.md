@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.109.5] - 2026-12-14
+
+### Fixed
+
+- An image you paste into a resident's chat shows as its picture in the conversation, under your words, and opens large on a click; it used to show as its file path. The resident always received the image.
+
 ## [1.109.4] - 2026-12-14
 
 ### Fixed

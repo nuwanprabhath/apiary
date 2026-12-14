@@ -136,6 +136,19 @@ describe('the resident chat popup', () => {
     await reviewUi('resident popup message times', { widths: [620, 1000], within: popup })
   })
 
+  it('two images the person sent, under their words', async () => {
+    // A 160x100 picture, so the screenshot shows thumbnails at a real size.
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABkCAIAAACO1KzYAAAAsUlEQVR42u3RAQkAAAgEsQ9mEjMZ2hoig0twS/XocbEAsAALsAALsAALMGABFmABFmABFmDAAizAAizAAizAAgxYgAVYgAVYgAUYsAALsAALsAALMGABFmABFmABFmABBizAAizAAizAAgxYgAVYgAVYgAUYsAuABViABViABViAAQuwAAuwAAuwAAMWYAEWYAEWYAEWYMACLMACLMACLMCABViABViABViAAQuwAOteC86b0Rs4aYm6AAAAAElFTkSuQmCC'
+    const shots = ['/home/u/.config/apiary/pasted-images/a.png', '/home/u/.config/apiary/pasted-images/b.png']
+    await renderApp({}, (f) => {
+      for (const s of shots) f.state.images.set(s, png)
+      withRegent(f, { history: [message('user', ['Did I work on any Sentry issue about this field_name error?', ...shots].join('\n')), message('assistant', 'No, not on Monitor or Paratoo.')] })
+    })
+    await openPopup()
+    await until(() => popup()?.querySelectorAll('[data-testid="resident-msg-images"] img').length === 2)
+    await reviewUi('resident popup sent images', { widths: [620, 1000], within: popup })
+  })
+
   it('the setup banner', async () => {
     const { fake } = await renderApp({}, (f) => { withRegent(f) })
     await openPopup()

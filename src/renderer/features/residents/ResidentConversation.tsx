@@ -10,6 +10,7 @@ import { useResidentKinds } from '../../state/residentSettings'
 import { treeStore } from '../../state/treeStore'
 import { BusyGlyph } from '../../ui/BusyGlyph'
 import { MessageTime } from '../../ui/MessageTime'
+import { IMAGE_PATH_LINE, TranscriptImageFile } from '../../ui/message/TranscriptImage'
 import { useCopyOnSelect } from '../chat'
 import { FindBar, useTranscriptFind } from '../transcript'
 import { type LinkChips, MarkdownText } from '../../ui/message/MarkdownText'
@@ -51,11 +52,32 @@ function HitCards({ hits, onOpen }: { hits: readonly SessionHit[]; onOpen: (id: 
   )
 }
 
-function Message({ message, hits, chips, onOpen, highlighted }: {
+/**
+ * What the person sent: plain text, with each line that is just the path of an image (how the
+ * message box sends a pasted one) shown as its thumbnail, as the session transcript shows it.
+ */
+function UserText({ text, onOpenImage }: { text: string; onOpenImage: (src: string) => void }): JSX.Element {
+  const lines = text.split('\n')
+  const images = lines.flatMap((l) => { const m = IMAGE_PATH_LINE.exec(l); return m === null ? [] : [m[1] ?? ''] })
+  const words = lines.filter((l) => !IMAGE_PATH_LINE.test(l)).join('\n').trim()
+  return (
+    <>
+      {words !== '' && <div className="resident-msg resident-msg-user">{words}</div>}
+      {images.length > 0 && (
+        <div className="resident-msg-images" data-testid="resident-msg-images">
+          {images.map((path) => <TranscriptImageFile key={path} path={path} fallbackText={path} onOpen={onOpenImage} />)}
+        </div>
+      )}
+    </>
+  )
+}
+
+function Message({ message, hits, chips, onOpen, onOpenImage, highlighted }: {
   message: ResidentMessage
   hits: readonly SessionHit[] | undefined
   chips: LinkChips
   onOpen: (id: SessionId) => void
+  onOpenImage: (src: string) => void
   highlighted: boolean
 }): JSX.Element | null {
   // When it was said, as the session chat shows it: a line above what the person sent, and floated
@@ -74,7 +96,7 @@ function Message({ message, hits, chips, onOpen, highlighted }: {
       <>
         <MessageTime ms={message.at} />
         {message.via === 'slack' && <span className="resident-via" data-testid="resident-via">via Slack</span>}
-        <div className="resident-msg resident-msg-user">{message.text}</div>
+        <UserText text={message.text} onOpenImage={onOpenImage} />
         {hits !== undefined && hits.length > 0 && <HitCards hits={hits} onOpen={onOpen} />}
       </>
     )
@@ -140,11 +162,12 @@ function useShownMessage(
  * session links drawn as chips, and the instant matches under the message they answer. Sticks to
  * the bottom as an answer streams unless the person scrolled up.
  */
-export function ResidentConversation({ resident, messages, hits, onOpen, onExample }: {
+export function ResidentConversation({ resident, messages, hits, onOpen, onOpenImage, onExample }: {
   resident: ResidentStatus
   messages: readonly ResidentMessage[]
   hits: ReadonlyMap<string, readonly SessionHit[]>
   onOpen: (id: SessionId) => void
+  onOpenImage: (src: string) => void
   onExample: (text: string) => void
 }): JSX.Element {
   const body = useRef<HTMLDivElement | null>(null)
@@ -195,7 +218,7 @@ export function ResidentConversation({ resident, messages, hits, onOpen, onExamp
             ))}
           </div>
         )
-        : messages.map((m) => <Message key={m.id} message={m} hits={hits.get(m.id)} chips={chips} onOpen={onOpen} highlighted={m.id === highlighted} />)}
+        : messages.map((m) => <Message key={m.id} message={m} hits={hits.get(m.id)} chips={chips} onOpen={onOpen} onOpenImage={onOpenImage} highlighted={m.id === highlighted} />)}
       {working && <WorkingLine resident={resident} />}
       {copyMenu}
     </div>

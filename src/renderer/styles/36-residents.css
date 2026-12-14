@@ -545,6 +545,8 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* The images the person sent, beside their words on their side. */
+.resident-msg-images { display: flex; flex-wrap: wrap; gap: var(--space-sm); justify-content: flex-end; align-self: flex-end; max-width: 85%; }
 .resident-msg-assistant { align-self: stretch; min-width: 0; overflow-wrap: anywhere; }
 /* The message "Show the update" scrolled to flashes the accent ring the Settings card uses when revealed; drawn still, the ring stays until the highlight ends. */
 .resident-msg-assistant[data-highlighted="true"] { border-radius: var(--radius-row); animation: resident-card-flash 1.6s ease-out; }

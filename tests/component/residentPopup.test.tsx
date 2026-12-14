@@ -33,6 +33,20 @@ describe('the resident popup', () => {
     expect(popup()!.querySelector('.resident-msg-assistant strong')?.textContent).toBe('two')
   })
 
+  it('an image the person sent shows as its picture, not its path, and opens large', async () => {
+    const shot = '/home/u/.config/apiary/pasted-images/2026-12-14T03-43-42-690Z-0126eb3d.png'
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+    await openPopup((f) => {
+      f.state.images.set(shot, png)
+      withRegent(f, { history: [message('user', `Did I work on this?\n${shot}`), message('assistant', 'No.')] })
+    })
+    await until(() => popup()!.querySelector('[data-testid="resident-msg-images"] img') !== null)
+    expect(popup()!.querySelector('.resident-msg-user')?.textContent).toBe('Did I work on this?')
+    expect(popup()!.textContent).not.toContain('pasted-images')
+    await userEvent.click(must(popup()!.querySelector<HTMLElement>('[data-testid="resident-msg-images"] .image-thumb')))
+    await until(() => document.querySelector('[data-testid="image-lightbox-image"]') !== null)
+  })
+
   it('Up recalls what was sent to the resident, Down comes forward to the draft, as in the main message box', async () => {
     const fake = await openPopup((f) => {
       withRegent(f, {
