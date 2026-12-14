@@ -29,6 +29,10 @@ export const loopback = {
   openedUrls: [] as string[],
   copiedText: [] as string[],
   exposedApi: null as ApiaryApi | null,
+  /** The window's own listeners (`close`, `closed`, …), as `BrowserWindow.on` keeps them. */
+  windowListeners: new Map<string, ((event: { preventDefault(): void }) => void)[]>(),
+  /** How many times the window closed: a `close` nothing prevented. */
+  windowsClosed: 0,
 }
 
 export function resetLoopback(): void {
@@ -40,6 +44,8 @@ export function resetLoopback(): void {
   loopback.ipcListeners.clear()
   loopback.rendererListeners.clear()
   loopback.exposedApi = null
+  loopback.windowListeners.clear()
+  loopback.windowsClosed = 0
 }
 
 /** The window the loopback's `send`/`invoke` come from, and the only one that exists. */
@@ -48,6 +54,7 @@ export const fakeContents = {
   once: () => {},
   on: (channel: string, fn: ContextMenuListener) => { if (channel === 'context-menu') loopback.contextMenuListeners.push(fn) },
   isDestroyed: () => false,
+  isCrashed: () => false,
   getURL: () => `app://apiary/index.html?w=${String(THIS_WINDOW.number)}`,
   send: (channel: string, ...args: unknown[]) => {
     for (const fn of [...(loopback.rendererListeners.get(channel) ?? [])]) fn({}, ...structuredClone(args))
@@ -61,8 +68,18 @@ export const fakeContents = {
   capturePage: async () => ({ isEmpty: () => false, resize: () => ({ toDataURL: () => WINDOW_PICTURE }) }),
 }
 
-const fakeWindow = {
+export const fakeWindow = {
   isDestroyed: () => false,
+  on: (event: string, fn: (event: { preventDefault(): void }) => void) => {
+    loopback.windowListeners.set(event, [...(loopback.windowListeners.get(event) ?? []), fn])
+  },
+  /** As Electron's: `close` listeners may prevent it; otherwise the window closes. */
+  close: () => {
+    let prevented = false
+    const event = { preventDefault: () => { prevented = true } }
+    for (const fn of loopback.windowListeners.get('close') ?? []) fn(event)
+    if (!prevented) loopback.windowsClosed += 1
+  },
   isMinimized: () => false,
   isVisible: () => true,
   restore: () => {},
@@ -83,7 +100,7 @@ export function electronMock(): object {
       removeHandler: (channel: string) => { loopback.ipcHandlers.delete(channel) },
       removeAllListeners: (channel: string) => { loopback.ipcListeners.delete(channel) },
     },
-    BrowserWindow: { getAllWindows: () => [fakeWindow] },
+    BrowserWindow: { getAllWindows: () => [fakeWindow], fromWebContents: (wc: unknown) => (wc === fakeContents ? fakeWindow : null) },
     webContents: { fromId: (id: number) => (id === fakeContents.id ? fakeContents : null) },
     app: {
       getVersion: () => '0.0.0-test', on: vi.fn(), off: vi.fn(), getPath: () => tmpdir(), isPackaged: false,

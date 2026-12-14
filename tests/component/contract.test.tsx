@@ -1,7 +1,7 @@
 import { contextMenuRequestFrom, isEditCommand, type ContextMenuParamsLike } from '@shared/domain/contextMenu'
 import { asSessionId } from '@shared/domain/ids'
 import { defineBridgeContract, LONG_SESSION } from '../contract/bridgeContract'
-import { BAR_ITEM, BAR_PLUGIN, CONSENT_ITEM, CONSENT_PLUGIN, FEED_VERSION, HISTORY_WORLD, noMachineMessage, pairingSeenMessage, REMOTE_WORLD, STATUS_ITEM, STATUS_PANEL, STATUS_PLUGIN } from '../contract/world'
+import { BAR_ITEM, BAR_PLUGIN, CONSENT_ITEM, CONSENT_PLUGIN, FEED_VERSION, HISTORY_WORLD, noMachineMessage, pairingSeenMessage, REMOTE_WORLD, STATUS_ITEM, STATUS_PANEL, STATUS_PLUGIN, THIS_WINDOW } from '../contract/world'
 import { createFakeApiary, FIXTURE_PROJECTS, FIXTURE_SESSIONS, fakeRef, message, type FakeSession } from './fakeApiary'
 
 // The fake against the shared behavioural spec; the real main process runs the same spec in
@@ -56,8 +56,16 @@ defineBridgeContract('fakeApiary', async ({ imported = true, longSessionMessages
     openedUrls: () => [...fake.state.opened],
     copied: () => [...fake.state.copied],
     editing: () => fake.callsTo('editCommand').map(([command]) => command).filter(isEditCommand),
+    windowsClosed: () => fake.state.windowCloseConfirms + fake.state.windowsClosedAtOnce,
     rightClick: (params: ContextMenuParamsLike) => { fake.emit('contextMenuRequested', contextMenuRequestFrom(params)) },
     outside: {
+      // As main's CloseGuard: a window with two tabs or more asks first, while the setting is on.
+      clickWindowClose: () => {
+        const tabs = fake.state.tabs.filter((t) => t.windowNumber === THIS_WINDOW.number).length
+        if (fake.state.settings.confirmCloseWindowWithTabs && tabs >= 2) fake.emit('windowCloseRequested', tabs)
+        else fake.state.windowsClosedAtOnce += 1
+        return Promise.resolve()
+      },
       linkOutsideHome: (name) => { fake.state.homeLinks.add(name); return Promise.resolve() },
       commitLocally: () => { main().ahead += 1; return Promise.resolve() },
       advanceRemote: () => { main().pending += 1; return Promise.resolve() },

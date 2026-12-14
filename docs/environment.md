@@ -65,7 +65,7 @@ carry it: `tests/unit/architecture/noTestBuildMarker.test.ts` fails if `package.
 | `search.db` (+ `-wal`/`-shm`) | `main/search/` — the FTS5 index (derived, rebuildable) |
 | `knowledge.db` (+ `-wal`/`-shm`) | `main/knowledge/` — topic digests; costly to make, so not rebuilt with the search index |
 | `settings.json` | `main/settings.ts`. Privacy: `gdprStrictMode` (default true), `privacyConsents` (per feature: when and `user`/`migrated`) and `dataRetentionDays` (default 30, 1 to 3650), all machine settings. The retention sweeper (`main/privacy/retentionSweeper.ts`) enforces the days 60 s after start and every 24 h, in or out of privacy mode |
-| `session-layout.json` | `main/windows/sessionLayoutStore.ts` |
+| `session-layout.json` | `main/windows/sessionLayoutStore.ts` — every open window's panes, tabs and bounds, and `closed`: the last 10 windows closed while others stayed open, for File → Reopen Closed Window |
 | `themes.json` | `main/theme/` (`ThemeStore`) |
 | `pets.json` | `main/pets/` (`PetStore`) — whether pets are on, every installed pet, where it stands and the number of the window it is out in (`window`; absent before 1.41, read as unassigned) |
 | `library-state.json` | `main/library/libraryStateService.ts` — the sessions library's arrangement (pins, groups, folder order, Recent dismissals) and reading preferences (each chat's settings, hide tool calls), mirrored to remote windows; see [library-state](architecture/library-state.md) |

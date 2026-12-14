@@ -4,6 +4,8 @@ import type { SettingsDraft } from '../../../state/settingsStore'
 import { CheckboxSetting } from '../fields/CheckboxSetting'
 import { RemoteAccessSetting } from './RemoteAccessSetting'
 import { isLinux } from '../../../ui/platform'
+import { saveInstantSetting } from '../../../state/settingsStore'
+import { surface } from '../../../state/policy'
 
 
 export function GeneralSection(
@@ -64,6 +66,18 @@ export function GeneralSection(
           to this one.
         </>
       )}
+    />
+    )}
+    {machineHost === null && (
+    <CheckboxSetting
+      testId="setting-confirm-close-window"
+      checked={draft.confirmCloseWindowWithTabs}
+      onChange={(checked) => {
+        patch({ confirmCloseWindowWithTabs: checked })
+        surface(saveInstantSetting({ confirmCloseWindowWithTabs: checked }), 'Could not save the setting')
+      }}
+      label="Ask before closing a window with more than one tab"
+      help="Like a browser: closing such a window by its X asks first. File → Reopen Closed Window brings a closed window back either way."
     />
     )}
     {machineHost === null && isLinux() && <XWaylandSetting checked={draft.linuxXWayland} onChange={(checked) => { patch({ linuxXWayland: checked }) }} />}

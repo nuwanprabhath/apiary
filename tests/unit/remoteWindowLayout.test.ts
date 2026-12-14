@@ -24,6 +24,7 @@ describe('a remote window\'s layout and tabs', () => {
       // The window manager knows only real windows' ids: a virtual id has no number.
       windowNumberFor: () => null,
       requireWindowWidth: null,
+    confirmWindowClose: null,
       activeTabs: {},
     } as unknown as TabsDeps
     const { handlers, listeners, dispose } = tabsHandlers(deps)

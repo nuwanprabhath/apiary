@@ -48,7 +48,9 @@ import { FolderBrowser } from '../../../src/main/folders/folderBrowser'
 import { LibraryStateService } from '../../../src/main/library/libraryStateService'
 import type { VirtualContentsRegistry } from '../../../src/main/remote/virtualContents'
 import { at } from '../../contract/must'
-import { fakeContents, loopback, resetLoopback } from './electronLoopback'
+import { fakeContents, fakeWindow, loopback, resetLoopback } from './electronLoopback'
+import { CloseGuard } from '../../../src/main/windows/closeConfirm'
+import { sendEvent } from '../../../src/main/windows/sendEvent'
 import { loopbackConnectingOutside, seedRemoteHosts } from './remoteHome'
 
 /**
@@ -286,6 +288,15 @@ export async function buildLoopbackWorld(
   const proactive = createProactive({ paths: { proactiveFile: join(home, 'proactive.json'), proactiveActionsFile: join(home, 'proactive-actions.json'), investigationGuardDir: join(home, 'investigation-guard') }, settings, resourcesDir: join(home, 'resources'),
     // The scan's canned findings, the fake's too: never the knowledge index.
     history: () => Promise.resolve(structuredClone(HISTORY_WORLD)) })
+  // What `WindowManager` builds for every window it opens.
+  const closeGuard = new CloseGuard({
+    isQuitting: () => false,
+    setting: () => settings.get().confirmCloseWindowWithTabs,
+    tabs: (n) => tabRegistry.countIn(n),
+    ask: (win, tabs) => { sendEvent(win.webContents, IPC.windowCloseRequested, tabs) },
+    log: () => {},
+  })
+  closeGuard.watch(fakeWindow, THIS_WINDOW.number, false)
   const ipc = registerIpc({
     senderPolicy: UNCHECKED_SENDERS,
     remoteServer, remotePairing, remoteClient,
@@ -316,6 +327,7 @@ export async function buildLoopbackWorld(
     tabRegistry,
     windowNumberFor: (id) => (id === fakeContents.id ? THIS_WINDOW.number : null),
     requireWindowWidth: null,
+    confirmWindowClose: (win) => { closeGuard.confirm(win) },
     pickFolder: async () => (cancelPicker ? null : picked),
     updater: createUpdater(settings, { fakeUpdate: FEED_VERSION, fakeUpdateMode: undefined, fakeUpdateFile: undefined }, false),
     theme: {
@@ -347,8 +359,10 @@ export async function buildLoopbackWorld(
     openedUrls: () => [...loopback.openedUrls],
     copied: () => [...loopback.copiedText],
     editing: () => [...loopback.editLog],
+    windowsClosed: () => loopback.windowsClosed,
     rightClick: (params: ContextMenuParamsLike) => { for (const fn of loopback.contextMenuListeners) fn({}, params) },
     outside: {
+      clickWindowClose: () => { fakeWindow.close(); return Promise.resolve() },
       linkOutsideHome: async (name) => {
         const elsewhere = mkdtempSync(join(tmpdir(), 'apiary-contract-elsewhere-'))
         outsideDirs.push(elsewhere)

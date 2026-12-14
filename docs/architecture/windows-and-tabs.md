@@ -81,6 +81,16 @@ A window comes back on its monitor, at its size, maximised or full screen if it 
 - **The test.** `npm run test:windows` (`tests/windows/`) checks all this on an Ubuntu 26.04 X11
   desktop with two monitors.
 
+**Closing a window, and getting it back.** Closing a window with two tabs or more by its X (or
+Cmd+W) asks first, as a browser does: `CloseGuard` (`windows/closeConfirm.ts`) holds the `close`
+and sends `windowCloseRequested`; the page's dialog answers with `windowCloseConfirm`. A quit, a
+remote window, a page that has crashed or stopped answering, or the `confirmCloseWindowWithTabs`
+setting off closes at once. A window closed while others stay open is copied to the store's
+`closed` list at once (`archiveWindow`, newest first, 10 kept), and File → Reopen Closed Window
+(`app/closedWindowsMenu.ts`) opens it again under a new number (`reopenClosedWindow` in
+`app/restoreWindows.ts`). Windows that close inside `closeGraceMs` of the last one are a quit: they
+leave the list (`unarchive`) and come back at the next launch instead.
+
 Resuming a session that was genuinely running at quit does not respawn it: `AppService.resume()`
 checks `PtyManager.has()` first, the same guard `openShell()` already used, and attaches instead —
 otherwise two windows racing to restore the same `live` session at once would each try to spawn

@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.109.8] - 2026-12-14
+
+### Added
+
+- Closing a window that has two tabs or more by its X (or Cmd+W) asks first, as a browser does, with a "Don't ask again" box. Settings → General → "Ask before closing a window with more than one tab" turns it on or off. Quitting Apiary never asks.
+- File → Reopen Closed Window lists the last 10 windows closed while others stayed open, by their tabs and the time they closed, and opens one again with its tabs and columns. The list survives a restart.
+
 ## [1.109.7] - 2026-12-14
 
 ### Changed

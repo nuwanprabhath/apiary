@@ -347,6 +347,8 @@ export const IPC = {
   /** How wide this window must be for its panes to fit at their minimum (CSS px): main raises the
    *  window's minimum width to it, and widens the window when it is narrower. */
   requireWindowWidth: send<[width: number]>('apiary:require-window-width', tuple(num)),
+  windowCloseRequested: event<[tabs: number]>('apiary:window-close-requested'),
+  windowCloseConfirm: invoke<[], void>('apiary:window-close-confirm', tuple()),
   /** What an issue or merge request link's hover card shows, read through `glab`/`gh`; null when the URL is none or it cannot be read. */
   forgeRefDetails: invoke<[url: string], ForgeRefDetails | null>('apiary:forge-ref-details', tuple(str)),
   /** Branches and naming facts for the "New worktree" dialog on a sidebar folder. */
@@ -579,11 +581,6 @@ export type LocalKey = { [K in IpcKey]: Spec[K] extends Local<unknown[], unknown
 export type ArgsOf<K extends IpcKey> = Spec[K] extends Invoke<infer A, unknown> | Send<infer A> | Local<infer A, unknown> ? A : never
 export type ResultOf<K extends InvokeKey | LocalKey> = Spec[K] extends Invoke<unknown[], infer R> | Local<unknown[], infer R> ? R : never
 export type PayloadOf<K extends EventKey> = Spec[K] extends EventSpec<infer P> ? P : never
-
-/** The wire name of every channel, for e2e and tests. */
-export const CHANNELS = Object.fromEntries(
-  Object.entries(IPC).flatMap(([k, s]) => (s.kind === 'local' ? [] : [[k, s.channel] as const])),
-) as { [K in Exclude<IpcKey, LocalKey>]: Spec[K] extends { channel: infer C } ? C : never }
 
 /**
  * What `window.apiary` is: derived, so it can never disagree with what main registers.

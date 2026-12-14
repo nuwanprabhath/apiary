@@ -96,6 +96,8 @@ export interface Container {
   tabRegistry: TabRegistry
   windowManager: WindowManager
   service: AppService
+  /** A session's title for a menu line (File → Reopen Closed Window); null for an unknown id. */
+  sessionTitle: (sessionId: string) => string | null
   /** Chat mode and the plugins, which their handlers take directly rather than through `service`. */
   chat: ChatService
   plugins: PluginService
@@ -271,7 +273,16 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     themeStore, themeGenerator, petStore, petService, petPlacement, activeTabs, remoteServer, remotePairing,
     virtualContents, remoteWindows, remoteClient, hostDirectory, library, accounts, knowledge, privacy,
     residents, driving, schedules, slack, proactive, proactiveRuntime, memory, playbooks,
+    sessionTitle: sessionTitleFrom(store),
   }, store)
+}
+
+/** A session's title for a menu line: its own, else its first prompt; null for an unknown id. */
+function sessionTitleFrom(store: SessionStore): (sessionId: string) => string | null {
+  return (sessionId) => {
+    const found = store.getSession(sessionId)
+    return found === null ? null : found.title ?? found.firstPrompt ?? null
+  }
 }
 
 /** The library state, seeded once from what an older settings file held for its keys; every change reaches every window. */

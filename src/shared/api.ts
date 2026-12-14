@@ -4,7 +4,8 @@
  * `main/ipc/registrar.ts` share. Both derive from `shared/ipc/contract.ts`; this file only
  * re-exports them and the payload types from `shared/domain/*` and `shared/theme/*`.
  */
-export { CHANNELS, IPC, type ApiaryApi } from './ipc/contract'
+export { IPC, type ApiaryApi } from './ipc/contract'
+export { CHANNELS } from './ipc/channels'
 
 export type { DiscoveredSession } from './domain/session'
 export type { TabTransfer, ActiveTabPayload } from './domain/tabs'

@@ -1012,3 +1012,6 @@ button.folder-crumb:hover:not(:disabled) { background: var(--selected); color: v
 .playbook-errors { display: flex; flex-direction: column; gap: var(--space-xs); }
 .playbook-editor-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md); }
 .playbook-editor-actions { display: flex; flex-wrap: wrap; gap: var(--space-md); }
+
+/* Closing a window with tabs: "Don't ask again" sits at the left of the buttons, as a browser has it. */
+.window-close-dont-ask { display: flex; align-items: center; gap: var(--space-sm); margin-right: auto; color: var(--muted); }

@@ -5,6 +5,7 @@ import type { UpdateStatusPayload } from '@shared/api'
 import { AccountSwitchHost } from '../chat'
 import { ConflictDialog } from './ConflictDialog'
 import { DialogBoundary } from './DialogBoundary'
+import { ErrorBoundary } from '../../ui/ErrorBoundary'
 import { DeleteSessionDialog } from './DeleteSessionDialog'
 import { MoveSessionDialog } from './MoveSessionDialog'
 import { ImportDialog } from './ImportDialog'
@@ -19,6 +20,7 @@ import { moveSession, saveSessionNote } from '../../state/sessions'
 import { surface } from '../../state/policy'
 import { closeScheduleDialog, useScheduleDialog } from '../../state/scheduleStore'
 import { ScheduleDialog } from '../schedule'
+import { WindowCloseDialogHost } from './WindowCloseDialog'
 
 /**
  * Renders whichever dialogs `useDialogs` has open. Move and note finish here; the ones that change
@@ -53,8 +55,7 @@ export function DialogHost({
   const { requestedPicker, conflict, newWorktreeFor, changeBranchFor, deleteTarget, moveTarget, importOpen, settingsSection, settingsPlaybook, noteTarget } = state
   return (
     <>
-      <AccountSwitchHost />
-      <ScheduleDialogHost />
+      <SelfHostedDialogs />
       {requestedPicker !== null && (
         <ArrangePicker
           request={requestedPicker}
@@ -192,5 +193,16 @@ function ArrangePicker({ request, currentPreset, isTabOpen, onPlace, onClose }: 
         onClose={onClose}
       />
     </DialogBoundary>
+  )
+}
+
+/** The dialogs that open on an event of their own, not on `useDialogs` state; each has its own boundary too. */
+function SelfHostedDialogs(): JSX.Element {
+  return (
+    <ErrorBoundary label="A dialog" fallback={null}>
+      <AccountSwitchHost />
+      <ScheduleDialogHost />
+      <WindowCloseDialogHost />
+    </ErrorBoundary>
   )
 }

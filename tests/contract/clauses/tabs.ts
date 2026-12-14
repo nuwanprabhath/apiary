@@ -129,4 +129,32 @@ export function defineTabClauses(ctx: Ctx): void {
       expect(ctx.heard.count('tabClaimed')).toBe(0)
     })
   })
+  describe('closing the window by its X', () => {
+    it('closes a window with one tab at once', async (t) => {
+      skipOnRemote(t, ctx.bridge, 'closing a copied window closes nothing on the work machine')
+      ctx.api.reportTabs([tab(STD.csv.id)])
+      await ctx.bridge.outside.clickWindowClose()
+      expect(ctx.heard.count('windowCloseRequested')).toBe(0)
+      expect(ctx.bridge.windowsClosed()).toBe(1)
+    })
+
+    it('asks first for a window with two tabs, closing it only once confirmed', async (t) => {
+      skipOnRemote(t, ctx.bridge, 'closing a copied window closes nothing on the work machine')
+      ctx.api.reportTabs([tab(STD.csv.id), tab(STD.switcher.id)])
+      await ctx.bridge.outside.clickWindowClose()
+      expect(ctx.heard.payloads('windowCloseRequested')).toEqual([[2]])
+      expect(ctx.bridge.windowsClosed()).toBe(0)
+      await ctx.api.windowCloseConfirm()
+      expect(ctx.bridge.windowsClosed()).toBe(1)
+    })
+
+    it('closes at once with "ask before closing" turned off', async (t) => {
+      skipOnRemote(t, ctx.bridge, 'closing a copied window closes nothing on the work machine')
+      await ctx.api.settingsSet({ ...(await ctx.api.settingsGet()), confirmCloseWindowWithTabs: false })
+      ctx.api.reportTabs([tab(STD.csv.id), tab(STD.switcher.id)])
+      await ctx.bridge.outside.clickWindowClose()
+      expect(ctx.heard.count('windowCloseRequested')).toBe(0)
+      expect(ctx.bridge.windowsClosed()).toBe(1)
+    })
+  })
 }

@@ -183,6 +183,8 @@ export const CHANNEL_SCOPES = {
   themeChanged: 'local',
   setTitleBarColors: 'local',
   requireWindowWidth: 'local',
+  windowCloseRequested: 'local',
+  windowCloseConfirm: 'local',
   // The whole payload, `screen` keys included: the This-Mac view of Settings.
   settingsGet: 'local',
   settingsSet: 'local',

@@ -11,8 +11,8 @@ describe('setting scopes', () => {
     expect(['machine', 'screen']).toContain(SETTINGS[key].scope)
   })
 
-  it('the look of this screen is screen-scoped, and nothing else is', () => {
-    expect([...SCREEN_SETTING_KEYS].sort()).toEqual(['busyAnimation', 'busyAnimationColor', 'linuxXWayland', 'motion', 'proofingLanguage', 'systemTitleBar'])
+  it('the look of this screen and how its windows close are screen-scoped, and nothing else is', () => {
+    expect([...SCREEN_SETTING_KEYS].sort()).toEqual(['busyAnimation', 'busyAnimationColor', 'confirmCloseWindowWithTabs', 'linuxXWayland', 'motion', 'proofingLanguage', 'systemTitleBar'])
   })
 
   it('machinePayload keeps only the machine keys', () => {

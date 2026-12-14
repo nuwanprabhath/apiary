@@ -13,6 +13,9 @@ import { fireAndForget } from '../log/fireAndForget'
 import type { SessionLayoutStore, WindowLayoutRecord, WindowShape } from './sessionLayoutStore'
 import type { TabRegistry } from './tabRegistry'
 import type { TabTransfer } from '@shared/types'
+import { IPC } from '@shared/api'
+import { CloseGuard } from './closeConfirm'
+import { sendEvent } from './sendEvent'
 
 /**
  * A window that shows one session and nothing else (a tab dragged out, or `Move into New Window`).
@@ -39,7 +42,7 @@ export interface OpenedWindow {
 
 /** The settings a window reads, and the one it writes back (the first window's geometry). */
 interface WindowSettings {
-  get(): { windowBounds: WindowBounds | null; systemTitleBar: boolean }
+  get(): { windowBounds: WindowBounds | null; systemTitleBar: boolean; confirmCloseWindowWithTabs: boolean }
   patch(change: { windowBounds: WindowBounds }): unknown
 }
 
@@ -74,19 +77,59 @@ export class WindowManager {
   private mainWindow: BrowserWindow | null = null
   /** `webContents.id` -> window number, so a call carrying only the sender's webContents (`reportTabs`) can be filed under it. */
   private readonly windowNumberByWebContentsId = new Map<number, { number: number; remote: boolean; baseMinWidth: number }>()
-  /** Closed windows whose layout record is waiting out `closeGraceMs` before it is removed. */
-  private readonly pendingRemovals = new Map<number, NodeJS.Timeout>()
+  /**
+   * Closed windows whose layout record is waiting out `closeGraceMs` before it is removed, and when
+   * each was put on the closed list (null: it had nothing to reopen).
+   */
+  private readonly pendingRemovals = new Map<number, { timer: NodeJS.Timeout; closedAt: number | null }>()
+  /** Asks before a window with tabs closes (`asksBeforeClosing`). */
+  private readonly closeGuard: CloseGuard
   /** Told when a local window closes, and whether that is the app quitting (the pets' owners move). */
   private readonly closeListeners: ((number: number, quitting: boolean) => void)[] = []
 
   constructor(deps: WindowManagerDeps) {
     this.deps = deps
+    this.closeGuard = new CloseGuard({
+      isQuitting: deps.isQuitting,
+      setting: () => deps.settingsService.get().confirmCloseWindowWithTabs,
+      tabs: (n) => deps.tabRegistry?.countIn(n) ?? 0,
+      ask: (win, tabs) => { sendEvent(win.webContents, IPC.windowCloseRequested, tabs) },
+      log: (message, data) => { log.info('window', message, data) },
+    })
   }
 
-  /** Every window has closed: those still in their grace period went with the rest, as a quit. */
+  /**
+   * Every window has closed: those still in their grace period went with the rest, as a quit. They
+   * come back at the next launch, so they leave the closed list.
+   */
   private cancelPendingRemovals(): void {
-    for (const timer of this.pendingRemovals.values()) clearTimeout(timer)
+    for (const { timer, closedAt } of this.pendingRemovals.values()) {
+      clearTimeout(timer)
+      if (closedAt !== null) this.deps.sessionLayoutStore?.unarchive(closedAt)
+    }
     this.pendingRemovals.clear()
+  }
+
+  /**
+   * A closed window is being reopened: its old record goes now rather than after the grace, so a
+   * quit inside the grace does not restore it beside the reopened copy.
+   */
+  dropPendingRemoval(windowNumber: number, closedAt: number): void {
+    const pending = this.pendingRemovals.get(windowNumber)
+    if (pending?.closedAt !== closedAt) return
+    clearTimeout(pending.timer)
+    this.pendingRemovals.delete(windowNumber)
+    this.deps.sessionLayoutStore?.removeWindow(windowNumber)
+  }
+
+  /** The number the next window opened gets, for a reopened window that must not reuse its old one. */
+  nextNumber(): number {
+    return this.windowsOpened + 1
+  }
+
+  /** The person confirmed closing `win` (`windowCloseConfirm`): it closes without asking again. */
+  confirmClose(win: BrowserWindow): void {
+    this.closeGuard.confirm(win)
   }
 
   /** A closed window's record: kept when it was the last one, otherwise dropped after the grace. */
@@ -97,12 +140,15 @@ export class WindowManager {
     if (remaining === 0) {
       this.cancelPendingRemovals()
     } else if (!isQuitting() && !remote) {
-      this.pendingRemovals.set(windowNumber, setTimeout(() => {
+      // Listed for File → Reopen Closed Window at once, not after the grace.
+      const closedAt = sessionLayoutStore?.archiveWindow(windowNumber, Date.now()) ?? null
+      const timer = setTimeout(() => {
         this.pendingRemovals.delete(windowNumber)
         if (isQuitting() || BrowserWindow.getAllWindows().length === 0) return
         sessionLayoutStore?.removeWindow(windowNumber)
         log.info('window', 'forgotten: closed while others stayed open', { number: windowNumber })
-      }, this.deps.closeGraceMs ?? closeGraceMs(process.platform)))
+      }, this.deps.closeGraceMs ?? closeGraceMs(process.platform))
+      this.pendingRemovals.set(windowNumber, { timer, closedAt })
     }
   }
 
@@ -243,6 +289,7 @@ export class WindowManager {
     this.windowNumberByWebContentsId.set(webContentsId, { number: windowNumber, remote: remote !== undefined, baseMinWidth: detached ? 520 : 900 })
     this.mainWindow = win
     win.on('focus', () => { this.mainWindow = win })
+    this.closeGuard.watch(win, windowNumber, remote !== undefined)
 
     // Only the first window's geometry goes to settings.json (with several open, the last one moved
     // would silently decide); the session-layout store gets every window's. Debounced: `move` and

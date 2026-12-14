@@ -45,6 +45,11 @@ export class TabRegistry {
     this.notify()
   }
 
+  /** How many tabs window `windowNumber` last reported. */
+  countIn(windowNumber: number): number {
+    return this.byWindow.get(windowNumber)?.length ?? 0
+  }
+
   list(): OpenTab[] {
     return [...this.byWindow.values()].flat()
   }

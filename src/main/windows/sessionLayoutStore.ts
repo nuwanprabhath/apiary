@@ -25,7 +25,16 @@ export interface WindowLayoutRecord extends WindowLayoutReport {
   hasLayout: boolean
 }
 
-interface SessionLayoutFile { windows: WindowLayoutRecord[] }
+/** A window closed while others stayed open, kept for File → Reopen Closed Window. */
+export interface ClosedWindowRecord extends WindowLayoutRecord {
+  /** When it closed, in ms; also its id in the list (numbers repeat across runs). */
+  closedAt: number
+}
+
+interface SessionLayoutFile { windows: WindowLayoutRecord[]; closed?: ClosedWindowRecord[] }
+
+/** How many closed windows File → Reopen Closed Window lists. */
+const CLOSED_WINDOWS_KEPT = 10
 
 function isWindowBounds(v: unknown): v is WindowBounds {
   return isRecord(v) && isFiniteNumber(v.x) && isFiniteNumber(v.y)
@@ -44,6 +53,15 @@ function isWindowRecord(v: unknown): v is WindowLayoutRecord {
     && typeof v.hasLayout === 'boolean'
 }
 
+function isClosedRecord(v: unknown): v is ClosedWindowRecord {
+  return isWindowRecord(v) && isRecord(v) && isFiniteNumber(v.closedAt)
+}
+
+/** How many tabs the record's layout holds. */
+function recordTabCount(record: WindowLayoutReport): number {
+  return record.layout.panes.reduce((n, pane) => n + pane.tabs.length, 0)
+}
+
 /**
  * The on-disk record as a `JsonStore`: an empty file on anything unreadable or malformed. The
  * caller (main/index.ts) treats an empty file like "no record for this window" and opens a single
@@ -53,7 +71,9 @@ function createLayoutFileStore(file: string): JsonStore<SessionLayoutFile> {
   return new JsonStore<SessionLayoutFile>({
     file,
     version: 1,
-    parse: (raw) => (isRecord(raw) && Array.isArray(raw.windows) ? { windows: raw.windows.filter(isWindowRecord) } : { windows: [] }),
+    parse: (raw) => (isRecord(raw) && Array.isArray(raw.windows)
+      ? { windows: raw.windows.filter(isWindowRecord), closed: Array.isArray(raw.closed) ? raw.closed.filter(isClosedRecord) : [] }
+      : { windows: [] }),
     fallback: () => ({ windows: [] }),
   })
 }
@@ -62,8 +82,18 @@ export interface SessionLayoutStore {
   reportLayout(report: WindowLayoutReport): void
   reportBounds(windowNumber: number, bounds: WindowBounds, shape?: WindowShape): void
   removeWindow(windowNumber: number): void
+  /**
+   * Copies the window's record to the closed list, newest first, and returns its `closedAt`; null
+   * when it has no record or no tabs. The record itself stays until `removeWindow`.
+   */
+  archiveWindow(windowNumber: number, closedAt: number): number | null
+  /** Takes a closed window back off the list: it came back by a quit (`index.ts` restores it) or a reopen. */
+  unarchive(closedAt: number): ClosedWindowRecord | null
+  closedWindows(): ClosedWindowRecord[]
+  /** `listener` hears every change of the closed list. */
+  onClosedChange(listener: () => void): void
   flush(): void
-  snapshot(): SessionLayoutFile
+  snapshot(): { windows: WindowLayoutRecord[] }
 }
 
 const EMPTY_BOUNDS: WindowBounds = { x: 0, y: 0, width: 1400, height: 900 }
@@ -75,13 +105,14 @@ const EMPTY_BOUNDS: WindowBounds = { x: 0, y: 0, width: 1400, height: 900 }
  */
 export function createSessionLayoutStore(file: string, writeDelayMs = 500): SessionLayoutStore {
   const fileStore = createLayoutFileStore(file)
-  const windows = new Map<number, WindowLayoutRecord>(
-    fileStore.load().windows.map((w) => [w.number, w]),
-  )
+  const loaded = fileStore.load()
+  const windows = new Map<number, WindowLayoutRecord>(loaded.windows.map((w) => [w.number, w]))
+  let closed: ClosedWindowRecord[] = loaded.closed ?? []
+  const closedListeners: (() => void)[] = []
   /** A read-only home directory should not crash the app. */
   const write = (): void => {
     try {
-      fileStore.save({ windows: [...windows.values()] })
+      fileStore.save({ windows: [...windows.values()], closed })
     } catch (e) {
       log.warn('layout', 'could not write the window layout', { error: errorMessage(e) })
     }
@@ -115,6 +146,28 @@ export function createSessionLayoutStore(file: string, writeDelayMs = 500): Sess
     removeWindow(windowNumber) {
       windows.delete(windowNumber)
       scheduleWrite()
+    },
+    archiveWindow(windowNumber, closedAt) {
+      const record = windows.get(windowNumber)
+      if (record === undefined || !record.hasLayout || recordTabCount(record) === 0) return null
+      closed = [{ ...record, closedAt }, ...closed.filter((c) => c.closedAt !== closedAt)].slice(0, CLOSED_WINDOWS_KEPT)
+      scheduleWrite()
+      for (const listener of closedListeners) listener()
+      return closedAt
+    },
+    unarchive(closedAt) {
+      const found = closed.find((c) => c.closedAt === closedAt) ?? null
+      if (found === null) return null
+      closed = closed.filter((c) => c !== found)
+      scheduleWrite()
+      for (const listener of closedListeners) listener()
+      return found
+    },
+    closedWindows() {
+      return [...closed]
+    },
+    onClosedChange(listener) {
+      closedListeners.push(listener)
     },
     flush() {
       if (timer !== null) { clearTimeout(timer); timer = null }

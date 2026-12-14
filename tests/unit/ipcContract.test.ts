@@ -1,5 +1,6 @@
 import { describe, it, expect, expectTypeOf } from 'vitest'
-import { CHANNELS, IPC, type InvokeKey, type SendKey } from '@shared/ipc/contract'
+import { IPC, type InvokeKey, type SendKey } from '@shared/ipc/contract'
+import { CHANNELS } from '@shared/ipc/channels'
 import type { Handlers, Listeners } from '../../src/main/ipc/registrar'
 
 /**
@@ -214,6 +215,8 @@ describe('the IPC contract', () => {
       appMenuInvoke: 'apiary:app-menu-invoke',
       setTitleBarColors: 'apiary:set-title-bar-colors',
       requireWindowWidth: 'apiary:require-window-width',
+      windowCloseRequested: 'apiary:window-close-requested',
+      windowCloseConfirm: 'apiary:window-close-confirm',
       newSessionInPickedFolder: 'apiary:new-session-in-picked-folder',
       worktreeCreateOptions: 'apiary:worktree-create-options',
       forgeRefDetails: 'apiary:forge-ref-details',

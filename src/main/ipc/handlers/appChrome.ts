@@ -8,14 +8,17 @@ import type { Handlers, Listeners } from '../registrar'
 /** More than any screen: a width past this is a bad report, not a layout. */
 const MAX_REQUIRED_WIDTH = 20_000
 
-type HandledKeys = 'appMenu' | 'appMenuInvoke'
+type HandledKeys = 'appMenu' | 'appMenuInvoke' | 'windowCloseConfirm'
 type ListenedKeys = 'setTitleBarColors' | 'requireWindowWidth'
 
 /**
  * The themed title bar's two needs from main: the application menu to draw (and a way to run an
  * item from it), and a way to colour the OS-drawn window controls that sit over the bar.
  */
-export function appChromeHandlers(deps: { requireWindowWidth: ((win: BrowserWindow, width: number) => void) | null }): { handlers: Pick<Handlers, HandledKeys>; listeners: Pick<Listeners, ListenedKeys> } {
+export function appChromeHandlers(deps: {
+  requireWindowWidth: ((win: BrowserWindow, width: number) => void) | null
+  confirmWindowClose: ((win: BrowserWindow) => void) | null
+}): { handlers: Pick<Handlers, HandledKeys>; listeners: Pick<Listeners, ListenedKeys> } {
   const isMac = process.platform === 'darwin'
   return {
     handlers: {
@@ -30,6 +33,10 @@ export function appChromeHandlers(deps: { requireWindowWidth: ((win: BrowserWind
         // Electron types `click` as a bare `Function`; this is the signature it calls it with.
         const click = item.click as (event: KeyboardEvent, window?: BrowserWindow, contents?: WebContents) => void
         click({ triggeredByAccelerator: false }, win, e.sender)
+      },
+      windowCloseConfirm: (e) => {
+        const win = BrowserWindow.fromWebContents(e.sender)
+        if (win !== null) deps.confirmWindowClose?.(win)
       },
     },
     listeners: {

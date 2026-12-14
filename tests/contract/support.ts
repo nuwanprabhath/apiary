@@ -37,10 +37,14 @@ export interface Bridge {
   copied(): string[]
   /** The edits the window was asked to make, in order, as main ran them (`editCommand`). */
   editing(): EditCommand[]
+  /** How many times the window under test has closed (it stays usable: a clause never needs it after). */
+  windowsClosed(): number
   /** A right-click the page does not answer itself, as Chromium reports it to main. */
   rightClick(params: ContextMenuParamsLike): void
   /** What happens in the world outside the app, which no call can cause. */
   outside: {
+    /** The person clicks the window's X (or presses Cmd+W): the operating system asks it to close. */
+    clickWindowClose(): Promise<void>
     /** A link named `name` appears in home that leads to a folder outside it. */
     linkOutsideHome(name: string): Promise<void>
     /** A commit is made in the repository's `main` (in a terminal, say) and not pushed. */

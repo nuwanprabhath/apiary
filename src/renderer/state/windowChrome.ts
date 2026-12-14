@@ -1,5 +1,6 @@
 import type { AppMenuNode } from '@shared/domain/windowChrome'
 import { bestEffort, surface } from './policy'
+import { saveInstantSetting } from './settingsStore'
 
 /** The application menu main built, for the themed title bar to draw. No menu is better than a
  *  broken one, so a failed read is logged and answers empty. */
@@ -21,3 +22,10 @@ export function requireWindowWidth(width: number): void {
 export const onToggleSidebar = (cb: () => void): (() => void) => window.apiary.onToggleSidebar(cb)
 /** Apiary → Settings… */
 export const onOpenSettingsDialog = (cb: () => void): (() => void) => window.apiary.onOpenSettingsDialog(cb)
+/** Main held back this window's close to ask first; `cb` gets the window's tab count. */
+export const onWindowCloseRequested = (cb: (tabs: number) => void): (() => void) => window.apiary.onWindowCloseRequested(cb)
+/** Closes this window after the person confirmed; with `dontAskAgain` no window asks from now on. */
+export async function confirmWindowClose(dontAskAgain: boolean): Promise<void> {
+  if (dontAskAgain) await saveInstantSetting({ confirmCloseWindowWithTabs: false })
+  await window.apiary.windowCloseConfirm()
+}

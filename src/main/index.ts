@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, dialog, session, webContents, type WebContents } from 'electron'
+import { app, BrowserWindow, dialog, session, webContents, type WebContents } from 'electron'
 import { errorMessage } from '@shared/errors'
 import { randomBytes } from 'node:crypto'
 import { homedir, hostname } from 'node:os'
@@ -16,7 +16,7 @@ import { createContainer } from './app/container'
 import { startBackgroundWork } from './app/backgroundWork'
 import { containerPaths } from './app/containerPaths'
 import { resolveResourcesDir } from './app/resourcesDir'
-import { buildMenu } from './app/menu'
+import { installAppMenu } from './app/appMenu'
 import { writeZshShim } from './pty/promptPath'
 import { writeLinkHelper } from './pty/linkHelper'
 import type { ThemeGenerator } from './theme/themeGenerator'
@@ -38,7 +38,6 @@ import { broadcast, registerBroadcastSkip, registerBroadcastTargets } from './wi
 import type { Container } from './app/container'
 import type { KnowledgeParts } from './app/knowledgeContainer'
 import type { RemoteClientService } from './remote/remoteClientService'
-import type { RemoteHost } from '@shared/domain/remote'
 import type { Dispatcher } from './ipc/registrar'
 import { rendererEntryFile } from './ipc/ipcSenderGuard'
 import { fireAndForget } from './log/fireAndForget'
@@ -309,6 +308,7 @@ async function start(): Promise<void> {
     sessionLayoutStore, layoutFlushCoordinator,
     tabRegistry, windowNumberFor: (id) => windowManager!.windowNumberFor(id),
     requireWindowWidth: (win, width) => { windowManager!.requireWidth(win, width) },
+    confirmWindowClose: (win) => { windowManager!.confirmClose(win) },
     activeTabs: container.activeTabs,
     // `parseRuntimeEnv` keeps the dev-server URL out of a packaged build, so the origin is null there.
     senderPolicy: { devServerOrigin: env.rendererUrl ? new URL(env.rendererUrl).origin : null, rendererFile: rendererEntryFile(dirname) },
@@ -343,28 +343,12 @@ async function start(): Promise<void> {
   setAutoImportInterval(settings.autoImportIntervalMinutes)
   // Before any window: a window with the themed title bar asks for this menu as it first renders
   // (see TitleBar.tsx), and on Linux a menu attached after a window exists can re-show its GTK bar.
-  const installMenu = (hosts: RemoteHost[]): void => { Menu.setApplicationMenu(
-    buildMenu(
-      () => sendEvent(windowManager?.front()?.webContents, IPC.openImportDialog),
-      () => {
-        const refresh = service?.refresh().then(() => broadcast(IPC.treeChanged, { sessions: null }))
-        if (refresh) fireAndForget(refresh, 'rescan')
-      },
-      () => sendEvent(windowManager?.front()?.webContents, IPC.openSettingsDialog),
-      () => { void onNewSessionInFolder() },
-      () => windowManager!.create(),
-      () => {
-        // A manual check shows its answer, "up to date" and errors included.
-        windowManager?.front()?.show()
-        void updater?.check({ manual: true })
-      },
-      () => sendEvent(windowManager?.front()?.webContents, IPC.toggleSidebar),
-      () => { resetTheme('menu') },
-      { hosts, onOpenHost: (host) => { openRemoteHost(container.remoteClient, host) }, onOtherHost: showRemoteDialog },
-    ),
-  ) }
-  installMenu(container.hostDirectory.snapshot())
-  container.hostDirectory.subscribe(installMenu) // rebuilt as the host cache changes
+  installAppMenu(container, {
+    newSessionInFolder: () => { void onNewSessionInFolder() },
+    openRemoteHost: (host) => { openRemoteHost(container.remoteClient, host) },
+    otherRemoteHost: showRemoteDialog,
+    resetTheme: (route) => { resetTheme(route) },
+  })
   await isolationProbed
   if (joining) joinBackground(container.remoteClient)
   else restoreWindows(container, shouldOpenFirstWindow(launchMode, false))

@@ -20,7 +20,7 @@ type SessionsApi = Pick<ApiaryApi,
   | 'forkSession' | 'setSessionNote' | 'sessionNote' | 'openShell' | 'openShellForPty' | 'ptyWrite' | 'ptyResize'
   | 'ptyKill' | 'ptyResume' | 'ptyAttach' | 'ptyDetach' | 'ptyAck' | 'ptySnapshot' | 'terminalTypedInput' | 'ptySessions' | 'ptyRunning' | 'sendPrompt'
   | 'saveImage' | 'readImage' | 'vsCodeAvailable' | 'openInVsCode' | 'openMentionedFile' | 'copyToClipboard' | 'copyRichToClipboard' | 'openTerminalLink'
-  | 'logStatus' | 'logReveal' | 'logClear' | 'logWrite' | 'appMenu' | 'appMenuInvoke' | 'setTitleBarColors' | 'requireWindowWidth'>
+  | 'logStatus' | 'logReveal' | 'logClear' | 'logWrite' | 'appMenu' | 'appMenuInvoke' | 'setTitleBarColors' | 'requireWindowWidth' | 'windowCloseConfirm'>
 
 const DAY = 24 * 60 * 60 * 1000
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
@@ -217,5 +217,6 @@ export function sessionsApi(env: Env): SessionsApi {
     appMenuInvoke: async () => {},
     setTitleBarColors: () => {},
     requireWindowWidth: (width) => { state.requiredWindowWidth = width },
+    windowCloseConfirm: async () => { state.windowCloseConfirms += 1 },
   }
 }

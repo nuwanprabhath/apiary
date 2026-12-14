@@ -96,6 +96,8 @@ export interface IpcDeps {
   /** Raises a window's minimum width to what its panes need, widening it if narrower
    *  (`WindowManager.requireWidth`). Null where there is no real window to size. */
   requireWindowWidth: ((win: BrowserWindow, width: number) => void) | null
+  /** Closes the window whose person confirmed it (`WindowManager.confirmClose`). */
+  confirmWindowClose: ((win: BrowserWindow) => void) | null
   /** Classifies each open tab for the Active section; built in the container with what it reads. */
   activeTabs: ActiveTabsService
   /** The native folder picker, over the asking window. Resolves null when cancelled. Injected so
@@ -142,7 +144,7 @@ export function registerIpc(
   const update = updateHandlers(deps)
   const logIpc = logHandlers()
   const theme = themeHandlers(deps.theme)
-  const appChrome = appChromeHandlers({ requireWindowWidth: deps.requireWindowWidth })
+  const appChrome = appChromeHandlers({ requireWindowWidth: deps.requireWindowWidth, confirmWindowClose: deps.confirmWindowClose })
   const pets = petsHandlers(deps.pets)
   const spelling = spellingHandlers(deps.spelling)
   const contextMenu = contextMenuHandlers()

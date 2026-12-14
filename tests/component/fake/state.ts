@@ -259,6 +259,10 @@ export interface FakeState {
   /** The width this window last said its panes need (`requireWindowWidth`); null before it said. A
    *  real window is widened to it, so the UI scenarios widen the viewport the same way. */
   requiredWindowWidth: number | null
+  /** How many times this window confirmed its close (`windowCloseConfirm`). */
+  windowCloseConfirms: number
+  /** How many times this window closed without asking (`Bridge.outside.clickWindowClose`). */
+  windowsClosedAtOnce: number
   /** Sessions whose chat this window has attached (`chatAttach`); `chatChanged` goes only to those. */
   chatAttached: Set<string>
   /** What `terminalBusy` answers, by session id; not busy when absent. */

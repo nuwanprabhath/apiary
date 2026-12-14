@@ -19,6 +19,7 @@ export function buildMenu(
   onToggleSidebar: () => void = () => {},
   onResetTheme: () => void = () => {},
   remote: RemoteMenu = { hosts: [], onOpenHost: () => {}, onOtherHost: () => {} },
+  reopenItems: MenuItemConstructorOptions[] = [],
 ): Menu {
   const isMac = process.platform === 'darwin'
 
@@ -46,6 +47,8 @@ export function buildMenu(
           accelerator: 'CmdOrCtrl+N',
           click: onNewWindow,
         },
+        // A window closed while others stayed open, with its tabs and columns (`closedWindowItems`).
+        { label: 'Reopen Closed Window', submenu: reopenItems },
         // A copy of another machine's Apiary windows, over SSH (docs/proposals/2026-10-10-remote-access.md).
         { label: 'Open Remote Session', submenu: remoteSessionItems(remote.hosts, remote.onOpenHost, remote.onOtherHost) },
         { type: 'separator' },

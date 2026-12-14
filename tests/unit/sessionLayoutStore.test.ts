@@ -144,3 +144,51 @@ describe('the layout file is written atomically (MAIN-16)', () => {
     expect(readdirSync(dir)).toEqual(['session-layout.json'])
   })
 })
+
+describe('SessionLayoutStore closed windows', () => {
+  const twoTabs = { preset: 'single', panes: [{ id: 'col-1', tabs: [
+    { key: 'sess-1', view: 'transcript' as const, shells: [], activeShell: null },
+    { key: 'sess-2', view: 'terminal' as const, shells: [], activeShell: null },
+  ], activeTab: 'sess-1' }] }
+
+  it('keeps a closed window, newest first, across a relaunch, and hands it back once', () => {
+    const store = createSessionLayoutStore(file(), 500)
+    store.reportBounds(1, bounds)
+    store.reportLayout({ number: 1, layout: twoTabs, live: [] })
+    store.reportLayout({ number: 2, layout, live: [] })
+    const heard: number[] = []
+    store.onClosedChange(() => heard.push(store.closedWindows().length))
+
+    expect(store.archiveWindow(1, 1000)).toBe(1000)
+    expect(store.archiveWindow(2, 2000)).toBe(2000)
+    store.removeWindow(1)
+    store.removeWindow(2)
+    vi.advanceTimersByTime(500)
+
+    const relaunched = createSessionLayoutStore(file(), 500)
+    expect(relaunched.snapshot().windows).toEqual([])
+    expect(relaunched.closedWindows().map((c) => [c.number, c.closedAt])).toEqual([[2, 2000], [1, 1000]])
+    expect(must(relaunched.unarchive(1000)).layout).toEqual(twoTabs)
+    expect(relaunched.unarchive(1000)).toBeNull()
+    expect(relaunched.closedWindows().map((c) => c.number)).toEqual([2])
+    expect(heard).toEqual([1, 2])
+  })
+
+  it('keeps no window that had no tabs or never reported a layout, and keeps the newest ten', () => {
+    const store = createSessionLayoutStore(file(), 500)
+    store.reportLayout({ number: 1, layout: { preset: 'single', panes: [{ id: 'col-1', tabs: [], activeTab: null }] }, live: [] })
+    store.reportBounds(2, bounds)
+    expect(store.archiveWindow(1, 1)).toBeNull()
+    expect(store.archiveWindow(2, 2)).toBeNull()
+    expect(store.archiveWindow(9, 3)).toBeNull()
+
+    store.reportLayout({ number: 3, layout: twoTabs, live: [] })
+    for (let at = 1; at <= 12; at++) store.archiveWindow(3, at)
+    expect(store.closedWindows().map((c) => c.closedAt)).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3])
+  })
+
+  it('reads a file from before the closed list as having none', () => {
+    writeFileSync(file(), JSON.stringify({ version: 1, windows: [] }))
+    expect(createSessionLayoutStore(file(), 500).closedWindows()).toEqual([])
+  })
+})
