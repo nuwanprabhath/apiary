@@ -288,7 +288,7 @@ describe('transcript', () => {
     })
 
     it('strikes through only ~~double~~ tildes: a pasted shell prompt with ~ in it stays plain text', async () => {
-      const md = 'nuwan@nuwan-HP:~$ rm -rf /run/media/x && ls -A\nnuwan@nuwan-HP:~$\n\nand ~~gone~~ here'
+      const md = 'dev@Work-Laptop:~$ rm -rf /run/media/x && ls -A\ndev@Work-Laptop:~$\n\nand ~~gone~~ here'
       const session: FakeSession = {
         sessionId: 'cccccccc-cccc-cccc-cccc-ccccccccccc3',
         title: 'Tilde message',
@@ -301,7 +301,7 @@ describe('transcript', () => {
       await until(() => [...document.querySelectorAll('[data-testid="message"]')].some((m) => m.textContent?.includes('gone') === true))
       const struck = [...document.querySelectorAll('del, s')].map((d) => d.textContent)
       expect(struck).toEqual(['gone'])
-      expect(document.body.textContent).toContain('nuwan@nuwan-HP:~$ rm -rf')
+      expect(document.body.textContent).toContain('dev@Work-Laptop:~$ rm -rf')
     })
 
     it('keeps a list\'s own numbers, a table column\'s alignment and a task list\'s checkboxes', async () => {

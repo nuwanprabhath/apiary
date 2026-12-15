@@ -21,8 +21,8 @@ describe('the run before this one', () => {
 
   it("on Linux, the journal's oom-kill line for its scope says memory, with the time it was killed", async () => {
     const journal = [
-      "1796767681.512345 nuwan-HP systemd[2550]: app-apiary-2272268.scope: systemd-oomd killed some process(es) in this unit.",
-      "1796767684.100000 nuwan-HP systemd[2550]: app-apiary-2272268.scope: Failed with result 'oom-kill'.",
+      "1796767681.512345 Work-Laptop systemd[2550]: app-apiary-2272268.scope: systemd-oomd killed some process(es) in this unit.",
+      "1796767684.100000 Work-Laptop systemd[2550]: app-apiary-2272268.scope: Failed with result 'oom-kill'.",
     ].join('\n')
     const asked: string[][] = []
     const run = await previousRun(2272268, 'linux', (file, args) => { asked.push([file, ...args]); return Promise.resolve(journal) })

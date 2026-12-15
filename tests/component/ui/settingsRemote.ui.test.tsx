@@ -35,13 +35,13 @@ afterEach(() => { history.replaceState(null, '', location.pathname) })
 /** Settings and the status bar in a window showing a work machine. */
 describe('UI: a remote window shows the work machine\'s settings and status bar', () => {
   it('settings on the work machine: Sessions, with the switch and the note', async () => {
-    const fake = await renderRemote('nuwan-hp')
+    const fake = await renderRemote('work-laptop')
     await openSettings(fake, 'sessions')
     await reviewUi('settings remote host sessions', {})
   })
 
   it('settings on the work machine: General, remote access read-only', async () => {
-    const fake = await renderRemote('nuwan-hp')
+    const fake = await renderRemote('work-laptop')
     await openSettings(fake, 'general')
     await until(() => document.querySelector('[data-testid="remote-access-readonly"]') !== null)
     await reviewUi('settings remote host general', {})
@@ -54,7 +54,7 @@ describe('UI: a remote window shows the work machine\'s settings and status bar'
   })
 
   it('settings switched to this machine: Themes', async () => {
-    const fake = await renderRemote('nuwan-hp')
+    const fake = await renderRemote('work-laptop')
     fake.emit('openSettingsDialog')
     await until(() => document.querySelector('[data-testid="settings-dialog"]') !== null)
     await userEvent.click(page.getByTestId('settings-machine-this'))
@@ -63,7 +63,7 @@ describe('UI: a remote window shows the work machine\'s settings and status bar'
   })
 
   it('the status bar shows the work machine\'s resident and usage', async () => {
-    await renderRemote('nuwan-hp', (f) => { withRegent(f) })
+    await renderRemote('work-laptop', (f) => { withRegent(f) })
     await until(() => document.querySelector('[data-testid="resident-badge-regent"]') !== null)
     await until(() => document.querySelector('[data-testid="status-item-claude-usage-usage"]') !== null)
     await reviewUi('status bar remote host resident and usage', {})

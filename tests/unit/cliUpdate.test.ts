@@ -172,6 +172,6 @@ describe('finding the running Apiary', () => {
   })
 
   it('takes the host from everything before the last dash, so a host name with dashes still matches', () => {
-    expect(findRunningApiary('/u', deps({ host: 'nuwan-HP', readLock: () => 'nuwan-HP-131820' }))?.pid).toBe(131820)
+    expect(findRunningApiary('/u', deps({ host: 'Work-Laptop', readLock: () => 'Work-Laptop-131820' }))?.pid).toBe(131820)
   })
 })

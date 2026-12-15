@@ -57,7 +57,7 @@ describe('UI: update banner, Install and restart', () => {
   })
 
   it('a remote window asking for the work machine\'s password', async () => {
-    history.replaceState(null, '', `${location.pathname}?chrome=custom&remote=nuwan-hp`)
+    history.replaceState(null, '', `${location.pathname}?chrome=custom&remote=work-laptop`)
     await renderApp({ update: OFFER, updateSudo: { password: 'hunter2' } })
     await reviewUi('update remote password prompt', {
       widths: [900, 1400],

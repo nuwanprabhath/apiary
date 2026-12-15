@@ -63,15 +63,15 @@ describe('Install and restart', () => {
   })
 
   it('in a remote window it names the work machine, asks for the password on it, and has no Open installer', async () => {
-    history.replaceState(null, '', `${location.pathname}?chrome=custom&remote=nuwan-hp`)
+    history.replaceState(null, '', `${location.pathname}?chrome=custom&remote=work-laptop`)
     const { fake } = await renderApp({
       update: { ...OFFER, downloadedPath: '/fixture/downloads/apiary_1.51.0_amd64.deb', install: { hint: 'To install it yourself, run:', command: 'sudo apt install x.deb', action: 'reveal' } },
       updateSudo: { password: 'hunter2', failure: 'E: broken.' },
     })
-    await expect.element(banner()).toMatchTextContent('Update nuwan-hp to 1.51.0')
+    await expect.element(banner()).toMatchTextContent('Update work-laptop to 1.51.0')
     await userEvent.click(page.getByTestId('update-install-restart'))
     await until(phaseIs('needs-password'))
-    await expect.element(page.getByTestId('update-password-note')).toMatchTextContent('Your password on nuwan-hp.')
+    await expect.element(page.getByTestId('update-password-note')).toMatchTextContent('Your password on work-laptop.')
     await userEvent.keyboard('hunter2{Enter}')
     await until(phaseIs('downloaded'))
     await expect.element(page.getByTestId('update-open-downloaded')).not.toBeInTheDocument()
