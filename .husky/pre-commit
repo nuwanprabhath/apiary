@@ -12,5 +12,8 @@ if ! git symbolic-ref -q HEAD >/dev/null; then
   fi
 fi
 
+# The repository is public: no added line names one of the maintainer's machines.
+node scripts/private-words-gate.mjs || exit 1
+
 # Staged files only, so a commit stays quick: lint and autofix what is being committed.
 npx lint-staged

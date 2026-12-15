@@ -13,6 +13,11 @@ All notable changes to Apiary are documented here. Format follows
   minutes. It now pastes the message into the terminal at once, as the chat box does, and Claude
   takes it in when its current turn ends. A terminal at rest is still taken over as a chat.
 
+### Changed
+
+- A commit is refused when an added line names one of the maintainer's machines, read from a list
+  kept in the git directory and this machine's host name.
+
 ## [1.112.0] - 2026-12-15 (not released on its own: shipped in 1.112.1)
 
 ### Added
