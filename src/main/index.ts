@@ -30,7 +30,8 @@ import { configureLogging } from './log/configure'
 import { detectVsCode } from './vscode/detectVsCode'
 import { hasDeveloperIdSignature } from './update/macSignature'
 import { isTestBuild, parseRuntimeEnv, type RuntimeEnv } from './app/env'
-import { readTextFile } from './fs/textFile'
+import { readFileForProgram, readTextFile, removeFileForProgram, writeFileForProgram } from './fs/textFile'
+import { startLoginItem } from './app/loginItem'
 import { writeExecutableText } from './fs/atomicWrite'
 import { ignoreErrors } from '@shared/ignoreErrors'
 import { installPermissionGuards } from './app/permissions'
@@ -294,6 +295,13 @@ async function start(): Promise<void> {
     packaged: app.isPackaged,
   })
   container.spelling.restore(settings.proofingLanguage)
+  startLoginItem({
+    settings: settingsService, packaged: app.isPackaged,
+    setLoginItemSettings: (s) => { app.setLoginItemSettings(s) },
+    getOpenAtLogin: () => app.getLoginItemSettings().openAtLogin,
+    files: { writeText: writeFileForProgram, readText: readFileForProgram, removeFile: removeFileForProgram },
+    log: { warn: (message, data) => { log.warn('app', message, data) } },
+  })
   // Before any window exists: each window asks for its theme synchronously as it loads.
   const safeTheme = env.safeTheme
   const ipc = registerIpc({

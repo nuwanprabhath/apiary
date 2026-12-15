@@ -53,10 +53,25 @@ Read with root CLAUDE.md and [`src/main/residents/CLAUDE.md`](../../../main/resi
   `SESSION_LINK_PREFIX` links into buttons) and the instant-match cards.
 - **Regent's tabs** (`proactive/`): `PopupTabs` puts Chat, Offers, Goals and Activity above Regent's
   popup body (any other kind gets the chat alone; the chat stays mounted, hidden, behind the others).
-  The selected tab is a `createLocalStore`. Data is `state/proactiveStore.ts` (`useProactive`,
+  The selected tab is a `createLocalStore` keyed by resident id, so Regent's choice never resets Scout's.
+  Reply buttons show only on the newest assistant message, so an old "reply `approve !1922`" is not
+  clickable again after a reopen. Data is `state/proactiveStore.ts` (`useProactive`,
   `openOfferCount`), answers go through `state/proactiveCommands.ts`; an answer's refusal text shows
   on the card. The badge shows the open-offer count (`.resident-offers`) and `data-importance` of the
   most important one, coloured from `--danger`, `--warning`, `--muted`. Styles: `styles/37-proactive.css`.
-- **Tests.** `tests/component/proactiveTabs.test.tsx`, `tests/component/ui/proactiveTabs.ui.test.tsx`, `tests/component/residentBadge.test.tsx`, `tests/component/residentReorder.test.tsx`, `tests/component/residentPopup.test.tsx`,
+- **Scout's Tickets tab** (`scout/`): a status with `hasTickets` gets Chat | Tickets from the same
+  `PopupTabs` (which picks the tab set from the status, never from a kind other than Regent's, and
+  keeps the info card only for the resident it opened on). `TicketsTab` loads through
+  `state/residentTickets.ts` (returned policy, errors inline), re-reads on its refresh button and
+  replaces the list with each action's answer; only the newest answer is applied. Search matches the
+  number (with or without `#`), title or note across every section, backlogged tickets included;
+  every backlogged ticket carries a "Backlog" tag. Each section's "Show backlog" switch is
+  remembered per resident and section in `uiState` (`readTicketBacklogShown`). A row is two lines:
+  `#iid` (opened with `openReferenceLink`) and the title, never tka's list number (tka resolves `2.1`
+  from its last markdown listing, so it could name another ticket in the chat); then the tags (pool, type, size)
+  and why, with the note pencil and the archive button. A note edits in place (`focusAskedFor`):
+  Enter or blur saves, Escape cancels, empty clears. The search box never takes focus.
+  Styles: `.ticket-*` in `styles/36-residents.css`.
+- **Tests.** `tests/component/scoutTickets.test.tsx`, `tests/component/ui/scoutTickets.ui.test.tsx`, `tests/component/proactiveTabs.test.tsx`, `tests/component/ui/proactiveTabs.ui.test.tsx`, `tests/component/residentBadge.test.tsx`, `tests/component/residentReorder.test.tsx`, `tests/component/residentPopup.test.tsx`,
   `tests/component/residentHoverCard.test.tsx`, and the UI scenarios in
   `tests/component/ui/residents.ui.test.tsx` and `tests/component/ui/residentStatus.ui.test.tsx`.

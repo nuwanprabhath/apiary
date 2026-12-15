@@ -18,9 +18,9 @@ import { kindInfos, kindOf, newResident, unknownKindFilter, type ResidentKind } 
 import { McpServer } from './mcp/server'
 import type { DeskControls } from './mcp/deskControl'
 import type { ResidentControl, ToolDeps } from './mcp/toolKit'
-import { expandArgv } from './quickActions'
 import { runCommand, type RunCommand } from './quickActionCommand'
-import { requireFolderOption, runKindAction, withFolderOption } from './residentQuickAction'
+import { requireFolderOption, runInSpace, runKindAction, storeFolderOption } from './residentQuickAction'
+import { ticketControl } from './residentTickets'
 import { prepareResident } from './residentPrepare'
 import { ResidentDigest } from './residentDigest'
 import { createResident } from './residentCreate'
@@ -94,6 +94,8 @@ export class ResidentService {
   private readonly kindOf: (id: ResidentKindId) => ResidentKind
   private readonly runnable: (c: ResidentConfig) => boolean
   private readonly clock = new ResidentClock(() => { this.reconcile() })
+  /** The kind's ticket list (Scout's) and its actions (`residentTickets.ts`). */
+  readonly tickets = ticketControl((id) => this.require(id), (r, argv, data) => this.runIn(r, argv, {}, data))
   /** What the kinds' programs keep, for Settings → Privacy's sweep, purge and export. */
   readonly programData = programDataControl(this.residents, (r, argv) => this.runIn(r, argv))
   private readonly push = new StatusPush({
@@ -273,11 +275,7 @@ export class ResidentService {
   }
 
   /** Stores a folder (picked in main, never typed by the renderer) as one of the resident's folder options. */
-  setFolderOption(id: string, key: string, folder: string): string {
-    this.requireFolderOption(id, key)
-    this.deps.settings.set(withFolderOption(this.deps.settings.get(), id, key, folder))
-    return this.deps.settings.get().find((c) => c.id === id)?.options[key] ?? ''
-  }
+  setFolderOption(id: string, key: string, folder: string): string { return storeFolderOption(this.deps.settings, this.require(id), key, folder) }
 
   requireFolderOption(id: string, key: string): void { requireFolderOption(this.require(id), key) }
 
@@ -331,9 +329,8 @@ export class ResidentService {
     )
   }
 
-  private async runIn(r: Resident, argv: string[], extraEnv: Record<string, string> = {}): Promise<string> {
-    const env = { ...this.deps.launchEnv(), ...((await r.kind.env?.(r.config, r.space.dir)) ?? {}), ...extraEnv }
-    return this.run(expandArgv(argv, { options: r.config.options, bins: r.kind.bins }), r.space.dir, env)
+  private runIn(r: Resident, argv: string[], extraEnv: Record<string, string> = {}, data: readonly string[] = []): Promise<string> {
+    return runInSpace(this.run, this.deps.launchEnv(), r, argv, extraEnv, data)
   }
 
   /** Brings every resident's process, the digest, the cycles, the timer and the status in line with the settings and the clock. */

@@ -7,6 +7,7 @@ import {
   type AsideTurn, type ChatDecision, type ChatEffort, type ChatModel, type ChatPermissionMode,
 } from '../domain/chat'
 import { isResidentKindId, type ResidentKindId } from '../domain/residents'
+import { isTicketAction, type TicketAction } from '../domain/residentTickets'
 import { RESIDENT_ID_RE } from '../settings/residents'
 import { isRecord } from '../guards'
 import { SCREEN_SETTING_KEYS, type SettingKey } from '../settings/schema'
@@ -25,6 +26,7 @@ export const residentKindArg: Guard<ResidentKindId> = isResidentKindId
 export const residentTextArg: Guard<string> = (v): v is string => typeof v === 'string' && v.length <= 8000
 /** A permission request id (claude's), a quick action's id or an option key: short, printable, no path. */
 export const residentTokenArg: Guard<string> = (v): v is string => typeof v === 'string' && /^[\w.:-]{1,200}$/.test(v)
+export const ticketActionArg: Guard<TicketAction> = isTicketAction
 
 export type ChatStartOptions = { takeOver: boolean; model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort }
 export const chatStartOptions: Guard<ChatStartOptions> = (v): v is ChatStartOptions => {

@@ -31,10 +31,10 @@ function menuOf(id: string): { open: () => Promise<void>; close: () => Promise<v
 }
 
 const SCOUT_ACTIONS = [
-  { id: 'for-you', label: 'What\'s for me', opensPopup: true, confirm: null },
-  { id: 'picks', label: 'Top picks', opensPopup: true, confirm: null },
-  { id: 'seen-all', label: 'Mark updates read', opensPopup: false, confirm: null },
-  { id: 'check-now', label: 'Scout now', opensPopup: false, confirm: null },
+  { id: 'for-you', label: 'What\'s for me', description: 'Lists new comments on your tickets that need your reply; empty means none do.', opensPopup: true, confirm: null },
+  { id: 'picks', label: 'Top picks', description: 'Shows the ten tickets Scout ranks as best to pick up next, and why.', opensPopup: true, confirm: null },
+  { id: 'seen-all', label: 'Mark updates read', description: "Clears Scout's highlighted comments, so the badge stops counting them.", opensPopup: false, confirm: null },
+  { id: 'check-now', label: 'Scout now', description: 'Runs a full Scout cycle now: syncs tickets, judges new ones and sorts new comments.', opensPopup: false, confirm: null },
 ]
 
 const UPDATE: ResidentMessage = {
@@ -51,6 +51,15 @@ describe('UI: a resident\'s update', () => {
       pending: { count: 1, summary: '1 update for you', items: ['#3301'], showAction: 'for-you' }, quickActions: SCOUT_ACTIONS,
     })])
     await until(() => badge('scout')?.dataset.pending === 'true')
+    const hovering = {
+      ...menuOf('scout'),
+      open: async (): Promise<void> => {
+        await menuOf('scout').open()
+        await userEvent.hover(document.querySelector('[data-testid="context-menu-action-picks"]')!)
+        await until(() => document.querySelector('[data-testid="menu-info-card"]') !== null)
+      },
+    }
+    await reviewUi('resident menu with an info card open (Scout)', { widths: [620, 1000], ...hovering })
     await reviewUi('resident menu show the update (Scout)', { widths: [620, 1000], ...menuOf('scout') })
   })
 

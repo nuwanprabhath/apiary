@@ -8,10 +8,17 @@ interface ResidentHistory {
   messages: ResidentMessage[]
 }
 
-/** The history with `message` added, or replacing the one with its id in place (a streamed answer's updates). */
+/**
+ * The history with `message` added, or replacing the one with its id. A streamed answer (streaming, or the
+ * update that finishes it) moves after everything else, which is where main saves it: a message sent while it
+ * streamed stays above it.
+ */
 export function upsertMessage(messages: readonly ResidentMessage[], message: ResidentMessage): ResidentMessage[] {
   const at = messages.findIndex((m) => m.id === message.id)
-  return at < 0 ? [...messages, message] : messages.map((m, i) => (i === at ? message : m))
+  if (at < 0) return [...messages, message]
+  const was = messages[at]
+  if (message.streaming || was?.streaming === true) return [...messages.filter((m) => m.id !== message.id), message]
+  return messages.map((m, i) => (i === at ? message : m))
 }
 
 /*

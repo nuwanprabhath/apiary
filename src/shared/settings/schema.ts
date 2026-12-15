@@ -129,6 +129,8 @@ export const SETTINGS = {
    * (a Wayland app cannot place its windows). Read once, as Apiary starts (`needsXWayland`).
    */
   linuxXWayland: screen(flag(false)),
+  /** Start Apiary when the person logs in (a login item on macOS and Windows, an XDG autostart entry on Linux). Packaged builds only. */
+  openAtLogin: machine(flag(false)),
   /** Closing a window with two tabs or more asks first, as a browser does (`asksBeforeClosing`). */
   confirmCloseWindowWithTabs: screen(flag(true)),
   /**
@@ -220,7 +222,7 @@ export const SETTINGS = {
  *  working animation, and every Residents card). The dialog's draft still holds what they were when
  *  it opened, so its Save sends these as saved. A control that saves at once writes through
  *  `saveInstantSetting`, which takes only these keys. */
-export const INSTANT_SETTINGS = ['motion', 'busyAnimation', 'busyAnimationColor', 'residents', 'proactive', 'readOtherAccounts', 'gdprStrictMode', 'privacyConsents', 'dataRetentionDays', 'confirmCloseWindowWithTabs'] as const satisfies readonly SettingKey[]
+export const INSTANT_SETTINGS = ['motion', 'busyAnimation', 'busyAnimationColor', 'residents', 'proactive', 'readOtherAccounts', 'gdprStrictMode', 'privacyConsents', 'dataRetentionDays', 'confirmCloseWindowWithTabs', 'openAtLogin'] as const satisfies readonly SettingKey[]
 export type InstantSettingKey = (typeof INSTANT_SETTINGS)[number]
 
 export type SettingKey = keyof typeof SETTINGS

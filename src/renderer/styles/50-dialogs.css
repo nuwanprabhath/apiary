@@ -407,6 +407,25 @@
 /* A submenu's parent: its arrow sits at the right edge, and its panel opens beside it. */
 .context-menu-parent { display: flex; align-items: center; }
 .context-menu-parent[aria-expanded="true"] { background: var(--hover); }
+/* One sentence beside an info icon; it never takes the pointer, so it cannot trap a hover. */
+.info-card {
+  position: fixed;
+  z-index: var(--z-popover);
+  max-width: 280px;
+  padding: var(--space-md) var(--space-ml);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--bg-panel);
+  color: var(--text);
+  box-shadow: var(--shadow-overlay);
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: none;
+}
+.context-menu-item[data-info="true"] { display: flex; align-items: center; gap: var(--space-md); }
+.context-menu-text { flex: 1; min-width: 0; }
+.info-icon { flex: none; width: var(--icon-size); height: var(--icon-size); margin-left: auto; color: var(--muted); }
+.context-menu-item:hover .info-icon, .context-menu-item:focus-visible .info-icon { color: var(--text); }
 .context-menu-arrow { flex: none; margin-left: auto; width: var(--icon-size); height: var(--icon-size); }
 .context-menu-sub { position: relative; }
 /* The top offset cancels the menu's padding and border, so the first flyout item lines up with its parent. */

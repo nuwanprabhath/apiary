@@ -20,6 +20,15 @@ const valid = (raw: unknown): ResidentKindManifest => {
   return r.manifest
 }
 
+describe('a manifest quick action description', () => {
+  const action = (extra: object): unknown => ({ id: 'scribe', name: 'Scribe', blurb: 'b', quickActions: [{ id: 'a', label: 'A', doing: 'D', run: { kind: 'prompt', text: 'T' }, ...extra }] })
+  it('is kept, cut to 200 characters, and is empty when absent', () => {
+    expect(valid(action({ description: 'Does a thing.' })).quickActions[0]?.description).toBe('Does a thing.')
+    expect(valid(action({ description: 'x'.repeat(500) })).quickActions[0]?.description).toHaveLength(200)
+    expect(valid(action({})).quickActions[0]?.description).toBe('')
+  })
+})
+
 describe('validateResidentKindManifest', () => {
   it('is total: any input gives a manifest or reasons, never a throw', () => {
     const inputs: unknown[] = [null, undefined, 1, 'x', [], {}, { id: 5 }, { id: 'ok', name: {} },
@@ -80,7 +89,7 @@ describe('validateResidentKindManifest', () => {
     })
     expect(m.capabilities).toEqual(['sessions.read', 'space.notes'])
     expect(m.optionFields.map((f) => f.key)).toEqual(['repo'])
-    expect(m.quickActions).toEqual([{ id: 'sum', label: 'Sum', doing: 'Summing', text: 'Summarise' }])
+    expect(m.quickActions).toEqual([{ id: 'sum', label: 'Sum', description: '', doing: 'Summing', text: 'Summarise' }])
     expect(m.appearance).toEqual({ glyph: 'honeypot', palette: 'gold', animation: 'stir' })
     expect(m.toolPolicy).toEqual({ disallowedTools: ['Bash'] })
   })
@@ -107,7 +116,7 @@ describe('manifestKind', () => {
 
   it('turns quick actions into prompt runs', () => {
     const kind = manifestKind(valid({ id: 'scribe', quickActions: [{ id: 'a', label: 'A', doing: 'D', run: { kind: 'prompt', text: 'T' } }] }), '')
-    expect(kind.quickActions).toEqual([{ id: 'a', label: 'A', doing: 'D', opensPopup: true, run: { kind: 'prompt', text: 'T' } }])
+    expect(kind.quickActions).toEqual([{ id: 'a', label: 'A', description: '', doing: 'D', opensPopup: true, run: { kind: 'prompt', text: 'T' } }])
   })
 })
 

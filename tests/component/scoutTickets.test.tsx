@@ -1,0 +1,166 @@
+import { describe, expect, it } from 'vitest'
+import { userEvent } from 'vitest/browser'
+import type { TicketList } from '@shared/domain/residentTickets'
+import { until } from './helpers'
+import { renderApp } from './renderApp'
+import { withMrDesk, withRegent, withScout } from './residentFixtures'
+import { openScout, scoutId, TICKETS } from './ticketFixtures'
+import type { FakeApiary } from './fakeApiary'
+
+const popup = (): HTMLElement | null => document.querySelector('[data-testid="resident-popup"]')
+const q = <T extends HTMLElement = HTMLElement>(id: string): T | null => document.querySelector<T>(`[data-testid="${id}"]`)
+const shownIids = (): string[] => [...document.querySelectorAll('[data-testid^="ticket-"][data-backlog]')].map((el) => el.getAttribute('data-testid')!.slice('ticket-'.length))
+
+async function openTickets(list: TicketList | null): Promise<FakeApiary> {
+  const fake = await openScout(list)
+  await userEvent.click(q('proactive-tab-tickets')!)
+  return fake
+}
+
+describe("Scout's Tickets tab", () => {
+  it('Scout has Chat and Tickets, each with its description; the MR desk has no tabs', async () => {
+    await openScout(TICKETS, (f) => { withMrDesk(f) })
+    expect([...popup()!.querySelectorAll('[role="tab"]')].map((t) => [t.textContent, t.getAttribute('aria-description')])).toEqual([
+      ['Chat', 'Talk to Scout.'],
+      ['Tickets', "Scout's ranked tickets, with your own notes and backlog. Notes stay on this computer."],
+    ])
+    await userEvent.click(q('resident-popup-close')!)
+    await until(() => popup() === null)
+    await userEvent.click(q('resident-badge-mr-desk')!)
+    await until(() => popup() !== null)
+    expect(popup()!.querySelector('[role="tab"]')).toBeNull()
+  })
+
+  it("each resident remembers its own tab: Chat chosen in Regent leaves Scout's Tickets", async () => {
+    const { fake } = await renderApp({}, (f) => { withRegent(f); withScout(f); f.state.residentTickets.set(scoutId(f), structuredClone(TICKETS)) })
+    const scout = `resident-badge-${scoutId(fake)}`
+    const regent = `resident-badge-${fake.state.settings.residents[0]!.id}`
+    const reopen = async (badge: string): Promise<void> => {
+      if (popup() !== null) await userEvent.click(q('resident-popup-close')!)
+      await until(() => popup() === null && q(badge) !== null)
+      await userEvent.click(q(badge)!)
+      await until(() => q('proactive-tab-chat') !== null)
+    }
+    await reopen(scout)
+    await userEvent.click(q('proactive-tab-tickets')!)
+    await reopen(regent)
+    await userEvent.click(q('proactive-tab-offers')!)
+    await userEvent.click(q('proactive-tab-chat')!)
+    await reopen(scout)
+    await until(() => q('proactive-tab-tickets')?.getAttribute('aria-selected') === 'true')
+    expect(q('proactive-tab-chat')!.getAttribute('aria-selected')).toBe('false')
+  })
+
+  it('lists sections with their counts, and rows with their tags', async () => {
+    await openTickets(TICKETS)
+    await until(() => q('ticket-section-count-picks') !== null)
+    expect([...document.querySelectorAll('.ticket-section-title')].map((h) => h.firstChild?.textContent)).toEqual(['Top picks', 'Data-loss bugs'])
+    expect([q('ticket-section-count-picks')!.textContent, q('ticket-section-count-data-loss')!.textContent]).toEqual(['2', '1'])
+    expect(shownIids()).toEqual(['2368', '2400', '1500'])
+    expect([...q('ticket-2368')!.querySelectorAll('.ticket-tag')].map((t) => t.textContent)).toEqual(['unassigned', 'fix', 'S'])
+    expect(q('ticket-backlog-2368')!.getAttribute('aria-label')).toBe('Move to backlog')
+  })
+
+  it('#iid opens the ticket page through the reference-link path; without a url it is plain text', async () => {
+    const fake = await openTickets(TICKETS)
+    await until(() => q('ticket-link-2368') !== null)
+    expect(q('ticket-link-2400')).toBeNull()
+    expect(q('ticket-2400')!.querySelector('.ticket-iid')?.textContent).toBe('#2400')
+    await userEvent.click(q('ticket-link-2368')!)
+    await until(() => fake.callsTo('openTerminalLink').length === 1)
+    expect(fake.callsTo('openTerminalLink')).toEqual([['https://gitlab.example/group/project/-/issues/2368']])
+  })
+
+  it('the refresh button reads the list again, and is off while it reads', async () => {
+    const fake = await openTickets(TICKETS)
+    await until(() => q<HTMLButtonElement>('tickets-refresh')?.disabled === false)
+    let release = (): void => {}
+    const held = new Promise<void>((resolve) => { release = resolve })
+    fake.override('residentTickets', async () => { await held; return { sections: [TICKETS.sections[1]!] } })
+    await userEvent.click(q('tickets-refresh')!)
+    await until(() => q<HTMLButtonElement>('tickets-refresh')!.disabled)
+    release()
+    await until(() => shownIids().join() === '1500')
+    expect(q<HTMLButtonElement>('tickets-refresh')!.disabled).toBe(false)
+  })
+
+  it('shows an empty state when the list is null', async () => {
+    await openTickets(null)
+    await until(() => q('tickets-empty') !== null)
+    expect(q('tickets-empty')!.textContent).toBe('Scout has no ticket list yet. It makes one on its next cycle.')
+  })
+
+  it('search by number, with or without #, and by note text finds a backlogged ticket, tagged', async () => {
+    await openTickets(TICKETS)
+    await until(() => q('tickets-search') !== null)
+    expect(document.activeElement).not.toBe(q('tickets-search'))
+    await userEvent.fill(q('tickets-search')!, '2368')
+    await until(() => shownIids().join() === '2368')
+    await userEvent.fill(q('tickets-search')!, '#2368')
+    await until(() => shownIids().join() === '2368')
+    await userEvent.fill(q('tickets-search')!, 'VENDOR fix')
+    await until(() => shownIids().join() === '1200')
+    expect(q('ticket-1200')!.querySelector('.ticket-tag[data-kind="backlog"]')?.textContent).toBe('Backlog')
+    expect(q('ticket-backlog-1200')!.getAttribute('aria-label')).toBe('Back to the list')
+  })
+
+  it('"Show backlog" shows and hides backlogged rows, remembered per section', async () => {
+    await openTickets(TICKETS)
+    await until(() => q('ticket-backlog-switch-data-loss') !== null)
+    expect(q('ticket-backlog-switch-picks')).toBeNull()
+    await userEvent.click(q('ticket-backlog-switch-data-loss')!)
+    await until(() => shownIids().includes('1200'))
+    await userEvent.click(q('proactive-tab-chat')!)
+    await userEvent.click(q('proactive-tab-tickets')!)
+    await until(() => shownIids().includes('1200'))
+    await userEvent.click(q('ticket-backlog-switch-data-loss')!)
+    await until(() => !shownIids().includes('1200'))
+  })
+
+  it('backlog calls the action; the returned list has the row gone and the next moved up', async () => {
+    const fake = await openTickets(TICKETS)
+    await until(() => q('ticket-backlog-2368') !== null)
+    await userEvent.click(q('ticket-backlog-2368')!)
+    await until(() => shownIids().join() === '2400,1500')
+    expect(fake.callsTo('residentTicketAction').map((a) => a[1])).toEqual([{ iid: 2368, kind: 'backlog' }])
+  })
+
+  it('a row shows no list number, which tka resolves from its last listing, only the #iid', async () => {
+    await openTickets(TICKETS)
+    await until(() => q('ticket-2400') !== null)
+    for (const iid of shownIids()) {
+      const head = q(`ticket-${iid}`)!.querySelector('.ticket-row-head')!
+      expect(head.querySelector('.ticket-number')).toBeNull()
+      expect(head.textContent).toMatch(new RegExp(`^#${iid}`))
+    }
+  })
+
+  it('a note saves when the field loses focus', async () => {
+    const fake = await openTickets(TICKETS)
+    await until(() => q('ticket-note-edit-1500') !== null)
+    await userEvent.click(q('ticket-note-edit-1500')!)
+    await userEvent.keyboard('check the logs')
+    await userEvent.click(q('tickets-search')!)
+    await until(() => q('ticket-note-1500')?.textContent === 'check the logs')
+    expect(fake.callsTo('residentTicketAction').map((a) => a[1])).toEqual([{ iid: 1500, kind: 'note', text: 'check the logs' }])
+  })
+
+  it('a note: the pencil opens it, Enter saves, Escape cancels, empty clears', async () => {
+    const fake = await openTickets(TICKETS)
+    const actions = (): unknown[] => fake.callsTo('residentTicketAction').map((a) => a[1])
+    await until(() => q('ticket-note-edit-2400') !== null)
+    await userEvent.click(q('ticket-note-edit-2400')!)
+    expect(document.activeElement).toBe(q('ticket-note-input'))
+    await userEvent.keyboard('ask Sam first{Enter}')
+    await until(() => q('ticket-note-2400')?.textContent === 'ask Sam first')
+    await userEvent.click(q('ticket-note-edit-2400')!)
+    await userEvent.keyboard(' later{Escape}')
+    await until(() => q('ticket-note-input') === null)
+    expect(q('ticket-note-2400')!.textContent).toBe('ask Sam first')
+    await userEvent.click(q('ticket-note-edit-2400')!)
+    await userEvent.fill(q('ticket-note-input')!, '')
+    await userEvent.keyboard('{Enter}')
+    await until(() => q('ticket-note-2400') === null)
+    expect(actions()).toEqual([{ iid: 2400, kind: 'note', text: 'ask Sam first' }, { iid: 2400, kind: 'clearNote' }])
+  })
+})

@@ -51,14 +51,14 @@ def score(f, j, cfg, now, releases):
     return round(total, 2), reasons
 
 
-def _excluded(it, now):
+def _excluded(it, now, backlog=True):
     f = it['facts']
     if f.get('state') != 'open' or f.get('label_state') == 'done' or f.get('open_mr_recent'):
         return True
     if f.get('label_state') == 'in_progress' and not f.get('my_wip_last_at'):
         return True  # someone is on it; with the user's own stale WIP it may be dropped work
     for a in it.get('actions') or []:
-        if a['kind'] == 'dismiss':
+        if a['kind'] == 'dismiss' or (backlog and a['kind'] == 'backlog'):
             return True
         if a['kind'] == 'snooze' and (a['data'].get('until') or '') > now.date().isoformat():
             return True
@@ -106,10 +106,10 @@ def _held_up(f, j):
             or (j or {}).get('readiness') in ('needs-clarification', 'blocked'))
 
 
-def classify(it, cfg, now):
-    """Tier for one item, or None. Returns (tier, extra reasons)."""
+def classify(it, cfg, now, backlog=True):
+    """Tier for one item, or None. Returns (tier, extra reasons). `backlog=False` ignores the backlog flag."""
     f, j, c = it['facts'], it.get('judgment'), it.get('check') or {}
-    if _excluded(it, now):
+    if _excluded(it, now, backlog):
         return None, []
     if not j:
         if not _dropped(f, cfg, now):
@@ -151,7 +151,8 @@ def rank(items, cfg, now, releases):
             continue
         s, reasons = score(it['facts'], it.get('judgment'), cfg, now, releases)
         out[tier].append({'iid': it['facts']['iid'], 'tier': tier, 'score': s, 'reasons': extra + reasons,
-                          'facts': it['facts'], 'judgment': it.get('judgment'), 'check': it.get('check')})
+                          'facts': it['facts'], 'judgment': it.get('judgment'), 'check': it.get('check'),
+                          'actions': it.get('actions') or []})
     out['data_loss'].sort(key=lambda r: (r['judgment']['data_loss_risk'] != 'likely',
                                          -(parse_ts(r['facts']['created_at']).timestamp()), r['iid']))
     out['dropped'].sort(key=lambda r: (-(parse_ts(r['facts']['my_wip_last_at']).timestamp()), r['iid']))

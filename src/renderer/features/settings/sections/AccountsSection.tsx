@@ -6,6 +6,7 @@ import { errorMessage } from '@shared/errors'
 import {
   addAccount, removeAccount, renameAccount, setDefaultAccount, startAccountLogin, useAccounts,
 } from '../../../state/accountsStore'
+import { thisComputerName } from '../../../state/settingsStore'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Modal } from '../../../ui/Modal'
 import { focusAskedFor } from '../../../ui/focusUnlessTyping'
@@ -17,7 +18,7 @@ const MAX_LABEL = 40
 /** The muted line under an account's label: whose login it is, or that it has none yet. */
 const detail = (a: AccountInfo): string => {
   const who = a.email ?? 'Not logged in'
-  return a.isMain ? `This Mac's Claude login · ${who}` : who
+  return a.isMain ? `${thisComputerName()}'s Claude login · ${who}` : who
 }
 
 function RemoveDialog({ label, onCancel, onConfirm }: { label: string; onCancel: () => void; onConfirm: () => void }): JSX.Element {

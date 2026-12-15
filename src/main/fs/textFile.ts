@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 /**
@@ -19,6 +19,11 @@ export function readTextFile(file: string): string {
 export function writeFileForProgram(file: string, text: string): void {
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, text)
+}
+
+/** A file another program owns, read as text; `null` when it is not there. */
+export function readFileForProgram(file: string): string | null {
+  return existsSync(file) ? readFileSync(file, 'utf8') : null
 }
 
 /** Deletes a file written by `writeFileForProgram`; one that is not there is fine. */

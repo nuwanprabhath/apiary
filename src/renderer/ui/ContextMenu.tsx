@@ -5,6 +5,8 @@ import { useOutsideDismiss } from './useOutsideDismiss'
 import { closeOpenHoverCard } from './useHoverCard'
 import { itemsIn, Menu } from './Menu'
 import { CheckIcon, SubmenuArrowIcon } from './icons'
+import { InfoIcon } from './icons/InfoIcon'
+import { InfoCard } from './InfoCard'
 import type { ContextMenuItem } from './contextMenuItem'
 
 interface Props {
@@ -98,12 +100,28 @@ interface PanelProps {
 /** Holds which submenu is open, so it starts closed each time the menu opens. */
 function ContextMenuPanel({ items, onClose, testId, focusOnOpen, rootRef, style }: PanelProps): JSX.Element {
   const [openId, setOpenId] = useState<string | null>(null)
+  const [card, setCard] = useState<{ id: string; anchor: DOMRect } | null>(null)
+  const onInfo = (id: string, anchor: DOMRect | null, replace = false): void => {
+    setCard((cur) => (anchor !== null ? { id, anchor } : replace || cur?.id === id ? null : cur))
+  }
+  const text = card === null ? undefined : items.find((i) => i.id === card.id)?.info
   return (
     <Menu className="context-menu-floating" testId={testId} ref={rootRef} focusOnOpen={focusOnOpen} style={style}>
       {items.map((item) => (
-        <ContextMenuEntry key={item.id} item={item} open={openId === item.id} onOpen={setOpenId} onClose={onClose} />
+        <ContextMenuEntry key={item.id} item={item} open={openId === item.id} onOpen={setOpenId} onClose={onClose} onInfo={onInfo} />
       ))}
+      {card !== null && text !== undefined && text !== '' && <InfoCard anchor={card.anchor} text={text} testId="menu-info-card" />}
     </Menu>
+  )
+}
+
+function itemText(item: ContextMenuItem): JSX.Element | string {
+  if (item.detail === undefined) return item.label
+  return (
+    <>
+      <span className="context-menu-label">{item.label}</span>
+      <span className="context-menu-detail" title={item.detail}>{item.detail}</span>
+    </>
   )
 }
 
@@ -112,12 +130,15 @@ interface EntryProps {
   open: boolean
   onOpen: (id: string | null) => void
   onClose: () => void
+  /** Hover or focus on the item (its rect) or off it (null): the panel shows one info card for the latest. */
+  onInfo: (id: string, anchor: DOMRect | null, replace?: boolean) => void
 }
 
-function ContextMenuEntry({ item, open, onOpen, onClose }: EntryProps): JSX.Element {
+function ContextMenuEntry({ item, open, onOpen, onClose, onInfo }: EntryProps): JSX.Element {
   const buttonRef = useRef<HTMLButtonElement | null>(null)
   const flyoutRef = useRef<HTMLElement | null>(null)
   const [flipped, setFlipped] = useState(false)
+  const info = item.info !== undefined && item.info !== '' ? item.info : null
   const submenu = item.submenu !== undefined && item.submenu.length > 0 ? item.submenu : null
 
   // A flyout that would run off the right edge opens to the left of its parent. Measured in its
@@ -148,6 +169,8 @@ function ContextMenuEntry({ item, open, onOpen, onClose }: EntryProps): JSX.Elem
       className={submenu === null ? 'context-menu-item' : 'context-menu-item context-menu-parent'}
       data-testid={`context-menu-${item.id}`}
       data-separator={item.separator === true}
+      data-info={info !== null}
+      aria-description={info ?? undefined}
       role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
       aria-checked={item.checked}
       aria-haspopup={submenu === null ? undefined : 'menu'}
@@ -159,18 +182,20 @@ function ContextMenuEntry({ item, open, onOpen, onClose }: EntryProps): JSX.Elem
         item.run?.()
         onClose()
       }}
-      onMouseEnter={() => { onOpen(submenu === null ? null : item.id) }}
+      onMouseEnter={(e) => {
+        onOpen(submenu === null ? null : item.id)
+        onInfo(item.id, info === null ? null : e.currentTarget.getBoundingClientRect(), true)
+      }}
+      onMouseLeave={() => { onInfo(item.id, null) }}
+      onFocus={(e) => { onInfo(item.id, info === null ? null : e.currentTarget.getBoundingClientRect()) }}
+      onBlur={() => { onInfo(item.id, null) }}
       onKeyDown={(e) => {
         if (e.key === 'ArrowRight' && submenu !== null) { e.preventDefault(); onOpen(item.id) }
       }}
     >
       {item.checked !== undefined && <CheckIcon className="context-menu-check" on={item.checked} />}
-      {item.detail === undefined ? item.label : (
-        <>
-          <span className="context-menu-label">{item.label}</span>
-          <span className="context-menu-detail" title={item.detail}>{item.detail}</span>
-        </>
-      )}
+      {info === null ? itemText(item) : <span className="context-menu-text">{itemText(item)}</span>}
+      {info !== null && <InfoIcon className="info-icon" />}
       {submenu !== null && <SubmenuArrowIcon className="context-menu-arrow" />}
     </button>
   )

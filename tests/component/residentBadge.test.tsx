@@ -118,7 +118,8 @@ async function clickMenuItem(label: string): Promise<void> {
   await userEvent.click(item)
 }
 
-const DESK_ACTIONS = { quickActions: [{ id: 'desk', label: 'Show the desk', opensPopup: true, confirm: null }, { id: 'stats', label: 'Show stats', opensPopup: true, confirm: null }] }
+const DESK_DESCRIPTION = 'Shows every MR the desk watches, grouped by what each waits on.'
+const DESK_ACTIONS = { quickActions: [{ id: 'desk', label: 'Show the desk', description: DESK_DESCRIPTION, opensPopup: true, confirm: null }, { id: 'stats', label: 'Show stats', description: '', opensPopup: true, confirm: null }] }
 const tint = (el: Element): string => getComputedStyle(el).getPropertyValue('--resident-tint').trim()
 
 describe('the badge draws its kind and says when it needs you', () => {
@@ -227,6 +228,27 @@ describe("the badge's right-click menu", () => {
     expect(menu()).toBeNull()
   })
 
+  it('an item with a description shows an info icon and its card on hover and on keyboard focus; one without has no icon', async () => {
+    const { fake } = await renderApp({}, (f) => { withMrDesk(f) })
+    await until(() => mrBadge() !== null)
+    fake.emit('residentsChanged', [mrDeskStatus('idle', DESK_ACTIONS)])
+    await until(() => mrBadge()!.dataset.state === 'idle')
+    rightClick(mrBadge()!)
+    await until(() => menu() !== null)
+    const item = (label: string): HTMLElement => [...menu()!.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((i) => i.textContent.trim() === label)!
+    const card = (): HTMLElement | null => document.querySelector('[data-testid="menu-info-card"]')
+    expect(item('Show the desk').querySelector('.info-icon')).not.toBeNull()
+    expect(item('Show the desk').getAttribute('aria-description')).toBe(DESK_DESCRIPTION)
+    expect(item('Show stats').querySelector('.info-icon')).toBeNull()
+    expect(item('Open chat').getAttribute('aria-description')).toBe("Opens this resident's chat.")
+    await userEvent.hover(item('Show the desk'))
+    await until(() => card()?.textContent === DESK_DESCRIPTION)
+    await userEvent.hover(item('Show stats'))
+    await until(() => card() === null)
+    item('Show the desk').focus()
+    await until(() => card()?.textContent === DESK_DESCRIPTION)
+  })
+
   it('a quick action runs and opens the popup', async () => {
     const { fake } = await renderApp({}, (f) => { withMrDesk(f) })
     fake.override('residentQuickAction', async () => {})
@@ -243,7 +265,7 @@ describe("the badge's right-click menu", () => {
 
   it('a quick action that does not open the popup runs, leaves the popup shut and shows the badge working', async () => {
     const { fake } = await renderApp({}, (f) => { withMrDesk(f) })
-    const actions = [{ id: 'check-now', label: 'Check my MRs now', opensPopup: false, confirm: null }, ...DESK_ACTIONS.quickActions]
+    const actions = [{ id: 'check-now', label: 'Check my MRs now', description: '', opensPopup: false, confirm: null }, ...DESK_ACTIONS.quickActions]
     fake.override('residentQuickAction', async () => {
       fake.emit('residentsChanged', [mrDeskStatus('working', { quickActions: actions, activity: 'Checking my MRs' })])
     })

@@ -47,3 +47,4 @@ default; shadow mode (offers recorded, nothing sent or run) on by default.
   `Executor.reserve` and the pre-flight first (`ProactiveControl.guard`), so the caps and own-retry check apply.
 - Regent's shells get the optional GitLab token (its scope is never checked) as `GITLAB_TOKEN` (the kind's `env`, unsealed per launch); `gitlab_read` reads under it.
 - Settings live in `shared/settings/proactiveSettings.ts`; the types in `shared/domain/proactive.ts`.
+- `set_routine` (with `list_routines`, in `goalTools.ts`) adds or changes a non-built-in routine through `ProactiveControl.setRoutine`; a routine is made only in a `user` or `slack` turn (`isPersonsTurn`); every other origin is refused. It never grants `allowsInvestigate`: the key is refused, a new routine gets `false` and a replaced one keeps its own value; only Settings → Proactive → Routines sets it, so injected text cannot widen a standing permission.

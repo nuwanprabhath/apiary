@@ -112,6 +112,19 @@ describe('the resident popup', () => {
     await until(() => tabs().some((t) => t.textContent.includes('Fix CSV export bug')))
   })
 
+  it('a question sent while an answer streams renders above that answer', async () => {
+    const fake = await openPopup()
+    const push = (m: ReturnType<typeof message>): void => fake.emit('residentMessage', { residentId: 'regent', message: m })
+    const answer = message('assistant', 'Tom retargeted', true)
+    push(answer)
+    push(message('user', 'a question sent mid-turn'))
+    push({ ...answer, text: 'Tom retargeted, and more', streaming: true })
+    push({ ...answer, text: 'Tom retargeted, and more', streaming: false })
+    await until(() => (popup()?.textContent ?? '').includes('and more'))
+    const text = popup()!.textContent
+    expect(text.indexOf('a question sent mid-turn')).toBeLessThan(text.indexOf('Tom retargeted, and more'))
+  })
+
   it('a session link renders as a chip that opens the session', async () => {
     await openPopup((f) => {
       withRegent(f, { history: [message('assistant', `It is [this one](apiary://session/${STANDARD_SESSIONS.csv.id}).`)] })

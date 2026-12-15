@@ -58,7 +58,7 @@ describe('what follows the window to the work machine', () => {
     'statusBarItems', 'statusBarRefresh', 'statusBarPanel', 'statusBarConsent', 'statusBarChanged',
     'residentsList', 'residentsChanged', 'residentsAdd', 'residentHistory', 'residentMessage', 'residentSend',
     'residentStop', 'residentClear', 'residentRestart','residentRedigest', 'residentPermissionAnswer', 'residentQuickAction',
-    'residentSeen', 'residentKinds', 'residentUseBrowsedFolder', 'openSessionRequested',
+    'residentSeen', 'residentKinds', 'residentTickets', 'residentTicketAction', 'residentUseBrowsedFolder', 'openSessionRequested',
     'machineSettingsGet', 'machineSettingsSet', 'machineSettingsChanged', 'machinePluginList',
   ] as const
 

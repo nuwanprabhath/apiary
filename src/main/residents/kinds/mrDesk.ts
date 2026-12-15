@@ -97,16 +97,16 @@ export function createMrDesk(deps: KindDeps): ResidentKind {
       },
     ],
     quickActions: [
-      { id: 'desk', label: 'Show the desk', doing: 'Reading the desk', opensPopup: true, run: { kind: 'command', argv: ['{bin:mra}', 'desk'] } },
-      { id: 'stats-week', label: 'Stats: last week', doing: "Counting last week's MRs", opensPopup: true, run: { kind: 'command', argv: ['{bin:mra}', 'stats', 'week'] } },
-      { id: 'stats-month', label: 'Stats: last month', doing: "Counting last month's MRs", opensPopup: true, run: { kind: 'command', argv: ['{bin:mra}', 'stats', 'month'] } },
-      { id: 'check-now', label: 'Check my MRs now', doing: CYCLE_DOING, opensPopup: false, run: { kind: 'prompt', text: CYCLE_PROMPT } },
+      { id: 'desk', label: 'Show the desk', description: 'Shows every MR the desk watches, grouped by what each waits on.', doing: 'Reading the desk', opensPopup: true, run: { kind: 'command', argv: ['{bin:mra}', 'desk'] } },
+      { id: 'stats-week', label: 'Stats: last week', description: "Counts last week's MRs: opened, reviewed, approved and merged.", doing: "Counting last week's MRs", opensPopup: true, run: { kind: 'command', argv: ['{bin:mra}', 'stats', 'week'] } },
+      { id: 'stats-month', label: 'Stats: last month', description: "Counts last month's MRs: opened, reviewed, approved and merged.", doing: "Counting last month's MRs", opensPopup: true, run: { kind: 'command', argv: ['{bin:mra}', 'stats', 'month'] } },
+      { id: 'check-now', label: 'Check my MRs now', description: 'Runs a desk cycle now: reads new comments, pipelines and approvals on your MRs.', doing: CYCLE_DOING, opensPopup: false, run: { kind: 'prompt', text: CYCLE_PROMPT } },
       {
-        id: 'baseline', label: 'Mark the backlog as seen', doing: 'Marking the backlog as seen', opensPopup: true,
+        id: 'baseline', label: 'Mark the backlog as seen', description: "Marks every MR's current state as seen, so only later changes are reported.", doing: 'Marking the backlog as seen', opensPopup: true,
         run: { kind: 'prompt', text: 'Run `mra baseline` and tell me what it marked.' },
       },
       {
-        id: 'erase-data', label: 'Erase stored data', doing: 'Erasing what it keeps', opensPopup: false,
+        id: 'erase-data', label: 'Erase stored data', description: 'Deletes everything this resident keeps on this computer.', doing: 'Erasing what it keeps', opensPopup: false,
         confirm: 'The MR desk forgets the merge requests it watches and what it noted about them on this Mac, and its chat. Your drafts and comments on GitLab are untouched.',
         run: { kind: 'command', argv: ['{bin:mra}', 'erase', '--yes'] },
       },

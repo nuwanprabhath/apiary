@@ -12,9 +12,9 @@
  * imports, so nothing in this file (or `guards.ts`) may import `electron` or `node:*`.
  */
 import {
-  invoke, send, invokeLoose, sendLoose, event, sync, local, type Invoke, type Send, type EventSpec,
-  type Local,
+  invoke, send, invokeLoose, sendLoose, event, sync, local, type EventSpec,
 } from './define'
+import type { ApiOf, ArgsIn, EventKeys, InvokeKeys, LocalKeys, PayloadIn, ResultIn, SendKeys } from './api'
 
 export type { EventSpec, TranscriptFindResult }
 import { isMcpRequest, type McpAnswer, type McpRequest } from '../domain/mcp'
@@ -56,7 +56,7 @@ import type { PetPatch, PetRecord, PetsState } from '../pets/state'
 import type { VoiceContext } from '../pets/prompt'
 import { isPetPatch, isVoiceContext } from '../pets/ipcGuards'
 import type {
-  ResidentConfig, ResidentKindId, ResidentKindInfo, ResidentMessage, ResidentMessagePush, ResidentStatus, SessionHit,
+  ResidentConfig, ResidentKindId, ResidentKindInfo, ResidentMessage, ResidentMessagePush, ResidentStatus, SessionHit, TicketAction, TicketList,
 } from '../domain/residents'
 import { isAgentTokenOrNull, isGoalAction, isHistoryKeepIds, isOfferAnswer, isProactiveId, isRuleAction, type GoalAction, type HistorySuggestion, type OfferAnswer, type ProactiveState, type RuleAction } from '../domain/proactive'
 import { isSlackConfigChange, type SlackConfigChange, type SlackStatus } from '../domain/slack'
@@ -66,7 +66,7 @@ import { isPlaybookDraft, isPlaybookId, type PlaybookDraft, type PlaybookListIte
 import { isPairingCode, isRemoteHost, type RemoteClientInfo, type RemoteHost, type RemoteServerState, type RemoteStatus } from '../domain/remote'
 import {
   sessionIdArg, ptyIdArg, byteCountArg, terminalRefArg, gitTargetArg, residentIdArg, residentKindArg,
-  residentTextArg, residentTokenArg, chatStartOptions, chatDecisionArg, chatModelArg, chatModeArg,
+  residentTextArg, residentTokenArg, ticketActionArg, chatStartOptions, chatDecisionArg, chatModelArg, chatModeArg,
   chatEffortArg, point, isAsideTurn, isReportedTab, machineSettingsPatch, type ChatStartOptions,
 } from './argGuards'
 
@@ -484,6 +484,10 @@ export const IPC = {
   residentPickFolder: invoke<[id: string, key: string], string | null>('apiary:resident-pick-folder', tuple(residentIdArg, residentTokenArg)),
   /** A remote window's stand-in for the dialog: stores the folder an in-app browse (`folderBrowse*`) is showing, by its id, and answers the stored value. */
   residentUseBrowsedFolder: invoke<[id: string, key: string, browseId: string], string>('apiary:resident-use-browsed-folder', tuple(residentIdArg, residentTokenArg, str)),
+  /** The kind's ticket list (Scout's), or null when it has none, or none yet. */
+  residentTickets: invoke<[id: string], TicketList | null>('apiary:resident-tickets', tuple(residentIdArg)),
+  /** Notes, clears a note on, backlogs or unbacklogs one ticket; answers the list after it. */
+  residentTicketAction: invoke<[id: string, action: TicketAction], TicketList | null>('apiary:resident-ticket-action', tuple(residentIdArg, ticketActionArg)),
   /** Every kind: its name, blurb, option fields, whether it digests and its look, for "Add …" and the settings fields. */
   residentKinds: invoke<[], ResidentKindInfo[]>('apiary:resident-kinds', tuple()),
   /** A resident asked to show this session: the front window focuses its tab, or opens it in the focused pane. */
@@ -575,22 +579,11 @@ export const IPC = {
 
 type Spec = typeof IPC
 export type IpcKey = keyof Spec
-export type InvokeKey = { [K in IpcKey]: Spec[K] extends Invoke<unknown[], unknown> ? K : never }[IpcKey]
-export type SendKey = { [K in IpcKey]: Spec[K] extends Send<unknown[]> ? K : never }[IpcKey]
-export type EventKey = { [K in IpcKey]: Spec[K] extends EventSpec<unknown[]> ? K : never }[IpcKey]
-export type LocalKey = { [K in IpcKey]: Spec[K] extends Local<unknown[], unknown> ? K : never }[IpcKey]
-export type ArgsOf<K extends IpcKey> = Spec[K] extends Invoke<infer A, unknown> | Send<infer A> | Local<infer A, unknown> ? A : never
-export type ResultOf<K extends InvokeKey | LocalKey> = Spec[K] extends Invoke<unknown[], infer R> | Local<unknown[], infer R> ? R : never
-export type PayloadOf<K extends EventKey> = Spec[K] extends EventSpec<infer P> ? P : never
-
-/**
- * What `window.apiary` is: derived, so it can never disagree with what main registers.
- * `main/ipc/registrar.ts`'s `Handlers`/`Listeners` derive from the same keys, so a channel with no
- * handler, or a drifted signature, is a compile error.
- */
-export type ApiaryApi =
-  { [K in InvokeKey]: (...a: ArgsOf<K>) => Promise<ResultOf<K>> }
-  & { [K in SendKey]: (...a: ArgsOf<K>) => void }
-  & { [K in EventKey as `on${Capitalize<K & string>}`]: (cb: (...p: PayloadOf<K>) => void) => () => void }
-  & { [K in LocalKey]: (...a: ArgsOf<K>) => ResultOf<K> }
-  & { initialTheme: ThemeState }
+export type InvokeKey = InvokeKeys<Spec>
+export type SendKey = SendKeys<Spec>
+export type EventKey = EventKeys<Spec>
+export type LocalKey = LocalKeys<Spec>
+export type ArgsOf<K extends IpcKey> = ArgsIn<Spec, K>
+export type ResultOf<K extends InvokeKey | LocalKey> = ResultIn<Spec, K>
+export type PayloadOf<K extends EventKey> = PayloadIn<Spec, K>
+export type ApiaryApi = ApiOf<Spec>

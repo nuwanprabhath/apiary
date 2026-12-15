@@ -26,7 +26,8 @@ const README = `This folder is a copy of what Apiary keeps about you on this com
 digests.json        Topic summaries Apiary wrote of your Claude Code sessions (session id, title,
                     summary, keywords, references, line range).
 residents/<id>/     For each resident agent: history.json (its chat) and notes.json (what it noted);
-                    for Scout also tka.json (the tickets, comments and judgments it keeps).
+                    for Scout also tka.json (the tickets, comments and judgments it keeps, and your
+                    notes and backlog).
 proactive/          What proactive mode keeps: offers, goals and activity (proactive.json), what you did
                     that it learned from (proactive-actions.json), and its rules and routines (settings.json).
 settings.json       Your Apiary settings.

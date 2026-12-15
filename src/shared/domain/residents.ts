@@ -1,6 +1,8 @@
 import type { SessionId } from './ids'
 import type { ChatPermissionMode } from './chat'
 
+export type { TicketAction, TicketList } from './residentTickets'
+
 /**
  * Resident agents: always-on agents that live in Apiary (the first is Regent, a chief of staff over
  * every Claude session). A *kind* is declared in code (`src/main/residents/kinds.ts`); a *resident*
@@ -147,6 +149,8 @@ export interface ResidentPermissionRequest {
 export interface ResidentQuickAction {
   id: string
   label: string
+  /** One sentence saying what it does and what comes back, shown by the menu's info icon; empty shows none. */
+  description: string
   /** Whether choosing it from the badge's menu also opens the popup; false runs it in the background, the badge showing it works. */
   opensPopup: boolean
   /** A destructive action's question ("Erase everything Scout keeps?"): offered only in Settings, behind it, never in the menu. Null for an ordinary one. */
@@ -185,6 +189,8 @@ export interface ResidentStatus {
   quickActions: ResidentQuickAction[]
   /** Why it cannot run yet ("Set the GitLab project in Settings"), or null when it is ready. */
   setupNeeded: string | null
+  /** Whether its kind keeps a ticket list (`residentTickets`): the popup then has a Tickets tab. */
+  hasTickets: boolean
   /** Its kind's cycle, or null for a kind without one. */
   cycle: ResidentCycle | null
 }
@@ -207,6 +213,9 @@ export interface ResidentMessage {
 
 /** What started a resident's turn: the popup, Slack, a note main gave it, its cycle or a quick action, a turn proactive mode opens on its own, or claude itself (a background task ended). */
 export type ResidentTurnOrigin = 'user' | 'slack' | 'note' | 'cycle' | 'own' | 'proactive'
+
+/** Whether the person asked for this turn themselves (the popup or Slack); any other origin is Regent acting on its own. */
+export const isPersonsTurn = (origin: ResidentTurnOrigin): boolean => origin === 'user' || origin === 'slack'
 
 /** A finished turn of a resident, with its final assistant text ('' for none). */
 export interface ResidentTurn {

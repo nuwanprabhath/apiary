@@ -3,7 +3,7 @@ import { isRecord } from '@shared/guards'
 import { log } from '../../log/logger'
 import type { WorktreeCreateRequest } from '@shared/domain/git'
 import type { SessionId } from '@shared/domain/ids'
-import { COULD_NOT_ACT_PREFIX, type CheckBack, type GatedCall, type Goal, type NewOfferInput, type Offer, type OfferAction, type SubjectRef } from '@shared/domain/proactive'
+import { COULD_NOT_ACT_PREFIX, type CheckBack, type GatedCall, type Goal, type NewOfferInput, type Offer, type OfferAction, type Routine, type SubjectRef } from '@shared/domain/proactive'
 import type { CardAnswer, CardPolicy, ResidentAttention, ResidentTurnOrigin } from '@shared/domain/residents'
 import type { SessionKnowledge } from '../../knowledge/types'
 import type { ResidentCapability } from '../kinds'
@@ -79,6 +79,19 @@ export interface ProactiveControl {
   brief(b: BriefInput): Promise<string>
   /** Regent's own check-back at `at`; the clock wakes it then. */
   remindAt(at: number, about: string, subject?: SubjectRef): CheckBack
+  routines(): Routine[]
+  /** Adds a routine, or with `id` replaces that non-built-in one; a sentence when it cannot. */
+  setRoutine(r: RoutineInput): Routine | string
+}
+
+export interface RoutineInput {
+  id?: string
+  name: string
+  /** 0 = Sunday … 6 = Saturday. */
+  days: number[]
+  /** Local "HH:MM". */
+  time: string
+  instructions: string
 }
 
 /** What the morning brief says; `proactive/slackFormat.ts` declares the same shape. */

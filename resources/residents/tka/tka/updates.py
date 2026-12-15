@@ -279,7 +279,7 @@ def grouped_lines(store, rows):
 def render(store):
     rows = highlights(store)
     if not rows:
-        return 'Nothing waiting for you.'
+        return 'No new comments on your tickets need you.'
     lines = [f'## For you ({len(rows)})'] + grouped_lines(store, rows)
     lines += ['', 'Reply on the ticket, or say "seen #N", to clear one.']
     return '\n'.join(lines)

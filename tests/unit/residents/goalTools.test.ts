@@ -31,6 +31,8 @@ function setup() {
     goals,
     remindAt,
     brief: () => Promise.resolve(''),
+    routines: () => [],
+    setRoutine: () => 'unexpected',
   } satisfies ProactiveControl
   const deps: ToolDeps = {
     knowledge: null, session: () => null, openSession: () => {}, openTabs: () => [], focusedWindow: () => null,

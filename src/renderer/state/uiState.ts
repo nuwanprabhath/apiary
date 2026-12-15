@@ -282,6 +282,17 @@ export function writeResidentSeen(residentId: string, messageId: string): void {
   writePerResident(RESIDENT_SEEN_KEY, residentId, messageId, 'storage can be full or blocked; the unread dot then comes back after a reload')
 }
 
+const TICKET_BACKLOG_SHOWN_KEY = 'apiary.ticketBacklogShown'
+
+/** Whether a resident's ticket section lists its backlogged tickets; `key` is `<residentId>:<TicketSection.id>`. Off until switched on. */
+export function readTicketBacklogShown(key: string): boolean {
+  return readPerResident(TICKET_BACKLOG_SHOWN_KEY)[key] === 'on'
+}
+
+export function writeTicketBacklogShown(key: string, shown: boolean): void {
+  writePerResident(TICKET_BACKLOG_SHOWN_KEY, key, shown ? 'on' : '', 'storage can be full or blocked; the switch then resets on reload')
+}
+
 const STATUS_BAR_HEIGHT_KEY = 'apiary.statusBarHeight'
 
 /** The status bar's chosen height in px, shared by every window of this machine; null when never set. */

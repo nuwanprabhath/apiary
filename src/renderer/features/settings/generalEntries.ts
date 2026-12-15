@@ -24,6 +24,11 @@ export const GENERAL_ENTRIES: readonly SettingEntry[] = [
     keywords: ['close', 'warn', 'confirm', 'tabs', 'reopen'], testIds: ['setting-confirm-close-window'], keys: ['confirmCloseWindowWithTabs'],
   },
   {
+    id: 'open-at-login', section: 'general', label: 'Start Apiary when I log in',
+    description: 'Apiary opens by itself when you sign in to this computer. Only in an installed Apiary.',
+    keywords: ['startup', 'autostart', 'login', 'boot'], testIds: ['setting-open-at-login'], keys: ['openAtLogin'],
+  },
+  {
     id: 'linux-xwayland', section: 'general', label: 'Bring windows back on their own monitors (XWayland)',
     description: 'On a Wayland desktop, apps cannot choose where their windows go. Through XWayland, each window comes back where it was, at its size. Applies the next time Apiary starts.',
     keywords: ['wayland', 'linux', 'monitor', 'screen', 'position'], testIds: ['setting-linux-xwayland'],

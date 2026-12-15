@@ -3,13 +3,14 @@ import { refsInQuery } from '../search/refs'
 
 /**
  * Which of the index's matches a message gets at once: only `ref` hits when it names a ref
- * (`!1175`, `ABC-123`, an MR link), the top three when it asks to find or open a session, and
+ * (`!1175`, `ABC-123`, an MR link), the top three when a short message opens by asking for a session, and
  * none otherwise, so a question or an instruction never shows unrelated sessions.
  */
 export type InstantMatchPolicy = { kind: 'none' } | { kind: 'refs' } | { kind: 'lookup'; words: string[] }
 
-/** Words and phrases that ask for a session. */
-const LOOKUP_RE = /\b(open|find|bring up|show me|pull up|which session|where did|where was|the session|look for)\b/i
+/** A message asks for a session when it is short and opens by asking for one. */
+const LOOKUP_START_RE = /^\s*(?:please\s+|can you\s+|could you\s+)?(?:open|bring up|pull up|show me|find the session|find my session|which session|where did|where was|look for|the session)\b/i
+const LOOKUP_MAX_WORDS = 12
 const STOP_WORDS = new Set([
   'a', 'an', 'the', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'with', 'we', 'i', 'me', 'my', 'it', 'is', 'was', 'that',
   'where', 'which', 'what', 'session', 'sessions', 'open', 'find', 'bring', 'up', 'show', 'pull', 'look', 'did', 'can', 'you', 'please',
@@ -17,7 +18,7 @@ const STOP_WORDS = new Set([
 
 export function instantMatchPolicy(text: string): InstantMatchPolicy {
   if (refsInQuery(text).length > 0) return { kind: 'refs' }
-  if (!LOOKUP_RE.test(text)) return { kind: 'none' }
+  if (text.trim().split(/\s+/).length > LOOKUP_MAX_WORDS || !LOOKUP_START_RE.test(text)) return { kind: 'none' }
   const words = (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((w) => !STOP_WORDS.has(w))
   return { kind: 'lookup', words }
 }

@@ -1,4 +1,5 @@
 import { lastPathSegment } from '@shared/text'
+import { replySuggestions } from '@shared/replyButtons'
 import { type JSX, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@shared/domain/ids'
 import { referenceProject } from '@shared/mentions/gitlabProject'
@@ -72,14 +73,19 @@ function UserText({ text, onOpenImage }: { text: string; onOpenImage: (src: stri
   )
 }
 
-function Message({ message, hits, chips, onOpen, onOpenImage, highlighted }: {
+function Message({ message, hits, chips, onOpen, onOpenImage, highlighted, working, onReply, newest }: {
   message: ResidentMessage
+  /** The newest assistant message, the only one whose reply buttons still answer what it asked. */
+  newest: boolean
   hits: readonly SessionHit[] | undefined
   chips: LinkChips
   onOpen: (id: SessionId) => void
   onOpenImage: (src: string) => void
   highlighted: boolean
+  working: boolean
+  onReply: (text: string) => void
 }): JSX.Element | null {
+  const [replied, setReplied] = useState(false)
   // When it was said, as the session chat shows it: a line above what the person sent, and floated
   // on the first line of a reply.
   if (message.action === true) {
@@ -102,10 +108,21 @@ function Message({ message, hits, chips, onOpen, onOpenImage, highlighted }: {
     )
   }
   if (message.text === '') return null
+  const suggestions = message.streaming || !newest ? [] : replySuggestions(message.text)
   return (
     <div className="resident-msg resident-msg-assistant" data-message-id={message.id} data-highlighted={highlighted ? 'true' : undefined}>
       <MessageTime ms={message.at} inline />
       <MarkdownText text={message.text} chips={chips} />
+      {suggestions.length > 0 && (
+        <div className="resident-replies">
+          {suggestions.map((text) => (
+            <button
+              key={text} type="button" className="btn small resident-reply" data-testid="resident-reply-button" aria-label={`Reply ${text}`}
+              disabled={replied || working} onClick={() => { setReplied(true); onReply(text) }}
+            >{text}</button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -162,19 +179,21 @@ function useShownMessage(
  * session links drawn as chips, and the instant matches under the message they answer. Sticks to
  * the bottom as an answer streams unless the person scrolled up.
  */
-export function ResidentConversation({ resident, messages, hits, onOpen, onOpenImage, onExample }: {
+export function ResidentConversation({ resident, messages, hits, onOpen, onOpenImage, onExample, onReply }: {
   resident: ResidentStatus
   messages: readonly ResidentMessage[]
   hits: ReadonlyMap<string, readonly SessionHit[]>
   onOpen: (id: SessionId) => void
   onOpenImage: (src: string) => void
   onExample: (text: string) => void
+  onReply: (text: string) => void
 }): JSX.Element {
   const body = useRef<HTMLDivElement | null>(null)
   const atBottom = useRef(true)
   const working = resident.state === 'working'
   // What the person just asked for (a message, a quick action) brings the end into view even when they had scrolled up.
   const askedLast = messages.at(-1)?.role === 'user'
+  const newestAssistant = [...messages].reverse().find((m) => m.role === 'assistant' && m.action !== true && m.note !== true)?.id
   useLayoutEffect(() => {
     if (askedLast) atBottom.current = true
     if (atBottom.current && body.current !== null) body.current.scrollTop = body.current.scrollHeight
@@ -218,7 +237,7 @@ export function ResidentConversation({ resident, messages, hits, onOpen, onOpenI
             ))}
           </div>
         )
-        : messages.map((m) => <Message key={m.id} message={m} hits={hits.get(m.id)} chips={chips} onOpen={onOpen} onOpenImage={onOpenImage} highlighted={m.id === highlighted} />)}
+        : messages.map((m) => <Message key={m.id} message={m} hits={hits.get(m.id)} chips={chips} onOpen={onOpen} onOpenImage={onOpenImage} highlighted={m.id === highlighted} working={working} onReply={onReply} newest={m.id === newestAssistant} />)}
       {working && <WorkingLine resident={resident} />}
       {copyMenu}
     </div>

@@ -6,15 +6,14 @@ import { RemoteAccessSetting } from './RemoteAccessSetting'
 import { isLinux } from '../../../ui/platform'
 import { saveInstantSetting } from '../../../state/settingsStore'
 import { surface } from '../../../state/policy'
+import { OpenAtLoginSetting } from './OpenAtLoginSetting'
 
 
 export function GeneralSection(
   { draft, patch, machineHost }: { draft: SettingsDraft; patch: (fields: Partial<SettingsDraft>) => void; machineHost: string | null },
 ): JSX.Element {
   const [languages, setLanguages] = useState<string[]>([])
-  useEffect(() => {
-    void spellingLanguages().then(setLanguages)
-  }, [])
+  useEffect(() => { void spellingLanguages().then(setLanguages) }, [])
   // A saved language this machine no longer has stays listed, so the select shows what is saved.
   const saved = draft.proofingLanguage
   const proofingOptions = saved === 'system' || languages.includes(saved) ? languages : [...languages, saved]
@@ -80,6 +79,7 @@ export function GeneralSection(
       help="Like a browser: closing such a window by its X asks first. File → Reopen Closed Window brings a closed window back either way."
     />
     )}
+    {machineHost === null && <OpenAtLoginSetting checked={draft.openAtLogin} onChange={(checked) => { patch({ openAtLogin: checked }) }} />}
     {machineHost === null && isLinux() && <XWaylandSetting checked={draft.linuxXWayland} onChange={(checked) => { patch({ linuxXWayland: checked }) }} />}
     <CheckboxSetting
       testId="setting-transcript-chat"

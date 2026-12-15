@@ -346,6 +346,8 @@ export const CHANNEL_SCOPES = {
   residentQuickAction: 'remote',
   residentSeen: 'remote',
   residentKinds: 'remote',
+  residentTickets: 'remote',
+  residentTicketAction: 'remote',
   openSessionRequested: 'remote',
   // The native folder dialog would open on the work machine's screen; a remote window's resident
   // card picks the folder with the in-app browser (`folderBrowse*`) instead.

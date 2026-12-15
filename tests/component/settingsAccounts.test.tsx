@@ -4,6 +4,7 @@ import { renderApp } from './renderApp'
 import { until } from './helpers'
 import { must } from './must'
 import type { FakeApiary } from './fakeApiary'
+import { asLinux } from './platform'
 import { addAccount } from '../../src/renderer/state/accountsStore'
 
 /** Settings → Accounts: the rows, adding with a login tab, removing after a confirm, the default. */
@@ -33,6 +34,18 @@ describe('Settings → Accounts', () => {
     })
     await until(() => (el('account-main')?.textContent ?? '').includes("This Mac's Claude login · me@example.com"))
     expect(el('account-main')?.textContent).toContain('Main')
+  })
+
+  it('names this computer on Linux', async () => {
+    asLinux()
+    await openAccounts((fake) => {
+      fake.state.accounts = {
+        ...fake.state.accounts,
+        accounts: [{ ...must(fake.state.accounts.accounts[0]), email: 'me@example.com' }],
+      }
+    })
+    await until(() => (el('account-main')?.textContent ?? '').includes("This computer's Claude login · me@example.com"))
+    expect(el('account-main')?.textContent).not.toContain('This Mac')
   })
 
   it('renames main and an added account; Escape keeps the old name', async () => {

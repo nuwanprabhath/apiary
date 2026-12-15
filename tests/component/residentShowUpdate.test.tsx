@@ -100,7 +100,7 @@ describe('"Show the update" in a resident\'s menu', () => {
     await until(() => badge('scout') !== null)
     fake.emit('residentsChanged', [scoutStatus('idle', {
       pending: { count: 1, summary: '1 update for you', items: ['#3301'], showAction: 'for-you' },
-      quickActions: [{ id: 'for-you', label: 'What\'s for me', opensPopup: true, confirm: null }],
+      quickActions: [{ id: 'for-you', label: 'What\'s for me', description: '', opensPopup: true, confirm: null }],
     })])
     await until(() => badge('scout')?.dataset.pending === 'true')
     rightClick(badge('scout')!)

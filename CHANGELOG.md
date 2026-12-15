@@ -4,6 +4,33 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.112.0] - 2026-12-15
+
+### Added
+
+- Settings → General → "Open Apiary when you log in", on macOS and Linux. On macOS it is a login item. On Linux it writes `~/.config/autostart/apiary.desktop`, marked as Apiary's own, so turning it off removes only that file. An AppImage starts with `--no-sandbox`, as Ubuntu 24.04 and later need. The window opens as usual. At startup the macOS login item is changed only when it differs from the setting, so one you added by hand is left alone. Checked on Ubuntu 26.04 with the `.deb` (`tests/remote/autostart/run.sh`).
+- Scout's popup has a Tickets tab with every digest section: Top picks, Data-loss bugs, Needs clarification and the rest. Each row shows the `#iid` (it opens the ticket), the title, the pool, type and size, and why it is listed.
+  - Add a note to any ticket. Notes stay on this computer and never go to GitLab. Blur or Enter saves, Escape cancels, and an empty note removes it.
+  - Move a ticket to your backlog and it leaves the list, so the next ticket takes its place. Each section has a "Show backlog" switch, remembered per section.
+  - The search box finds a ticket across every section by its number (with or without `#`), title or note, backlogged tickets included.
+  - Privacy export and erase cover the notes and backlog.
+- `tka note`, `tka backlog`, `tka unbacklog` and `tka list --json` in the bundled Scout program. The markdown list shows notes. A ticket in your backlog is left out of the ranking until you take it back.
+- Regent can keep a repeating schedule. Ask it to "every weekday at 9 check …" and it saves a routine, the same kind as Settings → Proactive → Routines, with no seven-day limit. It does so only in a turn you started, in Apiary or from Slack, and never on its own. A routine Regent saves can never allow investigation: only Settings can set that. Regent can also list your routines.
+- An info icon on each resident menu item (Scout's "What's for me", the MR desk's actions, Open chat, Settings…) and on each Regent tab (Offers, Goals, Activity, Chat). Hover or focus it to see what the item does.
+- A resident's "reply `approve !1922`" now comes with a button that sends that reply. Buttons show only on the newest answer, and turn off once pressed.
+
+### Changed
+
+- Settings → Accounts names this computer ("work-laptop's Claude login") instead of always saying "This Mac".
+- Regent shows "Possible matches" session cards only for a short message that starts by asking for a session ("open…", "find the session…", "where did…"). A longer question that merely contains "find" no longer brings them up.
+- A resident's answer is stamped with when it finished. A question sent while the resident was still answering now appears above the answer, not below it.
+- Scout's empty "What's for me" now says "No new comments on your tickets need you."
+- Each resident's popup remembers its own last tab.
+
+### Fixed
+
+- The Linux `.deb` now depends on ALSA (`libasound2t64 | libasound2`). On a minimal Ubuntu, Apiary did not start: `libasound.so.2: cannot open shared object file`.
+
 ## [1.111.0] - 2026-12-14
 
 ### Added

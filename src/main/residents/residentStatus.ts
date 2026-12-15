@@ -83,8 +83,9 @@ export function residentStatus(
     attention: attentionOf(r),
     pending: r.config.enabled ? pendingOf(r, ctx.pending) : null,
     permissions: r.chat.permissions(),
-    quickActions: r.kind.quickActions.map(({ id, label, opensPopup, confirm }) => ({ id, label, opensPopup, confirm: confirm ?? null })),
+    quickActions: r.kind.quickActions.map(({ id, label, description, opensPopup, confirm }) => ({ id, label, description, opensPopup, confirm: confirm ?? null })),
     setupNeeded: r.kind.setup(r.config),
+    hasTickets: r.kind.tickets !== undefined,
     cycle: cycleStatus(r.kind, r.config, { nextCycleAt: r.nextCycleAt, running, now, consent: ctx.cycleConsent }),
   }
 }

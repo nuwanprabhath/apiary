@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MR_DESK_KIND, REGENT_KIND } from '@shared/domain/residents'
+import { MR_DESK_KIND, REGENT_KIND, SCOUT_KIND } from '@shared/domain/residents'
 import type { ResidentConfig } from '@shared/domain/residents'
 import { flatten, skipOnRemote, type Ctx } from '../support'
 import { at } from '../must'
@@ -152,6 +152,23 @@ export function defineResidentsClauses(ctx: Ctx): void {
       await expect(ctx.api.residentPickFolder('regent', 'clone')).rejects.toThrow()
       await expect(ctx.api.residentPickFolder('regent', '../etc')).rejects.toThrow()
       expect(at((await ctx.api.settingsGet()).residents, 0).options).toEqual({})
+    })
+
+    it('a kind without a ticket list has no Tickets tab and refuses the ticket calls', async () => {
+      await ctx.api.residentsAdd(REGENT_KIND)
+      expect((await ctx.api.residentsList())[0]).toMatchObject({ hasTickets: false })
+      await expect(ctx.api.residentTickets('regent')).rejects.toThrow(/keeps no ticket list/)
+      await expect(ctx.api.residentTicketAction('regent', { iid: 1, kind: 'backlog' })).rejects.toThrow(/keeps no ticket list/)
+      await expect(ctx.api.residentTickets('ghost')).rejects.toThrow()
+    })
+
+    it("Scout has a Tickets tab, and a ticket action its guard refuses never reaches main", async () => {
+      await ctx.api.residentsAdd(SCOUT_KIND)
+      const scout = at(await ctx.api.residentsList(), 0)
+      expect(scout).toMatchObject({ hasTickets: true })
+      for (const bad of [{ iid: 1, kind: 'note', text: '  ' }, { iid: 0, kind: 'backlog' }, { iid: 1, kind: 'note', text: 'x'.repeat(2001) }] as const) {
+        await expect(ctx.api.residentTicketAction(scout.id, bad)).rejects.toThrow(/^Invalid request\.$/)
+      }
     })
 
     // A remote window has no folder dialog: its resident card chooses with the in-app browser,

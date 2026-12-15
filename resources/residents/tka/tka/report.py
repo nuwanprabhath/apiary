@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from tka import rank as rk
 from tka import updates as up
+from tka.store import now_iso
 
 SECTION_TITLES = {
     'dropped': 'Dropped work',
@@ -49,7 +50,17 @@ def _line(r, n=None):
     out = [f"{head}{_link(f)} {f.get('title', '')}" + (f" ({', '.join(bits)})" if bits else '')]
     if r['reasons']:
         out.append(f"   {'; '.join(r['reasons'])}")
+    text = _note_text(r)
+    if text:
+        out.append(f'   note: {text}')
     return out
+
+
+def _note_text(r):
+    for a in r.get('actions') or []:
+        if a['kind'] == 'note':
+            return a['data'].get('text')
+    return None
 
 
 def waits_on(f):
@@ -136,10 +147,11 @@ def _body(store, cfg, r, prev, moved):
     if r['clarify']:
         lines += ['', '## Needs clarification']
         for x in r['clarify'][:cfg['top_n']]:
-            f, j = x['facts'], x.get('judgment') or {}
-            q = (j.get('open_questions') or [None])[0] or '; '.join(x['reasons'][:1]) or 'unclear'
+            f = x['facts']
             lines.append(f"- {_link(f)} {f.get('title', '')}")
-            lines.append(f"   {q} (waits on: {waits_on(f)})")
+            lines.append(f"   {_clarify_why(x)} (waits on: {waits_on(f)})")
+            if _note_text(x):
+                lines.append(f'   note: {_note_text(x)}')
             sig.append(('clarify', x['iid']))
         if len(r['clarify']) > cfg['top_n']:
             lines.append(f"- … {len(r['clarify']) - cfg['top_n']} more: `tka list --tier clarify`")
@@ -223,15 +235,89 @@ def _empty_list(store, r, tier, filters):
     return '\n'.join(lines)
 
 
-def render_list(store, cfg, now, type_=None, pool=None, size=None, tier='ready', limit=20):
-    r = ranked(store, cfg, now)
-    rows = r[tier]
+def _filtered(rows, type_=None, pool=None, size=None):
     if type_:
         rows = [x for x in rows if (x.get('judgment') or {}).get('type') == type_ or x['facts'].get('type_hint') == type_]
     if pool:
         rows = [x for x in rows if x['facts'].get('pool') == pool]
     if size:
         rows = [x for x in rows if (x.get('judgment') or {}).get('size') == size]
+    return rows
+
+
+def _row(x, number):
+    f, j = x['facts'], x.get('judgment') or {}
+    text = _note_text(x)
+    return {'number': number, 'iid': x['iid'], 'title': f.get('title', ''), 'url': f.get('web_url'),
+            'pool': f.get('pool'), 'type': j.get('type') or f.get('type_hint'), 'size': j.get('size'),
+            'why': list(x['reasons']), 'note': text,
+            'backlog': any(a['kind'] == 'backlog' for a in x.get('actions') or [])}
+
+
+def _backlogged(store, cfg, now, its):
+    """Open backlogged tickets by the tier each would be in but for the backlog flag, best first."""
+    releases = (store.meta_get('current_release'), store.meta_get('next_release'))
+    by_tier = {}
+    for it in its:
+        if not any(a['kind'] == 'backlog' for a in it['actions']):
+            continue
+        t, extra = rk.classify(it, cfg, now, backlog=False)
+        s, reasons = rk.score(it['facts'], it['judgment'], cfg, now, releases)
+        by_tier.setdefault(t, []).append({'iid': it['facts']['iid'], 'score': s, 'reasons': extra + reasons,
+                                          'facts': it['facts'], 'judgment': it['judgment'], 'actions': it['actions']})
+    for rows in by_tier.values():
+        rows.sort(key=lambda x: (-x['score'], x['iid']))
+    return by_tier
+
+
+DIGEST_SECTIONS = (('ready', 'picks', 'Top picks'), ('data_loss', 'data-loss', 'Data-loss bugs'),
+                   ('dropped', 'dropped', SECTION_TITLES['dropped']),
+                   ('stale_others', 'stale-others', SECTION_TITLES['stale_others']),
+                   ('clarify', 'clarify', SECTION_TITLES['clarify']),
+                   ('check_first', 'check-first', SECTION_TITLES['check_first']),
+                   ('probably_fixed', 'probably-fixed', SECTION_TITLES['probably_fixed']))
+
+
+def _clarify_why(x):
+    j = x.get('judgment') or {}
+    return (j.get('open_questions') or [None])[0] or '; '.join(x['reasons'][:1]) or 'unclear'
+
+
+def _json_row(x, number, tier):
+    row = _row(x, number)
+    if tier == 'clarify':
+        row['why'] = [_clarify_why(x)]
+    return row
+
+
+def list_data(store, cfg, now, type_=None, pool=None, size=None, tier=None, limit=20):
+    """The list as data for Apiary's panel.
+
+    Without a tier: the digest's sections in its order ("Newly pickable" depends on the last run, so it is
+    left out), numbered as the digest numbers them. With a tier: that one section.
+    """
+    filters = (type_, pool, size)
+    its = items(store)
+    r = rk.rank(its, cfg, now, (store.meta_get('current_release'), store.meta_get('next_release')))
+    backlogged = _backlogged(store, cfg, now, its)
+    chosen = [s for s in DIGEST_SECTIONS if s[0] == tier] if tier else list(DIGEST_SECTIONS)
+    sections, shown = [], 0
+    for t, sid, title in chosen:
+        rows = _filtered(r[t], *filters)[:limit]
+        back = _filtered(backlogged.get(t, []), *filters)
+        if not rows and not back:
+            continue
+        if rows:
+            shown += 1
+        sections.append({'id': sid, 'title': title,
+                         'rows': [_json_row(x, f'{shown}.{n}', t) for n, x in enumerate(rows, start=1)],
+                         'backlogged': [_json_row(x, None, t) for x in back]})
+    return {'sections': sections}
+
+
+def render_list(store, cfg, now, type_=None, pool=None, size=None, tier='ready', limit=20):
+    r = ranked(store, cfg, now)
+    rows = _filtered(r[tier], type_, pool, size)
     if not rows:
         filters = [f'{k} {v}' for k, v in (('type', type_), ('pool', pool), ('size', size)) if v]
         return _empty_list(store, r, tier, filters)
@@ -301,6 +387,25 @@ def dismiss(store, iid, reason=''):
 
 def undismiss(store, iid):
     store.clear_action(iid, 'dismiss')
+
+
+NOTE_MAX = 2000
+
+
+def note(store, iid, text):
+    store.set_action(iid, 'note', {'text': text})
+
+
+def clear_note(store, iid):
+    store.clear_action(iid, 'note')
+
+
+def backlog(store, iid):
+    store.set_action(iid, 'backlog', {'since': now_iso()})
+
+
+def unbacklog(store, iid):
+    store.clear_action(iid, 'backlog')
 
 
 def snooze(store, iid, days, now):

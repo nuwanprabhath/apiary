@@ -40,8 +40,9 @@ export function residentStatuses(state: FakeState): ResidentStatus[] {
       attention: permissions.length > 0 ? { count: permissions.length, summary: WAITING_FOR_OK } : state.residentAttention.get(c.id) ?? null,
       pending: c.enabled ? state.residentPending.get(c.id) ?? null : null,
       permissions,
-      quickActions: kind.quickActions.map(({ id, label, opensPopup, confirm }) => ({ id, label, opensPopup, confirm: confirm ?? null })),
+      quickActions: kind.quickActions.map(({ id, label, description, opensPopup, confirm }) => ({ id, label, description, opensPopup, confirm: confirm ?? null })),
       setupNeeded: kind.setup(c),
+      hasTickets: kind.tickets !== undefined,
       cycle: cycleStatus(kind, c, { nextCycleAt: state.residentNextCycle.get(c.id) ?? null, running: busy && lastAsked === kind.cycle?.prompt, now }),
     }
   })

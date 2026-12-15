@@ -12,7 +12,7 @@ describe('a resident that reports progress', () => {
     const { service, changes } = build([regent({ enabled: true })], {
       kinds: {
         digests: false,
-        quickActions: [{ id: 'sync', label: 'Sync', doing: 'Syncing tickets', opensPopup: false, run: { kind: 'command', argv: ['true'] } }],
+        quickActions: [{ id: 'sync', label: 'Sync', description: '', doing: 'Syncing tickets', opensPopup: false, run: { kind: 'command', argv: ['true'] } }],
         progress: () => { reads += 1; return reading },
       },
       run: () => new Promise((resolve) => { finish = resolve }),

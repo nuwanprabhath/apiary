@@ -64,6 +64,19 @@ describe("Regent's popup tabs", () => {
     await reviewUi('regent chat tab', { widths: [620, 1000], within: popup })
   })
 
+  it('a tab with its info card open', async () => {
+    await open('goals')
+    const hover = async (): Promise<void> => {
+      await userEvent.hover(document.querySelector('[data-testid="proactive-tab-offers"]')!)
+      await until(() => document.querySelector('[data-testid="proactive-tab-info-offers"]') !== null)
+    }
+    await hover()
+    await reviewUi('regent tab info card', {
+      widths: [620, 1000], within: popup, open: hover,
+      close: async () => { await userEvent.unhover(document.querySelector('[data-testid="proactive-tab-offers"]')!) },
+    })
+  })
+
   it('Goals: inferred and confirmed', async () => {
     await open('goals')
     await until(() => document.querySelector('[data-testid="goals-tab"]') !== null)

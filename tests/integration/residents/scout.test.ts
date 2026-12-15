@@ -62,7 +62,7 @@ describe.runIf(hasPython)('the bundled tka, run (needs python3)', PYTHON_TESTS, 
     services.push(service)
     service.start()
     await service.quickAction('scout', 'for-you')
-    expect(service.history('scout').at(-1)?.text).toBe('Nothing waiting for you.')
+    expect(service.history('scout').at(-1)?.text).toBe('No new comments on your tickets need you.')
     await service.quickAction('scout', 'seen-all')
     expect(service.history('scout').at(-1)?.text).toBe('Nothing was highlighted.')
     expect(at(service.list(), 0).pending).toBeNull()

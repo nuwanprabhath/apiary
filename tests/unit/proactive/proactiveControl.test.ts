@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OfferAction } from '@shared/domain/proactive'
-import { PROACTIVE_DEFAULTS, type ProactiveSettings } from '@shared/settings/proactiveSettings'
+import { PROACTIVE_DEFAULTS, isProactiveSettings, type ProactiveSettings } from '@shared/settings/proactiveSettings'
 import { deskControl, proactiveControl } from '../../../src/main/app/proactiveControl'
 import { AgentToken } from '../../../src/main/proactive/agentToken'
 import { learnedOutcome } from '../../../src/main/proactive/learning'
@@ -17,17 +17,17 @@ function build(settings: Partial<ProactiveSettings>, stale: string | null | Erro
   vi.useFakeTimers()
   const dir = mkdtempSync(join(tmpdir(), 'pcontrol-'))
   const store = new ProactiveStore({ main: join(dir, 'p.json'), actions: join(dir, 'a.json') })
-  const merged: ProactiveSettings = { ...PROACTIVE_DEFAULTS, enabled: true, shadow: false, ...settings }
+  let merged: ProactiveSettings = { ...PROACTIVE_DEFAULTS, enabled: true, shadow: false, ...settings }
   const service = new ProactiveService({ store, settings: () => merged, saveSettings: () => {}, now: () => 1, emit: () => {}, agentToken: new AgentToken(store, { available: async () => false, encrypt: async (t) => t, decrypt: async (e) => ({ text: e, stale: false }) }) })
   const release = vi.fn()
   const control = proactiveControl({
-    service, settings: () => merged, goals: {} as never, checkBacks: { add: (at, about) => ({ id: 'c', at, about }) },
+    service, settings: () => merged, saveSettings: (next) => { merged = next }, goals: {} as never, checkBacks: { add: (at, about) => ({ id: 'c', at, about }) },
     engine: { offered: () => {}, currentRoutine: () => (routineAllowsInvestigate ? { id: 'r', name: 'R', enabled: true, days: [1], time: '06:00', instructions: 'x', allowsInvestigate: true } : null), brief: async () => {} },
     queue: { agentGet: async () => null, ciJob: async () => '', job: async () => null },
     executor: { reserve: () => ({ release }), preflight: async () => { if (stale instanceof Error) throw stale; return stale } },
     askCard: async () => 'deny', now: () => 1, consented: () => consent.given, watchingConsented: () => watching.given, investigations: null,
   })
-  return { service, control, release }
+  return { service, control, release, settings: () => merged }
 }
 afterEach(() => { vi.useRealTimers() })
 
@@ -124,5 +124,42 @@ describe("the desk's record of an offer's Slack post", () => {
     expect(service.offers.get('o1')?.slack).toEqual({ channel: 'C1', ts: '5.1', shown: [0], cut: [] })
     expect(desk.offerByThread('5.1')?.id).toBe('o1')
     expect(desk.offerByThread('9.9')).toBeNull()
+  })
+})
+
+describe('routines', () => {
+  const input = { name: 'Friday wrap', days: [5], time: '16:30', instructions: 'Wrap up' }
+
+  it('adds a routine that passes the settings guard, enabled and not investigating by default', () => {
+    const { control, settings } = build({})
+    expect(typeof control.setRoutine(input)).toBe('object')
+    expect(settings().routines.at(-1)).toMatchObject({ ...input, enabled: true, allowsInvestigate: false })
+    expect(isProactiveSettings(settings())).toBe(true)
+    expect(control.routines().map((x) => x.name)).toContain('Friday wrap')
+  })
+
+  it('replacing a routine keeps the allowsInvestigate Settings gave it, whatever the input says', () => {
+    const investigating = { id: 'inv1', name: 'Nightly look', enabled: true, days: [1], time: '06:00', instructions: 'Look', allowsInvestigate: true }
+    const { control, settings } = build({ routines: [investigating] })
+    const turnOff = { ...input, id: 'inv1', allowsInvestigate: false }
+    expect(control.setRoutine(turnOff)).toMatchObject({ id: 'inv1', allowsInvestigate: true })
+    const turnOn = { ...input, allowsInvestigate: true }
+    const made = control.setRoutine(turnOn)
+    if (typeof made === 'string') throw new Error(made)
+    expect(settings().routines.find((r) => r.id === made.id)?.allowsInvestigate).toBe(false)
+  })
+
+  it('replaces by id keeping enabled, and refuses a built-in, a missing id and a 31st routine', () => {
+    const { control, settings } = build({})
+    const builtin = settings().routines.find((x) => x.builtin !== undefined)
+    if (builtin === undefined) throw new Error('no built-in routine in the defaults')
+    expect(control.setRoutine({ ...input, id: builtin.id })).toBe('built-in routines are edited in Settings.')
+    expect(control.setRoutine({ ...input, id: 'nope' })).toMatch(/no routine/i)
+    const made = control.setRoutine(input)
+    if (typeof made === 'string') throw new Error(made)
+    expect(control.setRoutine({ ...input, id: made.id, name: 'Renamed' })).toMatchObject({ id: made.id, name: 'Renamed', enabled: true, allowsInvestigate: false })
+    expect(isProactiveSettings(settings())).toBe(true)
+    while (settings().routines.length < 30) control.setRoutine(input)
+    expect(control.setRoutine(input)).toBe('at most 30 routines')
   })
 })

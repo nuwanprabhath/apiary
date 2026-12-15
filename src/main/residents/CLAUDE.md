@@ -18,7 +18,7 @@ kind's own `options`). Regent is the first kind, the MR desk the second, Scout t
     (`StatusPush`, `statusPush.ts`) and pushes only a change;
   - `capabilities`: the Apiary tool groups (`ResidentCapability`) it may use;
   - `optionFields`: its own settings (`text` or `folder`), stored in `config.options` by key;
-  - `quickActions`: right-click actions, each a `prompt` (sent to its chat as if typed) or a
+  - `quickActions`: right-click actions, each with a one-sentence `description` (the menu's info icon; empty shows none, a manifest's is optional, ≤ 200 characters), and each a `prompt` (sent to its chat as if typed) or a
     `command` (an argv run by main, its output added to the chat as an assistant message, no model).
     One with `confirm` is destructive: it is a danger button on its Settings card behind that
     question (the chat is cleared first), never in the badge menu;
@@ -274,6 +274,14 @@ the user replies on the ticket, it closes, or they say they saw it (`tka seen`).
 - **Judging pauses on weekly usage.** `beforeCycle` writes `<space>/tka/usage.json` (`tkaUsageFile`);
   tka's judge and check stages hand out nothing while it is at or above "Pause judging at weekly
   usage" (default 80, `pause_judging_at_weekly_percent`), and ignore a reading over three hours old.
+- **Its tickets** (`tickets`, `ResidentTickets` in `kindTypes.ts`; `SCOUT_TICKETS`): `residentTickets`
+  runs `tka list --json --limit 20` (no `--tier`: every digest section, each with its backlogged
+  tickets) and checks it with `isTicketList` (`shared/domain/residentTickets.ts`); no sections is
+  null. `residentTicketAction` runs `tka note|backlog|unbacklog <iid>` (the note one argv element,
+  1–2000 characters, no NUL, guarded before it leaves the renderer), then answers the list again
+  (`residentTickets.ts`). A kind without `tickets` refuses both; a failed run is "<name> failed:
+  <its last error line>". The status carries `hasTickets`, which gives the popup its Tickets tab.
+  Notes and backlog live in tka's store, so retention, erase and export reach them.
 - **tka's store** takes a file lock around its migrations: the badge's check and a quick action
   start two tka processes on a new space at once, and both used to create the tables.
 

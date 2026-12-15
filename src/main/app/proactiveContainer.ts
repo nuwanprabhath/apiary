@@ -287,7 +287,7 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
   // The person's own and Slack turns are not the engine's; `WakeTurns` pairs the rest with its wakes.
   const offTurn = o.residents.onTurnEnded((e) => { if (e.residentId === regent()) wakes.ended(e.origin) })
   const control = proactiveControl({
-    service, settings, engine, queue, executor, goals: board, checkBacks: clock, now, investigations: o.investigations ?? null,
+    service, settings, saveSettings: (next) => { o.settings.patch({ proactive: next }) }, engine, queue, executor, goals: board, checkBacks: clock, now, investigations: o.investigations ?? null,
     askCard: (tool, summary, waitMs) => o.residents.outside.askCard(regent(), tool, summary, waitMs),
     consented: () => gate.allows('proactiveRegent'), watchingConsented: () => gate.allows('gitlabWatching'),
   })

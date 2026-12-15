@@ -59,11 +59,12 @@ export function residentMenuItems(
 ): ContextMenuItem[] {
   const { id } = resident
   return [
-    ...(update === null ? [] : [{ id: 'show-update', label: update.label, ...(update.detail === null ? {} : { detail: update.detail }), run: update.show }]),
-    { id: 'open', label: 'Open chat', run: () => { openResidentPopup(id) } },
+    ...(update === null ? [] : [{ id: 'show-update', label: update.label, info: 'Opens the chat at the message the resident flagged for you.', ...(update.detail === null ? {} : { detail: update.detail }), run: update.show }]),
+    { id: 'open', label: 'Open chat', info: "Opens this resident's chat.", run: () => { openResidentPopup(id) } },
     ...resident.quickActions.filter((a) => a.confirm === null).map((a): ContextMenuItem => ({
       id: `action-${a.id}`,
       label: a.label,
+      ...(a.description === '' ? {} : { info: a.description }),
       run: () => {
         if (a.opensPopup) openResidentPopup(id)
         runQuickAction(id, a.id)
@@ -73,9 +74,10 @@ export function residentMenuItems(
       id: 'toggle',
       label: resident.enabled ? 'Turn off' : 'Turn on',
       separator: true,
+      info: resident.enabled ? 'Stops the resident until you turn it on again; nothing runs in the background.' : 'Starts the resident on its schedule.',
       run: () => { setResidentEnabled(id, !resident.enabled) },
     },
-    ...(residentCount > 1 ? [{ id: 'reorder', label: 'Reorder residents', run: startResidentReorder }] : []),
-    { id: 'settings', label: 'Settings…', run: () => { revealResidentCard(id); onOpenSettings('residents') } },
+    ...(residentCount > 1 ? [{ id: 'reorder', label: 'Reorder residents', info: 'Drag the badges to change their order.', run: startResidentReorder }] : []),
+    { id: 'settings', label: 'Settings…', info: "Opens this resident's card in Settings.", run: () => { revealResidentCard(id); onOpenSettings('residents') } },
   ]
 }

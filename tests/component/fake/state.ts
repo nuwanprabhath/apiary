@@ -23,6 +23,7 @@ import type { HistorySuggestion, ProactiveState } from '@shared/domain/proactive
 import type { ScheduleDefault, SchedulesState } from '@shared/domain/schedule'
 import type { Playbook } from '@shared/playbooks/types'
 import type { ResidentAttention, ResidentMessage, ResidentPending, ResidentProgress, ResidentPermissionRequest } from '@shared/domain/residents'
+import type { TicketList } from '@shared/domain/residentTickets'
 import type { PetSpec } from '@shared/pets/spec'
 import type { PetsState } from '@shared/pets/state'
 import type { TerminalRef } from '@shared/domain/ids'
@@ -219,6 +220,8 @@ export interface FakeState {
   residentAttention: Map<string, ResidentAttention>
   /** What waits on the user to finish (the MR desk's unpublished drafts), as main's check found it. */
   residentPending: Map<string, ResidentPending>
+  /** Each resident's ticket list as its kind's program would answer it; absent is none yet. */
+  residentTickets: Map<string, TicketList>
   /** How far a working resident's long step has got, as its kind's `progress` would read it. */
   residentProgress: Map<string, ResidentProgress>
   /** Tool uses each resident waits on, oldest first; a test puts them here, an answer removes one. */

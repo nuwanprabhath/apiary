@@ -150,11 +150,48 @@ def cmd_update(args):
     return 0
 
 
+def cmd_note(args):
+    from tka import report
+    if args.clear:
+        report.clear_note(Ctx().store, args.iid)
+        print(f'Cleared the note on #{args.iid}.')
+        return 0
+    text = ' '.join(args.text).strip()
+    if not text:
+        print('Give the note text, or --clear.', file=sys.stderr)
+        return 2
+    if len(text) > report.NOTE_MAX:
+        print(f'A note is at most {report.NOTE_MAX} characters; this one is {len(text)}.', file=sys.stderr)
+        return 2
+    report.note(Ctx().store, args.iid, text)
+    print(f'Saved the note on #{args.iid}.')
+    return 0
+
+
+def cmd_backlog(args):
+    from tka import report
+    report.backlog(Ctx().store, args.iid)
+    print(f'#{args.iid} is in your backlog and stays out of the picks.')
+    return 0
+
+
+def cmd_unbacklog(args):
+    from tka import report
+    report.unbacklog(Ctx().store, args.iid)
+    print(f'#{args.iid} is out of your backlog.')
+    return 0
+
+
 def cmd_list(args):
     from tka import report
     c = Ctx()
+    if args.json:
+        data = report.list_data(c.store, c.cfg, now_utc(), type_=args.type, pool=args.pool, size=args.size,
+                                tier=args.tier, limit=args.limit)
+        print(json.dumps(data, indent=1))
+        return 0
     print(numbering.numbered(c.store, report.render_list(c.store, c.cfg, now_utc(), type_=args.type, pool=args.pool,
-                                                         size=args.size, tier=args.tier, limit=args.limit)))
+                                                         size=args.size, tier=args.tier or 'ready', limit=args.limit)))
     return 0
 
 
@@ -242,9 +279,24 @@ def build_parser():
     s.add_argument('--type', choices=['fix', 'feature', 'ci-testing', 'refactor', 'docs', 'investigation', 'other'])
     s.add_argument('--pool', choices=['assigned', 'unassigned', 'stale_others', 'other'])
     s.add_argument('--size', choices=['S', 'M', 'L'])
-    s.add_argument('--tier', default='ready', choices=list(TIERS))
+    s.add_argument('--tier', default=None, choices=list(TIERS), help='default: ready (with --json: every digest section)')
     s.add_argument('--limit', type=int, default=20)
+    s.add_argument('--json', action='store_true', help='the list as JSON, with notes and backlogged tickets')
     s.set_defaults(func=cmd_list)
+
+    s = sub.add_parser('note', help='keep a note on a ticket, or clear it')
+    s.add_argument('iid', help='a ticket number, or a list number like 2.2')
+    s.add_argument('text', nargs='*')
+    s.add_argument('--clear', action='store_true')
+    s.set_defaults(func=cmd_note)
+
+    s = sub.add_parser('backlog', help='keep a ticket out of the picks until you unbacklog it')
+    s.add_argument('iid', help='a ticket number, or a list number like 2.2')
+    s.set_defaults(func=cmd_backlog)
+
+    s = sub.add_parser('unbacklog', help='undo backlog')
+    s.add_argument('iid', help='a ticket number, or a list number like 2.2')
+    s.set_defaults(func=cmd_unbacklog)
 
     s = sub.add_parser('show', help='everything known about one ticket (markdown)')
     s.add_argument('iid', help='a ticket number, or a list number like 2.2')

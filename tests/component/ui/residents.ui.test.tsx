@@ -49,7 +49,7 @@ describe('the resident in the status bar', () => {
 })
 
 const deskBadge = (): HTMLElement => document.querySelector<HTMLElement>('[data-testid="resident-badge-mr-desk"]')!
-const DESK_ACTIONS = { quickActions: [{ id: 'desk', label: 'Show the desk', opensPopup: true, confirm: null }, { id: 'stats', label: 'Show stats', opensPopup: true, confirm: null }] }
+const DESK_ACTIONS = { quickActions: [{ id: 'desk', label: 'Show the desk', description: 'Shows every MR the desk watches, grouped by what each waits on.', opensPopup: true, confirm: null }, { id: 'stats', label: 'Show stats', description: '', opensPopup: true, confirm: null }] }
 
 describe('the MR desk in the status bar', () => {
   it('honey pot idle', async () => {

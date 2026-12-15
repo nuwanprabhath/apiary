@@ -34,6 +34,11 @@ export function expandArgv(argv: readonly string[], ctx: ArgvContext): string[] 
   return out
 }
 
+/** The command to run: `argv` expanded, then `data` (a person's text) appended untouched, each item one argument. */
+export function commandWithData(argv: readonly string[], data: readonly string[], ctx: ArgvContext): string[] {
+  return [...expandArgv(argv, ctx), ...data]
+}
+
 /** Why a cycle prompt is not sent now, or null when it is due to go. */
 export type CycleSkip = 'off duty' | 'busy' | 'permission waiting' | 'setup needed' | 'consent' | null
 

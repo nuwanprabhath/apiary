@@ -42,6 +42,17 @@ describe("Regent's popup tabs", () => {
     expect(popup()!.querySelector('[role="tablist"]')).toBeNull()
   })
 
+  it("each tab has an info icon whose card says what the tab is, on hover and on focus", async () => {
+    await open({})
+    expect(tab('goals').querySelector('.info-icon')).not.toBeNull()
+    await userEvent.hover(tab('offers'))
+    await until(() => document.querySelector('[data-testid="proactive-tab-info-offers"]')?.textContent === 'Things Regent offers to do for you. Nothing happens until you choose.')
+    await userEvent.unhover(tab('offers'))
+    await until(() => document.querySelector('[data-testid="proactive-tab-info-offers"]') === null)
+    tab('activity').focus()
+    await until(() => document.querySelector('[data-testid="proactive-tab-info-activity"]')?.textContent === 'What Regent did on its own, and what it held back.')
+  })
+
   it('an offer shows its summary, Yes, No, Edit… and a Why that opens', async () => {
     await open({ offers: [offer()] })
     await userEvent.click(tab('offers'))

@@ -35,6 +35,7 @@ import { foldersApi } from './fake/folders'
 import { initialLibrary, libraryApi } from './fake/library'
 import { accountsApi, initialAccounts } from './fake/accounts'
 import { residentsApi } from './fake/residents'
+import { residentTicketsApi } from './fake/residentTickets'
 import { scheduleApi } from './fake/schedule'
 import { playbooksApi } from './fake/playbooks'
 import { slackApi } from './fake/slack'
@@ -138,6 +139,7 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     residentNextCycle: new Map(),
     residentAttention: new Map(),
     residentPending: new Map(),
+    residentTickets: new Map(),
     residentProgress: new Map(),
     residentPermissions: new Map(),
     residentFolder: null,
@@ -290,6 +292,7 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     onAccountsChanged: on('accountsChanged'),
     onSessionAccountsChanged: on('sessionAccountsChanged'),
     ...residentsApi(env),
+    ...residentTicketsApi(state),
     onResidentsChanged: on('residentsChanged'),
     onResidentMessage: on('residentMessage'),
     onOpenSessionRequested: on('openSessionRequested'),

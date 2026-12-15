@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import type { CardAnswer } from '@shared/domain/residents'
+import { isPersonsTurn, type CardAnswer } from '@shared/domain/residents'
 import { errorMessage } from '@shared/errors'
-import { COULD_NOT_ACT_PREFIX, type Goal, type NewOfferInput, type Offer, type OfferAction, type OfferAnswer, type SubjectRef } from '@shared/domain/proactive'
+import { COULD_NOT_ACT_PREFIX, type Goal, type NewOfferInput, type Offer, type OfferAction, type Routine, type OfferAnswer, type SubjectRef } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { ProactiveDeskControl } from '../desk/deskPiece'
 import type { CiJobs, GuardRefusal, ProactiveControl } from '../residents/mcp/toolKit'
@@ -21,6 +21,7 @@ const URGENT_EXPIRY_MS = 2 * 3_600_000
 const WORK_DAY_MS = 86_400_000
 const CARD_WAIT_MS = 10 * 60_000
 const GITLAB_READ_MAX = 20_000
+const MAX_ROUTINES = 30
 const AT_RISK_MS = 3 * WORK_DAY_MS
 
 /** When an offer stops being useful: two hours when urgent, else the end of the next work day. */
@@ -38,6 +39,7 @@ function offerExpiry(settings: ProactiveSettings, importance: Offer['importance'
 export interface ControlDeps {
   service: ProactiveService
   settings: () => ProactiveSettings
+  saveSettings: (next: ProactiveSettings) => void
   engine: Pick<Engine, 'offered' | 'currentRoutine' | 'brief'>
   queue: Pick<GlabQueue, 'agentGet' | 'ciJob' | 'job'>
   executor: Pick<Executor, 'reserve' | 'preflight'>
@@ -111,7 +113,7 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
     const s = d.settings()
     const ctx = { routineAllowsInvestigate: d.engine.currentRoutine()?.allowsInvestigate ?? false, now: d.now() }
     // A person's own request is never held back; everything else obeys the mode.
-    if (call.origin !== 'user' && call.origin !== 'slack') {
+    if (!isPersonsTurn(call.origin)) {
       if (!d.consented()) return { ok: false, why: NO_CONSENT_SENTENCE }
       if (!s.enabled) return { ok: false, why: OFF_SENTENCE }
       if (s.shadow) {
@@ -176,11 +178,30 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
     },
     gitlabRead: async (path, origin) => {
       // A read the person did not ask for is an automatic request to the GitLab server, as the watchers' are.
-      if (origin !== 'user' && origin !== 'slack' && !d.watchingConsented()) throw new Error('GitLab watching has no consent in Settings → Privacy, so nothing was read.')
+      if (!isPersonsTurn(origin) && !d.watchingConsented()) throw new Error('GitLab watching has no consent in Settings → Privacy, so nothing was read.')
       return JSON.stringify(await d.queue.agentGet(path)).slice(0, GITLAB_READ_MAX)
     },
     goals: d.goals,
     remindAt: (at, about, subject) => d.checkBacks.add(at, about, subject),
+    routines: () => d.settings().routines,
+    setRoutine: (input) => {
+      const s = d.settings()
+      // Only Settings grants investigation: a tool call may come from injected text in a person's turn.
+      const { id, name, days, time, instructions } = input
+      const rest = { name, days, time, instructions }
+      if (id === undefined) {
+        if (s.routines.length >= MAX_ROUTINES) return `at most ${String(MAX_ROUTINES)} routines`
+        const made: Routine = { ...rest, id: randomUUID().slice(0, 8), enabled: true, allowsInvestigate: false }
+        d.saveSettings({ ...s, routines: [...s.routines, made] })
+        return made
+      }
+      const old = s.routines.find((r) => r.id === id)
+      if (old === undefined) return `There is no routine ${id.slice(0, 40)}.`
+      if (old.builtin !== undefined) return 'built-in routines are edited in Settings.'
+      const changed: Routine = { ...old, ...rest }
+      d.saveSettings({ ...s, routines: s.routines.map((r) => (r.id === id ? changed : r)) })
+      return changed
+    },
     brief: async (b) => { await d.engine.brief(b); return 'Brief sent.' },
   }
 }

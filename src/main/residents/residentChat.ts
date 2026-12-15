@@ -460,7 +460,7 @@ export class ResidentChat {
     const text = turnEndText(turn.message.text, note)
     this.lastActive = Date.now()
     if (text !== '') {
-      const done: ResidentMessage = { ...turn.message, text, streaming: false }
+      const done: ResidentMessage = { ...turn.message, text, at: Date.now(), streaming: false }
       this.messages = [...this.messages, done]
       this.deps.space.saveHistory(this.messages)
       this.deps.onMessage(done)

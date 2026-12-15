@@ -94,7 +94,13 @@ unprivileged user namespaces are restricted (Ubuntu 24.04's
 that fix — AppImages are mounted `nosuid`, so a SUID sandbox helper never
 works there regardless of permissions. On an affected system the AppImage
 will abort on launch with a `SUID sandbox helper binary ... not configured
-correctly` error; run it with `--no-sandbox`, or install the `.deb` instead.
+correctly` error; run it with `--no-sandbox`, or install the `.deb` instead. For the same reason
+the autostart entry written for an AppImage runs it with `--no-sandbox`; the `.deb`'s entry runs
+the bare path.
+
+**The `.deb` declares ALSA.** `deb.depends` in `electron-builder.yml` is electron-builder's default
+list plus `libasound2t64 | libasound2`: the Electron binary needs `libasound.so.2`, and a minimal
+Ubuntu 26.04 failed to start Apiary without it.
 
 **Codesigning check before ever launching a packaged build**: run
 `codesign --verify --deep --strict release/mac-arm64/Apiary.app` first. An
@@ -110,6 +116,24 @@ asar so `python3` can read it. Main finds it through one function, `resolveResou
 (`src/main/app/resourcesDir.ts`): `process.resourcesPath` when packaged, `<repo>/resources` in
 development. `index.ts` passes the result in as `resourcesDir` and the container hands it to the
 resident kinds; nothing else computes it. `npm run test:mra` runs the Python tests.
+
+## Start at login
+
+Settings → General → "Start Apiary when I log in" (`openAtLogin`) works only in a packaged build
+(`src/main/app/loginItem.ts`). On macOS and Windows it is `app.setLoginItemSettings`. On Linux it
+writes `~/.config/autostart/apiary.desktop` (or under `XDG_CONFIG_HOME`), pointing at the AppImage
+(with `--no-sandbox`) when there is one, else the installed binary; off removes it if Apiary wrote
+it. At startup the macOS/Windows login item is set only when it differs from the wanted value, so
+one added by hand survives. The file is for the desktop session,
+not app state, so it is not a `JsonStore` and not in `docs/environment.md`.
+
+`tests/remote/autostart/run.sh <path-to.deb>` checks it on `ubuntu:26.04`: it installs the `.deb`,
+starts Apiary once with the setting on, validates the entry with `desktop-file-validate`, then runs
+`dex` as a session would and waits for an `apiary` process that is still running 10 s later, stopping at the first failed check.
+The container gets `SYS_ADMIN` so Apiary runs with Chromium's SUID sandbox, and no libasound is
+installed by hand, so the `.deb`'s Depends must pull it in. It needs Docker, is not run in CI and
+removes its container, image and labelled volumes when it ends. Docker has no label filter for the
+build cache, so that is left for Docker's own garbage collection.
 
 ## Releasing
 

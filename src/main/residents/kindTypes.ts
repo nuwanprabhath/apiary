@@ -1,3 +1,4 @@
+import type { TicketAction } from '@shared/domain/residentTickets'
 import type { ResidentAppearance, ResidentConfig, ResidentKindId, ResidentOptionField, ResidentPending, ResidentPhase, ResidentProgress } from '@shared/domain/residents'
 
 /** A group of Apiary tools (`mcp/tools.ts`). A kind's token sees only the groups it declares. */
@@ -58,9 +59,30 @@ export interface ResidentUserActions extends ResidentNonce {
   bodyFile: (space: string) => string
 }
 
+/**
+ * One ticket write split by trust. `argv` is the kind's own template: it is expanded (`{bin:…}`,
+ * `{option:…}`), so it must hold only fixed words and numbers the guard proved. `data` is the
+ * person's text (a note), appended after the expansion, each item one argv element, never expanded.
+ */
+export interface TicketCommand {
+  argv: readonly string[]
+  data: readonly string[]
+}
+
+/**
+ * A ticket list the kind's program keeps (Scout's `tka`): `listArgv`'s stdout is a `TicketList` as
+ * JSON, and `actionCommand` changes one ticket. Run with execFile, no shell.
+ */
+export interface ResidentTickets {
+  listArgv: readonly string[]
+  actionCommand: (action: TicketAction) => TicketCommand
+}
+
 export interface ResidentKindQuickAction {
   id: string
   label: string
+  /** One sentence for the badge menu's info icon: what it does and what comes back. Empty shows no icon. */
+  description: string
   /** What the pill says from the click until a prompt's model says more, or while a command runs; at most 40 characters. */
   doing: string
   /** Whether the badge's menu opens the popup when it runs it; false for a slow check whose result is the badge's attention. */
@@ -158,6 +180,8 @@ export interface ResidentKind {
    * with `--settings`; the service writes `<space>/turn.json` before each turn.
    */
   turnGuard?: true
+  /** Its ticket list, which the popup's Tickets tab shows and edits (`residentTickets.ts`). */
+  tickets?: ResidentTickets
   /** Extra environment for its claude and its commands. */
   env?: (config: ResidentConfig, space: string) => Record<string, string> | Promise<Record<string, string>>
   /**

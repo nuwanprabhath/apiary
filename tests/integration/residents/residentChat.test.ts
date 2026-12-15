@@ -141,6 +141,20 @@ describe('ResidentChat', () => {
     expect(second.chat.history()).toHaveLength(4)
   })
 
+  it('stamps an answer with when it finished, not when the turn started', async () => {
+    const real = Date.now.bind(Date)
+    let skew = 0
+    const spy = vi.spyOn(Date, 'now').mockImplementation(() => real() + skew)
+    try {
+      const { chat: c, pushed } = chat(root())
+      await c.send('hi')
+      const asked = at(c.history(), 0).at
+      skew = 50_000
+      await vi.waitFor(() => { expect(answered(pushed)).toBeDefined() }, 5000)
+      expect(answered(pushed)!.at - asked).toBeGreaterThanOrEqual(50_000)
+    } finally { spy.mockRestore() }
+  })
+
   it('writes its MCP config where only its owner can read it, in a folder only its owner can enter', async () => {
     const { chat: c, pushed, space } = chat(root())
     await c.send('hi')

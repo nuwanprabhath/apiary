@@ -28,6 +28,8 @@ function control(over: Partial<ProactiveControl> = {}) {
     gitlabRead: vi.fn(async () => '{}'),
     goals: { all: () => [], track: vi.fn(), update: vi.fn(), watch: vi.fn() },
     remindAt: vi.fn(),
+    routines: () => [],
+    setRoutine: () => 'unexpected',
     brief: vi.fn(() => Promise.resolve('')),
     ...over,
   } satisfies ProactiveControl

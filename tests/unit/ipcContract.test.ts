@@ -280,6 +280,8 @@ describe('the IPC contract', () => {
       residentPickFolder: 'apiary:resident-pick-folder',
       residentUseBrowsedFolder: 'apiary:resident-use-browsed-folder',
       residentKinds: 'apiary:resident-kinds',
+      residentTickets: 'apiary:resident-tickets',
+      residentTicketAction: 'apiary:resident-ticket-action',
       openSessionRequested: 'apiary:open-session-requested',
     })
   })

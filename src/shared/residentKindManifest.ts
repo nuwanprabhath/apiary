@@ -21,14 +21,14 @@ const KIND_GLYPHS = ['bee', 'honeypot', 'compass'] as const satisfies readonly R
 const KIND_PALETTES = ['gold', 'amber', 'ember'] as const satisfies readonly ResidentPalette[]
 const KIND_ANIMATIONS = ['halo', 'stir', 'seek'] as const satisfies readonly ResidentAnimation[]
 
-export const MANIFEST_LIMITS = { name: 40, blurb: 200, prompt: 20_000, doing: 40, label: 60, help: 200, key: 40, list: 20 } as const
+export const MANIFEST_LIMITS = { name: 40, blurb: 200, prompt: 20_000, doing: 40, label: 60, help: 200, description: 200, key: 40, list: 20 } as const
 
 export interface ManifestOptionField {
   key: string; label: string; help: string; required: boolean
   /** `"linksReferences": true`: its value is the GitLab project whose `#12` and `!34` the resident's chat links to, as the MR desk's. */
   linksReferences?: true
 }
-export interface ManifestQuickAction { id: string; label: string; doing: string; text: string }
+export interface ManifestQuickAction { id: string; label: string; description: string; doing: string; text: string }
 
 export interface ResidentKindManifest {
   id: ResidentKindId
@@ -73,6 +73,7 @@ function quickActions(v: unknown): ManifestQuickAction[] {
   return list(v).filter((a) => own(own(a, 'run'), 'kind') === 'prompt' && isResidentKindId(own(a, 'id'))).map((a) => ({
     id: manifestText(own(a, 'id'), MANIFEST_LIMITS.key),
     label: manifestText(own(a, 'label'), MANIFEST_LIMITS.label),
+    description: manifestText(own(a, 'description'), MANIFEST_LIMITS.description),
     doing: manifestText(own(a, 'doing'), MANIFEST_LIMITS.doing),
     text: manifestText(own(own(a, 'run'), 'text'), MANIFEST_LIMITS.prompt),
   }))

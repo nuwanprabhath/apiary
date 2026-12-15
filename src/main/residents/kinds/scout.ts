@@ -3,7 +3,7 @@ import type { ResidentConfig } from '@shared/domain/residents'
 import { RESIDENT_FIELD_DEFAULTS } from '@shared/settings/residents'
 import { parseGitlabProject } from '@shared/mentions/gitlabProject'
 import { errorMessage } from '@shared/errors'
-import type { ResidentKind } from '../kindTypes'
+import type { ResidentKind, ResidentTickets } from '../kindTypes'
 import { CLAUDE_SETTINGS_FILE, pathFirstSettings } from '../claudeSettings'
 import type { KindDeps } from './kindDeps'
 import { blockedLines, pythonWrapper, subcommandsFromHelp, subcommandsIn } from './cliTools'
@@ -28,6 +28,23 @@ const scoutPreamble = (name: string, everyMinutes: number): string => [
   'Apiary tools: `set_activity` (the words below, while you work), `set_attention` / `clear_attention` (the badge on your icon), `note_put` / `note_list` (your notes).',
   '',
 ].join('\n')
+
+/**
+ * Without `--tier`, `tka list --json` answers every digest section. A note's text follows `--`, so
+ * argparse never reads "--clear" or "-x" as an option.
+ */
+export const SCOUT_TICKETS: ResidentTickets = {
+  listArgv: ['{bin:tka}', 'list', '--json', '--limit', '20'],
+  actionCommand: (a) => {
+    const iid = String(a.iid)
+    switch (a.kind) {
+      case 'note': return { argv: ['{bin:tka}', 'note', iid, '--'], data: [a.text] }
+      case 'clearNote': return { argv: ['{bin:tka}', 'note', iid, '--clear'], data: [] }
+      case 'backlog': return { argv: ['{bin:tka}', 'backlog', iid], data: [] }
+      case 'unbacklog': return { argv: ['{bin:tka}', 'unbacklog', iid], data: [] }
+    }
+  },
+}
 
 /** Words the compass draws as fetching (the needle spins) rather than weighing (it sweeps). */
 const FETCHING = /\bsync/i
@@ -92,12 +109,12 @@ export function createScout(deps: KindDeps): ResidentKind {
       { key: 'judgeBudget', label: 'Tickets judged per cycle', help: `How many tickets the judging agents read each hourly cycle (uses your Claude usage); the daily sweep reads four times as many. Default ${TKA_JUDGE_BUDGET}`, input: 'text', required: false },
     ],
     quickActions: [
-      { id: 'for-you', label: 'What\'s for me', doing: 'Reading new comments', opensPopup: true, run: { kind: 'command', argv: ['{bin:tka}', 'highlights'] } },
-      { id: 'picks', label: 'Top picks', doing: 'Ranking tickets', opensPopup: true, run: { kind: 'command', argv: ['{bin:tka}', 'list', '--limit', '10'] } },
-      { id: 'seen-all', label: 'Mark updates read', doing: 'Clearing highlights', opensPopup: false, run: { kind: 'command', argv: ['{bin:tka}', 'seen', '--all'] } },
-      { id: 'check-now', label: 'Scout now', doing: SCOUT_CYCLE_DOING, opensPopup: false, run: { kind: 'prompt', text: SCOUT_CYCLE_PROMPT } },
+      { id: 'for-you', label: 'What\'s for me', description: 'Lists new comments on your tickets that need your reply; empty means none do.', doing: 'Reading new comments', opensPopup: true, run: { kind: 'command', argv: ['{bin:tka}', 'highlights'] } },
+      { id: 'picks', label: 'Top picks', description: 'Shows the ten tickets Scout ranks as best to pick up next, and why.', doing: 'Ranking tickets', opensPopup: true, run: { kind: 'command', argv: ['{bin:tka}', 'list', '--limit', '10'] } },
+      { id: 'seen-all', label: 'Mark updates read', description: "Clears Scout's highlighted comments, so the badge stops counting them.", doing: 'Clearing highlights', opensPopup: false, run: { kind: 'command', argv: ['{bin:tka}', 'seen', '--all'] } },
+      { id: 'check-now', label: 'Scout now', description: 'Runs a full Scout cycle now: syncs tickets, judges new ones and sorts new comments.', doing: SCOUT_CYCLE_DOING, opensPopup: false, run: { kind: 'prompt', text: SCOUT_CYCLE_PROMPT } },
       {
-        id: ERASE_ACTION_ID, label: 'Erase stored data', doing: 'Erasing what it keeps', opensPopup: false,
+        id: ERASE_ACTION_ID, label: 'Erase stored data', description: 'Deletes everything this resident keeps on this computer.', doing: 'Erasing what it keeps', opensPopup: false,
         confirm: 'Scout forgets every ticket, comment and judgment it keeps on this Mac, and its chat. Nothing in GitLab changes; the next check reads your tickets afresh.',
         run: { kind: 'command', argv: ['{bin:tka}', 'erase', '--yes'] },
       },
@@ -110,6 +127,7 @@ export function createScout(deps: KindDeps): ResidentKind {
       dirs: (space) => [`${space}/tka/state`],
     },
     bins: { tka: () => ['python3', script()] },
+    tickets: SCOUT_TICKETS,
     beforeCycle: (config, space, usage) => {
       if (!cloneAndProjectSet(config.options)) return
       try {

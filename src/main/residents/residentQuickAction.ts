@@ -1,5 +1,6 @@
 import { CYCLE_ACTION_ID, type ResidentConfig } from '@shared/domain/residents'
-import { commandActionText } from './quickActionCommand'
+import { commandActionText, type RunCommand } from './quickActionCommand'
+import { commandWithData } from './quickActions'
 import type { Resident } from './residentStatus'
 
 export interface QuickActionHost {
@@ -7,6 +8,17 @@ export interface QuickActionHost {
   /** Shows `doing` as the resident's status until `work` settles. */
   busyWith: (doing: string, work: () => Promise<string>) => Promise<string>
   runIn: (argv: string[]) => Promise<string>
+}
+
+/**
+ * Runs a kind's command in the resident's space with `baseEnv`, the kind's env and `extraEnv`:
+ * `argv` expanded (`{bin:…}`, `{option:…}`), then `data` (a person's text) appended untouched.
+ */
+export async function runInSpace(
+  run: RunCommand, baseEnv: Record<string, string>, r: Resident, argv: readonly string[], extraEnv: Record<string, string>, data: readonly string[],
+): Promise<string> {
+  const env = { ...baseEnv, ...((await r.kind.env?.(r.config, r.space.dir)) ?? {}), ...extraEnv }
+  return run(commandWithData(argv, data, { options: r.config.options, bins: r.kind.bins }), r.space.dir, env)
 }
 
 /** Runs one of the kind's quick actions: a prompt goes to the chat, a command's output is added to it. */
@@ -36,7 +48,14 @@ export function requireFolderOption(r: Resident, key: string): void {
   if (!r.kind.optionFields.some((f) => f.key === key && f.input === 'folder')) throw new Error(`${r.config.name} has no folder option ${key}`)
 }
 
+/** Stores `folder` as `r`'s folder option `key` in the settings; answers the stored value. */
+export function storeFolderOption(settings: { get: () => ResidentConfig[]; set: (list: ResidentConfig[]) => void }, r: Resident, key: string, folder: string): string {
+  requireFolderOption(r, key)
+  settings.set(withFolderOption(settings.get(), r.config.id, key, folder))
+  return settings.get().find((c) => c.id === r.config.id)?.options[key] ?? ''
+}
+
 /** The settings list with `folder` stored as resident `id`'s option `key`. */
-export function withFolderOption(list: ResidentConfig[], id: string, key: string, folder: string): ResidentConfig[] {
+function withFolderOption(list: ResidentConfig[], id: string, key: string, folder: string): ResidentConfig[] {
   return list.map((c) => (c.id === id ? { ...c, options: { ...c.options, [key]: folder } } : c))
 }
