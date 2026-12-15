@@ -25,10 +25,11 @@ describe('reply buttons in the resident chat', () => {
     expect(buttons()[0]!.textContent).toBe('approve !1922')
     expect(buttons()[0]!.getAttribute('aria-label')).toBe('Reply approve !1922')
     expect(popup()!.querySelector('.resident-msg-assistant')!.textContent).toContain('reply approve !1922')
-    await userEvent.click(buttons()[0]!)
-    await until(() => fake.callsTo('residentSend').length === 1)
-    expect(fake.callsTo('residentSend')[0]).toEqual(['regent', 'approve !1922'])
-    expect(buttons()[0]!.disabled).toBe(true)
+    await userEvent.dblClick(buttons()[0]!)
+    // The answer to the reply is the newest assistant message now, and it asks for nothing.
+    await until(() => popup()!.textContent.includes('You said: approve !1922'))
+    expect(fake.callsTo('residentSend')).toEqual([['regent', 'approve !1922']])
+    expect(buttons()).toHaveLength(0)
   })
 
   it('shows no button on a person\'s message', async () => {
