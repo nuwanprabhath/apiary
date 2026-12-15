@@ -91,7 +91,7 @@ export function actionRunner(d: RunnerDeps): ActionRunner {
     switch (action.kind) {
       case 'sendToSession': {
         const how = await d.driver.send(asSessionId(action.sessionId), action.message)
-        return how === 'sent' ? 'Sent to the session.' : 'The session is busy in a terminal; the message waits and is delivered when it is free.'
+        return how === 'sent' ? 'Sent to the session.' : 'Typed into the session\'s terminal; Claude takes it in when its current turn ends.'
       }
       case 'startSession': {
         // The driver puts `[From Regent]` on every message it sends.

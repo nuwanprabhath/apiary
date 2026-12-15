@@ -99,7 +99,7 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
   await built.service.importSessions([EXISTING], [])
   const driver = createDriving({
     store: built.store, chat: built.service.chat, git: built.git, catalog: built.catalog,
-    tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] },
+    tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] }, sendPrompt: (ptyId, text) => built.service.sendPrompt(ptyId, text),
   })
 
   const bin = join(home, 'claude')

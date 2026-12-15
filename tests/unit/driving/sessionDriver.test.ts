@@ -28,8 +28,9 @@ function setup(opts: { known?: SessionId[]; terminalBusy?: () => boolean } = {})
     terminalBusy: vi.fn(async () => ({ busy: opts.terminalBusy?.() ?? false, backgroundTasks: 0 })),
     onState: vi.fn((l: (s: ChatState) => void) => { listeners.add(l); return () => { listeners.delete(l) } }),
   }
+  const typeIntoTerminal = vi.fn(async (_id: SessionId, _text: string) => {})
   const deps = {
-    chat,
+    chat, typeIntoTerminal,
     session: (id: SessionId) => (known.has(id) ? { title: `title ${id.slice(0, 2)}` } : null),
     folders: () => [REPO],
     createWorktree: vi.fn(async (_p: string, _r: WorktreeCreateRequest) => '/secret/place/repo-wt'),
@@ -52,7 +53,7 @@ function setup(opts: { known?: SessionId[]; terminalBusy?: () => boolean } = {})
     states.set(id, next)
     for (const l of [...listeners]) l(next)
   }
-  return { driver, chat, deps, events, push, advance, flush, known, states }
+  return { driver, chat, deps, typeIntoTerminal, events, push, advance, flush, known, states }
 }
 
 describe('SessionDriver', () => {
@@ -86,25 +87,20 @@ describe('SessionDriver', () => {
     expect(chat.send).toHaveBeenCalledWith(S, '[From Regent] hello')
   })
 
-  it('waits for a busy terminal, takes it over when its turn ends, then sends and reports delivered', async () => {
-    let busy = true
-    const { driver, chat, events, advance } = setup({ terminalBusy: () => busy })
-    expect(await driver.send(S, 'later')).toBe('waiting')
-    await advance(5000)
+  it('types into a busy terminal at once, as the chat box does, and claude takes it when its turn ends', async () => {
+    const { driver, chat, typeIntoTerminal, events, deps } = setup({ terminalBusy: () => true })
+    expect(await driver.send(S, 'later')).toBe('queued')
+    expect(typeIntoTerminal).toHaveBeenCalledWith(S, '[From Regent] later')
     expect(chat.start).not.toHaveBeenCalled()
-    busy = false
-    await advance(5000)
-    expect(chat.start).toHaveBeenCalledWith(S, { takeOver: true })
-    expect(chat.send).toHaveBeenCalledWith(S, '[From Regent] later')
-    expect(events).toEqual([{ kind: 'delivered', sessionId: S, title: 'title 11' }])
+    expect(chat.send).not.toHaveBeenCalled()
+    expect(deps.openSession).toHaveBeenCalledWith(S)
+    expect(events).toEqual([])
   })
 
-  it('gives up on a terminal still busy after 30 minutes with a stopped event', async () => {
-    const { driver, chat, events, advance } = setup({ terminalBusy: () => true })
-    await driver.send(S, 'later')
-    for (let i = 0; i < 361; i++) await advance(5000)
-    expect(chat.send).not.toHaveBeenCalled()
-    expect(events).toEqual([{ kind: 'stopped', sessionId: S, title: 'title 11', reason: 'Its terminal was still busy after 30 minutes.' }])
+  it('a message the terminal refuses is an error, not a message dropped later', async () => {
+    const { driver, typeIntoTerminal } = setup({ terminalBusy: () => true })
+    typeIntoTerminal.mockRejectedValueOnce(new Error('This session is not running.'))
+    await expect(driver.send(S, 'later')).rejects.toThrow('This session is not running.')
   })
 
   it('an unknown session id is an error naming it', async () => {

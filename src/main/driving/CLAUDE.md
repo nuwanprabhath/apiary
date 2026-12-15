@@ -8,14 +8,16 @@ interrupt, answer a permission request, and report what watched sessions do (`Se
 
 ## Rules
 
-- **A driven session is always a chat** (`ChatService`): only a chat can be sent to, answered and
-  watched cleanly. This is not the scheduled-message path (`scheduleContainer.ts`'s `deliver`), which
-  types into a terminal.
+- **A driven session runs as a chat** (`ChatService`) when it can be: only a chat can be answered
+  and watched cleanly. A closed session, or a terminal at rest, is started as a chat (the chat takes
+  the terminal over, `start(id, { takeOver: true })`) and sent to.
 - **Folders are opaque ids** (12 hex characters of the SHA-256 of the path). No method takes or
   returns a path; an unknown id is an error naming it.
-- **A terminal's session waits for its turn to end** (checked every 5 s, at most 30 minutes), then
-  the chat takes it over (`start(id, { takeOver: true })`) and sends. `send` resolves `'waiting'` at
-  once; the delivery, or the give-up, comes as an event.
+- **A terminal mid-turn gets the message pasted in at once** (`typeIntoTerminal`, which is
+  `TerminalService.sendPrompt`, the chat box's path), and claude takes it in when the turn ends;
+  `send` resolves `'queued'`. Taking it over would kill the turn, and waiting for it to end dropped
+  messages to sessions busy for long stretches. Apiary does not watch a terminal's turns, so no
+  event follows.
 - **A new session is `claude --session-id <uuid>`** (`ChatService.startNew`); a restart of it resumes.
   The store learns of it only when its file is scanned, so `startSession` waits (60 s) and asks the
   catalog to refresh.
@@ -30,4 +32,4 @@ interrupt, answer a permission request, and report what watched sessions do (`Se
 ## Tests
 
 `tests/unit/driving/sessionDriver.test.ts` (fake chat, fake clock);
-`tests/integration/driving/startSession.test.ts` (real services, `tests/fixtures/fake-claude-chat.mjs`).
+`tests/integration/driving/startSession.test.ts` (real services and ptys, `tests/fixtures/fake-claude-chat.mjs`).

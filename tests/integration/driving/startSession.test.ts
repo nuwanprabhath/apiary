@@ -36,7 +36,7 @@ beforeEach(async () => {
   await built.service.importSessions([EXISTING], [])
   driver = createDriving({
     store: built.store, chat: built.service.chat, git: built.git, catalog: built.catalog,
-    tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] },
+    tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] }, sendPrompt: (ptyId, text) => built.service.sendPrompt(ptyId, text),
   })
   events = []
   driver.onEvent((e) => events.push(e))
@@ -67,5 +67,18 @@ describe('driving real sessions', () => {
     driver.watch(EXISTING)
     expect(await driver.send(EXISTING, 'hello there')).toBe('sent')
     await vi.waitFor(() => { expect(turnEnds()).toContain('You said: [From Regent] hello there') }, { timeout: 15_000 })
+  }, 30_000)
+
+  it('a message to a session whose terminal is mid-turn is pasted into that terminal at once, and the terminal keeps running', async () => {
+    await built.service.resume(EXISTING)
+    const [pty] = built.service.chat.terminalsOf(EXISTING)
+    expect(pty).toBeDefined()
+    const seen: string[] = []
+    built.service.pty.onData((id, data) => { if (id === pty) seen.push(data) })
+    vi.spyOn(built.service.chat, 'terminalBusy').mockResolvedValue({ busy: true, backgroundTasks: 0 })
+    expect(await driver.send(EXISTING, 'while you work')).toBe('queued')
+    await vi.waitFor(() => { expect(seen.join('')).toContain('[From Regent] while you work') }, { timeout: 15_000 })
+    expect(built.service.pty.has(pty ?? '')).toBe(true)
+    expect(built.service.chat.state(EXISTING)).toBeNull()
   }, 30_000)
 })

@@ -152,7 +152,7 @@ export const DESK_TOOLS: Tool[] = [
       const s = known(a.sessionId, deps)
       if (typeof s === 'string') return fail(s)
       const how = await d.drive.send(s.id, a.text, a.taskId)
-      return ok(how === 'sent' ? `Sent to ${s.title}.` : `${s.title} is busy in its terminal; it gets the message when its turn ends.`)
+      return ok(how === 'sent' ? `Sent to ${s.title}.` : `Typed into ${s.title}'s terminal; it is mid-turn, so Claude takes the message in when that turn ends. Apiary does not watch a terminal's turns.`)
     }),
   }),
   tool<StartArgs>({

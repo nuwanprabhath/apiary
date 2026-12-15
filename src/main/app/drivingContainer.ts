@@ -21,10 +21,17 @@ export function createDriving(o: {
   /** The remote windows showing this machine: where "open this session" goes first. */
   virtualContents: Pick<VirtualContentsRegistry, 'list'>
   nudged?: (sessionId: SessionId) => void
+  /** `TerminalService.sendPrompt`: what the chat box of a terminal tab sends through. */
+  sendPrompt: (ptyId: string, text: string) => Promise<void>
 }): SessionDriver {
   const nameOf = (path: string): string => basename(path)
   return new SessionDriver({
     chat: o.chat,
+    typeIntoTerminal: async (id, text) => {
+      const terminal = o.chat.terminalsOf(id)[0]
+      if (terminal === undefined) throw new Error('The session has no terminal running.')
+      await o.sendPrompt(terminal, text)
+    },
     session: (id) => {
       const found = o.store.getSession(id)
       return found === null || found.archived ? null : { title: found.title ?? found.firstPrompt ?? 'Untitled session' }

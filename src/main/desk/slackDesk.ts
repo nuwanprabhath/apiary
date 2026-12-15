@@ -91,10 +91,8 @@ export function slackDesk(parts: DeskParts): () => void {
     if (e.kind === 'turn-ended') {
       const extra = `${e.interrupted ? ', interrupted' : ''}${e.backgroundTasks > 0 ? `, ${String(e.backgroundTasks)} background tasks still running` : ''}`
       note(`${quoted} finished a turn`, `${head} Its turn ended${extra}. Its final answer:\n${fenced(e.text)}`)
-    } else if (e.kind === 'stopped') {
-      note(`${quoted} stopped`, `${head} Its chat stopped${e.reason === null ? '' : `: ${e.reason.slice(0, 300)}`}.`)
     } else {
-      note(`${quoted} got your message`, `${head} Your message reached it after its terminal's turn ended.`)
+      note(`${quoted} stopped`, `${head} Its chat stopped${e.reason === null ? '' : `: ${e.reason.slice(0, 300)}`}.`)
     }
   }
 

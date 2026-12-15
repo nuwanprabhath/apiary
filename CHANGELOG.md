@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.112.1] - 2026-12-15
+
+### Fixed
+
+- Regent's messages reach a session whose terminal is busy. Apiary used to wait for the terminal's
+  turn to end so it could take the session over as a chat, and dropped the message after 30
+  minutes. It now pastes the message into the terminal at once, as the chat box does, and Claude
+  takes it in when its current turn ends. A terminal at rest is still taken over as a chat.
+
 ## [1.112.0] - 2026-12-15
 
 ### Added

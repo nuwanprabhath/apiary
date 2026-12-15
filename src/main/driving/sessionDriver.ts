@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { sentByRegent, type ChatDecision, type ChatPermissionRequest, type ChatState, type TerminalBusy } from '@shared/domain/chat'
+import { sentByRegent, type ChatDecision, type ChatPermissionRequest, type ChatState } from '@shared/domain/chat'
 import type { WorktreeCreateRequest } from '@shared/domain/git'
 import type { SessionId } from '@shared/domain/ids'
 import { errorMessage } from '@shared/errors'
@@ -16,15 +16,13 @@ export interface DriveFolder {
 }
 
 export type SessionEvent =
-  /** A message that waited for the session's terminal was delivered. */
-  | { kind: 'delivered'; sessionId: SessionId; title: string }
   /** A turn ended. `text` is its final assistant text ('' when it ended with none); `backgroundTasks` how many tasks it left running. */
   | { kind: 'turn-ended'; sessionId: SessionId; title: string; text: string; backgroundTasks: number; interrupted: boolean }
   /** The session asks permission, or asks a question (`request.toolName === 'AskUserQuestion'`). */
   | { kind: 'permission'; sessionId: SessionId; title: string; request: ChatPermissionRequest }
   /** A request went away without the driver answering it (answered at the desk, or cancelled). */
   | { kind: 'permission-gone'; sessionId: SessionId; requestId: string }
-  /** Its chat ended, or a waiting message was given up on. */
+  /** Its chat ended. */
   | { kind: 'stopped'; sessionId: SessionId; title: string; reason: string | null }
   /** The chat moved to a new session (`/clear`). */
   | { kind: 'moved'; sessionId: SessionId; from: SessionId }
@@ -40,6 +38,8 @@ export interface FolderSource {
 
 export interface SessionDriverDeps {
   chat: Pick<ChatService, 'start' | 'startNew' | 'send' | 'interrupt' | 'respond' | 'state' | 'terminalBusy' | 'onState'>
+  /** Pastes the text into the session's terminal and sends it (`TerminalService.sendPrompt`), as the chat box does for a terminal tab. */
+  typeIntoTerminal: (sessionId: SessionId, text: string) => Promise<void>
   /** The session the store knows (not archived), with the title the sidebar shows; null otherwise. */
   session: (id: SessionId) => { title: string } | null
   /** Every project the store knows that still exists on disk. */
@@ -60,8 +60,6 @@ export interface SessionDriverDeps {
 
 const MAX_DRIVEN_MESSAGE_CHARS = 20_000
 const MAX_EVENT_TEXT = 6000
-const TERMINAL_CHECK_MS = 5000
-const TERMINAL_GIVE_UP_MS = 30 * 60_000
 const KNOWN_WAIT_MS = 60_000
 
 interface Watch {
@@ -109,8 +107,12 @@ export class SessionDriver {
     return this.deps.folders().map((f) => this.toDrive(f))
   }
 
-  /** Everything the driver sends is Regent's: it goes out as `[From Regent] …` and counts as a nudge. */
-  async send(sessionId: SessionId, raw: string): Promise<'sent' | 'waiting'> {
+  /**
+   * Everything the driver sends is Regent's: it goes out as `[From Regent] …` and counts as a nudge.
+   * A terminal mid-turn gets it pasted in, as the person's chat box does, and claude takes it in
+   * when the turn ends ('queued'); taking the terminal over would stop that turn.
+   */
+  async send(sessionId: SessionId, raw: string): Promise<'sent' | 'queued'> {
     checkText(raw)
     const text = sentByRegent(raw)
     this.requireSession(sessionId)
@@ -125,8 +127,9 @@ export class SessionDriver {
       await this.deliver(sessionId, text)
       return 'sent'
     }
-    this.waitForTerminal(sessionId, text)
-    return 'waiting'
+    await this.deps.typeIntoTerminal(sessionId, text)
+    this.open(sessionId)
+    return 'queued'
   }
 
   async startSession(
@@ -228,31 +231,6 @@ export class SessionDriver {
     await this.deps.chat.start(sessionId, { takeOver: true })
     this.deps.chat.send(sessionId, text)
     this.open(sessionId)
-  }
-
-  /** Checks the terminal every 5 s; once its turn has ended, takes it over and sends. */
-  private waitForTerminal(sessionId: SessionId, text: string): void {
-    const startedAt = this.deps.now()
-    const stop = (reason: string): void => {
-      if (!this.disposed) this.emit({ kind: 'stopped', sessionId, title: this.titleOf(sessionId), reason })
-    }
-    void (async () => {
-      while (!this.disposed) {
-        await this.deps.sleep(TERMINAL_CHECK_MS)
-        if (this.disposed) return
-        let busy: TerminalBusy
-        try { busy = await this.deps.chat.terminalBusy(sessionId) } catch (e) { stop(errorMessage(e)); return }
-        if (busy.busy) {
-          if (this.deps.now() - startedAt >= TERMINAL_GIVE_UP_MS) { stop('Its terminal was still busy after 30 minutes.'); return }
-          continue
-        }
-        try {
-          await this.deliver(sessionId, text)
-          if (!this.disposed) this.emit({ kind: 'delivered', sessionId, title: this.titleOf(sessionId) })
-        } catch (e) { stop(errorMessage(e)) }
-        return
-      }
-    })()
   }
 
   /** A new session is unknown to the store until its file is scanned: wait, asking for a scan now and then. */

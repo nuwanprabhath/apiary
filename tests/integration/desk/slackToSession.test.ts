@@ -42,7 +42,7 @@ beforeEach(async () => {
   await built.service.importSessions([existing], [])
   driver = createDriving({
     store: built.store, chat: built.service.chat, git: built.git, catalog: built.catalog,
-    tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] },
+    tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] }, sendPrompt: (ptyId, text) => built.service.sendPrompt(ptyId, text),
   })
 })
 afterEach(async () => {
