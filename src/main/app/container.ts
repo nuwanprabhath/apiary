@@ -259,7 +259,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   later.set(proactive)
   proactiveSlot.agentEnv = () => proactive.agentToken.env()
   const { nudged } = wireInvestigations({ investigations: proactive.investigations, chat: service.chat, tracker: ipcState.sessionTracker, store, library })
-  const driving = createDriving({ store, chat: service.chat, git, catalog, tabMover: ipcState.tabMover, virtualContents, nudged, sendPrompt: (ptyId, text) => service.sendPrompt(ptyId, text) })
+  const driving = createDriving({ store, chat: service.chat, git, catalog, tabMover: ipcState.tabMover, virtualContents, nudged, sendPrompt: (ptyId, text) => service.sendPrompt(ptyId, text), pty: service.pty })
   const schedules = createSchedules({
     paths, os: osJobsWanted(env) ? { homeDir: inputs.homeDir } : null, store, accounts, chat: service.chat, service,
     model: env.scheduleModel, isRestricted: (id) => proactive.investigations.isInvestigation(id),
