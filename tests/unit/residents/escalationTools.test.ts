@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { toolsFor } from '../../../src/main/residents/mcp/tools'
-import type { ToolDeps } from '../../../src/main/residents/mcp/toolKit'
-import type { EscalationControl } from '../../../src/main/residents/mcp/escalationTools'
+import type { EscalationControl, ToolDeps } from '../../../src/main/residents/mcp/toolKit'
 import type { ResidentSpace } from '../../../src/main/residents/residentSpace'
 
 const ALL = toolsFor(['sessions.read', 'sessions.drive'])

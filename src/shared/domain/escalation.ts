@@ -33,21 +33,21 @@ export interface Escalation extends EscalationInput {
   answeredAt: string | null
 }
 
-const text = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim() !== '' && v.length <= max ? v.trim() : null)
+const trimmed = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim() !== '' && v.length <= max ? v.trim() : null)
 
 /** The input from a tool call's arguments, or a sentence saying what is wrong. A deadline without an offset is read as local time. */
 export function parseEscalationInput(a: Record<string, unknown>): EscalationInput | string {
   const kind = ESCALATION_KINDS.find((k) => k === a.kind)
   const urgency = a.urgency === undefined ? 'normal' : ESCALATION_URGENCIES.find((u) => u === a.urgency)
-  const summary = text(a.summary, ESCALATION_SUMMARY_MAX)
+  const summary = trimmed(a.summary, ESCALATION_SUMMARY_MAX)
   if (kind === undefined) return `kind is one of ${ESCALATION_KINDS.join(', ')}.`
   if (urgency === undefined) return `urgency is one of ${ESCALATION_URGENCIES.join(', ')}.`
   if (summary === null) return `summary is 1 to ${String(ESCALATION_SUMMARY_MAX)} characters.`
-  const detail = a.detail === undefined || a.detail === null ? null : text(a.detail, ESCALATION_DETAIL_MAX)
+  const detail = a.detail === undefined || a.detail === null ? null : trimmed(a.detail, ESCALATION_DETAIL_MAX)
   if (a.detail !== undefined && a.detail !== null && detail === null) return `detail is 1 to ${String(ESCALATION_DETAIL_MAX)} characters when given.`
   const raw = a.options === undefined ? [] : a.options
   if (!Array.isArray(raw) || raw.length > ESCALATION_OPTIONS_MAX) return `options is at most ${String(ESCALATION_OPTIONS_MAX)} strings.`
-  const options = raw.map((o) => text(o, ESCALATION_OPTION_MAX))
+  const options = raw.map((o) => trimmed(o, ESCALATION_OPTION_MAX))
   if (options.some((o) => o === null)) return `each option is 1 to ${String(ESCALATION_OPTION_MAX)} characters.`
   let deadline: string | null = null
   if (a.deadline !== undefined && a.deadline !== null) {

@@ -4,7 +4,7 @@ import { log } from '../log/logger'
 import type { Escalate } from '../playbooks/escalateTool'
 import { EscalationService } from '../escalations/escalationService'
 import { createEscalationStore } from '../escalations/escalationStore'
-import type { EscalationControl } from '../residents/mcp/escalationTools'
+import type { EscalationControl } from '../residents/mcp/toolKit'
 import type { ContainerPaths } from './containerPaths'
 
 /** What escalations reach of Regent and the session driver, which are built after the playbooks server that takes them. */

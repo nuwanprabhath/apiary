@@ -36,7 +36,7 @@ function deps(desk: DeskControls | null): ToolDeps {
   }
 }
 
-const ALL = toolsFor(['sessions.drive', 'residents.delegate', 'slack.post'])
+const ALL = toolsFor(['sessions.drive', 'residents.delegate', 'slack.post']).filter((t) => t.name !== 'answer_escalation')
 async function call(name: string, args: unknown, d: ToolDeps) {
   const t = ALL.find((x) => x.name === name)
   if (t === undefined) throw new Error(`no tool ${name}`)

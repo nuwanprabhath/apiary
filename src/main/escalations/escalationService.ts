@@ -5,7 +5,7 @@ import type { Escalation, EscalationInput, EscalationStatus } from '@shared/doma
 import type { JsonStore } from '../fs/jsonStore'
 import type { EscalationFile } from './escalationStore'
 
-const KEEP = 200
+const KEEP_NEWEST = 200
 const ANSWERED_DAYS = 30
 export const NO_REGENT = (id: string): string => `Stored as ${id}, but no Regent is running: the owner will see it when Regent starts.`
 
@@ -45,7 +45,7 @@ export class EscalationService {
     const cutoff = this.now() - ANSWERED_DAYS * DAY_MS
     return this.deps.store.load().escalations.filter((e) => e.status === 'open' || e.answeredAt === null || Date.parse(e.answeredAt) >= cutoff)
   }
-  private save(list: Escalation[]): void { this.deps.store.save({ escalations: list.slice(-KEEP) }) }
+  private save(list: Escalation[]): void { this.deps.store.save({ escalations: list.slice(-KEEP_NEWEST) }) }
   private patch(id: string, change: Partial<Escalation>): void {
     this.save(this.load().map((e) => (e.id === id ? { ...e, ...change } : e)))
   }

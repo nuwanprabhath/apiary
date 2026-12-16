@@ -61,6 +61,7 @@ describe('containerPaths', () => {
       slackFilesDir: '/u/slack-files',
       playbooksFile: '/u/playbooks.json',
       playbookSessionsDir: '/u/playbooks/sessions',
+      escalationsFile: '/u/escalations.json',
     })
     const real = containerPaths(parseRuntimeEnv({}, [], false), '/u', () => '/real/.claude')
     expect(real.configRoot).toBe('/real/.claude')

@@ -1,14 +1,8 @@
 import { agentTime } from '@shared/time'
 import { fenceLine } from '@shared/text'
 import type { Escalation } from '@shared/domain/escalation'
-import { fail, ok, text, tool, type Tool, type ToolDeps } from './toolKit'
+import { fail, ok, text, tool, type EscalationControl, type Tool, type ToolDeps } from './toolKit'
 
-/** What Regent's escalation tools reach; `main/escalations/` implements it, so `residents/` never imports it. */
-export interface EscalationControl {
-  list(status: 'open' | 'answered' | 'all'): Escalation[]
-  /** Delivers to the session that asked and marks it answered; a refusal says why (unknown id, not open). */
-  answer(id: string, text: string): Promise<{ ok: true; how: 'sent' | 'queued'; title: string } | { ok: false; why: string }>
-}
 
 const ANSWER_MAX = 20000
 const STATUSES = ['open', 'answered', 'all'] as const
