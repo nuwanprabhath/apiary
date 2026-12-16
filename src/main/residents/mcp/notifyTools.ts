@@ -1,19 +1,17 @@
-import type { Importance } from '@shared/domain/proactive'
+import { IMPORTANCES, type Importance } from '@shared/domain/proactive'
 import { isPersonsTurn } from '@shared/domain/residents'
 import { errorMessage } from '@shared/errors'
 import type { DeskControls } from './deskControl'
 import { fail, ok, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
 
-const NOT_CONNECTED = 'Slack is not connected on this machine.'
-const UNKNOWN_CALLER = 'This call could not be tied to a resident, so nothing was done.'
+import { NOT_CONNECTED, UNKNOWN_CALLER } from './deskTools'
 const NOTIFY_TEXT_MAX = 20000
-export const NOTIFY_GAP_MS = 15 * 60_000
-export const NOTIFY_DAY_MS = 24 * 60 * 60_000
-export const NOTIFY_PER_DAY = 12
-const IMPORTANCES: readonly Importance[] = ['minor', 'important', 'urgent']
+const NOTIFY_GAP_MS = 15 * 60_000
+const NOTIFY_DAY_MS = 24 * 60 * 60_000
+const NOTIFY_PER_DAY = 12
 
 /** In memory: a restart starts the count again. */
-export class NotifyLimiter {
+class NotifyLimiter {
   private readonly posts = new Map<string, number[]>()
   constructor(private readonly now: () => number) {}
 
@@ -49,7 +47,7 @@ const limiter = new NotifyLimiter(() => Date.now())
 
 interface NewThreadArgs { text: string; importance: Importance }
 
-async function post(deps: ToolDeps, residentId: string, a: NewThreadArgs, desk: DeskControls): Promise<ToolResult> {
+async function postNewThread(deps: ToolDeps, residentId: string, a: NewThreadArgs, desk: DeskControls): Promise<ToolResult> {
   if (deps.residents.kindOf(residentId) === null) return fail(UNKNOWN_CALLER)
   const persons = isPersonsTurn(deps.residents.currentOrigin(residentId))
   const control = deps.proactive?.() ?? null
@@ -91,7 +89,7 @@ export const NOTIFY_TOOLS: Tool[] = [
     },
     run: async (a, call, deps) => {
       const desk = deps.desk?.() ?? null
-      return desk === null ? fail(NOT_CONNECTED) : post(deps, call.residentId, a, desk)
+      return desk === null ? fail(NOT_CONNECTED) : postNewThread(deps, call.residentId, a, desk)
     },
   }),
 ]
