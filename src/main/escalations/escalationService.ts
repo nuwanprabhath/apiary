@@ -50,6 +50,20 @@ export class EscalationService {
     this.save(this.load().map((e) => (e.id === id ? { ...e, ...change } : e)))
   }
 
+  /** Removes every escalation whose last activity is before the cutoff, open ones included; returns how many went. */
+  pruneOlderThan(cutoffMs: number): number {
+    const all = this.deps.store.load().escalations
+    const kept = all.filter((e) => Date.parse(e.answeredAt ?? e.createdAt) >= cutoffMs)
+    if (kept.length !== all.length) this.deps.store.save({ escalations: kept })
+    return all.length - kept.length
+  }
+
+  /** Forgets every escalation (the purge of Regent's correspondence). */
+  clear(): void { this.deps.store.save({ escalations: [] }) }
+
+  /** Everything stored, for the export. */
+  exportable(): Escalation[] { return this.deps.store.load().escalations }
+
   /** Stores the escalation, hands it to Regent, and says what happened. */
   escalate(from: { sessionId: string; title: string }, input: EscalationInput): string {
     const e: Escalation = {

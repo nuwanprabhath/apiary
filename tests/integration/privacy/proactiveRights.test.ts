@@ -239,6 +239,7 @@ describe('the retention sweep', () => {
       residentsDir: dir, residentSpace: { pruneHistoryOlderThan: () => 0, removeOrphans: async () => [] },
       residentPrograms: { pruneOlderThanDays: async () => 0 }, slackAwaiting: null,
       proactive: { compact: () => built.service.compactNow() },
+      escalations: null,
       now: () => now, setTimer: () => 0, clearTimer: () => {},
     })
     expect((await sweeper.runOnce()).proactiveData).toBe(0)

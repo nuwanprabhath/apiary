@@ -9,6 +9,7 @@ import type { PrivacyParts, PrivacyWorkers } from './privacyContainer'
 import type { ScheduleParts } from './scheduleContainer'
 import type { ProactiveParts, ProactiveRuntime } from './proactiveContainer'
 import { deleteRecentPosts, watchProactiveConsent } from '../proactive/proactiveRights'
+import type { EscalationsParts } from './escalationsContainer'
 import type { ResidentService } from '../residents/residentService'
 import type { SlackBridge } from '../slack/slackBridge'
 import type { SessionStore } from '../store/sessionStore'
@@ -31,6 +32,7 @@ export interface PrivacyTargetsHost {
   schedules: ScheduleParts
   slack: SlackBridge
   proactive: ProactiveParts
+  escalations: Pick<EscalationsParts, 'privacy'>
   proactiveRuntime: Pick<ProactiveRuntime, 'engine'>
 }
 
@@ -86,6 +88,7 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
     // The awaiting list lives in the Slack store; the bridge already drops entries older than a day on every poll.
     slackAwaiting: null,
     proactive: { compact: () => proactive.service.compactNow() },
+    escalations: { pruneOlderThan: (cutoff) => c.escalations.privacy.pruneOlderThan(cutoff) },
     now: Date.now,
     setTimer: (fn, ms) => setTimeout(fn, ms).unref(),
     clearTimer: (t) => { clearTimeout(t as NodeJS.Timeout) },
@@ -101,8 +104,9 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
       digests: { paths: [paths.knowledgeDbPath], run: () => knowledge.digester.reset() },
       logs: { paths: [join(paths.userData, 'logs')], run: async () => { log.clear() } },
       residentHistory: {
-        paths: [paths.residentsDir],
+        paths: [paths.residentsDir, paths.escalationsFile],
         run: async () => {
+          c.escalations.privacy.clear()
           for (const id of residentIds()) {
             await residents.clear(id)
             await residents.programData.erase(id).catch((e: unknown) => {
@@ -130,6 +134,7 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
     })),
     settings: () => c.settingsService.get(),
     proactive: () => proactive.service.exportable(),
+    escalations: () => c.escalations.privacy.exportable(),
   })
   const workers: PrivacyWorkers = { purge: (req) => purge.purge(req), export: () => exporter.export(), sweeper }
   c.privacy.attach(workers)

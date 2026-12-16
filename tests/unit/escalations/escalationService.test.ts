@@ -26,6 +26,27 @@ function setup(o: { regent?: boolean } = {}) {
   return { service: build(), build, notes, sent }
 }
 
+describe('retention and purge', () => {
+  it('pruneOlderThan removes old answered and old open escalations, keeps recent ones, and counts', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'esc-')), 'escalations.json')
+    const store = createEscalationStore(file)
+    const mk = (id: string, createdAt: string, answeredAt: string | null) => ({
+      ...input(), id, sessionId: 's', sessionTitle: 't', createdAt, status: answeredAt === null ? 'open' as const : 'answered' as const, answer: answeredAt === null ? null : 'ok', answeredAt,
+    })
+    store.save({ escalations: [
+      mk('old-open', '2026-12-01T00:00:00Z', null),
+      mk('old-answered', '2026-12-01T00:00:00Z', '2026-12-02T00:00:00Z'),
+      mk('answered-recently', '2026-12-01T00:00:00Z', '2026-12-15T00:00:00Z'),
+      mk('new-open', '2026-12-15T00:00:00Z', null),
+    ] })
+    const service = new EscalationService({ store, toRegent: () => null, toSession: () => null, now: () => Date.parse('2026-12-16T01:00:00Z') })
+    expect(service.pruneOlderThan(Date.parse('2026-12-10T00:00:00Z'))).toBe(2)
+    expect(store.load().escalations.map((e) => e.id)).toEqual(['answered-recently', 'new-open'])
+    service.clear()
+    expect(store.load().escalations).toEqual([])
+  })
+})
+
 describe('escalate_to_regent', () => {
   it('escalate_to_regent stores and delivers a fenced note to Regent', () => {
     const { service, notes } = setup()

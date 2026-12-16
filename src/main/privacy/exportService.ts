@@ -19,6 +19,8 @@ export interface ExportServiceDeps {
   settings: () => object
   /** Proactive Regent's files, the agent token left out; null where proactive mode is not built. */
   proactive?: (() => { main: object; actions: object; settings: object }) | null
+  /** What worker sessions escalated to Regent, with the answers. */
+  escalations?: (() => object[]) | null
 }
 
 const README = `This folder is a copy of what Apiary keeps about you on this computer.
@@ -30,6 +32,7 @@ residents/<id>/     For each resident agent: history.json (its chat) and notes.j
                     notes and backlog).
 proactive/          What proactive mode keeps: offers, goals and activity (proactive.json), what you did
                     that it learned from (proactive-actions.json), and its rules and routines (settings.json).
+escalations.json    What your sessions escalated to Regent, with the answers.
 settings.json       Your Apiary settings.
 
 Not included: your Claude Code transcripts (they are Claude Code's, under ~/.claude), the search
@@ -68,6 +71,8 @@ export function createExportService(deps: ExportServiceDeps): { export(): Promis
         writePrivateText(join(folder, 'proactive-actions.json'), asJsonText(proactive.actions))
         writePrivateText(join(folder, 'settings.json'), asJsonText(proactive.settings))
       }
+      const escalations = deps.escalations?.() ?? null
+      if (escalations !== null) writePrivateText(join(dir, 'escalations.json'), asJsonText(escalations))
       writePrivateText(join(dir, 'settings.json'), asJsonText(deps.settings()))
       writePrivateText(join(dir, 'README.txt'), README)
       log.info('privacy', 'export written', { residents: residents.length })
