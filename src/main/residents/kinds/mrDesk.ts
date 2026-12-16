@@ -140,7 +140,7 @@ export function createMrDesk(deps: KindDeps): ResidentKind {
     prepare: async (config, space) => {
       deps.files.ensureDir(`${space}/bin`)
       deps.files.writeExecutable(`${space}/bin/mra`, pythonWrapper(script()))
-      deps.files.writePrivateJson(`${space}/${CLAUDE_SETTINGS_FILE}`, pathFirstSettings(`${space}/bin`))
+      deps.files.writePrivateJson(`${space}/${CLAUDE_SETTINGS_FILE}`, pathFirstSettings(`${space}/bin`, `${deps.resourceDir('regent')}/clock-hook.mjs`))
       if (mraConfigured(config.options)) {
         deps.files.ensureDir(`${space}/mra`)
         deps.files.writeJson(`${space}/mra/config.json`, mraConfigFor(config.options))

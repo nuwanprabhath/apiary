@@ -156,7 +156,7 @@ export function createScout(deps: KindDeps): ResidentKind {
     prepare: async (config, space) => {
       deps.files.ensureDir(`${space}/bin`)
       deps.files.writeExecutable(`${space}/bin/tka`, pythonWrapper(script()))
-      deps.files.writePrivateJson(`${space}/${CLAUDE_SETTINGS_FILE}`, pathFirstSettings(`${space}/bin`))
+      deps.files.writePrivateJson(`${space}/${CLAUDE_SETTINGS_FILE}`, pathFirstSettings(`${space}/bin`, `${deps.resourceDir('regent')}/clock-hook.mjs`))
       deps.files.ensureDir(`${space}/.claude/agents`)
       for (const agent of TKA_AGENTS) {
         deps.files.writePrivateText(`${space}/.claude/agents/${agent}.md`, deps.files.readText(`${tkaDir()}/agents/${agent}.md`))

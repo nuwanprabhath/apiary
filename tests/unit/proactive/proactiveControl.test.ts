@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OfferAction } from '@shared/domain/proactive'
+import { agentTime } from '@shared/time'
 import { PROACTIVE_DEFAULTS, isProactiveSettings, type ProactiveSettings } from '@shared/settings/proactiveSettings'
 import { deskControl, proactiveControl } from '../../../src/main/app/proactiveControl'
 import { AgentToken } from '../../../src/main/proactive/agentToken'
@@ -11,6 +12,7 @@ import { ProactiveService } from '../../../src/main/proactive/proactiveService'
 import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
 import { anOffer } from './offerFixture'
 
+let gitlabAnswer: unknown = null
 const RETRY: OfferAction = { kind: 'ciJob', op: 'retry', project: 'g/p', jobId: 7 }
 
 function build(settings: Partial<ProactiveSettings>, stale: string | null | Error = null, consent = { given: true }, routineAllowsInvestigate = false, watching = { given: true }) {
@@ -23,7 +25,7 @@ function build(settings: Partial<ProactiveSettings>, stale: string | null | Erro
   const control = proactiveControl({
     service, settings: () => merged, saveSettings: (next) => { merged = next }, goals: {} as never, checkBacks: { add: (at, about) => ({ id: 'c', at, about }) },
     engine: { offered: () => {}, currentRoutine: () => (routineAllowsInvestigate ? { id: 'r', name: 'R', enabled: true, days: [1], time: '06:00', instructions: 'x', allowsInvestigate: true } : null), brief: async () => {} },
-    queue: { agentGet: async () => null, ciJob: async () => '', job: async () => null },
+    queue: { agentGet: async () => gitlabAnswer, ciJob: async () => '', job: async () => null },
     executor: { reserve: () => ({ release }), preflight: async () => { if (stale instanceof Error) throw stale; return stale } },
     askCard: async () => 'deny', now: () => 1, consented: () => consent.given, watchingConsented: () => watching.given, investigations: null,
   })
@@ -40,6 +42,18 @@ describe('gitlab_read', () => {
     await expect(control.gitlabRead('/projects/1/runners', 'slack')).resolves.toBe('null')
     watching.given = true
     await expect(control.gitlabRead('/projects/1/runners', 'proactive')).resolves.toBe('null')
+  })
+
+  it('hands the agent local times, never a UTC timestamp', async () => {
+    const { control } = build({})
+    const at = Date.UTC(2026, 11, 15, 7, 4, 25)
+    gitlabAnswer = { status: 'failed', finished_at: '2026-12-15T07:04:25.962Z', jobs: [{ created_at: '2026-12-15T07:04:25.962Z' }] }
+    try {
+      const read = JSON.parse(await control.gitlabRead('/projects/1/pipelines/2', 'user')) as { status: string; finished_at: string; jobs: { created_at: string }[] }
+      expect(read.finished_at).toBe(agentTime(at))
+      expect(read.jobs[0]?.created_at).toBe(agentTime(at))
+      expect(read.status).toBe('failed')
+    } finally { gitlabAnswer = null }
   })
 })
 

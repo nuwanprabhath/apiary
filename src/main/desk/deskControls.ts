@@ -1,4 +1,5 @@
 import type { SessionId } from '@shared/domain/ids'
+import { agentTime } from '@shared/time'
 import type { DeskControls } from '../residents/mcp/deskControl'
 import type { SessionDriver } from '../driving/sessionDriver'
 import type { SlackBridge } from '../slack/slackBridge'
@@ -54,7 +55,7 @@ export function createDeskControls({ bridge, driver }: { bridge: SlackBridge; dr
       watching: () => driver.watched().map((id: SessionId) => {
         const s = driver.stateOf(id)
         const task = tasks.taskOfSession(id)
-        return `${s.title} (id: ${id}) · ${s.status}${s.since === null ? '' : ` since ${new Date(s.since).toISOString()}`}${task === null ? '' : ` · task ${task.thread}`}`
+        return `${s.title} (id: ${id}) · ${s.status}${s.since === null ? '' : ` since ${agentTime(s.since)}`}${task === null ? '' : ` · task ${task.thread}`}`
       }),
     },
     slack: {

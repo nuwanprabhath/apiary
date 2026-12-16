@@ -1,4 +1,5 @@
 import { errorMessage } from '@shared/errors'
+import { agentTime } from '@shared/time'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
 import type { ResidentAttention, SessionHit } from '@shared/domain/residents'
 import type { ResidentCapability } from '../kinds'
@@ -29,7 +30,7 @@ function hitLine(hit: SessionHit): string {
   const where = [hit.folder, hit.branch].filter((s) => s !== null && s !== '').join(' · ')
   const why = hit.topic !== null ? `${hit.reason}: ${hit.topic}` : hit.reason
   const snippet = hit.snippet !== null ? ` — ${hit.snippet}` : ''
-  return `- ${hit.title} (id: ${hit.sessionId}) · ${where} · last active ${new Date(hit.lastActive).toISOString()} · ${why}${snippet}`
+  return `- ${hit.title} (id: ${hit.sessionId}) · ${where} · last active ${agentTime(hit.lastActive)} · ${why}${snippet}`
 }
 
 const SESSION_TOOLS: Tool[] = [

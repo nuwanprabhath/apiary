@@ -23,7 +23,7 @@ function createRegent(deps: KindDeps): ResidentKind {
   prepare: async (_config, space) => {
     // With no node found the hook keeps a bare `node`, which still fails closed; setup says why.
     const node = deps.node === undefined ? null : await deps.node.refresh(space)
-    deps.files.writePrivateJson(`${space}/${CLAUDE_SETTINGS_FILE}`, turnGuardSettings(space, `${deps.resourceDir(REGENT_KIND)}/turn-guard.mjs`, node ?? 'node'))
+    deps.files.writePrivateJson(`${space}/${CLAUDE_SETTINGS_FILE}`, turnGuardSettings(space, `${deps.resourceDir(REGENT_KIND)}/turn-guard.mjs`, node ?? 'node', `${deps.resourceDir(REGENT_KIND)}/clock-hook.mjs`))
   },
   defaults: {
     name: 'Regent',

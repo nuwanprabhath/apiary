@@ -37,7 +37,8 @@ describe('Regent\'s tool policy', () => {
   it('prepare writes a PreToolUse hook for every tool that runs the guard on the space\'s turn.json', async () => {
     await regent().prepare?.(config(), '/space')
     expect(written.get('/space/claude-settings.json')).toEqual({
-      hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: "node '/app/resources/residents/regent/turn-guard.mjs' '/space/turn.json' || exit 2" }] }] },
+      hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: "node '/app/resources/residents/regent/turn-guard.mjs' '/space/turn.json' || exit 2" }] }],
+        UserPromptSubmit: [{ hooks: [{ type: 'command', command: "node '/app/resources/residents/regent/clock-hook.mjs' || true" }] }] },
     })
   })
 
