@@ -23,7 +23,7 @@ function control(deps: ToolDeps): EscalationControl | null { return deps.escalat
  */
 export const ESCALATION_TOOLS: Tool[] = [
   tool<{ status: 'open' | 'answered' | 'all' }>({
-    name: 'list_escalations', capability: 'sessions.read',
+    name: 'list_escalations', capability: 'sessions.drive',
     description: 'The escalations worker sessions sent you (escalate_to_regent): id, session, kind, urgency, whether the session is blocked, summary. Defaults to the open ones; they survive your restarts.',
     inputSchema: { type: 'object', properties: { status: { type: 'string', enum: [...STATUSES] } } },
     parse: (a) => {
