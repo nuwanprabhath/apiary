@@ -4,7 +4,46 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.112.2] - 2026-12-16
+## [1.113.0] - 2026-12-16
+
+### Added
+
+- Worker sessions can reach Regent. Every Claude session Apiary starts in a project gets an
+  `escalate_to_regent` tool: a question, blocker, decision, done or FYI, with urgency, options, a
+  deadline and whether the session is waiting. Regent receives it as a `[Session escalation]` turn
+  and answers with `answer_escalation`, which reaches only the session that asked.
+  `list_escalations` shows open items, which survive Regent's restarts (`escalations.json`).
+- Regent can start its own Slack thread with `slack_new_thread`, and your replies in it come back
+  to Regent like a task you started. Outside your own turns it posts only what meets your Slack
+  reach settings for the current presence, at most one post every 15 minutes (urgent posts are
+  exempt from the gap) and 12 a day.
+- A holiday range in Settings → Proactive ("Away from … to …"). Every day and hour in the range,
+  weekends included, counts as away, and Regent's status shows it.
+- Scout's ticket sections (Top picks, Data-loss bugs and the rest) fold and unfold from their
+  headings, and each fold is remembered. A search still shows matches inside folded sections.
+
+### Changed
+
+- `watch_session` no longer needs a Slack task. A session Regent watches without one reports each
+  turn's end to Regent directly.
+- Regent's `gitlab_read` accepts paths the way Regent writes them: `group/project` without
+  encoding, with or without `/api/v4` or a leading slash, and with `/` or `:` in query values. It
+  can also read one pipeline, an MR's pipelines, the MR list, an issue, and a job's log (the last
+  300 lines).
+- Regent's `offer` tool lists every subject and choice shape it accepts, accepts near misses (a
+  number written as text, `merge_request`, `group/project!123`), adds a goal subject, and names
+  the accepted shapes when it refuses.
+
+### Fixed
+
+- Regent reported times on the wrong day. It was given UTC timestamps (`07:04Z`) with no local
+  clock, so it turned "5:34pm today" into "5:34pm yesterday". Every turn now carries the local
+  date, time and time zone. Times Apiary hands Regent, including GitLab's, are local with their
+  offset (`2026-12-15 17:34 +10:30 Tue`).
+- "Refresh playbooks" now shows that it is working: the item spins while it reads, then says how
+  many playbooks are available, or why it failed.
+
+## [1.112.2] - 2026-12-16 (not released on its own: shipped in 1.113.0)
 
 ### Changed
 

@@ -22,6 +22,12 @@ async function open(proactive: Partial<ProactiveSettings>, agentTokenSet = false
   await until(() => document.querySelector('[data-testid="proactive-section"]') !== null)
 }
 
+/** The holiday control sits low in the Hours card, below the first screen of the section. */
+const showHoliday = async (): Promise<void> => {
+  document.querySelector('[data-testid="proactive-away-from"]')?.scrollIntoView({ block: 'center' })
+  await Promise.resolve()
+}
+
 describe('UI: Settings → Regent → Proactive', () => {
   it('proactive on, with a learned rule, both routines and away detection', async () => {
     await open({
@@ -38,7 +44,7 @@ describe('UI: Settings → Regent → Proactive', () => {
 
   it('a holiday set', async () => {
     await open({ away: { from: '2026-12-18', to: '2027-01-04' } })
-    await reviewUi('proactive holiday set', { widths: WIDTHS })
+    await reviewUi('proactive holiday set', { widths: WIDTHS, open: showHoliday })
   })
 
   it('a holiday whose end is before its start shows the error', async () => {
@@ -46,7 +52,7 @@ describe('UI: Settings → Regent → Proactive', () => {
     await userEvent.fill(page.getByTestId('proactive-away-from'), '2026-12-18')
     await userEvent.fill(page.getByTestId('proactive-away-to'), '2026-12-10')
     await until(() => document.querySelector('[data-testid="proactive-away-error"]') !== null)
-    await reviewUi('proactive holiday invalid', { widths: WIDTHS })
+    await reviewUi('proactive holiday invalid', { widths: WIDTHS, open: showHoliday })
   })
 
   it('the consent dialog with five boxes, one ticked', async () => {

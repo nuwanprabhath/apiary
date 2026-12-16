@@ -25,6 +25,18 @@ describe('UI: the playbooks chip menu', () => {
     })
     await userEvent.click(page.getByTestId('playbooks-refresh'))
     await until(() => document.querySelector('[data-testid="playbooks-refresh"]')?.getAttribute('aria-busy') === 'true')
-    await reviewUi('playbooks refresh busy', { widths: [620, 1000] })
+    await reviewUi('playbooks refresh busy', {
+      widths: [900, 1400],
+      // A resize closes the menu; the refresh is still pending when it opens again. In the 620 px
+      // window the chip gives way to the composer's overflow, so there is no menu to show.
+      open: async () => {
+        if (document.querySelector('[data-testid="playbooks-menu"]') !== null) return
+        const chip = document.querySelector<HTMLElement>('[data-testid="playbooks-chip"]')
+        if (chip?.checkVisibility() !== true) return
+        chip.click()
+        await until(() => document.querySelector('[data-testid="playbooks-refresh"]')?.getAttribute('aria-busy') === 'true')
+      },
+      close: async () => { await userEvent.keyboard('{Escape}') },
+    })
   })
 })
