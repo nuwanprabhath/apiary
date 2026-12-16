@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { parseEscalationInput, type EscalationInput } from '@shared/domain/escalation'
 import { UNTRUSTED_CLOSE, UNTRUSTED_OPEN } from '@shared/text'
 import { EscalationService, NO_REGENT } from '../../../src/main/escalations/escalationService'
-import { createEscalationStore } from '../../../src/main/escalations/escalationStore'
+import { createEscalationStore, type EscalationFile } from '../../../src/main/escalations/escalationStore'
 
 const input = (over: Record<string, unknown> = {}): EscalationInput => {
   const parsed = parseEscalationInput({ kind: 'decision', urgency: 'high', summary: 'Ship or wait?', detail: 'line one\nline two', options: ['ship', 'wait'], deadline: '2026-12-18T17:00', blocked: true, ...over })
@@ -84,7 +84,14 @@ describe('escalate_to_regent', () => {
   })
 
   it('keeps the newest 200 and drops answered ones older than 30 days', async () => {
-    const { service } = setup()
+    // In memory: the cap is the service's, and 205 fsynced writes outlast the test timeout on a busy machine.
+    let file: EscalationFile = { escalations: [] }
+    const service = new EscalationService({
+      store: { load: () => file, save: (next) => { file = next } },
+      toRegent: () => () => true,
+      toSession: () => () => Promise.resolve('sent' as const),
+      now: () => Date.parse('2026-12-16T01:00:00Z'),
+    })
     for (let i = 0; i < 205; i += 1) service.escalate({ sessionId: 's', title: 't' }, input({ summary: `n${String(i)}` }))
     expect(service.list('all')).toHaveLength(200)
     expect(service.list('all')[0]?.summary).toBe('n5')

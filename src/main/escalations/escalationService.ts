@@ -10,7 +10,7 @@ const ANSWERED_DAYS = 30
 export const NO_REGENT = (id: string): string => `Stored as ${id}, but no Regent is running: the owner will see it when Regent starts.`
 
 export interface EscalationDeps {
-  store: JsonStore<EscalationFile>
+  store: Pick<JsonStore<EscalationFile>, 'load' | 'save'>
   /** A note to the running Regent; false when none is enabled. Read late: Regent is built after the launch. */
   toRegent: () => ((label: string, text: string) => boolean) | null
   /** Delivers text to a session as the person would; null while the session driver is not up. */

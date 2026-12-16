@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Importance, Reach } from '@shared/domain/proactive'
+import { agentTime } from '@shared/time'
 import type { ResidentTurnOrigin } from '@shared/domain/residents'
 import type { DeskControls } from '../../../src/main/residents/mcp/deskControl'
 import type { ResidentSpace } from '../../../src/main/residents/residentSpace'
@@ -62,7 +63,7 @@ describe('slack_new_thread', () => {
     const held = await w.post('important')
     expect(held.isError).toBe(true)
     expect(held.text).toContain('15 minutes')
-    expect(held.text).toContain('2026-12-16T10:15:00.000Z')
+    expect(held.text).toContain(agentTime(Date.parse('2026-12-16T10:15:00Z')))
     expect((await w.post('urgent')).isError).toBe(false)
     expect(w.logNotice).toHaveBeenCalledTimes(2)
     vi.setSystemTime(new Date('2026-12-16T10:10:00Z'))

@@ -5,6 +5,7 @@ import type { DeskControls } from './deskControl'
 import { fail, ok, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
 
 import { NOT_CONNECTED, UNKNOWN_CALLER } from './deskTools'
+import { agentTime } from '@shared/time'
 const NOTIFY_TEXT_MAX = 20000
 const NOTIFY_GAP_MS = 15 * 60_000
 const NOTIFY_DAY_MS = 24 * 60 * 60_000
@@ -22,11 +23,11 @@ class NotifyLimiter {
     this.posts.set(residentId, day)
     const first = day[0]
     if (first !== undefined && day.length >= NOTIFY_PER_DAY) {
-      return `Daily limit of ${String(NOTIFY_PER_DAY)} new threads reached; the next could be posted at ${new Date(first + NOTIFY_DAY_MS).toISOString()}.`
+      return `Daily limit of ${String(NOTIFY_PER_DAY)} new threads reached; the next could be posted at ${agentTime(first + NOTIFY_DAY_MS)}.`
     }
     const last = day.at(-1)
     if (importance !== 'urgent' && last !== undefined && at - last < NOTIFY_GAP_MS) {
-      return `Only one new thread per 15 minutes (urgent ones are exempt); the next could be posted at ${new Date(last + NOTIFY_GAP_MS).toISOString()}.`
+      return `Only one new thread per 15 minutes (urgent ones are exempt); the next could be posted at ${agentTime(last + NOTIFY_GAP_MS)}.`
     }
     return null
   }
