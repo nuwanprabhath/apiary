@@ -163,6 +163,24 @@
     "eslint": {
       "minimatch": "$minimatch"
     },
-    "cross-spawn": "^7.1.2"
+    "cross-spawn": "^7.1.2",
+    "electron-updater": {
+      "semver": "^7.8.6"
+    },
+    "app-builder-lib": {
+      "semver": "^7.8.6",
+      "@electron/get": {
+        "semver": "^6.3.2",
+        "global-agent": {
+          "semver": "^7.8.6"
+        }
+      }
+    },
+    "@babel/core": {
+      "semver": "^6.3.2"
+    },
+    "@babel/helper-compilation-targets": {
+      "semver": "^6.3.2"
+    }
   }
 }

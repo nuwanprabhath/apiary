@@ -45,6 +45,10 @@ All notable changes to Apiary are documented here. Format follows
 - "Refresh playbooks" now shows that it is working: the item spins while it reads, then says how
   many playbooks are available, or why it failed.
 
+### Security
+
+- semver is at 7.8.6 and 6.3.2 everywhere, including the updater Apiary ships, fixing a regular-expression slowdown in range parsing (GHSA-rfgr-cjwv-66j6).
+
 ## [1.112.2] - 2026-12-16 (not released on its own: shipped in 1.113.0)
 
 ### Changed
