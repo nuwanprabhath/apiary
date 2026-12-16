@@ -70,6 +70,8 @@ export interface ResidentServiceDeps {
   /** Settings → Privacy: the digest and the scheduled cycles run only when it allows them. Absent: everything is allowed. */
   privacyGate?: ResidentGate
   now?: () => Date
+  /** The owner's holiday range (Settings → Proactive), read for `apiary_status`. */
+  awayRange?: () => { from: string; to: string } | null
   spawn?: LoginShellSpawn
   /** Writes what starts each turn into a guarded kind's space (`writeTurnOrigin`). Required, so a missing one cannot leave a guarded kind open. */
   writeTurnOrigin: (spaceDir: string, origin: ResidentTurnOrigin) => void
@@ -298,7 +300,7 @@ export class ResidentService {
         const r = this.require(id)
         const now = this.now()
         const others = [...this.residents.values()].filter((o) => o !== r).map((o) => this.statusOf(o, now))
-        return residentStatusReport(r, { now, self: this.statusOf(r, now), others, digest: this.deps.digest })
+        return residentStatusReport(r, { now, self: this.statusOf(r, now), others, digest: this.deps.digest, awayRange: this.deps.awayRange })
       },
       setAttention: (id, attention) => { this.setAttention(id, attention) },
       names: () => this.names(),

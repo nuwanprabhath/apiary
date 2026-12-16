@@ -65,6 +65,17 @@ describe('proactive settings read from settings.json', () => {
     expect(p.offToday).toBeNull()
   })
 
+  it('a holiday range loads when valid and as null when from is after to, a date is not real, or it is over 366 days', () => {
+    const ok = { from: '2026-12-18', to: '2027-01-04' }
+    expect(load({ ...PROACTIVE_DEFAULTS, away: ok }).away).toEqual(ok)
+    for (const bad of [
+      { from: '2027-01-04', to: '2026-12-18' }, { from: '2026-02-30', to: '2026-03-04' },
+      { from: '2026-01-01', to: '2027-01-03' }, { from: '2026-12-18' }, 'soon',
+    ]) expect(load({ ...PROACTIVE_DEFAULTS, away: bad }).away).toBeNull()
+    expect(load({ ...PROACTIVE_DEFAULTS, away: { from: '2026-01-01', to: '2027-01-02' } }).away).not.toBeNull()
+    expect(send({ ...PROACTIVE_DEFAULTS, away: { from: '2027-01-04', to: '2026-12-18' } })).toEqual(PROACTIVE_DEFAULTS)
+  })
+
   it('not an object at all gives the defaults; a valid value loads unchanged', () => {
     expect(load('on')).toEqual(PROACTIVE_DEFAULTS)
     expect(load(null)).toEqual(PROACTIVE_DEFAULTS)

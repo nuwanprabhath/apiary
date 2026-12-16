@@ -1,4 +1,5 @@
 import type { ResidentStatus } from '@shared/domain/residents'
+import type { AwayRange } from '@shared/settings/proactiveSettings'
 import type { DigestJob } from '../knowledge/types'
 import type { Resident } from './residentStatus'
 import { apiaryStatusText } from './statusText'
@@ -9,6 +10,7 @@ export function residentStatusReport(r: Resident, at: {
   self: ResidentStatus
   others: ResidentStatus[]
   digest: DigestJob | null
+  awayRange?: () => AwayRange | null
 }): string {
   return apiaryStatusText({
     self: at.self,
@@ -20,5 +22,6 @@ export function residentStatusReport(r: Resident, at: {
     background: r.chat.backgroundTasks(),
     keptAwake: r.holds.map((h) => h.reason),
     permissions: r.permissions,
+    away: at.awayRange?.() ?? null,
   })
 }

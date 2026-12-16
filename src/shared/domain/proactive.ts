@@ -13,7 +13,7 @@ export type GroupMode = 'act' | 'ask' | 'off'
 export type Presence =
   | { kind: 'here'; sessionId: string | null }
   | { kind: 'inApiary'; idleSeconds: number }
-  | { kind: 'away'; sinceMs: number; reason: 'idle' | 'locked' | 'asleep' }
+  | { kind: 'away'; sinceMs: number; reason: 'idle' | 'locked' | 'asleep' | 'holiday' }
   | { kind: 'outsideHours'; reason: 'hours' | 'dayOff' | 'offToday' }
 
 export type SubjectRef =

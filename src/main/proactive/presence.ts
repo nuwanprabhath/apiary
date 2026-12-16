@@ -1,5 +1,6 @@
 import type { Presence } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
+import { awayPhase } from '@shared/settings/proactiveSettings'
 import { inWindow, localDate } from './hours'
 
 export interface PresenceProbe {
@@ -16,6 +17,7 @@ const HERE_INPUT_MS = 120_000
 
 export function derivePresence(p: PresenceProbe, s: ProactiveSettings, now: Date): Presence {
   if (s.offToday === localDate(now)) return { kind: 'outsideHours', reason: 'offToday' }
+  if (awayPhase(s.away, localDate(now)) === 'now') return { kind: 'away', sinceMs: now.getTime(), reason: 'holiday' }
   if (!inWindow(s.workHours, now)) {
     return { kind: 'outsideHours', reason: s.workHours.days.includes(now.getDay()) ? 'hours' : 'dayOff' }
   }

@@ -1,9 +1,37 @@
 import { isRecord } from '../guards'
 import { isResidentKindId } from '../domain/residents'
+import { formatDay } from '../time'
 import { TIME_RE } from './residents'
 import { ACTION_GROUPS, type ActionGroup, type GroupMode, type Importance, type LearnedRule, type Routine } from '../domain/proactive'
 
 export interface HoursWindow { days: number[]; start: string; end: string }
+
+/** A holiday: local dates "YYYY-MM-DD", both included. */
+export interface AwayRange { from: string; to: string }
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
+const dayMs = (d: string): number | null => {
+  if (!DAY_RE.test(d)) return null
+  const [y = 0, m = 0, day = 0] = d.split('-').map(Number)
+  const t = Date.UTC(y, m - 1, day)
+  const back = new Date(t)
+  return back.getUTCFullYear() === y && back.getUTCMonth() === m - 1 && back.getUTCDate() === day ? t : null
+}
+/** Both dates real, from not after to, at most 366 days apart. */
+export function isAwayRange(v: unknown): v is AwayRange {
+  if (!isRecord(v) || typeof v.from !== 'string' || typeof v.to !== 'string') return false
+  const a = dayMs(v.from), b = dayMs(v.to)
+  return a !== null && b !== null && a <= b && (b - a) / 86_400_000 <= 366
+}
+/** Where `today` ("YYYY-MM-DD", local) falls against the holiday. */
+export const awayPhase = (away: AwayRange | null, today: string): 'none' | 'now' | 'ahead' =>
+  away === null || today > away.to ? 'none' : today >= away.from ? 'now' : 'ahead'
+
+/** A stored "YYYY-MM-DD" as "18 Dec 2026". */
+export const awayDay = (day: string): string => {
+  const [y = 0, m = 1, d = 1] = day.split('-').map(Number)
+  return formatDay(new Date(y, m - 1, d).getTime())
+}
 
 export interface ProactiveSettings {
   enabled: boolean
@@ -24,6 +52,8 @@ export interface ProactiveSettings {
   desktopNotifications: boolean
   /** The local date ("YYYY-MM-DD") "off today" applies to, or null. */
   offToday: string | null
+  /** A holiday range: every day and hour inside it counts as away. Null when none is set. */
+  away: AwayRange | null
 }
 
 export const MORNING_TRIAGE_TEMPLATE = [
@@ -57,6 +87,7 @@ export const PROACTIVE_DEFAULTS: ProactiveSettings = {
   nameUsersInSlack: false,
   desktopNotifications: true,
   offToday: null,
+  away: null,
 }
 
 const isHhmm = (v: unknown): v is string => typeof v === 'string' && TIME_RE.test(v)
@@ -102,7 +133,7 @@ export function loadProactive(raw: unknown): ProactiveSettings {
     rules: Array.isArray(raw.rules) ? raw.rules.filter(isRule).slice(0, 200) : d.rules,
     routines: Array.isArray(raw.routines) ? raw.routines.filter(isRoutine).slice(0, 30) : d.routines,
     reviewEveryMinutes: pick('reviewEveryMinutes'), maxAutonomousPerDay: pick('maxAutonomousPerDay'), maxInvestigations: pick('maxInvestigations'),
-    nameUsersInSlack: pick('nameUsersInSlack'), desktopNotifications: pick('desktopNotifications'), offToday: pick('offToday'),
+    nameUsersInSlack: pick('nameUsersInSlack'), desktopNotifications: pick('desktopNotifications'), offToday: pick('offToday'), away: pick('away'),
   }
   return isProactiveSettings(out) ? out : PROACTIVE_DEFAULTS
 }
@@ -123,4 +154,5 @@ export function isProactiveSettings(v: unknown): v is ProactiveSettings {
     && intBetween(v.reviewEveryMinutes, 15, 480) && intBetween(v.maxAutonomousPerDay, 0, 200) && intBetween(v.maxInvestigations, 0, 10)
     && typeof v.nameUsersInSlack === 'boolean' && typeof v.desktopNotifications === 'boolean'
     && (v.offToday === null || (typeof v.offToday === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.offToday)))
+    && (v.away === null || isAwayRange(v.away))
 }
