@@ -23,6 +23,7 @@ All notable changes to Apiary are documented here. Format follows
   weekends included, counts as away, and Regent's status shows it.
 - Scout's ticket sections (Top picks, Data-loss bugs and the rest) fold and unfold from their
   headings, and each fold is remembered. A search still shows matches inside folded sections.
+- Open Remote Session: a trash button on each host in the dialog, and File → Open Remote Session → Remove Host, take stale hosts off the list. Your ssh config and Tailscale are never edited, and connecting to a host again brings it back.
 
 ### Changed
 
@@ -35,6 +36,7 @@ All notable changes to Apiary are documented here. Format follows
 - Regent's `offer` tool lists every subject and choice shape it accepts, accepts near misses (a
   number written as text, `merge_request`, `group/project!123`), adds a goal subject, and names
   the accepted shapes when it refuses.
+- Settings: every setting says what it does in a line under it, including Proactive's Shadow mode, Limits and Routines, and Accounts' default account. A test keeps it that way.
 
 ### Fixed
 
@@ -44,6 +46,7 @@ All notable changes to Apiary are documented here. Format follows
   offset (`2026-12-15 17:34 +10:30 Tue`).
 - "Refresh playbooks" now shows that it is working: the item spins while it reads, then says how
   many playbooks are available, or why it failed.
+- A session Regent drives no longer sits for hours on a prompt nobody sees: a playbook asks Regent for its values instead of drawing a form, and a permission prompt, question or form on a driven session's screen reaches Regent, which answers it or asks you and passes your answer on.
 
 ### Security
 
