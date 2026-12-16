@@ -4,7 +4,7 @@ import { launchProactive, PROJECT } from '../../../../tests/e2e/proactiveWorld'
 import { note, shot } from './lib'
 
 /**
- * Proactive Regent as a person meets it: Settings → Regent → Proactive, turned on through the consent
+ * Proactive Regent as a person meets it: Settings → Residents → Proactive Regent, turned on through the consent
  * dialog (all five boxes ticked), shadow mode off, one offer made by a stand-in Regent, answered with
  * Yes from the Offers tab, and the stand-in glab recording the retry. Nothing reaches GitLab, Slack or
  * the real claude: the world is tests/e2e/proactiveWorld.ts.

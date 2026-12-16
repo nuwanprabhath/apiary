@@ -10,13 +10,14 @@ while it is closed (`src/main/schedule/CLAUDE.md`).
   `schedule-delete`). Empty text sends "continue"; the default time is five minutes after the usage
   limit resets when a reset time is known, else an hour from now (`schedule-source`, shown only when
   creating, says where the time came from; `schedule-summary` in the dialog reads "Sends …").
-- `schedule-open-only` shows when no OS scheduler exists: it sends only while Apiary is open.
+- `schedule-open-only` shows whenever OS jobs are off (Windows, `APIARY_OS_SCHEDULER=off`, and every
+  headless run, so always under `launchApiary`): it sends only while Apiary is open.
 - The bar above the message box (`schedule-bar`, `schedule-chip`; several read "N scheduled
   messages"; a single missed one sets `data-missed`, several never do). Clicking the chip opens
   `schedule-menu`: for one message, Edit, Send now and Cancel (`context-menu-schedule-edit`,
   `-send-now`, `-cancel`); for several, a submenu per message (`context-menu-schedule-<msgId>`)
   whose items are `context-menu-<msgId>-schedule-edit`, `-send-now` and `-cancel`. The sidebar row shows a
-  clock (`session-schedule-mark`). Notices for messages sent while closed or failed (`schedule-notice`,
+  clock (`session-schedule-mark`), hidden while the row is hovered or focused. Notices for messages sent while closed or failed (`schedule-notice`,
   `schedule-notice-dismiss`).
 
 ## How to get to it (user POV)

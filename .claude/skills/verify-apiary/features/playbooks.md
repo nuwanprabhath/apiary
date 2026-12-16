@@ -1,8 +1,11 @@
 # Playbooks
 
 Saved ways of working (a name, a "when", text with `{{fill-ins}}`, a mode) that sessions in a GitLab
-project follow. Main hands them to every `claude` it starts in such a project (`--mcp-config`,
-`--append-system-prompt`); claude calls the `following` tool, which asks for the fill-ins and records
+project follow. Every `claude` Apiary starts gets the `apiary-playbooks` MCP server (`--mcp-config`,
+`--allowedTools`, `--append-system-prompt`, from `playbooks.prepare`); in a project with an enabled
+playbook it allows `playbooks`, `playbook`, `following` and `escalate_to_regent`, anywhere else only
+`escalate_to_regent` (a worker session's question, blocker or FYI to Regent: `src/main/playbooks/escalateTool.ts`,
+`src/main/escalations/`). claude calls the `following` tool, which asks for the fill-ins and records
 the follow. Source: `src/main/playbooks/` (its `CLAUDE.md`), `src/shared/playbooks/`,
 `src/renderer/features/settings/sections/Playbook*.tsx`, `src/renderer/features/transcript/PlaybooksChip.tsx`,
 `src/renderer/features/chat/FollowingRow.tsx`. Stored in userData `playbooks.json` (version 2).
@@ -30,7 +33,14 @@ the follow. Source: `src/main/playbooks/` (its `CLAUDE.md`), `src/shared/playboo
   `playbooks-menu-row` per playbook (a pencil `playbooks-edit-<id>` opens it in Settings),
   `playbooks-refresh`, `playbooks-pause` (this session, in memory), `playbooks-start` (a submenu that
   sends `Follow the playbook "<name>": call following.`). A claude started before the playbook applied
-  shows "Playbooks apply after a restart" (`data-stale`) and `playbooks-restart-note`.
+  shows "Playbooks apply after a restart" (`data-stale`) and `playbooks-restart-note`; its menu then
+  offers only Refresh.
+- "Refresh playbooks" (`playbooks-refresh`) re-reads the list and the session's origin (skipping the
+  60 s cache). While it runs the item is `disabled`, `aria-busy="true"`, `data-refreshing="true"`, and
+  its icon has class `.spinner` (no test id of its own); the menu stays open. Then a toast
+  (`notification[data-kind=info]`, `notification-message`): "Playbooks refreshed: N available", or
+  "No playbooks found for this project" for none, gone after 6 s. A failure is an error toast,
+  "Could not refresh playbooks…", that stays until closed.
 - The Following row in the chat (`following-row`, `data-outcome` pending / accepted / declined /
   unasked / paused / missing): "Following X" with up to three fill-in values, `following-show-text`,
   and `following-send-new` when the playbook was edited since.
@@ -58,6 +68,9 @@ A Following row without a real claude: an `extraSessions` entry in `-repo-c` who
 assistant `tool_use` named `mcp__apiary-playbooks__following` and its `tool_result`, starting
 `[apiary-playbook {"id":"<UUID>","name":"Ship it","updated":"<earlier than updatedAt>","outcome":"accepted","values":{"runner":"linux"}}]`.
 
+`drives/features-1-113.verify.ts` presses Refresh with a MutationObserver on the item (the busy state
+lasts only as long as two local reads) and reads the toast.
+
 Proof: the chip's count, the card order, and `playbooks.json` in `app.getPath('userData')` (order,
 `defaultProjects`); `following-row[data-outcome]` and `following-send-new` on the seeded session.
 
@@ -68,3 +81,6 @@ Proof: the chip's count, the card order, and `playbooks.json` in `app.getPath('u
 - The fill-in form is an MCP elicitation from the real `claude`: the stand-in cannot draw it
   (`claudeBin: null` and the maintainer's go-ahead, since that spends tokens).
 - No privacy consent holds playbooks back.
+- The import's own "Rescanned — N new sessions." toast is usually still up: filter
+  `notification-message` by its text.
+- The failure toast has no hook to force it off-screen: `tests/component/playbooksChip.test.tsx` only.

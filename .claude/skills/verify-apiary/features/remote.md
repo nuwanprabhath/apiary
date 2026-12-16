@@ -11,13 +11,16 @@ transcripts, chats and terminals. Remote windows have a coloured title bar and a
   `remote-host-status`). `remote-pairing-*` appears only once the work machine asks for a pairing
   code; `remote-offer` / `remote-start` only for a host where Apiary is not running, to start it
   there and connect. A failure shows `remote-error`.
-- The work machine's side, in Settings → General: `setting-remote-access`, `setting-remote-pairing`
+- The work machine's side, in Settings → General of a local window (a remote window shows
+  `remote-access-readonly` instead): `setting-remote-access`, `setting-remote-pairing`
   and its code (`remote-pairing-code`, `remote-pairing-new`, `remote-pairing-copy`), the connected
   clients (`remote-clients`, `remote-disconnect-all`), and `remote-server-failure` when another
   Apiary already serves.
 - In a remote window: the banner (`remote-banner`; while reconnecting `remote-banner-attempt`, once
-  disconnected `remote-reconnect`), the settings machine switch, and clicking an Active row raises
-  the window already showing that tab.
+  disconnected `remote-reconnect`), the settings machine switch (`settings-machine-switch`,
+  `settings-machine-remote`, `settings-machine-this`; viewing the work machine hides this computer's
+  own settings such as the close confirm and login item), and clicking an Active row raises the
+  window already showing that tab. Closing a remote window never asks first, whatever its tabs.
 
 ## How to get to it (user POV)
 

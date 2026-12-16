@@ -2,7 +2,7 @@
 
 Optional desktop pets that live on the status bar and the collapsed sidebar rail, rendered in 3D
 by a worker, driven by a brain worker, and voiced by `claude -p` with each pet's own model (Haiku for a new pet unless
-`pet-new-model` picks another; `pet-card-model` changes it).
+`pet-new-model` picks another, and always for the first pet the toggle hatches; `pet-card-model` changes it).
 
 ## Sub-features
 
