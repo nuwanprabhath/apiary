@@ -185,10 +185,10 @@ export class HostDirectory {
     this.emit()
   }
 
-  /** Takes `host` off the list: a recent host is deleted, any other is hidden until it is connected to again. */
+  /** Takes `host` off the list: out of recent, and hidden from ssh config and Tailscale, until it is connected to again. */
   forget(host: string): void {
-    if (this.recent.includes(host)) this.recent = this.recent.filter((h) => h !== host)
-    else if (!this.hidden.includes(host)) this.hidden = [host, ...this.hidden].slice(0, MAX_HIDDEN)
+    this.recent = this.recent.filter((h) => h !== host)
+    if (!this.hidden.includes(host)) this.hidden = [host, ...this.hidden].slice(0, MAX_HIDDEN)
     this.save()
     this.emit()
   }

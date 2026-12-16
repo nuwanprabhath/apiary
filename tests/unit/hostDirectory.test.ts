@@ -242,6 +242,14 @@ describe('forgetting a host', () => {
     expect(names(again)).toEqual(['cfg-b'])
   })
 
+  it('keeps a host gone that was both recent and in ssh config', () => {
+    const r = rig({ sshConfig: 'Host work-box other\n' })
+    r.dir.connected('work-box')
+    r.dir.forget('work-box')
+    expect(names(r.dir)).toEqual(['other'])
+    expect(names(new HostDirectory(r.deps))).toEqual(['other'])
+  })
+
   it('brings a hidden host back when it is connected to again, first in recent', () => {
     const r = rig({ sshConfig: 'Host cfg-a cfg-b\n' })
     r.dir.forget('cfg-a')
