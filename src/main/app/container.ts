@@ -178,7 +178,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   // Before the services, which ask it at every claude start; a new session's terminal is found by its pid file.
   const playbooks = createPlaybooks({
     paths, version: inputs.appVersion, escalate: escalations.escalate, keysOn: (sessionId) => ptysOnSession(service.pty, paths.configRoot, accounts, sessionId),
-    cwdOf: (sessionId) => store.getSession(sessionId)?.cwd ?? null })
+    cwdOf: (sessionId) => store.getSession(sessionId)?.cwd ?? null, drivenByRegent: (sessionId) => driving.watched().some((id) => id === sessionId) })
   // Built below, once the history scan's inputs exist; the services only ask it when a claude starts.
   const later = lateProactive()
   const { service, source, activeTabs, vscode, accounts, knowledge, store, git, catalog } = createServices({
@@ -259,7 +259,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   later.set(proactive)
   proactiveSlot.agentEnv = () => proactive.agentToken.env()
   const { nudged } = wireInvestigations({ investigations: proactive.investigations, chat: service.chat, tracker: ipcState.sessionTracker, store, library })
-  const driving = createDriving({ store, chat: service.chat, git, catalog, tabMover: ipcState.tabMover, virtualContents, nudged, sendPrompt: (ptyId, text) => service.sendPrompt(ptyId, text) })
+  const driving = createDriving({ store, chat: service.chat, git, catalog, tabMover: ipcState.tabMover, virtualContents, nudged, sendPrompt: (ptyId, text) => service.sendPrompt(ptyId, text), pty: service.pty })
   const schedules = createSchedules({
     paths, os: osJobsWanted(env) ? { homeDir: inputs.homeDir } : null, store, accounts, chat: service.chat, service,
     model: env.scheduleModel, isRestricted: (id) => proactive.investigations.isInvestigation(id),

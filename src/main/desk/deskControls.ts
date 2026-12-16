@@ -44,6 +44,7 @@ export function createDeskControls({ bridge, driver }: { bridge: SlackBridge; dr
         }
       },
       interrupt: (sessionId) => { driver.interrupt(sessionId) },
+      answerPrompt: (sessionId, answer) => driver.answerPrompt(sessionId, answer),
       watch: (sessionId, task) => {
         if (task !== null) openTask(task)
         driver.watch(sessionId)

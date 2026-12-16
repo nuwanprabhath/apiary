@@ -27,10 +27,12 @@ export function createPlaybooks(o: {
   escalate?: Escalate
   keysOn?: (sessionId: string) => string[]
   cwdOf?: (sessionId: string) => string | null
+  /** Read late: the session driver is built after this. */
+  drivenByRegent?: (sessionId: string) => boolean
 }): PlaybooksParts {
   const service = new PlaybookService({ store: createPlaybookStore(o.paths.playbooksFile) })
   service.onChange(() => { broadcast(IPC.playbooksChanged) })
-  const server = createPlaybookServer({ source: service, version: o.version, ...(o.escalate !== undefined ? { escalate: o.escalate } : {}) })
+  const server = createPlaybookServer({ source: service, version: o.version, ...(o.escalate !== undefined ? { escalate: o.escalate } : {}), ...(o.drivenByRegent !== undefined ? { drivenByRegent: o.drivenByRegent } : {}) })
   const launch = createPlaybookLaunch({
     server, playbooks: service, dir: o.paths.playbookSessionsDir,
     ...(o.keysOn !== undefined ? { keysOn: o.keysOn } : {}),

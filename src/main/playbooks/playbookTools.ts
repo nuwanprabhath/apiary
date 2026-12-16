@@ -27,9 +27,13 @@ export interface PlaybookToolDeps {
   /** Signs each form's `requestState`; lives as long as the server. */
   key: Buffer
   now: () => number
+  /** Whether Regent drives the session (it started it, sent to it or watches it): nobody is at its screen to fill a form. */
+  drivenByRegent?: (sessionId: string) => boolean
 }
 
 type Result = Record<string, unknown>
+
+const MAX_VALUE = 500
 
 const NAME_ARG = { type: 'object', properties: { name: { type: 'string', description: 'The playbook\'s name, as `playbooks` lists it.' } }, required: ['name'] }
 
@@ -47,7 +51,14 @@ export const PLAYBOOK_TOOLS: McpTool[] = [
   {
     name: 'following',
     description: 'Call when your work reaches the moment a playbook\'s "when" describes, before doing it. The user may be asked to confirm or fill in details. Returns the instructions to follow, or says not to follow it.',
-    inputSchema: NAME_ARG,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ...NAME_ARG.properties,
+        values: { type: 'object', additionalProperties: { type: 'string', maxLength: MAX_VALUE }, description: 'The fill-in values, when Regent told you them after you escalated. Skips the form.' },
+      },
+      required: ['name'],
+    },
   },
 ]
 
@@ -104,6 +115,9 @@ function followingTool(deps: PlaybookToolDeps, who: PlaybookCaller, name: string
     return answered(deps, who, p, isRecord(params.inputResponses) ? params.inputResponses.form : undefined)
   }
   const fills = parseFillIns(p.text)
+  const args = isRecord(params.arguments) ? params.arguments : {}
+  if (isRecord(args.values)) return givenValues(deps, who, p, args.values)
+  if (deps.drivenByRegent?.(who.sessionId) === true && (fills.length > 0 || p.mode === 'ask')) return askRegent(p, fills.map((f) => f.name), formDefaults(p))
   if (canElicit(params) && (fills.length > 0 || p.mode === 'ask')) {
     const defaults = formDefaults(p)
     return {
@@ -146,6 +160,25 @@ function answered(deps: PlaybookToolDeps, who: PlaybookCaller, p: Playbook, form
   for (const [k, v] of Object.entries(content)) if (known.has(k) && typeof v === 'string') given[k] = v
   deps.source.rememberFillIns(p.id, given)
   return follow(deps, who, p, 'accepted', { ...formDefaults(p), ...given })
+}
+
+/** Values handed over by the caller (Regent's answer): unknown keys are ignored, each value is cut to the limit. */
+function givenValues(deps: PlaybookToolDeps, who: PlaybookCaller, p: Playbook, values: Record<string, unknown>): Result {
+  const known = new Set(parseFillIns(p.text).map((f) => f.name))
+  const given: Record<string, string> = {}
+  for (const [k, v] of Object.entries(values)) if (known.has(k) && typeof v === 'string') given[k] = v.slice(0, MAX_VALUE)
+  deps.source.rememberFillIns(p.id, given)
+  return follow(deps, who, p, 'accepted', { ...formDefaults(p), ...given })
+}
+
+/** A driven session has no one at its screen: it asks Regent for the values instead of drawing a form. */
+function askRegent(p: Playbook, names: string[], defaults: Record<string, string>): Result {
+  const list = names.map((n) => `- ${n} (now: ${JSON.stringify(defaults[n] ?? '')})`).join('\n')
+  const what = names.length === 0 ? `Ask Regent whether to start "${p.name}".` : `Its fill-ins:\n${list}`
+  return toolText(
+    `The playbook "${p.name}" needs input before it can be followed. ${what}\n\n` +
+    "This session is driven by Regent and nobody is at its screen. Call escalate_to_regent (kind 'question', blocked true) asking for these values, wait for the answer, then call following again with `values`.",
+  )
 }
 
 function follow(deps: PlaybookToolDeps, who: PlaybookCaller, p: Playbook, how: FollowOutcome, values: Record<string, string>): Result {

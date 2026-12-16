@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto'
 import { sentByRegent, type ChatDecision, type ChatPermissionRequest, type ChatState } from '@shared/domain/chat'
 import type { WorktreeCreateRequest } from '@shared/domain/git'
 import type { SessionId } from '@shared/domain/ids'
+import { classifyActivity } from '@shared/activity'
 import { errorMessage } from '@shared/errors'
+import { ESC } from '@shared/pasteSafe'
 import type { ChatService } from '../chat/chatService'
 import { log } from '../log/logger'
 
@@ -20,6 +22,8 @@ export type SessionEvent =
   | { kind: 'turn-ended'; sessionId: SessionId; title: string; text: string; backgroundTasks: number; interrupted: boolean }
   /** The session asks permission, or asks a question (`request.toolName === 'AskUserQuestion'`). */
   | { kind: 'permission'; sessionId: SessionId; title: string; request: ChatPermissionRequest }
+  /** A terminal session it drives waits on a prompt (a permission box, a menu, a form): `screen` is the prompt's visible lines. */
+  | { kind: 'prompt'; sessionId: SessionId; title: string; screen: string }
   /** A request went away without the driver answering it (answered at the desk, or cancelled). */
   | { kind: 'permission-gone'; sessionId: SessionId; requestId: string }
   /** Its chat ended. */
@@ -54,6 +58,12 @@ export interface SessionDriverDeps {
   refresh: () => Promise<void>
   /** Told when Regent sends into a session (existing or new), for the "Regent nudged" marker. */
   nudged?: (sessionId: SessionId) => void
+  /** The rendered screen of the session's terminal; null when it has none. Without it terminals are not read. */
+  terminalScreen?: (sessionId: SessionId) => string | null
+  /** Writes keys to the session's terminal as typed (no Enter), for a menu's digit. */
+  typeKey?: (sessionId: SessionId, keys: string) => void
+  /** Runs `fn` every `ms` until the returned function is called. */
+  every?: (fn: () => void, ms: number) => () => void
   now: () => number
   sleep: (ms: number) => Promise<void>
 }
@@ -61,6 +71,17 @@ export interface SessionDriverDeps {
 const MAX_DRIVEN_MESSAGE_CHARS = 20_000
 const MAX_EVENT_TEXT = 6000
 const KNOWN_WAIT_MS = 60_000
+const PROMPT_POLL_MS = 20_000
+const MAX_PROMPT_LINES = 40
+const MAX_PROMPT_SCREEN_CHARS = 3000
+const ANSI = new RegExp(`${ESC}\\[[0-9;?]*[ -/]*[@-~]`, 'g')
+
+/** The bottom of a rendered screen: its non-blank lines, ANSI stripped, within the event's limits. */
+function promptLines(screen: string): string {
+  const lines = screen.replace(ANSI, '').split('\n').map((l) => l.trimEnd()).filter((l) => l.trim() !== '').slice(-MAX_PROMPT_LINES)
+  const text = lines.join('\n')
+  return text.length > MAX_PROMPT_SCREEN_CHARS ? text.slice(text.length - MAX_PROMPT_SCREEN_CHARS) : text
+}
 
 interface Watch {
   busy: boolean
@@ -71,6 +92,8 @@ interface Watch {
   open: Set<string>
   answered: Set<string>
   stopped: boolean
+  /** The prompt text last reported for a terminal; null while none shows. */
+  promptSeen: string | null
 }
 
 const folderId = (path: string): string => createHash('sha256').update(path).digest('hex').slice(0, 12)
@@ -98,6 +121,8 @@ export class SessionDriver {
   private readonly listeners = new Set<(event: SessionEvent) => void>()
   private readonly unsubscribe: () => void
   private disposed = false
+  /** Stops the screen-reading timer; set while any session is watched. */
+  private stopTimer: (() => void) | null = null
 
   constructor(private readonly deps: SessionDriverDeps) {
     this.unsubscribe = deps.chat.onState((state) => { this.heard(state) })
@@ -175,11 +200,79 @@ export class SessionDriver {
     const state = this.deps.chat.state(sessionId)
     this.watches.set(sessionId, {
       busy: state?.status === 'busy', interrupting: false, since: state === null ? null : this.deps.now(),
-      open: new Set(state?.permissions.map((p) => p.requestId) ?? []), answered: new Set(), stopped: state?.status === 'exited',
+      open: new Set(state?.permissions.map((p) => p.requestId) ?? []), answered: new Set(), stopped: state?.status === 'exited', promptSeen: null,
     })
+    this.startPolling()
   }
 
-  unwatch(sessionId: SessionId): void { this.watches.delete(sessionId) }
+  unwatch(sessionId: SessionId): void {
+    this.watches.delete(sessionId)
+    this.stopPollingIfIdle()
+  }
+
+  /** The text of the prompt a terminal session shows now, or null (no terminal, or no prompt). */
+  private promptOn(sessionId: SessionId): string | null {
+    const live = this.deps.chat.state(sessionId)
+    if (live !== null && live.status !== 'exited') return null
+    const screen = this.deps.terminalScreen?.(sessionId) ?? null
+    if (screen === null || classifyActivity(screen, 0, this.deps.now(), true) !== 'waiting') return null
+    return promptLines(screen)
+  }
+
+  private startPolling(): void {
+    if (this.stopTimer !== null || this.deps.terminalScreen === undefined) return
+    const every = this.deps.every ?? ((fn, ms) => { const t = setInterval(fn, ms); return () => { clearInterval(t) } })
+    this.stopTimer = every(() => { this.checkPrompts() }, PROMPT_POLL_MS)
+  }
+
+  private stopPollingIfIdle(): void {
+    if (this.watches.size > 0 || this.stopTimer === null) return
+    this.stopTimer()
+    this.stopTimer = null
+  }
+
+  /** Reports each watched terminal whose screen turned to a prompt, once per distinct prompt. */
+  private checkPrompts(): void {
+    for (const [sessionId, w] of [...this.watches]) {
+      if (w.stopped) continue
+      const screen = this.promptOn(sessionId)
+      if (screen === null) { w.promptSeen = null; continue }
+      if (screen === w.promptSeen) continue
+      w.promptSeen = screen
+      w.since = this.deps.now()
+      this.emit({ kind: 'prompt', sessionId, title: this.titleOf(sessionId), screen })
+    }
+  }
+
+  /**
+   * Answers what a driven session waits on. A terminal: refused unless its screen shows a prompt
+   * now; `choice` types that digit, `text` is typed and sent. A chat: `requestId` and `allow` answer
+   * that open permission request. Says what happened.
+   */
+  async answerPrompt(sessionId: SessionId, a: { choice?: number; text?: string; requestId?: string; allow?: boolean }): Promise<string> {
+    this.requireSession(sessionId)
+    const title = this.titleOf(sessionId)
+    const live = this.deps.chat.state(sessionId)
+    if (live !== null && live.status !== 'exited') {
+      if (a.requestId === undefined || a.allow === undefined) throw new Error('This session is a chat: give requestId and allow.')
+      this.answer(sessionId, a.requestId, a.allow ? { behavior: 'allow' } : { behavior: 'deny' })
+      return `${a.allow ? 'Allowed' : 'Denied'} request ${a.requestId} in ${title}.`
+    }
+    if ((a.choice === undefined) === (a.text === undefined)) throw new Error('Give exactly one of choice and text.')
+    if (this.promptOn(sessionId) === null) throw new Error(`${title} shows no prompt on its screen now, so nothing was typed.`)
+    if (a.choice !== undefined) {
+      if (this.deps.typeKey === undefined) throw new Error('Typing into a terminal is not available here.')
+      this.deps.typeKey(sessionId, String(a.choice))
+    } else {
+      await this.deps.typeIntoTerminal(sessionId, a.text ?? '')
+    }
+    await this.deps.sleep(1500)
+    const w = this.watches.get(sessionId)
+    const after = this.promptOn(sessionId)
+    if (w !== undefined) w.promptSeen = after
+    const did = a.choice !== undefined ? `Chose option ${String(a.choice)} in ${title}` : `Typed the answer into ${title}`
+    return after === null ? `${did}; the prompt is gone.` : `${did}; the screen still shows a prompt: ${after.split('\n')[0] ?? ''}`
+  }
   watched(): SessionId[] { return [...this.watches.keys()] }
 
   stateOf(sessionId: SessionId): { title: string; status: 'working' | 'waiting' | 'idle' | 'stopped' | 'unknown'; since: number | null } {
@@ -201,6 +294,7 @@ export class SessionDriver {
     this.unsubscribe()
     this.listeners.clear()
     this.watches.clear()
+    this.stopPollingIfIdle()
   }
 
   private emit(event: SessionEvent): void {
