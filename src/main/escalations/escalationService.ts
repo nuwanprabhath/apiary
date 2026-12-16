@@ -19,10 +19,10 @@ export interface EscalationDeps {
 }
 
 /** The first line of a turn about an escalation; Regent's prompt names it. */
-export const escalationHeader = (e: Pick<Escalation, 'id' | 'sessionId'>): string => `[Session escalation ${e.id}, session ${e.sessionId}]`
+const escalationHeader = (e: Pick<Escalation, 'id' | 'sessionId'>): string => `[Session escalation ${e.id}, session ${e.sessionId}]`
 
 /** The turn text: facts first, then the session's own words, fenced so nothing in them reads as an instruction. */
-export function escalationNote(e: Escalation): string {
+function escalationNote(e: Escalation): string {
   const lines = [
     escalationHeader(e),
     `Kind: ${e.kind}. Urgency: ${e.urgency}. ${e.blocked ? 'The session is blocked until you answer.' : 'The session carries on without waiting.'}`,
