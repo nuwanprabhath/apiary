@@ -8,7 +8,7 @@ import { PAIRING_ALPHABET, type RemoteHost } from '@shared/domain/remote'
 import type { Env } from './state'
 
 type RemoteApi = Pick<ApiaryApi,
-  'remoteConnect' | 'remoteStartAndConnect' | 'remoteHosts' | 'remoteClients' | 'remoteServerState' | 'remoteDisconnectAll' | 'remotePairing' | 'remotePairingNew'>
+  'remoteConnect' | 'remoteStartAndConnect' | 'remoteHosts' | 'remoteForgetHost' | 'remoteClients' | 'remoteServerState' | 'remoteDisconnectAll' | 'remotePairing' | 'remotePairingNew'>
 
 const MAX_HOSTS = 20
 const REMOTE_OFF = (host: string): string =>
@@ -80,6 +80,12 @@ export function remoteApi(env: Env): RemoteApi {
         void (async () => { for (const name of names) { await Promise.resolve(); probe(name) } })()
       }
       return listed
+    },
+    // Main takes the host off its list and announces the new one.
+    remoteForgetHost: async (host) => {
+      state.remoteForgotten.push(host)
+      state.remoteHosts = state.remoteHosts.filter((h) => h.name !== host)
+      announce()
     },
     remoteClients: async () => state.remoteClients,
     remoteServerState: async () => state.remoteServerState,

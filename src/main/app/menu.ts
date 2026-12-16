@@ -7,6 +7,7 @@ export interface RemoteMenu {
   hosts: RemoteHost[]
   onOpenHost: (host: string) => void
   onOtherHost: () => void
+  onForgetHost: (host: string) => void
 }
 
 export function buildMenu(
@@ -18,7 +19,7 @@ export function buildMenu(
   onCheckForUpdates: () => void,
   onToggleSidebar: () => void = () => {},
   onResetTheme: () => void = () => {},
-  remote: RemoteMenu = { hosts: [], onOpenHost: () => {}, onOtherHost: () => {} },
+  remote: RemoteMenu = { hosts: [], onOpenHost: () => {}, onOtherHost: () => {}, onForgetHost: () => {} },
   reopenItems: MenuItemConstructorOptions[] = [],
 ): Menu {
   const isMac = process.platform === 'darwin'
@@ -50,7 +51,7 @@ export function buildMenu(
         // A window closed while others stayed open, with its tabs and columns (`closedWindowItems`).
         { label: 'Reopen Closed Window', submenu: reopenItems },
         // A copy of another machine's Apiary windows, over SSH (docs/proposals/2026-10-10-remote-access.md).
-        { label: 'Open Remote Session', submenu: remoteSessionItems(remote.hosts, remote.onOpenHost, remote.onOtherHost) },
+        { label: 'Open Remote Session', submenu: remoteSessionItems(remote.hosts, remote.onOpenHost, remote.onOtherHost, remote.onForgetHost) },
         { type: 'separator' },
         {
           label: 'Import Claude Sessions...',

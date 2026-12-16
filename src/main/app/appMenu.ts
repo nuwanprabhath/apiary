@@ -39,7 +39,7 @@ export function installAppMenu(container: Container, actions: AppMenuActions): v
       },
       () => sendEvent(windowManager.front()?.webContents, IPC.toggleSidebar),
       () => { actions.resetTheme('menu') },
-      { hosts, onOpenHost: actions.openRemoteHost, onOtherHost: actions.otherRemoteHost },
+      { hosts, onOpenHost: actions.openRemoteHost, onOtherHost: actions.otherRemoteHost, onForgetHost: (host) => { container.hostDirectory.forget(host) } },
       closedWindowItems(container.sessionLayoutStore.closedWindows(), container.sessionTitle, (closedAt) => { reopenClosedWindow(container, closedAt) }),
     ))
   }

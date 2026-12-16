@@ -163,6 +163,7 @@ describe('the IPC contract', () => {
       remoteStatus: 'apiary:remote-status',
       remoteStatusNow: 'apiary:remote-status-now',
       remoteHosts: 'apiary:remote-hosts',
+      remoteForgetHost: 'apiary:remote-forget-host',
       remoteHostsChanged: 'apiary:remote-hosts-changed',
       remoteClients: 'apiary:remote-clients',
       remoteClientsChanged: 'apiary:remote-clients-changed',

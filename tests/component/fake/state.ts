@@ -162,6 +162,8 @@ export interface FakeState {
   remoteConnectError: string | null
   /** Hosts `remoteStartAndConnect` was asked for, in order. */
   remoteStarts: string[]
+  /** Hosts `remoteForgetHost` was asked to remove, in order. */
+  remoteForgotten: string[]
   /** When set, `remoteStartAndConnect` fails with this message. */
   remoteStartError: string | null
   /** What `remoteHosts` lists. A probe or a connect updates it and announces it, as main does. */

@@ -10,13 +10,16 @@ function remoteHostLabel(host: RemoteHost): string {
   return host.name
 }
 
-/** File → Open Remote Session's items: one per listed host, then a separator and "Other Host…" (the only item when nothing is listed). */
+/** File → Open Remote Session's items: one per listed host, a separator, "Remove Host" (a submenu of the same hosts) and "Other Host…"; only "Other Host…" when nothing is listed. */
 export function remoteSessionItems(
-  hosts: RemoteHost[], onOpenHost: (host: string) => void, onOtherHost: () => void,
+  hosts: RemoteHost[], onOpenHost: (host: string) => void, onOtherHost: () => void, onForgetHost: (host: string) => void,
 ): MenuItemConstructorOptions[] {
   return [
     ...hosts.map((h): MenuItemConstructorOptions => ({ label: remoteHostLabel(h), click: () => { onOpenHost(h.name) } })),
-    ...(hosts.length > 0 ? [{ type: 'separator' } as const] : []),
+    ...(hosts.length > 0 ? [
+      { type: 'separator' } as const,
+      { label: 'Remove Host', submenu: hosts.map((h): MenuItemConstructorOptions => ({ label: h.name, click: () => { onForgetHost(h.name) } })) },
+    ] : []),
     { label: 'Other Host…', click: onOtherHost },
   ]
 }

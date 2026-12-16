@@ -4,10 +4,10 @@ import {
 } from '@shared/domain/remote'
 import { Modal } from '../../ui/Modal'
 import { focusUnlessTyping } from '../../ui/focusUnlessTyping'
-import { AlertIcon } from '../../ui/icons'
+import { AlertIcon, TrashIcon } from '../../ui/icons'
 import { StartRemoteOffer, isUnreachableText, offerShows } from './StartRemoteOffer'
 import { background } from '../../state/policy'
-import { connectRemote, loadRemoteHosts, onRemoteHostsChanged, remoteFailureText, surfaceLateRemoteFailure } from '../../state/remote'
+import { connectRemote, forgetRemoteHost, loadRemoteHosts, onRemoteHostsChanged, remoteFailureText, surfaceLateRemoteFailure } from '../../state/remote'
 import { useStillOpen } from './useStillOpen'
 
 const SOURCE_TAGS: Record<RemoteHostSource, string> = { recent: 'recent', 'ssh-config': 'ssh config', tailscale: 'Tailscale' }
@@ -105,24 +105,7 @@ export function RemoteDialog({ onClose }: { onClose: () => void }): JSX.Element 
             <span className="remote-label">Hosts</span>
             <div className="remote-host-list">
               {hosts.map((h) => (
-                <button
-                  key={h.name}
-                  type="button"
-                  className="remote-host-row"
-                  data-testid="remote-host-row"
-                  data-status={h.status}
-                  title={h.detail}
-                  disabled={busy}
-                  onClick={() => { setHost(h.name); setAsk(null) }}
-                  onDoubleClick={() => { connect(h.name) }}
-                >
-                  {h.status === 'unknown'
-                    ? <span className="btn-spinner remote-host-dot" aria-hidden="true" />
-                    : <span className={`remote-host-dot ${h.status}`} aria-hidden="true" />}
-                  <span className="remote-host-name" title={h.name}>{h.name}</span>
-                  <span className="remote-host-source">{SOURCE_TAGS[h.source]}</span>
-                  <span className="remote-host-status" data-testid="remote-host-status">{STATUS_WORDS[h.status]}</span>
-                </button>
+                <HostRow key={h.name} host={h} busy={busy} onPick={(name) => { setHost(name); setAsk(null) }} onConnect={connect} />
               ))}
             </div>
           </div>
@@ -192,5 +175,43 @@ function PairingField(
         </p>
       )}
     </div>
+  )
+}
+
+/** One listed host: the row picks it (a double click connects), the trash button takes it off the list. */
+function HostRow(
+  { host: h, busy, onPick, onConnect }: { host: RemoteHost; busy: boolean; onPick: (name: string) => void; onConnect: (name: string) => void },
+): JSX.Element {
+  return (
+  <div className="remote-host-item">
+  <button
+    type="button"
+    className="remote-host-row"
+    data-testid="remote-host-row"
+    data-status={h.status}
+    title={h.detail}
+    disabled={busy}
+    onClick={() => { onPick(h.name) }}
+    onDoubleClick={() => { onConnect(h.name) }}
+  >
+    {h.status === 'unknown'
+      ? <span className="btn-spinner remote-host-dot" aria-hidden="true" />
+      : <span className={`remote-host-dot ${h.status}`} aria-hidden="true" />}
+    <span className="remote-host-name" title={h.name}>{h.name}</span>
+    <span className="remote-host-source">{SOURCE_TAGS[h.source]}</span>
+    <span className="remote-host-status" data-testid="remote-host-status">{STATUS_WORDS[h.status]}</span>
+  </button>
+  <button
+    type="button"
+    className="icon-button quiet remote-host-forget"
+    data-testid={`remote-host-forget-${h.name}`}
+    aria-label={`Remove ${h.name} from this list`}
+    title="Remove from this list"
+    disabled={busy}
+    onClick={() => { background(forgetRemoteHost(h.name), 'remote') }}
+  >
+    <TrashIcon />
+  </button>
+  </div>
   )
 }

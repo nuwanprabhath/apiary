@@ -23,6 +23,8 @@ export const onOpenRemoteDialog = (cb: () => void): (() => void) => window.apiar
 /** The hosts a connection could go to, with what is known of each; `probe` has main check every one now (the open dialog).
  *  Policy 1: null after logging when it failed, and the dialog still works with the typed host. */
 export const loadRemoteHosts = (probe: boolean): Promise<RemoteHost[] | null> => bestEffort(window.apiary.remoteHosts(probe), 'remote')
+/** Takes a host off the list (main announces the new one through `onRemoteHostsChanged`). Policy 1: logged, never thrown. */
+export const forgetRemoteHost = (host: string): Promise<void | null> => bestEffort(window.apiary.remoteForgetHost(host), 'remote')
 /** A probe finished: the whole list again. */
 export const onRemoteHostsChanged = (cb: (hosts: RemoteHost[]) => void): (() => void) => window.apiary.onRemoteHostsChanged(cb)
 /** Closes this window (a disconnected remote window, once there is nothing left to show). */

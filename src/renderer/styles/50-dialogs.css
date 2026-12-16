@@ -743,11 +743,14 @@ button.layout-thumb:hover .layout-zone, button.layout-thumb:focus-visible .layou
 .remote-hosts { display: flex; flex-direction: column; gap: var(--control-gap); }
 /* Six rows show; the rest scroll. */
 .remote-host-list { display: flex; flex-direction: column; max-height: calc(6 * var(--control-height)); overflow-y: auto; }
+.remote-host-item { display: flex; align-items: center; flex: none; gap: var(--control-gap); }
+.remote-host-forget { flex: none; }
 .remote-host-row {
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
   gap: var(--control-gap);
-  flex: none;
   min-height: var(--control-height);
   padding: 0 var(--control-padding-x);
   border: 0;
