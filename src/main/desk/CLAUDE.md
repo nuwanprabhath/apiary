@@ -13,6 +13,9 @@ back to the task's thread.
 - `slackDesk.ts`: Regent's piece. Handler at order 100 sends every message to Regent as `[Slack task <thread>]`;
   session events and other residents' answers reach Regent as notes with their words fenced `<<<UNTRUSTED`;
   a Slack turn that ended without `slack_post` has its text posted. Hands `residents.setDesk` the controls.
+  A watched session with no task reaches Regent as `[Session event, session <id>]`. `slack_new_thread` (`residents/mcp/notifyTools.ts`)
+  posts top-level through `SlackControl.newThread`, which opens the ts as a task Regent owns; outside a person's turn it needs
+  `ProactiveControl.reach` to say `slack` (only `urgent` with proactive mode off), 15 minutes between posts (urgent exempt) and 12 a day, in memory.
 - `deskControls.ts`: the `DriveControl` / `SlackControl` adapters over the driver and the bridge.
 - `commands.ts` (order 10): a top-level `status` and a `stop` reply in a task's thread, with no model.
 - `loginDesk.ts` (order 15): a resident's turn that is Claude refusing its login (`SIGNED_OUT`, short text only)

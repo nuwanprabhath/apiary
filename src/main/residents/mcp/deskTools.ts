@@ -208,7 +208,7 @@ export const DESK_TOOLS: Tool[] = [
   }),
   tool<SessionArgs>({
     name: 'watch_session', capability: DRIVE,
-    description: 'Watch a session: Apiary tells you when its turns end. With taskId, for that Slack task.',
+    description: 'Watch a session: Apiary tells you when each of its turns ends, with its final answer. With taskId you get it as "[Session event, task <id>, session <id>]" for that Slack task; without one, as "[Session event, session <id>]".',
     inputSchema: { type: 'object', properties: { ...sessionIdSchema, ...taskIdSchema }, required: ['sessionId'] },
     parse: parseSessionTask,
     run: (a, _c, deps) => withDesk(deps, (d) => {

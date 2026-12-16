@@ -18,7 +18,7 @@ function controls() {
     start: vi.fn(async () => ({ sessionId: asSessionId(SID), folderName: 'paratoo' })),
     interrupt: vi.fn(), watch: vi.fn(), unwatch: vi.fn(), watching: vi.fn(() => ['one']),
   }
-  const slack = { post: vi.fn(async () => {}), finish: vi.fn(async () => {}), openTasks: vi.fn(() => ['t']), addResident: vi.fn(), servesOpenTask: vi.fn(() => true) }
+  const slack = { post: vi.fn(async () => {}), newThread: vi.fn(async () => '1700000001.000001'), finish: vi.fn(async () => {}), openTasks: vi.fn(() => ['t']), addResident: vi.fn(), servesOpenTask: vi.fn(() => true) }
   return { drive, slack, desk: { drive, slack } satisfies DeskControls }
 }
 
@@ -45,9 +45,9 @@ async function call(name: string, args: unknown, d: ToolDeps) {
 
 describe('desk tools', () => {
   it('with no desk set every desk tool answers that Slack is not connected', async () => {
-    expect(ALL.length).toBe(12)
+    expect(ALL.length).toBe(13)
     for (const t of ALL) {
-      const r = await t.call({ sessionId: SID, text: 'x', taskId: TASK, folderId: 'f', name: 'MR desk', summary: 's' }, { residentId: 'r', space: {} as ResidentSpace }, deps(null))
+      const r = await t.call({ sessionId: SID, text: 'x', taskId: TASK, folderId: 'f', name: 'MR desk', summary: 's', importance: 'minor' }, { residentId: 'r', space: {} as ResidentSpace }, deps(null))
       expect(r).toEqual({ text: 'Slack is not connected on this machine.', isError: true })
     }
   })

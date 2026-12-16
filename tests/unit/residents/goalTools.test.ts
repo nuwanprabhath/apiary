@@ -33,6 +33,8 @@ function setup() {
     brief: () => Promise.resolve(''),
     routines: () => [],
     setRoutine: () => 'unexpected',
+    reach: () => 'none' as const,
+    logNotice: () => {},
   } satisfies ProactiveControl
   const deps: ToolDeps = {
     knowledge: null, session: () => null, openSession: () => {}, openTabs: () => [], focusedWindow: () => null,

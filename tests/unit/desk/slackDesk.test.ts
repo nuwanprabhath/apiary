@@ -175,6 +175,24 @@ describe('slackDesk', () => {
     expect(fencedPart.split('>>>')).toHaveLength(2)
   })
 
+  it('a watched session with no task delivers its turn-end event to Regent as a note', async () => {
+    const w = await boot()
+    w.emit({ kind: 'turn-ended', sessionId: S1, title: 'Specs', text: 'Made it.', backgroundTasks: 0, interrupted: false })
+    const [id, note] = w.residents.note.mock.calls[0] as unknown as [string, { label: string; text: string }]
+    expect(id).toBe('r1')
+    expect(note.text).toContain(`[Session event, session ${S1} "Specs"] Its turn ended.`)
+    expect(note.text).toContain('<<<UNTRUSTED\nMade it.\n>>>')
+  })
+
+  it("slack_new_thread's thread is a task the owner's reply reaches Regent through", async () => {
+    const w = await boot()
+    const ts = await w.desk().slack.newThread('Heads up: the nightly failed', 'r1')
+    expect(w.bridge.tasks.get(ts)?.state).toBe('open')
+    w.slack.ownerSays('thanks, looking', { thread: ts })
+    await w.tick(PICK_UP)
+    expect(w.residents.sendFrom).toHaveBeenLastCalledWith('r1', { text: `[Slack task ${ts}, reply] thanks, looking`, shown: 'thanks, looking', via: 'slack' })
+  })
+
   it('a session that moves to a new id stays on its task', async () => {
     const w = await boot()
     const ts = w.slack.ownerSays('x')

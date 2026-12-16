@@ -85,8 +85,7 @@ export function slackDesk(parts: DeskParts): () => void {
     }
     if (e.kind === 'permission' || e.kind === 'permission-gone') return
     const task = tasks.taskOfSession(e.sessionId)
-    if (task === null) return
-    const head = heading(task.thread, e)
+    const head = task === null ? `[Session event, session ${e.sessionId} "${e.title.slice(0, TITLE_SHOWN)}"]` : heading(task.thread, e)
     const quoted = `"${e.title.slice(0, TITLE_SHOWN)}"`
     if (e.kind === 'turn-ended') {
       const extra = `${e.interrupted ? ', interrupted' : ''}${e.backgroundTasks > 0 ? `, ${String(e.backgroundTasks)} background tasks still running` : ''}`

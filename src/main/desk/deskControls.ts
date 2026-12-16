@@ -63,6 +63,12 @@ export function createDeskControls({ bridge, driver }: { bridge: SlackBridge; dr
         await bridge.post(task, text)
         hooks.posted(task)
       },
+      newThread: async (text, residentId) => {
+        const ts = await bridge.post(null, text)
+        tasks.open(ts, text)
+        tasks.addResident(ts, residentId)
+        return ts
+      },
       finish: async (task, summary) => {
         const t = tasks.get(task)
         openTask(task)

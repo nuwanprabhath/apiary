@@ -30,6 +30,8 @@ function control(over: Partial<ProactiveControl> = {}) {
     remindAt: vi.fn(),
     routines: () => [],
     setRoutine: () => 'unexpected',
+    reach: () => 'none' as const,
+    logNotice: () => {},
     brief: vi.fn(() => Promise.resolve('')),
     ...over,
   } satisfies ProactiveControl
@@ -45,7 +47,7 @@ function deps(c: ProactiveControl | null, driveOver: Partial<DeskControls['drive
         folders: () => [], send: async () => 'sent' as const, start: async () => ({ sessionId: asSessionId(SID), folderName: 'f' }),
         interrupt: () => {}, watch: () => {}, unwatch: () => {}, watching: () => [], ...driveOver,
       },
-      slack: { post: async () => {}, finish: async () => {}, openTasks: () => [], addResident: () => {}, servesOpenTask: () => false },
+      slack: { post: async () => {}, newThread: async () => '1700000001.000001', finish: async () => {}, openTasks: () => [], addResident: () => {}, servesOpenTask: () => false },
     }),
   }
 }
