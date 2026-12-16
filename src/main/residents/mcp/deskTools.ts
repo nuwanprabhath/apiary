@@ -6,8 +6,8 @@ import { REGENT_KIND } from '@shared/domain/residents'
 import type { DeskControls } from './deskControl'
 import { fail, ok, reportSpent, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
 
-const NOT_CONNECTED = 'Slack is not connected on this machine.'
-const UNKNOWN_CALLER = 'This call could not be tied to a resident, so nothing was done.'
+export const NOT_CONNECTED = 'Slack is not connected on this machine.'
+export const UNKNOWN_CALLER = 'This call could not be tied to a resident, so nothing was done.'
 const PROACTIVE_OFF = 'Proactive mode is off, so nothing was done.'
 const PROACTIVE_SLACK = 'A proactive turn does not post to Slack: offer, and Apiary reaches the owner with it.'
 const INVESTIGATIONS_NEED_MODE = 'Investigations run only while proactive mode is on, so no session was started.'
@@ -208,7 +208,7 @@ export const DESK_TOOLS: Tool[] = [
   }),
   tool<SessionArgs>({
     name: 'watch_session', capability: DRIVE,
-    description: 'Watch a session: Apiary tells you when its turns end. With taskId, for that Slack task.',
+    description: 'Watch a session: Apiary tells you when each of its turns ends, with its final answer. With taskId you get it as "[Session event, task <id>, session <id>]" for that Slack task; without one, as "[Session event, session <id>]".',
     inputSchema: { type: 'object', properties: { ...sessionIdSchema, ...taskIdSchema }, required: ['sessionId'] },
     parse: parseSessionTask,
     run: (a, _c, deps) => withDesk(deps, (d) => {

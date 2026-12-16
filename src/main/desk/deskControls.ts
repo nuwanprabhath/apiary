@@ -13,6 +13,8 @@ export interface DeskControlHooks {
   /** A start for a task began / ended; the new session is on the task when `ended` runs. */
   startBegan(): void
   startEnded(): void
+  /** Regent started (`on`) or stopped watching a session that has no Slack task. */
+  watchedAlone(sessionId: SessionId, on: boolean): void
 }
 
 /** The tools' view of the session driver and Slack: what `ResidentService.setDesk` is handed. */
@@ -46,9 +48,11 @@ export function createDeskControls({ bridge, driver }: { bridge: SlackBridge; dr
         if (task !== null) openTask(task)
         driver.watch(sessionId)
         if (task !== null) tasks.addSession(task, sessionId)
+        else hooks.watchedAlone(sessionId, true)
       },
       unwatch: (sessionId) => {
         driver.unwatch(sessionId)
+        hooks.watchedAlone(sessionId, false)
         const task = tasks.taskOfSession(sessionId)
         if (task !== null) tasks.removeSession(task.thread, sessionId)
       },
@@ -63,6 +67,12 @@ export function createDeskControls({ bridge, driver }: { bridge: SlackBridge; dr
         openTask(task)
         await bridge.post(task, text)
         hooks.posted(task)
+      },
+      newThread: async (text, residentId) => {
+        const ts = await bridge.post(null, text)
+        tasks.open(ts, text)
+        tasks.addResident(ts, residentId)
+        return ts
       },
       finish: async (task, summary) => {
         const t = tasks.get(task)

@@ -18,6 +18,8 @@ export interface DriveControl {
 export interface SlackControl {
   /** Posts to the task's thread (Markdown in). Throws for an unknown or finished task. */
   post(task: string, text: string): Promise<void>
+  /** Posts a new top-level message in the channel and opens it as a task the resident owns; resolves with the task id. */
+  newThread(text: string, residentId: string): Promise<string>
   /** Posts the summary, then marks the task done: its sessions are unwatched and its `allow all` ends. */
   finish(task: string, summary: string): Promise<void>
   /** One line per open task: id, first 80 characters of its text, its sessions. */

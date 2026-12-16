@@ -41,7 +41,7 @@ export interface ControlDeps {
   service: ProactiveService
   settings: () => ProactiveSettings
   saveSettings: (next: ProactiveSettings) => void
-  engine: Pick<Engine, 'offered' | 'currentRoutine' | 'brief'>
+  engine: Pick<Engine, 'offered' | 'currentRoutine' | 'brief' | 'reachFor'>
   queue: Pick<GlabQueue, 'agentGet' | 'ciJob' | 'job'>
   executor: Pick<Executor, 'reserve' | 'preflight'>
   goals: GoalBoardImpl
@@ -130,6 +130,8 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
   }
   return {
     gate,
+    reach: (importance) => d.engine.reachFor(importance),
+    logNotice: (importance) => { d.service.addActivity({ id: randomUUID(), at: d.now(), kind: 'autonomous', text: `Started a Slack thread to reach you (${importance}).`, undoable: false }) },
     offer: (input: NewOfferInput) => {
       const now = d.now()
       const offer: Offer = {

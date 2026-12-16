@@ -288,6 +288,12 @@ export class Engine {
     return d.route === 'wake' ? d.reach : 'inApp'
   }
 
+  /** Where something of this importance reaches the owner now: the offers' ladder, with Slack only when consented. */
+  reachFor(importance: Importance): Reach {
+    const r = this.ladder({ type: 'routine', id: 'notify' }, importance)
+    return r === 'slack' && !this.d.allows('proactiveSlack') ? 'inApp' : r
+  }
+
   private notifyOnFailure(offer: Offer): boolean { return this.d.settings().desktopNotifications && offer.importance !== 'minor' }
 
   private async deliver(offer: Offer): Promise<void> {
