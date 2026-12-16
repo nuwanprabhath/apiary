@@ -175,8 +175,15 @@ describe('slackDesk', () => {
     expect(fencedPart.split('>>>')).toHaveLength(2)
   })
 
+  it('a session the driver only has open, with no task and no watch, tells Regent nothing', async () => {
+    const w = await boot()
+    w.emit({ kind: 'turn-ended', sessionId: S1, title: 'Specs', text: 'Made it.', backgroundTasks: 0, interrupted: false })
+    expect(w.residents.note).not.toHaveBeenCalled()
+  })
+
   it('a watched session with no task delivers its turn-end event to Regent as a note', async () => {
     const w = await boot()
+    w.desk().drive.watch(S1, null)
     w.emit({ kind: 'turn-ended', sessionId: S1, title: 'Specs', text: 'Made it.', backgroundTasks: 0, interrupted: false })
     const [id, note] = w.residents.note.mock.calls[0] as unknown as [string, { label: string; text: string }]
     expect(id).toBe('r1')

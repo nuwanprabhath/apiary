@@ -42,6 +42,8 @@ export function slackDesk(parts: DeskParts): () => void {
   let lastThread: string | null = null
   const posted = new Set<string>()
   let starting = 0
+  /** Sessions Regent watches with no Slack task (`watch_session` without `taskId`). */
+  const watchedAlone = new Set<string>()
   let buffered: SessionEvent[] = []
   let release: (() => void) | null = null
 
@@ -85,6 +87,8 @@ export function slackDesk(parts: DeskParts): () => void {
     }
     if (e.kind === 'permission' || e.kind === 'permission-gone') return
     const task = tasks.taskOfSession(e.sessionId)
+    // With no task, only a session Regent chose to watch reports back, not every session the driver follows.
+    if (task === null && !watchedAlone.has(e.sessionId)) return
     const head = task === null ? `[Session event, session ${e.sessionId} "${e.title.slice(0, TITLE_SHOWN)}"]` : heading(task.thread, e)
     const quoted = `"${e.title.slice(0, TITLE_SHOWN)}"`
     if (e.kind === 'turn-ended') {
@@ -127,6 +131,7 @@ export function slackDesk(parts: DeskParts): () => void {
 
   const controls = createDeskControls(parts, {
     posted: (task) => { posted.add(task) },
+    watchedAlone: (sessionId, on) => { if (on) watchedAlone.add(sessionId); else watchedAlone.delete(sessionId) },
     startBegan: () => { starting += 1 },
     startEnded: () => {
       starting -= 1
