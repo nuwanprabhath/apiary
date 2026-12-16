@@ -45,6 +45,8 @@ describe('OverflowToolbar', () => {
       </div>
     )
 
+    // The button appears once the toolbar has measured its items, which a loaded machine delays.
+    await until(() => document.querySelector('[data-testid="overflow-menu-button"]') !== null)
     const overflowButton = document.querySelector<HTMLElement>('[data-testid="overflow-menu-button"]')
     expect(overflowButton).not.toBeNull()
     expect(document.querySelector('[data-testid="overflow-menu"]')).toBeNull()
@@ -61,6 +63,8 @@ describe('OverflowToolbar', () => {
       </div>
     )
 
+    // The button appears once the toolbar has measured its items, which a loaded machine delays.
+    await until(() => document.querySelector('[data-testid="overflow-menu-button"]') !== null)
     const overflowButton = document.querySelector<HTMLElement>('[data-testid="overflow-menu-button"]')
     expect(overflowButton).not.toBeNull()
     await userEvent.click(overflowButton!)
@@ -87,6 +91,8 @@ describe('OverflowToolbar', () => {
       </div>
     )
 
+    // The button appears once the toolbar has measured its items, which a loaded machine delays.
+    await until(() => document.querySelector('[data-testid="overflow-menu-button"]') !== null)
     const overflowButton = document.querySelector<HTMLElement>('[data-testid="overflow-menu-button"]')
     expect(overflowButton).not.toBeNull()
     await userEvent.click(overflowButton!)
@@ -107,6 +113,8 @@ describe('OverflowToolbar', () => {
       </div>
     )
 
+    // The button appears once the toolbar has measured its items, which a loaded machine delays.
+    await until(() => document.querySelector('[data-testid="overflow-menu-button"]') !== null)
     const overflowButton = document.querySelector<HTMLElement>('[data-testid="overflow-menu-button"]')
     expect(overflowButton).not.toBeNull()
     await userEvent.click(overflowButton!)
@@ -147,6 +155,8 @@ describe('OverflowToolbar', () => {
       </div>
     )
 
+    // The button appears once the toolbar has measured its items, which a loaded machine delays.
+    await until(() => document.querySelector('[data-testid="overflow-menu-button"]') !== null)
     const overflowButton = document.querySelector<HTMLElement>('[data-testid="overflow-menu-button"]')
     expect(overflowButton).not.toBeNull()
     await userEvent.click(overflowButton!)
