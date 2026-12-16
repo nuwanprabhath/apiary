@@ -11,6 +11,8 @@ export interface PlaybookServerOptions {
   now?: () => number
   /** Stores an escalation and hands it to Regent; without it the tool says so. */
   escalate?: Escalate
+  /** See `PlaybookToolDeps.drivenByRegent`. */
+  drivenByRegent?: (sessionId: string) => boolean
 }
 
 export interface PlaybookServer {
@@ -29,7 +31,7 @@ export interface PlaybookServer {
  * playbook tools for its project when it has one, and nothing else. Its own instance of the shared
  * transport, so it never reaches a resident tool.
  */
-export function createPlaybookServer({ source, version, now = Date.now, escalate }: PlaybookServerOptions): PlaybookServer {
+export function createPlaybookServer({ source, version, now = Date.now, escalate, drivenByRegent }: PlaybookServerOptions): PlaybookServer {
   /** Caller key → the project (null: none) and session id its token was issued for. */
   const callers = new Map<string, { project: string | null; sessionId: string | null }>()
   const key = randomBytes(32)
@@ -48,7 +50,7 @@ export function createPlaybookServer({ source, version, now = Date.now, escalate
         return escalate === undefined ? refuse('Escalation is not available here.') : Promise.resolve(callEscalateTool(escalate, { sessionId: c.sessionId, key: caller }, params))
       }
       if (c.project === null) return refuse('This session has no playbooks.')
-      return Promise.resolve(callPlaybookTool({ source, key, now }, { caller, sessionId: caller, project: c.project }, params))
+      return Promise.resolve(callPlaybookTool({ source, key, now, ...(drivenByRegent !== undefined ? { drivenByRegent } : {}) }, { caller, sessionId: caller, project: c.project }, params))
     },
   })
   return {
