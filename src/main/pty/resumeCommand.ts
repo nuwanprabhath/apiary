@@ -3,8 +3,8 @@ import { UUID_RE } from '@shared/domain/ids'
 import { PLAYBOOKS_SERVER } from '@shared/playbooks/followingHeader'
 import { shellQuote } from '../exec/shellQuote'
 
-/** What a launch adds when the session's project has playbooks: the 0600 MCP config Apiary wrote (`playbooks/playbookLaunch.ts`). */
-export interface LaunchExtra { mcpConfigPath: string }
+/** What every launch adds: the 0600 MCP config Apiary wrote (`playbooks/playbookLaunch.ts`); `playbooks` is whether the session's project has playbooks too. */
+export interface LaunchExtra { mcpConfigPath: string; playbooks: boolean }
 
 /** What a launch site asks before it starts a `claude`: `PlaybookLaunch.prepare`, null when no playbooks apply. */
 export interface LaunchPlaybooks {
@@ -34,7 +34,10 @@ function policyFlags(policy: LaunchPolicy): string[] {
 /** The line appended to Claude's system prompt in a session that has playbooks. */
 export const PLAYBOOK_PROMPT = 'This user keeps playbooks: ways they want certain work done. Call the playbooks tool to see them; when your work reaches the moment a playbook\'s "when" describes, call following before doing it.'
 
-const PLAYBOOK_ALLOWED_TOOLS = ['playbooks', 'playbook', 'following'].map((t) => `mcp__${PLAYBOOKS_SERVER}__${t}`).join(',')
+/** The line appended to Claude's system prompt in every session Apiary starts. */
+export const ESCALATE_PROMPT = 'To reach the owner, or when you need a decision, call escalate_to_regent: Regent decides whether and how to involve the owner. Don\'t message the owner on Slack yourself unless they asked you to.'
+
+const toolNames = (names: string[]): string => names.map((t) => `mcp__${PLAYBOOKS_SERVER}__${t}`).join(',')
 
 /**
  * The playbook flags, or nothing: fixed text plus two quoted values Apiary made (the config's path
@@ -42,7 +45,9 @@ const PLAYBOOK_ALLOWED_TOOLS = ['playbooks', 'playbook', 'following'].map((t) =>
  */
 function playbookFlags(extra: LaunchExtra | undefined): string {
   if (extra === undefined) return ''
-  return ` --mcp-config ${shellQuote(extra.mcpConfigPath)} --allowedTools ${PLAYBOOK_ALLOWED_TOOLS} --append-system-prompt ${shellQuote(PLAYBOOK_PROMPT)}`
+  const tools = toolNames(extra.playbooks ? ['playbooks', 'playbook', 'following', 'escalate_to_regent'] : ['escalate_to_regent'])
+  const prompt = extra.playbooks ? `${PLAYBOOK_PROMPT} ${ESCALATE_PROMPT}` : ESCALATE_PROMPT
+  return ` --mcp-config ${shellQuote(extra.mcpConfigPath)} --allowedTools ${tools} --append-system-prompt ${shellQuote(prompt)}`
 }
 
 /**

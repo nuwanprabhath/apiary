@@ -9,6 +9,7 @@ import { type ChatService } from '../chat/chatService'
 import { ClaudeOneShot } from '../claude/claudeOneShot'
 import { type KnowledgeParts } from './knowledgeContainer'
 import { type PluginService } from '../plugins/pluginService'
+import { asSessionId } from '@shared/domain/ids'
 import { treeChangeOfPaths } from '@shared/domain/session'
 import { fireAndForget } from '../log/fireAndForget'
 import { closeGraceMs } from '../windows/closeGrace'
@@ -44,6 +45,7 @@ import type { ProactiveControlParts } from './proactiveControl'
 import { createProactive, createProactiveRuntime, wireInvestigations, type ProactiveParts, type ProactiveRuntime } from './proactiveContainer'
 import { frontSessionOf, investigationStarter, lateProactive } from './proactiveStarts'
 import { scanHistory, withoutResidentSessions } from '../proactive/historyScan'
+import { createEscalations } from './escalationsContainer'
 import { createPlaybooks, type PlaybooksParts } from './playbooksContainer'
 import type { SessionStore } from '../store/sessionStore'
 import { ptysOnSession } from '../claude/trackerAccounts'
@@ -171,11 +173,12 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     settings: settingsService, layouts: () => sessionLayoutStore.snapshot().windows, openWindows: () => windowManager.openNumbers(),
   })
   const memory = createMemory()
+  // Regent and the session driver are built below; escalations only reach them once a session calls the tool.
+  const escalations = createEscalations({ paths, titleOf: (id) => sessionTitleFrom(store)(id), residents: () => residents, send: (id, text) => driving.send(asSessionId(id), text) })
   // Before the services, which ask it at every claude start; a new session's terminal is found by its pid file.
   const playbooks = createPlaybooks({
-    paths, version: inputs.appVersion, keysOn: (sessionId) => ptysOnSession(service.pty, paths.configRoot, accounts, sessionId),
-    cwdOf: (sessionId) => store.getSession(sessionId)?.cwd ?? null,
-  })
+    paths, version: inputs.appVersion, escalate: escalations.escalate, keysOn: (sessionId) => ptysOnSession(service.pty, paths.configRoot, accounts, sessionId),
+    cwdOf: (sessionId) => store.getSession(sessionId)?.cwd ?? null })
   // Built below, once the history scan's inputs exist; the services only ask it when a claude starts.
   const later = lateProactive()
   const { service, source, activeTabs, vscode, accounts, knowledge, store, git, catalog } = createServices({
@@ -245,7 +248,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   const node = createNodeProbe()
   const residents = createResidents({
     // The runtime is built below; a tool runs only once the app has started, after it.
-    node, proactive: () => proactiveSlot.control, ciJobs: () => proactiveRuntime.ciJobs, agentEnv: () => proactiveSlot.agentEnv(),
+    node, escalations, proactive: () => proactiveSlot.control, ciJobs: () => proactiveRuntime.ciJobs, agentEnv: () => proactiveSlot.agentEnv(),
     settingsService, paths, store, accounts, knowledge, tabRegistry, service, ipcState, windowManager, virtualContents,
     version: inputs.appVersion, resourcesDir: inputs.resourcesDir, privacyGate, isolation: memory.isolation,
   })

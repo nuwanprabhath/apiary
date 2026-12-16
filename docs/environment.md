@@ -79,6 +79,7 @@ carry it: `tests/unit/architecture/noTestBuildMarker.test.ts` fails if `package.
 | `bin/apiary-browser` | `main/pty/linkHelper.ts` (written at startup; every pty's `$BROWSER`) |
 | `playbooks.json` | `main/playbooks/playbookStore.ts` (mode 0600) — the playbooks (name, when, text, mode, projects, on/off, the last value of each fill-in, last save) and the last 200 sessions that followed each |
 | `playbooks/sessions/` | `main/playbooks/playbookLaunch.ts` — each running session's playbooks MCP config (mode 0600, holds its token), deleted when that process exits and emptied at startup |
+| `escalations.json` | `main/escalations/escalationStore.ts` (mode 0600) — what worker sessions escalated to Regent (`escalate_to_regent`): kind, urgency, summary, detail, options, deadline, blocked, status and Regent's answer; the newest 200, answered ones dropped after 30 days |
 | `scheduled-messages.json` | `main/schedule/scheduleStore.ts` (mode 0600) — scheduled messages waiting to be sent (id, session, text, time, account, missed) and the notices of ones sent unseen |
 | `bin/apiary-scheduled` | `main/schedule/scheduledJobs.ts` (written at startup) — the POSIX sh script a scheduled message's OS job (launchd, a systemd user timer or `at`) runs with the schedule id |
 | `scheduled/<id>.vars`, `.running`, `.log`, `.done` | `main/schedule/scheduledJobs.ts` — per schedule: what the script sends (written by Apiary, mode 0600, single-quoted shell variables), and what it records while and after it sends |

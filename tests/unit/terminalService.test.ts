@@ -138,7 +138,7 @@ describe('TerminalService', () => {
   })
 
   describe('accounts', () => {
-    const build = (running: Set<string>, accounts = stubAccounts(), playbooks: { prepare: (cwd: string, key: string) => Promise<{ mcpConfigPath: string } | null> } = NO_PLAYBOOKS) => {
+    const build = (running: Set<string>, accounts = stubAccounts(), playbooks: { prepare: (cwd: string, key: string) => Promise<{ mcpConfigPath: string; playbooks: boolean } | null> } = NO_PLAYBOOKS) => {
       const store = fakeStore({ sessions: { [SID]: { sessionId: SID, cwd: realDir } as StoredSession } })
       const fake = fakePty(running)
       const terminals = new TerminalService({
@@ -212,10 +212,10 @@ describe('TerminalService', () => {
   })
 
   describe('playbooks', () => {
-    type Prepare = (cwd: string, key: string) => Promise<{ mcpConfigPath: string } | null>
+    type Prepare = (cwd: string, key: string) => Promise<{ mcpConfigPath: string; playbooks: boolean } | null>
     const asked = () => {
       const keys: string[] = []
-      const prepare = vi.fn<Prepare>((_cwd, key) => { keys.push(key); return Promise.resolve({ mcpConfigPath: '/u/playbooks/sessions/x.json' }) })
+      const prepare = vi.fn<Prepare>((_cwd, key) => { keys.push(key); return Promise.resolve({ mcpConfigPath: '/u/playbooks/sessions/x.json', playbooks: true }) })
       return { prepare, keys }
     }
     const build = (running: Set<string>, playbooks: { prepare: Prepare }) => {

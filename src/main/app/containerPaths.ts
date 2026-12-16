@@ -35,6 +35,8 @@ export interface ContainerPaths {
   playbooksFile: string
   /** Each running session's playbooks MCP config (0600, holds its token); emptied at startup. */
   playbookSessionsDir: string
+  /** What worker sessions escalated to Regent (`main/escalations/escalationStore.ts`). */
+  escalationsFile: string
 }
 
 export function containerPaths(
@@ -64,5 +66,6 @@ export function containerPaths(
     slackFilesDir: join(userData, 'slack-files'),
     playbooksFile: join(userData, 'playbooks.json'),
     playbookSessionsDir: join(userData, 'playbooks', 'sessions'),
+    escalationsFile: join(userData, 'escalations.json'),
   }
 }

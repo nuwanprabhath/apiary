@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildResumeCommand, buildNewSessionCommand, buildChatCommand, PLAYBOOK_PROMPT, type LaunchPolicy } from '../../src/main/pty/resumeCommand'
+import { buildResumeCommand, buildNewSessionCommand, buildChatCommand, ESCALATE_PROMPT, PLAYBOOK_PROMPT, type LaunchPolicy } from '../../src/main/pty/resumeCommand'
 
 const ID = 'c8af2f41-ff45-41cc-8d23-0f71067c7865'
 
@@ -38,7 +38,7 @@ describe('buildNewSessionCommand', () => {
 describe('the playbook flags (`extra`)', () => {
   const PATH = "/Users/me/Library/Application Support/Apiary/playbooks/sessions/ab'c.json"
   const QUOTED = `'/Users/me/Library/Application Support/Apiary/playbooks/sessions/ab'\\''c.json'`
-  const TOOLS = 'mcp__apiary-playbooks__playbooks,mcp__apiary-playbooks__playbook,mcp__apiary-playbooks__following'
+  const TOOLS = 'mcp__apiary-playbooks__playbooks,mcp__apiary-playbooks__playbook,mcp__apiary-playbooks__following,mcp__apiary-playbooks__escalate_to_regent'
   const flags = ` --mcp-config ${QUOTED} --allowedTools ${TOOLS} --append-system-prompt `
 
   it('the system prompt is the one the plan gives, word for word', () => {
@@ -52,14 +52,21 @@ describe('the playbook flags (`extra`)', () => {
   })
 
   it('follow the resume, fork and new-session commands, the path and prompt quoted', () => {
-    const prompt = `'${PLAYBOOK_PROMPT.replace(/'/g, "'\\''")}'`
-    expect(buildResumeCommand(ID, {}, { mcpConfigPath: PATH })).toBe(`exec claude --resume ${ID}${flags}${prompt}`)
-    expect(buildResumeCommand(ID, { fork: true }, { mcpConfigPath: PATH })).toBe(`exec claude --resume ${ID} --fork-session${flags}${prompt}`)
-    expect(buildNewSessionCommand({}, { mcpConfigPath: PATH })).toBe(`exec claude${flags}${prompt}`)
+    const prompt = `'${`${PLAYBOOK_PROMPT} ${ESCALATE_PROMPT}`.replace(/'/g, "'\\''")}'`
+    expect(buildResumeCommand(ID, {}, { mcpConfigPath: PATH, playbooks: true })).toBe(`exec claude --resume ${ID}${flags}${prompt}`)
+    expect(buildResumeCommand(ID, { fork: true }, { mcpConfigPath: PATH, playbooks: true })).toBe(`exec claude --resume ${ID} --fork-session${flags}${prompt}`)
+    expect(buildNewSessionCommand({}, { mcpConfigPath: PATH, playbooks: true })).toBe(`exec claude${flags}${prompt}`)
+  })
+
+  it('without playbooks still give the session the escalation tool and its sentence', () => {
+    const command = buildNewSessionCommand({}, { mcpConfigPath: PATH, playbooks: false })
+    expect(command).toContain(`--mcp-config ${QUOTED} --allowedTools mcp__apiary-playbooks__escalate_to_regent --append-system-prompt '`)
+    expect(command).toContain('call escalate_to_regent')
+    expect(command).not.toContain('following')
   })
 
   it('come before the chat command\'s session id', () => {
-    const command = buildChatCommand(ID, { fresh: true }, { mcpConfigPath: PATH })
+    const command = buildChatCommand(ID, { fresh: true }, { mcpConfigPath: PATH, playbooks: true })
     expect(command).toContain(`--mcp-config ${QUOTED} --allowedTools ${TOOLS} --append-system-prompt '`)
     expect(command.endsWith(`--session-id ${ID}`)).toBe(true)
   })

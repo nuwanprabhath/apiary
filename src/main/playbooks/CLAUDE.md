@@ -22,6 +22,7 @@ Read with root CLAUDE.md. A playbook is a saved way of doing something (name, "w
   `ptysOnSession`) or by chat session id (`rekey` follows a `/clear`). A pty exit or a chat exit
   (`app/servicesContainer.ts`) releases it: token revoked, file deleted, server stopped with the
   last one. A login gets none (`tests/unit/architecture/claudeStartsWithPlaybooks.test.ts`).
+- **Every other session gets the server too**, with or without playbooks: `prepare` returns `playbooks: false` for a project with none, and then only `escalate_to_regent` is listed and allowed, with `ESCALATE_PROMPT` appended. `escalateTool.ts` is that tool; the caller is the token's session (a new session's `new:` terminal has no id yet, so it is told to retry). Storing, delivery to Regent and the answer are `main/escalations/` (wired in `app/escalationsContainer.ts`); Regent's `list_escalations` and `answer_escalation` are `residents/mcp/escalationTools.ts`.
 - The IPC calls are scoped `remote` (`main/remote/scopes.ts`): playbooks belong to the machine whose
   sessions use them.
 - The diagnostic log gets playbook ids and outcomes only, never the text or a fill-in value.

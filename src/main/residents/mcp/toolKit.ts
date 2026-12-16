@@ -10,6 +10,7 @@ import type { ResidentCapability } from '../kinds'
 import type { ResidentApproval, ResidentUserActions } from '../kindTypes'
 import type { ResidentSpace } from '../residentSpace'
 import type { DeskControls } from './deskControl'
+import type { EscalationControl } from './escalationTools'
 
 /** What a tool answers: text for the model, and whether it is an error the model should see as one. */
 export interface ToolResult {
@@ -37,6 +38,8 @@ export interface ToolDeps {
   proactive?: () => ProactiveControl | null
   /** The person's own CI job ops behind their card, whatever proactive mode is doing; null (or absent) where none is wired. */
   ciJobs?: () => CiJobs | null
+  /** The escalations worker sessions sent; null (or absent) where none are wired. */
+  escalations?: () => EscalationControl | null
 }
 
 /** A CI job op the person asked for: their card in the resident's chat, then glab on Allow. */

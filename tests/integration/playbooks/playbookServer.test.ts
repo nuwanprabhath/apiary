@@ -99,10 +99,10 @@ describe('the playbooks MCP server', () => {
     expect(reply.result).toMatchObject({ protocolVersion: '2025-06-18', serverInfo: { name: 'apiary-playbooks' } })
   })
 
-  it('lists exactly the three playbook tools, marked complete under the new protocol', async () => {
+  it('lists exactly the three playbook tools and the escalation tool, marked complete under the new protocol', async () => {
     const result = JSON.parse((await post(url, rpc('tools/list', { _meta: meta(true) }), as(token))).body) as { result: { resultType: string; tools: { name: string }[] } }
     expect(result.result.resultType).toBe('complete')
-    expect(result.result.tools.map((t) => t.name)).toEqual(['playbooks', 'playbook', 'following'])
+    expect(result.result.tools.map((t) => t.name)).toEqual(['playbooks', 'playbook', 'following', 'escalate_to_regent'])
   })
 
   it('refuses a resident tool by name', async () => {
