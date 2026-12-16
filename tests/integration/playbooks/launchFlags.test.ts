@@ -97,10 +97,25 @@ describe('launching a session with playbooks', () => {
     expect((await toolsList(config)).status).toBe(401)
   })
 
-  it('a GitHub origin, no origin, or no enabled playbook gets nothing', async () => {
-    expect(await launch.prepare(repo('gh', 'git@github.com:paratoo/core.git'), 'a')).toBeNull()
-    expect(await launch.prepare(repo('none', null), 'b')).toBeNull()
+  it('a GitHub origin, no origin, or no enabled playbook gets the server with only the escalation tool', async () => {
+    const asked: string[] = []
+    await launch.dispose()
+    server = createPlaybookServer({ source, version: '0.0.0', escalate: ({ sessionId }) => { asked.push(sessionId); return 'Sent to Regent as e1.' } })
+    launch = createPlaybookLaunch({ server, playbooks: source, dir: join(base, 'userData', 'playbooks', 'sessions') })
+    const session = '11111111-2222-3333-4444-555555555555'
+    const got = await launch.prepare(repo('gh', 'git@github.com:paratoo/core.git'), session)
+    expect(got?.playbooks).toBe(false)
+    const config = configOf(got?.mcpConfigPath ?? '')
+    const listed = (await toolsList(config)).body
+    expect(listed).toContain('escalate_to_regent')
+    expect(listed).not.toContain('"following"')
+    const call = await post(config.url, JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'escalate_to_regent', arguments: { kind: 'question', summary: 'Which one?', blocked: true, sessionId: 'someone-else' } } }), {
+      Authorization: config.auth, 'MCP-Protocol-Version': '2025-06-18',
+    })
+    expect(call.body).toContain('Sent to Regent as e1.')
+    expect(asked).toEqual([session])
+    expect((await launch.prepare(repo('none', null), 'b'))?.playbooks).toBe(false)
     source.playbooks = [playbook({ enabled: false })]
-    expect(await launch.prepare(repo('off', 'git@gitlab.com:paratoo/core.git'), 'c')).toBeNull()
+    expect((await launch.prepare(repo('off', 'git@gitlab.com:paratoo/core.git'), 'c'))?.playbooks).toBe(false)
   })
 })

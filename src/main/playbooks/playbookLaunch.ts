@@ -12,8 +12,12 @@ import { originUrl } from '../plugins/remote'
 import type { PlaybookServer } from './playbookServer'
 
 export interface PlaybookLaunch {
-  /** Called before a claude starts in `cwd` for `sessionKey` (session id or new: pty id). Null when no playbooks apply. */
-  prepare(cwd: string, sessionKey: string): Promise<{ mcpConfigPath: string } | null>
+  /**
+   * Called before a claude starts in `cwd` for `sessionKey` (session id or new: pty id). Every
+   * session gets the server (escalation); `playbooks` says whether its project has any. Null when
+   * the server could not be set up.
+   */
+  prepare(cwd: string, sessionKey: string): Promise<{ mcpConfigPath: string; playbooks: boolean } | null>
   /** Called when that process exits: revokes the token, deletes the file, stops the server when none is left. */
   release(sessionKey: string): void
   /** For the chip: whether the running process got playbooks, and the project's playbooks. `fresh` reads the folder's remote again. */
@@ -53,7 +57,7 @@ export interface PlaybookLaunchDeps {
 const PROJECT_TTL_MS = 60_000
 
 /** One running process that was given playbooks: the caller id its token was issued under, its file, its project. */
-interface Entry { caller: string; file: string; project: string }
+interface Entry { caller: string; file: string; project: string | null }
 
 /**
  * The GitLab project path of a remote URL (`group/sub/project`), or null for GitHub, a local path
@@ -101,19 +105,21 @@ export function createPlaybookLaunch(deps: PlaybookLaunchDeps): PlaybookLauncher
     rmSync(entry.file, { force: true })
   }
 
-  const give = async (cwd: string, key: string): Promise<{ mcpConfigPath: string } | null> => {
-    const project = await projectOf(cwd)
-    const enabled = project === null ? [] : playbooks.forProject(project)
-    if (project === null || enabled.length === 0) return null
+  const give = async (cwd: string, key: string): Promise<{ mcpConfigPath: string; playbooks: boolean }> => {
+    // With nothing that could apply, a launch asks git nothing: it still gets the server, for escalation.
+    const found = playbooks.anyApplies() ? await projectOf(cwd).catch((e: unknown) => { log.warn('playbooks', 'no playbooks: git failed', { key, error: errorMessage(e) }); return null }) : null
+    const enabled = found === null ? [] : playbooks.forProject(found)
+    const project = enabled.length === 0 ? null : found
     const url = await server.server.start()
     drop(key)
     ensurePrivateDir(dir)
     const file = join(dir, `${randomBytes(12).toString('hex')}.json`)
-    const token = server.issue(key, project)
+    // A new session's terminal has no session id yet, so its escalations wait until it has.
+    const token = server.issue(key, project, key.startsWith('new:') ? null : key)
     writePrivateJson(file, { mcpServers: { [PLAYBOOKS_SERVER]: { type: 'http', url, headers: { Authorization: `Bearer ${token}` } } } })
     entries.set(key, { caller: key, file, project })
-    log.info('playbooks', 'session given playbooks', { key, playbooks: enabled.map((p) => p.id) })
-    return { mcpConfigPath: file }
+    log.info('playbooks', 'session given the server', { key, playbooks: enabled.map((p) => p.id) })
+    return { mcpConfigPath: file, playbooks: project !== null }
   }
 
   const release = (key: string): void => {
@@ -128,15 +134,13 @@ export function createPlaybookLaunch(deps: PlaybookLaunchDeps): PlaybookLauncher
     const list = project === null ? [] : playbooks.forProject(project).map((p) => ({ id: p.id, name: p.name, mode: p.mode }))
     // A follow is recorded under the caller's key, which for a new session is its `new:` pty id.
     const lastFollowed = [key, ...keysOn(key)].map((k) => playbooks.lastFollowedIn(k)).find((n) => n !== null) ?? null
-    return { launchedWith: entry !== undefined, project, playbooks: list, paused: playbooks.isPaused(key), lastFollowed }
+    return { launchedWith: entry?.project !== undefined && entry.project !== null, project, playbooks: list, paused: playbooks.isPaused(key), lastFollowed }
   }
 
   return {
     async prepare(cwd, key) {
       // A process started again under the same key (a respawn) replaces what the old one had.
       drop(key)
-      // Every claude start waits for this: with nothing that could apply, it costs no git call.
-      if (!playbooks.anyApplies()) { stopWhenIdle(); return null }
       preparing += 1
       try {
         return await give(cwd, key)

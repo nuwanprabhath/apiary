@@ -63,13 +63,14 @@ describe('createPlaybookLaunch', () => {
     expect(existsSync(join(dir, 'stale.json'))).toBe(false)
   })
 
-  it('gives nothing to a folder with no remote, a GitHub remote, or a project with no enabled playbook', async () => {
+  it('gives a folder with no remote, a GitHub remote, or a project with no enabled playbook the server without playbooks', async () => {
     const { launch, server } = setup({ '/a': null, '/b': 'git@github.com:group/repo.git', '/c': 'git@gitlab.com:other/repo.git' })
-    expect(await launch.prepare('/a', 's1')).toBeNull()
-    expect(await launch.prepare('/b', 's2')).toBeNull()
-    expect(await launch.prepare('/c', 's3')).toBeNull()
-    expect(server.starts).toBe(0)
-    expect(server.issued.size).toBe(0)
+    for (const [cwd, key] of [['/a', 's1'], ['/b', 's2'], ['/c', 's3']] as const) {
+      expect((await launch.prepare(cwd, key))?.playbooks).toBe(false)
+      expect(server.issued.get(key)).toBeNull()
+    }
+    expect(server.starts).toBe(3)
+    expect((await launch.info('s1', '/a')).launchedWith).toBe(false)
   })
 
   it('writes a 0600 config naming the server and the token, in a 0700 folder', async () => {
@@ -110,11 +111,11 @@ describe('createPlaybookLaunch', () => {
     expect(server.issued.size).toBe(1)
   })
 
-  it('asks git nothing, and gives nothing, while no enabled playbook applies anywhere', async () => {
+  it('asks git nothing while no enabled playbook applies anywhere, and still gives the server', async () => {
     const { launch, originOf, server } = setup({ '/w': 'git@gitlab.com:group/repo.git' }, [])
-    expect(await launch.prepare('/w', 'a')).toBeNull()
+    expect((await launch.prepare('/w', 'a'))?.playbooks).toBe(false)
     expect(originOf).not.toHaveBeenCalled()
-    expect(server.starts).toBe(0)
+    expect(server.starts).toBe(1)
   })
 
   it('reads a folder\'s remote once a minute', async () => {
@@ -140,7 +141,7 @@ describe('createPlaybookLaunch', () => {
   it('a git failure launches without playbooks', async () => {
     const { launch, originOf } = setup({})
     originOf.mockRejectedValueOnce(new Error('git broke'))
-    expect(await launch.prepare('/w', 'a')).toBeNull()
+    expect((await launch.prepare('/w', 'a'))?.playbooks).toBe(false)
   })
 
   it('info answers by session id for a process still keyed by its new: pty id, and follows a rekey', async () => {

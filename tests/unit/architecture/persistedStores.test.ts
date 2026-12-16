@@ -30,6 +30,7 @@ const OWNERS: Record<string, string> = {
   'proactive-actions.json': 'src/main/proactive/proactiveStore.ts',
   'scheduled-messages.json': 'src/main/schedule/scheduleStore.ts',
   'playbooks.json': 'src/main/playbooks/playbookStore.ts',
+  'escalations.json': 'src/main/escalations/escalationStore.ts',
 }
 
 const root = resolve(__dirname, '../../..')

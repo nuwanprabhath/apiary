@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 import type { ProcessIsolation } from '../exec/processIsolation'
 import { BrowserWindow, webContents, type WebContents } from 'electron'
 import { IPC } from '@shared/api'
+import type { EscalationsParts } from './escalationsContainer'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
 import type { SessionKnowledge } from '../knowledge/types'
 import type { ToolDeps } from '../residents/mcp/toolKit'
@@ -76,6 +77,8 @@ export function createResidents(o: {
   proactive?: ToolDeps['proactive']
   /** The person's own CI job ops for `ci_job`, set once the proactive runtime is built. */
   ciJobs?: ToolDeps['ciJobs']
+  /** Regent's escalation tools, and the notice that Regent started (`escalationsContainer.ts`). */
+  escalations?: Pick<EscalationsParts, 'control' | 'statuses'>
   /** The read-only GitLab token as `GITLAB_TOKEN` (`AgentToken.env`), for Regent's shells; empty when none is set. */
   agentEnv?: () => Promise<Record<string, string>>
 }): ResidentService {
@@ -126,6 +129,7 @@ export function createResidents(o: {
     tools: {
       ...(o.proactive !== undefined ? { proactive: o.proactive } : {}),
       ...(o.ciJobs !== undefined ? { ciJobs: o.ciJobs } : {}),
+      ...(o.escalations !== undefined ? { escalations: () => o.escalations?.control ?? null } : {}),
       session: scoped.session,
       openSession: (id) => { sendOpenSession(o.virtualContents.list(), front(), id) },
       openTabs: () => o.tabRegistry.list(),
@@ -135,7 +139,10 @@ export function createResidents(o: {
       },
     },
     kindOf: kinds,
-    onChanged: (statuses) => { broadcast(IPC.residentsChanged, statuses) },
+    onChanged: (statuses) => {
+      broadcast(IPC.residentsChanged, statuses)
+      o.escalations?.statuses(statuses)
+    },
     onMessage: (push) => { broadcast(IPC.residentMessage, push) },
     version: o.version,
     ...(o.privacyGate !== undefined ? { privacyGate: o.privacyGate } : {}),

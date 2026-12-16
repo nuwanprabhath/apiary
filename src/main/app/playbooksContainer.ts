@@ -1,7 +1,8 @@
 import { IPC } from '@shared/api'
 import { PlaybookService } from '../playbooks/playbookService'
 import { createPlaybookStore } from '../playbooks/playbookStore'
-import { createPlaybookServer, type PlaybookServer } from '../playbooks/playbookServer'
+import type { Escalate } from '../playbooks/escalateTool'
+import { createPlaybookServer,type PlaybookServer } from '../playbooks/playbookServer'
 import { createPlaybookLaunch, type PlaybookLauncher } from '../playbooks/playbookLaunch'
 import { broadcast } from '../windows/broadcast'
 import type { ContainerPaths } from './containerPaths'
@@ -22,12 +23,14 @@ export interface PlaybooksParts {
 export function createPlaybooks(o: {
   paths: Pick<ContainerPaths, 'playbooksFile' | 'playbookSessionsDir'>
   version: string
+  /** What a session's `escalate_to_regent` calls (`escalationsContainer.ts`). */
+  escalate?: Escalate
   keysOn?: (sessionId: string) => string[]
   cwdOf?: (sessionId: string) => string | null
 }): PlaybooksParts {
   const service = new PlaybookService({ store: createPlaybookStore(o.paths.playbooksFile) })
   service.onChange(() => { broadcast(IPC.playbooksChanged) })
-  const server = createPlaybookServer({ source: service, version: o.version })
+  const server = createPlaybookServer({ source: service, version: o.version, ...(o.escalate !== undefined ? { escalate: o.escalate } : {}) })
   const launch = createPlaybookLaunch({
     server, playbooks: service, dir: o.paths.playbookSessionsDir,
     ...(o.keysOn !== undefined ? { keysOn: o.keysOn } : {}),

@@ -4,6 +4,7 @@ import { log } from '../../log/logger'
 import type { WorktreeCreateRequest } from '@shared/domain/git'
 import type { SessionId } from '@shared/domain/ids'
 import { COULD_NOT_ACT_PREFIX, type CheckBack, type GatedCall, type Goal, type Importance, type Reach, type NewOfferInput, type Offer, type OfferAction, type Routine, type SubjectRef } from '@shared/domain/proactive'
+import type { Escalation } from '@shared/domain/escalation'
 import type { CardAnswer, CardPolicy, ResidentAttention, ResidentTurnOrigin } from '@shared/domain/residents'
 import type { SessionKnowledge } from '../../knowledge/types'
 import type { ResidentCapability } from '../kinds'
@@ -37,6 +38,15 @@ export interface ToolDeps {
   proactive?: () => ProactiveControl | null
   /** The person's own CI job ops behind their card, whatever proactive mode is doing; null (or absent) where none is wired. */
   ciJobs?: () => CiJobs | null
+  /** The escalations worker sessions sent; null (or absent) where none are wired. */
+  escalations?: () => EscalationControl | null
+}
+
+/** What Regent's escalation tools reach; `main/escalations/` implements it, so `residents/` never imports it. */
+export interface EscalationControl {
+  list(status: 'open' | 'answered' | 'all'): Escalation[]
+  /** Delivers to the session that asked and marks it answered; a refusal says why (unknown id, not open). */
+  answer(id: string, text: string): Promise<{ ok: true; how: 'sent' | 'queued'; title: string } | { ok: false; why: string }>
 }
 
 /** A CI job op the person asked for: their card in the resident's chat, then glab on Allow. */

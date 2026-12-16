@@ -75,7 +75,7 @@ function setup(overrides: Partial<ChatServiceDeps> = {}) {
   const respawn = vi.fn(async () => {})
   const checkConflict = vi.fn(async () => null)
   const activityChanged = vi.fn()
-  const prepare = vi.fn((_cwd: string, _key: string): Promise<{ mcpConfigPath: string } | null> => Promise.resolve(null))
+  const prepare = vi.fn((_cwd: string, _key: string): Promise<{ mcpConfigPath: string; playbooks: boolean } | null> => Promise.resolve(null))
   const deps = {
     playbooks: { prepare },
     launchPolicy: () => Promise.resolve(null),
@@ -428,15 +428,15 @@ describe('ChatService and the terminal', () => {
 
   it('a chat, a new chat and an account switch restart each ask for the playbook flags, after the old process is gone', async () => {
     const { service, chats, child, prepare } = setup()
-    prepare.mockResolvedValue({ mcpConfigPath: '/u/playbooks/sessions/a.json' })
+    prepare.mockResolvedValue({ mcpConfigPath: '/u/playbooks/sessions/a.json', playbooks: true })
     await service.start(A, { takeOver: false })
     expect(prepare).toHaveBeenLastCalledWith(dir, A)
     expect(must(child.argv[0]).join(' ')).toContain("--mcp-config '/u/playbooks/sessions/a.json'")
     vi.spyOn(chats, 'stop').mockImplementation(async () => { child.exit() })
-    prepare.mockResolvedValue({ mcpConfigPath: '/u/playbooks/sessions/b.json' })
+    prepare.mockResolvedValue({ mcpConfigPath: '/u/playbooks/sessions/b.json', playbooks: true })
     await service.switchAccount(A, WORK)
     expect(must(child.argv[1]).join(' ')).toContain("--mcp-config '/u/playbooks/sessions/b.json'")
-    expect(chats.launchOf(A)?.opts.extra).toEqual({ mcpConfigPath: '/u/playbooks/sessions/b.json' })
+    expect(chats.launchOf(A)?.opts.extra).toEqual({ mcpConfigPath: '/u/playbooks/sessions/b.json', playbooks: true })
     prepare.mockResolvedValue(null)
     const fresh = await service.startNew(dir)
     expect(prepare).toHaveBeenLastCalledWith(dir, fresh.sessionId)

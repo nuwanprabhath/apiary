@@ -1,0 +1,94 @@
+import { randomBytes } from 'node:crypto'
+import { agentTime, DAY_MS } from '@shared/time'
+import { fenceBlock, fenceLine } from '@shared/text'
+import type { Escalation, EscalationInput, EscalationStatus } from '@shared/domain/escalation'
+import type { JsonStore } from '../fs/jsonStore'
+import type { EscalationFile } from './escalationStore'
+
+const KEEP_NEWEST = 200
+const ANSWERED_DAYS = 30
+export const NO_REGENT = (id: string): string => `Stored as ${id}, but no Regent is running: the owner will see it when Regent starts.`
+
+export interface EscalationDeps {
+  store: JsonStore<EscalationFile>
+  /** A note to the running Regent; false when none is enabled. Read late: Regent is built after the launch. */
+  toRegent: () => ((label: string, text: string) => boolean) | null
+  /** Delivers text to a session as the person would; null while the session driver is not up. */
+  toSession: () => ((sessionId: string, text: string) => Promise<'sent' | 'queued'>) | null
+  now?: () => number
+}
+
+/** The first line of a turn about an escalation; Regent's prompt names it. */
+const escalationHeader = (e: Pick<Escalation, 'id' | 'sessionId'>): string => `[Session escalation ${e.id}, session ${e.sessionId}]`
+
+/** The turn text: facts first, then the session's own words, fenced so nothing in them reads as an instruction. */
+function escalationNote(e: Escalation): string {
+  const lines = [
+    escalationHeader(e),
+    `Kind: ${e.kind}. Urgency: ${e.urgency}. ${e.blocked ? 'The session is blocked until you answer.' : 'The session carries on without waiting.'}`,
+    ...(e.deadline === null ? [] : [`Deadline: ${agentTime(Date.parse(e.deadline))}`]),
+    `Session title: ${fenceLine(e.sessionTitle, 200)}`,
+    `Summary: ${fenceLine(e.summary, 300)}`,
+    ...(e.detail === null ? [] : [`Detail:\n${fenceBlock(e.detail, 4000)}`]),
+    ...e.options.map((o, i) => `Option ${String(i + 1)}: ${fenceLine(o, 200)}`),
+    'Answer with answer_escalation (id above); list_escalations shows what is still open.',
+  ]
+  return lines.join('\n')
+}
+
+/** Escalations from worker sessions to Regent: stored first, then delivered, answered through the asking session only. */
+export class EscalationService {
+  private readonly now: () => number
+  constructor(private readonly deps: EscalationDeps) { this.now = deps.now ?? Date.now }
+
+  private load(): Escalation[] {
+    const cutoff = this.now() - ANSWERED_DAYS * DAY_MS
+    return this.deps.store.load().escalations.filter((e) => e.status === 'open' || e.answeredAt === null || Date.parse(e.answeredAt) >= cutoff)
+  }
+  private save(list: Escalation[]): void { this.deps.store.save({ escalations: list.slice(-KEEP_NEWEST) }) }
+  private patch(id: string, change: Partial<Escalation>): void {
+    this.save(this.load().map((e) => (e.id === id ? { ...e, ...change } : e)))
+  }
+
+  /** Stores the escalation, hands it to Regent, and says what happened. */
+  escalate(from: { sessionId: string; title: string }, input: EscalationInput): string {
+    const e: Escalation = {
+      ...input, id: randomBytes(4).toString('hex'), sessionId: from.sessionId, sessionTitle: from.title,
+      createdAt: new Date(this.now()).toISOString(), status: 'open', answer: null, answeredAt: null,
+    }
+    this.save([...this.load(), e])
+    const regent = this.deps.toRegent()
+    const delivered = regent !== null && regent(`Escalation: ${e.summary}`.slice(0, 120), escalationNote(e))
+    if (!delivered) return NO_REGENT(e.id)
+    return `Sent to Regent as ${e.id}. ${e.blocked ? 'Wait for the answer' : 'Carry on; the answer'} arrives as a message from Regent.`
+  }
+
+  list(status: EscalationStatus | 'all' = 'open'): Escalation[] {
+    return this.load().filter((e) => status === 'all' || e.status === status)
+  }
+
+  /** Called when Regent starts: one note listing what is open; false when nothing is open or the note was refused. */
+  noteOpenTo(regent: (label: string, text: string) => boolean): boolean {
+    const open = this.list('open')
+    if (open.length === 0) return false
+    const lines = open.map((e) => `- ${e.id} (session ${e.sessionId}, ${e.kind}, ${e.urgency}): ${fenceLine(e.summary, 300)}`)
+    return regent('Open escalations', `[Session escalations still open: ${String(open.length)}]\n${lines.join('\n')}\nAnswer each with answer_escalation.`)
+  }
+
+  /** Delivers the answer to the session that asked, and marks it answered. Refused for an unknown id or one not open. */
+  async answer(id: string, text: string): Promise<{ ok: true; how: 'sent' | 'queued'; title: string } | { ok: false; why: string }> {
+    const e = this.load().find((x) => x.id === id)
+    if (e === undefined) return { ok: false, why: `No escalation ${id.slice(0, 40)}.` }
+    if (e.status !== 'open') return { ok: false, why: `Escalation ${id} is already ${e.status}; it cannot be answered again.` }
+    const send = this.deps.toSession()
+    if (send === null) return { ok: false, why: 'Sessions cannot be reached right now.' }
+    // Marked before the send, so two answers racing cannot both go out; put back when the send fails.
+    this.patch(id, { status: 'answered', answer: text, answeredAt: new Date(this.now()).toISOString() })
+    try {
+      return { ok: true, how: await send(e.sessionId, `[Regent, re escalation ${e.id}] ${text}`), title: e.sessionTitle }
+    } catch (err) {
+      this.patch(id, { status: 'open', answer: null, answeredAt: null })
+      throw err
+    }
+  }
+}
