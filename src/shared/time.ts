@@ -41,3 +41,40 @@ export function formatDay(ms: number): string {
 
 /** A day in milliseconds, as a duration (not a calendar day across a clock change). */
 export const DAY_MS = 24 * 60 * 60 * 1000
+
+const pad = (n: number): string => String(n).padStart(2, '0')
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+function offsetText(at: Date): string {
+  const east = -at.getTimezoneOffset()
+  const abs = Math.abs(east)
+  return `${east < 0 ? '-' : '+'}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`
+}
+
+/**
+ * A moment as an agent should read it: local wall time with its offset and weekday,
+ * "2026-12-15 17:34 +10:30 Tue". Agents shown bare UTC ("07:04Z") convert the hour and get the day wrong.
+ */
+export function agentTime(ms: number): string {
+  const at = new Date(ms)
+  const day = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`
+  return `${day} ${pad(at.getHours())}:${pad(at.getMinutes())} ${offsetText(at)} ${WEEKDAY[at.getDay()]}`
+}
+
+/** The line that tells an agent what time it is where the user is. */
+export function agentClock(now: number): string {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  return `now: ${agentTime(now)} (${zone}; speak to the user in this local time)`
+}
+
+const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/
+
+/** Rewrites every ISO timestamp string inside parsed JSON into {@link agentTime}; other values are unchanged. */
+export function localizeTimes(value: unknown): unknown {
+  if (typeof value === 'string') return ISO_UTC.test(value) ? agentTime(Date.parse(value)) : value
+  if (Array.isArray(value)) return value.map(localizeTimes)
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, localizeTimes(v)]))
+  }
+  return value
+}
