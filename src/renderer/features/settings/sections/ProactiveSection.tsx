@@ -13,6 +13,7 @@ import { AgentTokenField } from './proactive/AgentTokenField'
 import { GroupsTable } from './proactive/GroupsTable'
 import { ProactiveConsentDialog } from './proactive/ProactiveConsentDialog'
 import { RoutinesEditor } from './proactive/RoutinesEditor'
+import { HolidayRange } from './proactive/HolidayRange'
 import { HistoryScan } from './proactive/HistoryScan'
 import { RulesList } from './proactive/RulesList'
 
@@ -93,6 +94,7 @@ function HoursCard({ p }: { p: ProactiveSettings }): JSX.Element {
         <TimeSelect label="Quiet from" value={p.quietHours.start} testId="proactive-quiet-start" onChange={(start) => { setQuiet({ start }) }} />
         <TimeSelect label="to" value={p.quietHours.end} testId="proactive-quiet-end" onChange={(end) => { setQuiet({ end }) }} />
       </div>
+      <HolidayRange away={p.away} />
       <div className="resident-field resident-enabled">
         <strong>Detect when I am away</strong>
         <Switch checked={away.enabled} label="Detect when I am away" testId="proactive-away-enabled" onChange={(enabled) => { setAway({ enabled }) }} />

@@ -114,6 +114,7 @@ export function createResidents(o: {
       set: (list) => { o.settingsService.applyPayload({ residents: list }, new Set()) },
       onChange: (fn) => o.settingsService.onChange((next, prev) => { if (next.residents !== prev.residents) fn() }),
     },
+    awayRange: () => o.settingsService.get().proactive.away,
     root: o.paths.residentsDir,
     writeTurnOrigin,
     knowledge: scoped.knowledge,

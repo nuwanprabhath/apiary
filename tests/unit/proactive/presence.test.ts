@@ -36,6 +36,18 @@ describe('derivePresence', () => {
     expect(derivePresence(probe(), on, at(19, 10))).toEqual({ kind: 'outsideHours', reason: 'dayOff' })
     expect(derivePresence(probe(), on, at(14, 7))).toEqual({ kind: 'outsideHours', reason: 'hours' })
   })
+  it('a holiday is away on a Saturday at 03:00, and over the day after it ends is ordinary', () => {
+    const s = { ...on, away: { from: '2026-12-18', to: '2026-12-20' } }
+    expect(derivePresence(probe(), s, at(19, 3))).toMatchObject({ kind: 'away', reason: 'holiday' })
+    expect(derivePresence(probe(), s, at(18, 10))).toMatchObject({ kind: 'away', reason: 'holiday' })
+    expect(derivePresence(probe(), s, at(20, 23, 59))).toMatchObject({ kind: 'away', reason: 'holiday' })
+    expect(derivePresence(probe(), s, at(21, 10)).kind).toBe('inApiary')
+    expect(derivePresence(probe(), s, at(17, 10)).kind).toBe('inApiary')
+  })
+  it('offToday still wins inside a holiday', () => {
+    const s = { ...on, offToday: '2026-12-19', away: { from: '2026-12-18', to: '2026-12-20' } }
+    expect(derivePresence(probe(), s, at(19, 10))).toEqual({ kind: 'outsideHours', reason: 'offToday' })
+  })
   it('a Friday night window keeps Saturday 01:00 in hours', () => {
     const s = { ...on, workHours: { days: [5], start: '22:00', end: '02:00' } }
     expect(derivePresence(probe(), s, at(19, 1)).kind).toBe('inApiary')

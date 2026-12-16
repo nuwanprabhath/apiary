@@ -1,4 +1,5 @@
 import type { DigestLookback, ResidentConfig, ResidentCycle, ResidentStatus } from '@shared/domain/residents'
+import { awayDay, awayPhase, type AwayRange } from '@shared/settings/proactiveSettings'
 import { lookbackText } from '@shared/digestLookback'
 import { clockText, DAY_NAMES, dutyStatusText } from '@shared/residentSchedule'
 
@@ -15,6 +16,15 @@ export interface StatusReport {
   keptAwake: string[]
   /** What its claude was last started with, or null before the first start. */
   permissions: ResidentPermissions | null
+  /** The owner's holiday range from Settings, if one is set. */
+  away?: AwayRange | null
+}
+
+function awayLine(away: AwayRange | null | undefined, now: Date): string | null {
+  const today = `${String(now.getFullYear())}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const phase = awayPhase(away ?? null, today)
+  if (!away || phase === 'none') return null
+  return phase === 'now' ? `Away (holiday) until ${awayDay(away.to)}.` : `Away from ${awayDay(away.from)} to ${awayDay(away.to)}.`
 }
 
 export interface ResidentPermissions {
@@ -55,6 +65,8 @@ export function apiaryStatusText(r: StatusReport): string {
     `You: ${self.name} (${self.kind}), ${self.enabled ? self.state : 'disabled'}${self.activity !== null ? ` — ${self.activity}` : ''}.`,
     `Duty: ${dutyStatusText(config.schedule, r.now)}. Schedule: ${days}, ${config.schedule.start}–${config.schedule.end}.`,
   ]
+  const away = awayLine(r.away, r.now)
+  if (away !== null) lines.push(away)
   lines.push(backgroundText(r.background), permissionsText(r.permissions))
   if (r.keptAwake.length > 0) lines.push(`Kept awake: ${r.keptAwake.join(', ')}.`)
   if (self.digest !== null) {

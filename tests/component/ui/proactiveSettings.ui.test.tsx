@@ -36,6 +36,19 @@ describe('UI: Settings → Regent → Proactive', () => {
     await reviewUi('proactive settings off', { widths: WIDTHS })
   })
 
+  it('a holiday set', async () => {
+    await open({ away: { from: '2026-12-18', to: '2027-01-04' } })
+    await reviewUi('proactive holiday set', { widths: WIDTHS })
+  })
+
+  it('a holiday whose end is before its start shows the error', async () => {
+    await open({})
+    await userEvent.fill(page.getByTestId('proactive-away-from'), '2026-12-18')
+    await userEvent.fill(page.getByTestId('proactive-away-to'), '2026-12-10')
+    await until(() => document.querySelector('[data-testid="proactive-away-error"]') !== null)
+    await reviewUi('proactive holiday invalid', { widths: WIDTHS })
+  })
+
   it('the consent dialog with five boxes, one ticked', async () => {
     await open({})
     await userEvent.click(page.getByRole('switch', { name: 'Proactive mode' }))

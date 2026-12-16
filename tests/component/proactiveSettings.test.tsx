@@ -258,6 +258,20 @@ describe('Proactive settings: review fixes', () => {
     await until(() => saved(fake).awayDetection.awayAfterMinutes === 5)
   })
 
+  it('the holiday saves both dates, refuses an end before the start, and clears', async () => {
+    const fake = await open()
+    await userEvent.fill(must('proactive-away-from'), '2026-12-18')
+    await userEvent.fill(must('proactive-away-to'), '2026-12-10')
+    await until(() => el('proactive-away-error') !== null)
+    expect(saved(fake).away).toBeNull()
+    await userEvent.fill(must('proactive-away-to'), '2027-01-04')
+    await until(() => saved(fake).away?.to === '2027-01-04')
+    expect(saved(fake).away).toEqual({ from: '2026-12-18', to: '2027-01-04' })
+    await until(() => el('proactive-away-summary')?.textContent === 'Away 18 Dec 2026 – 4 Jan 2027')
+    await userEvent.click(must('proactive-away-clear'))
+    await until(() => saved(fake).away === null)
+  })
+
   it('a failed token save keeps what was typed', async () => {
     const fake = await open()
     fake.override('proactiveSetAgentToken', () => Promise.reject(new Error('cannot keep it')))
