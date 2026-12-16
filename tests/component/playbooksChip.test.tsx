@@ -129,4 +129,55 @@ describe('the playbooks chip', () => {
     await expect.element(page.getByTestId('settings-nav-playbooks')).toHaveAttribute('data-active', 'true')
     expect(document.querySelector('[data-testid="playbooks-menu"]')).toBeNull()
   })
+
+  describe('Refresh playbooks', () => {
+    const notice = (): string => document.querySelector('[data-testid="notification-message"]')?.textContent ?? ''
+    const refresh = (): HTMLElement => document.querySelector<HTMLElement>('[data-testid="playbooks-refresh"]')!
+    const info = (n: number) => ({ launchedWith: false, project: PARATOO, playbooks: MAINTAINER_PLAYBOOKS.slice(0, n).map((p) => ({ id: p.id, name: p.name, mode: p.mode })), paused: false, lastFollowed: null })
+
+    it('refresh shows busy then reports the count', async () => {
+      const fake = await open()
+      await openMenu()
+      let release: () => void = () => undefined
+      fake.override('playbooksSessionInfo', async (_id, fresh) => {
+        if (fresh === true) await new Promise<void>((r) => { release = r })
+        return info(2)
+      })
+      await userEvent.click(refresh())
+      await expect.poll(() => refresh().getAttribute('aria-busy')).toBe('true')
+      expect(refresh().hasAttribute('disabled')).toBe(true)
+      expect(refresh().querySelector('.spinner')).not.toBeNull()
+      release()
+      await expect.poll(notice).toBe('Playbooks refreshed: 2 available')
+      expect(refresh().hasAttribute('disabled')).toBe(false)
+    })
+
+    it('a failed refresh reports the error', async () => {
+      const fake = await open()
+      await openMenu()
+      fake.override('playbooksSessionInfo', async (_id, fresh) => {
+        if (fresh === true) throw new Error('remote unreachable')
+        return info(1)
+      })
+      await userEvent.click(refresh())
+      await expect.poll(notice).toContain('Could not refresh playbooks')
+    })
+
+    it('a second click while busy does nothing', async () => {
+      const fake = await open()
+      await openMenu()
+      let release: () => void = () => undefined
+      fake.override('playbooksSessionInfo', async (_id, fresh) => {
+        if (fresh === true) await new Promise<void>((r) => { release = r })
+        return info(1)
+      })
+      await userEvent.click(refresh())
+      await expect.poll(() => refresh().getAttribute('aria-busy')).toBe('true')
+      refresh().click()
+      refresh().click()
+      release()
+      await expect.poll(notice).toBe('Playbooks refreshed: 1 available')
+      expect(fake.callsTo('playbooksSessionInfo').filter((c) => c[1] === true)).toHaveLength(1)
+    })
+  })
 })

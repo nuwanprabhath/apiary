@@ -163,4 +163,44 @@ describe("Scout's Tickets tab", () => {
     await until(() => q('ticket-note-2400') === null)
     expect(actions()).toEqual([{ iid: 2400, kind: 'note', text: 'ask Sam first' }, { iid: 2400, kind: 'clearNote' }])
   })
+
+  describe('folding a section', () => {
+    const toggle = (id: string): HTMLElement => q(`ticket-section-toggle-${id}`)!
+
+    it('a folded section hides its rows and keeps its count', async () => {
+      await openTickets(TICKETS)
+      await until(() => q('ticket-section-count-picks') !== null)
+      expect(toggle('picks').getAttribute('aria-expanded')).toBe('true')
+      await userEvent.click(toggle('picks'))
+      await until(() => q('ticket-2368') === null)
+      expect(toggle('picks').getAttribute('aria-expanded')).toBe('false')
+      expect(q('ticket-section-count-picks')!.textContent).toBe('2')
+      expect(q('ticket-1500')).not.toBeNull()
+    })
+
+    it('the fold survives a remount', async () => {
+      await openTickets(TICKETS)
+      await until(() => q('ticket-section-count-picks') !== null)
+      await userEvent.click(toggle('picks'))
+      await until(() => q('ticket-2368') === null)
+      await userEvent.click(q('proactive-tab-chat')!)
+      await until(() => q('tickets-search') === null)
+      await userEvent.click(q('proactive-tab-tickets')!)
+      await until(() => q('ticket-section-count-picks') !== null)
+      expect(q('ticket-2368')).toBeNull()
+      expect(toggle('picks').getAttribute('aria-expanded')).toBe('false')
+    })
+
+    it('search shows matches inside a folded section', async () => {
+      await openTickets(TICKETS)
+      await until(() => q('ticket-section-count-picks') !== null)
+      await userEvent.click(toggle('picks'))
+      await until(() => q('ticket-2368') === null)
+      await userEvent.fill(q('tickets-search')!, '2368')
+      await until(() => q('ticket-2368') !== null)
+      expect(toggle('picks').getAttribute('aria-expanded')).toBe('false')
+      await userEvent.fill(q('tickets-search')!, '')
+      await until(() => q('ticket-2368') === null)
+    })
+  })
 })

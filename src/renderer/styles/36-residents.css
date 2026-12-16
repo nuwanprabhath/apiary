@@ -718,6 +718,7 @@
 .tickets-search { flex: 1; }
 .ticket-section { display: flex; flex-direction: column; gap: var(--space-sm); min-width: 0; }
 .ticket-section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); min-width: 0; }
+.ticket-section-toggle { display: inline-flex; align-items: center; gap: var(--space-sm); min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .ticket-section-title { display: inline-flex; align-items: center; gap: var(--space-sm); min-width: 0; margin: 0; overflow-wrap: anywhere; font-size: inherit; font-weight: 600; }
 .ticket-section-count { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
 .ticket-backlog-switch { display: inline-flex; flex-shrink: 0; align-items: center; gap: var(--space-sm); color: var(--muted); }

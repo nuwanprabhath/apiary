@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { SessionId } from '@shared/domain/ids'
 import type { PlaybookDraft, PlaybookListItem, PlaybookSessionInfo } from '@shared/playbooks/types'
 import { createIpcStore } from './createIpcStore'
-import { createLocalStore } from './createLocalStore'
 import { background, surface } from './policy'
 import { useKnownRepos } from './knownRepos'
 
@@ -34,16 +33,15 @@ export function usePlaybookDefaults(): string[] {
   return playbookDefaultsStore.useStore()
 }
 
-/** The chip's "Refresh playbooks": which session asked last, and a count, so its info reads again. */
-const refreshes = createLocalStore<{ sessionId: SessionId | null; n: number }>({ sessionId: null, n: 0 })
-
 /**
  * "Refresh playbooks": reads the list again and the chip's info of `sessionId` with `fresh`, so
- * main reads the folder's remote again instead of its minute-old answer.
+ * main reads the folder's remote again instead of its minute-old answer. Settles with the number
+ * of playbooks now listed for the session's project; rejects when either read fails.
  */
-export function refreshPlaybooks(sessionId: SessionId): void {
+export async function refreshPlaybooks(sessionId: SessionId): Promise<number> {
+  const [, info] = await Promise.all([window.apiary.playbooksList(), window.apiary.playbooksSessionInfo(sessionId, true)])
   playbooksStore.reload()
-  refreshes.set((r) => ({ sessionId, n: r.n + 1 }))
+  return info.playbooks.length
 }
 
 /**
@@ -55,16 +53,11 @@ export function refreshPlaybooks(sessionId: SessionId): void {
 export function usePlaybookSessionInfo(sessionId: SessionId, running: boolean): PlaybookSessionInfo | null {
   const list = usePlaybooks()
   const [info, setInfo] = useState<{ sessionId: SessionId; info: PlaybookSessionInfo } | null>(null)
-  const refresh = refreshes.useStore()
-  const asked = refresh.sessionId === sessionId ? refresh.n : 0
-  const seen = useRef(asked)
   useEffect(() => {
     let live = true
-    const fresh = asked !== seen.current
-    seen.current = asked
-    background(window.apiary.playbooksSessionInfo(sessionId, fresh).then((next) => { if (live) setInfo({ sessionId, info: next }) }), 'playbooks')
+    background(window.apiary.playbooksSessionInfo(sessionId, false).then((next) => { if (live) setInfo({ sessionId, info: next }) }), 'playbooks')
     return () => { live = false }
-  }, [sessionId, running, list, asked])
+  }, [sessionId, running, list])
   return info?.sessionId === sessionId ? info.info : null
 }
 

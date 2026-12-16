@@ -293,6 +293,17 @@ export function writeTicketBacklogShown(key: string, shown: boolean): void {
   writePerResident(TICKET_BACKLOG_SHOWN_KEY, key, shown ? 'on' : '', 'storage can be full or blocked; the switch then resets on reload')
 }
 
+const TICKET_SECTION_COLLAPSED_KEY = 'apiary.ticketSectionCollapsed'
+
+/** Whether a resident's ticket section is folded; `key` is `<residentId>:<TicketSection.id>`. Unfolded until folded. */
+export function readTicketSectionCollapsed(key: string): boolean {
+  return readPerResident(TICKET_SECTION_COLLAPSED_KEY)[key] === 'on'
+}
+
+export function writeTicketSectionCollapsed(key: string, collapsed: boolean): void {
+  writePerResident(TICKET_SECTION_COLLAPSED_KEY, key, collapsed ? 'on' : '', 'storage can be full or blocked; the fold then resets on reload')
+}
+
 const STATUS_BAR_HEIGHT_KEY = 'apiary.statusBarHeight'
 
 /** The status bar's chosen height in px, shared by every window of this machine; null when never set. */
