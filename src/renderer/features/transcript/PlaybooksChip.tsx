@@ -3,6 +3,7 @@ import type { SessionId } from '@shared/domain/ids'
 import { PLAYBOOK_MODE_LABELS } from '@shared/playbooks/types'
 import { CheckIcon, ListIcon, PencilIcon, RefreshIcon, SubmenuArrowIcon } from '../../ui/icons'
 import { Menu } from '../../ui/Menu'
+import { useNotifications } from '../../ui/notifications'
 import { useEscape } from '../../ui/useEscape'
 import { useOutsideDismiss } from '../../ui/useOutsideDismiss'
 import { useEditPlaybook } from '../dialogs'
@@ -33,6 +34,8 @@ export function PlaybooksChip({ sessionId, running, send }: Props): JSX.Element 
   const editPlaybook = useEditPlaybook()
   const [open, setOpen] = useState(false)
   const [starting, setStarting] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const { notify, notifyError } = useNotifications()
   const root = useRef<HTMLDivElement | null>(null)
   const close = (): void => { setOpen(false); setStarting(false) }
   useEscape(close, { enabled: open })
@@ -87,11 +90,21 @@ export function PlaybooksChip({ sessionId, running, send }: Props): JSX.Element 
             role="menuitem"
             className="chat-menu-option"
             data-testid="playbooks-refresh"
+            data-refreshing={refreshing}
+            aria-busy={refreshing}
+            disabled={refreshing}
             title="Read the playbooks again, with any added or changed since"
-            onClick={() => { refreshPlaybooks(sessionId) }}
+            onClick={() => {
+              if (refreshing) return
+              setRefreshing(true)
+              refreshPlaybooks(sessionId)
+                .then((n) => { notify({ message: n === 0 ? 'No playbooks found for this project' : `Playbooks refreshed: ${String(n)} available` }) })
+                .catch((e: unknown) => { notifyError(e, 'Could not refresh playbooks') })
+                .finally(() => { setRefreshing(false) })
+            }}
           >
             <span className="chat-menu-option-text">Refresh playbooks</span>
-            <RefreshIcon />
+            <RefreshIcon className={refreshing ? 'spinner' : undefined} />
           </button>
           {!stale && <button
             type="button"

@@ -41,6 +41,13 @@ describe("Scout's Tickets tab", () => {
     await reviewUi('scout tickets search', { widths: [620, 1000], within: popup })
   })
 
+  it('one section folded', async () => {
+    await openTickets()
+    await userEvent.click(q('ticket-section-toggle-picks')!)
+    await until(() => q('ticket-2368') === null)
+    await reviewUi('scout tickets folded section', { widths: [620, 1000], within: popup })
+  })
+
   it('editing a note', async () => {
     await openTickets()
     await userEvent.click(q('ticket-note-edit-2400')!)

@@ -1,7 +1,8 @@
 import { type JSX, useCallback, useEffect, useRef, useState } from 'react'
 import type { TicketAction, TicketList, TicketRow as Row, TicketSection } from '@shared/domain/residentTickets'
 import { loadResidentTickets, residentTicketAction } from '../../../state/residentTickets'
-import { readTicketBacklogShown, writeTicketBacklogShown } from '../../../state/uiState'
+import { readTicketBacklogShown, readTicketSectionCollapsed, writeTicketBacklogShown, writeTicketSectionCollapsed } from '../../../state/uiState'
+import { ChevronIcon } from '../../../ui/icons/ChevronIcon'
 import { describeError } from '../../../ui/errors'
 import { RefreshIcon } from '../../../ui/icons'
 import { Switch } from '../../../ui/Switch'
@@ -23,16 +24,22 @@ interface SectionProps { residentId: string; section: TicketSection; query: stri
 function Section({ residentId, section, query, onAction }: SectionProps): JSX.Element | null {
   const switchKey = `${residentId}:${section.id}`
   const [shown, setShown] = useState(() => readTicketBacklogShown(switchKey))
+  const [collapsed, setCollapsed] = useState(() => readTicketSectionCollapsed(switchKey))
   const searching = query.trim() !== ''
   const rows = section.rows.filter((r) => rowMatches(r, query))
   const backlogged = searching || shown ? section.backlogged.filter((r) => rowMatches(r, query)) : []
   if (searching && rows.length === 0 && backlogged.length === 0) return null
   const toggle = (on: boolean): void => { setShown(on); writeTicketBacklogShown(switchKey, on) }
+  const open = searching || !collapsed
+  const fold = (): void => { setCollapsed(!collapsed); writeTicketSectionCollapsed(switchKey, !collapsed) }
   return (
     <section className="ticket-section" data-testid={`ticket-section-${section.id}`}>
       <header className="ticket-section-head">
         <h3 className="ticket-section-title">
-          {section.title}
+          <button type="button" className="ticket-section-toggle" data-testid={`ticket-section-toggle-${section.id}`} aria-expanded={!collapsed} onClick={fold}>
+            <ChevronIcon expanded={open} />
+            {section.title}
+          </button>
           <span className="ticket-section-count" data-testid={`ticket-section-count-${section.id}`}>{section.rows.length}</span>
         </h3>
         {section.backlogged.length > 0 && (
@@ -42,7 +49,7 @@ function Section({ residentId, section, query, onAction }: SectionProps): JSX.El
           </span>
         )}
       </header>
-      {rows.length === 0 && backlogged.length === 0
+      {!open ? null : rows.length === 0 && backlogged.length === 0
         ? <p className="proactive-empty">Nothing here now.</p>
         : (
           <ul className="ticket-rows">
