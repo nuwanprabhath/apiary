@@ -9,7 +9,7 @@ const SUBJECT_SHAPES = `${MR_EXAMPLE} A pipeline, job or schedule is { type, pro
 const ACTION_SHAPES = "sendToSession { kind, sessionId, message }, startSession { kind, folderId, message, investigate: boolean }, askResident { kind, residentId, message }, ciJob { kind, op: 'retry'|'cancel', project, jobId: number }."
 
 /** What was received, cut short enough to quote in a refusal. */
-export function shown(v: unknown): string {
+function shown(v: unknown): string {
   const raw = typeof v === 'string' ? `'${v}'` : JSON.stringify(v) ?? String(v)
   return raw.length > 80 ? `${raw.slice(0, 80)}…` : raw
 }
@@ -24,7 +24,7 @@ function mrRef(v: unknown): { project: string; iid: number } | null {
 }
 
 /** The near misses of a subject made exact; anything else is returned as it came. */
-export function normaliseSubject(v: unknown): unknown {
+function normaliseSubject(v: unknown): unknown {
   if (!isRecord(v)) return v
   const type = v.type === 'merge_request' ? 'mr' : v.type
   if (type === undefined && typeof v.ref === 'string') {
@@ -71,7 +71,7 @@ const subjectOf = (type: string, props: Record<string, unknown>, required: strin
 const ID200 = { type: 'string', minLength: 1, maxLength: 200 }
 const PROJECT_SCHEMA = { type: 'string', minLength: 1, maxLength: 300, description: "'group/project'" }
 
-export const SUBJECT_SCHEMA = {
+const SUBJECT_SCHEMA = {
   oneOf: [
     subjectOf('session', { id: ID200 }, ['id']),
     subjectOf('routine', { id: ID200 }, ['id']),
@@ -88,7 +88,7 @@ const action = (kind: string, props: Record<string, unknown>) => ({
   type: 'object', properties: { kind: { const: kind }, ...props }, required: ['kind', ...Object.keys(props)], additionalProperties: false,
 })
 const MESSAGE = { type: 'string', maxLength: 8000 }
-export const CHOICE_SCHEMA = {
+const CHOICE_SCHEMA = {
   oneOf: [
     action('sendToSession', { sessionId: ID200, message: MESSAGE }),
     action('startSession', { folderId: ID200, message: MESSAGE, investigate: { type: 'boolean' } }),

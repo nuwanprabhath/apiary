@@ -4,7 +4,7 @@ const SEG = GITLAB_PROJECT_SEGMENT
 const READ_QUERY = '(?:\\?[A-Za-z0-9_=&.%,-]*)?'
 
 /** Every shape `gitlab_read` reads (GET only), with the example the description and refusals show. */
-export const READ_SHAPES: ReadonlyArray<{ path: string; example: string }> = [
+const READ_SHAPES: ReadonlyArray<{ path: string; example: string }> = [
   { path: `/projects/${SEG}/pipelines`, example: '/projects/group%2Fproject/pipelines?ref=main&per_page=5' },
   { path: `/projects/${SEG}/pipelines/\\d+`, example: '/projects/group%2Fproject/pipelines/123' },
   { path: `/projects/${SEG}/pipelines/\\d+/jobs`, example: '/projects/group%2Fproject/pipelines/123/jobs' },
