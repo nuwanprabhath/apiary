@@ -35,7 +35,7 @@ export const GOAL_TOOLS: Tool[] = [
     description: 'Note a goal the user seems to have (inferred until they confirm it), with the pipelines, MRs or sessions it depends on (at most 20).',
     inputSchema: {
       type: 'object',
-      properties: { title: { type: 'string', maxLength: 200 }, deadline: { type: 'string', description: 'ISO time' }, watching: { type: 'array', maxItems: MAX_WATCHING, items: { type: 'object' } } },
+      properties: { title: { type: 'string', maxLength: 200 }, deadline: { type: 'string', description: "A time with its offset, e.g. 2026-12-16T17:30:00+10:30; one without an offset is read as the user's local time" }, watching: { type: 'array', maxItems: MAX_WATCHING, items: { type: 'object' } } },
       required: ['title'], additionalProperties: false,
     },
     parse: (a) => {
@@ -97,7 +97,7 @@ export const GOAL_TOOLS: Tool[] = [
   }),
   tool<{ at: number; about: string; subject?: SubjectRef }>({
     name: 'remind_me_at', capability: OFFER,
-    description: 'Wake yourself at an ISO time (in the future, within 7 days) to look at something again. For something that repeats, use set_routine instead.',
+    description: "Wake yourself at a time (in the future, within 7 days; give it with the user's offset, e.g. 2026-12-16T17:30:00+10:30: one without an offset is read as the user's local time) to look at something again. For something that repeats, use set_routine instead.",
     inputSchema: { type: 'object', properties: { at: { type: 'string' }, about: { type: 'string', maxLength: 300 }, subject: { type: 'object' } }, required: ['at', 'about'], additionalProperties: false },
     parse: (a) => {
       const bad = unknownKey(a, ['at', 'about', 'subject'])

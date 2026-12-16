@@ -87,7 +87,7 @@ describe('PATH first through a settings file', () => {
     await kind.prepare?.(configured(kind), space)
     const file = join(space, CLAUDE_SETTINGS_FILE)
     expect(statSync(file).mode & 0o777).toBe(0o600)
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(pathFirstSettings(`${space}/bin`))
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(pathFirstSettings(`${space}/bin`, join(RESOURCES, 'residents', 'regent', 'clock-hook.mjs')))
     const flags = residentFlags({ mcpConfig: 'm', model: 'opus', systemPrompt: 'p', permissionMode: 'auto', settingsFile: file }, null)
     expect(flags.slice(flags.indexOf('--settings'), flags.indexOf('--settings') + 2)).toEqual(['--settings', file])
     expect(residentFlags({ mcpConfig: 'm', model: 'opus', systemPrompt: 'p', permissionMode: 'auto' }, null)).not.toContain('--settings')

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { isPersonsTurn, type CardAnswer } from '@shared/domain/residents'
 import { errorMessage } from '@shared/errors'
+import { localizeTimes } from '@shared/time'
 import { COULD_NOT_ACT_PREFIX, type Goal, type NewOfferInput, type Offer, type OfferAction, type Routine, type OfferAnswer, type SubjectRef } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { ProactiveDeskControl } from '../desk/deskPiece'
@@ -179,7 +180,7 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
     gitlabRead: async (path, origin) => {
       // A read the person did not ask for is an automatic request to the GitLab server, as the watchers' are.
       if (!isPersonsTurn(origin) && !d.watchingConsented()) throw new Error('GitLab watching has no consent in Settings → Privacy, so nothing was read.')
-      return JSON.stringify(await d.queue.agentGet(path)).slice(0, GITLAB_READ_MAX)
+      return JSON.stringify(localizeTimes(await d.queue.agentGet(path))).slice(0, GITLAB_READ_MAX)
     },
     goals: d.goals,
     remindAt: (at, about, subject) => d.checkBacks.add(at, about, subject),

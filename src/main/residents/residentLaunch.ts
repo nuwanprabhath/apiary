@@ -1,4 +1,5 @@
 import type { ResidentConfig } from '@shared/domain/residents'
+import { agentTime } from '@shared/time'
 import { CLAUDE_SETTINGS_FILE } from './claudeSettings'
 import { cycleMinutesOf } from './cycle'
 import type { ResidentKind } from './kinds'
@@ -15,6 +16,6 @@ export function residentLaunch(kind: ResidentKind, config: ResidentConfig, space
       model: config.model, permissionMode: config.permissionMode, disallowedTools,
       ...(kind.pathFirst !== undefined || kind.turnGuard === true ? { settingsFile: `${spaceDir}/${CLAUDE_SETTINGS_FILE}` } : {}),
     },
-    permissions: { mode: config.permissionMode, allowedTools: RESIDENT_ALLOWED_TOOLS, disallowedTools, settingsLoadedAt: now.toISOString() },
+    permissions: { mode: config.permissionMode, allowedTools: RESIDENT_ALLOWED_TOOLS, disallowedTools, settingsLoadedAt: agentTime(now.getTime()) },
   }
 }

@@ -1,4 +1,5 @@
 import { fenceLine, oneLine } from '@shared/text'
+import { agentClock, agentTime } from '@shared/time'
 import { subjectKey, type Goal, type Offer, type Presence, type Signal, type SubjectRef } from '@shared/domain/proactive'
 
 export interface ItemState { subject: SubjectRef; state: string; since: number; facts: Record<string, string | number | boolean> }
@@ -22,8 +23,6 @@ const WATCHING_SHOWN = 3
 const CAPS = { goals: 20, items: 30, offers: 15, sessions: 15 } as const
 const SECTIONS_AFTER_HEADER = 40
 const CLOCK = /^now: .*\n/
-
-const hhmm = (ms: number): string => new Date(ms).toISOString().slice(11, 16)
 
 const field = (s: string): string => oneLine(s, FIELD_CUT)
 const facts = (f: Record<string, string | number | boolean>): string => Object.entries(f).map(([k, v]) => `${field(k)}=${field(String(v))}`).join(' ')
@@ -64,15 +63,15 @@ function section(out: string[], used: { n: number }, name: string, label: string
 
 /** What Regent reads at each wake: ids and states only, the clock line first, untrusted text fenced. */
 export function buildSnapshot(i: SnapshotInput): string {
-  const head: string[] = [`now: ${new Date(i.now).toISOString()}`, `presence: ${presenceText(i.presence)}`]
+  const head: string[] = [agentClock(i.now), `presence: ${presenceText(i.presence)}`]
   const used = { n: head.join('\n').length + 1 }
   const goalLine = (g: Goal): string => {
     const shown = g.watching.slice(0, WATCHING_SHOWN).map(key).join(' ')
     const extra = g.watching.length > WATCHING_SHOWN ? ` +${String(g.watching.length - WATCHING_SHOWN)}` : ''
-    return `${field(g.id)} [${g.status}] ${field(g.title)}${g.deadline === undefined ? '' : `, due ${hhmm(g.deadline)}`}${g.watching.length > 0 ? ` · watching ${shown}${extra}` : ''}`
+    return `${field(g.id)} [${g.status}] ${field(g.title)}${g.deadline === undefined ? '' : `, due ${agentTime(g.deadline)}`}${g.watching.length > 0 ? ` · watching ${shown}${extra}` : ''}`
   }
   section(head, used, 'goals', 'goals', i.goals.map(goalLine), CAPS.goals, 3)
-  section(head, used, 'items', 'items', i.items.map((t) => `${key(t.subject)} ${field(t.state)} since ${hhmm(t.since)}${Object.keys(t.facts).length > 0 ? ` · ${facts(t.facts)}` : ''}`), CAPS.items, 2)
+  section(head, used, 'items', 'items', i.items.map((t) => `${key(t.subject)} ${field(t.state)} since ${agentTime(t.since)}${Object.keys(t.facts).length > 0 ? ` · ${facts(t.facts)}` : ''}`), CAPS.items, 2)
   section(head, used, 'offers', 'offers', i.offers.filter((o) => o.state === 'offered').map((o) => `${field(o.id)} [${o.state}, ${o.importance}] ${field(o.summary)}`), CAPS.offers, 1)
   section(head, used, 'sessions', 'sessions', i.sessions.map((s) => `${field(s.id)} ${field(s.status)} "${field(s.title)}"`), CAPS.sessions, 0)
   head.push('signals:')
