@@ -13,6 +13,8 @@ All notable changes to Apiary are documented here. Format follows
   deadline and whether the session is waiting. Regent receives it as a `[Session escalation]` turn
   and answers with `answer_escalation`, which reaches only the session that asked.
   `list_escalations` shows open items, which survive Regent's restarts (`escalations.json`).
+  Escalations are covered by Privacy: the data retention sweep, the export, and the purge of
+  Regent's and residents' history.
 - Regent can start its own Slack thread with `slack_new_thread`, and your replies in it come back
   to Regent like a task you started. Outside your own turns it posts only what meets your Slack
   reach settings for the current presence, at most one post every 15 minutes (urgent posts are
