@@ -62,7 +62,6 @@ export interface SessionDriverDeps {
   terminalScreen?: (sessionId: SessionId) => string | null
   /** Writes keys to the session's terminal as typed (no Enter), for a menu's digit. */
   typeKey?: (sessionId: SessionId, keys: string) => void
-  /** Runs `fn` every `ms` until the returned function is called. */
   every?: (fn: () => void, ms: number) => () => void
   now: () => number
   sleep: (ms: number) => Promise<void>

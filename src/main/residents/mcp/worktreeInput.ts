@@ -4,7 +4,6 @@ import { text } from './toolKit'
 
 export const NAME_MAX = 200
 
-/** One line of `list_folders`. */
 export const folderLine = (f: ReturnType<DriveControl['folders']>[number]): string =>
   `- ${f.name} (id: ${f.id}) · ${f.branch ?? 'no branch'}${f.worktreeOf === null ? '' : ` · worktree of ${f.worktreeOf}`}`
 
