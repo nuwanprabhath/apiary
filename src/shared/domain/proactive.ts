@@ -24,6 +24,7 @@ export type SubjectRef =
   | { type: 'mr'; project: string; iid: number }
   | { type: 'routine'; id: string }
   | { type: 'checkBack'; id: string }
+  | { type: 'goal'; id: string }
 
 /** One stable string per subject: the key watchers, rules and reservations compare. */
 export function subjectKey(s: SubjectRef): string {
@@ -35,6 +36,7 @@ export function subjectKey(s: SubjectRef): string {
     case 'mr': return `mr:${s.project}:${String(s.iid)}`
     case 'routine': return `routine:${s.id}`
     case 'checkBack': return `checkBack:${s.id}`
+    case 'goal': return `goal:${s.id}`
   }
 }
 
@@ -297,7 +299,7 @@ const isShortText = (v: unknown, max: number): v is string => typeof v === 'stri
 export function isSubjectRef(v: unknown): v is SubjectRef {
   if (!isRecord(v)) return false
   switch (v.type) {
-    case 'session': case 'routine': case 'checkBack': return isBounded(v.id, 200)
+    case 'session': case 'routine': case 'checkBack': case 'goal': return isBounded(v.id, 200)
     case 'pipeline': case 'job': case 'schedule': return isBounded(v.project, 300) && isNum(v.id)
     case 'mr': return isBounded(v.project, 300) && isNum(v.iid)
     default: return false

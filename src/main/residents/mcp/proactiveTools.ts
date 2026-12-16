@@ -1,39 +1,30 @@
 import { errorMessage } from '@shared/errors'
-import { GITLAB_PROJECT_SEGMENT, IMPORTANCES, isActionGroup, isOfferAction, isSubjectRef, type NewOfferInput, type Offer, type OfferAction } from '@shared/domain/proactive'
+import { IMPORTANCES, isActionGroup, type NewOfferInput, type Offer, type OfferAction } from '@shared/domain/proactive'
+import { isAllowedReadPath, normaliseReadPath, READ_LIST, readRefusal } from './gitlabReadPath'
+import { choicesRefusal, groupRefusal, importanceRefusal, OFFER_EXAMPLE, OFFER_SCHEMA, parseSubject } from './offerInput'
 import { isOneOf } from '@shared/guards'
 import { GOAL_TOOLS } from './goalTools'
 import { fail, ok, reportSpent, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
 import { OFFER, withProactive } from './withProactive'
 
 
-/** The only GitLab reads `gitlab_read` makes: each is a GET of one of these shapes. */
-const SEG = GITLAB_PROJECT_SEGMENT
-const READ_SHAPES: readonly RegExp[] = [
-  `/projects/${SEG}/pipelines`,
-  `/projects/${SEG}/pipelines/\\d+/jobs`,
-  `/projects/${SEG}/jobs/\\d+`,
-  `/projects/${SEG}/pipeline_schedules/\\d+/pipelines`,
-  `/projects/${SEG}/runners`,
-  `/projects/${SEG}/merge_requests/\\d+`,
-].map((p) => new RegExp(`^${p}(\\?[A-Za-z0-9_=&.%,-]*)?$`))
-
-const isAllowedReadPath = (path: string): boolean => !path.includes('..') && !/%2e/i.test(path) && !/%(?![0-9A-Fa-f]{2})/.test(path) && READ_SHAPES.some((re) => re.test(path))
-
 function parseOffer(a: Record<string, unknown>): NewOfferInput | string {
   const summary = text(a.summary, 200)
   const why = text(a.why, 600)
-  if (!isActionGroup(a.group)) return 'group is one of nudgeSession, investigate, ciWrite, mrViaSession, startWork.'
-  if (!isOneOf(IMPORTANCES, a.importance)) return 'importance is minor, important or urgent.'
-  if (!isSubjectRef(a.subject)) return 'subject is { type, id } (or project and id) of what this is about.'
+  if (!isActionGroup(a.group)) return groupRefusal(a.group)
+  if (!isOneOf(IMPORTANCES, a.importance)) return importanceRefusal(a.importance)
+  const subject = parseSubject(a.subject)
+  if (typeof subject === 'string') return subject
   if (summary === null) return 'summary is 1 to 200 characters.'
   if (why === null) return 'why is 1 to 600 characters.'
   const choices = a.choices
-  if (!Array.isArray(choices) || choices.length < 1 || choices.length > 3 || !choices.every(isOfferAction)) return 'choices is 1 to 3 valid actions.'
+  const badChoices = choicesRefusal(choices)
+  if (badChoices !== null) return badChoices
   const goalId = a.goalId === undefined ? undefined : text(a.goalId, 64)
   if (goalId === null) return 'goalId is a goal id.'
   const signals = a.signalIds === undefined ? [] : a.signalIds
   if (!Array.isArray(signals) || !signals.every((s) => typeof s === 'string' && s.length <= 64)) return 'signalIds is a list of signal ids.'
-  return { group: a.group, importance: a.importance, subject: a.subject, summary, why, choices, signalIds: signals as string[], ...(goalId === undefined ? {} : { goalId }) }
+  return { group: a.group, importance: a.importance, subject, summary, why, choices: choices as OfferAction[], signalIds: signals as string[], ...(goalId === undefined ? {} : { goalId }) }
 }
 
 interface BriefArgs { nightlies: string[]; doneForYou: string[]; goalsAtRisk: string[]; offerIds: string[] }
@@ -73,17 +64,8 @@ async function ownCiJob(deps: ToolDeps, residentId: string, a: CiArgs): Promise<
 export const PROACTIVE_TOOLS: Tool[] = [
   tool<NewOfferInput>({
     name: 'offer', capability: OFFER,
-    description: 'Offer the user a next step. Give 1 to 3 choices (yes means the first); the offer waits for their answer, and an approved one runs once. Never act on your own without an approved offer.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        group: { type: 'string' }, importance: { type: 'string' }, subject: { type: 'object' },
-        summary: { type: 'string', maxLength: 200 }, why: { type: 'string', maxLength: 600 },
-        choices: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'object' } },
-        goalId: { type: 'string' }, signalIds: { type: 'array', items: { type: 'string' } },
-      },
-      required: ['group', 'importance', 'subject', 'summary', 'why', 'choices'],
-    },
+    description: `Offer the user a next step. Give 1 to 3 choices (yes means the first); the offer waits for their answer, and an approved one runs once. Never act on your own without an approved offer. Example call: ${JSON.stringify(OFFER_EXAMPLE)}`,
+    inputSchema: OFFER_SCHEMA,
     parse: parseOffer,
     run: (a, _c, deps) => withProactive(deps, (c) => ok(`Offered ${c.offer(a).id}.`)),
   }),
@@ -157,12 +139,14 @@ export const PROACTIVE_TOOLS: Tool[] = [
   }),
   tool<{ path: string }>({
     name: 'gitlab_read', capability: 'gitlab.read',
-    description: 'Read GitLab (GET only): /projects/:id/pipelines, /projects/:id/pipelines/:id/jobs, /projects/:id/jobs/:id, /projects/:id/pipeline_schedules/:id/pipelines, /projects/:id/runners, /projects/:id/merge_requests/:iid. Nothing else.',
+    description: `Read GitLab (GET only). A full URL, a raw group/project and a missing leading slash are fixed for you. Readable, one example each: ${READ_LIST}. Nothing else.`,
     inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'], additionalProperties: false },
     parse: (a) => {
       if (Object.keys(a).some((k) => k !== 'path')) return 'gitlab_read takes only a path; it never sends a method or flags.'
-      const path = text(a.path, 500)
-      return path !== null && isAllowedReadPath(path) ? { path } : 'That path is not one gitlab_read may read.'
+      const raw = text(a.path, 500)
+      if (raw === null) return readRefusal('')
+      const path = normaliseReadPath(raw)
+      return isAllowedReadPath(path) ? { path } : readRefusal(raw)
     },
     run: (a, call, deps) => withProactive(deps, async (c) => ok(await c.gitlabRead(a.path, deps.residents.currentOrigin(call.residentId)))),
   }),
