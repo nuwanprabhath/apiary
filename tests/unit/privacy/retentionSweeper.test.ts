@@ -48,6 +48,7 @@ const world = (over: Partial<RetentionSweeperDeps> = {}): RetentionSweeperDeps &
     residentPrograms: { pruneOlderThanDays: async (days) => { forgotten.push(`programs:${String(days)}`); return 4 } },
     slackAwaiting: null,
     proactive: null,
+    escalations: { pruneOlderThan: (cutoff) => { forgotten.push(`escalations:${String(NOW - cutoff)}`); return 3 } },
     now: () => NOW,
     setTimer: (fn, ms) => setTimeout(fn, ms),
     clearTimer: (t) => { clearTimeout(t as NodeJS.Timeout) },
@@ -59,6 +60,13 @@ beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'apiary-sweep-')) })
 afterEach(() => { rmSync(root, { recursive: true, force: true }) })
 
 describe('the retention sweeper', () => {
+  it('prunes escalations older than the retention and reports the count', async () => {
+    const w = world()
+    const report = await createRetentionSweeper(w).runOnce()
+    expect(report.escalations).toBe(3)
+    expect(w.forgotten).toContain(`escalations:${String(30 * DAY)}`)
+  })
+
   it('has the residents\' programs prune what they keep beyond the retention, in days', async () => {
     const w = world({ settings: () => ({ dataRetentionDays: 14, residents: [{ id: 'scout' }] }) })
     const report = await createRetentionSweeper(w).runOnce()
@@ -75,7 +83,7 @@ describe('the retention sweeper', () => {
   it('drops digests of missing sessions and digests older than the retention', async () => {
     const w = world()
     const report = await createRetentionSweeper(w).runOnce()
-    expect(w.forgotten.filter((f) => !f.startsWith('programs:'))).toEqual(['missing:s1', `older:${String(30 * DAY)}`])
+    expect(w.forgotten.filter((f) => !f.startsWith('programs:') && !f.startsWith('escalations:'))).toEqual(['missing:s1', `older:${String(30 * DAY)}`])
     expect(report).toMatchObject({ missingDigests: 2, oldDigests: 1, slackAwaiting: 'skipped' })
   })
 

@@ -23,6 +23,8 @@ export interface EscalationsParts {
   control: EscalationControl
   /** Every resident status push: Regent's first non-asleep one makes it hear what is still open. */
   statuses(list: readonly { kind: string; state: string }[]): void
+  /** What the privacy sweep, purge and export reach. */
+  privacy: Pick<EscalationService, 'pruneOlderThan' | 'clear' | 'exportable'>
 }
 
 /**
@@ -54,7 +56,8 @@ export function createEscalations(o: {
   }
   const service = new EscalationService({ store: createEscalationStore(o.paths.escalationsFile), toRegent, toSession: () => o.send })
   return {
-    escalate: ({ sessionId }, input) => service.escalate({ sessionId, title: o.titleOf(sessionId) ?? sessionId }, input),
+    privacy: service,
+    escalate:({ sessionId }, input) => service.escalate({ sessionId, title: o.titleOf(sessionId) ?? sessionId }, input),
     control: { list: (status) => service.list(status), answer: (id, text) => service.answer(id, text) },
     statuses(list) {
       const now = list.some((r) => r.kind === REGENT_KIND && r.state !== 'asleep')

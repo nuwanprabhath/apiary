@@ -276,7 +276,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     chat: service.chat, plugins: service.plugins, spelling, folderBrowser, ipcState, sessionWatcher, updater,
     themeStore, themeGenerator, petStore, petService, petPlacement, activeTabs, remoteServer, remotePairing,
     virtualContents, remoteWindows, remoteClient, hostDirectory, library, accounts, knowledge, privacy,
-    residents, driving, schedules, slack, proactive, proactiveRuntime, memory, playbooks,
+    residents, driving, schedules, slack, proactive, proactiveRuntime, memory, playbooks, escalations,
     sessionTitle: sessionTitleFrom(store),
   }, store)
 }
