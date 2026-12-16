@@ -36,7 +36,7 @@ function Section({ residentId, section, query, onAction }: SectionProps): JSX.El
     <section className="ticket-section" data-testid={`ticket-section-${section.id}`}>
       <header className="ticket-section-head">
         <h3 className="ticket-section-title">
-          <button type="button" className="ticket-section-toggle" data-testid={`ticket-section-toggle-${section.id}`} aria-expanded={!collapsed} onClick={fold}>
+          <button type="button" className="ticket-section-toggle" data-testid={`ticket-section-toggle-${section.id}`} aria-expanded={open} onClick={fold}>
             <ChevronIcon expanded={open} />
             {section.title}
           </button>

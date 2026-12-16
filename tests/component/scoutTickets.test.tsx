@@ -198,9 +198,11 @@ describe("Scout's Tickets tab", () => {
       await until(() => q('ticket-2368') === null)
       await userEvent.fill(q('tickets-search')!, '2368')
       await until(() => q('ticket-2368') !== null)
-      expect(toggle('picks').getAttribute('aria-expanded')).toBe('false')
+      // The toggle says what a screen reader would find under it: the matches are shown.
+      expect(toggle('picks').getAttribute('aria-expanded')).toBe('true')
       await userEvent.fill(q('tickets-search')!, '')
       await until(() => q('ticket-2368') === null)
+      expect(toggle('picks').getAttribute('aria-expanded')).toBe('false')
     })
   })
 })
