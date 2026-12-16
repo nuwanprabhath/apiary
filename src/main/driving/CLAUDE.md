@@ -29,6 +29,16 @@ interrupt, answer a permission request, and report what watched sessions do (`Se
 - **Event text is data.** `turn-ended.text` is a session's words cut to 6000 characters; whoever
   forwards it treats it as untrusted. The log gets ids and counts, never text.
 
+## Prompt events
+
+A watched session with no live chat (a terminal) is read from its rendered screen by one shared timer
+(`every`, 20 s, running only while something is watched). When `classifyActivity` says `waiting`, the driver
+emits `{ kind: 'prompt', screen }` (the bottom 40 lines, at most 3000 characters) once per distinct prompt text,
+and again after it cleared and came back. `answerPrompt` is Regent's answer: on a terminal it re-reads the screen
+and refuses without a prompt, then types a digit (`typeKey`) or the text (`typeIntoTerminal`); on a chat it
+answers the open request. `slackDesk.ts` turns a `prompt` (and a task-less chat `permission`) into a
+`[Session prompt]` note for any driven session.
+
 ## Tests
 
 `tests/unit/driving/sessionDriver.test.ts` (fake chat, fake clock);

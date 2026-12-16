@@ -4,6 +4,8 @@ import { errorMessage } from '@shared/errors'
 import type { OfferAction } from '@shared/domain/proactive'
 import { REGENT_KIND } from '@shared/domain/residents'
 import type { DeskControls } from './deskControl'
+import { ANSWER_PROMPT_DESCRIPTION, ANSWER_PROMPT_PROPERTIES, answerAsMessage, driveAnswer, parseAnswerPrompt, type AnswerArgs } from './answerPromptInput'
+import { folderLine, NAME_MAX, parseWorktree } from './worktreeInput'
 import { fail, ok, reportSpent, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
 
 export const NOT_CONNECTED = 'Slack is not connected on this machine.'
@@ -13,7 +15,6 @@ const PROACTIVE_SLACK = 'A proactive turn does not post to Slack: offer, and Api
 const INVESTIGATIONS_NEED_MODE = 'Investigations run only while proactive mode is on, so no session was started.'
 const TASK_ID = /^\d{9,12}\.\d{1,8}$/
 const DESK_TEXT_MAX = 20000
-const NAME_MAX = 200
 const TASK_HELP = 'taskId is the Slack task id from the "[Slack task <id>]" message, like 1700000000.123456.'
 
 const taskIdSchema = { taskId: { type: 'string', description: 'The Slack task this is for, from the "[Slack task <id>]" message.' } }
@@ -106,23 +107,6 @@ function parseSessionTask(a: Record<string, unknown>): SessionArgs | string {
 
 interface StartArgs { folderId: string; text: string; worktree: WorktreeCreateRequest | null; taskId: string | null; offerId: string | null; investigate: boolean }
 
-function parseWorktree(v: unknown): WorktreeCreateRequest | null | string {
-  if (v === undefined || v === null) return null
-  const w = typeof v === 'object' ? (v as Record<string, unknown>) : {}
-  const name = text(w.name, NAME_MAX)
-  const branch = text(w.branch, NAME_MAX)
-  if (name === null || branch === null || typeof w.newBranch !== 'boolean') return 'worktree needs a name, a branch and newBranch (true or false).'
-  if (w.newBranch) {
-    const from = w.from === undefined ? undefined : text(w.from, NAME_MAX)
-    if (from === null) return 'worktree.from is a branch name.'
-    return { name, branch: from === undefined ? { kind: 'new', branch } : { kind: 'new', branch, from } }
-  }
-  return { name, branch: { kind: 'local', branch } }
-}
-
-const folderLine = (f: ReturnType<DeskControls['drive']['folders']>[number]): string =>
-  `- ${f.name} (id: ${f.id}) · ${f.branch ?? 'no branch'}${f.worktreeOf === null ? '' : ` · worktree of ${f.worktreeOf}`}`
-
 const DRIVE = 'sessions.drive' as const
 const DELEGATE = 'residents.delegate' as const
 const SLACK = 'slack.post' as const
@@ -153,6 +137,16 @@ export const DESK_TOOLS: Tool[] = [
       if (typeof s === 'string') return fail(s)
       const how = await d.drive.send(s.id, a.text, a.taskId)
       return ok(how === 'sent' ? `Sent to ${s.title}.` : `Typed into ${s.title}'s terminal; it is mid-turn, so Claude takes the message in when that turn ends. Apiary does not watch a terminal's turns.`)
+    }),
+  }),
+  tool<AnswerArgs>({
+    name: 'answer_prompt', capability: DRIVE,
+    description: ANSWER_PROMPT_DESCRIPTION,
+    inputSchema: { type: 'object', properties: { ...sessionIdSchema, ...offerIdSchema, ...ANSWER_PROMPT_PROPERTIES }, required: ['sessionId'] },
+    parse: (a) => { const id = sessionOf(a); return id === null ? 'sessionId is required.' : parseAnswerPrompt(a, id, offerIdOf(a)) },
+    run: (a, call, deps) => withWrite(deps, call.residentId, { kind: 'sendToSession', sessionId: a.sessionId, message: answerAsMessage(a) }, a.offerId, async (d) => {
+      const s = known(a.sessionId, deps)
+      return typeof s === 'string' ? fail(s) : ok(await driveAnswer(d.drive, s.id, a))
     }),
   }),
   tool<StartArgs>({

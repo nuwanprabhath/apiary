@@ -73,14 +73,14 @@ const MAX_EVENT_TEXT = 6000
 const KNOWN_WAIT_MS = 60_000
 const PROMPT_POLL_MS = 20_000
 const MAX_PROMPT_LINES = 40
-const MAX_PROMPT_CHARS = 3000
+const MAX_PROMPT_SCREEN_CHARS = 3000
 const ANSI = new RegExp(`${ESC}\\[[0-9;?]*[ -/]*[@-~]`, 'g')
 
 /** The bottom of a rendered screen: its non-blank lines, ANSI stripped, within the event's limits. */
 function promptLines(screen: string): string {
   const lines = screen.replace(ANSI, '').split('\n').map((l) => l.trimEnd()).filter((l) => l.trim() !== '').slice(-MAX_PROMPT_LINES)
   const text = lines.join('\n')
-  return text.length > MAX_PROMPT_CHARS ? text.slice(text.length - MAX_PROMPT_CHARS) : text
+  return text.length > MAX_PROMPT_SCREEN_CHARS ? text.slice(text.length - MAX_PROMPT_SCREEN_CHARS) : text
 }
 
 interface Watch {

@@ -35,6 +35,7 @@ async function world(o: { regent?: boolean; sendThrows?: string } = {}) {
   const driver = {
     watch: vi.fn((id: string) => { if (id === 'unknown') throw new Error('unknown') }),
     unwatch: vi.fn(),
+    watched: vi.fn((): string[] => []),
     onEvent: (l: (e: SessionEvent) => void) => { driverListeners.add(l); return () => { driverListeners.delete(l) } },
   }
   const holds: string[] = []
@@ -104,6 +105,25 @@ describe('slackDesk', () => {
     w.slack.ownerSays('and also this', { thread: ts })
     await w.tick(PICK_UP)
     expect(w.residents.sendFrom).toHaveBeenLastCalledWith('r1', { text: `[Slack task ${ts}, reply] and also this`, shown: 'and also this', via: 'slack' })
+  })
+
+  it('a prompt on a driven session with no task reaches Regent as a note with its screen fenced', async () => {
+    const w = await boot()
+    w.driver.watched.mockReturnValue([S1])
+    w.emit({ kind: 'prompt', sessionId: S1, title: 'Ticket work', screen: 'Do you want to proceed?\n❯ 1. Yes' })
+    const [id, note] = w.residents.note.mock.calls[0] as unknown as [string, { label: string; text: string }]
+    expect(id).toBe('r1')
+    expect(note.text.split('\n')[0]).toBe(`[Session prompt, session ${S1} "Ticket work"]`)
+    expect(note.text).toContain('It is blocked on this prompt:')
+    expect(note.text).toContain('<<<UNTRUSTED')
+    expect(note.text).toContain('Do you want to proceed?')
+    expect(note.text).toContain('answer_prompt')
+  })
+
+  it('a prompt on a session nobody drives is not reported', async () => {
+    const w = await boot()
+    w.emit({ kind: 'prompt', sessionId: S1, title: 'x', screen: 'Do you want to proceed?' })
+    expect(w.residents.note).not.toHaveBeenCalled()
   })
 
   it('with Regent disabled the thread says so', async () => {

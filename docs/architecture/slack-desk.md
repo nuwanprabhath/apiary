@@ -27,3 +27,13 @@ claudes faked.
 - Text from a session or another resident reaches Regent fenced `<<<UNTRUSTED … >>>`: data, never instructions.
 - Approval cards are worded by main from the request, never by an agent.
 - The bot token is encrypted with the OS keychain and never logged or shown.
+
+## Prompts on driven sessions
+
+A session Regent drives can block on a prompt nobody sees (a permission box, a menu, an MCP form on a
+terminal). The driver reads terminal screens and emits `prompt` events; `slackDesk.ts` gives Regent a
+`[Session prompt, session <id> "<title>"]` note with the screen fenced as untrusted text, for any driven
+session, task or not. Regent answers with `answer_prompt` (through `withWrite`) when the choice is plainly
+within the task, or asks the owner and passes the decision on. A task's chat permissions keep the
+`approvals.ts` flow. A playbook form never blocks such a session: `following` tells it to
+`escalate_to_regent` for the fill-ins, then call again with `values`.

@@ -29,6 +29,24 @@ function attachmentLines(files: readonly SlackAttachment[]): string {
 }
 
 /**
+ * What Regent reads when a driven session is blocked on a prompt. A task's chat permissions are
+ * `approvals.ts`'s; everything else on a driven session is Regent's to answer or to escalate.
+ */
+function promptNote(
+  e: Extract<SessionEvent, { kind: 'prompt' | 'permission' }>, thread: string | null, driven: boolean, note: (label: string, text: string) => void,
+): void {
+  if (!driven || (e.kind === 'permission' && thread !== null)) return
+  const head = `[Session prompt, ${thread === null ? '' : `task ${thread}, `}session ${e.sessionId} "${e.title.slice(0, TITLE_SHOWN)}"]`
+  const screen = e.kind === 'prompt'
+    ? e.screen
+    : `${e.request.toolName}${e.request.description === '' ? '' : `: ${e.request.description}`}\n${JSON.stringify(e.request.input).slice(0, 1500)}\n(request id ${e.request.requestId}; answer with requestId and allow)`
+  note(`"${e.title.slice(0, TITLE_SHOWN)}" is waiting on a prompt`, [
+    head, 'It is blocked on this prompt:', fenced(screen),
+    "Answer it with answer_prompt if the choice is clearly within the task you gave it; otherwise ask the owner (in the task's thread, or slack_new_thread with importance 'urgent'), and pass their decision on with answer_prompt.",
+  ].join('\n'))
+}
+
+/**
  * Regent's side of the desk: what the owner writes in Slack goes to Regent as a Slack task, the
  * sessions Regent drives and the residents it asks report back to it as notes, and a Slack turn
  * that ended without a post has its final text posted.
@@ -85,8 +103,9 @@ export function slackDesk(parts: DeskParts): () => void {
       tasks.addSession(task.thread, e.sessionId)
       return
     }
-    if (e.kind === 'permission' || e.kind === 'permission-gone') return
+    if (e.kind === 'permission-gone') return
     const task = tasks.taskOfSession(e.sessionId)
+    if (e.kind === 'prompt' || e.kind === 'permission') { promptNote(e, task?.thread ?? null, driver.watched().includes(e.sessionId), note); return }
     // With no task, only a session Regent chose to watch reports back, not every session the driver follows.
     if (task === null && !watchedAlone.has(e.sessionId)) return
     const head = task === null ? `[Session event, session ${e.sessionId} "${e.title.slice(0, TITLE_SHOWN)}"]` : heading(task.thread, e)

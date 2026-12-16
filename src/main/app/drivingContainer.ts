@@ -24,7 +24,7 @@ export function createDriving(o: {
   /** `TerminalService.sendPrompt`: what the chat box of a terminal tab sends through. */
   sendPrompt: (ptyId: string, text: string) => Promise<void>
   /** `PtyManager.screen` and `PtyManager.write`: a terminal's rendered screen, and keys typed into it. */
-  pty: { screen: (ptyId: string) => string; write: (ptyId: string, data: string) => boolean }
+  pty?: { screen: (ptyId: string) => string; write: (ptyId: string, data: string) => boolean }
 }): SessionDriver {
   const nameOf = (path: string): string => basename(path)
   return new SessionDriver({
@@ -36,11 +36,11 @@ export function createDriving(o: {
     },
     terminalScreen: (id) => {
       const terminal = o.chat.terminalsOf(id)[0]
-      return terminal === undefined ? null : o.pty.screen(terminal)
+      return terminal === undefined || o.pty === undefined ? null : o.pty.screen(terminal)
     },
     typeKey: (id, keys) => {
       const terminal = o.chat.terminalsOf(id)[0]
-      if (terminal === undefined) throw new Error('The session has no terminal running.')
+      if (terminal === undefined || o.pty === undefined) throw new Error('The session has no terminal running.')
       o.pty.write(terminal, keys)
     },
     session: (id) => {
