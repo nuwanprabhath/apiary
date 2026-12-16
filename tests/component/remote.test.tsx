@@ -87,6 +87,22 @@ describe('the connect dialog', () => {
       { name: 'locked.tail1.ts.net', source: 'tailscale', status: 'refused', detail: 'Tailscale reached locked.tail1.ts.net but…' },
     ]
 
+    it('the trash button removes that host: the row goes, the field keeps its text and nothing connects', async () => {
+      const { fake } = await renderApp()
+      fake.state.remoteHosts = HOSTS
+      await openDialog(fake)
+      await until(() => rows().length === 5)
+      await userEvent.fill(page.getByTestId('remote-host'), 'typed-host')
+      const trash = page.getByTestId('remote-host-forget-gone')
+      await expect.element(trash).toHaveAttribute('aria-label', 'Remove gone from this list')
+      await userEvent.click(trash)
+      await until(() => rows().length === 4)
+      expect(fake.state.remoteForgotten).toEqual(['gone'])
+      expect(rows().some((r) => r.textContent?.startsWith('gone') === true)).toBe(false)
+      expect(field().value).toBe('typed-host')
+      expect(fake.state.remoteConnects).toEqual([])
+    })
+
     it('asks for a probe on opening, and shows each host with its status, tag and the failure as the title', async () => {
       const { fake } = await renderApp()
       fake.state.remoteHosts = HOSTS

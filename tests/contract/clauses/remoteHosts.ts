@@ -30,6 +30,12 @@ export function defineRemoteHostsClauses(ctx: Ctx): void {
       expect(ctx.heard.count('remoteHostsChanged')).toBe(0)
     })
 
+    it('remoteForgetHost takes a host off the list and announces the new list', async () => {
+      await ctx.api.remoteForgetHost('lab-box')
+      expect((await ctx.api.remoteHosts(false)).map((h) => h.name)).toEqual(['work-box'])
+      expect(ctx.heard.payloads('remoteHostsChanged').at(-1)?.[0]?.map((h) => h.name)).toEqual(['work-box'])
+    })
+
     it('announces what each probe found, as it ends, and keeps the list in the same order', async () => {
       await ctx.api.remoteHosts(true)
       await vi.waitFor(() => { expect(ctx.heard.count('remoteHostsChanged')).toBe(NAMES.length) })

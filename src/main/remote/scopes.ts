@@ -253,6 +253,7 @@ export const CHANNEL_SCOPES = {
   remoteStatus: 'local',
   remoteStatusNow: 'local',
   remoteHosts: 'local',
+  remoteForgetHost: 'local',
   remoteHostsChanged: 'local',
   remoteClients: 'local',
   remoteClientsChanged: 'local',

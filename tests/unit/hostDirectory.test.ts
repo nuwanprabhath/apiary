@@ -1,5 +1,5 @@
 import { must } from './support/must'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -212,5 +212,51 @@ describe('when probes run', () => {
     while (finish.length > 0) { finish.shift()?.(); await vi.advanceTimersByTimeAsync(0) }
     expect(peak).toBe(4)
     expect(r.probes.length).toBe(10)
+  })
+})
+
+describe('forgetting a host', () => {
+  const names = (dir: HostDirectory): string[] => dir.snapshot().map((h) => h.name)
+
+  it('drops a recent host, tells listeners, and remembers it across a restart', () => {
+    const r = rig()
+    r.dir.connected('old')
+    r.dir.connected('keep')
+    const heard: string[][] = []
+    r.dir.subscribe((hosts) => { heard.push(hosts.map((h) => h.name)) })
+    r.dir.forget('old')
+    expect(names(r.dir)).toEqual(['keep'])
+    expect(heard).toEqual([['keep']])
+    expect(names(new HostDirectory(r.deps))).toEqual(['keep'])
+  })
+
+  it('hides an ssh-config or Tailscale host without touching its source, across a restart', async () => {
+    const tailscale = JSON.stringify({ Peer: { a: { DNSName: 'ts-box.net.', Online: true } } })
+    const r = rig({ sshConfig: 'Host cfg-a cfg-b\n', exec: () => Promise.resolve(tailscale) })
+    await r.dir.hosts(false)
+    r.dir.forget('cfg-a')
+    r.dir.forget('ts-box.net')
+    expect(names(r.dir)).toEqual(['cfg-b'])
+    const again = new HostDirectory(r.deps)
+    await again.hosts(false)
+    expect(names(again)).toEqual(['cfg-b'])
+  })
+
+  it('brings a hidden host back when it is connected to again, first in recent', () => {
+    const r = rig({ sshConfig: 'Host cfg-a cfg-b\n' })
+    r.dir.forget('cfg-a')
+    r.dir.connected('cfg-a')
+    expect(r.dir.snapshot().map((h) => [h.name, h.source])).toEqual([['cfg-a', 'recent'], ['cfg-b', 'ssh-config']])
+    expect(names(new HostDirectory(r.deps))).toEqual(['cfg-a', 'cfg-b'])
+  })
+
+  it('reads a remote-hosts.json from before the hidden list, and caps the hidden list at 100', () => {
+    const r = rig()
+    writeFileSync(r.deps.file, JSON.stringify({ version: 1, hosts: ['legacy'] }))
+    const dir = new HostDirectory(r.deps)
+    expect(names(dir)).toEqual(['legacy'])
+    for (let i = 0; i < 120; i++) dir.forget(`cfg-${String(i)}`)
+    const saved = JSON.parse(readFileSync(r.deps.file, 'utf8')) as { hidden: string[] }
+    expect(saved.hidden).toHaveLength(100)
   })
 })

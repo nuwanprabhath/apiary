@@ -120,6 +120,7 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     remoteNextPairingCodes: ['WXYZ-6789'],
     remoteConnectError: null,
     remoteStarts: [],
+    remoteForgotten: [],
     remoteStartError: null,
     remoteHosts: [],
     remoteProbes: {},

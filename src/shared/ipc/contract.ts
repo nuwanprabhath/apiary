@@ -575,6 +575,8 @@ export const IPC = {
   privacyPurge: invoke<[req: PurgeRequest], PurgeResult>('apiary:privacy-purge', tuple(isPurgeRequest)),
   privacyExport: invoke<[], string | null>('apiary:privacy-export', tuple()),
   privacyChanged: event<[status: PrivacyStatus]>('apiary:privacy-changed'),
+  /** Takes a host off the Open Remote Session list (the ssh config and Tailscale are never edited); `remoteHostsChanged` follows. */
+  remoteForgetHost: invoke<[host: string], void>('apiary:remote-forget-host', tuple(isRemoteHost)),
 } as const
 
 type Spec = typeof IPC

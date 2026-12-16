@@ -10,6 +10,7 @@ import { log } from '../log/logger'
 import { describeSshFailure, isLoginRefused, probeArgs } from './sshCommand'
 
 const MAX_HOSTS = 20
+const MAX_HIDDEN = 100
 const MAX_CONCURRENT_PROBES = 4
 const MAX_INCLUDE_DEPTH = 4
 const BACKGROUND_FIRST_MS = 10_000
@@ -17,7 +18,8 @@ const BACKGROUND_EVERY_MS = 10 * 60_000
 /** Where the `tailscale` CLI is looked for, in order; on macOS the second is the app's own binary. */
 export const TAILSCALE_PATHS = ['tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale']
 
-interface HostsFile { hosts: string[] }
+/** `hidden`: ssh-config and Tailscale hosts the person removed from the list (their sources are never edited). */
+interface HostsFile { hosts: string[]; hidden: string[] }
 
 /** `seq` is when the probe started, in `HostDirectory.seq` order: an older probe never replaces a newer result. */
 interface Probed { status: RemoteHostState; detail?: string; checkedAt: number; seq: number }
@@ -85,9 +87,14 @@ function parseProbe(out: string): 'ready' | 'off' | 'stopped' {
   return word === 'ready' || word === 'stopped' ? word : 'off'
 }
 
+function hostNames(raw: unknown, key: 'hosts' | 'hidden', max: number): string[] {
+  const list = isRecord(raw) && Array.isArray(raw[key]) ? (raw[key] as unknown[]) : []
+  return list.filter((h): h is string => typeof h === 'string' && isRemoteHost(h)).slice(0, max)
+}
+
+/** A file from before `hidden` (version 1) has none. */
 function parseHostsFile(raw: unknown): HostsFile {
-  const list = isRecord(raw) && Array.isArray(raw.hosts) ? (raw.hosts as unknown[]) : []
-  return { hosts: list.filter((h): h is string => typeof h === 'string' && isRemoteHost(h)).slice(0, MAX_HOSTS) }
+  return { hosts: hostNames(raw, 'hosts', MAX_HOSTS), hidden: hostNames(raw, 'hidden', MAX_HIDDEN) }
 }
 
 /**
@@ -100,6 +107,7 @@ function parseHostsFile(raw: unknown): HostsFile {
 export class HostDirectory {
   private readonly store: JsonStore<HostsFile>
   private recent: string[]
+  private hidden: string[]
   /** Invalidated by `refreshTailscale`; empty without the CLI. */
   private peers: string[] = []
   /** Invalidated by the next probe of the same host. */
@@ -112,8 +120,10 @@ export class HostDirectory {
   private timers: { first: ReturnType<typeof setTimeout>; every: ReturnType<typeof setInterval> } | null = null
 
   constructor(private readonly deps: HostDirectoryDeps) {
-    this.store = new JsonStore<HostsFile>({ file: deps.file, version: 1, parse: parseHostsFile, fallback: () => ({ hosts: [] }) })
-    this.recent = this.store.load().hosts
+    this.store = new JsonStore<HostsFile>({ file: deps.file, version: 2, parse: parseHostsFile, fallback: () => ({ hosts: [], hidden: [] }) })
+    const loaded = this.store.load()
+    this.recent = loaded.hosts
+    this.hidden = loaded.hidden
   }
 
   /** Probes the recent hosts 10 s from now and every 10 minutes after. Nothing else is ever probed unasked. */
@@ -154,8 +164,8 @@ export class HostDirectory {
       }
     }
     add(this.recent, 'recent')
-    add(this.sshConfigHosts(), 'ssh-config')
-    add(this.peers, 'tailscale')
+    add(this.sshConfigHosts().filter((n) => !this.hidden.includes(n)), 'ssh-config')
+    add(this.peers.filter((n) => !this.hidden.includes(n)), 'tailscale')
     return out
   }
 
@@ -169,11 +179,24 @@ export class HostDirectory {
   /** A connection to `host` worked: it goes first in the recent list and is known to be ready. */
   connected(host: string): void {
     this.recent = [host, ...this.recent.filter((h) => h !== host)].slice(0, MAX_HOSTS)
-    try { this.store.save({ hosts: this.recent }) } catch (error) {
-      log.warn('remote', 'could not save the recent hosts', { message: errorMessage(error) })
-    }
+    this.hidden = this.hidden.filter((h) => h !== host)
+    this.save()
     this.record(host, { status: 'ready', checkedAt: this.deps.now(), seq: ++this.seq })
     this.emit()
+  }
+
+  /** Takes `host` off the list: a recent host is deleted, any other is hidden until it is connected to again. */
+  forget(host: string): void {
+    if (this.recent.includes(host)) this.recent = this.recent.filter((h) => h !== host)
+    else if (!this.hidden.includes(host)) this.hidden = [host, ...this.hidden].slice(0, MAX_HIDDEN)
+    this.save()
+    this.emit()
+  }
+
+  private save(): void {
+    try { this.store.save({ hosts: this.recent, hidden: this.hidden }) } catch (error) {
+      log.warn('remote', 'could not save the recent hosts', { message: errorMessage(error) })
+    }
   }
 
   /** Keeps `result` only if it started after what is stored for `host`. */
