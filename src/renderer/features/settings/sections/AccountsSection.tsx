@@ -117,6 +117,7 @@ function AddAccountRow({ onLoginStarted }: { onLoginStarted: (info: NewSessionIn
         </div>
       ) : (
         <div>
+          <div className="settings-help">Run sessions as another Claude account without signing out of this one. Each account keeps its own config folder.</div>
           <button className="btn small" data-testid="account-add" onClick={() => { addEdit.hold('', false) }}>Add account…</button>
         </div>
       )}
@@ -206,6 +207,7 @@ export function AccountsSection({ onLoginStarted }: { onLoginStarted: (info: New
 
       <label className="settings-row settings-row-stacked">
         <strong>Default account</strong>
+        <span className="settings-help">New sessions start in this account. Open sessions keep the account they started in.</span>
         <select
           className="search"
           data-testid="account-default-select"

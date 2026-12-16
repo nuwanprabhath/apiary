@@ -143,12 +143,12 @@ describe('Settings → Regent → Proactive', () => {
     await until(() => saved(fake).awayDetection.awayAfterMinutes === 5)
   })
 
-  it('shadow mode says Regent only writes what it would do into Activity', async () => {
+  it('shadow mode says Regent only logs what it would have done, and which state it is in', async () => {
     const fake = await open()
-    expect(must('proactive-shadow-help').textContent).toBe('Regent only writes what it would do into Activity')
+    expect(must('proactive-shadow-help').textContent).toContain('only logs what it would have offered or done')
     await userEvent.click(page.getByRole('switch', { name: 'Shadow mode' }))
     await until(() => !saved(fake).shadow)
-    expect(must('proactive-shadow-help').textContent).not.toContain('only writes')
+    expect(must('proactive-shadow-help').textContent).toContain('Shadow mode is off')
   })
 
   it('the token field says it is not set, sends the token on Set and never shows it back', async () => {
