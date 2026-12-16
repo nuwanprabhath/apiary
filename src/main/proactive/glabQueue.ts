@@ -23,7 +23,13 @@ const READ_PATHS: RegExp[] = [
   new RegExp(`^/projects/${ID}/runners${QUERY_STRING}$`),
   new RegExp(`^/projects/${ID}/pipelines${QUERY_STRING}$`),
   new RegExp(`^/projects/${ID}/merge_requests/\\d+${QUERY_STRING}$`),
+  new RegExp(`^/projects/${ID}/merge_requests${QUERY_STRING}$`),
+  new RegExp(`^/projects/${ID}/merge_requests/\\d+/pipelines${QUERY_STRING}$`),
+  new RegExp(`^/projects/${ID}/issues/\\d+${QUERY_STRING}$`),
+  new RegExp(`^/projects/${ID}/jobs/\\d+/trace${QUERY_STRING}$`),
 ]
+const TRACE_PATH = /\/jobs\/\d+\/trace(\?|$)/
+const TRACE_LINES = 300
 const METHOD_TRICK = /(^|\s)-(X|-method|f|F|-field|-raw-field)\b/
 const CLIMBING = /\.\.|%2e/i
 
@@ -145,6 +151,14 @@ export class GlabQueue implements GlabRunner, PipelineReads {
     return this.json(['api', path], READ_TIMEOUT_MS, env)
   }
 
+  /** A job's log is text, not JSON: only its last lines come back, with a note that it was cut. */
+  private async readTrace(path: string, env?: Record<string, string>): Promise<string> {
+    if (METHOD_TRICK.test(path) || CLIMBING.test(path) || !READ_PATHS.some((re) => re.test(path))) throw new Error(`glab read refused: ${path}`)
+    const { stdout } = await this.slot(() => this.o.exec(this.o.glabPath, ['api', path], env === undefined ? { timeoutMs: READ_TIMEOUT_MS } : { env, timeoutMs: READ_TIMEOUT_MS }))
+    const lines = stdout.split('\n')
+    return lines.length <= TRACE_LINES ? stdout : `[cut: the last ${String(TRACE_LINES)} of ${String(lines.length)} lines]\n${lines.slice(-TRACE_LINES).join('\n')}`
+  }
+
   /** Regent's own reads, under the maintainer's login. */
   get(path: string): Promise<unknown> {
     return this.read(path)
@@ -153,7 +167,9 @@ export class GlabQueue implements GlabRunner, PipelineReads {
   /** The `gitlab_read` tool's reads, under the agents' read-only token. */
   async agentGet(path: string): Promise<unknown> {
     const env = await this.o.readEnv?.()
-    return this.read(path, env === undefined || Object.keys(env).length === 0 ? undefined : env)
+    const useEnv = env === undefined || Object.keys(env).length === 0 ? undefined : env
+    if (TRACE_PATH.test(path)) return this.readTrace(path, useEnv)
+    return this.read(path, useEnv)
   }
 
   async ciJob(op: 'retry' | 'cancel', project: string, jobId: number): Promise<string> {

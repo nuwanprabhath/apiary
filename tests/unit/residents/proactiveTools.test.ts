@@ -290,7 +290,7 @@ describe('proactive tools', () => {
   })
   it('gitlab_read refuses encoded dots and a percent in the project segment', async () => {
     const c = control()
-    for (const p of ['/projects/g/p/runners', '/projects/g%2F../runners', '/projects/g%2Fp%2F/runners', '/projects/g%20p/runners', '/projects/%252e%252e/runners', '/projects/%2e%2e/runners', '/projects/12%2E/runners', '/projects/g%2Fp/jobs/%2e', '/projects/12/runners%']) {
+    for (const p of ['/projects/g%2F../runners', '/projects/g%2Fp%2F/runners', '/projects/g%20p/runners', '/projects/%252e%252e/runners', '/projects/%2e%2e/runners', '/projects/12%2E/runners', '/projects/g%2Fp/jobs/%2e', '/projects/12/runners%']) {
       expect((await call('gitlab_read', { path: p }, deps(c))).isError).toBe(true)
     }
     expect(c.gitlabRead).not.toHaveBeenCalled()

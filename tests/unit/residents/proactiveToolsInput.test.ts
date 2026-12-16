@@ -1,0 +1,136 @@
+import { describe, expect, it, vi } from 'vitest'
+import { isRecord } from '@shared/guards'
+import type { NewOfferInput, Offer } from '@shared/domain/proactive'
+import type { ResidentSpace } from '../../../src/main/residents/residentSpace'
+import { toolsFor } from '../../../src/main/residents/mcp/tools'
+import type { ToolDeps } from '../../../src/main/residents/mcp/toolKit'
+import { OFFER_EXAMPLE } from '../../../src/main/residents/mcp/offerInput'
+
+vi.mock('../../../src/main/log/logger', () => ({ log: { warn: () => {}, info: () => {}, debug: () => {}, error: () => {} } }))
+
+const tools = toolsFor(['proactive.offer', 'gitlab.read'] as never)
+const offerTool = tools.find((t) => t.name === 'offer')!
+const readTool = tools.find((t) => t.name === 'gitlab_read')!
+
+const offered: NewOfferInput[] = []
+const reads: string[] = []
+const deps = {
+  residents: { currentOrigin: () => 'user', kindOf: () => 'regent' },
+  proactive: () => ({
+    offer: (i: NewOfferInput) => { offered.push(i); return { id: 'o1' } as Offer },
+    gitlabRead: async (p: string) => { reads.push(p); return '{}' },
+  }),
+} as unknown as ToolDeps
+const call = (t: typeof offerTool, args: unknown) => t.call(args, { residentId: 'regent', space: {} as ResidentSpace }, deps)
+
+const base = { group: 'mrViaSession', importance: 'important', summary: 's', why: 'w', choices: [{ kind: 'askResident', residentId: 'r', message: 'm' }] }
+const MR = { type: 'mr', project: 'ternandsparrow/paratoo-fdcp', iid: 1932 }
+
+describe('offer accepts near misses', () => {
+  it.each([
+    [{ kind: 'mr', ref: 'x' }, null],
+    [{ ref: 'ternandsparrow/paratoo-fdcp!1932' }, MR],
+    [{ type: 'mr', id: 'ternandsparrow/paratoo-fdcp:1932' }, MR],
+    [{ type: 'mr', project: 'ternandsparrow/paratoo-fdcp', id: '1932' }, MR],
+    [{ type: 'merge_request', project: 'ternandsparrow/paratoo-fdcp', iid: '1932' }, MR],
+    [{ type: 'mr', project: 'ternandsparrow/paratoo-fdcp', id: 1932 }, MR],
+    [{ type: 'job', project: 'g/p', id: '7' }, { type: 'job', project: 'g/p', id: 7 }],
+    [{ type: 'goal', id: '2f9644e0' }, { type: 'goal', id: '2f9644e0' }],
+  ])('subject %j', async (subject, want) => {
+    offered.length = 0
+    const r = await call(offerTool, { ...base, subject })
+    expect(r.isError).toBe(want === null)
+    expect(offered[0]?.subject).toEqual(want ?? undefined)
+  })
+
+  it('still refuses the rest, naming the field and the valid values', async () => {
+    const issue = await call(offerTool, { ...base, subject: { type: 'issue', id: 1 } })
+    expect(issue.isError).toBe(true)
+    expect(issue.text).toContain("subject.type 'issue' is not one of session, routine, checkBack, goal, pipeline, job, schedule, mr")
+    expect(issue.text).toContain("{ type: 'mr', project: 'group/project', iid: 123 }")
+    const group = await call(offerTool, { ...base, group: 'mr-1932', subject: MR })
+    expect(group.text).toContain("group 'mr-1932' is not one of nudgeSession, investigate, ciWrite, mrViaSession, startWork")
+    const imp = await call(offerTool, { ...base, importance: 'high', subject: MR })
+    expect(imp.text).toContain('minor, important, urgent')
+    const choice = await call(offerTool, { ...base, subject: MR, choices: [{ kind: 'nope' }] })
+    expect(choice.text).toContain("choices[0]")
+    expect(choice.text).toContain('sendToSession')
+  })
+})
+
+describe('the listed offer schema', () => {
+  // A tiny checker for the keywords the schema uses.
+  const check = (schema: Record<string, unknown>, v: unknown): boolean => {
+    if (Array.isArray(schema.oneOf)) return schema.oneOf.filter((s) => check(s as Record<string, unknown>, v)).length === 1
+    if ('const' in schema) return v === schema.const
+    if (Array.isArray(schema.enum)) return schema.enum.includes(v)
+    switch (schema.type) {
+      case 'string': return typeof v === 'string' && v.length <= ((schema.maxLength as number | undefined) ?? Infinity) && v.length >= ((schema.minLength as number | undefined) ?? 0)
+      case 'number': return typeof v === 'number'
+      case 'boolean': return typeof v === 'boolean'
+      case 'array': return Array.isArray(v) && v.length >= ((schema.minItems as number | undefined) ?? 0) && v.length <= ((schema.maxItems as number | undefined) ?? Infinity) && v.every((x) => check((schema.items ?? {}) as Record<string, unknown>, x))
+      case 'object': {
+        if (!isRecord(v)) return false
+        const props = (schema.properties ?? {}) as Record<string, Record<string, unknown>>
+        if (((schema.required ?? []) as string[]).some((k) => !(k in v))) return false
+        if (schema.additionalProperties === false && Object.keys(v).some((k) => !(k in props))) return false
+        return Object.entries(v).every(([k, x]) => props[k] === undefined || check(props[k], x))
+      }
+      default: return true
+    }
+  }
+  const schema = offerTool.inputSchema
+  const subjects = [
+    { type: 'session', id: 'a' }, { type: 'routine', id: 'a' }, { type: 'checkBack', id: 'a' }, { type: 'goal', id: 'a' },
+    { type: 'pipeline', project: 'g/p', id: 1 }, { type: 'job', project: 'g/p', id: 1 }, { type: 'schedule', project: 'g/p', id: 1 }, MR,
+  ]
+  const choices = [
+    { kind: 'sendToSession', sessionId: 's', message: 'm' }, { kind: 'startSession', folderId: 'f', message: 'm', investigate: true },
+    { kind: 'askResident', residentId: 'r', message: 'm' }, { kind: 'ciJob', op: 'retry', project: 'g/p', jobId: 3 },
+  ]
+  it.each(subjects)('validates the subject %j and the parser accepts it', async (subject) => {
+    const args = { ...base, subject }
+    expect(check(schema, args)).toBe(true)
+    expect((await call(offerTool, args)).isError).toBe(false)
+  })
+  it.each(choices)('validates the choice %j and the parser accepts it', async (choice) => {
+    const args = { ...base, subject: MR, choices: [choice] }
+    expect(check(schema, args)).toBe(true)
+    expect((await call(offerTool, args)).isError).toBe(false)
+  })
+  it('validates the example in the description and rejects a wrong shape', () => {
+    expect(check(schema, OFFER_EXAMPLE)).toBe(true)
+    expect(offerTool.description).toContain(JSON.stringify(OFFER_EXAMPLE))
+    expect(check(schema, { ...base, subject: { type: 'issue' } })).toBe(false)
+    expect(check(schema, { ...base, subject: { type: 'mr', project: 'g/p', iid: '5' } })).toBe(false)
+    expect(check(schema, { ...base, group: 'mr-1932', subject: MR })).toBe(false)
+  })
+})
+
+describe('gitlab_read normalises the path', () => {
+  const P = '/projects/ternandsparrow%2Fparatoo-fdcp'
+  it.each([
+    ['projects/ternandsparrow%2Fparatoo-fdcp/pipelines?ref=paratoo/dev/1.0.13&source=schedule&per_page=2', `${P}/pipelines?ref=paratoo%2Fdev%2F1.0.13&source=schedule&per_page=2`],
+    ['projects/20904682/pipelines?ref=paratoo/dev/1.0.13&source=schedule&per_page=2', '/projects/20904682/pipelines?ref=paratoo%2Fdev%2F1.0.13&source=schedule&per_page=2'],
+    ['projects/ternandsparrow%2Fparatoo-fdcp/pipelines', `${P}/pipelines`],
+    ['https://gitlab.com/api/v4/projects/ternandsparrow/paratoo-fdcp/merge_requests/1934', `${P}/merge_requests/1934`],
+    ['/api/v4/projects/a/b/c/merge_requests?state=opened', '/projects/a%2Fb%2Fc/merge_requests?state=opened'],
+    [`${P}/pipelines/99`, `${P}/pipelines/99`],
+    [`${P}/merge_requests/5/pipelines`, `${P}/merge_requests/5/pipelines`],
+    [`${P}/issues/12`, `${P}/issues/12`],
+    [`${P}/jobs/8/trace`, `${P}/jobs/8/trace`],
+    [`${P}/pipelines?updated_after=2026-01-01T00:00:00+10:00&x[]=a@b`, `${P}/pipelines?updated_after=2026-01-01T00%3A00%3A00%2B10%3A00&x%5B%5D=a%40b`],
+  ])('%s', async (input, want) => {
+    reads.length = 0
+    const r = await call(readTool, { path: input })
+    expect(r.isError).toBe(false)
+    expect(reads).toEqual([want])
+  })
+  it('refuses with the list and the normalised path', async () => {
+    const r = await call(readTool, { path: 'mr:ternandsparrow/paratoo-fdcp:1934' })
+    expect(r.isError).toBe(true)
+    expect(r.text).toContain('Tried: /mr:ternandsparrow/paratoo-fdcp:1934')
+    expect(r.text).toContain('/jobs/456/trace')
+    expect((await call(readTool, { path: `${P}/jobs/3/retry` })).isError).toBe(true)
+  })
+})
