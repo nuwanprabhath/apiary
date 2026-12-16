@@ -80,7 +80,7 @@ All notable changes to Apiary are documented here. Format follows
 
 ### Changed
 
-- Settings → Accounts names this computer ("work-laptop's Claude login") instead of always saying "This Mac".
+- Settings → Accounts says "This computer's Claude login" on Linux and Windows instead of always "This Mac's".
 - Regent shows "Possible matches" session cards only for a short message that starts by asking for a session ("open…", "find the session…", "where did…"). A longer question that merely contains "find" no longer brings them up.
 - A resident's answer is stamped with when it finished. A question sent while the resident was still answering now appears above the answer, not below it.
 - Scout's empty "What's for me" now says "No new comments on your tickets need you."
