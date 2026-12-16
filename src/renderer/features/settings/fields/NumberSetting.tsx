@@ -23,7 +23,7 @@ export interface NumberPreset {
  * another sibling inside that same wrapping div, and it stays owned by the section.
  */
 export function NumberSetting(
-  { testId, label, unit, min, max, value, onChange, presets }: {
+  { testId, label, unit, min, max, value, onChange, presets, help }: {
     testId: string
     label: string
     unit: string
@@ -32,6 +32,7 @@ export function NumberSetting(
     value: number
     onChange: (value: number) => void
     presets?: NumberPreset[]
+    help?: string
   },
 ): JSX.Element {
   return (
@@ -49,6 +50,7 @@ export function NumberSetting(
         />
         <span>{unit}</span>
       </label>
+      {help !== undefined && <span className="settings-help">{help}</span>}
       {presets !== undefined && (
         <div className="settings-presets">
           {presets.map((p) => (
