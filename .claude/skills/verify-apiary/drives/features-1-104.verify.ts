@@ -64,7 +64,7 @@ test('residents: Scout, erase asks first, reorder, the message box recalls what 
     await expect(residentsItem).toBeChecked()
     await expect(p.getByTestId('privacy-purge-sessionMetadata')).not.toBeChecked()
     note('purge-items', await p.getByTestId('privacy-purge-dialog').locator('label').allTextContents())
-    await expect(p.getByTestId('privacy-purge-dialog')).toContainText("Resident chats, notes and what they keep (MR desk drafts, Scout's tickets)")
+    await expect(p.getByTestId('privacy-purge-dialog')).toContainText("Resident chats, notes and what they keep (MR desk drafts, Scout's tickets, with your notes and backlog)")
     await shot(p, '2-privacy-purge')
     await p.getByTestId('privacy-purge-cancel').click()
     await p.keyboard.press('Escape')

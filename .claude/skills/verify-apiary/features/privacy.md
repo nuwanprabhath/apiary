@@ -22,17 +22,21 @@ ADR-0024.
   migration reads "Allowed — you had this on before privacy mode". Three rows are listed but not
   gated: the Claude usage meter (its own consent, ADR-0019), update checks, and your own sessions.
 - Retention, `privacy-retention` (days, 1–3650, saved at once): the daily sweeper prunes digests,
-  pasted images, scheduled-message logs and resident chat history older than this, and resident
-  folders that are no longer configured.
+  pasted images, scheduled-message logs, resident chat history and what the resident programs keep
+  older than this, Slack's waiting replies after a day, proactive mode's data, and resident folders
+  that are no longer configured (`SWEEP_STEPS` in `src/main/privacy/retentionSweeper.ts`).
 - `privacy-purge` opens `privacy-purge-dialog` (a box per item, `privacy-purge-<key>`: `searchIndex`,
   `digests`, `logs`, `residentHistory` "Resident chats, notes and what they keep (MR desk drafts,
-  Scout's tickets)", `slackMessages`, `pastedImages`, `scheduledLogs`, `sessionMetadata` "Session names
+  Scout's tickets, with your notes and backlog)", `slackMessages`, `pastedImages`, `scheduledLogs`, `sessionMetadata` "Session names
   and notes" (unchecked), `proactiveData` "Proactive mode: offers, goals, activity, learned rules
   and routines, and the GitLab token"; `privacy-purge-cancel`;
   `privacy-purge-confirm` disabled with nothing ticked), then `privacy-purge-result`. Nothing under
   the Claude config root is touched.
 - `privacy-export` opens main's folder dialog and writes `apiary-export-<date>/`, with what Scout and
-  MR Desk keep as `residents/<id>/tka.json` and `mra.json`.
+  MR Desk keep as `residents/<id>/tka.json` (Scout's tickets with your notes and backlog) and
+  `mra.json`.
+- Not covered: Regent's open escalations (`escalations.json` in userData, the sessions' summaries and
+  your answers) are in no purge item, export or sweep step.
 - Elsewhere: a resident card's `resident-digest-paused-<id>` ([residents.md](residents.md)), the
   Slack section's waiting line ([slack.md](slack.md)), and Diagnostics' "Privacy mode keeps logs at
   most 7 days."

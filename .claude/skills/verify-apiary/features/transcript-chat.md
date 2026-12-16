@@ -8,6 +8,11 @@ streams in with tool calls and permission prompts, without starting a terminal.
 - Composer (`src/renderer/features/transcript/Composer.tsx`; `composer-input`, `composer-send`,
   `composer-stop`, model pill `composer-model-pill`,
   slash commands `composer-commands` / `composer-command-search`).
+- A message Regent sent into the session starts `[From Regent]` and is labelled `from-regent` ("From
+  Regent"); a person typing that prefix gets `[From Regent?]` and no label
+  (`src/shared/domain/chat.ts`). Regent's message to a session whose terminal is busy is pasted into
+  the terminal at once (Claude takes it when its turn ends). Every session's claude also has the `escalate_to_regent` tool
+  ([playbooks.md](playbooks.md)); the stand-in never calls it.
 - Timeline (`chat-timeline`, `chat-user`, `chat-text`, `chat-tool` with `data-status`,
   `chat-permission`, `chat-permission-allow`, `chat-streaming`, `chat-queued`). Every message has a
   `message-time`; a reply's is `.message-time-inline`, floated right on its first line.

@@ -3,11 +3,14 @@
 Apiary reads the owner's messages in one Slack channel and hands them to Regent, which finds or
 starts sessions, watches them and posts the milestones back to the message's thread. Polling only
 (the Web API every few seconds, never Socket Mode), and only while Apiary is open. Main side:
-`src/main/slack/` (its `CLAUDE.md`), `src/main/desk/slackDesk.ts`; the guide is `docs/slack.md`.
+`src/main/slack/` (its `CLAUDE.md`), `src/main/desk/` (`slackDesk.ts`, and `commands.ts`,
+`approvals.ts`, `loginDesk.ts`, which take a message before Regent sees it); the guide is `docs/slack.md`.
 
 ## Sub-features
 
-- Settings → Slack (`slack-section`), every field applied at once, never through the dialog's Save:
+- Settings → Slack (`slack-section`), not part of the dialog's draft: each change goes to main at
+  once; a channel, member id or token typed but not yet sent is an open edit, which the dialog's
+  Save sends (and Cancel asks about):
   - the status line `slack-status`, `data-connection` `off` / `connecting` / `connected` / `error`,
     with one sentence ("Off.", "Connected as @bot in #channel.", "Add the bot token to connect.");
   - the switch "Take instructions from Slack" (no test id: `getByRole('switch', { name })`);
@@ -22,8 +25,17 @@ starts sessions, watches them and posts the milestones back to the message's thr
   Settings → Privacy"), has the button `slack-open-privacy`. A grant starts polling within one reconcile; a revoke stops it and keeps the
   setup; an already enabled Slack is migrated to a consent once.
 - In Slack: a top-level message from the owner starts a task (an :eyes: reaction), replies in its
-  thread belong to it; one older than 15 minutes is asked about first; `stop`, `status`, and
-  `allow` / `deny` / `allow all` for a session's permission prompt.
+  thread belong to it; one older than 15 minutes is asked about first; `status` as a top-level
+  message, `stop` as a reply in a task's thread, and `allow` / `deny` / `allow all` for a session's
+  permission prompt.
+- Sign Claude in again from Slack: when a resident's answer is Claude refusing its login, Apiary
+  posts once (at most every 6 h); a `login` reply runs `claude auth login` on the machine, posts the
+  sign-in link, takes the code from the next reply (`cancel` stops it, it gives up after 10 min) and
+  restarts the residents (`src/main/desk/loginDesk.ts`).
+- Regent can start a thread of its own (`slack_new_thread`, `src/main/residents/mcp/notifyTools.ts`);
+  the owner's replies there come back to Regent as a task. In the owner's own turn it always posts;
+  otherwise only what the Proactive Slack reach allows for the current presence (only urgent with
+  proactive mode off), at most one post per 15 minutes (urgent exempt) and 12 a day.
 - In Regent's popup a message that came from Slack is labelled `resident-via` ("via Slack"), and
   Apiary's notes are `resident-note` chips ([residents.md](residents.md)).
 - Files attached to an owner's message (a file-only one too) are downloaded to
@@ -44,6 +56,13 @@ Open Settings by sending `apiary:open-settings-dialog`, click `settings-nav-slac
 workspace: `slack-status` reads `data-connection="off"`; turning the switch on with no token makes it
 `error`, "Add the bot token to connect."; turning it off again makes it `off`.
 `drives/features-1-89.verify.ts` does exactly this. `slack.json` in userData holds what was set.
+`drives/features-1-113.verify.ts` types a member id into `slack-owner` without Enter and presses the
+dialog's Save (proof: `ownerId` in `slack.json`). A channel cannot be proved the same way without a
+token: main looks it up in Slack first and leaves `channel` null with an error.
+`slack_new_thread` can be driven with `launchProactive` + `connectSlack` (a `fake-claude-resident`
+`mcp` step calling it; the post lands on `fakeSlackServer`) but no drive does yet; the rate limits are
+in `tests/unit/residents/notifyTools.test.ts`. The `login` reply needs the real `claude auth login`
+(the stand-in has no `auth`): `tests/unit/desk/loginDesk.test.ts` only.
 
 ## Gotchas
 

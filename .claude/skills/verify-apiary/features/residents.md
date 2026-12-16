@@ -63,6 +63,30 @@ the bundled `tka` (kinds in `src/main/residents/kinds.ts`, ids `regent`, `mr-des
   popup, "Mark updates read" (`seen-all`) and "Scout now" (`check-now`) do not. While a long step
   runs, the pill shows `resident-progress-count` ("128/412 · 7 min left") and
   `resident-progress-bar`, and the card's Now row says it in words.
+- Scout's popup has tabs Chat and Tickets (`proactive-tab-chat`, `proactive-tab-tickets`; Regent's are
+  Chat, Offers, Goals, Activity). Each tab and each menu item carries an info icon: hover or focus a
+  tab's for `proactive-tab-info-<id>`, a menu item's for `menu-info-card`. Each popup remembers its
+  own last tab, per window and in memory only (a restart opens Chat). The popup's size is shared by
+  every window (localStorage `apiary.residentPopupSize`); where it sits stays each window's own.
+- Tickets (`tickets-tab`, `src/renderer/features/residents/scout/TicketsTab.tsx`) runs the bundled
+  `tka list --json` in Scout's space (`TKA_STATE_DIR=<userData>/residents/<id>/tka/state`, the
+  `tka.db` there). Sections `ticket-section-<id>` (`picks`, `data-loss`, `clarify`, `dropped`,
+  `stale-others`, `check-first`, `probably-fixed`) with `ticket-section-count-<id>`; rows
+  `ticket-<iid>` (`data-backlog`) with `ticket-link-<iid>`, a note (`ticket-note-edit-<iid>`,
+  `ticket-note-input`, shown as `ticket-note-<iid>`; Enter or blur saves, Escape cancels, empty
+  removes) and `ticket-backlog-<iid>` (the row leaves the list). "Show backlog (N)",
+  `ticket-backlog-switch-<id>`, is per section. `tickets-search` finds by `#iid`, title or note
+  across every section, backlogged ones included; Escape clears it. `tickets-refresh` reads again;
+  `tickets-empty` when tka has no sections. Notes and backlog stay on the machine.
+- A section heading, `ticket-section-toggle-<id>` (`aria-expanded`), folds and unfolds it. Each fold
+  is remembered across restarts in localStorage `apiary.ticketSectionCollapsed`
+  (`{"<residentId>:<sectionId>":"on"}`; the backlog switches in `apiary.ticketBacklogShown`). While a
+  search is typed a folded section shows its matches, with `aria-expanded` still `false`; a section
+  with no match is hidden.
+- A resident's answer that says reply `approve !1922` gets a `resident-reply-button` (aria-label
+  "Reply <text>") that sends it, only on the newest finished answer, disabled once pressed. An image
+  pasted into the popup shows as its picture under your words (`resident-msg-images`) and opens large
+  on a click.
 - Reorder: "Reorder residents" in the badge menu or the status bar's menu
   (`context-menu-reorder-residents`) puts the badges in a dashed group, `resident-reorder`, with
   `resident-reorder-done`; badges get `data-reordering="true"` (and `data-drop` while dragged over).
@@ -89,6 +113,10 @@ reads the menu, opens MR Desk's setup banner and reads the message times.
 `drives/features-1-104.verify.ts` adds Scout and reads its badge, setup row and menu, opens and
 cancels "Erase stored data", reorders the residents with the arrow key (proof: the badge order and
 `residents` in `settings.json`), and recalls two sent messages with Up and Down.
+`drives/features-1-113.verify.ts` seeds a Scout `tka.db` with tka's own test helpers (python3 with
+`PYTHONPATH=resources/residents/tka`), opens Tickets, folds Top picks, relaunches and finds it still
+folded, then searches into the folded section (proof: `aria-expanded`, the rows, the localStorage
+key).
 
 ## Gotchas
 
@@ -97,7 +125,11 @@ cancels "Erase stored data", reorders the residents with the arrow key (proof: t
   `tests/component/residentBadge.test.tsx` and `tests/unit/residents/`).
   `residents.spec.ts` drives MR Desk with `tests/fixtures/bin/fake-glab*.sh` and python3, and so do its
   count, the desk and the `resident-pending` drafts.
-- e2e specs this mirrors: `residents.spec.ts`, `regent.spec.ts`.
+- e2e specs this mirrors: `residents.spec.ts`, `regent.spec.ts`. The Tickets tab has no e2e spec:
+  `tests/component/scoutTickets.test.tsx` and `tests/component/ui/scoutTickets.ui.test.tsx`.
+- Tickets always runs the bundled `tka` (no stand-in), so a drive writes the `tka.db` itself after
+  launch (Scout with `project` and `repoPath` options, so `prepare` writes `tka/config.json`) and
+  presses `tickets-refresh`. `userDataFiles` cannot do it: it writes no parent folders.
 - To make the Regent answer with chosen markdown (a table, a code block), wrap
   `tests/fixtures/fake-claude-resident.mjs` with `FAKE_RESIDENT_SCENARIOS` naming a file whose
   scenario's `text` step is the answer (`features-1-91` does).

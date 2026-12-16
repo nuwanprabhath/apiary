@@ -1,7 +1,7 @@
 # Status bar and Claude usage
 
-The bar along the bottom of the window (`status-bar`): plugins' items (`status-item-<plugin>-<id>`),
-window buttons, the activity indicator, the residents' badges, and at the right end the plugins' items:
+The bar along the bottom of the window (`status-bar`), left to right: window buttons, the activity
+indicator, the residents' badges, and at the right end the plugins' items (`status-item-<plugin>-<id>`):
 the Claude usage item (5-hour and weekly limits) and `status-item-remote-clients-connected` ("N remote"
 while remote windows are connected; `remote-clients` is the Settings row, not the bar item).
 

@@ -5,7 +5,9 @@ A dialog with a section nav (`settings-nav-<section>`: `sessions`, `playbooks`, 
 `diagnostics`;
 the ids are built at runtime, so grep finds `settings-nav-${id}`). Most sections save with
 `settings-save`; themes (and their working-animation rows), pets, accounts, residents, Slack and privacy
-apply at once (Slack's fields on Enter or blur). In a remote window, playbooks, residents and Slack edit the
+apply at once (Slack's fields on Enter or blur; a typed field not yet sent is an open edit, which
+Save sends), and so do General's "Ask before closing a window with more than one tab" and "Start
+Apiary when I log in". In a remote window, playbooks, residents and Slack edit the
 work machine's, themes and pets are this screen's, and a machine switch (`settings-machine-switch`)
 says which.
 
@@ -19,6 +21,14 @@ says which.
 - General also holds remote access (`setting-remote-access`, `setting-remote-pairing`, see
   [remote.md](remote.md)), the claude path, the proofing language, the system title bar, chat mode
   (`setting-transcript-chat`, `setting-new-sessions-in-chat`) and XWayland on Linux.
+- General's "Ask before closing a window with more than one tab" (`setting-confirm-close-window`,
+  `confirmCloseWindowWithTabs`, on by default; the dialog itself is in
+  [panes-and-terminal.md](panes-and-terminal.md)) and "Start Apiary when I log in"
+  (`setting-open-at-login`, `openAtLogin`; a macOS login item, or `~/.config/autostart/apiary.desktop`
+  on Linux, `src/main/app/loginItem.ts`). Both save at once and are hidden while viewing a work
+  machine's settings. In a dev or e2e run the login box is disabled ("Only in an installed Apiary.")
+  and `applyLoginItem` does nothing unpackaged, so no drive here can touch the OS; the real check is
+  `tests/remote/autostart/run.sh` on a packaged `.deb`.
 - General's "Hide tool calls" (`setting-hide-tool-call-io`) saves to library state
   (`library-state.json`), never `settings.json`; in a remote window it edits the work machine's.
 - Settings search (`settings-search`): matching settings listed under their section headings
@@ -45,7 +55,9 @@ await h.page.getByTestId('settings-save').click()
 
 Proof: the behaviour the setting changes (search falls back to titles), and `settings.json` in
 `app.getPath('userData')` holding the new value (`schemaVersion` 4, `SETTINGS_VERSION` in `src/main/settings.ts`). For "Hide tool calls", the
-proof is `hideToolCallIo` in `library-state.json`.
+proof is `hideToolCallIo` in `library-state.json`. `drives/features-1-113.verify.ts` unticks and
+reticks `setting-confirm-close-window` (proof: `confirmCloseWindowWithTabs` in `settings.json`) and
+reads the login box disabled.
 
 ## Gotchas
 

@@ -45,8 +45,16 @@ path.
   `resume-handoff-now` and `resume-handoff-cancel`.
 - Several shells per session: `terminal-add`, the list `terminal-list-toggle` with a
   `terminal-tab-row` each (`terminal-tab-rename`, `terminal-tab-delete`); a hidden shell's id is
-  `terminal-shell-<tabKey>-<id>`. A terminal's right-click menu is `terminal-menu` (Copy, Paste).
+  `terminal-shell-<tabKey>-<id>`. A terminal's right-click menu is `terminal-menu` (Copy, Paste, Select all, Clear).
 - Suspend asks first, then shows `terminal-suspended` with `terminal-resume`.
+- Closing a window with two tabs or more by its X or Cmd+W asks first: `window-close-dialog` ("Close
+  this window and its N tabs?"), `window-close-cancel` (focused first), `window-close-confirm` and
+  `window-close-dont-ask`. Settings → General's `setting-confirm-close-window` turns it off. Quitting
+  never asks, nor does a remote window (`src/main/windows/closeConfirm.ts`).
+- File → Reopen Closed Window lists the last 10 windows closed while others stayed open, by their
+  tabs and the time they closed, and reopens one with its tabs and columns; the list survives a
+  restart (`src/main/app/closedWindowsMenu.ts`). A native menu: reach it in main through
+  `Menu.getApplicationMenu()`, or the custom title bar with `windowChrome: 'custom'`.
 - The rail's own controls: `pane-rail-collapse`, `pane-rail-expand`, `pane-rail-tab`, `pane-rail-more`.
 
 ## How to get to it (user POV)
@@ -67,6 +75,11 @@ The picker opens on hover (and on a click of `session-tab-layout`), which can mi
 settles; retry it the way `openPickerOn` in `paneLayouts.spec.ts` does
 (`expect(async () => { hover; visible }).toPass()`).
 
+The close confirm: open two tabs, then
+`h.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].close() })`; expect
+`window-close-dialog`, click `window-close-cancel`, and the window count stays 1
+(`drives/features-1-113.verify.ts`, which also reads the terminal menu's items).
+
 Proof: `content`'s `data-preset`, which pane holds which tab, and text still in the shell after a
 move (the pty belongs to main, so output must survive a remount).
 
@@ -79,5 +92,6 @@ move (the pty belongs to main, so output must survive a remount).
   unless `claudeBin` says otherwise.
 - Extra sessions for a drive (`extraSessions`) each need their own `sessionId` and a `firstPrompt`,
   or the import shows none of them; `drives/features-1-89.verify.ts` opens three long-titled ones.
+- `h.close()` (helpers' close) presses `window-close-confirm` itself when a window has two tabs.
 - Typing into a terminal needs a click on it first to focus xterm; a left click anywhere on the
   `terminal-*` host does it, the strip around xterm's rows included (`TerminalView.tsx` `handleMouseDown`).

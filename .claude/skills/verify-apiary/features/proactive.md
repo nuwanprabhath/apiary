@@ -15,6 +15,22 @@ what it would do into Activity) until the person turns that off. Main side: `src
   (`proactive-hours`, `proactive-day-<n>`, `proactive-work-start`, `proactive-quiet-start`), Slack reach
   (`proactive-slack-away`, `proactive-slack-outside`), limits (`proactive-limits`), routines
   (`proactive-routines-card`) and the GitLab token card (`proactive-token-card`). Every control saves at once.
+- Holiday (`proactive-holiday`, in the Hours card): `proactive-away-from` and `proactive-away-to` are
+  date inputs; once both are set and valid, `proactive.away = {"from":"YYYY-MM-DD","to":"YYYY-MM-DD"}`
+  is saved and `proactive-away-summary` reads "Away 10 Jan 2027 – 20 Jan 2027". An end before the
+  start ("The end date is before the start date.") or more than 366 days shows `proactive-away-error`
+  (role alert) and saves nothing. `proactive-away-clear` empties both and saves `null`. Every day and
+  hour in the range, weekends too, counts as away (`src/main/proactive/presence.ts`); Regent sees it in
+  its `apiary_status` tool's text ("Away (holiday) until …"), which has no test id.
+- Regent's tools for this (`src/main/residents/mcp/`): `offer`, `send_brief`, `track_goal`,
+  `watch_item`, `gitlab_read` (it takes `group/project` unencoded, with or without `/api/v4` or a
+  leading slash, and reads a pipeline, an MR's pipelines, the MR list, an issue and a job's log), and
+  `slack_new_thread` ([slack.md](slack.md)). In a turn Regent starts on its own `slack_post` and
+  `finish_task` are refused and `gitlab_read` needs the GitLab watching consent.
+- Escalations: every Claude session Apiary starts gets `escalate_to_regent`
+  ([playbooks.md](playbooks.md)); Regent receives a `[Session escalation]` turn and answers with
+  `answer_escalation`, which reaches only that session; `list_escalations` shows the open ones, kept in
+  `escalations.json`.
 - Regent's popup (`resident-badge-regent`, `resident-popup`) has tabs `proactive-tab-chat`, `-offers`,
   `-goals`, `-activity`; `proactive-offer-count` is the badge. An offer is `offer-<id>` with
   `data-state` (`offered`, `approved`, `reported`, `declined` …), buttons Yes / No / Edit… (or numbered
@@ -38,6 +54,12 @@ is a JSON file, every call is logged), and a Slack over loopback HTTP (`tests/fi
 Regent, answers Yes in the Offers tab and checks the glab log. Specs: `tests/e2e/proactive.spec.ts`.
 
 ## Gotchas
+
+- `fake-claude-resident.mjs`'s `mcp` steps call any of Regent's tools by name, so `slack_new_thread`,
+  `list_escalations` and `answer_escalation` can be called; with no escalation open the last two only
+  answer empty or refuse. `escalate_to_regent` is unreachable here: it is a worker session's tool, on
+  that session's own token, and the chat stand-in (`fake-claude-chat.mjs`) makes no MCP calls; it is
+  covered by `tests/unit/escalations/`, `tests/unit/residents/escalationTools.test.ts` and `tests/unit/playbooks/`.
 
 - A routine fires when its time is already past today, so a spec sets the time to a minute ago and moves no clock.
 - Outside work hours with quiet hours elsewhere is what sends important offers to Slack: the world sets
