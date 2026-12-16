@@ -55,6 +55,16 @@ describe('gitlab_read', () => {
       expect(read.status).toBe('failed')
     } finally { gitlabAnswer = null }
   })
+
+  it('hands a job trace over as plain text, keeping its end', async () => {
+    const { control } = build({})
+    gitlabAnswer = `${'x'.repeat(40000)}\nlast line: FAIL qselect`
+    try {
+      const read = await control.gitlabRead('/projects/1/jobs/2/trace', 'user')
+      expect(read.endsWith('last line: FAIL qselect')).toBe(true)
+      expect(read).not.toContain('\\n')
+    } finally { gitlabAnswer = null }
+  })
 })
 
 describe('the proactiveRegent consent', () => {
