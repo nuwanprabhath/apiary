@@ -1,6 +1,7 @@
 import type { WorktreeCreateRequest } from '@shared/domain/git'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
 import { errorMessage } from '@shared/errors'
+import { ignoreErrors } from '@shared/ignoreErrors'
 import type { OfferAction } from '@shared/domain/proactive'
 import { REGENT_KIND } from '@shared/domain/residents'
 import type { DeskControls } from './deskControl'
@@ -37,6 +38,11 @@ function optionalTask(v: unknown): string | null | { problem: string } {
   return typeof v === 'string' && TASK_ID.test(v) ? v : { problem: TASK_HELP }
 }
 
+/** Whether the desk says so; a desk that cannot be read says no, and the call goes on to its own checks. */
+function serves(deps: ToolDeps, ask: (slack: DeskControls['slack']) => boolean): boolean {
+  return ignoreErrors(() => { const d = deps.desk?.() ?? null; return d !== null && ask(d.slack) }, 'an unreadable desk means no task authority; the gate decides') ?? false
+}
+
 /**
  * A tool that acts. In a proactive turn the gate comes first (it spends the offer it allows);
  * whatever then happens is reported on that offer, so an approval is never left `delegated`.
@@ -50,6 +56,8 @@ async function withWrite(
   const kind = deps.residents.kindOf(residentId)
   if (kind === null) return fail(UNKNOWN_CALLER)
   if (kind !== REGENT_KIND) return withDesk(deps, (d) => body(d, null))
+  // The person's task covers its own sessions, whatever the turn became (a session note can make it `note`).
+  if (action.kind === 'sendToSession' && serves(deps, (s) => s.servesSession(action.sessionId, residentId))) return withDesk(deps, (d) => body(d, null))
   const origin = deps.residents.currentOrigin(residentId)
   const control = deps.proactive?.() ?? null
   if (control === null) {
@@ -71,7 +79,9 @@ async function withWrite(
 }
 
 /** A refusal for Regent's proactive turn, whose Slack output goes through offers and the brief (`proactiveSlack`); null otherwise. */
-function notProactive(deps: ToolDeps, residentId: string): ToolResult | null {
+function notProactive(deps: ToolDeps, residentId: string, taskId: string): ToolResult | null {
+  // A post into the thread of a task the person opened and this resident serves is the task's own output, whatever opened the turn.
+  if (serves(deps, (s) => s.servesTask(taskId, residentId))) return null
   if (deps.residents.kindOf(residentId) !== REGENT_KIND || deps.residents.currentOrigin(residentId) !== 'proactive') return null
   return fail(PROACTIVE_SLACK)
 }
@@ -270,7 +280,7 @@ export const DESK_TOOLS: Tool[] = [
       if (typeof task !== 'string') return TASK_HELP
       return body === null ? `text is 1 to ${String(DESK_TEXT_MAX)} characters.` : { taskId: task, text: body }
     },
-    run: (a, call, deps) => notProactive(deps, call.residentId) ?? withDesk(deps, async (d) => { await d.slack.post(a.taskId, a.text); return ok('Posted.') }),
+    run: (a, call, deps) => notProactive(deps, call.residentId, a.taskId) ?? withDesk(deps, async (d) => { await d.slack.post(a.taskId, a.text); return ok('Posted.') }),
   }),
   tool<{ taskId: string; summary: string }>({
     name: 'finish_task', capability: SLACK,
@@ -282,7 +292,7 @@ export const DESK_TOOLS: Tool[] = [
       if (typeof task !== 'string') return TASK_HELP
       return body === null ? `summary is 1 to ${String(DESK_TEXT_MAX)} characters.` : { taskId: task, summary: body }
     },
-    run: (a, call, deps) => notProactive(deps, call.residentId) ?? withDesk(deps, async (d) => { await d.slack.finish(a.taskId, a.summary); return ok('Task finished.') }),
+    run: (a, call, deps) => notProactive(deps, call.residentId, a.taskId) ?? withDesk(deps, async (d) => { await d.slack.finish(a.taskId, a.summary); return ok('Task finished. A reply in the thread reopens it.') }),
   }),
   tool<Record<string, never>>({
     name: 'list_tasks', capability: SLACK,

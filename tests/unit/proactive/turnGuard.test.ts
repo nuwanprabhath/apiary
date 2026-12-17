@@ -9,7 +9,7 @@ import { hookDecision, writeTurnOrigin } from '../../../src/main/proactive/turnG
 const SCRIPT = resolve(__dirname, '../../../resources/residents/regent/turn-guard.mjs')
 
 describe('the proactive turn guard', () => {
-  it.each(['mcp__apiary__offer', 'mcp__apiary__gitlab_read', 'Read', 'Grep', 'Glob'])('allows %s in a proactive turn', (t) => {
+  it.each(['mcp__apiary__offer', 'mcp__apiary__gitlab_read', 'Read', 'Grep', 'Glob', 'ToolSearch'])('allows %s in a proactive turn', (t) => {
     expect(hookDecision('proactive', t)).toBe('allow')
   })
   it.each(['Bash', 'Write', 'Edit', 'Agent', 'WebFetch', 'mcp__claude_ai_Gitlab__create_note', 'NotebookEdit'])('denies %s in a proactive turn', (t) => {

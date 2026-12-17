@@ -75,13 +75,13 @@ export function slackDesk(parts: DeskParts): () => void {
     }
   }
 
-  const handler = async (m: { thread: string; text: string; kind: 'task' | 'reply'; files: SlackAttachment[] }): Promise<boolean> => {
+  const handler = async (m: { thread: string; text: string; kind: 'task' | 'reply'; files: SlackAttachment[]; reopened?: boolean }): Promise<boolean> => {
     const id = regentId()
     if (id === null) return false
     tasks.addResident(m.thread, id)
     lastThread = m.thread
     posted.delete(m.thread)
-    const said = m.kind === 'task' ? `[Slack task ${m.thread}] ${m.text}` : `[Slack task ${m.thread}, reply] ${m.text}`
+    const said = m.kind === 'task' ? `[Slack task ${m.thread}] ${m.text}` : `[Slack task ${m.thread}, reply${m.reopened === true ? ` (reopened ${m.thread})` : ''}] ${m.text}`
     const text = `${said}${attachmentLines(m.files)}`
     const shown = m.files.length === 0 ? m.text : `${m.text}\n[Attached: ${m.files.map((f) => f.name).join(', ')}]`.trim()
     try {

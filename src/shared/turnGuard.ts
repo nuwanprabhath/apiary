@@ -1,5 +1,5 @@
 const KNOWN = new Set(['user', 'slack', 'note', 'cycle', 'own', 'proactive', 'investigation'])
-const proactiveAllowed = (tool: string): boolean => tool.startsWith('mcp__apiary__') || tool === 'Read' || tool === 'Grep' || tool === 'Glob'
+const proactiveAllowed = (tool: string): boolean => tool.startsWith('mcp__apiary__') || tool === 'Read' || tool === 'Grep' || tool === 'Glob' || tool === 'ToolSearch'
 
 /**
  * Whether a tool may run, given the origin text in a resident's `turn.json` (null when the file is

@@ -37,7 +37,7 @@ function control(over: Partial<ProactiveControl> = {}) {
   } satisfies ProactiveControl
 }
 /** `origin` is what Regent's own turn started from; any other resident is on a person's request. */
-function deps(c: ProactiveControl | null, driveOver: Partial<DeskControls['drive']> = {}, origin: ResidentTurnOrigin = 'proactive', kinds: Record<string, string> = { regent: 'regent', 'res-1': 'mr-desk' }): ToolDeps {
+function deps(c: ProactiveControl | null, driveOver: Partial<DeskControls['drive']> = {}, origin: ResidentTurnOrigin = 'proactive', kinds: Record<string, string> = { regent: 'regent', 'res-1': 'mr-desk' }, slackOver: Partial<DeskControls['slack']> = {}): ToolDeps {
   return {
     knowledge: null, session: (id) => (id === SID ? { title: 'T' } : null), openSession: () => {}, openTabs: () => [], focusedWindow: () => null,
     residents: { statusText: () => '', setAttention: () => {}, setActivity: () => {}, names: () => [{ id: 'regent', name: 'Regent', kindId: 'regent', state: 'idle', setupNeeded: null }, { id: 'res-1', name: 'MR desk', kindId: 'mr-desk', state: 'idle', setupNeeded: null }], ask: () => ({ id: 'res-1', name: 'MR desk' }), check: () => ({ id: 'res-1', name: 'MR desk' }), kindOf: (id) => kinds[id] ?? null, currentOrigin: (id) => (id === 'regent' ? origin : 'user') },
@@ -47,11 +47,11 @@ function deps(c: ProactiveControl | null, driveOver: Partial<DeskControls['drive
         folders: () => [], send: async () => 'sent' as const, start: async () => ({ sessionId: asSessionId(SID), folderName: 'f' }),
         interrupt: () => {}, watch: () => {}, unwatch: () => {}, watching: () => [], answerPrompt: async () => '', ...driveOver,
       },
-      slack: { post: async () => {}, newThread: async () => '1700000001.000001', finish: async () => {}, openTasks: () => [], addResident: () => {}, servesOpenTask: () => false },
+      slack: { post: async () => {}, newThread: async () => '1700000001.000001', finish: async () => {}, openTasks: () => [], addResident: () => {}, servesOpenTask: () => false, servesTask: () => false, servesSession: () => false, ...slackOver },
     }),
   }
 }
-const ALL = toolsFor(['proactive.offer', 'gitlab.read', 'gitlab.ci', 'sessions.drive', 'residents.delegate'])
+const ALL = toolsFor(['proactive.offer', 'gitlab.read', 'gitlab.ci', 'sessions.drive', 'residents.delegate', 'slack.post'])
 const call = (name: string, args: unknown, d: ToolDeps) => {
   const t = ALL.find((x) => x.name === name)
   if (t === undefined) throw new Error(`no tool ${name}`)
@@ -296,5 +296,35 @@ describe('proactive tools', () => {
       expect((await call('gitlab_read', { path: p }, deps(c))).isError).toBe(true)
     }
     expect(c.gitlabRead).not.toHaveBeenCalled()
+  })
+
+  describe('a Slack task\'s own outputs, whatever the turn origin', () => {
+    const TASK = '1700000000.123456'
+    const kinds = { regent: 'regent' }
+    const serving = { servesTask: (t: string) => t === TASK, servesSession: (s: string) => s === SID }
+    const posted = vi.fn(async () => {})
+    it('slack_post and finish_task for an open served task run in a proactive turn', async () => {
+      const d = deps(control(), {}, 'proactive', kinds, { ...serving, post: posted, finish: posted })
+      expect(await call('slack_post', { taskId: TASK, text: 'hi' }, d)).toEqual({ text: 'Posted.', isError: false })
+      expect((await call('finish_task', { taskId: TASK, summary: 'done' }, d)).text).toBe('Task finished. A reply in the thread reopens it.')
+    })
+    it('slack_post for a task not open or not served is still refused as a proactive turn', async () => {
+      const r = await call('slack_post', { taskId: '1700000000.999999', text: 'hi' }, deps(control(), {}, 'proactive', kinds, serving))
+      expect(r).toEqual({ text: 'A proactive turn does not post to Slack: offer, and Apiary reaches the owner with it.', isError: true })
+    })
+    it('send_to_session and interrupt_session on a served task\'s session skip the gate, in a note turn too', async () => {
+      const gate = vi.fn((): ReturnType<ProactiveControl['gate']> => ({ ok: false, why: 'Shadow mode is on.' }))
+      const send = vi.fn(async () => 'sent' as const)
+      const d = deps(control({ gate }), { send }, 'note', kinds, serving)
+      expect((await call('send_to_session', { sessionId: SID, text: 'go' }, d)).isError).toBe(false)
+      expect((await call('interrupt_session', { sessionId: SID }, d)).isError).toBe(false)
+      expect(send).toHaveBeenCalled()
+      expect(gate).not.toHaveBeenCalled()
+    })
+    it('a session with no open task is still gated', async () => {
+      const gate = vi.fn((): ReturnType<ProactiveControl['gate']> => ({ ok: false, why: 'Shadow mode is on.' }))
+      const r = await call('send_to_session', { sessionId: SID, text: 'go' }, deps(control({ gate }), {}, 'note', kinds))
+      expect(r).toEqual({ text: 'Shadow mode is on.', isError: true })
+    })
   })
 })

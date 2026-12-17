@@ -20,6 +20,8 @@ export interface SlackInbound {
   kind: 'task' | 'reply'
   /** The files attached to the message, saved or with why not. */
   files: SlackAttachment[]
+  /** A reply that opened a task the resident had finished. */
+  reopened?: boolean
 }
 
 /** The repository a post to `thread` (null: the channel) links its `#12` and `!34` to; null links none. */
@@ -414,9 +416,10 @@ export class SlackBridge {
       if (after !== null && compareTs(r.ts, after) <= 0) continue
       if (isOwnerMessage(r, this.store.state.ownerId) && (untracked === null || untracked.counts(r))) {
         this.lastActivityAt = this.now()
+        const reopened = this.tasks.get(thread)?.state === 'done'
         this.tasks.open(thread, this.tasks.get(thread)?.text ?? untracked?.text ?? '')
         await this.receive(channel, thread, r.ts)
-        await this.deliver(channel, { thread, ts: r.ts, text: slackToPlain(r.text), kind: 'reply', files: await this.saveFiles(thread, r.ts, r.files) })
+        await this.deliver(channel, { thread, ts: r.ts, text: slackToPlain(r.text), kind: 'reply', files: await this.saveFiles(thread, r.ts, r.files), ...(reopened ? { reopened } : {}) })
       }
       this.tasks.setLastReply(thread, r.ts)
     }

@@ -19,7 +19,7 @@ function controls() {
     answerPrompt: vi.fn(async () => 'Chose option 2 in Spec failures; the prompt is gone.'),
     interrupt: vi.fn(), watch: vi.fn(), unwatch: vi.fn(), watching: vi.fn(() => ['one']),
   }
-  const slack = { post: vi.fn(async () => {}), newThread: vi.fn(async () => '1700000001.000001'), finish: vi.fn(async () => {}), openTasks: vi.fn(() => ['t']), addResident: vi.fn(), servesOpenTask: vi.fn(() => true) }
+  const slack = { post: vi.fn(async () => {}), newThread: vi.fn(async () => '1700000001.000001'), finish: vi.fn(async () => {}), openTasks: vi.fn(() => ['t']), addResident: vi.fn(), servesOpenTask: vi.fn(() => true), servesTask: vi.fn(() => true), servesSession: vi.fn(() => false) }
   return { drive, slack, desk: { drive, slack } satisfies DeskControls }
 }
 
