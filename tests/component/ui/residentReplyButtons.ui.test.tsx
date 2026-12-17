@@ -20,7 +20,7 @@ describe('UI: reply buttons', () => {
     })
     await until(() => document.querySelector('[data-testid="resident-badge-regent"]') !== null)
     await userEvent.click(document.querySelector('[data-testid="resident-badge-regent"]')!)
-    await until(() => document.querySelectorAll('[data-testid="resident-reply-button"]').length === 2)
+    await until(() => document.querySelectorAll('[data-testid="resident-reply-chip"]').length === 2)
     await reviewUi('resident reply buttons', { widths: [620, 1000], within: popup, themes: ['default', 'glass'] })
   })
 })

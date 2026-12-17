@@ -128,7 +128,7 @@ export function kindOf(id: ResidentKindId): ResidentKind { return unwired.get(id
 export function kindInfos(): ResidentKindInfo[] {
   return unwired.all().map((k) => ({
     id: k.id, defaultName: k.defaults.name, blurb: k.blurb, optionFields: k.optionFields.map((f) => ({ ...f })),
-    digests: k.digests, appearance: k.appearance, cycleMinutes: k.cycle?.everyMinutes ?? null,
+    digests: k.digests, approvesMrs: k.capabilities.includes('gitlab.approve'), appearance: k.appearance, cycleMinutes: k.cycle?.everyMinutes ?? null,
   }))
 }
 

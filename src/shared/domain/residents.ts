@@ -293,6 +293,8 @@ export interface ResidentKindInfo {
   optionFields: ResidentOptionField[]
   /** Whether it drives the background digest (so the lookback and Re-digest apply). */
   digests: boolean
+  /** Whether it approves MRs (the `gitlab.approve` capability), so its messages earn Approve and Publish buttons. */
+  approvesMrs: boolean
   appearance: ResidentAppearance
   /** Its cycle's default interval in minutes, or null for a kind without a cycle. */
   cycleMinutes: number | null

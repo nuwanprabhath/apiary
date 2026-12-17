@@ -1,5 +1,6 @@
 import { lastPathSegment } from '@shared/text'
-import { replySuggestions } from '@shared/replyButtons'
+import { replyChoices, mrDeskButtons, type ActionButton } from '@shared/replyButtons'
+import { ReplyPicker } from './ReplyPicker'
 import { type JSX, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@shared/domain/ids'
 import { referenceProject } from '@shared/mentions/gitlabProject'
@@ -73,8 +74,12 @@ function UserText({ text, onOpenImage }: { text: string; onOpenImage: (src: stri
   )
 }
 
-function Message({ message, hits, chips, onOpen, onOpenImage, highlighted, working, onReply, newest }: {
+function Message({ message, hits, chips, onOpen, onOpenImage, highlighted, working, onReply, newest, approves, draft, onDraft }: {
+  draft: string
+  onDraft: (text: string) => void
   message: ResidentMessage
+  /** The resident's kind approves MRs, so "okay to approve" lines earn Approve and Publish buttons. */
+  approves: boolean
   /** The newest assistant message, the only one whose reply buttons still answer what it asked. */
   newest: boolean
   hits: readonly SessionHit[] | undefined
@@ -108,21 +113,24 @@ function Message({ message, hits, chips, onOpen, onOpenImage, highlighted, worki
     )
   }
   if (message.text === '') return null
-  const suggestions = message.streaming || !newest ? [] : replySuggestions(message.text)
+  const live = !message.streaming && newest
+  const suggestions: ActionButton[] = live && approves ? mrDeskButtons(message.text) : []
+  const choices = live ? replyChoices(message.text) : []
   return (
     <div className="resident-msg resident-msg-assistant" data-message-id={message.id} data-highlighted={highlighted ? 'true' : undefined}>
       <MessageTime ms={message.at} inline />
       <MarkdownText text={message.text} chips={chips} />
       {suggestions.length > 0 && (
         <div className="resident-replies">
-          {suggestions.map((text) => (
+          {suggestions.map((b) => (
             <button
-              key={text} type="button" className="btn small resident-reply" data-testid="resident-reply-button" aria-label={`Reply ${text}`}
-              disabled={replied || working} onClick={() => { setReplied(true); onReply(text) }}
-            >{text}</button>
+              key={b.send} type="button" className="btn small resident-reply" data-testid="resident-reply-button" aria-label={`Reply ${b.send}`}
+              disabled={replied || working} onClick={() => { setReplied(true); onReply(b.send) }}
+            >{b.label}</button>
           ))}
         </div>
       )}
+      {choices.length > 0 && <ReplyPicker choices={choices} draft={draft} onDraft={onDraft} disabled={working} />}
     </div>
   )
 }
@@ -179,7 +187,9 @@ function useShownMessage(
  * session links drawn as chips, and the instant matches under the message they answer. Sticks to
  * the bottom as an answer streams unless the person scrolled up.
  */
-export function ResidentConversation({ resident, messages, hits, onOpen, onOpenImage, onExample, onReply }: {
+export function ResidentConversation({ resident, messages, hits, onOpen, onOpenImage, onExample, onReply, draft, onDraft }: {
+  draft: string
+  onDraft: (text: string) => void
   resident: ResidentStatus
   messages: readonly ResidentMessage[]
   hits: ReadonlyMap<string, readonly SessionHit[]>
@@ -212,6 +222,7 @@ export function ResidentConversation({ resident, messages, hits, onOpen, onOpenI
   const repo = useMemo(() => referenceProject(resident.id, settings.residents.map((config) => ({
     config, projectKey: kinds.find((k) => k.id === config.kind)?.optionFields.find((f) => f.linksReferences === true)?.key,
   }))), [resident.id, settings.residents, kinds])
+  const approves = kinds.find((k) => k.id === resident.kind)?.approvesMrs === true
   const find = useTranscriptFind({ containerRef: body, visible: true, sessionId: null, contentKey: messages, scope: '.resident-popup' })
   return (
     <RepoMentionsProvider repo={repo}>
@@ -237,7 +248,7 @@ export function ResidentConversation({ resident, messages, hits, onOpen, onOpenI
             ))}
           </div>
         )
-        : messages.map((m) => <Message key={m.id} message={m} hits={hits.get(m.id)} chips={chips} onOpen={onOpen} onOpenImage={onOpenImage} highlighted={m.id === highlighted} working={working} onReply={onReply} newest={m.id === newestAssistant} />)}
+        : messages.map((m) => <Message key={m.id} message={m} hits={hits.get(m.id)} chips={chips} onOpen={onOpen} onOpenImage={onOpenImage} highlighted={m.id === highlighted} working={working} onReply={onReply} newest={m.id === newestAssistant} approves={approves} draft={draft} onDraft={onDraft} />)}
       {working && <WorkingLine resident={resident} />}
       {copyMenu}
     </div>

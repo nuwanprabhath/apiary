@@ -633,6 +633,33 @@
 .resident-example { max-width: 100%; text-align: left; white-space: normal; }
 .resident-replies { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-sm); }
 .resident-reply { max-width: 100%; text-align: left; white-space: normal; }
+.reply-picker { display: flex; flex-direction: column; gap: var(--space-xs); margin-top: var(--space-sm); min-width: 0; }
+.reply-picker-scroll { display: flex; flex-direction: column; gap: var(--space-sm); max-height: 34vh; overflow-y: auto; min-width: 0; }
+.reply-chips { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.reply-chip {
+  max-width: 100%;
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font: 12px var(--font-mono);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.reply-chip:disabled { opacity: 0.5; cursor: default; }
+.reply-chip:hover:not(:disabled) { background: var(--hover); }
+.reply-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--selected); }
+.reply-group { display: flex; flex-direction: column; gap: var(--space-xs); }
+.reply-group-head { display: flex; align-items: center; gap: var(--space-md); }
+.reply-group-title { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--muted); font-size: 12px; text-align: left; cursor: pointer; }
+.reply-link { padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; cursor: pointer; }
+.reply-link:disabled { opacity: 0.5; cursor: default; }
+.reply-picker-filter { width: 100%; min-height: var(--control-height-sm); padding: 0 var(--space-md); border: 1px solid var(--border); border-radius: var(--radius-control); background: transparent; color: var(--text); font-size: 12px; }
+.reply-none { margin: 0; color: var(--muted); font-size: 12px; }
+.reply-summary { display: flex; justify-content: flex-end; gap: var(--space-md); color: var(--muted); font-size: 12px; }
 .resident-off { align-items: center; justify-content: center; color: var(--muted); }
 .resident-popup-error { padding: 0 var(--space-lg); color: var(--danger); font-size: 12px; }
 
