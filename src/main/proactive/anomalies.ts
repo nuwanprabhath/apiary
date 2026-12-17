@@ -2,6 +2,8 @@ import type { Baseline } from './baselines'
 import type { JobNow, PipelineNow } from './glabQueries'
 
 export const NO_HISTORY_STUCK_MS = 15 * 60_000
+/** The least a job may queue before it counts as stuck, whatever its history says. */
+const MIN_STUCK_MS = 5 * 60_000
 
 export interface Detected {
   kind: 'pipelineStuck' | 'pipelineOverrun' | 'pipelineBlocked' | 'pipelineFailed' | 'pipelineFinished'
@@ -32,9 +34,11 @@ export function detect(
   for (const job of now.jobs) {
     const b = base(job.name)
     if (job.status === 'pending' && job.queuedMs !== null) {
-      const limit = b?.p90QueueMs ?? NO_HISTORY_STUCK_MS
+      const online = runnersOnline(job)
+      // A job whose history queues near zero still waits a while normally; a matching runner that is online is probably busy, not gone.
+      const learned = Math.max(b?.p90QueueMs ?? NO_HISTORY_STUCK_MS, MIN_STUCK_MS)
+      const limit = online === true ? Math.max(learned, NO_HISTORY_STUCK_MS) : learned
       if (job.queuedMs >= limit && (was(job.id)?.queuedMs ?? 0) < limit) {
-        const online = runnersOnline(job)
         out.push({
           kind: 'pipelineStuck', job,
           facts: { job: job.name, queuedMin: min(job.queuedMs), limitMin: min(limit), ...(online === null ? {} : { runnerOnline: online }), tags: job.tags.join(',') },
