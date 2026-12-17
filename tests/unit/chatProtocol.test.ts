@@ -149,6 +149,14 @@ describe('chat protocol', () => {
     expect(reduce(answered, { type: 'result' }, 5000)).toMatchObject({ status: 'idle', turnStartedAt: null, queued: [{ id: 'q1', text: 'x' }] })
   })
 
+  it('lines claude took in together, as one replay with a text block each, all leave the queue', () => {
+    const queued = ['B', 'C', 'D'].map((t, i) => ({ id: `q${i}`, text: `[Check-back ${t}]`, sentAt: 0 }))
+    const sent = { ...run(TURN.slice(0, 3)), queued }
+    // As claude 2.1.341 replays lines that queued up while it was idle: each block but the last ends in a newline.
+    const content = [{ type: 'text', text: '[Check-back B]\n' }, { type: 'text', text: '[Check-back C]\n' }, { type: 'text', text: '[Check-back D]' }]
+    expect(reduce(sent, { type: 'user', uuid: 'merged', isReplay: true, message: { role: 'user', content } }).queued).toEqual([])
+  })
+
   it('a replayed message makes an idle chat busy, and leaves the queue', () => {
     const idle: ChatState = { ...emptyChatState(asSessionId('s')), status: 'idle', queued: [{ id: 'q1', text: 'x', sentAt: 0 }] }
     const replayed = reduce(idle, { type: 'user', uuid: 'q-uuid', isReplay: true, message: { role: 'user', content: [{ type: 'text', text: 'x' }] } }, 9000)

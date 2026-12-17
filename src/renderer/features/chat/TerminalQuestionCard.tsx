@@ -20,11 +20,16 @@ export function TerminalQuestionCard({ tabKey, onShowTerminal }: { tabKey: strin
       )}
       <div className="chat-question">
         {asked.tabs.length === 1 && <span className="chat-question-header">{asked.tabs[0]?.label}</span>}
+        {asked.context !== undefined && (
+          <div className="chat-terminal-question-context" data-testid="chat-terminal-question-context">
+            {asked.context.join('\n')}
+          </div>
+        )}
         <div className="chat-question-ask">{asked.question}</div>
         <ol className="chat-asked-options">
           {asked.options.map((o) => (
-            <li key={o.key} className="chat-asked-option">
-              <span className="chat-question-label">{o.key}. {o.label}</span>
+            <li key={`${o.key}:${o.label}`} className="chat-asked-option">
+              <span className="chat-question-label">{o.key === '' ? o.label : `${o.key}. ${o.label}`}</span>
               {o.description !== '' && <span className="chat-question-description">{o.description}</span>}
             </li>
           ))}

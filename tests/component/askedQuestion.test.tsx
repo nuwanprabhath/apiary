@@ -123,6 +123,18 @@ describe('a question Claude is asking in the terminal, not yet in the session fi
     await expect.poll(() => document.querySelector('[data-testid="chat-terminal-question"]')).toBeNull()
   })
 
+  it('a permission box on the terminal shows too, with what the tool will do and its words-only options', async () => {
+    const show = await openRunning()
+    show({
+      tabs: [], question: 'Do you want to proceed?', context: ['Entering', 'worktree(/w/3311-patch-sharp)'],
+      options: [{ key: '1', label: 'Yes', description: '' }, { key: '2', label: 'No', description: '' }],
+    })
+    await expect.element(page.getByTestId('chat-terminal-question')).toBeVisible()
+    expect(page.getByTestId('chat-terminal-question-context').element().textContent).toBe('Entering\nworktree(/w/3311-patch-sharp)')
+    expect(document.querySelector('[data-testid="chat-terminal-question"]')?.textContent).toContain('2. No')
+    expect(document.querySelector('[data-testid="chat-terminal-question-tabs"]')).toBeNull()
+  })
+
   it('"Answer in the terminal" shows the terminal', async () => {
     const show = await openRunning()
     show(ON_SCREEN)

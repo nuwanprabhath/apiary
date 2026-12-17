@@ -10,6 +10,8 @@ import { costForTokens } from '../../src/main/statusBar/claudeUsage/pricing'
 import { TokenAggregator } from '../../src/main/statusBar/claudeUsage/tokens'
 import { statusText, statusTone, fmtTokens, fmtUsd, detailSections, dashboard, relativeTime } from '../../src/main/statusBar/claudeUsage/present'
 import { createClaudeUsagePlugin } from '../../src/main/statusBar/claudeUsage/plugin'
+import { UsageFeed } from '../../src/main/statusBar/claudeUsage/usageFeed'
+import { MAIN_ACCOUNT_ID } from '@shared/domain/accounts'
 
 /** What the user's "Allow" produces; the credential functions will not run without it. */
 const granted = (): NonNullable<ReturnType<ConsentStore['proof']>> => {
@@ -133,7 +135,7 @@ describe('token aggregation over the transcripts', () => {
 
 describe('the Claude usage plugin', () => {
   interface Timer { fn: () => void; ms: number }
-  function harness(opts: { credentials?: string; fetch: typeof fetch }) {
+  function harness(opts: { credentials?: string; fetch: typeof fetch; feed?: UsageFeed }) {
     const root = tmp()
     if (opts.credentials !== undefined) writeFileSync(join(root, '.credentials.json'), opts.credentials)
     const timers: Timer[] = []
@@ -141,6 +143,7 @@ describe('the Claude usage plugin', () => {
     const plugin = createClaudeUsagePlugin({
       configRoot: root, useKeychain: false, accounts: null, fetchImpl: opts.fetch,
       consent: new ConsentStore(memoryConsentStorage('granted')),
+      ...(opts.feed !== undefined ? { feed: opts.feed } : {}),
       setTimeout: (fn, ms) => { const t = { fn, ms }; timers.push(t); return t },
       clearTimeout: (h) => { const i = timers.indexOf(h as Timer); if (i >= 0) timers.splice(i, 1) },
     })
@@ -174,6 +177,26 @@ describe('the Claude usage plugin', () => {
     expect(h.changes()).toBeGreaterThan(0)
     h.plugin.stop()
     expect(h.timers).toHaveLength(0)
+  })
+
+  it('a turned-away endpoint shows the limits a running claude reported, and a later failure keeps them, stale', async () => {
+    const feed = new UsageFeed()
+    const h = harness({ credentials: '{"claudeAiOauth":{"accessToken":"t"}}', fetch: async () => new Response('', { status: 429 }), feed })
+    await h.plugin.refresh()
+    expect(h.plugin.items()[0]).toMatchObject({ text: 'Claude: unavailable' })
+    feed.reported(MAIN_ACCOUNT_ID, { fiveHour: { utilization: 14 }, sevenDay: { utilization: 5 } })
+    expect(h.plugin.items()[0]).toMatchObject({ text: '5h 14% · 7d 5%', stale: false })
+    expect(feed.fiveHourPercent(MAIN_ACCOUNT_ID)).toBe(14)
+    await h.plugin.refresh()
+    expect(h.plugin.items()[0]).toMatchObject({ text: '5h 14% · 7d 5%', stale: true })
+    h.plugin.stop()
+  })
+
+  it('says an expired sign-in token is what a 401 means', async () => {
+    const h = harness({ credentials: '{"claudeAiOauth":{"accessToken":"t"}}', fetch: async () => new Response('', { status: 401 }) })
+    await h.plugin.refresh()
+    expect(must(h.plugin.items()[0]).title).toMatch(/sign-in token has expired/)
+    h.plugin.stop()
   })
 
   it('polls faster once the 5-hour window reaches the high-usage level', async () => {

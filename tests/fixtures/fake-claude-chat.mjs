@@ -108,6 +108,13 @@ async function stream(text, linger = false) {
 
 async function turn(text) {
   interrupted = false
+  // As claude 2.1.341 does on each turn: the account's limits, as fractions, resets in Unix seconds.
+  if (!text.startsWith('/')) {
+    out({
+      type: 'rate_limit_event', session_id: sessionId,
+      rate_limit_info: { status: 'allowed', rateLimitType: 'five_hour', unifiedWindows: { five_hour: { utilization: 0.14, resetsAt: 1797496200, status: 'allowed' }, seven_day: { utilization: 0.05, resetsAt: 1798041600, status: 'allowed' } } },
+    })
+  }
   // As claude does: /clear starts a new conversation under a new session id, in the same process;
   // a local command answers with a synthetic message and no user message is replayed.
   if (text === '/clear') {
@@ -213,6 +220,16 @@ async function turn(text) {
       out({ type: 'result', subtype: 'error_during_execution', is_error: true, session_id: sessionId, modelUsage: {} })
       return
     }
+  }
+  // A turn opened by a "merge" message takes in what was sent meanwhile as one message, a text block
+  // per line, as claude 2.1.341 takes in lines that queued up behind a turn: one replay for them all.
+  if (text.includes('merge') && absorbed.length > 0) {
+    const texts = absorbed.splice(0)
+    out({
+      type: 'user', uuid: randomUUID(), session_id: sessionId, isReplay: true, timestamp: new Date().toISOString(),
+      message: { role: 'user', content: texts.map((t, i) => ({ type: 'text', text: i < texts.length - 1 ? `${t}\n` : t })) },
+    })
+    await stream(`You said: ${texts.join(' ')}`)
   }
   // Whatever was sent meanwhile is taken in now and answered in this same turn.
   while (absorbed.length > 0) {

@@ -10,6 +10,7 @@ import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import type { McpAnswer, McpRequest } from '@shared/domain/mcp'
 import { mcpControl, mcpServersOf, mcpSignInOf } from './mcpProtocol'
+import { rateLimitsOf, type ReportedLimits } from './rateLimits'
 import {
   appliedOf, commandsOf, contextUsageOf, elicitationReply, modelsOf, controlLine, parseLine, permissionReply, permissionRequestOf, reduce, userLine, type Line, type PendingPermission,
 } from './protocol'
@@ -118,6 +119,8 @@ export class ChatSession {
     private readonly onChange: (state: ChatState) => void,
     /** Claude moved the chat onto a new session (`/clear`); the manager re-files it. */
     private readonly onRekey: (from: SessionId, to: SessionId) => void = () => {},
+    /** Claude reported the account's limits (`rate_limit_event`). */
+    private readonly onLimits: (limits: ReportedLimits) => void = () => {},
   ) {
     // Ready to take a message the moment it exists: stdin is buffered until claude reads it.
     this.state = { ...emptyChatState(sessionId), status: 'idle' }
@@ -334,6 +337,8 @@ export class ChatSession {
     for (const line of this.lines.push(chunk)) {
       const event = parseLine(line)
       if (event === null) continue
+      const limits = rateLimitsOf(event)
+      if (limits !== null) this.onLimits(limits)
       const step = this.consume(event, next)
       next = step.next
       urgent ||= step.urgent

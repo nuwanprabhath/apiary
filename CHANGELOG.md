@@ -4,6 +4,24 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.113.1] - 2026-12-17
+
+### Fixed
+
+- Regent no longer treats your message as one of its own wakes after a burst of check-backs.
+  Claude Code takes lines that queued up while it was idle as one message, and Apiary read them as
+  one line that matched none it had sent, so every check-back stayed unanswered and your next
+  question ran with the shell and tool search blocked. Each line of such a message now counts on
+  its own; a chat's queued messages leave the "Queued" row the same way.
+- The Claude usage item no longer says "unavailable" while the usage endpoint turns Apiary away
+  (HTTP 429) or Claude Code's sign-in token has expired (HTTP 401). Every Claude chat and resident
+  Apiary runs reports the account's 5-hour and weekly use on each turn, and the item now shows
+  that. Its hover says what a 401 or 429 means.
+- A permission box Claude asks in a session's terminal ("Do you want to proceed?") now shows in the
+  chat too, with what the tool will do, its options and Answer in the terminal, as a question did.
+  Every recorded waiting screen must now give the chat a card, and the lower-case
+  `esc to cancel` footer newer Claude Code draws counts as a waiting prompt.
+
 ## [1.113.0] - 2026-12-16
 
 ### Added

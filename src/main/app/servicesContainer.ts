@@ -222,6 +222,7 @@ export function createServices(options: ServicesOptions): Services {
     claudeBin: () => terminals.getClaudeBin() ?? undefined,
     accounts,
     onChange: (state) => { chat.onChanged(state) },
+    onLimits: (account, limits) => { plugins.usage.reported(account, limits) },
     spawn: options.chatSpawn,
     ...(options.isolation !== undefined ? { isolation: options.isolation } : {}),
   })

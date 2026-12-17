@@ -1,4 +1,5 @@
 import type { ResidentConfig, ResidentMessage, ResidentTurnOrigin } from '@shared/domain/residents'
+import type { ReportedLimits } from '../chat/rateLimits'
 import type { LoginShellSpawn } from '../exec/spawnLoginShell'
 import type { DeathCause, ProcessIsolation } from '../exec/processIsolation'
 import type { ResidentKind } from './kinds'
@@ -29,6 +30,8 @@ export interface ResidentHost {
   onMessage: (r: Resident, message: ResidentMessage) => void
   onActivity: (r: Resident) => void
   onTurnEnded: (r: Resident, origin: ResidentTurnOrigin, text: string) => void
+  /** A resident's claude reported the default account's limits. */
+  onLimits: (limits: ReportedLimits) => void
 }
 
 /** A resident record for `config`, with its space and its chat (not started). */
@@ -60,6 +63,7 @@ export function createResident(config: ResidentConfig, host: ResidentHost): Resi
     onTurnEnded: (origin, text) => { host.onTurnEnded(created, origin, text) },
     onTurnStarting: (origin) => { if (kind.turnGuard === true) host.writeTurnOrigin(space.dir, origin) },
     onKilled: (cause) => { host.onKilled(created, cause) },
+    onLimits: host.onLimits,
     ...(host.spawn !== undefined ? { spawn: host.spawn } : {}),
     ...(host.isolation !== undefined ? { isolation: { isolation: host.isolation, residentId: config.id } } : {}),
   })

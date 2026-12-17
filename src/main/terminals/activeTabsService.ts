@@ -1,7 +1,7 @@
 import { chatActivity, explainActivity, withBackgroundTasks, type ActivityStatus } from '@shared/activity'
 import { asSessionId } from '@shared/domain/ids'
 import { readTerminalNotice } from '@shared/terminalNotice'
-import { readTerminalQuestion } from '@shared/terminalQuestion'
+import { readTerminalPrompt } from '@shared/terminalPrompt'
 import type { ActiveTabPayload, OpenTab } from '@shared/domain/tabs'
 import type { ChatService } from '../chat/chatService'
 import { log } from '../log/logger'
@@ -36,7 +36,7 @@ export class ActiveTabsService {
     return Promise.all(tabs.map(async (tab) => {
       const screen = tab.ptyId === null ? null : this.deps.pty.screen(tab.ptyId)
       const notice = screen === null ? null : readTerminalNotice(screen)
-      const question = screen === null ? null : readTerminalQuestion(screen)
+      const question = screen === null ? null : readTerminalPrompt(screen)
       return {
         windowNumber: tab.windowNumber,
         key: tab.key,

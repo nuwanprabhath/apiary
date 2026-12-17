@@ -48,19 +48,26 @@ export function userLine(text: string): Line {
   }
 }
 
+/** A `user` line's text blocks, each trimmed; null for a line that is no user message. */
+function userTextsOf(event: Line): string[] | null {
+  const message = event.type === 'user' ? toMessage(event) : null
+  return message === null ? null : message.blocks.flatMap((b) => (b.type === 'text' ? [b.text.trim()] : []))
+}
+
 /** A `user` line's text, trimmed, as `userLine` wrote it; null for a line that is no user message. */
 function userTextOf(event: Line): string | null {
-  const message = event.type === 'user' ? toMessage(event) : null
-  return message === null ? null : message.blocks.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n').trim()
+  return userTextsOf(event)?.join('\n').trim() ?? null
 }
 
 /**
- * The text of a message of ours claude replays at the point it takes it in (`isReplay`, with
- * `--replay-user-messages`; measured on 2.1.325: one replay per message written, its text as written,
- * before the `result` of the turn that answers it, folded ones included); null for any other line.
+ * The texts of messages of ours claude replays at the point it takes them in (`isReplay`, with
+ * `--replay-user-messages`), one per message written; null for any other line. A message taken in
+ * mid-turn is replayed alone (measured on 2.1.325 and 2.1.341). Lines that queued up while claude was
+ * idle are taken in together, after the first, as one replay with a text block per line, each but the
+ * last ending in a newline (measured on 2.1.341; Regent's check-backs on 2.1.351).
  */
-export function replayedTextOf(event: Line): string | null {
-  return event.isReplay === true && (event.parent_tool_use_id ?? null) === null ? userTextOf(event) : null
+export function replayedTextsOf(event: Line): string[] | null {
+  return event.isReplay === true && (event.parent_tool_use_id ?? null) === null ? userTextsOf(event) : null
 }
 
 export function controlLine(requestId: string, request: Line): Line {
@@ -335,10 +342,15 @@ export function reduce(state: ChatState, event: Line, now: number = Date.now()):
       if (event.type === 'user') {
         // A message we sent, now read: claude replays it (`isReplay`) at the point it took it in.
         // One that comes back without the flag is still ours when its text is a queued one's.
-        const text = userTextOf(event) ?? ''
-        const at = text === '' ? -1 : state.queued.findIndex((q) => q.text.trim() === text)
-        if (event.isReplay !== true && at < 0) return { ...state, live }
-        return { ...working(state, now), live, queued: at < 0 ? state.queued : state.queued.filter((_, i) => i !== at) }
+        // Lines claude took in together come back as one message, a text block for each.
+        const texts = [userTextOf(event) ?? '', ...(userTextsOf(event) ?? [])].filter((t) => t !== '')
+        const taken = new Set<number>()
+        for (const t of texts) {
+          const at = state.queued.findIndex((q, i) => !taken.has(i) && q.text.trim() === t)
+          if (at >= 0) taken.add(at)
+        }
+        if (event.isReplay !== true && taken.size === 0) return { ...state, live }
+        return { ...working(state, now), live, queued: state.queued.filter((_, i) => !taken.has(i)) }
       }
       // A whole block has arrived, so what was being streamed for it is now in `live`. A thinking
       // block keeps how long it took, which the session file never records.

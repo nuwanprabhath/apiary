@@ -1,4 +1,5 @@
 import type { ChatDecision, ChatEffort, ChatElicitationAnswer, ChatModel, ChatPermissionMode, ChatState } from '@shared/domain/chat'
+import type { ReportedLimits } from './rateLimits'
 import type { AccountId, SessionId } from '@shared/domain/ids'
 import type { McpAnswer, McpRequest } from '@shared/domain/mcp'
 import type { LaunchAccounts } from '../accounts/accountService'
@@ -19,6 +20,8 @@ export interface ChatManagerDeps {
   spawn?: SpawnChat
   /** Runs each chat apart from Apiary, so a memory kill takes one chat, not the app (`exec/processIsolation.ts`). */
   isolation?: ProcessIsolation
+  /** A chat's claude reported its account's limits. */
+  onLimits?: (account: AccountId, limits: ReportedLimits) => void
 }
 
 /**
@@ -93,7 +96,7 @@ export class ChatManager {
       // The conversation `/clear` started belongs to the account the process runs under.
       this.deps.accounts.setAccountOf(to, account)
       log.info('chat', 'moved to a new session', { from, to })
-    })
+    }, (limits) => { this.deps.onLimits?.(account, limits) })
     session.launch = { cwd, opts, account }
     this.sessions.set(sessionId, session)
     log.info('chat', 'started', { sessionId, pid: proc.child.pid ?? null })

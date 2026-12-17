@@ -126,6 +126,7 @@ export function createResidents(o: {
     weeklyUsagePercent: () => o.service.plugins.usage.sevenDayPercent(o.accounts.defaultId()),
     claudeBin: () => o.service.claudeBin ?? undefined,
     launchEnv: () => o.accounts.launchEnv(o.accounts.defaultId()),
+    reportLimits: (limits) => { o.service.plugins.usage.reported(o.accounts.defaultId(), limits) },
     tools: {
       ...(o.proactive !== undefined ? { proactive: o.proactive } : {}),
       ...(o.ciJobs !== undefined ? { ciJobs: o.ciJobs } : {}),

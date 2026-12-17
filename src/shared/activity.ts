@@ -39,7 +39,7 @@ const PROMPT_PATTERN = /Do you want to proceed\?|Enter to confirm/
  * `tests/fixtures/activity/`), and a sent message never does.
  */
 const OPTION_CURSOR = /❯\s*\d+\./
-const MENU_FOOTER = /Esc to cancel/
+const MENU_FOOTER = /esc to cancel/i
 
 /**
  * Claude actively working: the spinner line carries a live elapsed timer in parentheses

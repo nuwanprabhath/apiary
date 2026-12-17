@@ -111,6 +111,14 @@ function labelled(item: Omit<StatusBarItem, 'pluginId'>, label: string): Omit<St
   return { ...item, text: `${label} · ${item.text}`, title: item.title === '' ? label : `${item.title} (${label})` }
 }
 
+/** What a refusal from the usage endpoint means for the person; undefined for any other failure. */
+function httpProblem(e: unknown): string | undefined {
+  if (!(e instanceof HttpError)) return undefined
+  if (e.status === 429) return 'The usage endpoint is turning Apiary away for now (HTTP 429). A running Claude chat or resident updates this anyway.'
+  if (e.status === 401) return 'Claude Code’s sign-in token has expired (HTTP 401). Claude Code renews it the next time it runs.'
+  return undefined
+}
+
 /** One account's sign-in read and one fetch of its limits, recorded on `acc`. */
 async function pollLimits(
   acc: AccountState,
@@ -142,11 +150,26 @@ async function pollLimits(
     const asked = e instanceof HttpError ? e.retryAfterMs ?? 0 : 0
     acc.backoffMs = Math.min(Math.max(acc.backoffMs * 2, pollDelayMs(acc.limits, setting), asked), MAX_BACKOFF_MS)
     const detail = e instanceof HttpError ? `HTTP ${String(e.status)}` : errorMessage(e)
-    acc.error = e instanceof HttpError && e.status === 429
-      ? 'The usage endpoint is turning Apiary away for now (HTTP 429).'
-      : `Could not reach the usage endpoint (${detail}).`
+    acc.error = httpProblem(e) ?? `Could not reach the usage endpoint (${detail}).`
     log.warn('usage', 'limits fetch failed', { detail })
   }
+}
+
+/** A claude's own report replaces an older answer and clears a failed fetch's error, being newer; false when it is older. */
+function takeReport(acc: AccountState, limits: Limits): boolean {
+  if (acc.limits !== undefined && acc.limits.fetchedAt > limits.fetchedAt) return false
+  acc.limits = { ...limits, ...(acc.limits?.sevenDayOpus !== undefined ? { sevenDayOpus: acc.limits.sevenDayOpus } : {}) }
+  acc.error = undefined
+  acc.signedOut = false
+  return true
+}
+
+/** Takes each report for an account it polls into that account's state; returns the unsubscribe. */
+function hearReports(feed: UsageFeed, states: Map<AccountId, AccountState>, changed: () => void): () => void {
+  return feed.onReported((account, limits) => {
+    const acc = states.get(account)
+    if (acc !== undefined && takeReport(acc, limits)) { feed.record(account, acc.limits); changed() }
+  })
 }
 
 /** The accounts of a caller that has none to offer (a test harness): main alone. */
@@ -206,7 +229,8 @@ export function createClaudeUsagePlugin(deps: ClaudeUsageDeps): StatusBarPlugin 
   const accounts = deps.accounts ?? mainOnlyAccounts(deps.configRoot)
 
   let ctx: StatusBarPluginContext | null = null
-  let offAccounts: (() => void) | null = null
+  /** What `start` subscribed to, undone by `stop`. */
+  const offs: Array<() => void> = []
   let stats: TokenStats | undefined
   let busyCount = 0
   const states = new Map<AccountId, AccountState>()
@@ -292,7 +316,8 @@ export function createClaudeUsagePlugin(deps: ClaudeUsageDeps): StatusBarPlugin 
       if (deps.consent.state() === 'declined') deps.consent.reset()
       syncAccounts()
       eachState((acc) => { schedule(acc, 0) })
-      offAccounts = accounts.onChanged(syncAccounts)
+      offs.push(accounts.onChanged(syncAccounts))
+      if (deps.feed !== undefined) offs.push(hearReports(deps.feed, states, () => ctx?.changed()))
     },
     answerConsent(allow) {
       if (allow) {
@@ -305,8 +330,7 @@ export function createClaudeUsagePlugin(deps: ClaudeUsageDeps): StatusBarPlugin 
     },
     stop() {
       ctx = null
-      offAccounts?.()
-      offAccounts = null
+      for (const off of offs.splice(0)) off()
       eachState((acc) => { if (acc.timer !== null) clearT(acc.timer); acc.timer = null })
     },
     settingsChanged() {

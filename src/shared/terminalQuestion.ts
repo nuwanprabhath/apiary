@@ -20,6 +20,8 @@ export interface TerminalQuestion {
   /** The question on screen now. */
   question: string
   options: Array<{ key: string; label: string; description: string }>
+  /** A choice box's lines above its question (what the tool will do); absent for a picker. */
+  context?: string[]
 }
 
 /** How far up from the bottom the picker can start: a question with four long options fills about 30 lines. */
@@ -27,12 +29,13 @@ const TAIL_LINES = 40
 const FOOTER = /^\s*Enter to select\b.*Esc to cancel\s*$/
 const TAB_ROW = /^\s*(←\s+)?[☐☒✔✓]\s+\S/
 const TAB = /([☐☒✔✓])\s+(.+?)(?=\s{2,}[☐☒✔✓→]|\s*→?\s*$)/g
-const OPTION = /^\s*(?:❯\s*)?(\d+)\.\s+(.+?)\s*$/
+/** A numbered option row, the cursor on it or not: its key and its label. */
+export const OPTION = /^\s*(?:❯\s*)?(\d+)\.\s+(.+?)\s*$/
 const PICKER_RULE = /^\s*[─━]+\s*$/
 /** Rows the picker adds to every question: free text, and leaving the picker to talk about it. */
 const OWN_ROWS = /^(Type something\.?|Chat about this)$/
 /** A long question is drawn with a bar down its left. */
-const QUOTE_BAR = /^\s*[│┃▎]\s?/
+export const QUOTE_BAR = /^\s*[│┃▎]\s?/
 
 /** The picker on `screen` (plain text lines), or null when none is showing. */
 export function readTerminalQuestion(screen: string): TerminalQuestion | null {

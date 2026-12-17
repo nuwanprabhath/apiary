@@ -50,6 +50,21 @@ describe('UI asked question', () => {
     await reviewUi('asked question in the terminal', { within: column })
   })
 
+  it('a permission box on the terminal, read off its screen, over the message box', async () => {
+    const fake = await open([said('u1', 'user', [{ type: 'text', text: 'Create a worktree and start on #3311.' }])])
+    await userEvent.click(page.getByTestId('resume-button'))
+    await userEvent.click(page.getByTestId('view-transcript'))
+    const box: TerminalQuestion = {
+      tabs: [], question: 'Do you want to proceed?',
+      context: ['Entering', 'worktree(/home/me/projects/app.worktrees/3311-patch-sharp)', 'permission-root relocation to', '"/home/me/projects/app.worktrees/3311-patch-sharp" — a', 'model-supplied worktree outside .claude/worktrees/'],
+      options: [{ key: '1', label: 'Yes', description: '' }, { key: '2', label: 'No', description: '' }],
+    }
+    fake.override('activeTabs', async () => fake.state.tabs.map((t) => (t.key === SESSION ? { ...t, question: box } : t)))
+    fake.emit('activeTabsChanged')
+    await until(() => document.querySelector('[data-testid="chat-terminal-question-context"]') !== null)
+    await reviewUi('permission box in the terminal', { within: column })
+  })
+
   it('answered, and a compaction summary folded above it', async () => {
     await open([
       said('s1', 'user', [{ type: 'compact_summary', text: 'Summary:\n1. Primary Request and Intent\n- implement #2354' }]),

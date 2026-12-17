@@ -5,6 +5,7 @@ import { writeTurnOrigin } from '../../../src/main/proactive/turnGuard'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { ResidentTurnOrigin } from '@shared/domain/residents'
+import type { ReportedLimits } from '../../../src/main/chat/rateLimits'
 import { ResidentChat } from '../../../src/main/residents/residentChat'
 import { ResidentSpace } from '../../../src/main/residents/residentSpace'
 
@@ -46,16 +47,18 @@ function build() {
   const space = new ResidentSpace(dir, 'regent')
   const starting = vi.fn<(origin: ResidentTurnOrigin) => void>()
   const ended: ResidentTurnOrigin[] = []
+  const limits = vi.fn<(l: ReportedLimits) => void>()
   const c = new ResidentChat({
     space, name: () => 'Regent', claudeBin: () => FAKE, env: () => ({}), spawn: direct,
     launch: async () => ({ mcpConfig: space.writeMcpConfig('http://127.0.0.1:1/mcp', 'token'), model: 'sonnet', systemPrompt: 'x', permissionMode: 'manual' }),
     titleOf: () => null, onMessage: () => undefined, onActivity: () => undefined,
     onTurnStarting: (origin) => { starting(origin); writeTurnOrigin(dir, origin) },
     onTurnEnded: (origin) => { ended.push(origin) },
+    onLimits: limits,
   })
   chats.push(c)
   const onDisk = (): unknown => (JSON.parse(readFileSync(join(dir, 'turn.json'), 'utf8')) as { origin: unknown }).origin
-  return { c, starting, ended, onDisk, dir }
+  return { c, starting, ended, onDisk, dir, limits }
 }
 
 describe('a resident turn\'s origin', () => {
@@ -82,6 +85,24 @@ describe('a resident turn\'s origin', () => {
     await c.send('and then this', null, { origin: 'proactive' })
     expect(onDisk()).toBe('proactive')
     await vi.waitFor(() => { expect(ended).toEqual(['proactive']) }, 5000)
+  })
+
+  it('lines claude takes in as one message are each answered: the person\'s next turn is theirs', async () => {
+    const { c, ended, onDisk } = build()
+    await c.send('merge linger', null, { origin: 'proactive' })
+    await Promise.all(['[Check-back 1] a', '[Check-back 2] b', '[Check-back 3] c'].map((t) => c.send(t, null, { origin: 'proactive' })))
+    await vi.waitFor(() => { expect(ended).toEqual(['proactive']) }, 5000)
+    await c.send('a question of mine', null, { origin: 'user' })
+    expect(onDisk()).toBe('user')
+  })
+
+  it('hands on the limits claude reports on a turn, for the Claude usage item', async () => {
+    const { c, ended, limits } = build()
+    await c.send('hello', null, { origin: 'user' })
+    await vi.waitFor(() => { expect(ended).toEqual(['user']) }, 5000)
+    expect(limits).toHaveBeenCalledWith({
+      fiveHour: { utilization: 14, resetsAt: '2026-12-17T08:30:00.000Z' }, sevenDay: { utilization: 5, resetsAt: '2026-12-23T16:00:00.000Z' },
+    })
   })
 
   it('announces a turn once, and never one claude opens itself', async () => {

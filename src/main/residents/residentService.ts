@@ -23,14 +23,14 @@ import { requireFolderOption, runInSpace, runKindAction, storeFolderOption } fro
 import { ticketControl } from './residentTickets'
 import { prepareResident } from './residentPrepare'
 import { ResidentDigest } from './residentDigest'
-import { createResident } from './residentCreate'
+import { createResident, type ResidentHost } from './residentCreate'
 import { ResidentOutside, type NoteInput, type ResidentName } from './residentDelegation'
 import { Listeners } from './residentListeners'
 import { residentStatusReport } from './residentStatusReport'
 import { isOnDuty } from '@shared/residentSchedule'
 import { ResidentClock, lifecycleStep } from './residentLifecycle'
 import { PendingChecks } from './pendingChecks'
-import { runKindSignals } from './kindSignals'
+import { readKindSignals } from './kindSignals'
 import { StatusPush } from './statusPush'
 import { programDataControl } from './residentProgramData'
 import { residentStatus, type Resident } from './residentStatus'
@@ -62,6 +62,8 @@ export interface ResidentServiceDeps {
   claudeBin: () => string | undefined
   /** The default account's launch environment. */
   launchEnv: () => Record<string, string>
+  /** A resident's claude reported the default account's limits, for the Claude usage item. */
+  reportLimits?: ResidentHost['onLimits']
   /** What the tools reach: sessions by id, the open tabs, and opening a session in the front window. */
   tools: Omit<ToolDeps, 'knowledge' | 'residents'>
   onChanged: (statuses: ResidentStatus[]) => void
@@ -323,12 +325,7 @@ export class ResidentService {
   }
 
   private readSignals(r: Resident): void {
-    const signals = r.kind.signals
-    if (signals === undefined || r.kind.setup(r.config) !== null) return
-    fireAndForget(
-      runKindSignals(r.config.id, signals.argv, (argv) => this.runIn(r, argv), (id, stdout) => { this.kindSignals.emit(id, stdout) }),
-      'residents',
-    )
+    readKindSignals(r, (argv) => this.runIn(r, argv), (id, stdout) => { this.kindSignals.emit(id, stdout) })
   }
 
   private runIn(r: Resident, argv: string[], extraEnv: Record<string, string> = {}, data: readonly string[] = []): Promise<string> {
@@ -392,6 +389,7 @@ export class ResidentService {
       server: this.server,
       claudeBin: this.deps.claudeBin,
       launchEnv: this.deps.launchEnv,
+      onLimits: (limits) => { this.deps.reportLimits?.(limits) },
       titleOf: (sessionId) => this.deps.tools.session(sessionId)?.title ?? null,
       now: this.now,
       spawn: this.deps.spawn,

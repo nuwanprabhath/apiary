@@ -11,7 +11,8 @@ import { type CardAnswer, type ResidentMessage, type ResidentPermissionRequest, 
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { DeathCause, ProcessIsolation } from '../exec/processIsolation'
 import { spawnLoginShell, type LoginShellSpawn, type PipedLoginShell } from '../exec/spawnLoginShell'
-import { backgroundTasksOf, controlLine, parseLine, permissionReply, permissionRequestOf, replayedTextOf, userLine, type Line, type PendingPermission } from '../chat/protocol'
+import { rateLimitsOf, type ReportedLimits } from '../chat/rateLimits'
+import { backgroundTasksOf, controlLine, parseLine, permissionReply, permissionRequestOf, replayedTextsOf, userLine, type Line, type PendingPermission } from '../chat/protocol'
 import { EMIT_EVERY_MS, INTERRUPT_SETTLE_MS, STDERR_TAIL, STOP_GRACE_MS } from '../chat/chatSession'
 import { log } from '../log/logger'
 import { activityForTool, backgroundActivity, clipActivity, permissionSummary, THINKING, WRITING } from './activity'
@@ -39,6 +40,8 @@ export interface ResidentChatDeps {
   isolation?: { isolation: ProcessIsolation; residentId: string }
   /** Its claude died of a kill Apiary did not send, while not being stopped: the service decides whether to start it again. */
   onKilled?: (cause: DeathCause) => void
+  /** Its claude reported the account's limits (`rate_limit_event`). */
+  onLimits?: (limits: ReportedLimits) => void
 }
 
 function newTurn(ownStartAttentionWrites: number | null, origin: ResidentTurnOrigin): Turn {
@@ -354,6 +357,8 @@ export class ResidentChat {
   }
 
   private consume(line: Line): void {
+    const limits = rateLimitsOf(line)
+    if (limits !== null) { this.deps.onLimits?.(limits); return }
     if (typeof line.session_id === 'string' && UUID_RE.test(line.session_id) && (line.type === 'result' || (line.type === 'system' && line.subtype === 'init'))) {
       if (this.deps.space.claudeSessionId() !== line.session_id) this.deps.space.setClaudeSessionId(line.session_id)
     }
@@ -372,8 +377,8 @@ export class ResidentChat {
     const own = line.parent_tool_use_id === null || line.parent_tool_use_id === undefined
     if (line.type === 'stream_event' && own) { this.openOwnTurn(); this.streamed(line.event); return }
     if (line.type === 'assistant' && own) { this.openOwnTurn(); this.assistant(line.message); return }
-    const replayed = replayedTextOf(line)
-    if (replayed !== null) { this.origins.replayed(replayed); return }
+    const replayed = replayedTextsOf(line)
+    if (replayed !== null) { for (const text of replayed) this.origins.replayed(text); return }
     if (line.type === 'result') this.origins.answered()
     if (line.type === 'result') this.endTurn(this.turn?.message.text === '' && typeof line.result === 'string' ? line.result : null)
   }

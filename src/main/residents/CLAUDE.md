@@ -157,6 +157,8 @@ looks in nvm's (its default alias), fnm's, volta's, asdf's and mise's folders, t
 `setup` says so (`NODE_MISSING`), which the popup shows and which holds back its cycles, wakes and outside sends.
 A turn is held at the strictest origin (proactive, then note/cycle/own, then slack/user) of the lines written and not yet answered,
 a line being answered by the first `result` after claude replays it (`--replay-user-messages`, `TurnOrigins` in `turnOrigins.ts`).
+Lines that queue up while claude is idle come back as one replay with a text block per line (`replayedTextsOf`), and each block answers its own line:
+reading the joined text kept ten check-backs unanswered, and the person's next turn ran proactive.
 Claude takes input in order, so a replay also answers every earlier line it never took in (an interrupt drops claude's queue):
 after a Stop that dropped a queued wake, the person's next turn is still proactive, and the one after it is theirs.
 

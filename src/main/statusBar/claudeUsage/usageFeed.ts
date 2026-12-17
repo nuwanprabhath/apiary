@@ -13,7 +13,25 @@ export class UsageFeed {
   /** Invalidated by the plugin's next poll of that account, which records over it. */
   private readonly latest = new Map<AccountId, Limits | undefined>()
 
+  private readonly listeners = new Set<(account: AccountId, limits: Limits) => void>()
+
   record(account: AccountId, limits: Limits | undefined): void { this.latest.set(account, limits) }
+
+  /**
+   * A running claude reported the account's limits (Apiary's chats and residents, on every turn).
+   * The plugin hears it and shows it while it is the newest answer, so a usage endpoint that turns
+   * Apiary away (HTTP 429) or a sign-in token that expired (401) no longer leaves the item empty.
+   */
+  reported(account: AccountId, limits: Pick<Limits, 'fiveHour' | 'sevenDay'>, at: number = Date.now()): void {
+    const full: Limits = { ...limits, fetchedAt: at }
+    for (const fn of this.listeners) fn(account, full)
+  }
+
+  /** Hears every `reported`; returns the unsubscribe. */
+  onReported(fn: (account: AccountId, limits: Limits) => void): () => void {
+    this.listeners.add(fn)
+    return () => { this.listeners.delete(fn) }
+  }
 
   /** The 5-hour window's use in percent, or null when the plugin has not fetched it. */
   fiveHourPercent(account: AccountId): number | null {
