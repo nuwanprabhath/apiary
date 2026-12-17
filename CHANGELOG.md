@@ -4,6 +4,53 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.114.0] - 2026-12-18
+
+### Added
+
+- Auto continue after a usage limit. Turn it on for every chat in Settings → General, or for one
+  chat in its chat settings (the "/" menu). When a session stops at the 5-hour or weekly limit,
+  Apiary sends "continue" two minutes after the limit resets, even while Apiary is closed and
+  across a restart or a reboot. It reads the limit from the session file, so no Claude usage is
+  spent to notice it. A chat that has it on while the global setting is off shows an "Auto
+  continue" pill over its message box, and a waiting continue shows "Limit reached — continues at
+  …" with Cancel. Sending anything yourself, turning it off, or removing the session cancels it.
+- Suggested replies are toggle chips. The MR desk's (and any resident's) offered replies, such as
+  `draft 1.1` and `draft 1.2`, fill the message box when pressed, so several go in one message.
+  Long lists group by MR, with select all, a filter and an "N selected · Clear" summary.
+- The MR desk shows Approve !N and Publish notes !N buttons whenever its message says an MR is okay
+  to approve or its review notes are not posted yet.
+- Regent's `gitlab_read` reads an MR by `mr:group/project:iid`, with its notes and discussions.
+
+### Changed
+
+- Regent's chat shows only what a person needs: short labels with the time ("Check-back: …",
+  "Looked at <session title>", "Checked signals") instead of ids and lists. Check-backs due
+  together are one line, and turns where Regent found nothing to do are hidden from the chat and
+  listed in Activity.
+- Scout's ticket digests show each ticket as a bold linked title, a line of chips (type, size,
+  why) and a short quoted code check, with space between tickets. The pool reads in words, and is
+  left out when "assigned to you" already says it. The Tickets tab folds a long reason behind
+  "more".
+- Regent's claude starts with `--name`, and its prompt names its escalation, pipeline-watch and
+  holiday tools. The `offer` tool says what its subject and choices look like.
+
+### Fixed
+
+- Check-backs that already fired no longer come back after a restart; any more than 12 hours
+  overdue at start are dropped.
+- Regent can use tool search in its own turns, post to and finish a Slack task it serves, and
+  message that task's sessions, whatever started the turn. A reply that reopens a finished task
+  says so.
+- `send_to_session` says when a message was queued or is held behind a prompt; `read_session`
+  shows what a session is waiting on, with times. Playbook fill-ins with defaults use them in
+  sessions Regent drives. `find_sessions` leaves out residents' own sessions and shortens titles.
+- The MR desk's signals name their author and repeat only when something changed. A stuck
+  pipeline is reported after at least 5 minutes, and later when a runner is online.
+- A message scheduled on Linux is no longer lost when the machine restarts: it is an enabled,
+  persistent user timer instead of a transient one.
+- In the "/" menu, typing the start of a command ranks it above a chat setting that also matches.
+
 ## [1.113.1] - 2026-12-17
 
 ### Fixed
