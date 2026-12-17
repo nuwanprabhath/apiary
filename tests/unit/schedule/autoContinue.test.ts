@@ -109,6 +109,23 @@ describe('AutoContinue', () => {
     expect(w.pending.size).toBe(0)
   })
 
+  it('tries a hit again when the schedule could not be saved (a session not listed yet)', async () => {
+    const w = world({ tail: FIVE_HOUR })
+    let refuse = true
+    const setAuto = async (id: SessionId, _text: string, at: number): Promise<void> => {
+      if (refuse) throw new Error('Unknown session')
+      w.pending.set(id, at)
+    }
+    const auto = new AutoContinue({
+      enabled: () => true, readTail: () => FIVE_HOUR, now: () => NOW,
+      schedules: { autoFor: () => undefined, autoSessions: () => [], setAuto, cancelAuto: async () => undefined },
+    })
+    await auto.transcriptChanged(SESSION, '/f.jsonl')
+    refuse = false
+    await auto.transcriptChanged(SESSION, '/f.jsonl')
+    expect(w.pending.get(SESSION)).toBe(FIVE_HOUR_RESET + 2 * MINUTE)
+  })
+
   it('leaves a reset already long past alone', async () => {
     const w = world({ tail: limitLine("You've hit your limit · resets 3am (UTC)", '2026-12-17T02:00:00.000Z') })
     await w.auto.transcriptChanged(SESSION, '/f.jsonl')

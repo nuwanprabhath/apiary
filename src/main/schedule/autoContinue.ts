@@ -88,8 +88,9 @@ export class AutoContinue {
       const at = hit.resetsAt + AUTO_CONTINUE_AFTER_RESET_MS
       // A reset already gone by is an old hit; claude would have said so again if it still held.
       if (at <= this.now()) return
-      this.handled.set(sessionId, hit.resetsAt)
       await this.deps.schedules.setAuto(sessionId, AUTO_CONTINUE_TEXT, at)
+      // Only once it is saved: a session Apiary has not listed yet is tried again on the next write.
+      this.handled.set(sessionId, hit.resetsAt)
       log.info('schedule', 'auto continue armed', { sessionId, at })
     } catch (error) {
       log.warn('schedule', 'auto continue could not arm', { sessionId, error: errorMessage(error) })
