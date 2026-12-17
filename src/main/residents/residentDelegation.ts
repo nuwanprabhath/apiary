@@ -1,4 +1,5 @@
 import type { CardAnswer, ResidentAttention, ResidentStatus, ResidentTurnOrigin } from '@shared/domain/residents'
+import { humanLabel } from '@shared/noteLabels'
 import { fireAndForget } from '../log/fireAndForget'
 import type { Resident } from './residentStatus'
 
@@ -75,13 +76,13 @@ export class ResidentOutside {
    * holds to the read-only tools. Refused only when the resident is disabled or its setup reports
    * something; not held back by duty, usage or a running turn.
    */
-  async sendProactive(id: string, text: string): Promise<void> {
+  async sendProactive(id: string, text: string, shown?: string): Promise<void> {
     const r = this.deps.require(id)
     requireWorking(r)
     if (text.trim() === '' || text.length > PROACTIVE_TEXT_MAX) throw new Error(`A proactive message is 1 to ${String(PROACTIVE_TEXT_MAX)} characters`)
     r.turnSeq = this.deps.nextSeq()
     const head = text.trim().split('\n', 1)[0] ?? ''
-    await r.chat.send(text, null, { shown: head.slice(0, NOTE_LABEL_MAX), note: true, origin: 'proactive' })
+    await r.chat.send(text, null, { shown: (shown ?? humanLabel(head)).slice(0, NOTE_LABEL_MAX), note: true, origin: 'proactive' })
   }
 
   /** Shows the person a permission card in the resident's chat. */

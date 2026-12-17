@@ -191,6 +191,8 @@ async function turn(text) {
     })
     const answer = await new Promise((resolve) => waiting.set(requestId, resolve))
     await stream(`ELICITED ${answer.action} ${JSON.stringify(answer.content ?? {})}`)
+  } else if (text.includes('answer-quiet')) {
+    await stream('Quiet.')
   } else if (text.includes('permission')) {
     const toolUseId = `toolu_${randomUUID()}`
     const input = { command: 'echo fake-ran', description: 'Print a marker' }

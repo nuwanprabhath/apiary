@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { IPC } from '@shared/api'
 import type { SessionId } from '@shared/domain/ids'
@@ -224,6 +225,11 @@ function targetDescriber(o: Pick<ProactiveInputs, 'sessions' | 'driver' | 'setti
   })
 }
 
+/** A turn Regent answered with "nothing to do" is hidden from the chat; the Activity tab keeps one line for it. */
+function recordQuiet(label: string | undefined, at: number, activity: (entry: ActivityEntry) => void): void {
+  if (label !== undefined) activity({ id: randomUUID(), at, kind: 'report', text: `${label} · nothing to do`, undoable: false })
+}
+
 /** The engine and everything it drives, over `base`. Built by `createContainer`; nothing runs until `start`. */
 export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs): ProactiveRuntime {
   const { service, store } = base
@@ -278,14 +284,14 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
   const timers = o.engineTimers ?? { setTimer: (fn: () => void, ms: number) => setTimeout(fn, ms), clearTimer: (h: unknown) => { clearTimeout(h as ReturnType<typeof setTimeout>) } }
   const engine = new Engine({
     service, executor, goals: board, actions: actionLog, presence, seenAt: (id) => probeHost.probes?.seenAt(id) ?? null, settings,
-    wake: (text) => wakes.wake(() => o.residents.outside.sendProactive(regent(), text)),
+    wake: (text, shown) => wakes.wake(() => o.residents.outside.sendProactive(regent(), text, shown)),
     deliver, itemStates: () => [], sessions: () => [],
     allows: regentAllowed, usagePaused, now, ...(o.tickMs === undefined ? {} : { batchMs: o.tickMs }), ...timers,
   })
   // What chat sessions do reaches the engine as signals while the mode is on.
   const sessionFeed = sessionSignals({ sink, now, timers, watch: (subject) => { pipelines.watch(subject, false) } })
   // The person's own and Slack turns are not the engine's; `WakeTurns` pairs the rest with its wakes.
-  const offTurn = o.residents.onTurnEnded((e) => { if (e.residentId === regent()) wakes.ended(e.origin) })
+  const offTurn = o.residents.onTurnEnded((e) => { if (e.residentId === regent()) { wakes.ended(e.origin); recordQuiet(e.quiet, now(), activity) } })
   const control = proactiveControl({
     service, settings, saveSettings: (next) => { o.settings.patch({ proactive: next }) }, engine, queue, executor, goals: board, checkBacks: clock, now, investigations: o.investigations ?? null,
     askCard: (tool, summary, waitMs) => o.residents.outside.askCard(regent(), tool, summary, waitMs),

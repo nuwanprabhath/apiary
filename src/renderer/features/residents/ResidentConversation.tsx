@@ -96,7 +96,9 @@ function Message({ message, hits, chips, onOpen, onOpenImage, highlighted, worki
       </>
     )
   }
-  if (message.note === true) return <div className="resident-action resident-note" data-testid="resident-note">{message.text}</div>
+  if (message.note === true) {
+    return <div className="resident-action resident-note" data-testid="resident-note">{message.text}<MessageTime ms={message.at} inline /></div>
+  }
   if (message.role === 'user') {
     return (
       <>
@@ -179,7 +181,7 @@ function useShownMessage(
  * session links drawn as chips, and the instant matches under the message they answer. Sticks to
  * the bottom as an answer streams unless the person scrolled up.
  */
-export function ResidentConversation({ resident, messages, hits, onOpen, onOpenImage, onExample, onReply }: {
+export function ResidentConversation({ resident, messages: all, hits, onOpen, onOpenImage, onExample, onReply }: {
   resident: ResidentStatus
   messages: readonly ResidentMessage[]
   hits: ReadonlyMap<string, readonly SessionHit[]>
@@ -188,6 +190,8 @@ export function ResidentConversation({ resident, messages, hits, onOpen, onOpenI
   onExample: (text: string) => void
   onReply: (text: string) => void
 }): JSX.Element {
+  // A turn that found nothing to do is kept in the history and the Activity tab, not drawn here.
+  const messages = useMemo(() => all.filter((m) => m.quiet !== true), [all])
   const body = useRef<HTMLDivElement | null>(null)
   const atBottom = useRef(true)
   const working = resident.state === 'working'

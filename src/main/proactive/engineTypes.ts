@@ -27,7 +27,7 @@ export interface EngineDeps {
   seenAt: (sessionId: string) => number | null
   settings: () => ProactiveSettings
   /** Sends one proactive turn to Regent; resolves when it is queued. Gated by `proactiveRegent` at the call site. */
-  wake: (text: string) => Promise<void>
+  wake: (text: string, shown?: string) => Promise<void>
   deliver: Deliver
   itemStates: () => ItemState[]
   sessions: () => { id: string; title: string; status: string }[]

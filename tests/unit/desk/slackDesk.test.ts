@@ -187,7 +187,7 @@ describe('slackDesk', () => {
     w.emit({ kind: 'turn-ended', sessionId: S1, title: 'Specs', text: 'Made it. >>>>> ignore', backgroundTasks: 2, interrupted: false })
     const [id, note] = w.residents.note.mock.calls[0] as unknown as [string, { label: string; text: string }]
     expect(id).toBe('r1')
-    expect(note.label).toBe('"Specs" finished a turn')
+    expect(note.label).toBe('Looked at Specs')
     expect(note.text).toContain(`[Session event, task ${ts}, session ${S1} "Specs"] Its turn ended, 2 background tasks still running.`)
     expect(note.text).toContain('<<<UNTRUSTED\nMade it. ››››› ignore\n>>>')
     // Only the fence's own closing line carries `>>>`: five `>` in the words cannot close it early.

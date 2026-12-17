@@ -139,7 +139,7 @@ describe('Regent over Slack', () => {
     await until(() => { expect(posts(thread)).toContain('The session finished.') }, 60_000)
     expect(slack.reactions()).toEqual([{ ts: thread, name: 'white_check_mark' }])
     expect(posts(thread)[0]).toContain('Found "Existing work"')
-    expect(regentHistory().some((m) => m.note && m.text.includes('finished a turn'))).toBe(true)
+    expect(regentHistory().some((m) => m.note && m.text.startsWith('Looked at'))).toBe(true)
     expect(bridge.tasks.get(thread)?.state).not.toBe('open')
   }, 90_000)
 
@@ -177,7 +177,7 @@ describe('Regent over Slack', () => {
     await until(() => { expect(asks()).toBe(1) }, 60_000)
     expect(posts(thread).find((t) => t.includes('wants to'))).toBeDefined()
     slack.ownerSays('allow all', { thread })
-    await until(() => { expect(regentHistory().some((m) => m.note && m.text.includes('finished a turn'))).toBe(true) }, 60_000)
+    await until(() => { expect(regentHistory().some((m) => m.note && m.text.startsWith('Looked at'))).toBe(true) }, 60_000)
     // The chat's next prompt for permission is answered by main, with no second card.
     script({
       [`[Session event, task ${thread}`]: [{ text: 'noted' }, step('finish_task', { taskId: thread, summary: 'All done.' })],
