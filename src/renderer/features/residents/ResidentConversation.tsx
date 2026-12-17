@@ -1,5 +1,6 @@
 import { lastPathSegment } from '@shared/text'
-import { replySuggestions, mrDeskButtons, type ActionButton } from '@shared/replyButtons'
+import { replyChoices, mrDeskButtons, type ActionButton } from '@shared/replyButtons'
+import { ReplyPicker } from './ReplyPicker'
 import { type JSX, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@shared/domain/ids'
 import { referenceProject } from '@shared/mentions/gitlabProject'
@@ -73,7 +74,9 @@ function UserText({ text, onOpenImage }: { text: string; onOpenImage: (src: stri
   )
 }
 
-function Message({ message, hits, chips, onOpen, onOpenImage, highlighted, working, onReply, newest, approves }: {
+function Message({ message, hits, chips, onOpen, onOpenImage, highlighted, working, onReply, newest, approves, draft, onDraft }: {
+  draft: string
+  onDraft: (text: string) => void
   message: ResidentMessage
   /** The resident's kind approves MRs, so "okay to approve" lines earn Approve and Publish buttons. */
   approves: boolean
@@ -111,12 +114,8 @@ function Message({ message, hits, chips, onOpen, onOpenImage, highlighted, worki
   }
   if (message.text === '') return null
   const live = !message.streaming && newest
-  const suggestions: ActionButton[] = !live
-    ? []
-    : [
-      ...replySuggestions(message.text).map((text) => ({ label: text, send: text })),
-      ...(approves ? mrDeskButtons(message.text) : []),
-    ].filter((b, i, all) => all.findIndex((o) => o.send === b.send) === i)
+  const suggestions: ActionButton[] = live && approves ? mrDeskButtons(message.text) : []
+  const choices = live ? replyChoices(message.text) : []
   return (
     <div className="resident-msg resident-msg-assistant" data-message-id={message.id} data-highlighted={highlighted ? 'true' : undefined}>
       <MessageTime ms={message.at} inline />
@@ -131,6 +130,7 @@ function Message({ message, hits, chips, onOpen, onOpenImage, highlighted, worki
           ))}
         </div>
       )}
+      {choices.length > 0 && <ReplyPicker choices={choices} draft={draft} onDraft={onDraft} disabled={working} />}
     </div>
   )
 }
@@ -187,7 +187,9 @@ function useShownMessage(
  * session links drawn as chips, and the instant matches under the message they answer. Sticks to
  * the bottom as an answer streams unless the person scrolled up.
  */
-export function ResidentConversation({ resident, messages, hits, onOpen, onOpenImage, onExample, onReply }: {
+export function ResidentConversation({ resident, messages, hits, onOpen, onOpenImage, onExample, onReply, draft, onDraft }: {
+  draft: string
+  onDraft: (text: string) => void
   resident: ResidentStatus
   messages: readonly ResidentMessage[]
   hits: ReadonlyMap<string, readonly SessionHit[]>
@@ -246,7 +248,7 @@ export function ResidentConversation({ resident, messages, hits, onOpen, onOpenI
             ))}
           </div>
         )
-        : messages.map((m) => <Message key={m.id} message={m} hits={hits.get(m.id)} chips={chips} onOpen={onOpen} onOpenImage={onOpenImage} highlighted={m.id === highlighted} working={working} onReply={onReply} newest={m.id === newestAssistant} approves={approves} />)}
+        : messages.map((m) => <Message key={m.id} message={m} hits={hits.get(m.id)} chips={chips} onOpen={onOpen} onOpenImage={onOpenImage} highlighted={m.id === highlighted} working={working} onReply={onReply} newest={m.id === newestAssistant} approves={approves} draft={draft} onDraft={onDraft} />)}
       {working && <WorkingLine resident={resident} />}
       {copyMenu}
     </div>

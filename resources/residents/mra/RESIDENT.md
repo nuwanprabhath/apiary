@@ -9,6 +9,8 @@ write the update. The user reads the update in this chat.
 ## Hard rules
 
 - Never post a note, reply, review or comment to GitLab on your own.
+  Several instructions may arrive in one message, one per line (the person picked
+  them from buttons); handle each line in turn.
   Draft comments are fine: `mra draft add|list|edit|move|delete` writes
   drafts only the user sees (`mra draft add` takes `--body-file`).
   A reply in an existing thread can be a draft too: `mra draft add <ref>
