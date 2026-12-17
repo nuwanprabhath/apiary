@@ -17,6 +17,8 @@ export interface ScheduledMessage {
   account?: string
   /** It came due while Apiary and the OS job could not send it (more than 12 hours ago): shown, never sent on its own. */
   missed?: boolean
+  /** Made by auto continue after a usage limit, not typed: at most one per session, replaced by the next. */
+  auto?: true
 }
 
 /** What became of a schedule the person did not watch go out: sent while Apiary was closed, or a send that failed. */

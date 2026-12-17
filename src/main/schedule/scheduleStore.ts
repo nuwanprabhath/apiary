@@ -18,6 +18,7 @@ function parseMessage(v: unknown): ScheduledMessage | null {
     id: v.id, sessionId: asSessionId(v.sessionId), text: v.text, at: v.at, createdAt: v.createdAt,
     ...(isText(v.account) ? { account: v.account } : {}),
     ...(v.missed === true ? { missed: true } : {}),
+    ...(v.auto === true ? { auto: true as const } : {}),
   }
 }
 
@@ -35,7 +36,8 @@ const parseList = <T>(raw: unknown, parse: (v: unknown) => T | null): T[] =>
 export function createScheduleStore(file: string): JsonStore<ScheduleFile> {
   return new JsonStore<ScheduleFile>({
     file,
-    version: 1,
+    // 2 adds `auto`; a version-1 file has none and reads unchanged.
+    version: 2,
     // It holds the messages people typed.
     private: true,
     parse: (raw) => (isRecord(raw)

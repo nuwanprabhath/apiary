@@ -59,6 +59,20 @@ describe('ScheduleService', () => {
     expect(w.events.at(-1)?.messages.map((m) => m.id)).toEqual([message.id])
   })
 
+  it('keeps one auto continue per session: a second replaces the first and its OS job, a typed one is left alone', async () => {
+    const w = world()
+    await w.service.start()
+    const typed = await w.service.set({ id: null, sessionId: SESSION, text: 'hello', at: START + 10 * MINUTE })
+    const first = await w.service.setAuto(SESSION, 'continue', START + 30 * MINUTE)
+    const second = await w.service.setAuto(SESSION, 'continue', START + 90 * MINUTE)
+    expect(second.id).toBe(first.id)
+    expect(w.saved().messages.map((m) => [m.id, m.at, m.auto])).toEqual([[typed.id, START + 10 * MINUTE, undefined], [first.id, START + 90 * MINUTE, true]])
+    expect(w.os.registered.get(first.id)).toBe(START + 90 * MINUTE)
+    await w.service.cancelAuto(SESSION)
+    expect(w.saved().messages.map((m) => m.id)).toEqual([typed.id])
+    expect(w.os.registered.has(first.id)).toBe(false)
+  })
+
   it('refuses blank or long text, a past or far time, an unknown session and a schedule that is gone', async () => {
     const w = world()
     await w.service.start()
