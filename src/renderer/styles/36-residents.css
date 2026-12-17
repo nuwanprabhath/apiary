@@ -759,5 +759,40 @@
 .ticket-actions { display: inline-flex; flex-shrink: 0; align-items: center; gap: var(--space-xs); }
 .ticket-why, .ticket-note { margin: 0; overflow-wrap: anywhere; }
 .ticket-why { color: var(--muted); }
+.ticket-why[data-clamped="true"] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex-basis: 100%; }
+.ticket-more { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; }
+.ticket-more:hover { text-decoration: underline; }
+.ticket-more:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .ticket-note { padding-left: var(--space-sm); border-left: 2px solid var(--accent); }
 .ticket-note-input { width: 100%; }
+
+/* A ticket digest from Scout reads as sections of tickets: a heading, a bold title line with its
+   link, a line of chips (inline code) and a short muted quote for the code check. */
+.resident-msg-assistant .markdown :is(h1, h2, h3) {
+  margin: var(--space-xl) 0 var(--space-sm);
+  padding-bottom: var(--space-xs);
+  border-bottom: 1px solid var(--border);
+  font-size: 1.1em;
+  font-weight: 700;
+}
+.resident-msg-assistant .markdown > :is(h1, h2, h3):first-child { margin-top: 0; }
+.resident-msg-assistant .markdown p { line-height: 1.6; margin-bottom: var(--space-xs); }
+.resident-msg-assistant .markdown p > strong:first-child { color: var(--accent); font-variant-numeric: tabular-nums; }
+.resident-msg-assistant .markdown p code {
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-pill);
+  background: var(--selected);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+.resident-msg-assistant .markdown blockquote {
+  margin: 0 0 var(--space-lg);
+  padding: 0 var(--space-md);
+  border-left: 2px solid var(--border);
+  color: var(--muted);
+  font-size: 0.88em;
+  line-height: 1.5;
+}
+.resident-msg-assistant .markdown blockquote code { background: transparent; padding: 0; color: inherit; font-family: var(--font-mono); }
