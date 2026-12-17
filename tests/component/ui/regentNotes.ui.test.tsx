@@ -48,7 +48,7 @@ describe("Regent's chat notes", () => {
     expect(all).not.toContain('Checked signals')
     expect(all).not.toContain('Quiet.')
     expect(/[0-9a-f]{8}-[0-9a-f]{4}/.test(all)).toBe(false)
-    await reviewUi('regent chat notes', { widths: [420, 620], within: popup })
+    await reviewUi('regent chat notes', { widths: [620, 1000], within: popup })
   })
 
   it('lists the quiet turns in Activity', async () => {
@@ -56,6 +56,6 @@ describe("Regent's chat notes", () => {
     await userEvent.click(document.querySelector('[data-testid="proactive-tab-activity"]')!)
     await until(() => document.querySelector('[data-testid="activity-tab"]') !== null)
     expect(document.querySelector('[data-testid="activity-tab"]')!.textContent).toContain('Checked signals (Slack) · nothing to do')
-    await reviewUi('regent activity quiet turns', { widths: [420, 620], within: popup })
+    await reviewUi('regent activity quiet turns', { widths: [620, 1000], within: popup })
   })
 })
