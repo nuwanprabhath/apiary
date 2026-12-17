@@ -47,13 +47,20 @@ CHIP_REASONS = ('assigned to you',)
 EVIDENCE_MAX = 160
 
 
+# How a pool reads on a chip; None leaves it out (the ticket's other chips say it).
+POOL_CHIPS = {'assigned': 'assigned', 'unassigned': 'unassigned', 'stale_others': 'others, stale', 'other': None}
+
+
 def _line(r, n=None):
     """A ticket as short lines: bold title with its link, chips then muted facts, a quoted code check."""
     f, j = r['facts'], r.get('judgment') or {}
-    chips = [b for b in (f.get('pool'), j.get('type') or f.get('type_hint'), j.get('size')) if b]
     reasons = list(r['reasons'] or [])
     check = [x for x in reasons if x.startswith('code check:')]
-    chips += [x for x in reasons if x in CHIP_REASONS]
+    reason_chips = [x for x in reasons if x in CHIP_REASONS]
+    pool = POOL_CHIPS.get(f.get('pool'), f.get('pool'))
+    if 'assigned to you' in reason_chips:
+        pool = None
+    chips = [b for b in (pool, j.get('type') or f.get('type_hint'), j.get('size')) if b] + reason_chips
     facts = [x for x in reasons if x not in CHIP_REASONS and not x.startswith('code check:')]
     head = f"{n}. " if n else '- '
     out = [f"{head}{_link(f)} **{f.get('title', '')}**"]
