@@ -52,6 +52,8 @@ export const ESCALATION_TOOLS: Tool[] = [
       if (c === null) return fail('Escalations are not available.')
       const r = await c.answer(a.id, a.text)
       if (!r.ok) return fail(r.why)
+      if (typeof r.how === 'object') return ok(`Answered; queued behind a waiting prompt in ${r.title}: ${r.how.blocked}. Answer it with answer_prompt first.`)
+      if (r.how === 'queued') return ok(`Answered; ${r.title} is busy and takes it after the current turn.`)
       return ok(r.how === 'sent'
         ? `Answered; sent to ${r.title}.`
         : `Answered; typed into ${r.title}'s terminal. It is mid-turn, so Claude takes the message in when that turn ends.`)

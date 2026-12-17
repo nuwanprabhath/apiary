@@ -1,4 +1,5 @@
 import { REGENT_KIND } from '@shared/domain/residents'
+import type { SendResult } from '@shared/domain/chat'
 import { errorMessage } from '@shared/errors'
 import { log } from '../log/logger'
 import type { Escalate } from '../playbooks/escalateTool'
@@ -13,7 +14,7 @@ export interface EscalationOutside {
     names(): { id: string; kindId: string }[]
     note(id: string, o: { label: string; text: string }): void
   }
-  send(sessionId: string, text: string): Promise<'sent' | 'queued'>
+  send(sessionId: string, text: string): Promise<SendResult>
 }
 
 export interface EscalationsParts {

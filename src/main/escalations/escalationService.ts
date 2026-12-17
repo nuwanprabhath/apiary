@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { agentTime, DAY_MS } from '@shared/time'
 import { fenceBlock, fenceLine } from '@shared/text'
-import type { Escalation, EscalationInput, EscalationStatus } from '@shared/domain/escalation'
+import type { SendResult } from '@shared/domain/chat'
+import type { Escalation,EscalationInput, EscalationStatus } from '@shared/domain/escalation'
 import type { JsonStore } from '../fs/jsonStore'
 import type { EscalationFile } from './escalationStore'
 
@@ -14,7 +15,7 @@ export interface EscalationDeps {
   /** A note to the running Regent; false when none is enabled. Read late: Regent is built after the launch. */
   toRegent: () => ((label: string, text: string) => boolean) | null
   /** Delivers text to a session as the person would; null while the session driver is not up. */
-  toSession: () => ((sessionId: string, text: string) => Promise<'sent' | 'queued'>) | null
+  toSession: () => ((sessionId: string, text: string) => Promise<SendResult>) | null
   now?: () => number
 }
 
@@ -90,7 +91,7 @@ export class EscalationService {
   }
 
   /** Delivers the answer to the session that asked, and marks it answered. Refused for an unknown id or one not open. */
-  async answer(id: string, text: string): Promise<{ ok: true; how: 'sent' | 'queued'; title: string } | { ok: false; why: string }> {
+  async answer(id: string, text: string): Promise<{ ok: true; how: SendResult; title: string } | { ok: false; why: string }> {
     const e = this.load().find((x) => x.id === id)
     if (e === undefined) return { ok: false, why: `No escalation ${id.slice(0, 40)}.` }
     if (e.status !== 'open') return { ok: false, why: `Escalation ${id} is already ${e.status}; it cannot be answered again.` }

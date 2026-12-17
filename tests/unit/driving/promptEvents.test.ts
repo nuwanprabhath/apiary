@@ -32,7 +32,7 @@ function setup(o: { chat?: boolean } = {}) {
   const driver = new SessionDriver(deps)
   const events: SessionEvent[] = []
   driver.onEvent((e) => events.push(e))
-  return { driver, events, stopTimer, typeKey: deps.typeKey, show: (s: string | null) => { screen = s }, tick: () => tick?.(), hasTimer: () => tick !== null }
+  return { driver, events, stopTimer, typeKey: deps.typeKey, typeText: deps.typeIntoTerminal, show: (s: string | null) => { screen = s }, tick: () => tick?.(), hasTimer: () => tick !== null }
 }
 
 describe('prompt events for a driven terminal', () => {
@@ -58,6 +58,14 @@ describe('prompt events for a driven terminal', () => {
     w.show(idle); w.tick()
     w.show(prompt); w.tick()
     expect(w.events).toHaveLength(2)
+  })
+
+  it('send to a terminal showing a prompt types nothing and says what it waits on', async () => {
+    const w = setup()
+    w.show(prompt)
+    const r = await w.driver.send(S, 'hello')
+    expect(r).toMatchObject({ blocked: expect.stringContaining('Do you want to proceed?') as unknown })
+    expect(w.typeText).not.toHaveBeenCalled()
   })
 
   it('an idle input box emits nothing', () => {

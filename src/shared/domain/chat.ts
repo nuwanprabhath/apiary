@@ -3,6 +3,13 @@ import type { TranscriptMessage } from './transcript'
 import type { BackgroundTask } from '../backgroundTasks'
 
 /**
+ * What sending to a driven session did: `sent` reached an idle session; `queued` waits behind the
+ * chat's running turn; `typed` was pasted into a terminal mid-turn; `blocked` is held behind the
+ * named prompt (a terminal's text is not typed into it).
+ */
+export type SendResult = 'sent' | 'queued' | 'typed' | { blocked: string }
+
+/**
  * Chat mode: a session driven the way the VS Code extension drives Claude — `claude` reading and
  * writing JSON lines (`--input-format/--output-format stream-json`) rather than a terminal. Main
  * owns the process (`main/chat/`); the renderer sees one `ChatState` per session and draws it on top

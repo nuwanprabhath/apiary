@@ -63,6 +63,17 @@ describe('desk tools', () => {
     expect(c.drive.send).toHaveBeenCalledWith(SID, 'go', TASK)
   })
 
+  it('send_to_session says what really happened: queued, held behind a prompt, or typed', async () => {
+    const c = controls()
+    const say = async () => (await call('send_to_session', { sessionId: SID, text: 'go' }, deps(c.desk))).text
+    c.drive.send.mockResolvedValueOnce('queued' as never)
+    expect(await say()).toBe('Queued: Spec failures is busy; it will take your message after the current turn.')
+    c.drive.send.mockResolvedValueOnce({ blocked: 'Do you want to proceed?' } as never)
+    expect(await say()).toBe('Queued behind a waiting prompt: Do you want to proceed?. Answer it with answer_prompt first.')
+    c.drive.send.mockResolvedValueOnce('typed' as never)
+    expect(await say()).toContain("Typed into Spec failures's terminal")
+  })
+
   it('start_session maps newBranch to a new branch request', async () => {
     const c = controls()
     const w = { name: 'fix-login-spec', branch: 'fix/login-spec', newBranch: true, from: 'main' }

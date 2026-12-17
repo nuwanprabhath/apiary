@@ -136,6 +136,8 @@ export const DESK_TOOLS: Tool[] = [
       const s = known(a.sessionId, deps)
       if (typeof s === 'string') return fail(s)
       const how = await d.drive.send(s.id, a.text, a.taskId)
+      if (typeof how === 'object') return ok(`Queued behind a waiting prompt: ${how.blocked}. Answer it with answer_prompt first.`)
+      if (how === 'queued') return ok(`Queued: ${s.title} is busy; it will take your message after the current turn.`)
       return ok(how === 'sent' ? `Sent to ${s.title}.` : `Typed into ${s.title}'s terminal; it is mid-turn, so Claude takes the message in when that turn ends. Apiary does not watch a terminal's turns.`)
     }),
   }),

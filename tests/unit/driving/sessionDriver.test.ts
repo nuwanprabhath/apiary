@@ -66,12 +66,23 @@ describe('SessionDriver', () => {
 
   it('sends into a running chat and opens its tab', async () => {
     const { driver, chat, deps, push } = setup()
-    push(S, { status: 'busy' })
+    push(S, { status: 'idle' })
     expect(await driver.send(S, 'hello')).toBe('sent')
     expect(chat.send).toHaveBeenCalledWith(S, '[From Regent] hello')
     expect(chat.start).not.toHaveBeenCalled()
     expect(deps.openSession).toHaveBeenCalledWith(S)
     expect(deps.nudged).toHaveBeenCalledWith(S)
+  })
+
+  it('says queued for a busy chat and blocked, naming the question, behind a permission request or a form', async () => {
+    const { driver, chat, push } = setup()
+    push(S, { status: 'busy' })
+    expect(await driver.send(S, 'hello')).toBe('queued')
+    push(S, { status: 'busy', permissions: [asked('r1')] })
+    expect(await driver.send(S, 'again')).toEqual({ blocked: 'permission to use Bash' })
+    push(S, { status: 'busy', permissions: [], elicitations: [{ requestId: 'e1', serverName: 'apiary', message: 'Check the details', fields: [] }] })
+    expect(await driver.send(S, 'form')).toEqual({ blocked: 'Check the details (form from apiary)' })
+    expect(chat.send).toHaveBeenCalledTimes(3)
   })
 
   it('labels what Regent sends once, even when the text claims the label already', async () => {
@@ -89,7 +100,7 @@ describe('SessionDriver', () => {
 
   it('types into a busy terminal at once, as the chat box does, and claude takes it when its turn ends', async () => {
     const { driver, chat, typeIntoTerminal, events, deps } = setup({ terminalBusy: () => true })
-    expect(await driver.send(S, 'later')).toBe('queued')
+    expect(await driver.send(S, 'later')).toBe('typed')
     expect(typeIntoTerminal).toHaveBeenCalledWith(S, '[From Regent] later')
     expect(chat.start).not.toHaveBeenCalled()
     expect(chat.send).not.toHaveBeenCalled()

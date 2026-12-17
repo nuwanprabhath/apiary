@@ -76,7 +76,7 @@ describe('driving real sessions', () => {
     const seen: string[] = []
     built.service.pty.onData((id, data) => { if (id === pty) seen.push(data) })
     vi.spyOn(built.service.chat, 'terminalBusy').mockResolvedValue({ busy: true, backgroundTasks: 0 })
-    expect(await driver.send(EXISTING, 'while you work')).toBe('queued')
+    expect(await driver.send(EXISTING, 'while you work')).toBe('typed')
     await vi.waitFor(() => { expect(seen.join('')).toContain('[From Regent] while you work') }, { timeout: 15_000 })
     expect(built.service.pty.has(pty ?? '')).toBe(true)
     expect(built.service.chat.state(EXISTING)).toBeNull()
