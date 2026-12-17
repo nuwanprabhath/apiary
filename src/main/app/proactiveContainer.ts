@@ -298,6 +298,7 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
   const unwire = wireService({
     service, settings, saveSettings: (next) => { o.settings.patch({ proactive: next }) }, queue, residents: o.residents,
     sink, enabled: () => settings().enabled, now,
+    seen: { read: () => store.read().seenSignals, write: (next) => { store.update((d) => ({ ...d, seenSignals: next })) } },
   })
   let running = false
   const handover = controlHandover(gate, o.setControl, control, () => running)

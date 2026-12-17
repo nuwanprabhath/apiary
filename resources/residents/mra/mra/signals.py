@@ -8,9 +8,12 @@ PIPELINE_ASK_RE = re.compile(r'pipeline|run (the )?(e2e|tests|ci)', re.I)
 STALE_DRAFTS = timedelta(days=2)
 
 
-def _entry(kind, iid, project, snap, facts=None):
+def _entry(kind, iid, project, snap, facts=None, me=None):
+    """The author and whether the MR is the user's own ride along, so the engine can tell whose it is."""
+    author = snap.get('author')
+    who = {'author': author, 'mine': bool(me) and author == me} if author else {}
     return {'kind': kind, 'iid': iid, 'project': project, 'branch': snap.get('source_branch') or '',
-            'facts': facts or {}}
+            'facts': {**who, **(facts or {})}}
 
 
 def _asks_for_pipeline(snap):
@@ -20,27 +23,27 @@ def _asks_for_pipeline(snap):
                for n in snap.get('others_notes') or [])
 
 
-def _from_mr(key, st, project):
+def _from_mr(key, st, project, me):
     snap = st.get('snapshot') or {}
     iid = int(key)
     found = []
     if snap.get('has_conflicts'):
-        found.append(_entry('conflict', iid, project, snap))
+        found.append(_entry('conflict', iid, project, snap, me=me))
     pipe = snap.get('pipeline') or {}
     if pipe.get('status') == 'failed':
-        found.append(_entry('pipelineFailed', iid, project, snap, {'pipeline': pipe.get('id')}))
+        found.append(_entry('pipelineFailed', iid, project, snap, {'pipeline': pipe.get('id')}, me=me))
     if _asks_for_pipeline(snap):
-        found.append(_entry('pipelineRequested', iid, project, snap))
+        found.append(_entry('pipelineRequested', iid, project, snap, me=me))
     return found
 
 
-def _from_drafts(key, drafts, stamps, mrs, project, now):
+def _from_drafts(key, drafts, stamps, mrs, project, now, me):
     times = [logic.parse_time(t) for t in (stamps.get(key) or {}).values()]
     times = [t for t in times if t]
     if not (drafts and times and now - min(times) > STALE_DRAFTS):
         return []
     snap = (mrs.get(key) or {}).get('snapshot') or {}
-    return [_entry('draftsStale', int(key), project, snap, {'drafts': len(drafts)})]
+    return [_entry('draftsStale', int(key), project, snap, {'drafts': len(drafts)}, me=me)]
 
 
 def collect(state, project, now):
@@ -49,13 +52,13 @@ def collect(state, project, now):
     mrs = state.get('mrs') or {}
     for key, st in sorted(mrs.items(), key=lambda kv: str(kv[0])):
         try:
-            found.extend(_from_mr(key, st, project))
+            found.extend(_from_mr(key, st, project, state.get('me')))
         except (ValueError, TypeError, AttributeError):
             continue
     stamps = state.get('drafts_at') or {}
     for key, drafts in sorted((state.get('drafts') or {}).items(), key=lambda kv: str(kv[0])):
         try:
-            found.extend(_from_drafts(key, drafts, stamps, mrs, project, now))
+            found.extend(_from_drafts(key, drafts, stamps, mrs, project, now, state.get('me')))
         except (ValueError, TypeError, AttributeError):
             continue
     return found

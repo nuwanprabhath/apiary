@@ -53,7 +53,13 @@ class SignalsTest(unittest.TestCase):
         assert {(s['kind'], s['iid']) for s in got} == {
             ('conflict', 1), ('pipelineFailed', 2), ('pipelineRequested', 3), ('draftsStale', 4)}
         failed = next(s for s in got if s['kind'] == 'pipelineFailed')
-        assert failed['project'] == 'g/p' and failed['branch'] == 'feat/b' and failed['facts'] == {'pipeline': 9}
+        assert failed['project'] == 'g/p' and failed['branch'] == 'feat/b' and failed['facts'] == {'author': 'ann', 'mine': False, 'pipeline': 9}
+
+    def test_each_signal_names_the_author_and_whether_the_mr_is_the_users(self):
+        got = self.signals({'me': 'me', 'mrs': {'1': snap(has_conflicts=True), '2': snap(has_conflicts=True, author='me')}})
+        facts = {s['iid']: s['facts'] for s in got}
+        assert facts[1] == {'author': 'ann', 'mine': False}
+        assert facts[2] == {'author': 'me', 'mine': True}
 
     def test_a_quiet_state_prints_no_signals(self):
         assert self.signals({'me': 'me', 'mrs': {'1': snap()}}) == []

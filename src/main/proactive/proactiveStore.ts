@@ -20,17 +20,21 @@ export interface ProactiveData {
   agentToken: string | null
   /** Sessions Regent started to investigate an offer; they launch read-only (`investigations.ts`). */
   investigations: InvestigationMark[]
+  /** What the MR desk's signals last said, by kind and MR (`signalLatch.ts`): a signal passes only when new or changed. */
+  seenSignals: Record<string, string>
 }
 /** `endedAt`: when its session ended (its slot is free from then); the restriction stays until the store no longer knows the session. */
 export interface InvestigationMark { sessionId: string; offerId: string; startedAt: number; endedAt?: number }
 export interface ActionData { events: ActionEvent[] }
 
-const nothingStored = (): ProactiveData => ({ offers: [], evidence: [], goals: [], checkBacks: [], activity: [], routineRuns: {}, agentToken: null, investigations: [] })
+const nothingStored = (): ProactiveData => ({ offers: [], evidence: [], goals: [], checkBacks: [], activity: [], routineRuns: {}, agentToken: null, investigations: [], seenSignals: {} })
 const isMark = (v: unknown): v is InvestigationMark =>
   isRecord(v) && typeof v.sessionId === 'string' && typeof v.offerId === 'string' && typeof v.startedAt === 'number'
   && (v.endedAt === undefined || typeof v.endedAt === 'number')
 const runs = (v: unknown): Record<string, number> =>
   (isRecord(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, number] => typeof e[1] === 'number')) : {})
+const texts = (v: unknown): Record<string, string> =>
+  (isRecord(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === 'string')) : {})
 const entries = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 
 /** Saves are coalesced to at most one per `SAVE_MS` for each file. */
@@ -62,6 +66,7 @@ export class ProactiveStore {
         routineRuns: runs(raw.routineRuns),
         agentToken: typeof raw.agentToken === 'string' ? raw.agentToken : null,
         investigations: entries(raw.investigations).filter(isMark),
+        seenSignals: texts(raw.seenSignals),
       }) : nothingStored()),
     })
     this.actions = new JsonStore<ActionData>({
@@ -87,7 +92,7 @@ export class ProactiveStore {
    * value: the investigation marks (a safety restriction holding only session ids) and any key unknown here.
    */
   clearAll(): void {
-    this.data = { ...this.data, offers: [], evidence: [], goals: [], checkBacks: [], activity: [], routineRuns: {}, agentToken: null }
+    this.data = { ...this.data, offers: [], evidence: [], goals: [], checkBacks: [], activity: [], routineRuns: {}, agentToken: null, seenSignals: {} }
     this.actionData = { events: [] }
     this.dirty.main = true
     this.dirty.actions = true

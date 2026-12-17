@@ -11,7 +11,7 @@ const offer = (n: number, ageDays: number, state: Offer['state'] = 'reported'): 
   state, chosen: 0, answers: [], reports: [], autonomous: false,
 })
 const event = (n: number, ageDays: number): ActionEvent => ({ id: `a${String(n)}`, at: NOW - ageDays * DAY, kind: 'jobRetried', subject: { type: 'job', project: 'g/p', id: n } })
-const empty = (): ProactiveData => ({ offers: [], evidence: [], goals: [], checkBacks: [], activity: [], routineRuns: {}, agentToken: null, investigations: [] })
+const empty = (): ProactiveData => ({ offers: [], evidence: [], goals: [], checkBacks: [], activity: [], routineRuns: {}, agentToken: null, investigations: [], seenSignals: {} })
 
 describe('compaction', () => {
   it('keeps actions of the last 30 days, at most 2000', () => {
