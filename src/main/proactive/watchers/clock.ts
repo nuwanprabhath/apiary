@@ -10,6 +10,7 @@ const MAX_SLEEP_MS = 5 * 60_000
 const SETTLE_MS = 30_000
 const RETRY_MS = 60_000
 const DEFAULT_REVIEW_MINUTES = 30
+const STALE_CHECK_BACK_MS = 12 * 3_600_000
 const REVIEW_ID = 'situation-review'
 
 export interface ClockDeps {
@@ -44,7 +45,18 @@ export class ProactiveClock implements CheckBacks {
   start(): void {
     this.started = true
     this.lastReview = this.deps.now()
+    this.dropStale()
     this.arm()
+  }
+
+  /** A check-back this long overdue at start is from a run that never retired it; firing it now would only confuse. */
+  private dropStale(): void {
+    const cutoff = this.deps.now() - STALE_CHECK_BACK_MS
+    const stale = this.list().filter((c) => c.at < cutoff)
+    if (stale.length === 0) return
+    log.info('proactive', 'dropped check-backs overdue by more than 12 hours', { count: stale.length, ids: stale.map((c) => c.id) })
+    const ids = new Set(stale.map((c) => c.id))
+    this.deps.store.update((d) => ({ ...d, checkBacks: d.checkBacks.filter((c) => !ids.has(c.id)) }))
   }
 
   stop(): void {
@@ -151,6 +163,8 @@ export class ProactiveClock implements CheckBacks {
           this.signal('checkBackDue', { type: 'checkBack', id: c.id }, 'important', {})
           this.fired.add(c.id)
           this.failed.delete(c.id)
+          // Retired once handed over, so a restart cannot fire it again; if the store cannot write, `fired` still holds it for this run.
+          this.isolated('check-back removal', () => { this.deps.store.update((d) => ({ ...d, checkBacks: d.checkBacks.filter((x) => x.id !== c.id) })) })
         },
       })
       this.failed.set(c.id, now)
