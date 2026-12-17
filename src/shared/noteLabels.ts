@@ -1,7 +1,7 @@
 import type { Reach } from './domain/proactive'
 
 const LABEL_MAX = 120
-const ABOUT_MAX = 80
+const CHECK_BACK_SHOWN_MAX = 80
 const GROUP_SHOWN = 3
 const NOTHING = /^(?:quiet|nothing new|nothing to do|nothing to report)\.?$/i
 const BRACKETED = /\[[^\]]*\]/g
@@ -18,7 +18,7 @@ export function humanLabel(text: string, max: number = LABEL_MAX): string {
 }
 
 export function checkBackLabel(about: string): string {
-  const what = humanLabel(about, ABOUT_MAX)
+  const what = humanLabel(about, CHECK_BACK_SHOWN_MAX)
   return what === '' ? 'Check-back' : `Check-back: ${what}`
 }
 

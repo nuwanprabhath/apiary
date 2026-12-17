@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { UUID_RE } from '@shared/domain/ids'
 import { isRecord } from '@shared/guards'
-import { isNothingToDo } from '@shared/noteLabels'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
 import { ChatClosings, startFailureNote, turnEndText } from './chatClosings'
 import { namedByUser } from './namedByUser'
+import { withAnswer, quietTrigger, sentMessage, type SendShape } from './residentMessages'
 import { exitReason } from './residentExit'
 import { residentFlags, type ResidentLaunch } from './residentFlags'
 import { updateAttention } from './updateAttention'
@@ -45,20 +45,8 @@ export interface ResidentChatDeps {
   onLimits?: (limits: ReportedLimits) => void
 }
 
-function newTurn(ownStartAttentionWrites: number | null, origin: ResidentTurnOrigin): Turn {
-  return { message: { id: randomUUID(), role: 'assistant', text: '', at: Date.now(), streaming: true }, streamed: false, ownStartAttentionWrites, origin, trigger: null }
-}
-
-/** Origins whose answer the person did not ask for: Apiary's own wakes and notes. */
-const SELF_STARTED: readonly ResidentTurnOrigin[] = ['proactive', 'note', 'cycle']
-
-/** How a send differs from the person typing in the popup: what the history shows, and what started the turn. */
-export interface SendShape {
-  /** The history shows this instead of what claude is sent. */
-  shown?: string
-  via?: 'slack'
-  note?: true
-  origin?: ResidentTurnOrigin
+function newTurn(ownStartAttentionWrites: number | null, origin: ResidentTurnOrigin, trigger: Turn['trigger'] = null): Turn {
+  return { message: { id: randomUUID(), role: 'assistant', text: '', at: Date.now(), streaming: true }, streamed: false, ownStartAttentionWrites, origin, trigger }
 }
 
 
@@ -203,18 +191,13 @@ export class ResidentChat {
 
   /** `doing` is what the turn says until claude's first tool use or text (a quick action's words). */
   async send(text: string, doing: string | null = null, shape: SendShape = {}): Promise<void> {
-    const sent: ResidentMessage = {
-      id: randomUUID(), role: 'user', text: shape.shown ?? text, at: Date.now(), streaming: false,
-      ...(shape.via !== undefined ? { via: shape.via } : {}), ...(shape.note === true ? { note: true as const } : {}),
-    }
+    const sent = sentMessage(randomUUID(), text, shape, Date.now())
     this.add(sent)
     const asked = shape.origin ?? 'user'
     // As close as the strictest unanswered line; one that joins a less guarded turn closes its guard for the rest of it.
     const origin = this.origins.written(asked, text)
     const reopen = this.turn === null || stricter(this.turn.origin, origin) !== this.turn.origin
-    const fresh = this.turn === null
-    this.turn ??= newTurn(null, origin)
-    if (fresh && shape.note === true) this.turn.trigger = { id: sent.id, label: sent.text }
+    this.turn ??= newTurn(null, origin, shape.note === true ? { id: sent.id, label: sent.text } : null)
     if (reopen) { this.turn.origin = origin; this.origins.opened(origin) }
     this.activityText = doing === null ? null : clipActivity(doing)
     this.deps.onActivity()
@@ -473,26 +456,17 @@ export class ResidentChat {
     if (this.emitTimer !== null) { clearTimeout(this.emitTimer); this.emitTimer = null }
     const text = turnEndText(turn.message.text, note)
     this.lastActive = Date.now()
-    const quiet = turn.trigger !== null && note === null && SELF_STARTED.includes(turn.origin) && isNothingToDo(text) ? turn.trigger : null
+    const quiet = quietTrigger(turn, text, note)
     if (text !== '') {
-      const done: ResidentMessage = { ...turn.message, text, at: Date.now(), streaming: false, ...(quiet === null ? {} : { quiet: true as const }) }
-      this.messages = [...this.messages, done]
-      if (quiet !== null) this.hideTrigger(quiet.id)
+      const { messages, done, hidden } = withAnswer(this.messages, turn.message, text, quiet)
+      this.messages = messages
+      if (hidden !== null) this.deps.onMessage(hidden)
       this.deps.space.saveHistory(this.messages)
       this.deps.onMessage(done)
       // The person did not ask for this answer, so the badge says there is one, unless the resident said itself.
       if (turn.ownStartAttentionWrites === this.deps.space.attentionWrites) this.deps.space.setAttention(updateAttention(this.deps.space.attention(), done.id))
     }
     this.deps.onActivity()
-    this.deps.onTurnEnded?.(turn.origin, text, quiet === null ? null : quiet.label)
-  }
-
-  private hideTrigger(id: string): void {
-    const at = this.messages.findIndex((m) => m.id === id)
-    const trigger = this.messages[at]
-    if (trigger === undefined) return
-    const hidden: ResidentMessage = { ...trigger, quiet: true }
-    this.messages = this.messages.map((m, i) => (i === at ? hidden : m))
-    this.deps.onMessage(hidden)
+    this.deps.onTurnEnded?.(turn.origin, text, quiet?.label ?? null)
   }
 }
