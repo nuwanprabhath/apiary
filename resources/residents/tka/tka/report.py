@@ -43,16 +43,31 @@ def _excerpt(text, n=120):
     return text if len(text) <= n else text[:n - 1] + '…'
 
 
+CHIP_REASONS = ('assigned to you',)
+EVIDENCE_MAX = 160
+
+
 def _line(r, n=None):
+    """A ticket as short lines: bold title with its link, chips then muted facts, a quoted code check."""
     f, j = r['facts'], r.get('judgment') or {}
-    bits = [b for b in (f.get('pool'), j.get('type') or f.get('type_hint'), j.get('size')) if b]
+    chips = [b for b in (f.get('pool'), j.get('type') or f.get('type_hint'), j.get('size')) if b]
+    reasons = list(r['reasons'] or [])
+    check = [x for x in reasons if x.startswith('code check:')]
+    chips += [x for x in reasons if x in CHIP_REASONS]
+    facts = [x for x in reasons if x not in CHIP_REASONS and not x.startswith('code check:')]
     head = f"{n}. " if n else '- '
-    out = [f"{head}{_link(f)} {f.get('title', '')}" + (f" ({', '.join(bits)})" if bits else '')]
-    if r['reasons']:
-        out.append(f"   {'; '.join(r['reasons'])}")
+    out = [f"{head}{_link(f)} **{f.get('title', '')}**"]
+    meta = ' '.join(f'`{c}`' for c in chips)
+    if facts:
+        meta = f"{meta} · {' · '.join(facts)}" if meta else ' · '.join(facts)
+    if meta:
+        out.append(f'   {meta}')
+    if check:
+        out.append(f"   > {_excerpt(check[0], EVIDENCE_MAX)} (`tka show {f['iid']}`)")
     text = _note_text(r)
     if text:
         out.append(f'   note: {text}')
+    out.append('')
     return out
 
 
@@ -148,10 +163,11 @@ def _body(store, cfg, r, prev, moved):
         lines += ['', '## Needs clarification']
         for x in r['clarify'][:cfg['top_n']]:
             f = x['facts']
-            lines.append(f"- {_link(f)} {f.get('title', '')}")
-            lines.append(f"   {_clarify_why(x)} (waits on: {waits_on(f)})")
+            lines.append(f"- {_link(f)} **{f.get('title', '')}**")
+            lines.append(f"   {_clarify_why(x)} · waits on: {waits_on(f)}")
             if _note_text(x):
                 lines.append(f'   note: {_note_text(x)}')
+            lines.append('')
             sig.append(('clarify', x['iid']))
         if len(r['clarify']) > cfg['top_n']:
             lines.append(f"- … {len(r['clarify']) - cfg['top_n']} more: `tka list --tier clarify`")
