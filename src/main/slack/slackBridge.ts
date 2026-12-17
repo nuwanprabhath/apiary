@@ -5,7 +5,7 @@ import { log } from '../log/logger'
 import { SlackApiError, describeSlackError, type SlackApi, type SlackFile, type SlackMessage } from './slackApi'
 import { unsaved, type SlackAttachment, type SlackFiles } from './slackFiles'
 import {
-  AWAITING_MS, DEEP_POLL_MS, FAILURE_POLL_MS, STALE_MS, compareTs, isOwnerMessage, msToTs, nextDelay, readAnswer, tsToMs,
+  ASK_AGAIN, AWAITING_MS, DEEP_POLL_MS, NOTHING_HERE, FAILURE_POLL_MS, STALE_MS, compareTs, isOwnerMessage, msToTs, nextDelay, readAnswer, tsToMs,
 } from './slackPoller'
 import type { SlackStore } from './slackStore'
 import { SlackTasks } from './slackTasks'
@@ -20,6 +20,8 @@ export interface SlackInbound {
   kind: 'task' | 'reply'
   /** The files attached to the message, saved or with why not. */
   files: SlackAttachment[]
+  /** A reply that opened a task the resident had finished. */
+  reopened?: boolean
 }
 
 /** The repository a post to `thread` (null: the channel) links its `#12` and `!34` to; null links none. */
@@ -42,8 +44,6 @@ export interface SlackBridgeOptions {
 
 export const WAITING_FOR_CONSENT = 'Waiting for your OK in Settings → Privacy.'
 
-const NOTHING_HERE = "Nothing on this machine is set up to act on Slack messages. Turn on Regent in Apiary's settings."
-const ASK_AGAIN = 'I was offline when you sent this. Still want it? Reply yes.'
 /** Top-level messages read each poll: their `latest_reply` is how a reply in any of their threads is noticed. */
 const HISTORY_WINDOW = 200
 /** How far back the first poll after an update looks for replies in threads with no task. */
@@ -414,9 +414,10 @@ export class SlackBridge {
       if (after !== null && compareTs(r.ts, after) <= 0) continue
       if (isOwnerMessage(r, this.store.state.ownerId) && (untracked === null || untracked.counts(r))) {
         this.lastActivityAt = this.now()
+        const reopened = this.tasks.get(thread)?.state === 'done'
         this.tasks.open(thread, this.tasks.get(thread)?.text ?? untracked?.text ?? '')
         await this.receive(channel, thread, r.ts)
-        await this.deliver(channel, { thread, ts: r.ts, text: slackToPlain(r.text), kind: 'reply', files: await this.saveFiles(thread, r.ts, r.files) })
+        await this.deliver(channel, { thread, ts: r.ts, text: slackToPlain(r.text), kind: 'reply', files: await this.saveFiles(thread, r.ts, r.files), ...(reopened ? { reopened } : {}) })
       }
       this.tasks.setLastReply(thread, r.ts)
     }

@@ -15,6 +15,8 @@ const READ_SHAPES: ReadonlyArray<{ path: string; example: string }> = [
   { path: `/projects/${SEG}/merge_requests`, example: '/projects/group%2Fproject/merge_requests?state=opened' },
   { path: `/projects/${SEG}/merge_requests/\\d+`, example: '/projects/group%2Fproject/merge_requests/1934' },
   { path: `/projects/${SEG}/merge_requests/\\d+/pipelines`, example: '/projects/group%2Fproject/merge_requests/1934/pipelines' },
+  { path: `/projects/${SEG}/merge_requests/\\d+/notes`, example: '/projects/group%2Fproject/merge_requests/1934/notes' },
+  { path: `/projects/${SEG}/merge_requests/\\d+/discussions`, example: '/projects/group%2Fproject/merge_requests/1934/discussions' },
   { path: `/projects/${SEG}/issues/\\d+`, example: '/projects/group%2Fproject/issues/12' },
 ]
 
@@ -30,6 +32,8 @@ const QUERY_ENCODE: Record<string, string> = { '/': '%2F', ':': '%3A', '+': '%2B
 
 /** The path as GitLab wants it: no host, no /api/v4, a leading slash, an encoded project, an encoded query. */
 export function normaliseReadPath(raw: string): string {
+  const short = /^mr:([^:?\s]+):(\d+)$/i.exec(raw.trim())
+  if (short !== null) return `/projects/${short[1]!.replace(/\//g, '%2F')}/merge_requests/${short[2]!}`
   let p = raw.trim().replace(/^https?:\/\/[^/]+/i, '').replace(/^\/?api\/v4(?=\/|$)/, '')
   if (!p.startsWith('/')) p = `/${p}`
   const [pathPart = '', ...q] = p.split('?')

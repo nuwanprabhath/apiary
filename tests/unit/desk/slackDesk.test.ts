@@ -107,6 +107,19 @@ describe('slackDesk', () => {
     expect(w.residents.sendFrom).toHaveBeenLastCalledWith('r1', { text: `[Slack task ${ts}, reply] and also this`, shown: 'and also this', via: 'slack' })
   })
 
+  it('a reply that reopens a finished task says so; a reply to an open one does not', async () => {
+    const w = await boot()
+    const ts = w.slack.ownerSays('first')
+    await w.tick(PICK_UP)
+    w.slack.ownerSays('still open', { thread: ts })
+    await w.tick(PICK_UP)
+    expect(w.residents.sendFrom).toHaveBeenLastCalledWith('r1', { text: `[Slack task ${ts}, reply] still open`, shown: 'still open', via: 'slack' })
+    await w.bridge.finish(ts)
+    w.slack.ownerSays('one more thing', { thread: ts })
+    await w.tick(PICK_UP)
+    expect(w.residents.sendFrom).toHaveBeenLastCalledWith('r1', { text: `[Slack task ${ts}, reply (reopened ${ts})] one more thing`, shown: 'one more thing', via: 'slack' })
+  })
+
   it('a prompt on a driven session with no task reaches Regent as a note with its screen fenced', async () => {
     const w = await boot()
     w.driver.watched.mockReturnValue([S1])

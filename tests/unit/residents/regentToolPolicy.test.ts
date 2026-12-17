@@ -34,6 +34,12 @@ describe('Regent\'s tool policy', () => {
     expect(flags).not.toContain('--disallowedTools')
   })
 
+  it('names its claude after the resident, so peers have a stable address', () => {
+    const c = config()
+    const flags = residentFlags(residentLaunch(regent(), c, '/space', '/space/mcp.json', new Date(0)).launch, null)
+    expect(flags[flags.indexOf('--name') + 1]).toBe(c.name)
+  })
+
   it('prepare writes a PreToolUse hook for every tool that runs the guard on the space\'s turn.json', async () => {
     await regent().prepare?.(config(), '/space')
     expect(written.get('/space/claude-settings.json')).toEqual({

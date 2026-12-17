@@ -8,7 +8,7 @@ import { bashWrite } from './bash-guard.mjs'
 
 const KNOWN = new Set(['user', 'slack', 'note', 'cycle', 'own', 'proactive', 'investigation'])
 const OWN = new Set(['user', 'slack'])
-const allowedInProactive = (t) => t.startsWith('mcp__apiary__') || t === 'Read' || t === 'Grep' || t === 'Glob'
+const allowedInProactive = (t) => t.startsWith('mcp__apiary__') || t === 'Read' || t === 'Grep' || t === 'Glob' || t === 'ToolSearch'
 
 function originOf(file) {
   try { return JSON.parse(readFileSync(file, 'utf8')).origin } catch (e) { return e && e.code === 'ENOENT' ? null : 'unreadable' }

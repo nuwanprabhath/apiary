@@ -64,7 +64,7 @@ async function ownCiJob(deps: ToolDeps, residentId: string, a: CiArgs): Promise<
 export const PROACTIVE_TOOLS: Tool[] = [
   tool<NewOfferInput>({
     name: 'offer', capability: OFFER,
-    description: `Offer the user a next step. Give 1 to 3 choices (yes means the first); the offer waits for their answer, and an approved one runs once. Never act on your own without an approved offer. Example call: ${JSON.stringify(OFFER_EXAMPLE)}`,
+    description: `Offer the user a next step. subject says what it is about: an MR is { type: 'mr', project: 'group/project', iid: 123 }, a pipeline or job { type, project, id }. choices is required: a list of 1 to 3 actions (yes means the first); the offer waits for their answer, and an approved one runs once. Never act on your own without an approved offer. Example call: ${JSON.stringify(OFFER_EXAMPLE)}`,
     inputSchema: OFFER_SCHEMA,
     parse: parseOffer,
     run: (a, _c, deps) => withProactive(deps, (c) => ok(`Offered ${c.offer(a).id}.`)),

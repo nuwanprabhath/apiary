@@ -47,6 +47,9 @@ export function readAnswer(text: string): Answer {
   return { kind: 'other', text }
 }
 
+export const NOTHING_HERE = "Nothing on this machine is set up to act on Slack messages. Turn on Regent in Apiary's settings."
+export const ASK_AGAIN = 'I was offline when you sent this. Still want it? Reply yes.'
+
 /** How long to wait before the next cycle. */
 export function nextDelay(o: { openTask: boolean; lastActivityAt: number; now: number }): number {
   return o.openTask || o.now - o.lastActivityAt < RECENT_MS ? BUSY_POLL_MS : IDLE_POLL_MS

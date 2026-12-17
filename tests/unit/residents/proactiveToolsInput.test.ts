@@ -30,6 +30,7 @@ describe('offer accepts near misses', () => {
   it.each([
     [{ kind: 'mr', ref: 'x' }, null],
     [{ ref: 'ternandsparrow/paratoo-fdcp!1932' }, MR],
+    [{ type: 'mr', id: 'mr:ternandsparrow/paratoo-fdcp:1932' }, MR],
     [{ type: 'mr', id: 'ternandsparrow/paratoo-fdcp:1932' }, MR],
     [{ type: 'mr', project: 'ternandsparrow/paratoo-fdcp', id: '1932' }, MR],
     [{ type: 'merge_request', project: 'ternandsparrow/paratoo-fdcp', iid: '1932' }, MR],
@@ -55,6 +56,14 @@ describe('offer accepts near misses', () => {
     const choice = await call(offerTool, { ...base, subject: MR, choices: [{ kind: 'nope' }] })
     expect(choice.text).toContain("choices[0]")
     expect(choice.text).toContain('sendToSession')
+  })
+})
+
+describe('the offer tool description', () => {
+  it('states the subject shape and that choices is a list of actions', () => {
+    const description = toolsFor(['proactive.offer']).find((t) => t.name === 'offer')?.description ?? ''
+    expect(description).toContain("{ type: 'mr', project: 'group/project', iid: 123 }")
+    expect(description).toContain('choices is required')
   })
 })
 
@@ -119,6 +128,9 @@ describe('gitlab_read normalises the path', () => {
     [`${P}/merge_requests/5/pipelines`, `${P}/merge_requests/5/pipelines`],
     [`${P}/issues/12`, `${P}/issues/12`],
     [`${P}/jobs/8/trace`, `${P}/jobs/8/trace`],
+    ['mr:ternandsparrow/paratoo-fdcp:1934', `${P}/merge_requests/1934`],
+    [`${P}/merge_requests/1934/notes?per_page=50`, `${P}/merge_requests/1934/notes?per_page=50`],
+    [`${P}/merge_requests/1934/discussions`, `${P}/merge_requests/1934/discussions`],
     [`${P}/pipelines?updated_after=2026-01-01T00:00:00+10:00&x[]=a@b`, `${P}/pipelines?updated_after=2026-01-01T00%3A00%3A00%2B10%3A00&x%5B%5D=a%40b`],
   ])('%s', async (input, want) => {
     reads.length = 0
@@ -127,9 +139,9 @@ describe('gitlab_read normalises the path', () => {
     expect(reads).toEqual([want])
   })
   it('refuses with the list and the normalised path', async () => {
-    const r = await call(readTool, { path: 'mr:ternandsparrow/paratoo-fdcp:1934' })
+    const r = await call(readTool, { path: 'groups/12/members' })
     expect(r.isError).toBe(true)
-    expect(r.text).toContain('Tried: /mr:ternandsparrow/paratoo-fdcp:1934')
+    expect(r.text).toContain('Tried: /groups/12/members')
     expect(r.text).toContain('/jobs/456/trace')
     expect((await call(readTool, { path: `${P}/jobs/3/retry` })).isError).toBe(true)
   })

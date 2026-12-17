@@ -19,7 +19,7 @@ const MR_REF_TEXT = /^(.+?)[!:](\d+)$/
 
 /** Splits 'group/project!123' (or ':123') into project and iid. */
 function mrRef(v: unknown): { project: string; iid: number } | null {
-  const m = typeof v === 'string' ? MR_REF_TEXT.exec(v) : null
+  const m = typeof v === 'string' ? MR_REF_TEXT.exec(v.replace(/^mr:/i, '')) : null
   return m === null ? null : { project: m[1]!, iid: Number(m[2]) }
 }
 

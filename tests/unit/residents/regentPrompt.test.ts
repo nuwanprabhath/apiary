@@ -10,6 +10,8 @@ const RULES = [
   'When something is still running, use remind_me_at instead of waiting.',
   'Delegate anything that needs a shell to an investigation session.',
   'End a routine that asks for a brief with send_brief.',
+  'you do not need to brief workers.', 'answer_escalation', 'list_escalations', 'answer_prompt', 'slack_new_thread',
+  "watch_item with a pipeline subject, { type: 'pipeline', project: 'group/project', id: 123 }", 'holiday range (away) in Settings → Proactive',
 ]
 
 describe("Regent's prompt", () => {
