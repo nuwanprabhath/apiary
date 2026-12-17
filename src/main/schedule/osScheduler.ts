@@ -77,22 +77,31 @@ export function onCalendar(at: number): string {
   return `${String(d.getFullYear())}-${twoDigits(d.getMonth() + 1)}-${twoDigits(d.getDate())} ${twoDigits(d.getHours())}:${twoDigits(d.getMinutes())}:${twoDigits(d.getSeconds())}`
 }
 
-/** A transient systemd user timer: it runs once and is unloaded after, so nothing is left to clean. */
+/**
+ * A systemd user timer and its service, written to the user's unit folder and enabled. A transient
+ * one (`systemd-run`) lives under /run and is gone after a reboot; an enabled unit file comes back
+ * with the user manager, and `Persistent=true` fires it then if its time passed while the machine
+ * was off. The script disables and deletes both once it has run.
+ */
 export function systemdScheduler(o: { exec: ExecFn; script: string; homeDir: string }): OsScheduler {
+  const unitDir = join(o.homeDir, '.config', 'systemd', 'user')
+  const unitOf = (id: string, kind: 'timer' | 'service'): string => join(unitDir, `${jobName(id)}.${kind}`)
+  const systemctl = (...args: string[]): Promise<string> => o.exec('systemctl', ['--user', ...args], o.homeDir)
   const remove = async (id: string): Promise<void> => {
-    await ignoreErrorsAsync(() => o.exec('systemctl', ['--user', 'stop', `${jobName(id)}.timer`], o.homeDir), 'a timer that already ran or never was')
-    await ignoreErrorsAsync(() => o.exec('systemctl', ['--user', 'reset-failed', `${jobName(id)}.service`], o.homeDir), 'nothing failed')
+    await ignoreErrorsAsync(() => systemctl('disable', '--now', `${jobName(id)}.timer`), 'a timer that already ran or never was')
+    removeFileForProgram(unitOf(id, 'timer'))
+    removeFileForProgram(unitOf(id, 'service'))
+    await ignoreErrorsAsync(() => systemctl('reset-failed', `${jobName(id)}.service`), 'nothing failed')
   }
   return {
     kind: 'systemd',
-    available: async () => (await ignoreErrorsAsync(async () => { await o.exec('systemctl', ['--user', 'show-environment'], o.homeDir); return true }, 'no systemd user manager')) ?? false,
+    available: async () => (await ignoreErrorsAsync(async () => { await systemctl('show-environment'); return true }, 'no systemd user manager')) ?? false,
     register: async (id, at) => {
       await remove(id)
-      await o.exec('systemd-run', [
-        '--user', `--unit=${jobName(id)}`, `--on-calendar=${onCalendar(at)}`,
-        '--timer-property=AccuracySec=1s', '--timer-property=Persistent=true',
-        '/bin/sh', o.script, id,
-      ], o.homeDir)
+      writeFileForProgram(unitOf(id, 'service'), `[Unit]\nDescription=Apiary scheduled message\n\n[Service]\nType=oneshot\nExecStart=/bin/sh "${o.script}" ${id}\n`)
+      writeFileForProgram(unitOf(id, 'timer'), `[Unit]\nDescription=Apiary scheduled message\n\n[Timer]\nOnCalendar=${onCalendar(at)}\nAccuracySec=1s\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n`)
+      await systemctl('daemon-reload')
+      await systemctl('enable', '--now', `${jobName(id)}.timer`)
     },
     remove,
   }
