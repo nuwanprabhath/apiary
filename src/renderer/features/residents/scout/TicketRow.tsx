@@ -40,6 +40,24 @@ function NoteField({ note, onSave, onCancel }: { note: string; onSave: (text: st
   )
 }
 
+const WHY_CLAMP_AT = 160
+
+/** The reasons as one muted line; a long one (a code check's evidence) clamps to two lines with a toggle. */
+function Why({ text }: { text: string }): JSX.Element {
+  const [open, setOpen] = useState(false)
+  const long = text.length > WHY_CLAMP_AT
+  return (
+    <>
+      <span className="ticket-why" data-clamped={long && !open ? 'true' : undefined}>{text}</span>
+      {long && (
+        <button type="button" className="ticket-more" aria-expanded={open} onClick={() => { setOpen(!open) }}>
+          {open ? 'less' : 'more'}
+        </button>
+      )}
+    </>
+  )
+}
+
 function IidLink({ row }: { row: Row }): JSX.Element {
   const label = `#${String(row.iid)}`
   const { url } = row
@@ -76,7 +94,7 @@ export function TicketRow({ row, onAction }: Props): JSX.Element {
         <span className="ticket-meta-text">
           {tags.map((t, i) => <span key={`${String(i)}-${t}`} className="ticket-tag">{t}</span>)}
           {row.backlog && <span className="ticket-tag" data-kind="backlog">Backlog</span>}
-          {row.why.length > 0 && <span className="ticket-why">{row.why.join('; ')}</span>}
+          {row.why.length > 0 && <Why text={row.why.join('; ')} />}
         </span>
         <span className="ticket-actions">
           <button type="button" className="icon-button" aria-label={`Edit the note on #${iid}`} title="Edit your note" data-testid={`ticket-note-edit-${iid}`} onClick={() => { setEditing(true) }}>
