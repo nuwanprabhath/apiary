@@ -86,6 +86,11 @@ const CASES: Record<string, Case> = {
     allowed: { file: 'src/renderer/state/createLocalStore.ts', code: "import { useSyncExternalStore } from 'react'\nuseSyncExternalStore(() => () => undefined, () => 1)" },
     outside: { file: 'src/renderer/features/x.tsx', code: "import { useState } from 'react'\nuseState(1)" },
   },
+  'local-time-in-text': {
+    bad: { file: 'src/main/residents/mcp/notifyTools.ts', code: 'const first = 0\nexport const t = `the next could be posted at ${new Date(first).toISOString()}.`' },
+    allowed: { file: 'src/main/privacy/exportService.ts', code: 'export const dir = `apiary-export-${new Date(0).toISOString().slice(0, 10)}`' },
+    outside: { file: 'src/main/escalations/escalationService.ts', code: 'export const createdAt = new Date(0).toISOString()' },
+  },
   'no-polling-in-features': {
     bad: { file: 'src/renderer/features/pets/useHabitat.ts', code: 'window.setInterval(() => {}, 1000)' },
     allowed: { file: 'src/renderer/state/mrStatusStore.ts', code: 'setInterval(() => {}, 1000)' },

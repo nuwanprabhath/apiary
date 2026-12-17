@@ -172,6 +172,17 @@ export const SANCTIONED = [
       'Do not cast to `Consent`. Take it from `ConsentStore.proof()` (src/main/statusBar/claudeUsage/consent.ts), which answers only once the user has agreed; ' +
       'a cast makes the credential functions compile without anyone having asked (ADR-0019).',
   },
+  {
+    name: 'local-time-in-text',
+    kind: 'syntax',
+    files: MAIN,
+    selectors: ["TemplateLiteral CallExpression[callee.property.name='toISOString']"],
+    allow: ['src/main/privacy/exportService.ts'],
+    description: 'A time written into text goes in local time with its offset, never UTC.',
+    message:
+      'Write the time with `agentTime(ms)` from src/shared/time.ts (local time, offset and weekday). ' +
+      'An ISO string is UTC: Regent and the person read "05:30Z" as the wrong hour, reported twice (the local-times work, then a notify refusal it missed). Store ISO; write text with agentTime.',
+  },
 
   // ── Renderer ──────────────────────────────────────────────────────────────────────────────────
   {
