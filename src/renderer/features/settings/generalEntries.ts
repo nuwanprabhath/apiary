@@ -50,6 +50,11 @@ export const GENERAL_ENTRIES: readonly SettingEntry[] = [
     keywords: ['tools', 'output', 'collapse'], testIds: ['setting-hide-tool-call-io'],
   },
   {
+    id: 'auto-continue', section: 'general', label: 'Auto continue after a usage limit',
+    description: 'When a chat stops at your 5-hour or weekly limit, Apiary sends “continue” 2 minutes after the limit resets, even after a restart.',
+    keywords: ['limit', 'rate limit', 'resume', 'continue', '5-hour', 'weekly'], testIds: ['setting-auto-continue'], keys: ['autoContinue'],
+  },
+  {
     id: 'remote-access', section: 'general', label: 'Allow remote access over SSH',
     description: 'Your other Mac or PC connects with File, Open Remote Session, over SSH. Apiary opens no network port. Shows connected machines and lets you disconnect them.',
     keywords: ['server', 'network', 'client', 'connect'],
