@@ -110,12 +110,10 @@ export class ScheduleService {
     return message
   }
 
-  /** The session's pending auto continue, if any. */
   autoFor(sessionId: SessionId): ScheduledMessage | undefined {
     return this.file.messages.find((m) => m.auto === true && m.sessionId === sessionId && m.missed !== true)
   }
 
-  /** Every session with an auto continue waiting. */
   autoSessions(): SessionId[] {
     return this.file.messages.filter((m) => m.auto === true).map((m) => m.sessionId)
   }
