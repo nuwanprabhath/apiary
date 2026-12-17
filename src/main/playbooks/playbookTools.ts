@@ -117,6 +117,10 @@ function followingTool(deps: PlaybookToolDeps, who: PlaybookCaller, name: string
   const fills = parseFillIns(p.text)
   const args = isRecord(params.arguments) ? params.arguments : {}
   if (isRecord(args.values)) return givenValues(deps, who, p, args.values)
+  if (deps.drivenByRegent?.(who.sessionId) === true) {
+    const defaults = formDefaults(p)
+    if (p.mode === 'follow' && fills.length > 0 && fills.every((f) => (defaults[f.name] ?? '') !== '')) return follow(deps, who, p, 'unasked', defaults)
+  }
   if (deps.drivenByRegent?.(who.sessionId) === true && (fills.length > 0 || p.mode === 'ask')) return askRegent(p, fills.map((f) => f.name), formDefaults(p))
   if (canElicit(params) && (fills.length > 0 || p.mode === 'ask')) {
     const defaults = formDefaults(p)

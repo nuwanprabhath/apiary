@@ -103,7 +103,10 @@ const SESSION_TOOLS: Tool[] = [
       if (typeof session === 'string') return fail(session)
       if (deps.knowledge === null) return fail(NO_INDEX)
       const body = await deps.knowledge.read(session.id, options)
-      return body === null ? fail(`Could not read ${session.title}.`) : ok(body.slice(0, options.maxChars))
+      if (body === null) return fail(`Could not read ${session.title}.`)
+      const waiting = deps.desk?.()?.drive.waitingOn?.(session.id) ?? null
+      const head = waiting === null ? '' : `Waiting on: ${waiting}\n`
+      return ok(`${head}${body.slice(0, options.maxChars)}`)
     },
   }),
 ]

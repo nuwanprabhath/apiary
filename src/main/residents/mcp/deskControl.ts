@@ -1,17 +1,20 @@
 import type { WorktreeCreateRequest } from '@shared/domain/git'
+import type { SendResult } from '@shared/domain/chat'
 import type { SessionId } from '@shared/domain/ids'
 
 /** What the session-driving tools reach. Declared here so `residents/` never imports `driving`; `desk/` implements it. */
 export interface DriveControl {
   folders(): { id: string; name: string; branch: string | null; isRepo: boolean; worktreeOf: string | null }[]
   /** `task` makes the session watched for that task. */
-  send(sessionId: SessionId, text: string, task: string | null): Promise<'sent' | 'queued'>
+  send(sessionId: SessionId, text: string, task: string | null): Promise<SendResult>
   start(folderId: string, text: string, worktree: WorktreeCreateRequest | null, task: string | null): Promise<{ sessionId: SessionId; folderName: string }>
   interrupt(sessionId: SessionId): void
   watch(sessionId: SessionId, task: string | null): void
   unwatch(sessionId: SessionId): void
   /** Answers the prompt a session waits on (a terminal's menu or box, or a chat's permission request); says what happened, throws when there is none. */
   answerPrompt(sessionId: SessionId, answer: { choice?: number; text?: string; requestId?: string; allow?: boolean }): Promise<string>
+  /** What the session waits on the owner for (a permission request, a form, a terminal's prompt), or null. */
+  waitingOn?(sessionId: SessionId): string | null
   /** One line per watched session: title, id, status, since, task. */
   watching(): string[]
 }

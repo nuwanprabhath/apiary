@@ -20,13 +20,21 @@ function world(driven: boolean) {
 const textOf = (r: Record<string, unknown>): string => ((r.content as { text: string }[])[0]?.text ?? '')
 
 describe('following under Regent', () => {
-  it('a driven session gets text naming the fill-in and its default, never a form', () => {
+  it('a driven session whose fill-ins all have a default uses it, with no form and no question', () => {
     const r = callPlaybookTool(world(true).deps, who, { name: 'following', arguments: { name: 'Self review' }, ...ELICIT })
     expect(r.resultType).toBeUndefined()
     expect(r.isError).toBeUndefined()
-    expect(textOf(r)).toContain('Self review')
+    expect(textOf(r)).toContain('Run playwright now.')
+    expect(textOf(r)).not.toContain('escalate_to_regent')
+  })
+
+  it('a driven session with a fill-in that has no default is sent to Regent for it, never a form', () => {
+    const w = world(true)
+    const bare: Playbook = { ...playbook, text: 'Run {{runner}} now.' }
+    w.deps.source.byName = () => bare
+    const r = callPlaybookTool(w.deps, who, { name: 'following', arguments: { name: 'Self review' }, ...ELICIT })
+    expect(r.resultType).toBeUndefined()
     expect(textOf(r)).toContain('runner')
-    expect(textOf(r)).toContain('playwright')
     expect(textOf(r)).toContain('escalate_to_regent')
   })
 

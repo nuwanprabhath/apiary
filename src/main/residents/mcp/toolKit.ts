@@ -1,6 +1,7 @@
 import { errorMessage } from '@shared/errors'
 import { isRecord } from '@shared/guards'
 import { log } from '../../log/logger'
+import type { SendResult } from '@shared/domain/chat'
 import type { WorktreeCreateRequest } from '@shared/domain/git'
 import type { SessionId } from '@shared/domain/ids'
 import { COULD_NOT_ACT_PREFIX, type CheckBack, type GatedCall, type Goal, type Importance, type Reach, type NewOfferInput, type Offer, type OfferAction, type Routine, type SubjectRef } from '@shared/domain/proactive'
@@ -46,7 +47,7 @@ export interface ToolDeps {
 export interface EscalationControl {
   list(status: 'open' | 'answered' | 'all'): Escalation[]
   /** Delivers to the session that asked and marks it answered; a refusal says why (unknown id, not open). */
-  answer(id: string, text: string): Promise<{ ok: true; how: 'sent' | 'queued'; title: string } | { ok: false; why: string }>
+  answer(id: string, text: string): Promise<{ ok: true; how: SendResult; title: string } | { ok: false; why: string }>
 }
 
 /** A CI job op the person asked for: their card in the resident's chat, then glab on Allow. */

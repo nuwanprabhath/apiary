@@ -18,7 +18,7 @@ describe('Regent\'s escalation tools', () => {
   it('answer_escalation says sent or queued, and relays a refusal as an error', async () => {
     const answer = vi.fn()
       .mockResolvedValueOnce({ ok: true, how: 'sent', title: 'Fix login' })
-      .mockResolvedValueOnce({ ok: true, how: 'queued', title: 'Fix login' })
+      .mockResolvedValueOnce({ ok: true, how: 'typed', title: 'Fix login' })
       .mockResolvedValueOnce({ ok: false, why: 'already answered' })
     const control: EscalationControl = { list: () => [], answer }
     expect(await call('answer_escalation', { id: 'e1', text: 'go' }, control)).toEqual({ text: 'Answered; sent to Fix login.', isError: false })

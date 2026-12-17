@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { sentByRegent, type ChatDecision, type ChatPermissionRequest, type ChatState } from '@shared/domain/chat'
+import { sentByRegent, type ChatDecision, type ChatPermissionRequest, type ChatState, type SendResult } from '@shared/domain/chat'
 import type { WorktreeCreateRequest } from '@shared/domain/git'
 import type { SessionId } from '@shared/domain/ids'
 import { classifyActivity } from '@shared/activity'
@@ -110,6 +110,14 @@ function finalText(state: ChatState): string {
 
 const cutEventText = (text: string): string => (text.length > MAX_EVENT_TEXT ? `${text.slice(0, MAX_EVENT_TEXT - 1)}…` : text)
 
+/** What an open permission request or form in a chat asks, or null. */
+function pendingQuestion(state: ChatState): string | null {
+  const p = state.permissions[0]
+  if (p !== undefined) return `permission to use ${p.toolName}${p.description === '' ? '' : ` (${p.description})`}`
+  const e = state.elicitations[0]
+  return e === undefined ? null : `${e.message} (form from ${e.serverName})`
+}
+
 /**
  * Acts on sessions for something that is not at the keyboard (Regent): sends a message, starts a
  * session, interrupts, answers a permission request, and says what watched sessions do. A driven
@@ -136,7 +144,7 @@ export class SessionDriver {
    * A terminal mid-turn gets it pasted in, as the person's chat box does, and claude takes it in
    * when the turn ends ('queued'); taking the terminal over would stop that turn.
    */
-  async send(sessionId: SessionId, raw: string): Promise<'sent' | 'queued'> {
+  async send(sessionId: SessionId, raw: string): Promise<SendResult> {
     checkText(raw)
     const text = sentByRegent(raw)
     this.requireSession(sessionId)
@@ -145,15 +153,19 @@ export class SessionDriver {
     if (live !== null && live.status !== 'exited') {
       this.deps.chat.send(sessionId, text)
       this.open(sessionId)
-      return 'sent'
+      const waitingOn = pendingQuestion(live)
+      if (waitingOn !== null) return { blocked: waitingOn }
+      return live.status === 'busy' ? 'queued' : 'sent'
     }
+    const onScreen = this.promptOn(sessionId)
+    if (onScreen !== null) return { blocked: onScreen }
     if (!(await this.deps.chat.terminalBusy(sessionId)).busy) {
       await this.deliver(sessionId, text)
       return 'sent'
     }
     await this.deps.typeIntoTerminal(sessionId, text)
     this.open(sessionId)
-    return 'queued'
+    return 'typed'
   }
 
   async startSession(
@@ -207,6 +219,13 @@ export class SessionDriver {
   unwatch(sessionId: SessionId): void {
     this.watches.delete(sessionId)
     this.stopPollingIfIdle()
+  }
+
+  /** What the session waits on the owner for now: a chat's open permission request or form, or a terminal's prompt; null when nothing. */
+  waitingOn(sessionId: SessionId): string | null {
+    const live = this.deps.chat.state(sessionId)
+    if (live !== null && live.status !== 'exited') return pendingQuestion(live)
+    return this.promptOn(sessionId)
   }
 
   /** The text of the prompt a terminal session shows now, or null (no terminal, or no prompt). */

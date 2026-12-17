@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { asSessionId } from '@shared/domain/ids'
@@ -64,5 +64,46 @@ describe('KnowledgeService.read', () => {
       expect(await service.read(id, { query: 'needle haystack', maxChars: max })).toBe(reference(raw, 'needle haystack', max))
       expect(await service.read(id, { query: 'absent', maxChars: max })).toBe(reference(raw, 'absent', max))
     }
+  })
+})
+
+describe('KnowledgeService.find', () => {
+  let root = ''
+  afterEach(() => { rmSync(root, { recursive: true, force: true }) })
+
+  it('never lists a resident session and cuts a first-prompt title to 80 characters', async () => {
+    root = mkdtempSync(join(tmpdir(), 'apiary-find-'))
+    const residents = join(root, 'residents')
+    const regentCwd = join(residents, 'regent')
+    const repo = join(root, 'repo')
+    for (const d of [regentCwd, repo]) mkdirSync(d, { recursive: true })
+    const session = (sessionId: string, cwd: string, title: string | null, firstPrompt: string | null, at: number) => ({
+      sessionId, cwd, projectPath: cwd, title, firstPrompt, gitBranch: null, lastActiveAtMs: at, fileMtimeMs: at,
+    })
+    const rows = [
+      session('regent', regentCwd, 'Regent', null, 3),
+      session('work', repo, null, 'Investigate the failing pipeline '.repeat(10), 2),
+    ]
+    const service = new KnowledgeService({
+      store: { getSession: (sid: string) => rows.find((r) => r.sessionId === sid) ?? null, visibleSessions: () => [] },
+      search: { sessionsWithRefs: () => ['regent', 'work'], search: () => Promise.resolve([]) },
+      knowledge: { search: () => [] },
+      residentsDir: residents,
+    } as unknown as ConstructorParameters<typeof KnowledgeService>[0])
+    const hits = await service.find('#12', 10)
+    expect(hits.map((h) => h.sessionId)).toEqual(['work'])
+    expect(hits[0]?.title.length).toBeLessThanOrEqual(80)
+    expect(hits[0]?.title.endsWith('…')).toBe(true)
+  })
+})
+
+describe('renderLine with times', () => {
+  it('prefixes the local HH:MM of the entry timestamp, only when asked', () => {
+    const ts = '2026-12-17T03:07:00.000Z'
+    const line = JSON.stringify({ type: 'user', timestamp: ts, message: { content: 'hi' } })
+    const d = new Date(ts)
+    const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+    expect(renderLine(4, line, 100, true)).toBe(`4: ${hhmm} User: hi`)
+    expect(renderLine(4, line, 100)).toBe('4: User: hi')
   })
 })

@@ -15,6 +15,25 @@ describe('pipeline anomalies', () => {
     const now = loadPipeline('stuck')
     expect(detect(null, now, () => null, () => null, now.createdAt).some((x) => x.kind === 'pipelineStuck')).toBe(true)
   })
+  describe('normal queueing', () => {
+    const zero = () => ({ p90QueueMs: 0, medianRunMs: 600_000, at: 0 })
+    const pending = (queuedMs: number) => {
+      const p = loadPipeline('stuck')
+      return { p, now: { ...p, jobs: [{ ...firstJob(p), status: 'pending', queuedMs }] } }
+    }
+    const stuck = (queuedMs: number, online: boolean | null, b = zero) => {
+      const { p, now } = pending(queuedMs)
+      return detect(null, now, b, () => online, p.createdAt).some((x) => x.kind === 'pipelineStuck')
+    }
+    it('a p90 of zero never fires after one minute: the limit is at least five', () => {
+      expect(stuck(60_000, false)).toBe(false)
+      expect(stuck(6 * 60_000, false)).toBe(true)
+    })
+    it('with a matching runner online the limit is raised to fifteen minutes', () => {
+      expect(stuck(6 * 60_000, true)).toBe(false)
+      expect(stuck(16 * 60_000, true)).toBe(true)
+    })
+  })
   it('a job running more than twice its median overruns, once', () => {
     const p = loadPipeline('release-board-failed')
     const job = { ...firstJob(p), status: 'running', runMs: 1_300_000 }
@@ -55,7 +74,7 @@ describe('pipeline anomalies', () => {
     const now = { ...p, jobs: [job] }
     const d = detect(null, now, base, () => null, p.createdAt + 3_600_000)
     expect(d.map((x) => x.kind)).toEqual(['pipelineStuck'])
-    expect(d[0]?.facts).toMatchObject({ queuedMin: 60, limitMin: 2 })
+    expect(d[0]?.facts).toMatchObject({ queuedMin: 60, limitMin: 5 })
     expect(detect(null, now, base, () => null, p.createdAt + 60_000)).toEqual([])
     const noStamp = { ...now, jobs: [{ ...job, queuedAt: null }] }
     expect(detect(null, noStamp, base, () => null, p.createdAt + 3_600_000).map((x) => x.kind)).toEqual(['pipelineStuck'])

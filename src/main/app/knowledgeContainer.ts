@@ -38,7 +38,7 @@ export function createKnowledge(inputs: KnowledgeInputs): KnowledgeParts {
   const store = new KnowledgeStore(inputs.knowledgeDbPath ?? join(inputs.dataDir, 'knowledge.db'))
   return {
     store,
-    service: new KnowledgeService({ store: inputs.store, search: inputs.search, knowledge: store }),
+    service: new KnowledgeService({ store: inputs.store, search: inputs.search, knowledge: store, residentsDir: inputs.residentsDir ?? join(inputs.dataDir, 'residents') }),
     digester: new Digester({
       store,
       sessions: () => inputs.store.visibleSessions().map((s) => ({

@@ -3,6 +3,7 @@ import type { CheckBack, Signal } from '@shared/domain/proactive'
 import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { GlabQueue } from '../proactive/glabQueue'
 import type { ProactiveService } from '../proactive/proactiveService'
+import { latchSignals, type SeenSignals } from '../proactive/signalLatch'
 import { parseMraSignals } from '../proactive/watchers/residents'
 import type { ResidentService } from '../residents/residentService'
 import { makeUndo } from './proactiveUndo'
@@ -25,6 +26,8 @@ export interface ServiceWiring {
   sink: (signal: Signal) => void
   enabled: () => boolean
   now: () => number
+  /** The latch's memory, kept on disk so a restart does not send every standing signal again. */
+  seen: { read(): SeenSignals; write(next: SeenSignals): void }
 }
 
 /** What happens when the person undoes an action or runs a routine, and what the MR desk's signals feed (the engine answers offers itself). Returns how to unhook. */
@@ -38,7 +41,10 @@ export function wireService(w: ServiceWiring): () => void {
     w.sink({ id: randomUUID(), kind: 'routineDue', at: w.now(), subject: { type: 'routine', id }, baseImportance: 'important', facts: { manual: true } })
   })
   const offSignals = w.residents.onKindSignals((_id, stdout) => {
-    if (w.enabled()) for (const s of parseMraSignals(stdout, w.now())) w.sink(s)
+    if (!w.enabled()) return
+    const { fresh, next } = latchSignals(w.seen.read(), parseMraSignals(stdout, w.now()))
+    w.seen.write(next)
+    for (const s of fresh) w.sink(s)
   })
   return () => { offRoutine(); offSignals() }
 }

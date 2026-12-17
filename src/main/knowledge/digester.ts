@@ -86,7 +86,7 @@ interface Window {
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms) })
 
 /** One transcript line as `<n>: User: …` / `<n>: Claude: …` with tool names only, or null when it says nothing. */
-export function renderLine(lineNumber: number, line: string, maxMessage = MAX_MESSAGE_CHARS): string | null {
+export function renderLine(lineNumber: number, line: string, maxMessage = MAX_MESSAGE_CHARS, withTime = false): string | null {
   if (line.length > MAX_LINE_LENGTH || line.trim() === '') return null
   // A session file is appended to while read; a truncated last line decodes to null, not corruption.
   const entry = decodeEntry(line)
@@ -102,7 +102,16 @@ export function renderLine(lineNumber: number, line: string, maxMessage = MAX_ME
   }
   const text = parts.join(' ').replace(/\s+/g, ' ').trim()
   if (text === '') return null
-  return `${String(lineNumber)}: ${entry.type === 'user' ? 'User' : 'Claude'}: ${text.slice(0, maxMessage)}`
+  const at = withTime ? localHhmm(entry.timestamp) : ''
+  return `${String(lineNumber)}: ${at}${entry.type === 'user' ? 'User' : 'Claude'}: ${text.slice(0, maxMessage)}`
+}
+
+/** `HH:MM ` in local time for an entry's timestamp; empty when it has none. */
+function localHhmm(timestamp: string | undefined): string {
+  const ms = timestamp === undefined ? NaN : Date.parse(timestamp)
+  if (Number.isNaN(ms)) return ''
+  const d = new Date(ms)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} `
 }
 
 /** The transcript after `afterLine`, cut into windows, and how many lines the file has. */
