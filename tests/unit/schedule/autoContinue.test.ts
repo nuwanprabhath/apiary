@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
 import { autoContinueFooter, autoContinueOf } from '@shared/autoContinue'
 import { AutoContinue, lastLimitHit } from '../../../src/main/schedule/autoContinue'
+import { sessionOfFile } from '../../../src/main/app/scheduleContainer'
 
 const SESSION = asSessionId('11111111-1111-1111-1111-111111111111')
 const MINUTE = 60_000
@@ -112,6 +113,14 @@ describe('AutoContinue', () => {
     const w = world({ tail: limitLine("You've hit your limit · resets 3am (UTC)", '2026-12-17T02:00:00.000Z') })
     await w.auto.transcriptChanged(SESSION, '/f.jsonl')
     expect(w.pending.size).toBe(0)
+  })
+})
+
+describe('sessionOfFile', () => {
+  it('names the session of a session file, never of a subagent\'s file or another file', () => {
+    expect(sessionOfFile(`/h/.claude/projects/-w-a/${SESSION}.jsonl`)).toBe(SESSION)
+    expect(sessionOfFile(`/h/.claude/projects/-w-a/${SESSION}/subagents/${SESSION}.jsonl`)).toBeNull()
+    expect(sessionOfFile('/h/.claude/projects/-w-a/notes.jsonl')).toBeNull()
   })
 })
 

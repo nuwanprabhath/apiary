@@ -40,7 +40,7 @@ import { createNodeProbe, createResidents } from './residentsContainer'
 import { createAppPrivacy,  type PrivacyParts } from './privacyContainer'
 import { withPrivacyTargets } from './privacyTargetsContainer'
 import { createAppSlack } from './slackContainer'
-import { createSchedules, osJobsWanted, type ScheduleParts } from './scheduleContainer'
+import { autoContinueSlot, createAutoContinue, createSchedules, osJobsWanted, type ScheduleParts } from './scheduleContainer'
 import type { ProactiveControlParts } from './proactiveControl'
 import { createProactive, createProactiveRuntime, wireInvestigations, type ProactiveParts, type ProactiveRuntime } from './proactiveContainer'
 import { frontSessionOf, investigationStarter, lateProactive } from './proactiveStarts'
@@ -181,7 +181,9 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     cwdOf: (sessionId) => store.getSession(sessionId)?.cwd ?? null, drivenByRegent: (sessionId) => driving.watched().some((id) => id === sessionId) })
   // Built below, once the history scan's inputs exist; the services only ask it when a claude starts.
   const later = lateProactive()
+  const autoSlot = autoContinueSlot()
   const { service, source, activeTabs, vscode, accounts, knowledge, store, git, catalog } = createServices({
+    onSessionRemoved: autoSlot.sessionRemoved,
     remoteClients: remoteServer, configRoot: paths.configRoot, playbooks: playbooks.launch,
     launchPolicy: (sessionId) => later.investigations().launchPolicy(sessionId), forked: (pty, parent) => later.investigations().noteFork(pty, parent), dbPath: paths.dbPath, claudeBin: settings.claudeBin ?? undefined,
     accountsFile: paths.accountsFile, accountsDir: paths.accountsDir, accountsCipher: safeStorageCipher(), homeDir: inputs.homeDir, knowledge: paths,
@@ -206,14 +208,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     onIndexUpdated: () => { broadcast(IPC.treeChanged, { sessions: null }) }, onLiveChanged: () => { broadcast(IPC.treeChanged, { sessions: null }) },
     detectLive: fakeLive !== undefined && fakeLive !== '' ? async () => new Map([[fakeLive, 4242]]) : undefined,
   })
-  const sessionWatcher = new SessionWatcher({
-    dir: source.watchDir,
-    onChange: (changed) => {
-      // A background task starting or finishing writes the session file while its terminal may be quiet.
-      broadcast(IPC.activeTabsChanged)
-      fireAndForget(service.refresh({ paths: changed }).then(() => { broadcast(IPC.treeChanged, treeChangeOfPaths(changed)) }), 'watcher')
-    },
-  })
+  const sessionWatcher = watchSessions(source.watchDir, service, autoSlot.filesChanged)
   const ipcState = createIpcState({
     pty: service.pty, configRoot: paths.configRoot, tabRegistry, virtualContents, accounts,
     openDetachedWindow: (tab, at) => windowManager.create({ detach: tab, at }),
@@ -264,6 +259,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     paths, os: osJobsWanted(env) ? { homeDir: inputs.homeDir } : null, store, accounts, chat: service.chat, service,
     model: env.scheduleModel, isRestricted: (id) => proactive.investigations.isInvestigation(id),
   })
+  autoSlot.attach(createAutoContinue({ schedules: schedules.service, settings: settingsService, library }))
   const slack = createAppSlack(paths, env, privacyGate)
   const proactiveRuntime = createProactiveRuntime(proactive, {
     ...(env.proactiveTickMs === undefined ? {} : { tickMs: env.proactiveTickMs }), settings: settingsService, privacyGate, residents, setControl: (c) => { proactiveSlot.control = c }, driver: driving, bridge: slack, chat: service.chat, sessions: store,
@@ -279,6 +275,19 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     residents, driving, schedules, slack, proactive, proactiveRuntime, memory, playbooks, escalations,
     sessionTitle: sessionTitleFrom(store),
   }, store)
+}
+
+/** The watcher over Claude's session files: each change refreshes the tree and is read for a usage-limit hit. */
+function watchSessions(dir: string, service: { refresh(o: { paths: string[] }): Promise<unknown> }, filesChanged: (paths: string[]) => void): SessionWatcher {
+  return new SessionWatcher({
+    dir,
+    onChange: (changed) => {
+      // A background task starting or finishing writes the session file while its terminal may be quiet.
+      broadcast(IPC.activeTabsChanged)
+      filesChanged(changed)
+      fireAndForget(service.refresh({ paths: changed }).then(() => { broadcast(IPC.treeChanged, treeChangeOfPaths(changed)) }), 'watcher')
+    },
+  })
 }
 
 /** A session's title for a menu line: its own, else its first prompt; null for an unknown id. */

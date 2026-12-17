@@ -1,5 +1,5 @@
 import { neutraliseFromRegent } from '@shared/domain/chat'
-import { asAccountId, type SessionId } from '@shared/domain/ids'
+import { UUID_RE, asAccountId, asSessionId, type SessionId } from '@shared/domain/ids'
 import { IPC } from '@shared/api'
 import type { AccountService } from '../accounts/accountService'
 import type { ChatService } from '../chat/chatService'
@@ -8,7 +8,11 @@ import { createExec } from '../exec/run'
 import { runWithInput } from '../exec/runWithInput'
 import { loginShell } from '../exec/loginShell'
 import type { PtyManager } from '../pty/ptyManager'
-import { limitResetInTranscript } from '../schedule/limitReset'
+import { AUTO_CONTINUE_KEY, autoContinueOf } from '@shared/autoContinue'
+import { ignoreErrors } from '@shared/ignoreErrors'
+import { fireAndForget } from '../log/fireAndForget'
+import { AutoContinue } from '../schedule/autoContinue'
+import { limitResetInTranscript, sessionFileTail } from '../schedule/limitReset'
 import { NO_OS_SCHEDULER, atScheduler, firstAvailable, launchdScheduler, systemdScheduler, type OsScheduler } from '../schedule/osScheduler'
 import { ScheduledJobs } from '../schedule/scheduledJobs'
 import { ScheduleService } from '../schedule/scheduleService'
@@ -105,6 +109,56 @@ export function createSchedules(o: {
     onChanged: (state) => { broadcast(IPC.scheduleChanged, state) },
   })
   return { service, jobs }
+}
+
+/** The session a changed session file belongs to: `<project>/<session uuid>.jsonl`, never a subagent's own file. */
+export function sessionOfFile(path: string): SessionId | null {
+  const parts = path.split(/[\\/]/)
+  const name = parts.at(-1) ?? ''
+  if (!name.endsWith('.jsonl') || parts.at(-2) === 'subagents') return null
+  const id = name.slice(0, -'.jsonl'.length)
+  return UUID_RE.test(id) ? asSessionId(id) : null
+}
+
+/**
+ * Auto continue over the scheduled messages: on for a session when its chat says so, else when the
+ * global setting does. A settings change re-checks the pending ones.
+ */
+export function createAutoContinue(o: {
+  schedules: ScheduleService
+  settings: { get(): { autoContinue: boolean }; onChange(fn: (next: { autoContinue: boolean }, prev: { autoContinue: boolean }) => void): unknown }
+  library: { snapshot(): { state: { chatSettings: Record<string, Record<string, boolean> | undefined> } }; onChange(fn: () => void): unknown }
+}): AutoContinue {
+  const auto = new AutoContinue({
+    enabled: (sessionId) => autoContinueOf(o.library.snapshot().state.chatSettings[sessionId]?.[AUTO_CONTINUE_KEY], o.settings.get().autoContinue).on,
+    schedules: o.schedules,
+    readTail: (file) => ignoreErrors(() => sessionFileTail(file), 'a session file that is gone') ?? '',
+  })
+  o.settings.onChange((next, prev) => { if (next.autoContinue !== prev.autoContinue) fireAndForget(auto.review(), 'schedule') })
+  o.library.onChange(() => { fireAndForget(auto.review(), 'schedule') })
+  return auto
+}
+
+/**
+ * Where the session watcher and session removal reach auto continue, which is built after them
+ * (with the schedules); before `attach` they reach nothing.
+ */
+export function autoContinueSlot(): {
+  attach: (auto: AutoContinue) => void
+  filesChanged: (paths: string[]) => void
+  sessionRemoved: (id: SessionId) => void
+} {
+  let auto: AutoContinue | null = null
+  return {
+    attach: (a) => { auto = a },
+    filesChanged: (paths) => {
+      for (const path of paths) {
+        const sessionId = sessionOfFile(path)
+        if (sessionId !== null && auto !== null) fireAndForget(auto.transcriptChanged(sessionId, path), 'schedule')
+      }
+    },
+    sessionRemoved: (id) => { if (auto !== null) fireAndForget(auto.sessionRemoved(id), 'schedule') },
+  }
 }
 
 /**

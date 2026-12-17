@@ -31,6 +31,7 @@ export interface LibraryStateDeps {
 export class LibraryStateService {
   private current: LibraryFile
   private readonly store: JsonStore<LibraryFile>
+  private readonly listeners = new Set<(snapshot: LibrarySnapshot) => void>()
 
   constructor(private readonly deps: LibraryStateDeps) {
     this.store = new JsonStore<LibraryFile>({
@@ -44,6 +45,12 @@ export class LibraryStateService {
       this.current = { ...this.current, ...deps.moved }
       this.save()
     }
+  }
+
+  /** Main's own readers of the library (auto continue reads `chatSettings`); returns the unsubscribe. */
+  onChange(fn: (snapshot: LibrarySnapshot) => void): () => void {
+    this.listeners.add(fn)
+    return () => { this.listeners.delete(fn) }
   }
 
   snapshot(): LibrarySnapshot {
@@ -67,6 +74,7 @@ export class LibraryStateService {
     this.save()
     const snapshot = this.snapshot()
     this.deps.onChanged(snapshot)
+    for (const fn of this.listeners) fn(snapshot)
     return snapshot
   }
 

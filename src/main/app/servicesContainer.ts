@@ -53,6 +53,8 @@ const NO_PLAYBOOKS: SessionPlaybooks = { prepare: () => Promise.resolve(null), r
 
 export interface ServicesOptions {
   configRoot: string
+  /** Told each session the person removed (its auto continue is cancelled); nothing when left out. */
+  onSessionRemoved?: (id: SessionId) => void
   /** The playbook launch (`app/playbooksContainer.ts`); none when left out. */
   playbooks?: SessionPlaybooks
   /** What a session always launches with (an investigation's restrictions); none when left out. */
@@ -214,7 +216,7 @@ export function createServices(options: ServicesOptions): Services {
     refreshProject: (cwd) => catalog.refreshProject(cwd),
     startSessionIn: (folder) => terminals.newSessionInFolder(folder),
   })
-  const actions = new SessionActions({ store, source, resolver, catalog, search, pty, worktrees, forgetDerived: async (id) => { await search.forget(id); knowledge.store.forget(id) } })
+  const actions = new SessionActions({ store, source, resolver, catalog, search, pty, worktrees, forgetDerived: async (id) => { options.onSessionRemoved?.(id); await search.forget(id); knowledge.store.forget(id) } })
   const transcripts = new TranscriptService({
     resolver, store, reader: new TranscriptReader(), readFrom: forEachMessageFrom, taskOutputRoots: claudeTaskRoots(source.watchDir),
   })
