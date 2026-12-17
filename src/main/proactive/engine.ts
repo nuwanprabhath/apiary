@@ -1,11 +1,12 @@
 import type { ActivityEntry, Importance, Offer, Presence, Reach, Routine, Signal, SubjectRef } from '@shared/domain/proactive'
 import { errorMessage } from '@shared/errors'
+import { groupedCheckBackLabel, signalsLabel } from '@shared/noteLabels'
 import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import { awayCardEmpty, awayCardText } from './awayCard'
 import { mayActAlone } from './engineAutonomy'
 import type { Deliver, EngineDeps } from './engineTypes'
-import { checkBackWake, editWake, highestReach, reviewWake, routineWake, signalsWake } from './engineWake'
+import { checkBacksWake, editWake, highestReach, reviewWake, routineWake, signalsWake } from './engineWake'
 import { backOff, suggest } from './learning'
 import { BASE_IMPORTANCE, decide } from './policy'
 import { ReachLimiter } from './reach'
@@ -48,6 +49,8 @@ export class Engine {
   private dueDuringPause: Signal[] = []
   private editsDuringPause: { offerId: string; text: string }[] = []
   private lastReview: string | null = null
+  /** Check-backs that fell due in the same moment: one wake and one chip for all of them. */
+  private dueCheckBacks: { id: string; about: string }[] = []
   private leftAt: number | null = null
   private seq = 0
   private disposed = false
@@ -229,7 +232,7 @@ export class Engine {
     const reach = highestReach(items.map((i) => i.reach))
     let sent = false
     try {
-      sent = await this.wakeWith(() => signalsWake(reach, this.snapshot(items.map((i) => i.signal))))
+      sent = await this.wakeWith(() => signalsWake(reach, this.snapshot(items.map((i) => i.signal))), null, signalsLabel(reach))
     } catch (e) {
       log.warn('proactive', 'waking Regent failed; the signals wait for the next wake', { error: errorMessage(e) })
     }
@@ -249,8 +252,12 @@ export class Engine {
     }
     if (s.kind === 'checkBackDue') {
       const id = s.subject.type === 'checkBack' ? s.subject.id : s.id
-      const about = String(s.facts.about ?? '')
-      await this.wakeWith(() => checkBackWake(id, about, this.snapshot([])))
+      this.dueCheckBacks.push({ id, about: String(s.facts.about ?? '') })
+      if (this.dueCheckBacks.length > 1) return
+      await Promise.resolve()
+      const due = this.dueCheckBacks
+      this.dueCheckBacks = []
+      await this.wakeWith(() => checkBacksWake(due, this.snapshot([])), null, groupedCheckBackLabel(due.map((c) => c.about)))
       return
     }
     if (this.d.usagePaused()) return
@@ -260,12 +267,14 @@ export class Engine {
   }
 
   /** Any wake that is not the routine's own clears the routine marker; the routine's sets it only when it is the one wake in flight. */
-  private async wakeWith(text: () => string, routine: Routine | null = null): Promise<boolean> {
+  private async wakeWith(text: () => string, routine: Routine | null = null, shown?: string): Promise<boolean> {
     if (this.disposed || this.paused() || !this.d.allows('proactiveRegent')) return false
     this.routine = routine !== null && this.inFlight === 0 ? routine : null
     this.inFlight += 1
     try {
-      await this.d.wake(text())
+      const body = text()
+      log.info('proactive', 'wake', { head: body.split('\n', 1)[0]?.slice(0, 300) ?? '', shown: shown ?? null })
+      await this.d.wake(body, shown)
     } catch (e) {
       this.inFlight -= 1
       if (this.inFlight === 0) this.routine = null

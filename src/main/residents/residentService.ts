@@ -405,8 +405,8 @@ export class ResidentService {
         this.statusChanged()
         this.hearPermissions(r)
       },
-      onTurnEnded: (r, origin, text) => {
-        this.turnEnded.emit({ residentId: r.config.id, text, origin })
+      onTurnEnded: (r, origin, text, quiet) => {
+        this.turnEnded.emit({ residentId: r.config.id, text, origin, ...(quiet === null ? {} : { quiet }) })
         if (origin === 'cycle') this.readSignals(r)
       },
     })

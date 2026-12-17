@@ -84,6 +84,7 @@ describe('ProactiveClock', () => {
     routines = [routine('r1', '11:00')]
     c.add(NOON - 3 * 60_000, 'b')
     c.add(NOON - 5 * 60_000, 'a')
+    const ids = c.list().map((x) => x.id)
     c.start()
     const p = c.resumed()
     await vi.advanceTimersByTimeAsync(29_000)
@@ -91,7 +92,6 @@ describe('ProactiveClock', () => {
     await vi.advanceTimersByTimeAsync(2_000)
     await p
     expect(signals.map((s) => s.kind)).toEqual(['routineDue', 'checkBackDue', 'checkBackDue'])
-    const ids = c.list().map((x) => x.id)
     expect(signals.slice(1).map((s) => (s.subject as { id: string }).id)).toEqual([ids[1], ids[0]])
     await vi.advanceTimersByTimeAsync(60_000)
     expect(signals).toHaveLength(3)
@@ -217,17 +217,30 @@ describe('ProactiveClock', () => {
     c.stop()
   })
 
-  it('a fresh clock over the same store signals an overdue check-back again', () => {
+  it('a fresh clock over the same store fires nothing for a check-back that already fired', () => {
     const a = make()
     a.add(NOON - 1000, 'x')
     a.start()
     vi.advanceTimersByTime(1000)
     a.stop()
+    expect(store.read().checkBacks).toHaveLength(0)
     const b = make()
     b.start()
-    vi.advanceTimersByTime(1000)
+    vi.advanceTimersByTime(10 * 60_000)
     b.stop()
-    expect(kinds()).toEqual(['checkBackDue', 'checkBackDue'])
+    expect(kinds()).toEqual(['checkBackDue'])
+  })
+
+  it('on start a check-back more than 12 hours overdue is dropped, not fired', () => {
+    const c = make()
+    c.add(NOON - 13 * 3_600_000, 'old')
+    const fresh = c.add(NOON - 3_600_000, 'recent')
+    c.start()
+    vi.advanceTimersByTime(1000)
+    c.stop()
+    expect(kinds()).toEqual(['checkBackDue'])
+    expect(signals[0]?.subject).toEqual({ type: 'checkBack', id: fresh.id })
+    expect(store.read().checkBacks).toHaveLength(0)
   })
 
   it('a store that cannot record a routine run keeps the clock going: check-backs still fire and it re-arms', () => {

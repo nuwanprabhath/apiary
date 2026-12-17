@@ -1,6 +1,7 @@
 import { REGENT_KIND } from '@shared/domain/residents'
 import { asSessionId } from '@shared/domain/ids'
 import { errorMessage } from '@shared/errors'
+import { humanLabel, sessionLookLabel } from '@shared/noteLabels'
 import { fenceBlock } from '@shared/text'
 import type { SessionEvent } from '../driving/sessionDriver'
 import { log } from '../log/logger'
@@ -40,7 +41,7 @@ function promptNote(
   const screen = e.kind === 'prompt'
     ? e.screen
     : `${e.request.toolName}${e.request.description === '' ? '' : `: ${e.request.description}`}\n${JSON.stringify(e.request.input).slice(0, 1500)}\n(request id ${e.request.requestId}; answer with requestId and allow)`
-  note(`"${e.title.slice(0, TITLE_SHOWN)}" is waiting on a prompt`, [
+  note(`${humanLabel(e.title, TITLE_SHOWN)} is waiting on a prompt`, [
     head, 'It is blocked on this prompt:', fenced(screen),
     "Answer it with answer_prompt if the choice is clearly within the task you gave it; otherwise ask the owner (in the task's thread, or slack_new_thread with importance 'urgent'), and pass their decision on with answer_prompt.",
   ].join('\n'))
@@ -109,12 +110,11 @@ export function slackDesk(parts: DeskParts): () => void {
     // With no task, only a session Regent chose to watch reports back, not every session the driver follows.
     if (task === null && !watchedAlone.has(e.sessionId)) return
     const head = task === null ? `[Session event, session ${e.sessionId} "${e.title.slice(0, TITLE_SHOWN)}"]` : heading(task.thread, e)
-    const quoted = `"${e.title.slice(0, TITLE_SHOWN)}"`
     if (e.kind === 'turn-ended') {
       const extra = `${e.interrupted ? ', interrupted' : ''}${e.backgroundTasks > 0 ? `, ${String(e.backgroundTasks)} background tasks still running` : ''}`
-      note(`${quoted} finished a turn`, `${head} Its turn ended${extra}. Its final answer:\n${fenced(e.text)}`)
+      note(sessionLookLabel(e.title, 'finished a turn'), `${head} Its turn ended${extra}. Its final answer:\n${fenced(e.text)}`)
     } else {
-      note(`${quoted} stopped`, `${head} Its chat stopped${e.reason === null ? '' : `: ${e.reason.slice(0, 300)}`}.`)
+      note(sessionLookLabel(e.title, 'stopped'), `${head} Its chat stopped${e.reason === null ? '' : `: ${e.reason.slice(0, 300)}`}.`)
     }
   }
 

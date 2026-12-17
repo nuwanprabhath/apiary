@@ -22,6 +22,11 @@ async function newestMtimeMs(path: string): Promise<number> {
 export const TOOL_WAIT_MS = 12 * 60 * 60 * 1000
 
 const MAX_HISTORY = 500
+const QUIET_KEPT_MS = 24 * 3_600_000
+
+/** Quiet entries older than a day go, so they cannot push real chat out of the capped history. */
+const withoutOldQuiet = (messages: readonly ResidentMessage[], now: number): ResidentMessage[] =>
+  messages.filter((m) => m.quiet !== true || now - m.at < QUIET_KEPT_MS)
 export const NOTE_KEY_MAX = 80
 export const NOTE_TEXT_MAX = 4000
 const NOTES_MAX = 500
@@ -30,6 +35,7 @@ const isMessage = (v: unknown): v is ResidentMessage =>
   isRecord(v) && typeof v.id === 'string' && (v.role === 'user' || v.role === 'assistant')
   && typeof v.text === 'string' && typeof v.at === 'number'
   && (v.via === undefined || v.via === 'slack') && (v.note === undefined || v.note === true)
+  && (v.quiet === undefined || v.quiet === true)
 
 interface History { messages: ResidentMessage[] }
 interface ChatState { claudeSessionId: string | null; attention: ResidentAttention | null }
@@ -67,7 +73,8 @@ export class ResidentSpace {
       // A message that was streaming when Apiary quit is kept as far as it got.
       parse: (raw) => ({
         messages: isRecord(raw) && Array.isArray(raw.messages)
-          ? raw.messages.filter(isMessage).map((m) => ({ ...m, streaming: false })).slice(-MAX_HISTORY)
+          ? raw.messages.filter(isMessage).map((m) => ({ ...m, streaming: false }))
+            .filter((m) => m.quiet !== true || Date.now() - m.at < QUIET_KEPT_MS).slice(-MAX_HISTORY)
           : [],
       }),
       fallback: () => ({ messages: [] }),
@@ -99,7 +106,7 @@ export class ResidentSpace {
   loadHistory(): ResidentMessage[] { return this.history.load().messages }
   saveHistory(messages: ResidentMessage[]): void {
     this.ensure()
-    this.history.save({ messages: messages.slice(-MAX_HISTORY) })
+    this.history.save({ messages: withoutOldQuiet(messages, Date.now()).slice(-MAX_HISTORY) })
   }
 
   claudeSessionId(): string | null { return this.state.load().claudeSessionId }

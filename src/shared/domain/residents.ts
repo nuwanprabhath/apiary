@@ -209,6 +209,8 @@ export interface ResidentMessage {
   via?: 'slack'
   /** A message main gave the resident itself (a session's turn ended), drawn like an `action` chip. */
   note?: true
+  /** A note, or the answer to one, of a turn that found nothing to do: kept for the log, not drawn in the chat. */
+  quiet?: true
 }
 
 /** What started a resident's turn: the popup, Slack, a note main gave it, its cycle or a quick action, a turn proactive mode opens on its own, or claude itself (a background task ended). */
@@ -222,6 +224,8 @@ export interface ResidentTurn {
   residentId: string
   text: string
   origin: ResidentTurnOrigin
+  /** What the Activity tab says when the turn found nothing to do and its chat entries were hidden. */
+  quiet?: string
 }
 
 /** A message added or updated (matched by `message.id`). */
