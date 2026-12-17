@@ -30,6 +30,8 @@ const CONVERSATION: TranscriptMessage[] = [
 
 const count = (testId: string): number => document.querySelectorAll(`[data-testid="${testId}"]`).length
 const bodyText = (): string => document.body.textContent ?? ''
+/** The "Show tool calls" row: the menu's first chat setting, before "Auto continue". */
+const toolRow = (): ReturnType<typeof page.getByTestId> => page.getByTestId('composer-setting-option').nth(0)
 const settingValue = (): string | null => {
   const checked = document.querySelector('[data-testid="composer-setting-option"]')?.getAttribute('aria-checked')
   return checked === undefined || checked === null ? null : checked === 'true' ? 'On' : 'Off'
@@ -94,10 +96,10 @@ describe('show tool calls', () => {
     expect(count('chat-tool')).toBe(1)
 
     await openMenu()
-    await expect.element(page.getByTestId('composer-setting-option')).toBeVisible()
+    await expect.element(toolRow()).toBeVisible()
     expect(settingValue()).toBe('On')
 
-    await userEvent.click(page.getByTestId('composer-setting-option'))
+    await userEvent.click(toolRow())
     await until(() => count('chat-tool') === 0)
     expect(settingValue()).toBe('Off')
     // What you said and what Claude said stay.
@@ -105,7 +107,7 @@ describe('show tool calls', () => {
     expect(document.body.textContent).toContain('Looking now.')
     expect(document.body.textContent).toContain('Two folders.')
 
-    await userEvent.click(page.getByTestId('composer-setting-option'))
+    await userEvent.click(toolRow())
     await until(() => count('chat-tool') === 1)
     expect(fake.callsTo('settingsSet')).toEqual([])
   })
@@ -129,7 +131,7 @@ describe('show tool calls', () => {
 
     await openMenu()
     expect(settingValue()).toBe('Off')
-    await userEvent.click(page.getByTestId('composer-setting-option'))
+    await userEvent.click(toolRow())
     await until(() => count('chat-tool') === 1)
     expect(settingValue()).toBe('On')
   })
@@ -146,9 +148,9 @@ describe('show tool calls', () => {
   it('a choice made in the chat wins over a changed Settings default', async () => {
     const { fake } = await openChat({})
     await openMenu()
-    await userEvent.click(page.getByTestId('composer-setting-option'))
+    await userEvent.click(toolRow())
     await until(() => count('chat-tool') === 0)
-    await userEvent.click(page.getByTestId('composer-setting-option'))
+    await userEvent.click(toolRow())
     await until(() => count('chat-tool') === 1)
     await userEvent.keyboard('{Escape}')
 
@@ -173,7 +175,7 @@ describe('show tool calls', () => {
     await expect.element(page.getByTestId('composer-stop')).toBeVisible()
 
     await openMenu()
-    await userEvent.click(page.getByTestId('composer-setting-option'))
+    await userEvent.click(toolRow())
     await until(() => count('chat-tool') === 1)
 
     await stays(() => count('composer-stop') === 1 && count('chat-tool') === 1, 300, 'the chat still running, with its tool calls shown')
@@ -209,7 +211,7 @@ describe('show tool calls', () => {
   it('a choice is saved for its chat in main\'s library state, and a restart keeps it', async () => {
     const { fake, sessionId } = await openChat({})
     await openMenu()
-    await userEvent.click(page.getByTestId('composer-setting-option'))
+    await userEvent.click(toolRow())
     await until(() => count('chat-tool') === 0)
     await userEvent.keyboard('{Escape}')
 
@@ -226,7 +228,7 @@ describe('show tool calls', () => {
   it('the choice belongs to its chat: another chat keeps its own', async () => {
     const { fake } = await openChat({})
     await openMenu()
-    await userEvent.click(page.getByTestId('composer-setting-option'))
+    await userEvent.click(toolRow())
     await until(() => count('chat-tool') === 0)
     await userEvent.keyboard('{Escape}')
 

@@ -9,7 +9,10 @@ at that time. The renderer only shows and edits schedules (`src/renderer/feature
   every `MAX_TIMER_MS`, so a sleep or a clock change cannot stretch it) and delivers through the
   session's chat (`deliver`, built in `app/scheduleContainer.ts`).
 - **Apiary closed:** each schedule also has a one-time OS job (`osScheduler.ts`): a LaunchAgent in
-  the user's LaunchAgents folder on macOS (`launchctl bootstrap`/`bootout`), `systemd-run --user` on Linux,
+  the user's LaunchAgents folder on macOS (`launchctl bootstrap`/`bootout`), an enabled `.timer` and
+  `.service` in the user's systemd unit folder on Linux (never `systemd-run`: a transient unit lives in /run
+  and a reboot loses it; an enabled `Persistent=true` timer comes back and fires a missed time at the
+  next start of the user manager, which with no `loginctl enable-linger` is the next login),
   `at` when systemd is not there, `NO_OS_SCHEDULER` (the dialog says "Sends only while Apiary is
   open") when nothing is. The job runs the shell on the script `scheduledJobs.ts` writes to
   bin/apiary-scheduled in userData, with the schedule's id.
@@ -26,6 +29,13 @@ nobody sent within `MISSED_AFTER_MS` is shown as missed, never sent late on its 
 
 - `scheduleStore.ts`: the scheduled-messages.json file in userData (schedules and unseen notices), read through
   validators that drop a damaged entry and keep the rest.
+- `autoContinue.ts`: auto continue after a usage limit. The session watcher hands it each changed
+  session file (chat and terminal write the same `<synthetic>` "You've hit your limit · resets …"
+  line); with auto continue on for the session (`chatSettings[id].autoContinue`, else the global
+  `autoContinue` setting) it keeps ONE schedule flagged `auto` at the reset plus two minutes,
+  replaced by a later hit, cancelled when a prompt follows the limit line, when the setting turns
+  off for the session, or when the session is removed. No model is asked. Wired in
+  `app/scheduleContainer.ts` (`createAutoContinue`, `autoContinueSlot`).
 - `limitReset.ts`: the default time, five minutes after the usage limit resets, read from Claude
   Code's limit line in the session file.
 - Tests: `tests/unit/schedule/`; the real thing with Haiku: `tests/e2e/live/scheduledMessage.spec.ts`.

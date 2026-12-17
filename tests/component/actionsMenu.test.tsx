@@ -61,10 +61,13 @@ describe('the "/" actions menu', () => {
     await userEvent.click(page.getByTestId('composer-commands'))
     await until(() => count('composer-command-menu') === 1)
     expect(document.activeElement).toBe(page.getByTestId('composer-command-search').element())
-    expect(count('composer-setting-option')).toBe(1)
+    // Show tool calls, then Auto continue.
+    expect(count('composer-setting-option')).toBe(2)
     // Claude's three commands, then Apiary's own /btw, /mcp and /login.
     expect(count('composer-command-option')).toBe(6)
     expect(text('composer-command-footer')).toContain('Show tool calls')
+    await userEvent.keyboard('{ArrowDown}')
+    await until(() => text('composer-command-footer').includes('Auto continue: Off — all chats'))
 
     // Apiary's actions come next: Reload session and Schedule a message are always there.
     await userEvent.keyboard('{ArrowDown}')

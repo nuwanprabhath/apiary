@@ -61,7 +61,10 @@ remove_job() {
       plist="$HOME/Library/LaunchAgents/com.apiary.scheduled.$id.plist"
       rm -f "$plist"
       launchctl bootout "gui/$(id -u)/com.apiary.scheduled.$id" >/dev/null 2>&1 ;;
-    systemd) systemctl --user stop "apiary-scheduled-$id.timer" >/dev/null 2>&1 ;;
+    systemd)
+      systemctl --user disable "apiary-scheduled-$id.timer" >/dev/null 2>&1
+      rm -f "$HOME/.config/systemd/user/apiary-scheduled-$id.timer" "$HOME/.config/systemd/user/apiary-scheduled-$id.service"
+      systemctl --user daemon-reload >/dev/null 2>&1 ;;
   esac
 }
 [ -f "$vars" ] || exit 0

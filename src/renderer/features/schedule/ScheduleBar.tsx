@@ -44,8 +44,10 @@ function NoticeRow({ notice, now }: { notice: ScheduleNotice; now: number }): JS
  */
 export function ScheduleBar({ sessionId }: { sessionId: SessionId }): JSX.Element | null {
   const schedules = useSessionSchedules(sessionId)
-  if (schedules.messages.length === 0 && schedules.notices.length === 0) return null
-  return <Bar sessionId={sessionId} {...schedules} />
+  // An auto continue has its own line (`AutoContinueBar`).
+  const messages = schedules.messages.filter((m) => m.auto !== true)
+  if (messages.length === 0 && schedules.notices.length === 0) return null
+  return <Bar sessionId={sessionId} {...schedules} messages={messages} />
 }
 
 /** Its own component, so a message box with nothing scheduled does not read the clock. */

@@ -1,6 +1,10 @@
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
+import { autoContinueOf, AUTO_CONTINUE_KEY, type AutoContinueValue } from '@shared/autoContinue'
 import type { SessionId } from '@shared/domain/ids'
+import type { ChatDefaults } from './chatSettings'
+import { createLocalStore } from './createLocalStore'
 import { updateLibraryState, useLibraryState } from './libraryStateStore'
+import { useAppSettings } from './settingsStore'
 
 /**
  * Each chat's own settings are library state (`chatSettings` in `shared/libraryState.ts`): they say
@@ -10,6 +14,8 @@ export interface UseChatSettings {
   /** The choices made in this chat, by setting id. A setting not listed follows its default. */
   values: Record<string, boolean>
   set: (settingId: string, value: boolean) => void
+  /** Drops this chat's own choice, so the setting follows its default again. */
+  clear: (settingId: string) => void
 }
 
 const NONE: Record<string, boolean> = {}
@@ -23,5 +29,37 @@ export function useChatSettings(sessionId: SessionId | null): UseChatSettings {
     updateLibraryState(({ chatSettings: all }) => ({ chatSettings: { ...all, [sessionId]: { ...all[sessionId], [settingId]: value } } }))
   }, [sessionId])
 
-  return { values, set }
+  const clear = useCallback((settingId: string) => {
+    if (sessionId === null) return
+    updateLibraryState(({ chatSettings: all }) => {
+      const { [settingId]: _dropped, ...rest } = all[sessionId] ?? {}
+      return { chatSettings: { ...all, [sessionId]: rest } }
+    })
+  }, [sessionId])
+
+  return { values, set, clear }
 }
+
+/** The app-wide values a chat's settings default from. */
+export function useChatDefaults(): ChatDefaults {
+  const { hideToolCallIo } = useLibraryState()
+  const { autoContinue } = useAppSettings()
+  return useMemo(() => ({ hideToolCallIo, autoContinue }), [hideToolCallIo, autoContinue])
+}
+
+/** Whether this chat continues by itself after a usage limit, and whether that is its own choice. */
+export function useAutoContinue(sessionId: SessionId): AutoContinueValue {
+  const { values } = useChatSettings(sessionId)
+  const { autoContinue } = useAppSettings()
+  return autoContinueOf(values[AUTO_CONTINUE_KEY], autoContinue)
+}
+
+/** A request, from outside the chat's "/" menu, to open it on one setting's row. Per window. */
+export interface ChatSettingRequest { sessionId: SessionId; settingId: string; nonce: number }
+const requests = createLocalStore<ChatSettingRequest | null>(null)
+
+export function showChatSetting(sessionId: SessionId, settingId: string): void {
+  requests.set((prev) => ({ sessionId, settingId, nonce: (prev?.nonce ?? 0) + 1 }))
+}
+
+export const useChatSettingRequest = (): ChatSettingRequest | null => requests.useStore()

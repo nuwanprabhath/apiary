@@ -214,6 +214,13 @@ architecture tests. A test goes in the cheapest one that can prove what it claim
     of them maximised. The app is stopped and started again, and each must come back on its monitor,
     at its size, maximised if it was.
   - Without `APIARY_WINDOWS_E2E=1` (the script sets it) the suite skips.
+- `npm run test:autocontinue`: auto continue across a quit and a reboot (`tests/autocontinue/`,
+  `vitest.autocontinue.config.ts`). An `ubuntu:26.04` container with systemd as pid 1 and `dev`
+  lingering, this checkout's .deb installed, `claudeBin` set to the fake (`fake-claude`, which
+  records each message). The fake's `/limit` writes the limit line; Apiary arms an enabled user
+  timer; Apiary is killed and the container restarted; the timer sends "continue" with Apiary
+  closed. It removes its container, its image and anything carrying its label after. Without
+  `APIARY_AUTOCONTINUE_E2E=1` (the script sets it) the suite skips.
 - `scripts/capture-activity-fixtures.mjs` — records new activity-classifier fixtures against a real
   `claude --model haiku`. Never run in CI. See
   [docs/architecture/activity.md](../docs/architecture/activity.md).

@@ -129,6 +129,11 @@ export const SETTINGS = {
    * (a Wayland app cannot place its windows). Read once, as Apiary starts (`needsXWayland`).
    */
   linuxXWayland: screen(flag(false)),
+  /**
+   * After a 5-hour or weekly usage limit stops a session, send "continue" two minutes after it
+   * resets (`main/schedule/autoContinue.ts`). A chat's own choice in `chatSettings` wins over this.
+   */
+  autoContinue: machine(flag(false)),
   /** Start Apiary when the person logs in (a login item on macOS and Windows, an XDG autostart entry on Linux). Packaged builds only. */
   openAtLogin: machine(flag(false)),
   /** Closing a window with two tabs or more asks first, as a browser does (`asksBeforeClosing`). */

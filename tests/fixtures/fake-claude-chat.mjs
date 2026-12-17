@@ -32,6 +32,44 @@ function persist(o) {
   appendFileSync(join(dir, `${sessionId}.jsonl`), `${JSON.stringify(line)}\n`)
 }
 const out = (o) => { process.stdout.write(`${JSON.stringify(o)}\n`); persist(o) }
+
+// `APIARY_FAKE_CLAUDE_LOG`: every message it is given, one JSON line each ({ sessionId, text, mode }),
+// so a test (the auto-continue bed) can see what reached claude.
+function record(text, how) {
+  const file = process.env.APIARY_FAKE_CLAUDE_LOG
+  if (file) appendFileSync(file, `${JSON.stringify({ sessionId, text, mode: how, at: new Date().toISOString() })}\n`)
+}
+
+// `claude --resume <id> -p -- <text>`, as the scheduled-message job runs it with Apiary closed:
+// record the message, answer once, exit.
+if (args.includes('-p')) {
+  const dash = args.indexOf('--')
+  record(dash >= 0 ? args.slice(dash + 1).join(' ') : '', 'print')
+  process.stdout.write('ok\n')
+  process.exit(0)
+}
+
+/**
+ * Claude Code's usage-limit line (a `<synthetic>` assistant message, as 2.1.x writes it), with the
+ * reset `minutes` ahead on this machine's clock, written to the session file whatever `cleared`
+ * says: the limit is what the test is about.
+ */
+function limitHit(minutes) {
+  const reset = new Date(Math.ceil((Date.now() + minutes * 60_000) / 60_000) * 60_000)
+  const h = reset.getHours()
+  const clock = `${String(h % 12 === 0 ? 12 : h % 12)}:${String(reset.getMinutes()).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`
+  const o = {
+    type: 'assistant', isApiErrorMessage: true, error: 'rate_limit', session_id: sessionId,
+    message: { id: randomUUID(), model: '<synthetic>', role: 'assistant', content: [{ type: 'text', text: `You've hit your limit · resets ${clock}` }] },
+  }
+  process.stdout.write(`${JSON.stringify(o)}\n`)
+  if (ROOT !== '') {
+    const dir = join(ROOT, 'projects', process.cwd().replace(/[^a-zA-Z0-9]/g, '-'))
+    mkdirSync(dir, { recursive: true })
+    appendFileSync(join(dir, `${sessionId}.jsonl`), `${JSON.stringify({ ...o, uuid: randomUUID(), cwd: process.cwd(), sessionId, isSidechain: false, version: '2.1.286', timestamp: new Date().toISOString() })}\n`)
+  }
+  out({ type: 'result', subtype: 'success', is_error: true, session_id: sessionId, modelUsage: {} })
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 let initialised = false
@@ -128,6 +166,8 @@ async function turn(text) {
   // so this is the chat left busy with nothing running, which only Stop can end; an interrupt with
   // no turn running is answered and nothing more (measured on claude 2.1.302).
   if (text === '/silent') return
+  // `/limit [minutes]`: the turn stops at a usage limit that resets that many minutes ahead (1).
+  if (text === '/limit' || text.startsWith('/limit ')) { limitHit(Number(text.slice('/limit'.length).trim() || '1')); return }
   // Finishes every "held" background task, each with the turn of its own that ends the chat's busy.
   if (text === '/report-back') { for (const finish of held.splice(0)) finish(); return }
   if (text === '/context') {
@@ -262,6 +302,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   try { msg = JSON.parse(line) } catch { return }
   if (msg.type === 'user') {
     const text = msg.message.content.map((b) => b.text ?? '').join('')
+    record(text, 'chat')
     if (busy && !text.startsWith('/')) { absorbed.push(text); return }
     busy = true
     queue = queue.then(() => turn(text)).finally(() => { busy = false })

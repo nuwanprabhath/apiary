@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CHAT_SETTINGS_REGISTRY, SHOW_TOOL_CALLS, chatSettingRows, chatSettingValue,
+  AUTO_CONTINUE, CHAT_SETTINGS_REGISTRY, SHOW_TOOL_CALLS, chatSettingRows, chatSettingValue,
   type ChatSetting,
 } from '../../src/renderer/state/chatSettings'
 
-const SHOWN = { hideToolCallIo: false }
-const HIDDEN = { hideToolCallIo: true }
+const SHOWN = { hideToolCallIo: false, autoContinue: false }
+const HIDDEN = { hideToolCallIo: true, autoContinue: false }
+
+describe('AUTO_CONTINUE', () => {
+  it('is in the registry, follows the global setting with no choice, and the chat\'s own choice wins', () => {
+    expect(CHAT_SETTINGS_REGISTRY).toContain(AUTO_CONTINUE)
+    expect(chatSettingValue(AUTO_CONTINUE, {}, { hideToolCallIo: false, autoContinue: true })).toBe(true)
+    expect(chatSettingValue(AUTO_CONTINUE, {}, SHOWN)).toBe(false)
+    expect(chatSettingValue(AUTO_CONTINUE, { autoContinue: true }, SHOWN)).toBe(true)
+    expect(chatSettingValue(AUTO_CONTINUE, { autoContinue: false }, { hideToolCallIo: false, autoContinue: true })).toBe(false)
+    expect(AUTO_CONTINUE.footer?.(true, true)).toBe('Auto continue: On — this chat only')
+  })
+})
 
 const ALPHA: ChatSetting = { id: 'alpha', label: 'Alpha', kind: 'toggle', default: () => true }
 const BETA: ChatSetting = { id: 'beta', label: 'Beta mode', kind: 'toggle', default: (app) => !app.hideToolCallIo }

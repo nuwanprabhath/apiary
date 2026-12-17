@@ -43,18 +43,27 @@ describe('launchd', () => {
 })
 
 describe('systemd', () => {
-  it('runs a transient user timer at the second, and stops it to remove', async () => {
+  it('writes a persistent user timer and its service, enabled so it outlives a reboot; remove disables and deletes them', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'systemd-'))
     const { calls, exec } = recorder()
-    const os = systemdScheduler({ exec, script: SCRIPT, homeDir: '/home/me' })
+    const os = systemdScheduler({ exec, script: SCRIPT, homeDir: home })
     await os.register(ID, AT)
     expect(onCalendar(AT)).toBe('2026-11-17 15:05:30')
-    expect(calls.at(-1)).toEqual([
-      'systemd-run', '--user', `--unit=apiary-scheduled-${ID}`, '--on-calendar=2026-11-17 15:05:30',
-      '--timer-property=AccuracySec=1s', '--timer-property=Persistent=true', '/bin/sh', SCRIPT, ID,
+    const units = join(home, '.config', 'systemd', 'user')
+    const timer = readFileSync(join(units, `apiary-scheduled-${ID}.timer`), 'utf8')
+    expect(timer).toContain('OnCalendar=2026-11-17 15:05:30')
+    expect(timer).toContain('Persistent=true')
+    expect(timer).toContain('WantedBy=timers.target')
+    expect(readFileSync(join(units, `apiary-scheduled-${ID}.service`), 'utf8')).toContain(`ExecStart=/bin/sh "${SCRIPT}" ${ID}`)
+    expect(calls.slice(-2)).toEqual([
+      ['systemctl', '--user', 'daemon-reload'],
+      ['systemctl', '--user', 'enable', '--now', `apiary-scheduled-${ID}.timer`],
     ])
     calls.length = 0
     await os.remove(ID)
-    expect(calls[0]).toEqual(['systemctl', '--user', 'stop', `apiary-scheduled-${ID}.timer`])
+    expect(calls[0]).toEqual(['systemctl', '--user', 'disable', '--now', `apiary-scheduled-${ID}.timer`])
+    expect(existsSync(join(units, `apiary-scheduled-${ID}.timer`))).toBe(false)
+    expect(existsSync(join(units, `apiary-scheduled-${ID}.service`))).toBe(false)
   })
 
   it('is available only with a systemd user manager', async () => {

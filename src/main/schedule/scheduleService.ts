@@ -91,7 +91,7 @@ export class ScheduleService {
   }
 
   /** Creates a schedule, or replaces the one `request.id` names; its OS job is registered anew. */
-  async set(request: ScheduleRequest): Promise<ScheduledMessage> {
+  async set(request: ScheduleRequest, options: { auto?: boolean } = {}): Promise<ScheduledMessage> {
     const text = request.text.trim()
     if (text === '') throw new Error('Type the message to send')
     if (text.length > SCHEDULE_TEXT_MAX) throw new Error(`A scheduled message is at most ${String(SCHEDULE_TEXT_MAX)} characters`)
@@ -101,13 +101,34 @@ export class ScheduleService {
     if (request.id !== null && !this.file.messages.some((m) => m.id === request.id)) throw new Error('That schedule is gone')
     const { cwd, account } = this.deps.session(request.sessionId)
     if (request.id !== null) await this.dropJob(request.id)
-    const message: ScheduledMessage = { id: request.id ?? randomUUID(), sessionId: request.sessionId, text, at: request.at, createdAt: now, account }
+    const message: ScheduledMessage = { id: request.id ?? randomUUID(), sessionId: request.sessionId, text, at: request.at, createdAt: now, account, ...(options.auto === true ? { auto: true as const } : {}) }
     this.file = { ...this.file, messages: [...this.file.messages.filter((m) => m.id !== message.id), message] }
     this.save()
     await this.registerJob(message, cwd)
     this.arm()
     this.changed()
     return message
+  }
+
+  /** The session's pending auto continue, if any. */
+  autoFor(sessionId: SessionId): ScheduledMessage | undefined {
+    return this.file.messages.find((m) => m.auto === true && m.sessionId === sessionId && m.missed !== true)
+  }
+
+  /** Every session with an auto continue waiting. */
+  autoSessions(): SessionId[] {
+    return this.file.messages.filter((m) => m.auto === true).map((m) => m.sessionId)
+  }
+
+  /** Arms the session's one auto continue at `at`, replacing the one it had. */
+  async setAuto(sessionId: SessionId, text: string, at: number): Promise<ScheduledMessage> {
+    const existing = this.autoFor(sessionId)
+    if (existing?.at === at) return existing
+    return this.set({ id: existing?.id ?? null, sessionId, text, at }, { auto: true })
+  }
+
+  async cancelAuto(sessionId: SessionId): Promise<void> {
+    for (const message of this.file.messages.filter((m) => m.auto === true && m.sessionId === sessionId)) await this.cancel(message.id)
   }
 
   async cancel(id: string): Promise<void> {

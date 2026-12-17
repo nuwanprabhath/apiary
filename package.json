@@ -28,6 +28,7 @@
     "test:integration": "vitest run --project integration",
     "test:remote": "APIARY_REMOTE_E2E=1 vitest run --config vitest.remote.config.ts",
     "test:update-deb": "APIARY_UPDATE_E2E=1 vitest run --config vitest.update.config.ts",
+    "test:autocontinue": "APIARY_AUTOCONTINUE_E2E=1 vitest run --config vitest.autocontinue.config.ts",
     "test:windows": "APIARY_WINDOWS_E2E=1 vitest run --config vitest.windows.config.ts",
     "test:resident-live": "APIARY_LIVE_CLAUDE=1 vitest run --config vitest.resident-live.config.ts",
     "test:claude-compat": "APIARY_LIVE_CLAUDE=1 vitest run --config vitest.claude-compat.config.ts && node scripts/claude-compat.mjs record",

@@ -73,7 +73,7 @@ export const AFTER_RESET_MS = 5 * 60_000
 const TAIL_BYTES = 256 * 1024
 
 /** The end of a session file: the limit line, when there is one, is among its last messages. */
-function sessionFileTail(file: string): string {
+export function sessionFileTail(file: string): string {
   const fd = openSync(file, 'r')
   try {
     const size = fstatSync(fd).size
@@ -87,7 +87,7 @@ function sessionFileTail(file: string): string {
 }
 
 /** The text and time of a `<synthetic>` assistant message (Claude Code's own notice), or null. */
-function syntheticText(line: string): { text: string; at: number } | null {
+export function syntheticText(line: string): { text: string; at: number } | null {
   if (!line.includes('<synthetic>') || !line.includes('hit your')) return null
   const entry = decodeEntry(line)
   const blocks = entry?.message?.content

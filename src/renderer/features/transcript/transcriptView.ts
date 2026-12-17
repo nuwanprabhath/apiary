@@ -4,8 +4,7 @@ import type { ChatState } from '@shared/domain/chat'
 import type { SessionId } from '@shared/domain/ids'
 import { chatItems, latestTurn, mergeLive, stillQueued, withoutToolCalls } from '@shared/chatTimeline'
 import { BackgroundTaskTally, runningBackgroundTasks, withFileDetails } from '@shared/backgroundTasks'
-import { useLibraryState } from '../../state/libraryStateStore'
-import { useChatSettings } from '../../state/chatSettingsStore'
+import { useChatDefaults, useChatSettings } from '../../state/chatSettingsStore'
 import { SHOW_TOOL_CALLS, chatSettingValue } from '../../state/chatSettings'
 import { useTerminalQueued } from '../../state/terminalQueue'
 
@@ -63,9 +62,9 @@ export function useTranscriptView({ sessionId, messages, showSidechain, chatMode
   // Filtering on every render built a fresh array even when nothing about `messages` or
   // `showSidechain` had changed — cheap for one render, but this list only grows, and a filter
   // over the whole thing ran on every unrelated re-render of `Transcript` too.
-  const { hideToolCallIo: globalHideToolCalls } = useLibraryState()
+  const chatDefaults = useChatDefaults()
   const { values: perChatSettings } = useChatSettings(sessionId)
-  const hideToolCalls = !chatSettingValue(SHOW_TOOL_CALLS, perChatSettings, { hideToolCallIo: globalHideToolCalls })
+  const hideToolCalls = !chatSettingValue(SHOW_TOOL_CALLS, perChatSettings, chatDefaults)
   const visibleMessages = useMemo(() => {
     const shown = showSidechain ? messages : messages.filter((m) => !m.isSidechain)
     return hideToolCalls ? withoutToolCalls(shown) : shown
