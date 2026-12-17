@@ -12,7 +12,7 @@ let world: World | null = null
 afterEach(async () => { await world?.stop(); world = null })
 
 const said = (w: World): string[] => w.residents.history('regent').filter((m) => m.role === 'assistant').map((m) => m.text)
-const wakesSent = (w: World): number => w.residents.history('regent').filter((m) => m.role === 'user' && m.text.startsWith('[Proactive signals')).length
+const wakesSent = (w: World): number => w.residents.history('regent').filter((m) => m.role === 'user' && m.note === true).length
 const failed = (w: World, tool: string): boolean => said(w).some((t) => t.includes(`MCP FAILED: ${tool}`))
 
 /** Each call to the engine is a session asking whether to continue, so Regent is woken. */
