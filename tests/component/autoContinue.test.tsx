@@ -55,8 +55,9 @@ describe('auto continue in a chat', () => {
     await until(() => q('auto-continue-pill') !== null)
     await userEvent.click(page.getByTestId('auto-continue-pill'))
     await until(() => q('composer-command-menu') !== null)
-    await until(() => footer() !== '')
+    await until(() => footer().startsWith('Auto continue'))
     expect(footer()).toBe('Auto continue: On — this chat only')
+    expect(autoRow()?.getAttribute('aria-selected')).toBe('true')
     expect(q('composer-setting-reset')).not.toBeNull()
   })
 

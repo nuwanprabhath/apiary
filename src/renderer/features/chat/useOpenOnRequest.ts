@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { SessionId } from '@shared/domain/ids'
 import { useChatSettingRequest } from '../../state/chatSettingsStore'
 
@@ -27,8 +27,9 @@ export function useOpenOnRequest(sessionId: SessionId | null, o: {
     setQuery('')
   }, [mine, setOpen, setQuery])
 
-  // After the open has rendered the rows, so the index is the one shown.
-  useEffect(() => {
+  // After the open has rendered the rows, so the index is the one shown; before paint, so the
+  // first row never flashes as the active one.
+  useLayoutEffect(() => {
     if (pending.current === null || !o.open) return
     const at = o.indexOf(pending.current)
     pending.current = null

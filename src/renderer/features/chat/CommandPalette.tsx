@@ -228,7 +228,9 @@ function useShownRows({ sessionId, commands, query, folderExists, accountList }:
       .map((action) => ({ kind: 'action', action, label: action.label(ctx), description: action.description(ctx) }))
     const matched = matchActions([...(commands ?? []).filter((c) => !answeredHere.has(c.name)), ...APIARY_COMMANDS], query)
     // A command typed in full comes first: Enter on `/mcp` is `/mcp`, not an action that mentions MCP.
-    const exact = matched.filter((a) => a.kind === 'command' && a.command.name === q)
+    // One whose name starts with what is typed comes before a setting that matches it, so Enter on
+    // `/cont` runs `/context` rather than switching "Auto continue".
+    const exact = matched.filter((a) => a.kind === 'command' && q !== '' && (a.command.name === q || (settings.length > 0 && a.command.name.startsWith(q))))
     const rest = matched.filter((a) => !exact.includes(a))
     return { shown: [...exact, ...settings, ...actions, ...rest].slice(0, MAX_SHOWN), ctx }
   }, [commands, query, perChatSettings, chatDefaults, sessionId, vsCodeAvailable, folderExists, accounts, account])
