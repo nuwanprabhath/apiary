@@ -5,7 +5,7 @@ import { log } from '../log/logger'
 import { SlackApiError, describeSlackError, type SlackApi, type SlackFile, type SlackMessage } from './slackApi'
 import { unsaved, type SlackAttachment, type SlackFiles } from './slackFiles'
 import {
-  AWAITING_MS, DEEP_POLL_MS, FAILURE_POLL_MS, STALE_MS, compareTs, isOwnerMessage, msToTs, nextDelay, readAnswer, tsToMs,
+  ASK_AGAIN, AWAITING_MS, DEEP_POLL_MS, NOTHING_HERE, FAILURE_POLL_MS, STALE_MS, compareTs, isOwnerMessage, msToTs, nextDelay, readAnswer, tsToMs,
 } from './slackPoller'
 import type { SlackStore } from './slackStore'
 import { SlackTasks } from './slackTasks'
@@ -44,8 +44,6 @@ export interface SlackBridgeOptions {
 
 export const WAITING_FOR_CONSENT = 'Waiting for your OK in Settings → Privacy.'
 
-const NOTHING_HERE = "Nothing on this machine is set up to act on Slack messages. Turn on Regent in Apiary's settings."
-const ASK_AGAIN = 'I was offline when you sent this. Still want it? Reply yes.'
 /** Top-level messages read each poll: their `latest_reply` is how a reply in any of their threads is noticed. */
 const HISTORY_WINDOW = 200
 /** How far back the first poll after an update looks for replies in threads with no task. */

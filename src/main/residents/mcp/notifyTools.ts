@@ -4,7 +4,7 @@ import { errorMessage } from '@shared/errors'
 import type { DeskControls } from './deskControl'
 import { fail, ok, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
 
-import { NOT_CONNECTED, UNKNOWN_CALLER } from './deskTools'
+import { NOT_CONNECTED, UNKNOWN_CALLER } from './deskGuard'
 import { agentTime } from '@shared/time'
 const NOTIFY_TEXT_MAX = 20000
 const NOTIFY_GAP_MS = 15 * 60_000

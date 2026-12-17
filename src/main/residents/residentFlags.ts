@@ -10,6 +10,8 @@ export interface ResidentLaunch {
   disallowedTools?: readonly string[]
   /** A Claude Code settings file the kind wrote (its `pathFirst` hook), passed with `--settings`. */
   settingsFile?: string
+  /** The session's display name (`--name`), which is the address other Claude sessions see; the resident's name. */
+  name?: string
 }
 
 /** What every resident's claude may use without asking: Apiary's own tools. */
@@ -25,6 +27,7 @@ export function residentFlags(launch: ResidentLaunch, resume: string | null): st
   return [
     '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--replay-user-messages',
     '--model', launch.model,
+    ...(launch.name !== undefined && launch.name !== '' ? ['--name', launch.name] : []),
     '--mcp-config', launch.mcpConfig, '--allowedTools', ...RESIDENT_ALLOWED_TOOLS,
     ...(launch.settingsFile !== undefined ? ['--settings', launch.settingsFile] : []),
     ...(launch.disallowedTools !== undefined && launch.disallowedTools.length > 0 ? ['--disallowedTools', ...launch.disallowedTools] : []),

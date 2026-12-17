@@ -11,7 +11,7 @@ export function residentLaunch(kind: ResidentKind, config: ResidentConfig, space
   const disallowedTools = kind.toolPolicy?.disallowedTools ?? []
   return {
     launch: {
-      mcpConfig,
+      mcpConfig, name: config.name,
       systemPrompt: kind.systemPrompt(config.name, cycleMinutesOf(kind, config) ?? undefined),
       model: config.model, permissionMode: config.permissionMode, disallowedTools,
       ...(kind.pathFirst !== undefined || kind.turnGuard === true ? { settingsFile: `${spaceDir}/${CLAUDE_SETTINGS_FILE}` } : {}),
