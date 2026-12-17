@@ -91,7 +91,15 @@
   color: var(--text);
 }
 .auto-continue-icon { flex: none; width: var(--icon-size); height: var(--icon-size); color: var(--accent); }
-.auto-continue-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* Wraps rather than cutting off the time, which is what the line is for. */
+.auto-continue-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-width: 0;
+  line-height: 1.4;
+}
 .auto-continue-cancel {
   flex: none;
   padding: 0;
