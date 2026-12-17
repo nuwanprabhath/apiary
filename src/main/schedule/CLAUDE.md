@@ -10,7 +10,7 @@ at that time. The renderer only shows and edits schedules (`src/renderer/feature
   session's chat (`deliver`, built in `app/scheduleContainer.ts`).
 - **Apiary closed:** each schedule also has a one-time OS job (`osScheduler.ts`): a LaunchAgent in
   the user's LaunchAgents folder on macOS (`launchctl bootstrap`/`bootout`), an enabled `.timer` and
-  `.service` in `~/.config/systemd/user` on Linux (never `systemd-run`: a transient unit lives in /run
+  `.service` in the user's systemd unit folder on Linux (never `systemd-run`: a transient unit lives in /run
   and a reboot loses it; an enabled `Persistent=true` timer comes back and fires a missed time at the
   next start of the user manager, which with no `loginctl enable-linger` is the next login),
   `at` when systemd is not there, `NO_OS_SCHEDULER` (the dialog says "Sends only while Apiary is
