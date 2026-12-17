@@ -20,7 +20,6 @@ export interface ChatManagerDeps {
   spawn?: SpawnChat
   /** Runs each chat apart from Apiary, so a memory kill takes one chat, not the app (`exec/processIsolation.ts`). */
   isolation?: ProcessIsolation
-  /** A chat's claude reported its account's limits. */
   onLimits?: (account: AccountId, limits: ReportedLimits) => void
 }
 

@@ -33,7 +33,6 @@ export interface SlackControl {
   addResident(task: string, residentId: string): void
   /** Whether the resident works for an open task, so Apiary's notes about it continue the owner's request. */
   servesOpenTask(residentId: string): boolean
-  /** Whether `task` is open and the resident works for it. */
   servesTask(task: string, residentId: string): boolean
   /** Whether the session belongs to an open task the resident works for. */
   servesSession(sessionId: string, residentId: string): boolean

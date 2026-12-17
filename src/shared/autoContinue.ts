@@ -4,7 +4,6 @@ export const AUTO_CONTINUE_KEY = 'autoContinue'
 /** How long after a limit resets the automatic "continue" goes, so the new window is open. */
 export const AUTO_CONTINUE_AFTER_RESET_MS = 2 * 60_000
 
-/** The text an automatic continuation sends. */
 export const AUTO_CONTINUE_TEXT = 'continue'
 
 /** Where a chat's auto continue comes from: its own choice, or the global setting. */
@@ -20,7 +19,6 @@ export function autoContinueOf(perChat: boolean | undefined, global: boolean): A
   return perChat === undefined ? { on: global, source: 'global' } : { on: perChat, source: 'chat' }
 }
 
-/** The chat settings menu's footer line for auto continue. */
 export function autoContinueFooter(value: AutoContinueValue): string {
   const state = value.on ? 'On' : 'Off'
   const where = value.source === 'chat' ? 'this chat only' : 'all chats'
