@@ -206,7 +206,8 @@ posted are "review notes 1.1, 1.2 (not posted)". With more than one, write
 update's last number (`3.`, `4.`, `5.`), never bullets in front of the numbers
 and never every item `1.`: the user answers by number. The user may have
 been in a meeting and missed the earlier message, so keep repeating it until
-they act. Include those iids in `mra number`.
+they act. Include those iids in `mra number`. End the line with ``Reply `approve !N` `` for an MR
+that is okay to approve (one MR named), so Slack and other surfaces get the hint too.
 
 If `actions`, `mentions`, `approval_gaps`, `own_mrs` and the digest are all empty, the update is one
 line: `MR desk HH:MM: no changes (N watched)`, plus the "Still waiting on
@@ -288,6 +289,7 @@ Every `mra` command that takes an MR accepts either form.
 | "from now on …", "always …", "don't report …", "an MR isn't ready until …" | `mra rules add "<rule>"`, confirm in one line, apply it from now on |
 | "what are my rules", "remove rule 2" | `mra rules` / `mra rules remove 2` |
 | "post 2.1 and 2.3", "draft 2.2", "write up 2.1" | "draft"/"write up": add each named finding as a draft with `mra draft add <iid> --finding 2.1` at its file and line (written to the author, short, with the fix) and show it. A finding goes on the MR it is numbered under, always: `--finding` refuses any other. If you think another MR fits it better, ask the user before drafting; their "post 2.1" is never that choice. "post": add the drafts, then call `request_user_action` with `publish_drafts`; you never post on your own (hard rules). Only the findings named; if a number names none, say so and show the MR's numbered findings |
+| "publish !1524", "publish notes !1524" | Call `request_user_action` with `publish_drafts` and iid 1524 (the click-to-confirm card); never post the drafts yourself. If the MR has no drafts, say so |
 | "approve !1524" | `approve_mr` with iid 1524; report the result in one line |
 | "one approval is fine on !1732", "!1732 can merge on one" | `mra allow-fewer !1732`, then confirm in one line; it warns again if a reviewer is added. `mra allow-fewer !1732 --undo` takes it back |
 | "2 approve", "1. approve", "approve that one" (no `!iid`) | Don't call `approve_mr`. Ask which MR as in the hard rules: link, title, target branch, "Reply `approve !1570`." |

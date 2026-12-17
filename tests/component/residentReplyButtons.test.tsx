@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { renderApp } from './renderApp'
 import { until } from './helpers'
-import { message, regentStatus, withRegent } from './residentFixtures'
+import { message, regentStatus, withMrDesk, withRegent } from './residentFixtures'
 import type { FakeApiary } from './fakeApiary'
 
 const popup = (): HTMLElement | null => document.querySelector('[data-testid="resident-popup"]')
@@ -44,6 +44,24 @@ describe('reply buttons in the resident chat', () => {
     await until(() => popup()!.textContent.includes('thanks'))
     await until(() => buttons().length === 1)
     expect(buttons().map((b) => b.textContent)).toEqual(['approve !1922'])
+  })
+
+  it('gives the MR desk an Approve and a Publish notes button for an "okay to approve" line, and Regent none', async () => {
+    const text = 'Still waiting on you: 1. [!1968](https://gitlab.example/x/-/merge_requests/1968) okay to approve since 17:26. Review notes 1.1 and 1.2 aren\'t posted.'
+    const { fake } = await renderApp({}, (f) => { withMrDesk(f); f.state.residentHistory.set('mr-desk', [message('assistant', text)]) })
+    await until(() => document.querySelector('[data-testid="resident-badge-mr-desk"]') !== null)
+    await userEvent.click(document.querySelector('[data-testid="resident-badge-mr-desk"]')!)
+    await until(() => buttons().length === 2)
+    expect(buttons().map((b) => b.textContent)).toEqual(['Approve !1968', 'Publish notes !1968'])
+    await userEvent.click(buttons()[0]!)
+    await until(() => fake.callsTo('residentSend').length === 1)
+    expect(fake.callsTo('residentSend')).toEqual([['mr-desk', 'approve !1968']])
+  })
+
+  it('shows Regent no Approve button for the same words', async () => {
+    await openPopup([message('assistant', 'Still waiting on you: 1. [!1968](u) okay to approve since 17:26.')])
+    await until(() => popup()!.textContent.includes('okay to approve'))
+    expect(buttons()).toHaveLength(0)
   })
 
   it('disables the buttons while the resident works', async () => {
