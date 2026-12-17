@@ -111,7 +111,7 @@ function finalText(state: ChatState): string {
 const cutEventText = (text: string): string => (text.length > MAX_EVENT_TEXT ? `${text.slice(0, MAX_EVENT_TEXT - 1)}…` : text)
 
 /** What an open permission request or form in a chat asks, or null. */
-export function pendingQuestion(state: ChatState): string | null {
+function pendingQuestion(state: ChatState): string | null {
   const p = state.permissions[0]
   if (p !== undefined) return `permission to use ${p.toolName}${p.description === '' ? '' : ` (${p.description})`}`
   const e = state.elicitations[0]

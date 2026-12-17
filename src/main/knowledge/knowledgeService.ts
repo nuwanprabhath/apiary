@@ -91,15 +91,15 @@ export class KnowledgeService implements SessionKnowledge {
   }
 }
 
-const TITLE_MAX = 80
+const HIT_TITLE_MAX = 80
 
 /** One line of at most 80 characters, cut at a word where there is one and marked with an ellipsis. */
 function shortTitle(raw: string): string {
   const text = raw.replace(/\s+/g, ' ').trim()
-  if (text.length <= TITLE_MAX) return text
-  const cut = text.slice(0, TITLE_MAX - 1)
+  if (text.length <= HIT_TITLE_MAX) return text
+  const cut = text.slice(0, HIT_TITLE_MAX - 1)
   const space = cut.lastIndexOf(' ')
-  return `${(space > TITLE_MAX / 2 ? cut.slice(0, space) : cut).trimEnd()}…`
+  return `${(space > HIT_TITLE_MAX / 2 ? cut.slice(0, space) : cut).trimEnd()}…`
 }
 
 const toHit = (s: StoredSession, reason: SessionHitReason, topic: string | null, snippet: string | null): SessionHit => ({

@@ -102,12 +102,12 @@ export function renderLine(lineNumber: number, line: string, maxMessage = MAX_ME
   }
   const text = parts.join(' ').replace(/\s+/g, ' ').trim()
   if (text === '') return null
-  const at = withTime ? clockTime(entry.timestamp) : ''
+  const at = withTime ? localHhmm(entry.timestamp) : ''
   return `${String(lineNumber)}: ${at}${entry.type === 'user' ? 'User' : 'Claude'}: ${text.slice(0, maxMessage)}`
 }
 
 /** `HH:MM ` in local time for an entry's timestamp; empty when it has none. */
-function clockTime(timestamp: string | undefined): string {
+function localHhmm(timestamp: string | undefined): string {
   const ms = timestamp === undefined ? NaN : Date.parse(timestamp)
   if (Number.isNaN(ms)) return ''
   const d = new Date(ms)

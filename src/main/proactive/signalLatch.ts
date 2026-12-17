@@ -4,7 +4,7 @@ import type { Signal } from '@shared/domain/proactive'
 export type SeenSignals = Record<string, string>
 
 const keyOf = (s: Signal): string => `${s.kind}|${JSON.stringify(s.subject)}`
-const stateOf = (s: Signal): string => JSON.stringify(Object.entries(s.facts).sort(([a], [b]) => (a < b ? -1 : 1)))
+const factsKey = (s: Signal): string => JSON.stringify(Object.entries(s.facts).sort(([a], [b]) => (a < b ? -1 : 1)))
 
 /**
  * The signals of one run of a level-triggered program that are new or changed since the last run, and
@@ -15,7 +15,7 @@ export function latchSignals(seen: SeenSignals, signals: readonly Signal[]): { f
   const fresh: Signal[] = []
   for (const s of signals) {
     const key = keyOf(s)
-    const state = stateOf(s)
+    const state = factsKey(s)
     next[key] = state
     if (seen[key] !== state) fresh.push(s)
   }

@@ -5,6 +5,7 @@ import type { OfferAction } from '@shared/domain/proactive'
 import { REGENT_KIND } from '@shared/domain/residents'
 import type { DeskControls } from './deskControl'
 import { ANSWER_PROMPT_DESCRIPTION, ANSWER_PROMPT_PROPERTIES, answerAsMessage, driveAnswer, parseAnswerPrompt, type AnswerArgs } from './answerPromptInput'
+import { sendAnswer } from './sendAnswer'
 import { folderLine, NAME_MAX, parseWorktree } from './worktreeInput'
 import { fail, ok, reportSpent, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
 
@@ -136,9 +137,7 @@ export const DESK_TOOLS: Tool[] = [
       const s = known(a.sessionId, deps)
       if (typeof s === 'string') return fail(s)
       const how = await d.drive.send(s.id, a.text, a.taskId)
-      if (typeof how === 'object') return ok(`Queued behind a waiting prompt: ${how.blocked}. Answer it with answer_prompt first.`)
-      if (how === 'queued') return ok(`Queued: ${s.title} is busy; it will take your message after the current turn.`)
-      return ok(how === 'sent' ? `Sent to ${s.title}.` : `Typed into ${s.title}'s terminal; it is mid-turn, so Claude takes the message in when that turn ends. Apiary does not watch a terminal's turns.`)
+      return ok(sendAnswer(how, s.title))
     }),
   }),
   tool<AnswerArgs>({
