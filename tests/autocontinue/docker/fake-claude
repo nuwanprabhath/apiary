@@ -2,4 +2,6 @@
 # The bed's `claude` (Apiary's claudeBin setting, so the scheduled job runs it too): the chat fake,
 # recording every message it is given to /home/dev/received.jsonl.
 export APIARY_FAKE_CLAUDE_LOG=/home/dev/received.jsonl
+# The fake writes a session file only under a config root; claude's own is ~/.claude.
+export APIARY_CONFIG_ROOT="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 exec node /app/tests/fixtures/fake-claude-chat.mjs "$@"
