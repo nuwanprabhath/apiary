@@ -1,3 +1,4 @@
+import { realPathInside } from '../fs/confine'
 import type { SessionId } from '@shared/domain/ids'
 import type { SessionHit, SessionHitReason } from '@shared/domain/residents'
 import { queryTokens } from '../search/searchIndex'
@@ -28,16 +29,19 @@ export class KnowledgeService implements SessionKnowledge {
     store: Pick<SessionStore, 'getSession' | 'visibleSessions'>
     search: Pick<SearchService, 'search' | 'sessionsWithRefs'>
     knowledge: KnowledgeStore
+    /** `userData/residents`: a session under it is a resident's own chat and is never a result. */
+    residentsDir?: string
   }) {}
 
   async find(query: string, limit: number): Promise<SessionHit[]> {
     const { store, search, knowledge } = this.deps
     const hits: SessionHit[] = []
     const seen = new Set<string>()
-    const add = (id: string, reason: SessionHitReason, topic: string | null, snippet: string | null): void => {
+    const add = async (id: string, reason: SessionHitReason, topic: string | null, snippet: string | null): Promise<void> => {
       if (hits.length >= limit || seen.has(id)) return
       const s = store.getSession(id)
-      if (s === null) return
+      if (s === null || await this.isResident(s)) return
+      if (seen.has(id)) return
       seen.add(id)
       hits.push(toHit(s, reason, topic, snippet))
     }
@@ -46,9 +50,9 @@ export class KnowledgeService implements SessionKnowledge {
       return [...ids].sort((a, b) => when(b) - when(a))
     }
 
-    for (const id of recentFirst(search.sessionsWithRefs(query))) add(id, 'ref', null, null)
-    for (const t of knowledge.search(query, limit * 3)) add(t.sessionId, 'topic', t.title, t.snippet)
-    for (const id of await search.search(query)) add(id, 'text', null, null)
+    for (const id of recentFirst(search.sessionsWithRefs(query))) await add(id, 'ref', null, null)
+    for (const t of knowledge.search(query, limit * 3)) await add(t.sessionId, 'topic', t.title, t.snippet)
+    for (const id of await search.search(query)) await add(id, 'text', null, null)
 
     const tokens = queryTokens(query)
     if (tokens.length > 0) {
@@ -57,10 +61,15 @@ export class KnowledgeService implements SessionKnowledge {
         return tokens.every((t) => haystack.includes(t))
       })
       for (const s of matching.sort((a, b) => (b.lastActiveAtMs ?? 0) - (a.lastActiveAtMs ?? 0))) {
-        add(s.sessionId, 'title', null, null)
+        await add(s.sessionId, 'title', null, null)
       }
     }
     return hits
+  }
+
+  private async isResident(s: StoredSession): Promise<boolean> {
+    const dir = this.deps.residentsDir
+    return dir !== undefined && (await realPathInside(dir, s.cwd ?? s.projectPath)) !== null
   }
 
   topics(sessionId: SessionId): Promise<SessionTopic[]> {
@@ -82,9 +91,20 @@ export class KnowledgeService implements SessionKnowledge {
   }
 }
 
+const TITLE_MAX = 80
+
+/** One line of at most 80 characters, cut at a word where there is one and marked with an ellipsis. */
+function shortTitle(raw: string): string {
+  const text = raw.replace(/\s+/g, ' ').trim()
+  if (text.length <= TITLE_MAX) return text
+  const cut = text.slice(0, TITLE_MAX - 1)
+  const space = cut.lastIndexOf(' ')
+  return `${(space > TITLE_MAX / 2 ? cut.slice(0, space) : cut).trimEnd()}…`
+}
+
 const toHit = (s: StoredSession, reason: SessionHitReason, topic: string | null, snippet: string | null): SessionHit => ({
   sessionId: s.sessionId,
-  title: s.title ?? s.firstPrompt ?? s.sessionId,
+  title: shortTitle(s.title ?? s.firstPrompt ?? s.sessionId),
   folder: s.cwd ?? s.projectPath,
   branch: s.gitBranch,
   lastActive: s.lastActiveAtMs ?? s.fileMtimeMs,
@@ -93,7 +113,7 @@ const toHit = (s: StoredSession, reason: SessionHitReason, topic: string | null,
   snippet,
 })
 
-const render = (n: number, line: string): string | null => renderLine(n, line, READ_MESSAGE_CHARS)
+const render = (n: number, line: string): string | null => renderLine(n, line, READ_MESSAGE_CHARS, true)
 
 /** The rendered lines numbered `start` to `end`, the read stopping once `maxChars` are held. */
 async function rangeLines(file: string, start: number, end: number, maxChars: number): Promise<NumberedLine[]> {
@@ -133,7 +153,7 @@ async function bestLines(file: string, tokens: string[], maxChars: number): Prom
 function tailLines(file: string, maxChars: number): Promise<NumberedLine[]> {
   return withSource(file, async (source) => {
     // renderLine writes `<n>: ` first, and n is unknown until the lines before the tail are counted.
-    const tail = await readTranscriptTail(source, maxChars, (line) => renderLine(0, line, READ_MESSAGE_CHARS)?.slice(3) ?? null)
+    const tail = await readTranscriptTail(source, maxChars, (line) => renderLine(0, line, READ_MESSAGE_CHARS, true)?.slice(3) ?? null)
     const first = (await countNewlines(source, tail.startOffset)) + 1
     return tail.lines.map((l) => ({ n: first + l.index, text: `${String(first + l.index)}: ${l.text}` }))
   })
