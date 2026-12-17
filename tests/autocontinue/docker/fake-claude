@@ -1,0 +1,5 @@
+#!/bin/sh
+# The bed's `claude` (Apiary's claudeBin setting, so the scheduled job runs it too): the chat fake,
+# recording every message it is given to /home/dev/received.jsonl.
+export APIARY_FAKE_CLAUDE_LOG=/home/dev/received.jsonl
+exec node /app/tests/fixtures/fake-claude-chat.mjs "$@"
