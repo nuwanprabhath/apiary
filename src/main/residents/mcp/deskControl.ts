@@ -13,6 +13,8 @@ export interface DriveControl {
   unwatch(sessionId: SessionId): void
   /** Answers the prompt a session waits on (a terminal's menu or box, or a chat's permission request); says what happened, throws when there is none. */
   answerPrompt(sessionId: SessionId, answer: { choice?: number; text?: string; requestId?: string; allow?: boolean }): Promise<string>
+  /** What the session waits on the owner for (a permission request, a form, a terminal's prompt), or null. */
+  waitingOn?(sessionId: SessionId): string | null
   /** One line per watched session: title, id, status, since, task. */
   watching(): string[]
 }

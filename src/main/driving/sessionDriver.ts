@@ -221,6 +221,13 @@ export class SessionDriver {
     this.stopPollingIfIdle()
   }
 
+  /** What the session waits on the owner for now: a chat's open permission request or form, or a terminal's prompt; null when nothing. */
+  waitingOn(sessionId: SessionId): string | null {
+    const live = this.deps.chat.state(sessionId)
+    if (live !== null && live.status !== 'exited') return pendingQuestion(live)
+    return this.promptOn(sessionId)
+  }
+
   /** The text of the prompt a terminal session shows now, or null (no terminal, or no prompt). */
   private promptOn(sessionId: SessionId): string | null {
     const live = this.deps.chat.state(sessionId)

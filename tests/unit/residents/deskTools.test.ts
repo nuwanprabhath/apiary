@@ -74,6 +74,20 @@ describe('desk tools', () => {
     expect(await say()).toContain("Typed into Spec failures's terminal")
   })
 
+  it('read_session starts with what the session waits on, and says nothing when it waits on nothing', async () => {
+    const c = controls()
+    const waitingOn = vi.fn((): string | null => 'Do you want to proceed? (1. Yes 2. No)')
+    const d: ToolDeps = {
+      ...deps({ ...c.desk, drive: { ...c.drive, waitingOn } }),
+      knowledge: { read: async () => '1: 10:02 User: go' } as unknown as ToolDeps['knowledge'],
+    }
+    const read = toolsFor(['sessions.read']).find((t) => t.name === 'read_session')
+    const run = () => read?.call({ sessionId: SID }, { residentId: 'regent', space: {} as ResidentSpace }, d)
+    expect((await run())?.text).toBe('Waiting on: Do you want to proceed? (1. Yes 2. No)\n1: 10:02 User: go')
+    waitingOn.mockReturnValue(null)
+    expect((await run())?.text).toBe('1: 10:02 User: go')
+  })
+
   it('start_session maps newBranch to a new branch request', async () => {
     const c = controls()
     const w = { name: 'fix-login-spec', branch: 'fix/login-spec', newBranch: true, from: 'main' }

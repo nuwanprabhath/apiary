@@ -57,6 +57,7 @@ export function createDeskControls({ bridge, driver }: { bridge: SlackBridge; dr
         const task = tasks.taskOfSession(sessionId)
         if (task !== null) tasks.removeSession(task.thread, sessionId)
       },
+      waitingOn: (sessionId) => driver.waitingOn(sessionId),
       watching: () => driver.watched().map((id: SessionId) => {
         const s = driver.stateOf(id)
         const task = tasks.taskOfSession(id)
