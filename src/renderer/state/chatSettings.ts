@@ -1,8 +1,10 @@
+import { AUTO_CONTINUE_KEY, autoContinueFooter } from '@shared/autoContinue'
 import { fuzzyScore } from '@shared/fuzzy'
 
 /** What a per-chat setting may default from: the app-wide Settings it overrides. */
 export interface ChatDefaults {
   hideToolCallIo: boolean
+  autoContinue: boolean
 }
 
 /**
@@ -16,6 +18,11 @@ export interface ChatSetting {
   /** The value for a chat that has made no choice, from the app-wide Settings. */
   default: (app: ChatDefaults) => boolean
   describe?: string
+  /**
+   * The menu's footer for a setting that may follow the app-wide one (`ownChoice` false) or be
+   * this chat's own; such a setting also offers "Use default". Without it: "<label>: On — this chat only".
+   */
+  footer?: (value: boolean, ownChoice: boolean) => string
 }
 
 type ChatSettingValues = Record<string, boolean | undefined>
@@ -42,4 +49,13 @@ export const SHOW_TOOL_CALLS: ChatSetting = {
   describe: 'Shows the input and output of tool calls in this chat only',
 }
 
-export const CHAT_SETTINGS_REGISTRY: readonly ChatSetting[] = [SHOW_TOOL_CALLS]
+export const AUTO_CONTINUE: ChatSetting = {
+  id: AUTO_CONTINUE_KEY,
+  label: 'Auto continue',
+  kind: 'toggle',
+  default: (app) => app.autoContinue,
+  describe: 'Sends “continue” when a usage limit resets',
+  footer: (on, ownChoice) => autoContinueFooter({ on, source: ownChoice ? 'chat' : 'global' }),
+}
+
+export const CHAT_SETTINGS_REGISTRY: readonly ChatSetting[] = [SHOW_TOOL_CALLS, AUTO_CONTINUE]

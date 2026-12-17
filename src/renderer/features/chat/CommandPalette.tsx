@@ -8,8 +8,8 @@ import { Listbox, optionId, useListboxNav } from '../../ui/Listbox'
 import { Popover } from '../../ui/Popover'
 import { Switch } from '../../ui/Switch'
 import { usePopover } from './usePopover'
-import { useChatSettings } from '../../state/chatSettingsStore'
-import { useLibraryState } from '../../state/libraryStateStore'
+import { useChatDefaults, useChatSettings } from '../../state/chatSettingsStore'
+import { useOpenOnRequest } from './useOpenOnRequest'
 import { useVsCodeAvailable } from '../../state/vsCodeStore'
 import { AccountOptions } from './AccountOptions'
 import { type AccountList, useAccountList } from './useAccountList'
@@ -34,6 +34,9 @@ interface SettingItem {
   settingId: string
   label: string
   value: boolean
+  footer: string
+  /** The chat made its own choice for a setting that can follow the app-wide one: "Use default" shows. */
+  resettable: boolean
   score?: number
 }
 
@@ -172,9 +175,23 @@ function ActionsList({ shown, active, listId, onMouseEnter, onChoose }: {
 function footerText(a: Action | undefined): string {
   if (a === undefined) return ''
   if (a.kind === 'action') return a.description
-  if (a.kind === 'setting') return `${a.label}: ${a.value ? 'On' : 'Off'} — this chat only`
+  if (a.kind === 'setting') return a.footer
   const c = a.command
   return [`/${c.name}`, c.argumentHint, c.description !== '' ? `— ${c.description}` : ''].filter((p) => p !== '').join(' ')
+}
+
+/** The active row's line, and "Use default" for a setting this chat chose that can follow the app-wide one. */
+function MenuFooter({ row, onReset }: { row: Action | undefined; onReset: (settingId: string) => void }): JSX.Element | null {
+  const text = footerText(row)
+  if (text === '') return null
+  return (
+    <div className="chat-command-footer" data-testid="composer-command-footer">
+      <span className="chat-command-footer-text">{text}</span>
+      {row?.kind === 'setting' && row.resettable && (
+        <button type="button" className="chat-command-reset" data-testid="composer-setting-reset" onClick={() => { onReset(row.settingId) }}>Use default</button>
+      )}
+    </div>
+  )
 }
 
 function EmptyNote({ started }: { started: boolean }): JSX.Element {
@@ -193,15 +210,19 @@ function useShownRows({ sessionId, commands, query, folderExists, accountList }:
   folderExists: boolean
   accountList: AccountList
 }): { shown: Action[]; ctx: PaletteContext | null } {
-  const { hideToolCallIo: globalHideToolCalls } = useLibraryState()
+  const chatDefaults = useChatDefaults()
   const vsCodeAvailable = useVsCodeAvailable()
   const { values: perChatSettings } = useChatSettings(sessionId)
   const { accounts, account } = accountList
   return useMemo(() => {
     const q = query.trim().replace(/^\//, '')
-    const read = (setting: ChatSetting): boolean => chatSettingValue(setting, perChatSettings, { hideToolCallIo: globalHideToolCalls })
+    const read = (setting: ChatSetting): boolean => chatSettingValue(setting, perChatSettings, chatDefaults)
     const settings: Action[] = chatSettingRows(CHAT_SETTINGS_REGISTRY, q, read)
-      .map(({ setting, value }) => ({ kind: 'setting', settingId: setting.id, label: setting.label, value }))
+      .map(({ setting, value }) => {
+        const own = perChatSettings[setting.id] !== undefined
+        const footer = setting.footer?.(value, own) ?? `${setting.label}: ${value ? 'On' : 'Off'} — this chat only`
+        return { kind: 'setting', settingId: setting.id, label: setting.label, value, footer, resettable: own && setting.footer !== undefined }
+      })
     const ctx = sessionId === null ? null : { sessionId, vsCodeAvailable, folderExists, accounts, account }
     const actions: Action[] = ctx === null ? [] : paletteActionRows(PALETTE_ACTIONS, q, ctx)
       .map((action) => ({ kind: 'action', action, label: action.label(ctx), description: action.description(ctx) }))
@@ -210,7 +231,7 @@ function useShownRows({ sessionId, commands, query, folderExists, accountList }:
     const exact = matched.filter((a) => a.kind === 'command' && a.command.name === q)
     const rest = matched.filter((a) => !exact.includes(a))
     return { shown: [...exact, ...settings, ...actions, ...rest].slice(0, MAX_SHOWN), ctx }
-  }, [commands, query, perChatSettings, globalHideToolCalls, sessionId, vsCodeAvailable, folderExists, accounts, account])
+  }, [commands, query, perChatSettings, chatDefaults, sessionId, vsCodeAvailable, folderExists, accounts, account])
 }
 
 export function CommandPalette({ sessionId, commands, folderExists, onFocusBox, composerText, keyHandler, onRun, onInsert }: Props): JSX.Element {
@@ -219,7 +240,7 @@ export function CommandPalette({ sessionId, commands, folderExists, onFocusBox, 
   const [active, setActive] = useState(0)
   const [dismissedFor, setDismissedFor] = useState<string | null>(null)
   const listId = useId()
-  const { set: setPerChatSetting } = useChatSettings(sessionId)
+  const { set: setPerChatSetting, clear: clearPerChatSetting } = useChatSettings(sessionId)
 
   const typed = !buttonOpen && TYPED_SLASH.test(composerText) && dismissedFor !== composerText
   const open = buttonOpen || typed
@@ -237,6 +258,11 @@ export function CommandPalette({ sessionId, commands, folderExists, onFocusBox, 
   const { accounts } = accountList
 
   const { shown, ctx } = useShownRows({ sessionId, commands, query, folderExists, accountList })
+
+  useOpenOnRequest(sessionId, {
+    open: buttonOpen, setOpen: setButtonOpen, setQuery: setButtonQuery, setActive,
+    indexOf: (id) => shown.findIndex((a) => a.kind === 'setting' && a.settingId === id),
+  })
 
   const choose = (action: Action): void => {
     if (action.kind === 'action' && action.action.opensList === true) accountList.open()
@@ -295,7 +321,6 @@ export function CommandPalette({ sessionId, commands, folderExists, onFocusBox, 
       }
     : null
 
-  const footer = inAccounts ? '' : footerText(shown[active])
 
   return (
     <div ref={root}>
@@ -339,7 +364,7 @@ export function CommandPalette({ sessionId, commands, folderExists, onFocusBox, 
           )}
           {!inAccounts && shown.length > 0 && <ActionsList shown={shown} active={active} listId={listId} onMouseEnter={setActive} onChoose={choose} />}
           {!inAccounts && shown.length === 0 && <EmptyNote started={commands !== null} />}
-          {footer !== '' && <div className="chat-command-footer" data-testid="composer-command-footer">{footer}</div>}
+          {!inAccounts && <MenuFooter row={shown[active]} onReset={clearPerChatSetting} />}
         </Popover>
       )}
     </div>

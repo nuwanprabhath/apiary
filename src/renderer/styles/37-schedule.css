@@ -74,3 +74,32 @@
 }
 .schedule-notice-dismiss { flex: none; }
 
+/* Auto continue (AutoContinueBar): a pill when only this chat has it on, a line while one waits. */
+.auto-continue-bar { display: flex; min-width: 0; padding-bottom: var(--space-sm); }
+.auto-continue-pill { max-width: 100%; color: var(--text); }
+.auto-continue-pending {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--accent);
+  border-radius: var(--radius);
+  font-size: 12px;
+  color: var(--text);
+}
+.auto-continue-icon { flex: none; width: var(--icon-size); height: var(--icon-size); color: var(--accent); }
+.auto-continue-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.auto-continue-cancel {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.auto-continue-cancel:hover { text-decoration: underline; }
+

@@ -7,6 +7,7 @@ import { isLinux } from '../../../ui/platform'
 import { saveInstantSetting } from '../../../state/settingsStore'
 import { surface } from '../../../state/policy'
 import { OpenAtLoginSetting } from './OpenAtLoginSetting'
+import { AutoContinueSetting } from './AutoContinueSetting'
 
 
 export function GeneralSection(
@@ -123,6 +124,7 @@ export function GeneralSection(
         </>
       )}
     />
+    <AutoContinueSetting draft={draft} patch={patch} />
     {machineHost === null
       ? <RemoteAccessSetting draft={draft} patch={patch} />
       : <RemoteAccessReadOnly host={machineHost} on={draft.remoteAccess} />}
