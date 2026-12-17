@@ -84,13 +84,27 @@ async function hover(el: Element): Promise<void> {
   await mouse.move(r.x + r.width / 2, r.y + r.height / 2, 4)
 }
 
+/** What the pointer would find at the link's centre, for a failure to say why no card opened. */
+function whatIsUnder(a: Element): string {
+  const r = a.getBoundingClientRect()
+  const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+  const card = document.querySelector('[data-testid="reference-card"]')
+  return `link connected=${String(a.isConnected)} at ${String(Math.round(r.x))},${String(Math.round(r.y))} ${String(Math.round(r.width))}x${String(Math.round(r.height))}; ` +
+    `under it: ${hit === null ? 'nothing' : hit === a || a.contains(hit) ? 'the link' : hit.outerHTML.slice(0, 160)}; card: ${card === null ? 'none' : card.textContent.slice(0, 120)}`
+}
+
 /** Every link has the copy button for exactly its text, and hovering it opens its reference card. */
 async function expectCopyAndCard(root: Element): Promise<void> {
   for (const a of root.querySelectorAll('a[href]')) {
     const copy = a.closest('.ref-link-wrap')?.querySelector('button[data-ref-copy]') ?? null
     expect(copy?.getAttribute('data-ref-copy'), `copy button of ${a.textContent}`).toBe(a.textContent)
     await hover(a)
-    await expect.poll(() => document.querySelector('[data-testid="reference-card-title"]')?.textContent).toBe(`MR ${a.textContent.split('!')[1] ?? ''}`)
+    const want = `MR ${a.textContent.split('!')[1] ?? ''}`
+    try {
+      await expect.poll(() => document.querySelector('[data-testid="reference-card-title"]')?.textContent).toBe(want)
+    } catch (e) {
+      throw new Error(`no card titled ${want}: ${whatIsUnder(a)}`, { cause: e })
+    }
     // Away first, so the next link is hovered itself and not through this one's card.
     await mouse.move(1, window.innerHeight - 1)
     await until(() => document.querySelector('[data-testid="reference-card"]') === null)
