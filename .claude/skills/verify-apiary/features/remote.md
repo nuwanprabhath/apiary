@@ -11,6 +11,9 @@ transcripts, chats and terminals. Remote windows have a coloured title bar and a
   `remote-host-status`). `remote-pairing-*` appears only once the work machine asks for a pairing
   code; `remote-offer` / `remote-start` only for a host where Apiary is not running, to start it
   there and connect. A failure shows `remote-error`.
+- Each known host has `remote-host-forget-<name>` ("Remove from this list"): it leaves recent
+  connections and is hidden from ssh config and Tailscale (`hidden` in `remote-hosts.json`) until
+  it is connected to again.
 - The work machine's side, in Settings → General of a local window (a remote window shows
   `remote-access-readonly` instead): `setting-remote-access`, `setting-remote-pairing`
   and its code (`remote-pairing-code`, `remote-pairing-new`, `remote-pairing-copy`), the connected

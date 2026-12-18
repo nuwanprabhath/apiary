@@ -85,6 +85,15 @@ streams in with tool calls and permission prompts, without starting a terminal.
   "running in background with ID:" start one (`src/shared/backgroundTasks.ts`).
 - An MCP server's form is `chat-elicitation` (`-accept`, `-decline`); a playbook being followed is
   `following-row` ([playbooks.md](playbooks.md)); a queued message's Send now is `chat-queued-send-btn`.
+- Auto continue after a usage limit: the chat settings menu ("/", `composer-commands`) has an
+  `autoContinue` row (`composer-setting-option[data-setting="autoContinue"]`, `aria-checked`); the
+  footer (`composer-command-footer`) says whether it is "all chats (Settings)" or "this chat only", and
+  `composer-setting-reset` drops the chat's own choice. A chat's choice is saved in
+  `library-state.json` under `chatSettings`. With only that chat on (General's setting off), an
+  `auto-continue-pill` sits above the box and opens the menu on its row. A continuation waiting after a
+  limit shows `auto-continue-pending` ("Limit reached — continues at …") with `auto-continue-cancel`;
+  reaching that needs Claude Code's limit line (the Docker bed `npm run test:autocontinue`, or
+  `tests/component/autoContinue.test.tsx`).
 
 ## How to get to it (user POV)
 

@@ -29,6 +29,8 @@ says which.
   machine's settings. In a dev or e2e run the login box is disabled ("Only in an installed Apiary.")
   and `applyLoginItem` does nothing unpackaged, so no drive here can touch the OS; the real check is
   `tests/remote/autostart/run.sh` on a packaged `.deb`.
+- General's "Auto continue after a usage limit" (`setting-auto-continue`, the checkbox itself) is the
+  default for every chat; a chat's own choice wins ([transcript-chat.md](transcript-chat.md)).
 - General's "Hide tool calls" (`setting-hide-tool-call-io`) saves to library state
   (`library-state.json`), never `settings.json`; in a remote window it edits the work machine's.
 - Settings search (`settings-search`): matching settings listed under their section headings

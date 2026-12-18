@@ -31,7 +31,7 @@ test('proactive: turn it on, get an offer, answer it from the Offers tab', async
     await p.getByTestId('proactive-consent-continue').click()
     await expect(p.getByTestId('proactive-consent-dialog')).toHaveCount(0)
     await p.getByTestId('proactive-shadow').click()
-    await expect(p.getByTestId('proactive-shadow-help')).toContainText('acts as its settings below allow')
+    await expect(p.getByTestId('proactive-shadow-help')).toContainText('acts as the settings below allow')
     await shot(p, '3-on-shadow-off')
     await p.getByTestId('settings-cancel').click()
 

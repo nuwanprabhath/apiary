@@ -83,8 +83,13 @@ the bundled `tka` (kinds in `src/main/residents/kinds.ts`, ids `regent`, `mr-des
   (`{"<residentId>:<sectionId>":"on"}`; the backlog switches in `apiary.ticketBacklogShown`). While a
   search is typed a folded section shows its matches, with `aria-expanded` still `false`; a section
   with no match is hidden.
-- A resident's answer that says reply `approve !1922` gets a `resident-reply-button` (aria-label
-  "Reply <text>") that sends it, only on the newest finished answer, disabled once pressed. An image
+- The newest finished answer's suggested replies (code spans after "say", "reply", "type" or
+  "send", and list items under such a line) are toggle chips, `resident-reply-chip` in `reply-picker`
+  (`aria-pressed`): a press puts the line in the message box, a second takes it out, and nothing is
+  sent until the person sends. More than 8 are grouped (`reply-group`, Select all / Clear); 21 or more
+  get a filter box. A resident whose kind approves MRs (MR Desk) also gets `resident-reply-button`s
+  (aria-label "Reply approve !N" or "Reply publish !N") for each MR its answer calls okay to approve, or
+  whose review notes it says are not posted; a press sends at once and disables it. An image
   pasted into the popup shows as its picture under your words (`resident-msg-images`) and opens large
   on a click.
 - Reorder: "Reorder residents" in the badge menu or the status bar's menu

@@ -35,6 +35,10 @@ what it would do into Activity) until the person turns that off. Main side: `src
   `-goals`, `-activity`; `proactive-offer-count` is the badge. An offer is `offer-<id>` with
   `data-state` (`offered`, `approved`, `reported`, `declined` …), buttons Yes / No / Edit… (or numbered
   choices); goals are `goal-<id>`, log lines `activity-<id>`.
+- Activity (`activity-tab`) starts with "Refused or failed calls since Apiary started"
+  (`activity-refusals`) when Regent made any: one `activity-refusal` per tool and reason, "Refused:
+  <tool>, N times" with the last reason. Reaching one needs a Regent turn whose call is refused
+  (`tests/component/proactiveTabs.test.tsx` covers it; no drive does).
 - On Slack: the brief is a top-level post and each offer a top-level post of its own; a reply in an
   offer's post (`1`, `yes`, `no`) answers it and the answering message gets a reaction.
 
