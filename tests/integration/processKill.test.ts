@@ -208,6 +208,10 @@ describe('ending an agent ends what it started', { timeout: 20_000 }, () => {
     await expect.poll(() => existsSync(marker) && readFileSync(marker, 'utf8') !== '', { timeout: 10_000 }).toBe(true)
     const job = Number(readFileSync(marker, 'utf8'))
     cleanups.push(() => { if (alive(job)) process.kill(job, 'SIGKILL') })
+    // `$!` is written as soon as the shell forks; the job is detached only once nohup has ignored
+    // SIGHUP and run sleep. Killing the shell before that hangs it up with the shell, on a busy machine.
+    const command = (): string => { try { return execFileSync('ps', ['-o', 'comm=', '-p', String(job)], { encoding: 'utf8' }).trim() } catch { return '' } }
+    await expect.poll(() => command().endsWith('sleep'), { timeout: 10_000 }).toBe(true)
     expect(await ptys.killAndWait('shell', 1000)).not.toBe('alive')
     await ptys.killAll(1000)
     expect(alive(job)).toBe(true)

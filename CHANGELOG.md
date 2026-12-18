@@ -4,7 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.116.1] - 2026-12-18
+## [1.116.2] - 2026-12-18
+
+### Fixed
+
+- The test that a killed shell terminal leaves a `nohup` job running no longer fails on a busy
+  machine: it killed the shell as soon as the job's pid was written, before `nohup` had ignored the
+  hangup, so the job could go with the shell. It now waits until the job runs its command.
+
+## [1.116.1] - 2026-12-18 (not released on its own: shipped in 1.116.2)
 
 ### Fixed
 
