@@ -90,10 +90,10 @@ For coding agents, `.claude/settings.json` adds two more: `.claude/hooks/lint-ed
 file right after it is edited, and `.claude/hooks/definition-of-done.mjs` blocks a stop while the
 typecheck or the changed files' lint fails.
 
-CI (`ci.yml`) has three jobs on every push to main and every pull request: `lint` (`npm run audit`,
-then `typecheck`, then `lint`), `test` (`npm test` then `npm run test:component`, both headless —
-neither launches Electron, so `ELECTRON_SKIP_BINARY_DOWNLOAD=1` skips downloading its binary for
-nothing), and `e2e-smoke` (`npm run test:e2e:smoke` on Ubuntu under `xvfb-run`, with stand-in
+CI (`ci.yml`) has four jobs on every push to main and every pull request: `lint` (`npm run audit`,
+then `typecheck`, then `lint`), `test` (`npm test` with coverage) and `component`
+(`npm run test:component` with coverage), side by side and both headless — neither launches
+Electron, so `ELECTRON_SKIP_BINARY_DOWNLOAD=1` skips downloading its binary for nothing — and `e2e-smoke` (`npm run test:e2e:smoke` on Ubuntu under `xvfb-run`, with stand-in
 `claude`/`glab`/`code` binaries and an isolated git identity). The rest of the e2e suite — the
 parallel/serial split, multi-window and timing-sensitive specs — stays a local/manual gate before
 tagging a release.

@@ -68,7 +68,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # The unit/integration suite runs in Node and the component suite runs in headless
+      # The unit/integration suite runs in Node and the component job's suite in headless
       # Chromium via Playwright — neither one launches Electron, so `npm ci`'s own download of
       # Electron's binary is pure waste here (TEST-12). The e2e-smoke job below unsets this.
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
@@ -87,6 +87,34 @@ jobs:
       # node-pty ship prebuilt N-API binaries, ABI-stable across Node and Electron (TEST-1). The
       # thresholds in vitest.config.ts make coverage a ratchet; the summary is posted to the run.
       - run: npm run test:coverage
+
+      - name: Coverage summary
+        if: always()
+        run: node scripts/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: ignore
+
+  # The component suite in its own job, beside the Node suites rather than after them: one after the
+  # other, they had grown to 14 of the job's 15 minutes, and a slow runner went over.
+  component:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
 
       - name: Cache Playwright browsers
         id: playwright-cache
@@ -114,7 +142,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage
+          name: coverage-component
           path: coverage/
           if-no-files-found: ignore
 

@@ -4,7 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.116.2] - 2026-12-18
+## [1.116.3] - 2026-12-18
+
+### Changed
+
+- CI runs the component tests in a job of their own, beside the unit and integration tests rather
+  than after them. One after the other they took 14 of the job's 15 minutes, and a slow runner went
+  over and was cancelled.
+
+## [1.116.2] - 2026-12-18 (not released on its own: shipped in 1.116.3)
 
 ### Fixed
 
