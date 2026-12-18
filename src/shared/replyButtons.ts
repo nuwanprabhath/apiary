@@ -1,6 +1,9 @@
 const FENCED_BLOCK_RE = /```[\s\S]*?```/g
 const SPAN_RE = /`([^`\n]{1,60})`/g
 const TRIGGER_RE = /\b(?:say|reply|type|send|answer|respond)\b/i
+const TRIGGERS_RE = new RegExp(TRIGGER_RE.source, 'gi')
+const CONNECTOR_RE = /^[\s,;]*(?:(?:or|and|with|either|then|just)\b[\s,;]*)*$/i
+const ALTERNATIVES_RE = /^\s*\(\s*or\s+([^()]{1,40})\)/i
 const ITEM_RE = /^\s*(?:[-*+]|\d+[.)])\s+(?:\*\*|__)?`([^`\n]{1,60})`/
 const HEADING_RE = /^\s*#{1,6}\s/
 const SENTENCE_END_RE = /(?<=[.!?:])\s+/g
@@ -27,9 +30,44 @@ function nearestRef(sentence: string, at: number, own: string): string | null {
   return best === null ? null : `!${best.iid}`
 }
 
+const shape = (word: string): string => word.replace(/\d+/g, '9')
+
+/** `(or 1.2, 1.3)` at the start of `gap`: `prev` with its last word swapped for each, when each looks like that word; and the rest of the gap. */
+function alternatives(prev: string, gap: string): { sends: string[]; rest: string } {
+  const m = ALTERNATIVES_RE.exec(gap)
+  if (m === null) return { sends: [], rest: gap }
+  const words = prev.trim().split(/\s+/)
+  const last = words.at(-1) ?? ''
+  const alts = (m[1] ?? '').split(/\s*(?:,|\bor\b)\s*/).map((a) => a.trim()).filter((a) => a !== '')
+  if (alts.length === 0 || alts.some((a) => shape(a) !== shape(last))) return { sends: [], rest: gap }
+  return { sends: alts.map((a) => [...words.slice(0, -1), a].join(' ')), rest: gap.slice(m[0].length) }
+}
+
+/** The code spans an invitation ending at `from` names: each one joined to it by only "or", "and", commas and the like. */
+function invited(sentence: string, from: number): Array<{ text: string; at: number }> {
+  const out: Array<{ text: string; at: number }> = []
+  let at = from
+  const take = (gap: string, spanAt: number): string => {
+    const prev = out.at(-1)
+    if (prev === undefined) return gap
+    const alt = alternatives(prev.text, gap)
+    for (const s of alt.sends) out.push({ text: s, at: spanAt })
+    return alt.rest
+  }
+  for (const m of sentence.matchAll(SPAN_RE)) {
+    if (m.index < at) continue
+    if (!CONNECTOR_RE.test(take(sentence.slice(at, m.index), m.index))) break
+    out.push({ text: m[1] ?? '', at: m.index })
+    at = m.index + m[0].length
+  }
+  if (out.length > 0 && at <= sentence.length) take(sentence.slice(at), at)
+  return out
+}
+
 /**
- * What a resident's message invites the person to send: every code span after "say", "reply",
- * "type" or "send" in its sentence (so the one after "or" too), and each list item that opens with
+ * What a resident's message invites the person to send: the code spans right after "say", "reply",
+ * "type" or "send", joined to it by only "or", "and" or commas (`draft 1.1` (or 1.2) counts as two),
+ * and each list item that opens with
  * a code span under such a line. Other code (a path, a command shown as an example) invites
  * nothing. In order, each once.
  */
@@ -51,12 +89,10 @@ export function replyChoices(text: string): ReplyChoice[] {
     listInvited = false
     for (const end of [...cuts, line.length]) {
       const sentence = line.slice(start, end)
-      const trigger = TRIGGER_RE.exec(masked.slice(start, end))
-      if (trigger !== null) {
-        listInvited = true
-        for (const m of sentence.matchAll(SPAN_RE)) {
-          if (m.index > trigger.index) found.push({ send: m[1] ?? '', mr: nearestRef(sentence, m.index, m[1] ?? '') ?? heading })
-        }
+      const triggers = [...masked.slice(start, end).matchAll(TRIGGERS_RE)]
+      if (triggers.length > 0) listInvited = true
+      for (const t of triggers) {
+        for (const send of invited(sentence, t.index + t[0].length)) found.push({ send: send.text, mr: nearestRef(sentence, send.at, send.text) ?? heading })
       }
       start = end
     }

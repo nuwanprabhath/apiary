@@ -117,7 +117,8 @@ function Message({ message, hits, chips, onOpen, onOpenImage, highlighted, worki
   if (message.text === '') return null
   const live = !message.streaming && newest
   const suggestions: ActionButton[] = live && approves ? mrDeskButtons(message.text) : []
-  const choices = live ? replyChoices(message.text) : []
+  const buttoned = new Set(suggestions.map((b) => b.send.toLowerCase()))
+  const choices = live ? replyChoices(message.text).filter((c) => !buttoned.has(c.send.toLowerCase())) : []
   return (
     <div className="resident-msg resident-msg-assistant" data-message-id={message.id} data-highlighted={highlighted ? 'true' : undefined}>
       <MessageTime ms={message.at} inline />

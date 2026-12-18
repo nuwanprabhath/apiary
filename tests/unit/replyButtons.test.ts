@@ -41,6 +41,17 @@ describe('replyChoices', () => {
     expect(sends('See ' + tick('src/main/a.ts') + ' for it. Run ' + tick('mra draft list') + ' to see them.')).toEqual([])
     expect(sends('Files:\n- ' + tick('src/a.ts') + '\n- ' + tick('src/b.ts'))).toEqual([])
   })
+  it('takes only the spans right after the invitation, not code later in its sentence', () => {
+    expect(sends('Luke will reply once ' + tick('rowDataKey') + ' is renamed in the grid.')).toEqual([])
+    expect(sends('Type ' + tick('yes') + ' and I will rename ' + tick('rowDataKey') + '.')).toEqual(['yes'])
+    expect(sends('Reply with ' + tick('go') + ', then ' + tick('done') + '.')).toEqual(['go', 'done'])
+  })
+  it('reads the 1.114 screenshot: bare alternatives in brackets become their own replies', () => {
+    const t = 'Reply ' + tick('approve !1961') + ', ' + tick('draft 1.1') + ' (or 1.2, 1.3), or ' + tick('review !1968') + '.'
+    expect(sends(t)).toEqual(['approve !1961', 'draft 1.1', 'draft 1.2', 'draft 1.3', 'review !1968'])
+    expect(sends('Say ' + tick('draft 2.1') + ' (or 2.2) to write it.')).toEqual(['draft 2.1', 'draft 2.2'])
+    expect(sends('Reply ' + tick('draft 1.1') + ' (or anything else you like).')).toEqual(['draft 1.1'])
+  })
   it('puts lone first words in one Replies group', () => {
     expect(replyChoices('Reply ' + tick('yes') + ' or ' + tick('no'))).toEqual([{ send: 'yes', group: 'Replies' }, { send: 'no', group: 'Replies' }])
   })

@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { turnGuardSettings } from '../../../src/main/residents/claudeSettings'
 import { hookDecision, writeTurnOrigin } from '../../../src/main/proactive/turnGuard'
+import { peerSenderOf } from '@shared/turnGuard'
 
 const SCRIPT = resolve(__dirname, '../../../resources/residents/regent/turn-guard.mjs')
 
@@ -109,6 +110,39 @@ describe('the proactive turn guard', () => {
         for (const [i, tool] of tools.entries()) expect(decisions[i], `${String(origin)} ${tool}`).toBe(hookDecision(origin, tool))
       })
     }
+    const PEER = 'Another Claude session sent a message:\n<cross-session-message from="uds:/run/user/1000/cc-socks/42.sock" from-name="shift-1989">\nescalation test\n</cross-session-message>'
+    const transcript = (lines: object[]): string => {
+      const path = join(dir, `transcript-${String(++written)}.jsonl`)
+      writeFileSync(path, lines.map((l) => JSON.stringify(l)).join('\n') + '\n')
+      return path
+    }
+    const user = (content: unknown): object => ({ type: 'user', message: { role: 'user', content } })
+    const toolResult = user([{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }])
+    const assistant = { type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'hm' }] } }
+    const askSend = async (to: string, path: string | undefined, origin = 'proactive'): Promise<string> => {
+      const out = (await run(JSON.stringify({ tool_name: 'SendMessage', tool_input: { to, message: 'got it' }, ...(path === undefined ? {} : { transcript_path: path }) }), fileOf(origin))).stdout
+      return out === '' ? 'allow' : (JSON.parse(out) as { hookSpecificOutput: { permissionDecision: string } }).hookSpecificOutput.permissionDecision
+    }
+    it('lets a proactive turn a peer message opened answer that peer, by address or name, after tool calls', async () => {
+      const path = transcript([user('[Proactive signals] nothing'), assistant, user(PEER), assistant, toolResult, assistant])
+      expect(await askSend('shift-1989', path)).toBe('allow')
+      expect(await askSend('uds:/run/user/1000/cc-socks/42.sock', path)).toBe('allow')
+      expect(hookDecision('proactive', 'SendMessage', { sender: peerSenderOf(PEER), to: 'shift-1989' })).toBe('allow')
+    })
+    it('refuses SendMessage to anyone else, after a later wake, without a transcript, or with a text block peer quoted', async () => {
+      const opened = transcript([user(PEER), assistant])
+      expect(await askSend('another-session', opened)).toBe('deny')
+      expect(hookDecision('proactive', 'SendMessage', { sender: peerSenderOf(PEER), to: 'another-session' })).toBe('deny')
+      expect(await askSend('shift-1989', transcript([user(PEER), assistant, user('[Proactive signals] pipeline failed'), assistant]))).toBe('deny')
+      expect(await askSend('shift-1989', undefined)).toBe('deny')
+      expect(await askSend('shift-1989', join(dir, 'no-such-transcript.jsonl'))).toBe('deny')
+      expect(await askSend('shift-1989', transcript([user('They wrote ' + PEER), assistant]))).toBe('deny')
+      expect(hookDecision('proactive', 'SendMessage')).toBe('deny')
+    })
+    it('reads a peer message in text blocks or as a queued command too', async () => {
+      expect(await askSend('shift-1989', transcript([user([{ type: 'text', text: PEER.replace(/^[^\n]*\n/, '') }]), assistant]))).toBe('allow')
+      expect(await askSend('shift-1989', transcript([{ type: 'attachment', attachment: { type: 'queued_command', prompt: PEER } }, assistant]))).toBe('allow')
+    })
     it('a file that is not JSON denies Bash', async () => {
       expect(await ask('Bash', fileWith('not json'))).toBe('deny')
       expect(hookDecision('unreadable', 'Bash')).toBe('deny')

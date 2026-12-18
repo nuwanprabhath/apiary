@@ -804,7 +804,7 @@
 }
 .resident-msg-assistant .markdown > :is(h1, h2, h3):first-child { margin-top: 0; }
 .resident-msg-assistant .markdown p { line-height: 1.6; margin-bottom: var(--space-xs); }
-.resident-msg-assistant .markdown p > strong:first-child { color: var(--accent); font-variant-numeric: tabular-nums; }
+.resident-msg-assistant .markdown p > strong:first-child { font-variant-numeric: tabular-nums; }
 .resident-msg-assistant .markdown p code {
   padding: 0 var(--space-sm);
   border-radius: var(--radius-pill);

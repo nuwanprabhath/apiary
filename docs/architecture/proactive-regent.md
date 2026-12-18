@@ -46,7 +46,7 @@ cannot be written the launch fails.
 The guard is a mistake-stopper, not an isolation boundary.
 
 `resources/residents/regent/turn-guard.mjs` is a PreToolUse hook that reads the turn's origin file and denies
-everything but Apiary's tools, ToolSearch, Read, Grep and Glob in a proactive turn; `bash-guard.mjs` tokenises a
+everything but Apiary's tools, ToolSearch, Read, Grep and Glob in a proactive turn (and SendMessage back to the session whose message opened it, so a shift's direct message can be acknowledged); `bash-guard.mjs` tokenises a
 Bash command and refuses `git push` and GitLab writes in every turn but the person's own (`user`,
 `slack`: there the normal permission prompt decides, as before proactive mode) and in investigation
 sessions (their guard writes the origin `investigation`).

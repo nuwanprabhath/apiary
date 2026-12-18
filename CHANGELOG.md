@@ -4,6 +4,21 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.114.1] - 2026-12-18
+
+### Fixed
+
+- Regent can answer another session that messages it directly. A turn opened by such a message ran
+  as proactive, so Regent's SendMessage reply was refused and the sender never heard back. Now
+  SendMessage is allowed in that turn, to that sender only; everything else stays as closed as before.
+- The MR desk no longer shows an Approve button and an `approve !N` chip for the same MR: a chip
+  that repeats a button is left out.
+- Reply chips come only from the code right after "reply", "say" and the like, joined to it by
+  "or", "and" or commas. A name in code later in the sentence (`rowDataKey`) was offered as a reply.
+- `draft 1.1` (or 1.2, 1.3) offers `draft 1.2` and `draft 1.3` as chips too.
+- A ranked list in a resident's chat draws every rank number alike. The first bold text of each
+  paragraph was drawn in the accent colour, so `1.1` turned blue and `1.2` did not.
+
 ## [1.114.0] - 2026-12-18
 
 ### Added

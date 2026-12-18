@@ -2,9 +2,11 @@
 // everything else prints nothing, so Claude Code's own permission flow decides. In a proactive turn
 // only Apiary's tools and reads may run; in every turn but the person's own (user, slack) a GitLab
 // write or a push in the shell is refused, so the person's own request keeps its permission prompt.
-// Any error here denies. Mirrors hookDecision in src/shared/turnGuard.ts (a test runs both).
+// A proactive turn opened by another session's message may answer that session with SendMessage
+// (peer-reply.mjs). Any error here denies. Mirrors hookDecision in src/shared/turnGuard.ts (a test runs both).
 import { readFileSync } from 'node:fs'
 import { bashWrite } from './bash-guard.mjs'
+import { repliesToPeer, turnPeer } from './peer-reply.mjs'
 
 const KNOWN = new Set(['user', 'slack', 'note', 'cycle', 'own', 'proactive', 'investigation'])
 const OWN = new Set(['user', 'slack'])
@@ -20,7 +22,8 @@ function reasonToDeny() {
   const tool = String(input.tool_name ?? '')
   if (origin === null) return 'The turn origin file is missing, so the turn guard refuses.'
   const eff = KNOWN.has(origin) ? origin : 'proactive'
-  if (eff === 'proactive' && !allowedInProactive(tool)) return 'Proactive turns act only through Apiary tools: use offer, gitlab_read or the session tools.'
+  const reply = tool === 'SendMessage' && eff === 'proactive' && repliesToPeer(turnPeer(input.transcript_path), input.tool_input && input.tool_input.to)
+  if (eff === 'proactive' && !allowedInProactive(tool) && !reply) return 'Proactive turns act only through Apiary tools: use offer, gitlab_read or the session tools. SendMessage may only answer the session whose message opened this turn.'
   if (tool === 'Bash' && !OWN.has(eff)) {
     const command = input.tool_input && typeof input.tool_input.command === 'string' ? input.tool_input.command : ''
     const found = bashWrite(command)

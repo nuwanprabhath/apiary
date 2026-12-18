@@ -91,6 +91,16 @@ describe('reply buttons in the resident chat', () => {
     expect(fake.callsTo('residentSend')).toEqual([['mr-desk', 'approve !1968']])
   })
 
+  it('shows one Approve for an MR the desk both calls okay and asks you to reply to, never a chip beside the button', async () => {
+    const text = '1. [!1981](u) okay to approve.\n\nReply ' + tick('approve !1981') + ' or ' + tick('draft 1.1') + '.'
+    await renderApp({}, (f) => { withMrDesk(f); f.state.residentHistory.set('mr-desk', [message('assistant', text)]) })
+    await until(() => document.querySelector('[data-testid="resident-badge-mr-desk"]') !== null)
+    await userEvent.click(document.querySelector('[data-testid="resident-badge-mr-desk"]')!)
+    await until(() => buttons().length === 1 && chips().length > 0)
+    expect(buttons().map((b) => b.textContent)).toEqual(['Approve !1981'])
+    expect(chips().map((c) => c.textContent)).toEqual(['draft 1.1'])
+  })
+
   it('shows Regent no Approve button for the same words', async () => {
     await openPopup([message('assistant', 'Still waiting on you: 1. [!1968](u) okay to approve since 17:26.')])
     await until(() => popup()!.textContent.includes('okay to approve'))
