@@ -94,6 +94,10 @@ export interface ProactiveControl {
   brief(b: BriefInput): Promise<string>
   /** Regent's own check-back at `at`; the clock wakes it then. */
   remindAt(at: number, about: string, subject?: SubjectRef): CheckBack
+  /** Every check-back still waiting, soonest first or not. */
+  checkBacks?(): CheckBack[]
+  /** Removes a waiting check-back; false when no such id waits. */
+  dropCheckBack?(id: string): boolean
   routines(): Routine[]
   /** Adds a routine, or with `id` replaces that non-built-in one; a sentence when it cannot. */
   setRoutine(r: RoutineInput): Routine | string

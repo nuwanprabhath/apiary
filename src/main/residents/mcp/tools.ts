@@ -2,6 +2,8 @@ import { errorMessage } from '@shared/errors'
 import { agentTime } from '@shared/time'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
 import type { ResidentAttention, SessionHit } from '@shared/domain/residents'
+import { fenceLine } from '@shared/text'
+import type { SessionJobs } from '../../knowledge/types'
 import type { ResidentCapability } from '../kinds'
 import { ATTENTION_COUNT_MAX, ATTENTION_SUMMARY_MAX, NOTE_KEY_MAX, NOTE_TEXT_MAX } from '../residentSpace'
 import { DESK_TOOLS } from './deskTools'
@@ -15,7 +17,8 @@ const NO_INDEX = 'The session index is not available.'
 
 const FIND_LIMIT = 20
 const READ_MAX = 20000
-const READ_DEFAULT = 8000
+const READ_DEFAULT = 4000
+const READ_KEYS = ['sessionId', 'topicId', 'query', 'fromLine', 'lastAnswer', 'offset', 'maxChars'] as const
 const QUERY_MAX = 500
 
 
@@ -33,6 +36,16 @@ function hitLine(hit: SessionHit): string {
   const why = hit.topic !== null ? `${hit.reason}: ${hit.topic}` : hit.reason
   const snippet = hit.snippet !== null ? ` — ${hit.snippet}` : ''
   return `- ${hit.title} (id: ${hit.sessionId}) · ${where} · last active ${agentTime(hit.lastActive)} · ${why}${snippet}`
+}
+
+/** A session's jobs and tasks, one line each; what the session wrote is fenced. */
+function jobsText(j: SessionJobs): string {
+  const scheduled = j.scheduled.map((c) => `- ${c.id} · ${c.schedule}${c.recurring ? ', repeats' : ', once'}${c.durable ? '' : ', ends with that claude'}: ${fenceLine(c.prompt, 160)}`)
+  const background = j.background.map((t) => `- ${t.taskId} · ${t.kind}${t.startedAtMs === null ? '' : `, since ${agentTime(t.startedAtMs)}`}: ${fenceLine(t.command ?? t.description, 160)}`)
+  return [
+    scheduled.length === 0 ? 'Scheduled jobs: none.' : `Scheduled jobs (${String(scheduled.length)}):`, ...scheduled,
+    background.length === 0 ? 'Background tasks running: none.' : `Background tasks running (${String(background.length)}):`, ...background,
+  ].join('\n')
 }
 
 const SESSION_TOOLS: Tool[] = [
@@ -76,27 +89,41 @@ const SESSION_TOOLS: Tool[] = [
       ].filter((l) => l !== '').join('\n')).join('\n\n'))
     },
   }),
-  tool<{ id: SessionId; topicId?: string; query?: string; maxChars: number }>({
+  tool<{ id: SessionId; topicId?: string; query?: string; fromLine?: number; lastAnswer?: boolean; offset?: number; maxChars: number }>({
     name: 'read_session',
     capability: 'sessions.read',
-    description: 'The user and assistant text of one session: around a topic, around the query\'s matches, or else its end.',
+    description: 'The user and assistant text of one session: around a topic, around the query\'s matches, from a line on (fromLine, as numbered in an earlier read), or else its end. '
+      + 'lastAnswer: only its last assistant message, whole, paged with offset. Keep maxChars at 4000 or less in a proactive turn: a longer answer may be archived by the owner\'s hooks.',
     inputSchema: {
       type: 'object',
       properties: {
         ...sessionIdSchema,
         topicId: { type: 'string' },
         query: { type: 'string' },
+        fromLine: { type: 'integer', minimum: 1 },
+        lastAnswer: { type: 'boolean' },
+        offset: { type: 'integer', minimum: 0 },
         maxChars: { type: 'integer', minimum: 200, maximum: READ_MAX },
       },
       required: ['sessionId'],
     },
     parse: (a) => {
       if (typeof a.sessionId !== 'string') return 'sessionId is required.'
+      const extra = Object.keys(a).find((k) => !(READ_KEYS as readonly string[]).includes(k))
+      if (extra !== undefined) return `read_session takes ${READ_KEYS.join(', ')}; not ${extra.slice(0, 40)}. For the end of a session, leave the others out; for its last answer, lastAnswer: true.`
+      const fromLine = a.fromLine === undefined ? null : intIn(a.fromLine, 1, Number.MAX_SAFE_INTEGER)
+      if (fromLine === null && a.fromLine !== undefined) return 'fromLine is a line number from 1.'
+      const offset = a.offset === undefined ? 0 : intIn(a.offset, 0, Number.MAX_SAFE_INTEGER)
+      if (offset === null) return 'offset is a character offset from 0.'
+      if (a.offset !== undefined && a.lastAnswer !== true) return 'offset pages lastAnswer: pass lastAnswer: true with it.'
       const maxChars = a.maxChars === undefined ? READ_DEFAULT : intIn(a.maxChars, 200, READ_MAX)
       if (maxChars === null) return `maxChars is 200 to ${String(READ_MAX)}.`
       const topicId = text(a.topicId, 200)
       const query = text(a.query, QUERY_MAX)
-      return { id: asSessionId(a.sessionId), maxChars, ...(topicId !== null ? { topicId } : {}), ...(query !== null ? { query } : {}) }
+      return {
+        id: asSessionId(a.sessionId), maxChars, ...(topicId !== null ? { topicId } : {}), ...(query !== null ? { query } : {}),
+        ...(fromLine !== null ? { fromLine } : {}), ...(a.lastAnswer === true ? { lastAnswer: true, offset } : {}),
+      }
     },
     run: async ({ id, ...options }, _call, deps) => {
       const session = knownSession({ sessionId: id }, deps)
@@ -107,6 +134,20 @@ const SESSION_TOOLS: Tool[] = [
       const waiting = deps.desk?.()?.drive.waitingOn?.(session.id) ?? null
       const head = waiting === null ? '' : `Waiting on: ${waiting}\n`
       return ok(`${head}${body.slice(0, options.maxChars)}`)
+    },
+  }),
+  tool<{ id: SessionId }>({
+    name: 'session_jobs',
+    capability: 'sessions.read',
+    description: 'What a session runs besides its turns: the jobs it scheduled for itself (CronCreate, not yet deleted) and its background tasks still running.',
+    inputSchema: { type: 'object', properties: sessionIdSchema, required: ['sessionId'] },
+    parse: (a) => (typeof a.sessionId === 'string' ? { id: asSessionId(a.sessionId) } : 'sessionId is required.'),
+    run: async ({ id }, _call, deps) => {
+      const session = knownSession({ sessionId: id }, deps)
+      if (typeof session === 'string') return fail(session)
+      const jobs = deps.knowledge?.jobs === undefined ? null : await deps.knowledge.jobs(session.id)
+      if (jobs === null) return fail(deps.knowledge === null ? NO_INDEX : `Could not read ${session.title}.`)
+      return ok(jobsText(jobs))
     },
   }),
 ]

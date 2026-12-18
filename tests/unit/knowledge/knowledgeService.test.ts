@@ -67,6 +67,78 @@ describe('KnowledgeService.read', () => {
   })
 })
 
+describe('KnowledgeService.read, paged', () => {
+  let dir = ''
+  afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
+  const serviceFor = (raw: string[]): KnowledgeService => {
+    dir = mkdtempSync(join(tmpdir(), 'apiary-read-'))
+    const filePath = join(dir, 's.jsonl')
+    writeFileSync(filePath, raw.join('\n'))
+    const store = { getSession: () => ({ filePath }), visibleSessions: () => [] }
+    return new KnowledgeService({ store, search: {}, knowledge: {} } as unknown as ConstructorParameters<typeof KnowledgeService>[0])
+  }
+  const id = asSessionId('s')
+  const said = (role: 'user' | 'assistant', content: unknown): string => JSON.stringify({ type: role, message: { content } })
+
+  it('lastAnswer is the last assistant text, line breaks kept, without the tool calls after it', async () => {
+    const answer = 'Done.\n\n- !1948 merged\n- !1950 merged'
+    const k = serviceFor([
+      said('user', 'go'),
+      said('assistant', [{ type: 'text', text: 'an older answer' }]),
+      said('assistant', [{ type: 'text', text: answer }]),
+      said('assistant', [{ type: 'tool_use', name: 'Bash', input: {} }]),
+      said('user', [{ type: 'tool_result', content: 'ok' }]),
+    ])
+    expect(await k.read(id, { lastAnswer: true, maxChars: 4000 })).toBe(answer)
+  })
+
+  it('lastAnswer pages a long answer with offset, each page saying where to read on, until the whole answer is read', async () => {
+    const answer = Array.from({ length: 300 }, (_, i) => `line ${String(i)} of a long report`).join('\n')
+    const k = serviceFor([said('assistant', [{ type: 'text', text: answer }])])
+    let offset = 0
+    let read = ''
+    for (let page = 0; page < 20; page++) {
+      const out = await k.read(id, { lastAnswer: true, offset, maxChars: 2000 }) ?? ''
+      expect(out.length).toBeLessThanOrEqual(2000)
+      const footer = /\n\[characters (\d+)–(\d+) of (\d+)(?:; read on with offset (\d+))?\]$/.exec(out)
+      expect(footer).not.toBeNull()
+      read += out.slice(0, out.length - (footer?.[0].length ?? 0))
+      if (footer?.[4] === undefined) break
+      offset = Number(footer[4])
+    }
+    expect(read).toBe(answer)
+  })
+
+  it('fromLine reads forward from that line and names the line to read on from', async () => {
+    const raw = Array.from({ length: 200 }, (_, i) => said(i % 2 === 0 ? 'user' : 'assistant', `message number ${String(i + 1)}`))
+    const k = serviceFor(raw)
+    const whole = new Set<number>()
+    let from = 150
+    for (let page = 0; page < 30; page++) {
+      const out = await k.read(id, { fromLine: from, maxChars: 400 }) ?? ''
+      expect(out.length).toBeLessThanOrEqual(400)
+      expect(out.startsWith(`${String(from)}: `)).toBe(true)
+      for (const l of out.split('\n')) {
+        const n = Number(l.split(':')[0])
+        if (l.endsWith(`message number ${String(n)}`)) whole.add(n)
+      }
+      const next = /\[read on with fromLine (\d+)\]$/.exec(out)?.[1]
+      if (next === undefined) break
+      expect(Number(next)).toBeGreaterThan(from)
+      from = Number(next)
+    }
+    expect([...whole].sort((a, b) => a - b)).toEqual(Array.from({ length: 51 }, (_, i) => 150 + i))
+    const last = await k.read(id, { fromLine: 195, maxChars: 4000 }) ?? ''
+    expect(last.split('\n').map((l) => l.split(':')[0])).toEqual(['195', '196', '197', '198', '199', '200'])
+  })
+
+  it('fromLine moves past a single line longer than the read instead of repeating it', async () => {
+    const k = serviceFor([said('user', 'x'.repeat(3000)), said('assistant', 'short')])
+    const out = await k.read(id, { fromLine: 1, maxChars: 500 }) ?? ''
+    expect(out).toMatch(/\[read on with fromLine 2 \(line 1 was cut/)
+  })
+})
+
 describe('KnowledgeService.find', () => {
   let root = ''
   afterEach(() => { rmSync(root, { recursive: true, force: true }) })

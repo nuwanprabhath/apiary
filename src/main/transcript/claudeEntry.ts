@@ -50,6 +50,8 @@ export type ClaudeEntry = Common & (
     turnOrigin: string | undefined
     /** The summary Claude Code writes in place of the conversation when it compacts. */
     isCompactSummary: boolean
+    /** What a tool call's result recorded beside its text (`toolUseResult`): the job a CronCreate made. */
+    toolUseResult: { id: string | undefined; humanSchedule: string | undefined; durable: boolean } | undefined
   }
   | { type: 'assistant' }
   | {
@@ -116,6 +118,9 @@ export function entryOf(value: unknown): ClaudeEntry | null {
         ...common, type: 'user', origin: origin(e.origin),
         isMeta: e.isMeta === true, sourceToolUseID: stringField(e.sourceToolUseID),
         turnOrigin: stringField(e.turnOrigin), isCompactSummary: e.isCompactSummary === true,
+        toolUseResult: isRecord(e.toolUseResult)
+          ? { id: stringField(e.toolUseResult.id), humanSchedule: stringField(e.toolUseResult.humanSchedule), durable: e.toolUseResult.durable === true }
+          : undefined,
       }
     case 'assistant': return { ...common, type: 'assistant' }
     case 'attachment': {

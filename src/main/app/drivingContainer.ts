@@ -54,6 +54,7 @@ export function createDriving(o: {
     createWorktree: (path, request) => o.git.createWorktree(path, request),
     describeFolder: (path, repoName) => ({ path, name: nameOf(path), branch: null, isRepo: true, worktreeOf: repoName }),
     openSession: (id) => { sendOpenSession(o.virtualContents.list(), frontWindow(o.tabMover), id) },
+    setTitle: (id, title) => { o.store.setCustomTitle(id, title) },
     refresh: () => o.catalog.refresh({ paths: [] }),
     ...(o.nudged !== undefined ? { nudged: o.nudged } : {}),
     now: () => Date.now(),

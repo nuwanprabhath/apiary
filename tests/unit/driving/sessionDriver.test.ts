@@ -35,7 +35,7 @@ function setup(opts: { known?: SessionId[]; terminalBusy?: () => boolean } = {})
     folders: () => [REPO],
     createWorktree: vi.fn(async (_p: string, _r: WorktreeCreateRequest) => '/secret/place/repo-wt'),
     describeFolder: (path: string, repoName: string): FolderSource => ({ path, name: 'repo-wt', branch: null, isRepo: true, worktreeOf: repoName }),
-    openSession: vi.fn(), refresh: vi.fn(async () => {}), nudged: vi.fn(),
+    openSession: vi.fn(), refresh: vi.fn(async () => {}), nudged: vi.fn(), setTitle: vi.fn(),
     now: () => now,
     sleep: (ms: number) => new Promise<void>((resolve) => { sleepers.push({ at: now + ms, resolve }) }),
   }
@@ -220,6 +220,16 @@ describe('SessionDriver', () => {
     await started
     expect(events.find((e) => e.kind === 'turn-ended')).toMatchObject({ sessionId: NEW, text: 'done already' })
     expect(driver.watched()).toContain(NEW)
+  })
+
+  it('a new session given a title is named by it once the store knows it, and one without keeps its first message', async () => {
+    const { driver, deps } = setup()
+    const [folder] = driver.folders()
+    await driver.startSession(folder!.id, 'a long first message', undefined, { title: 'Short name' })
+    expect(deps.setTitle).toHaveBeenCalledWith(NEW, 'Short name')
+    deps.setTitle.mockClear()
+    await driver.startSession(folder!.id, 'another')
+    expect(deps.setTitle).not.toHaveBeenCalled()
   })
 
   it('an unknown folder id is an error', async () => {

@@ -615,6 +615,26 @@ describe('Engine routines and reviews', () => {
     expect(h.woken[0]).toMatch(/^\[Check-back cb1\] the nightly run\n/)
   })
 
+  it('an offer settled between wakes is in the next wake that goes out, once', async () => {
+    const h = harness()
+    const checkBack = async (id: string): Promise<void> => {
+      h.engine.ingest(h.signal({ kind: 'checkBackDue', subject: { type: 'checkBack', id }, facts: { about: 'x' } }))
+      await h.settle()
+    }
+    await h.advance(MIN)
+    const o = h.offer({ state: 'declined', answers: [{ at: h.now(), via: 'slack', answer: { kind: 'no' } }] })
+    await h.advance(MIN)
+    h.state.wakeFails = true
+    await checkBack('cb1').catch(() => {})
+    h.state.wakeFails = false
+    await h.advance(MIN)
+    await checkBack('cb2')
+    expect(h.woken.at(-1)).toContain(`settled since your last wake:\n- ${o.id} [declined]`)
+    await h.advance(MIN)
+    await checkBack('cb3')
+    expect(h.woken.at(-1)).not.toContain('settled since')
+  })
+
   it('a review wakes only when the situation changed, and waits while usage is paused', async () => {
     const h = harness()
     const review = (): void => { h.engine.ingest(h.signal({ kind: 'reviewDue', subject: { type: 'routine', id: 'situation-review' } })) }

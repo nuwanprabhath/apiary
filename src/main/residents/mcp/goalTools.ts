@@ -2,6 +2,8 @@ import { CHECK_BACK_ABOUT_MAX, MAX_WATCHING, isSubjectRef, type SubjectRef } fro
 import { isPersonsTurn } from '@shared/domain/residents'
 import { DAY_NAMES } from '@shared/residentSchedule'
 import { TIME_RE } from '@shared/settings/residents'
+import { agentTime } from '@shared/time'
+import type { CheckBack } from '@shared/domain/proactive'
 import { fail, intIn, ok, text, tool, type RoutineInput, type Tool } from './toolKit'
 import { OFFER, withProactive } from './withProactive'
 
@@ -9,6 +11,13 @@ const GOAL_DAY_MS = 86_400_000
 const daysText = (days: readonly number[]): string => days.map((d) => DAY_NAMES[d] ?? '?').join(', ')
 
 /** An ISO time string as epoch ms; NaN for anything else. */
+/** The other check-backs still waiting, one line each, so a second one about the same thing is seen when it is set. */
+function waitingBesides(all: readonly CheckBack[], setId: string): string[] {
+  const others = all.filter((c) => c.id !== setId).sort((x, y) => x.at - y.at)
+  if (others.length === 0) return []
+  return [`Also waiting (${String(others.length)}); pass replaces to drop one this repeats:`, ...others.slice(0, 10).map((c) => `- ${c.id} at ${agentTime(c.at)}: ${c.about.replace(/\s+/g, ' ').slice(0, 100)}`)]
+}
+
 const isoMs = (v: unknown): number => (typeof v === 'string' ? Date.parse(v) : Number.NaN)
 
 /** A sentence naming the first key outside `allowed`, or null. */
@@ -95,22 +104,28 @@ export const GOAL_TOOLS: Tool[] = [
       return typeof r === 'string' ? fail(r) : ok(`Watching for goal ${r.id}.`)
     }),
   }),
-  tool<{ at: number; about: string; subject?: SubjectRef }>({
+  tool<{ at: number; about: string; subject?: SubjectRef; replaces?: string }>({
     name: 'remind_me_at', capability: OFFER,
-    description: "Wake yourself at a time (in the future, within 7 days; give it with the user's offset, e.g. 2026-12-16T17:30:00+10:30: one without an offset is read as the user's local time) to look at something again. For something that repeats, use set_routine instead.",
-    inputSchema: { type: 'object', properties: { at: { type: 'string' }, about: { type: 'string', maxLength: CHECK_BACK_ABOUT_MAX }, subject: { type: 'object' } }, required: ['at', 'about'], additionalProperties: false },
+    description: "Wake yourself at a time (in the future, within 7 days; give it with the user's offset, e.g. 2026-12-16T17:30:00+10:30: one without an offset is read as the user's local time) to look at something again. For something that repeats, use set_routine instead. "
+      + 'The answer lists your other waiting check-backs; replaces: the id of one this takes the place of (it is dropped).',
+    inputSchema: { type: 'object', properties: { at: { type: 'string' }, about: { type: 'string', maxLength: CHECK_BACK_ABOUT_MAX }, subject: { type: 'object' }, replaces: { type: 'string' } }, required: ['at', 'about'], additionalProperties: false },
     parse: (a) => {
       // `text` is what Regent wrote when it guessed the argument's name; it means the same.
-      const bad = unknownKey(a, ['at', 'about', 'subject', 'text'])
+      const bad = unknownKey(a, ['at', 'about', 'subject', 'text', 'replaces'])
       const about = text(a.about ?? a.text, CHECK_BACK_ABOUT_MAX)
       const at = isoMs(a.at)
       if (bad !== null) return bad
       if (about === null) return `about is 1 to ${String(CHECK_BACK_ABOUT_MAX)} characters.`
       if (Number.isNaN(at) || at <= Date.now() || at > Date.now() + 7 * GOAL_DAY_MS) return 'at is an ISO time in the future, at most 7 days away.'
       if (a.subject !== undefined && !isSubjectRef(a.subject)) return 'subject is a subject reference.'
-      return { at, about, ...(a.subject === undefined ? {} : { subject: a.subject }) }
+      if (a.replaces !== undefined && text(a.replaces, 100) === null) return 'replaces is the id of a waiting check-back.'
+      return { at, about, ...(a.subject === undefined ? {} : { subject: a.subject }), ...(typeof a.replaces === 'string' ? { replaces: a.replaces.trim() } : {}) }
     },
-    run: (a, _c, deps) => withProactive(deps, (c) => ok(`Check-back ${c.remindAt(a.at, a.about, a.subject).id} set.`)),
+    run: (a, _c, deps) => withProactive(deps, (c) => {
+      if (a.replaces !== undefined && c.dropCheckBack?.(a.replaces) === false) return fail(`No waiting check-back ${a.replaces.slice(0, 100)}: nothing was set.`)
+      const set = c.remindAt(a.at, a.about, a.subject)
+      return ok([`Check-back ${set.id} set.`, ...waitingBesides(c.checkBacks?.() ?? [], set.id)].join('\n'))
+    }),
   }),
   tool<RoutineInput>({
     name: 'set_routine', capability: OFFER,

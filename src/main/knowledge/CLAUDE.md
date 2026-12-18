@@ -41,4 +41,11 @@ because a person describes a topic in words only some of which the digest used.
 rendered lines held reach `maxChars` (a line cut by a step's start is completed by the next step); the
 line numbers come from `countNewlines` over the bytes before it, counted and not held. A query is one
 forward pass keeping the best `BEST_MATCHES` lines with their context (`BestWindows`; a tie goes to the
-later line), and a topic stops reading at its last line.
+later line), and a topic stops reading at its last line. `fromLine` reads forward and ends with the line to
+read on from (a line cut short is read again, unless it alone filled the read). `lastAnswer` (`lastAnswer.ts`)
+is the last assistant text with its line breaks, paged by character `offset`: a long final answer is read
+whole across calls, and a proactive turn's output stays under what the owner's hooks archive.
+
+**`jobs`** lists what a session runs besides its turns: the CronCreate jobs its transcript made and no
+CronDelete removed (`scheduledJobs.ts`, the id from the result's `toolUseResult`, decoded by `decodeEntry`),
+and its running background tasks (`TranscriptService.backgroundTaskList`). Regent reads it with `session_jobs`.

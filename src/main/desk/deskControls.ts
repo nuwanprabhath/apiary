@@ -15,6 +15,8 @@ export interface DeskControlHooks {
   startEnded(): void
   /** Regent started (`on`) or stopped watching a session that has no Slack task. */
   watchedAlone(sessionId: SessionId, on: boolean): void
+  /** The opening words that keep a session's turn ends from Regent, or null for none. */
+  quietWhen(sessionId: SessionId, prefix: string | null): void
 }
 
 /** The tools' view of the session driver and Slack: what `ResidentService.setDesk` is handed. */
@@ -32,11 +34,11 @@ export function createDeskControls({ bridge, driver }: { bridge: SlackBridge; dr
         if (task !== null) { openTask(task); driver.watch(sessionId); tasks.addSession(task, sessionId) }
         return driver.send(sessionId, text)
       },
-      start: async (folderId, text, worktree, task) => {
+      start: async (folderId, text, worktree, task, title = null) => {
         if (task !== null) openTask(task)
         if (task !== null) hooks.startBegan()
         try {
-          const started = await driver.startSession(folderId, text, worktree ?? undefined)
+          const started = await driver.startSession(folderId, text, worktree ?? undefined, title === null ? undefined : { title })
           if (task !== null) tasks.addSession(task, started.sessionId)
           return { sessionId: started.sessionId, folderName: started.folder.name }
         } finally {
@@ -45,15 +47,17 @@ export function createDeskControls({ bridge, driver }: { bridge: SlackBridge; dr
       },
       interrupt: (sessionId) => { driver.interrupt(sessionId) },
       answerPrompt: (sessionId, answer) => driver.answerPrompt(sessionId, answer),
-      watch: (sessionId, task) => {
+      watch: (sessionId, task, quietWhen = null) => {
         if (task !== null) openTask(task)
         driver.watch(sessionId)
+        hooks.quietWhen(sessionId, quietWhen)
         if (task !== null) tasks.addSession(task, sessionId)
         else hooks.watchedAlone(sessionId, true)
       },
       unwatch: (sessionId) => {
         driver.unwatch(sessionId)
         hooks.watchedAlone(sessionId, false)
+        hooks.quietWhen(sessionId, null)
         const task = tasks.taskOfSession(sessionId)
         if (task !== null) tasks.removeSession(task.thread, sessionId)
       },

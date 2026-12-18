@@ -54,6 +54,8 @@ export interface SessionDriverDeps {
   describeFolder: (path: string, repoName: string) => FolderSource
   /** Shows the session's tab; a failure is logged by the driver. */
   openSession: (id: SessionId) => void
+  /** Sets the title the sidebar and Regent's tools show for a session (`SessionStore.setCustomTitle`). */
+  setTitle?: (id: SessionId, title: string) => void
   /** Asks the catalog for a scoped refresh, so a new session's file is scanned. */
   refresh: () => Promise<void>
   /** Told when Regent sends into a session (existing or new), for the "Regent nudged" marker. */
@@ -170,7 +172,7 @@ export class SessionDriver {
 
   async startSession(
     folderId_: string, raw: string, worktree?: WorktreeCreateRequest,
-    opts?: { investigate?: boolean; onSessionId?: (sessionId: SessionId) => void },
+    opts?: { investigate?: boolean; onSessionId?: (sessionId: SessionId) => void; title?: string },
   ): Promise<{ sessionId: SessionId; folder: DriveFolder }> {
     checkText(raw)
     const text = sentByRegent(raw)
@@ -184,6 +186,7 @@ export class SessionDriver {
     this.deps.nudged?.(sessionId)
     this.deps.chat.send(sessionId, text)
     await this.untilKnown(sessionId)
+    if (opts?.title !== undefined) this.deps.setTitle?.(sessionId, opts.title)
     this.open(sessionId)
     log.info('driving', 'session started', { sessionId, worktree: worktree !== undefined })
     return { sessionId, folder: this.toDrive(target) }

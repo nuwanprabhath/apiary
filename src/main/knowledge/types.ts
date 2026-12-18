@@ -1,5 +1,7 @@
 import type { SessionId } from '@shared/domain/ids'
 import type { DigestLookback, SessionHit } from '@shared/domain/residents'
+import type { BackgroundTask } from '@shared/backgroundTasks'
+import type { ScheduledJob } from './scheduledJobs'
 
 /**
  * What Apiary knows about its sessions beyond the full-text index: references (MRs, issues,
@@ -21,6 +23,11 @@ export interface SessionTopic {
 export interface ReadOptions {
   topicId?: string
   query?: string
+  /** Read forward from this transcript line (1-based), as numbered in earlier reads. */
+  fromLine?: number
+  /** Only the last assistant message with text, from character `offset`. */
+  lastAnswer?: boolean
+  offset?: number
   maxChars: number
 }
 
@@ -30,6 +37,13 @@ export interface SessionKnowledge {
   topics(sessionId: SessionId): Promise<SessionTopic[]>
   /** User and assistant text around a topic or the query's hits, else the tail; null for an unknown session. */
   read(sessionId: SessionId, options: ReadOptions): Promise<string | null>
+  /** What the session runs besides its turns: jobs it scheduled (CronCreate) and background tasks still running; null for an unknown session. */
+  jobs?(sessionId: SessionId): Promise<SessionJobs | null>
+}
+
+export interface SessionJobs {
+  scheduled: ScheduledJob[]
+  background: BackgroundTask[]
 }
 
 export interface DigestProgress {

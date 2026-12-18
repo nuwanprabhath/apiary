@@ -1,5 +1,5 @@
 import { agentTime } from '@shared/time'
-import { fenceLine } from '@shared/text'
+import { fenceLine, titleShown } from '@shared/text'
 import type { Escalation } from '@shared/domain/escalation'
 import { fail, ok, text, tool, type EscalationControl, type Tool, type ToolDeps } from './toolKit'
 
@@ -52,11 +52,12 @@ export const ESCALATION_TOOLS: Tool[] = [
       if (c === null) return fail('Escalations are not available.')
       const r = await c.answer(a.id, a.text)
       if (!r.ok) return fail(r.why)
-      if (typeof r.how === 'object') return ok(`Answered; queued behind a waiting prompt in ${r.title}: ${r.how.blocked}. Answer it with answer_prompt first.`)
-      if (r.how === 'queued') return ok(`Answered; ${r.title} is busy and takes it after the current turn.`)
+      const title = titleShown(r.title)
+      if (typeof r.how === 'object') return ok(`Answered; queued behind a waiting prompt in "${title}": ${r.how.blocked}. Answer it with answer_prompt first.`)
+      if (r.how === 'queued') return ok(`Answered; "${title}" is busy and takes it after the current turn.`)
       return ok(r.how === 'sent'
-        ? `Answered; sent to ${r.title}.`
-        : `Answered; typed into ${r.title}'s terminal. It is mid-turn, so Claude takes the message in when that turn ends.`)
+        ? `Answered; sent to "${title}".`
+        : `Answered; typed into the terminal of "${title}". It is mid-turn, so Claude takes the message in when that turn ends.`)
     },
   }),
 ]

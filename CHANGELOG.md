@@ -4,6 +4,45 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.116.0] - 2026-12-18
+
+### Added
+
+- `read_session` takes `lastAnswer: true` for only a session's last answer, whole, with its line
+  breaks, paged with `offset`. It also takes `fromLine` to read on from a line, and each page says
+  where to read on. Its default length is now 4000 characters, so a proactive turn can read a long
+  answer without the output being archived. An argument it does not take (such as `tail`) is refused
+  with the list of the ones it does, instead of being ignored.
+- `watch_session` takes `quietWhen`: a turn whose final answer starts with those words (say "Relay
+  check: all quiet") is not passed to Regent, unless the turn was interrupted.
+- `start_session` takes a `title`, a short name for the session in the sidebar and in every event and
+  answer about it, instead of the whole first message.
+- `session_jobs` lists what a session runs besides its turns: the jobs it scheduled for itself
+  (CronCreate, minus the ones deleted) and its background tasks still running.
+- Each wake's snapshot lists the offers that settled since Regent's last wake (approved and run,
+  declined, expired or replaced), with what came of each, such as the session an investigation
+  started. A settled offer never causes a wake of its own.
+- `remind_me_at` lists Regent's other waiting check-backs, and takes `replaces` to drop the one a new
+  check-back repeats. Nine check-backs about one task had piled up and fired at once.
+
+### Changed
+
+- An `fyi` or `done` escalation says no answer is needed. A newer escalation from the same session
+  closes that session's open ones of those kinds, and the list Regent gets when it starts names only
+  the escalations still waiting on an answer.
+- A session's turn end for a Slack task, with nothing left running, now says the task is open and that
+  `finish_task` closes it. Regent's prompt says that a summary posted with `slack_post` leaves the task
+  open, and that `list_tasks`, not its memory, says which tasks are open. Regent had remembered a task
+  as finished after its context was compacted, and reported the task's events as a bug.
+- Tool answers that name a session (such as `answer_escalation`'s "Answered; sent to …") use the
+  first line of its title, cut to 80 characters. A title that was a whole prompt cost about 1,500
+  tokens per answer.
+
+### Fixed
+
+- A session's turn that ended with no text after its last tool call reaches Regent as "Its turn ended
+  with no final answer", instead of an empty fenced block.
+
 ## [1.115.0] - 2026-12-18
 
 ### Added

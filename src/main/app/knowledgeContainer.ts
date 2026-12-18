@@ -7,6 +7,8 @@ import { KnowledgeStore } from '../knowledge/knowledgeStore'
 import type { SearchService } from '../search/searchService'
 import type { SessionStore } from '../store/sessionStore'
 import type { PrivacyGate } from '../privacy/privacyGate'
+import type { SessionId } from '@shared/domain/ids'
+import type { BackgroundTask } from '@shared/backgroundTasks'
 
 export interface KnowledgeParts {
   store: KnowledgeStore
@@ -28,6 +30,8 @@ export interface KnowledgeInputs extends KnowledgePaths {
   claudeBin: () => string | null
   /** What the digester asks before it sends a transcript. Omitted in a test without settings. */
   privacyGate?: PrivacyGate
+  /** The session's running background tasks, for `read`'s neighbour `jobs`. */
+  backgroundTasks?: (sessionId: SessionId) => Promise<BackgroundTask[]>
 }
 
 /**
@@ -38,7 +42,7 @@ export function createKnowledge(inputs: KnowledgeInputs): KnowledgeParts {
   const store = new KnowledgeStore(inputs.knowledgeDbPath ?? join(inputs.dataDir, 'knowledge.db'))
   return {
     store,
-    service: new KnowledgeService({ store: inputs.store, search: inputs.search, knowledge: store, residentsDir: inputs.residentsDir ?? join(inputs.dataDir, 'residents') }),
+    service: new KnowledgeService({ store: inputs.store, search: inputs.search, knowledge: store, residentsDir: inputs.residentsDir ?? join(inputs.dataDir, 'residents'), ...(inputs.backgroundTasks !== undefined ? { backgroundTasks: inputs.backgroundTasks } : {}) }),
     digester: new Digester({
       store,
       sessions: () => inputs.store.visibleSessions().map((s) => ({

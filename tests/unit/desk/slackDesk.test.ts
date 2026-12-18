@@ -208,6 +208,41 @@ describe('slackDesk', () => {
     expect(fencedPart.split('>>>')).toHaveLength(2)
   })
 
+  it("a task's turn end with nothing left running says the task is open and how to close it; one with background work does not", async () => {
+    const w = await boot()
+    const ts = w.slack.ownerSays('x')
+    await w.tick(PICK_UP)
+    w.bridge.tasks.addSession(ts, S1)
+    w.emit({ kind: 'turn-ended', sessionId: S1, title: 'Specs', text: 'Merged.', backgroundTasks: 0, interrupted: false })
+    w.emit({ kind: 'turn-ended', sessionId: S1, title: 'Specs', text: 'Running E2E.', backgroundTasks: 1, interrupted: false })
+    const texts = w.residents.note.mock.calls.map((c) => (c as unknown as [string, { text: string }])[1].text)
+    expect(texts[0]).toContain(`Task ${ts} is open; when its work is done, finish_task closes it.`)
+    expect(texts[1]).not.toContain('finish_task')
+  })
+
+  it('a turn that ended with no text says so instead of an empty fence', async () => {
+    const w = await boot()
+    w.desk().drive.watch(S1, null)
+    w.emit({ kind: 'turn-ended', sessionId: S1, title: 'Specs', text: '  ', backgroundTasks: 0, interrupted: false })
+    const [, note] = w.residents.note.mock.calls[0] as unknown as [string, { text: string }]
+    expect(note.text).toContain('Its turn ended with no final answer')
+    expect(note.text).not.toContain('<<<UNTRUSTED')
+  })
+
+  it('a watched session with quietWhen keeps answers starting with it from Regent, and only those', async () => {
+    const w = await boot()
+    w.desk().drive.watch(S1, null, 'Relay check: all quiet')
+    w.emit({ kind: 'turn-ended', sessionId: S1, title: 'Relay', text: 'relay check: ALL QUIET at 10:20', backgroundTasks: 0, interrupted: false })
+    expect(w.residents.note).not.toHaveBeenCalled()
+    w.emit({ kind: 'turn-ended', sessionId: S1, title: 'Relay', text: 'Relay check: 2 new messages', backgroundTasks: 0, interrupted: false })
+    expect(w.residents.note).toHaveBeenCalledTimes(1)
+    w.emit({ kind: 'turn-ended', sessionId: S1, title: 'Relay', text: 'Relay check: all quiet', backgroundTasks: 0, interrupted: true })
+    expect(w.residents.note).toHaveBeenCalledTimes(2)
+    w.desk().drive.watch(S1, null)
+    w.emit({ kind: 'turn-ended', sessionId: S1, title: 'Relay', text: 'Relay check: all quiet', backgroundTasks: 0, interrupted: false })
+    expect(w.residents.note).toHaveBeenCalledTimes(3)
+  })
+
   it('a session the driver only has open, with no task and no watch, tells Regent nothing', async () => {
     const w = await boot()
     w.emit({ kind: 'turn-ended', sessionId: S1, title: 'Specs', text: 'Made it.', backgroundTasks: 0, interrupted: false })

@@ -106,11 +106,11 @@ describe('the MCP server', () => {
   it('lists only the kind\'s tools', async () => {
     const all = resultOf(await post(url, rpc('tools/list'), as(server.issueToken('regent')))).tools as { name: string }[]
     expect(all.map((t) => t.name)).toEqual([
-      'find_sessions', 'session_topics', 'read_session', 'open_session', 'list_open_tabs', 'note_get', 'note_put', 'note_list',
+      'find_sessions', 'session_topics', 'read_session', 'session_jobs', 'open_session', 'list_open_tabs', 'note_get', 'note_put', 'note_list',
       'apiary_status', 'set_attention', 'clear_attention', 'set_activity',
     ])
     const some = resultOf(await post(url, rpc('tools/list'), as(server.issueToken('reader')))).tools as { name: string }[]
-    expect(some.map((t) => t.name)).toEqual(['find_sessions', 'session_topics', 'read_session'])
+    expect(some.map((t) => t.name)).toEqual(['find_sessions', 'session_topics', 'read_session', 'session_jobs'])
   })
 
   it('calling a tool outside the kind\'s capabilities errors', async () => {

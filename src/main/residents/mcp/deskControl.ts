@@ -7,9 +7,11 @@ export interface DriveControl {
   folders(): { id: string; name: string; branch: string | null; isRepo: boolean; worktreeOf: string | null }[]
   /** `task` makes the session watched for that task. */
   send(sessionId: SessionId, text: string, task: string | null): Promise<SendResult>
-  start(folderId: string, text: string, worktree: WorktreeCreateRequest | null, task: string | null): Promise<{ sessionId: SessionId; folderName: string }>
+  /** `title`: the session's name in the sidebar and in tool answers, instead of its first message. */
+  start(folderId: string, text: string, worktree: WorktreeCreateRequest | null, task: string | null, title?: string | null): Promise<{ sessionId: SessionId; folderName: string }>
   interrupt(sessionId: SessionId): void
-  watch(sessionId: SessionId, task: string | null): void
+  /** `quietWhen`: a turn whose final answer starts with it (any case) is not reported; null reports every turn. */
+  watch(sessionId: SessionId, task: string | null, quietWhen?: string | null): void
   unwatch(sessionId: SessionId): void
   /** Answers the prompt a session waits on (a terminal's menu or box, or a chat's permission request); says what happened, throws when there is none. */
   answerPrompt(sessionId: SessionId, answer: { choice?: number; text?: string; requestId?: string; allow?: boolean }): Promise<string>

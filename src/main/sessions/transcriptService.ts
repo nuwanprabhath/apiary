@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { stat } from 'node:fs/promises'
-import { BackgroundTaskTally, type BackgroundTaskModel, type BackgroundTaskOutput } from '@shared/backgroundTasks'
+import { BackgroundTaskTally, type BackgroundTask, type BackgroundTaskModel, type BackgroundTaskOutput } from '@shared/backgroundTasks'
 import { latestAction } from '@shared/pets/actions'
 import type { TranscriptPage } from '@shared/types'
 import type { TranscriptFindResult } from '@shared/ipc/contract'
@@ -97,6 +97,13 @@ export class TranscriptService {
     if (session === null) return 0
     const record = await this.caughtUp(sessionId, session.filePath)
     return record.tally.tasks().length
+  }
+
+  /** The background tasks counted by `runningBackgroundTasks`, each with what it runs. */
+  async backgroundTaskList(sessionId: string): Promise<BackgroundTask[]> {
+    const session = this.deps.resolver.findSession(sessionId)
+    if (session === null) return []
+    return (await this.caughtUp(sessionId, session.filePath)).tally.tasks()
   }
 
   /** The session's task record, once it has read whatever the file gained since the last read.

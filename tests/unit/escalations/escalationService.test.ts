@@ -78,7 +78,28 @@ describe('escalate_to_regent', () => {
     expect(again.list('open').map((e) => e.summary)).toEqual(['Ship or wait?'])
     const hear = vi.fn((_label: string, _text: string) => true)
     expect(again.noteOpenTo(hear)).toBe(true)
-    expect(hear.mock.calls[0]?.[1]).toContain('Session escalations still open: 1')
+    expect(hear.mock.calls[0]?.[1]).toContain('Session escalations waiting on an answer: 1')
+  })
+
+  it('a report (fyi, done) says no answer is needed and is not in the open list Regent hears at start', () => {
+    const { service, notes, build } = setup()
+    service.escalate({ sessionId: 's', title: 't' }, input({ kind: 'fyi', blocked: false, options: [] }))
+    expect(notes[0]?.text).toContain('No answer needed (fyi)')
+    expect(notes[0]?.text).not.toContain('Answer with answer_escalation')
+    const hear = vi.fn((_label: string, _text: string) => true)
+    expect(build().noteOpenTo(hear)).toBe(false)
+    expect(service.list('open')).toHaveLength(1)
+  })
+
+  it("a session's newer escalation withdraws its open reports, but not its questions or another session's reports", () => {
+    const { service } = setup()
+    const report = input({ kind: 'fyi', blocked: false, options: [], summary: 'progress 1' })
+    service.escalate({ sessionId: 's', title: 't' }, report)
+    service.escalate({ sessionId: 's', title: 't' }, input({ summary: 'a question' }))
+    service.escalate({ sessionId: 'other', title: 'o' }, input({ kind: 'done', blocked: false, options: [], summary: 'other done' }))
+    service.escalate({ sessionId: 's', title: 't' }, { ...report, summary: 'progress 2' })
+    expect(service.list('open').map((e) => e.summary)).toEqual(['a question', 'other done', 'progress 2'])
+    expect(service.list('withdrawn').map((e) => e.summary)).toEqual(['progress 1'])
   })
 
   it('answer_escalation reaches only the asking session and marks it answered', async () => {

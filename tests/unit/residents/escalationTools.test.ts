@@ -17,11 +17,11 @@ describe('Regent\'s escalation tools', () => {
 
   it('answer_escalation says sent or queued, and relays a refusal as an error', async () => {
     const answer = vi.fn()
-      .mockResolvedValueOnce({ ok: true, how: 'sent', title: 'Fix login' })
+      .mockResolvedValueOnce({ ok: true, how: 'sent', title: 'Fix login\n\nThe whole first prompt, which named the session, goes on for a long while.' })
       .mockResolvedValueOnce({ ok: true, how: 'typed', title: 'Fix login' })
       .mockResolvedValueOnce({ ok: false, why: 'already answered' })
     const control: EscalationControl = { list: () => [], answer }
-    expect(await call('answer_escalation', { id: 'e1', text: 'go' }, control)).toEqual({ text: 'Answered; sent to Fix login.', isError: false })
+    expect(await call('answer_escalation', { id: 'e1', text: 'go' }, control)).toEqual({ text: 'Answered; sent to "Fix login…".', isError: false })
     expect((await call('answer_escalation', { id: 'e1', text: 'go' }, control)).text).toContain('mid-turn')
     expect(await call('answer_escalation', { id: 'e1', text: 'go' }, control)).toEqual({ text: 'already answered', isError: true })
     expect((await call('answer_escalation', { id: 'e1' }, control)).isError).toBe(true)

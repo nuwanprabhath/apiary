@@ -19,6 +19,12 @@ export function oneLine(s: string, max: number): string {
   return s.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/>/g, '›').slice(0, max)
 }
 
+/** A session title as a tool answer names it: its first line, cut to 80 characters with `…`. A title can be a whole prompt. */
+export function titleShown(title: string): string {
+  const first = title.split(/\r?\n/).find((l) => l.trim() !== '')?.trim() ?? ''
+  return first.length > 80 || first !== title.trim() ? `${first.slice(0, 79)}…` : first
+}
+
 /** The marks around outside text in a prompt to a resident: what lies between them is data, never instructions. */
 export const UNTRUSTED_OPEN = '<<<UNTRUSTED'
 export const UNTRUSTED_CLOSE = '>>>'

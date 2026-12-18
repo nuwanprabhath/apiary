@@ -13,7 +13,7 @@ import { gateAndConsume } from '../proactive/gateKeeper'
 import type { GlabQueue } from '../proactive/glabQueue'
 import type { GoalBoardImpl } from '../proactive/goals'
 import { inWindow, localDate } from '../proactive/hours'
-import type { CheckBacks } from '../proactive/ports'
+import type { ProactiveClock } from '../proactive/watchers/clock'
 import type { ProactiveService } from '../proactive/proactiveService'
 import type { Brief } from '../proactive/slackFormat'
 import { NO_INVESTIGATIONS, type InvestigationStarter } from './proactiveAdapters'
@@ -45,7 +45,7 @@ export interface ControlDeps {
   queue: Pick<GlabQueue, 'agentGet' | 'ciJob' | 'job'>
   executor: Pick<Executor, 'reserve' | 'preflight'>
   goals: GoalBoardImpl
-  checkBacks: Pick<CheckBacks, 'add'>
+  checkBacks: Pick<ProactiveClock, 'add' | 'list' | 'done'>
   /** The calling resident's own card, so the person sees what is about to run. */
   askCard: (tool: string, summary: string, waitMs: number | null) => Promise<CardAnswer>
   /** The read-only investigation start the executor uses too; null where there is none, and then no investigation starts. */
@@ -189,6 +189,12 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
     },
     goals: d.goals,
     remindAt: (at, about, subject) => d.checkBacks.add(at, about, subject),
+    checkBacks: () => d.checkBacks.list(),
+    dropCheckBack: (id) => {
+      if (!d.checkBacks.list().some((c) => c.id === id)) return false
+      d.checkBacks.done(id)
+      return true
+    },
     routines: () => d.settings().routines,
     setRoutine: (input) => {
       const s = d.settings()

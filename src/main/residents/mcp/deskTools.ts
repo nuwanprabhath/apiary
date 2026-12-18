@@ -1,5 +1,6 @@
 import type { WorktreeCreateRequest } from '@shared/domain/git'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
+import { titleShown } from '@shared/text'
 import { notProactive, withDesk, withWrite } from './deskGuard'
 import { ANSWER_PROMPT_DESCRIPTION, ANSWER_PROMPT_PROPERTIES, answerAsMessage, driveAnswer, parseAnswerPrompt, type AnswerArgs } from './answerPromptInput'
 import { sendAnswer } from './sendAnswer'
@@ -34,7 +35,7 @@ function sessionOf(a: Record<string, unknown>): string | null {
 
 function known(id: string, deps: ToolDeps): { id: SessionId; title: string } | string {
   const found = deps.session(id)
-  return found === null ? `Unknown session id: ${id.slice(0, 80)}` : { id: asSessionId(id), title: found.title }
+  return found === null ? `Unknown session id: ${id.slice(0, 80)}` : { id: asSessionId(id), title: titleShown(found.title) }
 }
 
 interface SessionArgs { sessionId: string; taskId: string | null }
@@ -46,9 +47,11 @@ function parseSessionTask(a: Record<string, unknown>): SessionArgs | string {
   return typeof task === 'object' && task !== null ? task.problem : { sessionId, taskId: task }
 }
 
-interface StartArgs { folderId: string; text: string; worktree: WorktreeCreateRequest | null; taskId: string | null; offerId: string | null; investigate: boolean }
+interface StartArgs { folderId: string; text: string; title: string | null; worktree: WorktreeCreateRequest | null; taskId: string | null; offerId: string | null; investigate: boolean }
 
 const DRIVE = 'sessions.drive' as const
+const QUIET_WHEN_MAX = 80
+const START_TITLE_MAX = 80
 const DELEGATE = 'residents.delegate' as const
 const SLACK = 'slack.post' as const
 
@@ -93,11 +96,12 @@ export const DESK_TOOLS: Tool[] = [
   }),
   tool<StartArgs>({
     name: 'start_session', capability: DRIVE,
-    description: 'Start a new session in a folder (from list_folders), optionally in a new worktree, with the request as its first message. With taskId, Apiary watches it for that Slack task.',
+    description: 'Start a new session in a folder (from list_folders), optionally in a new worktree, with the request as its first message. With taskId, Apiary watches it for that Slack task. '
+      + 'title: a short name for it (otherwise its first message names it, in every event and answer about it).',
     inputSchema: {
       type: 'object',
       properties: {
-        folderId: { type: 'string' }, text: { type: 'string' }, ...taskIdSchema, ...offerIdSchema,
+        folderId: { type: 'string' }, text: { type: 'string' }, title: { type: 'string' }, ...taskIdSchema, ...offerIdSchema,
         investigate: { type: 'boolean', description: 'True when the session only looks into a problem.' },
         worktree: {
           type: 'object',
@@ -114,10 +118,12 @@ export const DESK_TOOLS: Tool[] = [
       const task = optionalTask(a.taskId)
       if (folderId === null) return 'folderId is required (from list_folders).'
       if (body === null) return `text is 1 to ${String(DESK_TEXT_MAX)} characters.`
+      const title = a.title === undefined || a.title === null ? null : text(a.title, START_TITLE_MAX)
+      if (title === null && a.title !== undefined && a.title !== null) return `title is 1 to ${String(START_TITLE_MAX)} characters.`
       if (typeof worktree === 'string') return worktree
       if (typeof task === 'object' && task !== null) return task.problem
       if (a.investigate === true && task !== null) return 'An investigation is not tied to a Slack task: leave taskId out.'
-      return { folderId, text: body, worktree, taskId: task, offerId: offerIdOf(a), investigate: a.investigate === true }
+      return { folderId, text: body, title, worktree, taskId: task, offerId: offerIdOf(a), investigate: a.investigate === true }
     },
     run: (a, call, deps) => withWrite(deps, call.residentId, { kind: 'startSession', folderId: a.folderId, message: a.text, investigate: a.investigate, ...optionalWorktree(a.worktree) }, a.offerId, async (d, slotId) => {
       if (a.investigate) {
@@ -125,7 +131,7 @@ export const DESK_TOOLS: Tool[] = [
         if (control === null) return fail(INVESTIGATIONS_NEED_MODE)
         return ok((await control.investigate({ folderId: a.folderId, message: a.text, worktree: a.worktree, slotId })).text)
       }
-      const started = await d.drive.start(a.folderId, a.text, a.worktree, a.taskId)
+      const started = await d.drive.start(a.folderId, a.text, a.worktree, a.taskId, a.title)
       return ok(`Started a new session in ${started.folderName} (id: ${started.sessionId}).`)
     }),
   }),
@@ -142,16 +148,23 @@ export const DESK_TOOLS: Tool[] = [
       return ok(`Interrupted ${s.title}.`)
     }),
   }),
-  tool<SessionArgs>({
+  tool<SessionArgs & { quietWhen: string | null }>({
     name: 'watch_session', capability: DRIVE,
-    description: 'Watch a session: Apiary tells you when each of its turns ends, with its final answer. With taskId you get it as "[Session event, task <id>, session <id>]" for that Slack task; without one, as "[Session event, session <id>]".',
-    inputSchema: { type: 'object', properties: { ...sessionIdSchema, ...taskIdSchema }, required: ['sessionId'] },
-    parse: parseSessionTask,
+    description: 'Watch a session: Apiary tells you when each of its turns ends, with its final answer. With taskId you get it as "[Session event, task <id>, session <id>]" for that Slack task; without one, as "[Session event, session <id>]". '
+      + 'quietWhen: the opening words of an answer that needs nothing from you (say "Relay check: all quiet"); a turn whose final answer starts with them is not reported. Calling it again replaces quietWhen.',
+    inputSchema: { type: 'object', properties: { ...sessionIdSchema, ...taskIdSchema, quietWhen: { type: 'string' } }, required: ['sessionId'] },
+    parse: (a) => {
+      const base = parseSessionTask(a)
+      if (typeof base === 'string') return base
+      const quietWhen = a.quietWhen === undefined || a.quietWhen === null ? null : text(a.quietWhen, QUIET_WHEN_MAX)
+      if (a.quietWhen !== undefined && a.quietWhen !== null && quietWhen === null) return `quietWhen is 1 to ${String(QUIET_WHEN_MAX)} characters.`
+      return { ...base, quietWhen }
+    },
     run: (a, _c, deps) => withDesk(deps, (d) => {
       const s = known(a.sessionId, deps)
       if (typeof s === 'string') return fail(s)
-      d.drive.watch(s.id, a.taskId)
-      return ok(`Watching ${s.title}.`)
+      d.drive.watch(s.id, a.taskId, a.quietWhen)
+      return ok(`Watching ${s.title}${a.quietWhen === null ? '' : `; turns whose answer starts "${a.quietWhen}" are not reported`}.`)
     }),
   }),
   tool<{ sessionId: string }>({

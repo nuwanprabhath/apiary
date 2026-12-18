@@ -175,6 +175,7 @@ export function scopeToAccount(
       find: async (query, limit) => (await knowledge.find(query, limit)).filter((hit) => sees(hit.sessionId)),
       topics: async (id) => (sees(id) ? knowledge.topics(id) : []),
       read: async (id, options) => (sees(id) ? knowledge.read(id, options) : null),
+      jobs: async (id) => (sees(id) ? (await knowledge.jobs?.(id)) ?? null : null),
     },
   }
 }

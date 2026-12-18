@@ -12,6 +12,8 @@ export interface SnapshotInput {
   signals: Signal[]
   presence: Presence
   now: number
+  /** Offers answered, run, expired or replaced after this time are listed as settled; null lists none. */
+  settledSince?: number | null
 }
 
 const LIMIT = 6000
@@ -23,6 +25,9 @@ const WATCHING_SHOWN = 3
 const CAPS = { goals: 20, items: 30, offers: 15, sessions: 15 } as const
 const SECTIONS_AFTER_HEADER = 40
 const CLOCK = /^now: .*\n/
+/** The settled lines: news for this wake, never a reason for another. */
+const SETTLED = /^settled since your last wake:\n(?:- .*\n)*/m
+const REPORT_CUT = 200
 
 const field = (s: string): string => oneLine(s, FIELD_CUT)
 const facts = (f: Record<string, string | number | boolean>): string => Object.entries(f).map(([k, v]) => `${field(k)}=${field(String(v))}`).join(' ')
@@ -62,8 +67,26 @@ function section(out: string[], used: { n: number }, name: string, label: string
 }
 
 /** What Regent reads at each wake: ids and states only, the clock line first, untrusted text fenced. */
+/** When an offer last changed: its last answer or report, or its expiry once past. */
+function settledAt(o: Offer, now: number): number {
+  const times = [...o.answers.map((a) => a.at), ...o.reports.map((r) => r.at), ...(o.state === 'expired' && o.expiresAt <= now ? [o.expiresAt] : [])]
+  return times.length === 0 ? 0 : Math.max(...times)
+}
+
+function settledLines(offers: Offer[], since: number, now: number): string[] {
+  return offers
+    .filter((o) => o.state !== 'offered' && settledAt(o, now) > since)
+    .sort((a, b) => settledAt(a, now) - settledAt(b, now))
+    .slice(-CAPS.offers)
+    .map((o) => {
+      const report = o.reports.at(-1)
+      return `- ${field(o.id)} [${o.state}] ${field(o.summary)}${report === undefined ? '' : ` · result: ${fenceLine(report.text, REPORT_CUT)}`}`
+    })
+}
+
 export function buildSnapshot(i: SnapshotInput): string {
-  const head: string[] = [agentClock(i.now), `presence: ${presenceText(i.presence)}`]
+  const settled = i.settledSince === undefined || i.settledSince === null ? [] : settledLines(i.offers, i.settledSince, i.now)
+  const head: string[] = [agentClock(i.now), ...(settled.length > 0 ? ['settled since your last wake:', ...settled] : []), `presence: ${presenceText(i.presence)}`]
   const used = { n: head.join('\n').length + 1 }
   const goalLine = (g: Goal): string => {
     const shown = g.watching.slice(0, WATCHING_SHOWN).map(key).join(' ')
@@ -90,5 +113,6 @@ export function buildSnapshot(i: SnapshotInput): string {
 
 /** True when the situation differs, not merely the clock. */
 export function snapshotChanged(prev: string | null, next: string): boolean {
-  return prev === null || prev.replace(CLOCK, '') !== next.replace(CLOCK, '')
+  const bare = (s: string): string => s.replace(CLOCK, '').replace(SETTLED, '')
+  return prev === null || bare(prev) !== bare(next)
 }

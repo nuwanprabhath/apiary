@@ -19,6 +19,8 @@ function setup() {
     all: vi.fn((): Goal[] => [goal]),
   } satisfies GoalControl
   const remindAt = vi.fn((): CheckBack => check)
+  let waiting: CheckBack[] = [check]
+  const wait = (more: CheckBack[]): void => { waiting = [check, ...more] }
   const control = {
     gate: () => ({ ok: true, offerId: null }),
     guard: () => Promise.resolve({ ok: true as const, release: () => {}, slotId: 'slot' }),
@@ -30,6 +32,8 @@ function setup() {
     gitlabRead: () => Promise.resolve(''),
     goals,
     remindAt,
+    checkBacks: () => waiting,
+    dropCheckBack: vi.fn((id: string) => { const before = waiting.length; waiting = waiting.filter((c) => c.id !== id); return waiting.length < before }),
     brief: () => Promise.resolve(''),
     routines: () => [],
     setRoutine: () => 'unexpected',
@@ -48,7 +52,7 @@ function setup() {
     const space: Pick<ResidentSpace, never> = {}
     return t.call(args, { residentId: 'regent', space: space as ResidentSpace }, deps)
   }
-  return { goals, remindAt, call }
+  return { goals, remindAt, call, wait, waiting: () => waiting }
 }
 
 describe('the goal tools', () => {
@@ -103,5 +107,22 @@ describe('the goal tools', () => {
     expect((await call('remind_me_at', { at, about: 'x'.repeat(1000) })).isError).toBe(false)
     expect((await call('remind_me_at', { at, text: 'the same as about' })).isError).toBe(false)
     expect((await call('remind_me_at', { at, about: 'x', extra: 1 })).isError).toBe(true)
+  })
+
+  it('remind_me_at lists the other check-backs still waiting, and replaces drops the one named', async () => {
+    const { call, wait, waiting, remindAt } = setup()
+    const at = new Date(NOW + 3600_000).toISOString()
+    expect((await call('remind_me_at', { at, about: 'look at deploy' })).text).toBe('Check-back cb1 set.')
+    wait([{ id: 'old1', at: NOW + 1800_000, about: '#3332 watch: check\nsession 09ef' }])
+    const listed = (await call('remind_me_at', { at, about: 'look at deploy' })).text
+    expect(listed).toContain('Also waiting (1)')
+    expect(listed).toContain('- old1 at ')
+    expect(listed).toContain('#3332 watch: check session 09ef')
+    expect((await call('remind_me_at', { at, about: 'again', replaces: 'old1' })).text).toBe('Check-back cb1 set.')
+    expect(waiting().map((c) => c.id)).toEqual(['cb1'])
+    remindAt.mockClear()
+    const gone = await call('remind_me_at', { at, about: 'again', replaces: 'old1' })
+    expect(gone).toMatchObject({ isError: true, text: 'No waiting check-back old1: nothing was set.' })
+    expect(remindAt).not.toHaveBeenCalled()
   })
 })

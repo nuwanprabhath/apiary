@@ -7,7 +7,10 @@ import type { SessionStore, StoredSession } from '../store/sessionStore'
 import { renderLine } from './digester'
 import type { KnowledgeStore } from './knowledgeStore'
 import { BestWindows, countNewlines, forwardLines, readTranscriptTail, withSource } from './readWindow'
-import type { ReadOptions, SessionKnowledge, SessionTopic } from './types'
+import type { ReadOptions, SessionJobs, SessionKnowledge, SessionTopic } from './types'
+import type { BackgroundTask } from '@shared/backgroundTasks'
+import { scheduledJobs } from './scheduledJobs'
+import { readLastAnswer } from './lastAnswer'
 
 /** A message read for a person (or a model answering one) is not cut as short as one read for a digest. */
 const READ_MESSAGE_CHARS = 20_000
@@ -31,7 +34,16 @@ export class KnowledgeService implements SessionKnowledge {
     knowledge: KnowledgeStore
     /** `userData/residents`: a session under it is a resident's own chat and is never a result. */
     residentsDir?: string
+    /** The session's running background tasks (`TranscriptService.backgroundTaskList`); absent lists none. */
+    backgroundTasks?: (sessionId: SessionId) => Promise<BackgroundTask[]>
   }) {}
+
+  async jobs(sessionId: SessionId): Promise<SessionJobs | null> {
+    const session = this.deps.store.getSession(sessionId)
+    if (session === null) return null
+    const [scheduled, background] = await Promise.all([scheduledJobs(session.filePath), this.deps.backgroundTasks?.(sessionId) ?? Promise.resolve([])])
+    return { scheduled, background }
+  }
 
   async find(query: string, limit: number): Promise<SessionHit[]> {
     const { store, search, knowledge } = this.deps
@@ -82,6 +94,8 @@ export class KnowledgeService implements SessionKnowledge {
     if (session === null) return null
     const file = session.filePath
     const { topicId, query, maxChars } = options
+    if (options.lastAnswer === true) return (await readLastAnswer(file, options.offset ?? 0, maxChars)) ?? '[No assistant text in this session yet.]'
+    if (options.fromLine !== undefined) return fromLine(await rangeLines(file, options.fromLine, Infinity, maxChars), maxChars)
     const topic = topicId === undefined ? null : this.deps.knowledge.topic(sessionId, topicId)
     if (topic !== null) return fit(await rangeLines(file, topic.startLine, topic.endLine, maxChars), maxChars, true)
     const tokens = queryTokens(query ?? '')
@@ -157,6 +171,22 @@ function tailLines(file: string, maxChars: number): Promise<NumberedLine[]> {
     const first = (await countNewlines(source, tail.startOffset)) + 1
     return tail.lines.map((l) => ({ n: first + l.index, text: `${String(first + l.index)}: ${l.text}` }))
   })
+}
+
+/** The lines from a chosen line on, with where to read on when `maxChars` cut them. */
+function fromLine(lines: NumberedLine[], maxChars: number): string {
+  if (lines.length === 0) return '[No text from that line on.]'
+  const footer = 60
+  const shown = fit(lines, maxChars - footer, true).split('\n')
+  const lastShown = lines[shown.length - 1]
+  if (lastShown === undefined) return shown.join('\n')
+  const whole = shown.at(-1) === lastShown.text
+  // A line cut short is read again from its start, unless it alone fills the read: then paging would never move.
+  const alone = !whole && shown.length === 1
+  const next = whole || alone ? lastShown.n + 1 : lastShown.n
+  const more = !whole || shown.length < lines.length || lines.reduce((n, l) => n + l.text.length + 1, 0) >= maxChars
+  const note = alone ? ` (line ${String(lastShown.n)} was cut; lastAnswer with offset pages a long answer)` : ''
+  return more ? `${shown.join('\n')}\n[read on with fromLine ${String(next)}${note}]` : shown.join('\n')
 }
 
 /** Within `maxChars`: from the start of a chosen range, or the end of the whole transcript (the tail). */

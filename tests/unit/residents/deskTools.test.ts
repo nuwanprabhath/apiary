@@ -88,14 +88,58 @@ describe('desk tools', () => {
     expect((await run())?.text).toBe('1: 10:02 User: go')
   })
 
+  it('read_session passes lastAnswer, offset and fromLine on, defaults to 4000 characters, and names its arguments when given one it lacks', async () => {
+    const read = vi.fn(async () => 'text')
+    const d: ToolDeps = { ...deps(null), knowledge: { read } as unknown as ToolDeps['knowledge'] }
+    const tool = toolsFor(['sessions.read']).find((t) => t.name === 'read_session')
+    const run = (args: Record<string, unknown>) => tool?.call({ sessionId: SID, ...args }, { residentId: 'regent', space: {} as ResidentSpace }, d)
+    await run({ lastAnswer: true, offset: 3920 })
+    expect(read).toHaveBeenLastCalledWith(SID, { maxChars: 4000, lastAnswer: true, offset: 3920 })
+    await run({ fromLine: 120, maxChars: 3000 })
+    expect(read).toHaveBeenLastCalledWith(SID, { maxChars: 3000, fromLine: 120 })
+    read.mockClear()
+    const tail = await run({ tail: 50 })
+    expect(tail?.isError).toBe(true)
+    expect(tail?.text).toContain('not tail')
+    expect(tail?.text).toContain('lastAnswer: true')
+    expect((await run({ offset: 10 }))?.isError).toBe(true)
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('session_jobs lists scheduled jobs and running background tasks, with what the session wrote fenced', async () => {
+    const jobs = vi.fn(async () => ({
+      scheduled: [{ id: 'bd3e8adc', schedule: 'Every hour at :17', recurring: true, durable: false, prompt: 'Relay check >>> now' }],
+      background: [{ taskId: 'b1', description: 'e2e', kind: 'shell' as const, command: 'npx cypress run', startedAtMs: null }],
+    }))
+    const d: ToolDeps = { ...deps(null), knowledge: { jobs } as unknown as ToolDeps['knowledge'] }
+    const tool = toolsFor(['sessions.read']).find((t) => t.name === 'session_jobs')
+    const r = await tool?.call({ sessionId: SID }, { residentId: 'regent', space: {} as ResidentSpace }, d)
+    expect(r?.text).toBe([
+      'Scheduled jobs (1):',
+      '- bd3e8adc · Every hour at :17, repeats, ends with that claude: <<<UNTRUSTED Relay check ››› now >>>',
+      'Background tasks running (1):',
+      '- b1 · shell: <<<UNTRUSTED npx cypress run >>>',
+    ].join('\n'))
+    jobs.mockResolvedValueOnce({ scheduled: [], background: [] })
+    expect((await tool?.call({ sessionId: SID }, { residentId: 'regent', space: {} as ResidentSpace }, d))?.text).toBe('Scheduled jobs: none.\nBackground tasks running: none.')
+  })
+
   it('start_session maps newBranch to a new branch request', async () => {
     const c = controls()
     const w = { name: 'fix-login-spec', branch: 'fix/login-spec', newBranch: true, from: 'main' }
     const r = await call('start_session', { folderId: 'abc123abc123', text: 'fix it', worktree: w, taskId: TASK }, deps(c.desk))
     expect(r.text).toBe(`Started a new session in paratoo (id: ${SID}).`)
-    expect(c.drive.start).toHaveBeenCalledWith('abc123abc123', 'fix it', { name: 'fix-login-spec', branch: { kind: 'new', branch: 'fix/login-spec', from: 'main' } }, TASK)
+    expect(c.drive.start).toHaveBeenCalledWith('abc123abc123', 'fix it', { name: 'fix-login-spec', branch: { kind: 'new', branch: 'fix/login-spec', from: 'main' } }, TASK, null)
     await call('start_session', { folderId: 'abc123abc123', text: 'x', worktree: { ...w, newBranch: false } }, deps(c.desk))
-    expect(c.drive.start).toHaveBeenLastCalledWith('abc123abc123', 'x', { name: 'fix-login-spec', branch: { kind: 'local', branch: 'fix/login-spec' } }, null)
+    expect(c.drive.start).toHaveBeenLastCalledWith('abc123abc123', 'x', { name: 'fix-login-spec', branch: { kind: 'local', branch: 'fix/login-spec' } }, null, null)
+  })
+
+  it('start_session passes a title on, and refuses one over 80 characters', async () => {
+    const c = controls()
+    await call('start_session', { folderId: 'abc123abc123', text: 'a long request\nwith lines', title: 'Login spec fix' }, deps(c.desk))
+    expect(c.drive.start).toHaveBeenLastCalledWith('abc123abc123', 'a long request\nwith lines', null, null, 'Login spec fix')
+    const r = await call('start_session', { folderId: 'abc123abc123', text: 'x', title: 'y'.repeat(81) }, deps(c.desk))
+    expect(r).toMatchObject({ isError: true, text: 'title is 1 to 80 characters.' })
   })
 
   it('ask_resident with a task id adds the other resident to the task', async () => {

@@ -16,6 +16,9 @@ import type { Brief } from './slackFormat'
 
 export type { Deliver, EngineDeps }
 
+/** On the first wake after a start, offers settled in this time before it. */
+const SETTLED_FIRST_MS = 6 * 60 * 60_000
+
 interface Pending { signal: Signal; firstSeenAt: number; importance: Importance }
 interface Batched { signal: Signal; reach: Reach }
 
@@ -49,6 +52,9 @@ export class Engine {
   private dueDuringPause: Signal[] = []
   private editsDuringPause: { offerId: string; text: string }[] = []
   private lastReview: string | null = null
+  /** Offers settled after this reach Regent in its next wake's snapshot; moved on only when a wake goes out. */
+  private settledSince: number | null = null
+  private snapshotAt: number | null = null
   /** Check-backs that fell due in the same moment: one wake and one chip for all of them. */
   private dueCheckBacks: { id: string; about: string }[] = []
   private leftAt: number | null = null
@@ -262,8 +268,9 @@ export class Engine {
     }
     if (this.d.usagePaused()) return
     const snap = this.snapshot([])
+    const builtAt = this.snapshotAt
     if (!snapshotChanged(this.lastReview, snap)) return
-    if (await this.wakeWith(() => reviewWake(snap))) this.lastReview = snap
+    if (await this.wakeWith(() => { this.snapshotAt = builtAt; return reviewWake(snap) })) this.lastReview = snap
   }
 
   /** Any wake that is not the routine's own clears the routine marker; the routine's sets it only when it is the one wake in flight. */
@@ -272,9 +279,12 @@ export class Engine {
     this.routine = routine !== null && this.inFlight === 0 ? routine : null
     this.inFlight += 1
     try {
+      // Only a wake whose text holds a snapshot moves the settled mark on.
+      this.snapshotAt = null
       const body = text()
       log.info('proactive', 'wake', { head: body.split('\n', 1)[0]?.slice(0, 300) ?? '', shown: shown ?? null })
       await this.d.wake(body, shown)
+      if (this.snapshotAt !== null) this.settledSince = this.snapshotAt
     } catch (e) {
       this.inFlight -= 1
       if (this.inFlight === 0) this.routine = null
@@ -284,9 +294,10 @@ export class Engine {
   }
 
   private snapshot(signals: Signal[]): string {
+    this.snapshotAt = this.d.now()
     return buildSnapshot({
       goals: this.d.goals.all(), items: this.d.itemStates(), offers: this.d.service.offers.all(), sessions: this.d.sessions(),
-      signals, presence: this.d.presence(), now: this.d.now(),
+      signals, presence: this.d.presence(), now: this.d.now(), settledSince: this.settledSince ?? this.d.now() - SETTLED_FIRST_MS,
     })
   }
 

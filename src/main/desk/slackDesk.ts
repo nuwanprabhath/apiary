@@ -52,6 +52,20 @@ function promptNote(
  * sessions Regent drives and the residents it asks report back to it as notes, and a Slack turn
  * that ended without a post has its final text posted.
  */
+/** A turn whose answer opens with the words Regent asked not to hear (`watch_session` quietWhen); an interrupted one is always heard. */
+const isQuietTurn = (prefix: string | undefined, e: { text: string; interrupted: boolean }): boolean =>
+  prefix !== undefined && !e.interrupted && e.text.trim().toLowerCase().startsWith(prefix)
+
+/** A watched session's turn end as Regent reads it: an empty answer said plainly, and a task's open state when nothing runs on. */
+function turnEndedText(head: string, e: { text: string; interrupted: boolean; backgroundTasks: number }, thread: string | null): string {
+  const extra = `${e.interrupted ? ', interrupted' : ''}${e.backgroundTasks > 0 ? `, ${String(e.backgroundTasks)} background tasks still running` : ''}`
+  const open = thread !== null && e.backgroundTasks === 0 && !e.interrupted ? `\nTask ${thread} is open; when its work is done, finish_task closes it.` : ''
+  const body = e.text.trim() === ''
+    ? `${head} Its turn ended${extra} with no final answer: its last message had no text. It did not crash or stop; that is reported as "Its chat stopped".`
+    : `${head} Its turn ended${extra}. Its final answer:\n${fenced(e.text)}`
+  return `${body}${open}`
+}
+
 export function slackDesk(parts: DeskParts): () => void {
   const { bridge, driver, residents } = parts
   const tasks = bridge.tasks
@@ -63,6 +77,8 @@ export function slackDesk(parts: DeskParts): () => void {
   let starting = 0
   /** Sessions Regent watches with no Slack task (`watch_session` without `taskId`). */
   const watchedAlone = new Set<string>()
+  /** Opening words of a watched session's answers that Regent asked not to hear (`watch_session` quietWhen). */
+  const quiet = new Map<string, string>()
   let buffered: SessionEvent[] = []
   let release: (() => void) | null = null
 
@@ -111,8 +127,8 @@ export function slackDesk(parts: DeskParts): () => void {
     if (task === null && !watchedAlone.has(e.sessionId)) return
     const head = task === null ? `[Session event, session ${e.sessionId} "${e.title.slice(0, TITLE_SHOWN)}"]` : heading(task.thread, e)
     if (e.kind === 'turn-ended') {
-      const extra = `${e.interrupted ? ', interrupted' : ''}${e.backgroundTasks > 0 ? `, ${String(e.backgroundTasks)} background tasks still running` : ''}`
-      note(sessionLookLabel(e.title, 'finished a turn'), `${head} Its turn ended${extra}. Its final answer:\n${fenced(e.text)}`)
+      if (isQuietTurn(quiet.get(e.sessionId), e)) return
+      note(sessionLookLabel(e.title, 'finished a turn'), turnEndedText(head, e, task?.thread ?? null))
     } else {
       note(sessionLookLabel(e.title, 'stopped'), `${head} Its chat stopped${e.reason === null ? '' : `: ${e.reason.slice(0, 300)}`}.`)
     }
@@ -151,6 +167,7 @@ export function slackDesk(parts: DeskParts): () => void {
   const controls = createDeskControls(parts, {
     posted: (task) => { posted.add(task) },
     watchedAlone: (sessionId, on) => { if (on) watchedAlone.add(sessionId); else watchedAlone.delete(sessionId) },
+    quietWhen: (sessionId, prefix) => { if (prefix === null) quiet.delete(sessionId); else quiet.set(sessionId, prefix.trim().toLowerCase()) },
     startBegan: () => { starting += 1 },
     startEnded: () => {
       starting -= 1

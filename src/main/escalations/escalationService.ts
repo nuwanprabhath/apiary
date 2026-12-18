@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { agentTime, DAY_MS } from '@shared/time'
 import { fenceBlock, fenceLine } from '@shared/text'
 import type { SendResult } from '@shared/domain/chat'
-import type { Escalation,EscalationInput, EscalationStatus } from '@shared/domain/escalation'
+import type { Escalation, EscalationInput, EscalationKind, EscalationStatus } from '@shared/domain/escalation'
 import type { JsonStore } from '../fs/jsonStore'
 import type { EscalationFile } from './escalationStore'
 
@@ -19,6 +19,10 @@ export interface EscalationDeps {
   now?: () => number
 }
 
+/** A report the session sends and carries on from: nobody waits on its answer. */
+const REPORT_KINDS: readonly EscalationKind[] = ['fyi', 'done']
+const isReport = (e: Pick<Escalation, 'kind' | 'blocked'>): boolean => REPORT_KINDS.includes(e.kind) && !e.blocked
+
 /** The first line of a turn about an escalation; Regent's prompt names it. */
 const escalationHeader = (e: Pick<Escalation, 'id' | 'sessionId'>): string => `[Session escalation ${e.id}, session ${e.sessionId}]`
 
@@ -32,7 +36,9 @@ function escalationNote(e: Escalation): string {
     `Summary: ${fenceLine(e.summary, 300)}`,
     ...(e.detail === null ? [] : [`Detail:\n${fenceBlock(e.detail, 4000)}`]),
     ...e.options.map((o, i) => `Option ${String(i + 1)}: ${fenceLine(o, 200)}`),
-    'Answer with answer_escalation (id above); list_escalations shows what is still open.',
+    isReport(e)
+      ? `No answer needed (${e.kind}): answer_escalation only if you have something to tell the session. A newer escalation from the same session closes this one.`
+      : 'Answer with answer_escalation (id above); list_escalations shows what is still open.',
   ]
   return lines.join('\n')
 }
@@ -71,7 +77,9 @@ export class EscalationService {
       ...input, id: randomBytes(4).toString('hex'), sessionId: from.sessionId, sessionTitle: from.title,
       createdAt: new Date(this.now()).toISOString(), status: 'open', answer: null, answeredAt: null,
     }
-    this.save([...this.load(), e])
+    // A session's newer word replaces its unanswered reports: they stay in the record as withdrawn.
+    const at = e.createdAt
+    this.save([...this.load().map((x) => (x.sessionId === e.sessionId && x.status === 'open' && isReport(x) ? { ...x, status: 'withdrawn' as const, answeredAt: at } : x)), e])
     const regent = this.deps.toRegent()
     const delivered = regent !== null && regent(`Escalation: ${e.summary}`.slice(0, 120), escalationNote(e))
     if (!delivered) return NO_REGENT(e.id)
@@ -84,10 +92,10 @@ export class EscalationService {
 
   /** Called when Regent starts: one note listing what is open; false when nothing is open or the note was refused. */
   noteOpenTo(regent: (label: string, text: string) => boolean): boolean {
-    const open = this.list('open')
+    const open = this.list('open').filter((e) => !isReport(e))
     if (open.length === 0) return false
     const lines = open.map((e) => `- ${e.id} (session ${e.sessionId}, ${e.kind}, ${e.urgency}): ${fenceLine(e.summary, 300)}`)
-    return regent('Open escalations', `[Session escalations still open: ${String(open.length)}]\n${lines.join('\n')}\nAnswer each with answer_escalation.`)
+    return regent('Open escalations', `[Session escalations waiting on an answer: ${String(open.length)}]\n${lines.join('\n')}\nAnswer each with answer_escalation. Reports (fyi, done) are not listed: list_escalations shows them.`)
   }
 
   /** Delivers the answer to the session that asked, and marks it answered. Refused for an unknown id or one not open. */
