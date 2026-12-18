@@ -104,7 +104,7 @@ beforeEach(async () => {
     senderPolicy: UNCHECKED_SENDERS,
     router: null, remoteClient: null, hostDirectory: null, remoteServer: null, remotePairing: null, privacy: null,
     onAutoImportIntervalChange: null, updater: null, sessionLayoutStore: null, layoutFlushCoordinator: null,
-    tabRegistry: null, windowNumberFor: null, requireWindowWidth: null, confirmWindowClose: null, pickFolder: null,
+    tabRegistry: null, windowNumberFor: null, requireWindowWidth: null, confirmWindowClose: null, pickFolder: null, saveHeapSnapshots: null,
     service,
     chat: service.chat,
     plugins: service.plugins,

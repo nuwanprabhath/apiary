@@ -245,6 +245,7 @@ export const CHANNEL_SCOPES = {
   logStatus: 'local',
   logClear: 'local',
   logReveal: 'local',
+  heapSnapshotSave: 'local',
 
   // Remote access itself: this machine starts ssh and opens the window.
   remoteConnect: 'local',

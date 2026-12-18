@@ -20,7 +20,7 @@ type SessionsApi = Pick<ApiaryApi,
   | 'forkSession' | 'setSessionNote' | 'sessionNote' | 'openShell' | 'openShellForPty' | 'ptyWrite' | 'ptyResize'
   | 'ptyKill' | 'ptyResume' | 'ptyAttach' | 'ptyDetach' | 'ptyAck' | 'ptySnapshot' | 'terminalTypedInput' | 'ptySessions' | 'ptyRunning' | 'sendPrompt'
   | 'saveImage' | 'readImage' | 'vsCodeAvailable' | 'openInVsCode' | 'openMentionedFile' | 'copyToClipboard' | 'copyRichToClipboard' | 'openTerminalLink'
-  | 'logStatus' | 'logReveal' | 'logClear' | 'logWrite' | 'appMenu' | 'appMenuInvoke' | 'setTitleBarColors' | 'requireWindowWidth' | 'windowCloseConfirm'>
+  | 'logStatus' | 'logReveal' | 'logClear' | 'heapSnapshotSave' | 'logWrite' | 'appMenu' | 'appMenuInvoke' | 'setTitleBarColors' | 'requireWindowWidth' | 'windowCloseConfirm'>
 
 const DAY = 24 * 60 * 60 * 1000
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
@@ -198,6 +198,7 @@ export function sessionsApi(env: Env): SessionsApi {
     logStatus: async () => state.log,
     logReveal: async () => state.log.dir,
     logClear: async () => { state.log = { ...state.log, files: 0, bytes: 0 }; return state.log },
+    heapSnapshotSave: async () => ({ dir: '/fake/userData/heap-snapshots', files: ['main.heapsnapshot', 'search.heapsnapshot', 'screen.heapsnapshot'] }),
     logWrite: () => {},
 
     // A small stand-in for main's application menu, in the shape serializeMenu produces.

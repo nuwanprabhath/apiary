@@ -92,6 +92,7 @@ carry it: `tests/unit/architecture/noTestBuildMarker.test.ts` fails if `package.
 | `pasted-images/` | `main/` `ImageStore` (chat image attachments) |
 | `logs/` | `main/log/` — only exists once Diagnostics is switched on. In privacy mode it keeps content keys out, cuts values at 200 characters and holds at most 7 days |
 | the salt file in `logs/` (`.salt`) | `main/log/logger.ts` — mode 0600, the salt of the host pseudonyms in a strict-mode log; removed when the logs are cleared |
+| `heap-snapshots/` | `main/exec/heapSnapshots.ts`: the last heap snapshots of main and its worker threads, saved from Settings → Diagnostics (folder 0700). Each save replaces them; they hold whatever was in memory, conversation text included, and "Delete my data" removes them with the logs |
 | `<file>.v<N>.bak` | `main/fs/jsonStore.ts` — a copy of a settings, layout, theme or pets file written by a newer Apiary, made once before an older build first rewrites it |
 
 This is the method behind ["Measure before fixing"](debugging.md): read the actual state

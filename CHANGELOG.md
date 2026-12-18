@@ -4,6 +4,29 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.117.0] - 2026-12-19
+
+### Fixed
+
+- Apiary no longer holds over a gigabyte of memory it has finished with. A minute after every
+  launch, and once a day after that, the privacy sweep checked whether any transcript still names a
+  pasted image older than the retention period by reading each whole transcript into memory at once. With a 926 MB transcript in the
+  library, main's heap rose to 2.2 GB. macOS then kept the freed pages, so Activity Monitor showed
+  Apiary at 1.1 to 1.6 GB while it held 20 MB. Transcripts are now read 1 MB at a time.
+- The same sweep could delete a pasted image that only a transcript over 512 MB still names: such a
+  file was too large to read as one piece of text, so its images counted as unreferenced.
+- Help text in Settings that mixes bold words or a path into a sentence reads as one paragraph
+  again, instead of breaking onto a new line at each one (Diagnostics' "What goes in it").
+
+### Added
+
+- Settings → Diagnostics → Memory: "Save heap snapshot" writes a snapshot of what main and each of
+  its background threads hold, and shows the files. Each save replaces the last. "Delete my data"
+  removes them with the logs, since they hold whatever was in memory.
+- The diagnostic log's memory sample also records main's memory outside its heap, each background
+  thread's heap, and main's private memory (on macOS the footprint Activity Monitor shows), so held
+  memory like the above shows in the log.
+
 ## [1.116.3] - 2026-12-18
 
 ### Changed

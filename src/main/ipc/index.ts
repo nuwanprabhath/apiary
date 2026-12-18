@@ -20,6 +20,7 @@ import { pluginsHandlers } from './handlers/plugins'
 import { chatHandlers } from './handlers/chat'
 import { updateHandlers } from './handlers/update'
 import { logHandlers } from './handlers/log'
+import type { HeapSnapshots } from '@shared/domain/log'
 import { appChromeHandlers } from './handlers/appChrome'
 import { themeHandlers, type ThemeDeps } from './handlers/theme'
 import { petsHandlers, type PetDeps } from './handlers/pets'
@@ -53,6 +54,8 @@ import type { SpellingService } from '../spelling/spellingService'
 
 export interface IpcDeps {
   service: AppService
+  /** Saves heap snapshots of main and its threads, for Settings → Diagnostics (`exec/heapSnapshots.ts`). */
+  saveHeapSnapshots: (() => Promise<HeapSnapshots>) | null
   /** Chat mode and the plugins have services of their own, which their handlers call directly. */
   chat: ChatService
   plugins: PluginService
@@ -142,7 +145,7 @@ export function registerIpc(
   const plugins = pluginsHandlers({ plugins: deps.plugins })
   const chat = chatHandlers({ chat: deps.chat })
   const update = updateHandlers(deps)
-  const logIpc = logHandlers()
+  const logIpc = logHandlers({ saveHeapSnapshots: deps.saveHeapSnapshots })
   const theme = themeHandlers(deps.theme)
   const appChrome = appChromeHandlers({ requireWindowWidth: deps.requireWindowWidth, confirmWindowClose: deps.confirmWindowClose })
   const pets = petsHandlers(deps.pets)

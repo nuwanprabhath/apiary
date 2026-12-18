@@ -246,6 +246,7 @@ describe('the IPC contract', () => {
       logStatus: 'apiary:log-status',
       logReveal: 'apiary:log-reveal',
       logClear: 'apiary:log-clear',
+      heapSnapshotSave: 'apiary:heap-snapshot-save',
       logWrite: 'apiary:log-write',
       tabDropped: 'apiary:tab-dropped',
       tabDetach: 'apiary:tab-detach',

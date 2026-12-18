@@ -32,6 +32,16 @@ export interface MemorySample {
   processes: ProcessMemory[]
   /** Main's V8 heap in use and its limit, in MB. */
   mainHeap: { usedMb: number; limitMb: number }
+  /** Main's memory outside its V8 heap (Buffers and other native allocations V8 is told about), in MB. */
+  mainExternalMb: number
+  /** Each worker thread's own V8 heap in use, in MB; main's heap never counts these. */
+  threads: { name: string; mb: number }[]
+  /**
+   * Main's private memory in MB, compressed and swapped pages included (macOS: the footprint
+   * Activity Monitor shows). Far above `mainHeap` means memory main freed is still held:
+   * 1.1 GB against a 20 MB heap after reading whole transcripts at once.
+   */
+  mainPrivateMb: number | null
   /** True when `pressure` is at `PRESSURE_WARN` or above. */
   pressureHigh: boolean
   /** True when `mainHeap` is at `HEAP_WARN_RATIO` of its limit. */
@@ -48,6 +58,12 @@ export interface MemoryWatchDeps {
   apiaryKb: () => number
   /** `v8.getHeapStatistics()`, in bytes. */
   heap: () => { used_heap_size: number; heap_size_limit: number }
+  /** `process.memoryUsage().external`, in bytes. */
+  externalBytes: () => number
+  /** Each worker thread's heap in use (`threadHeaps`). */
+  threadHeaps: () => Promise<{ name: string; usedBytes: number }[]>
+  /** `process.getProcessMemoryInfo()`'s `private`, in KB; null where it fails. */
+  privateKb: () => Promise<number | null>
   /** Each renderer process's working set in KB (`app.getAppMetrics()` entries of type Tab). */
   windowKb: () => { pid: number; kb: number }[]
   readText?: (path: string) => Promise<string | null>
@@ -151,6 +167,8 @@ export class MemoryWatch {
       log.info('memory', 'sample', {
         pressure: sample.pressure, apiaryMb: sample.apiaryMb,
         mainHeap: `${String(sample.mainHeap.usedMb)}/${String(sample.mainHeap.limitMb)}MB`,
+        mainExternalMb: sample.mainExternalMb, mainPrivateMb: sample.mainPrivateMb,
+        threads: sample.threads.map((t) => `${t.name}=${String(t.mb)}MB`).join(' '),
         windows: sample.windows.map((w) => `${String(w.pid)}=${String(w.mb)}MB`).join(' '),
         heaviest: sample.processes.slice(0, HEAVIEST_SHOWN).map((p) => `${p.owner.kind}:${p.owner.ref.slice(0, 12)}=${String(p.mb)}MB`).join(' '),
       })
@@ -190,6 +208,12 @@ export class MemoryWatch {
     const windows = this.deps.windowKb().map((w) => ({ pid: w.pid, mb: Math.round(w.kb / 1024) }))
     const heapNearLimit = h.heap_size_limit > 0 && h.used_heap_size / h.heap_size_limit >= HEAP_WARN_RATIO
     const pressureHigh = pressure !== null && pressure >= PRESSURE_WARN
-    return { at: this.now(), pressure, pressureHigh, apiaryMb: Math.round(this.deps.apiaryKb() / 1024), processes, mainHeap, heapNearLimit, windows }
+    const toMb = (bytes: number): number => Math.round(bytes / 1048576)
+    const threads = (await this.deps.threadHeaps()).map((t) => ({ name: t.name, mb: toMb(t.usedBytes) }))
+    const privateKb = await this.deps.privateKb()
+    return {
+      at: this.now(), pressure, pressureHigh, apiaryMb: Math.round(this.deps.apiaryKb() / 1024), processes, mainHeap, heapNearLimit, windows,
+      mainExternalMb: toMb(this.deps.externalBytes()), threads, mainPrivateMb: privateKb === null ? null : Math.round(privateKb / 1024),
+    }
   }
 }

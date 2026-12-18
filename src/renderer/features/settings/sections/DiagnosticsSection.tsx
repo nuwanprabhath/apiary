@@ -1,12 +1,13 @@
 import { type JSX, useEffect, useState } from 'react'
 import type { AppSettingsPayload, LogStatusPayload } from '@shared/api'
+import type { HeapSnapshots } from '@shared/domain/log'
 import { SETTINGS } from '@shared/settings/schema'
 import { CheckboxSetting } from '../fields/CheckboxSetting'
 import { clampInt } from '../fields/NumberSetting'
 import { copyText } from '../../../state/clipboard'
 import { readLogStatus } from '../../../state/log'
 import { usePrivacy } from '../../../state/privacyStore'
-import { clearLogs, revealLogFolder } from '../../../state/diagnostics'
+import { clearLogs, revealLogFolder, requestHeapSnapshots } from '../../../state/diagnostics'
 import { logBackgroundFailure } from '../../../ui/fireAndForget'
 
 /** Log sizes, in the units a person would say them in. */
@@ -20,6 +21,39 @@ function StrictHint(): JSX.Element {
   return (
     <div className="settings-row settings-row-indent">
       <span className="settings-help" data-testid="diagnostics-strict-hint">Privacy mode keeps logs at most 7 days.</span>
+    </div>
+  )
+}
+
+function HeapSnapshotRow(): JSX.Element {
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState<HeapSnapshots | null>(null)
+  return (
+    <div className="settings-row settings-row-stacked">
+      <strong>Memory</strong>
+      <span className="settings-help">
+        When Apiary holds far more memory than it should, save a snapshot of what its main process
+        and background threads hold, and send the files on. A snapshot holds whatever was in memory,
+        conversation text included, so look before you send it. Each save replaces the last.
+      </span>
+      <div className="settings-inline">
+        <button
+          className="btn"
+          data-testid="heap-snapshot-save"
+          disabled={saving}
+          onClick={() => {
+            setSaving(true)
+            void requestHeapSnapshots().then((result) => { if (result !== null) setSaved(result) }).finally(() => { setSaving(false) })
+          }}
+        >
+          {saving ? 'Saving…' : 'Save heap snapshot'}
+        </button>
+      </div>
+      {saved !== null && (
+        <span className="settings-help" data-testid="heap-snapshot-saved">
+          Saved {saved.files.length} file{saved.files.length === 1 ? '' : 's'} to <code>{saved.dir}</code>.
+        </span>
+      )}
     </div>
   )
 }
@@ -154,6 +188,7 @@ export function DiagnosticsSection(
           </button>
         </div>
       </div>
+      <HeapSnapshotRow />
     </>
   )
 }

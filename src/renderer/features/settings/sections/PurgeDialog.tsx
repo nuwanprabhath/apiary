@@ -9,7 +9,7 @@ import { purgePrivacyData } from '../../../state/privacyStore'
 const ITEMS: { key: PurgeItem; label: string }[] = [
   { key: 'searchIndex', label: 'Search index (rebuilt from your sessions)' },
   { key: 'digests', label: 'Topic digests' },
-  { key: 'logs', label: 'Diagnostic logs' },
+  { key: 'logs', label: 'Diagnostic logs and heap snapshots' },
   { key: 'residentHistory', label: 'Resident chats, notes and what they keep (MR desk drafts, Scout\'s tickets, with your notes and backlog) and sessions\' escalations to Regent' },
   { key: 'slackMessages', label: 'Slack messages' },
   { key: 'pastedImages', label: 'Pasted images' },

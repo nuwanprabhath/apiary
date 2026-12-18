@@ -46,7 +46,7 @@ const MAIN_EDGES = {
   scanner: ['transcript'],
   schedule: ['exec', 'fs', 'log', 'transcript'],
   slack: ['fs', 'log'],
-  search: ['log', 'store', 'transcript', 'util'],
+  search: ['exec', 'log', 'store', 'transcript', 'util'],
   sessions: ['claude', 'fs', 'git', 'log', 'pty', 'scanner', 'search', 'sources', 'store', 'transcript', 'tree', 'util'],
   settings: ['fs'],
   sources: ['scanner'],

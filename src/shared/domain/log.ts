@@ -12,6 +12,12 @@ export type LogScope =
   | 'rescan' | 'residents' | 'resume' | 'schedule' | 'search' | 'session-tracker' | 'settings' | 'shell' | 'slack' | 'status-bar' | 'tabs' | 'theme'
   | 'update' | 'usage' | 'vscode' | 'vscode-detect' | 'watcher' | 'window' | 'worktree-resolve'
 
+/** Heap snapshots saved from Settings → Diagnostics: the folder, and one file per thread (main first). */
+export interface HeapSnapshots {
+  dir: string
+  files: string[]
+}
+
 export interface LogStatusPayload {
   enabled: boolean
   dir: string

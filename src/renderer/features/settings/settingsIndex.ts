@@ -191,6 +191,11 @@ export const SEARCH_ENTRIES: readonly SettingEntry[] = [
     description: 'The folder the diagnostic logs are written to. Open it, copy its path, or clear the logs.',
     keywords: ['open', 'copy', 'clear', 'delete', 'path'], testIds: ['log-folder-path', 'log-open-folder', 'log-copy-path', 'log-clear'],
   },
+  {
+    id: 'heap-snapshot', section: 'diagnostics', label: 'Save heap snapshot',
+    description: 'When Apiary holds far more memory than it should, save a snapshot of what its main process and background threads hold.',
+    keywords: ['memory', 'ram', 'leak', 'heap', 'snapshot'], testIds: ['heap-snapshot-save', 'heap-snapshot-saved'],
+  },
 ]
 
 /** True where `testId` is one of the entry's ids (or under one of its prefixes). */

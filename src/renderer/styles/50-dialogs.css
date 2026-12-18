@@ -81,6 +81,8 @@
 .settings-row-stacked { flex-direction: column; cursor: default; }
 .settings-row-indent { padding-left: var(--row-indent); border-top: 0; padding-top: 0; cursor: default; flex-direction: column; gap: var(--space-md); }
 .settings-help { color: var(--muted); line-height: 1.5; font-size: 12px; }
+/* A help line is prose: its bold words and code run inline, not one per line as a label's parts do. */
+.settings-row > span.settings-help { display: block; }
 
 /* The worked example under "keep the last N folders". Drawn as a field rather than as prose
    because it stands for something the shell will print, and a field is how this app already says

@@ -52,6 +52,7 @@ import { runCommandLineUpdate, runServiceCommand } from './update/createUpdater'
 import { findRunningApiary } from './update/runningApiary'
 import { NO_DISPLAY_SWITCH, XWAYLAND_SWITCH } from '@shared/launchFlags'
 import { desktopProfile, isTerminalCommand, needsNoDisplay, needsXWayland, shouldJoinBackground, shouldHoldSingleInstanceLock, shouldOpenFirstWindow, shouldQuitIdleBackground, shouldQuitWhenNoWindows } from './app/launchMode'
+import { saveHeapSnapshots } from './exec/heapSnapshots'
 
 const dirname = fileURLToPath(new URL('.', import.meta.url))
 
@@ -305,7 +306,7 @@ async function start(): Promise<void> {
   // Before any window exists: each window asks for its theme synchronously as it loads.
   const safeTheme = env.safeTheme
   const ipc = registerIpc({
-    service, chat: container.chat, plugins: container.plugins, spelling: container.spelling,
+    service, chat: container.chat, plugins: container.plugins, spelling: container.spelling, saveHeapSnapshots: () => saveHeapSnapshots(container.paths.heapSnapshotsDir),
     folderBrowser: container.folderBrowser, library: container.library, accounts: container.accounts,
     residents: container.residents, schedules: container.schedules.service, slack: container.slack, proactive: container.proactive.service,
     playbooks: container.playbooks,

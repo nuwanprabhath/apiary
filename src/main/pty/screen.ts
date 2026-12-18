@@ -5,7 +5,7 @@ import { readTypedInput, type ScreenLine } from '@shared/typedInput'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { Worker } from 'node:worker_threads'
+import { startThread } from '../exec/threads'
 import { log } from '../log/logger'
 import { ScreenClient, type ScreenWorkerPort, type ToScreenWorker, type WaitingSnapshot } from './screenClient'
 
@@ -213,8 +213,8 @@ function bundledWorkerPath(): string | null {
   return join(dirname(fileURLToPath(url)), 'screenWorker.js')
 }
 
-function startThread(path: string): ScreenWorkerPort {
-  return new Worker(path)
+function startScreenThread(path: string): ScreenWorkerPort {
+  return startThread('screen', path)
 }
 
 /**
@@ -232,7 +232,7 @@ export class ScreenBuffers {
 
   constructor(options: ScreenBuffersOptions = {}) {
     const path = options.workerPath === undefined ? bundledWorkerPath() : options.workerPath
-    const start = options.startWorker ?? startThread
+    const start = options.startWorker ?? startScreenThread
     if (path === null || (options.startWorker === undefined && !existsSync(path))) {
       if (path !== null) log.warn('pty', 'screen worker not found; terminal screens are emulated on the main thread', { path })
       this.local = new LocalScreens()

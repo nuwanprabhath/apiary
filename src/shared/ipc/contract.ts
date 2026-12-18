@@ -39,7 +39,7 @@ import type { BrowseView } from '../domain/folders'
 import type { AppSettingsPayload } from '../domain/settings'
 import { isLibraryPatch, type LibraryPatch, type LibrarySnapshot } from '../libraryState'
 import { isAccountId, isAccountLabel, isSignInTokenOrNull, type AccountId, type AccountsState } from '../domain/accounts'
-import type { LogLevel, LogScope, LogStatusPayload } from '../domain/log'
+import type { HeapSnapshots, LogLevel, LogScope, LogStatusPayload } from '../domain/log'
 import { isInstallRequest, type InstallOutcome, type InstallRequest, type PrepareInstallResult, type UpdateStatusPayload } from '../domain/update'
 import type { PluginInfoPayload, PluginBarItem as PluginBarItemPayload } from '../domain/plugins'
 import type { PtySessionInfo, PtySnapshot } from '../domain/pty'
@@ -400,6 +400,7 @@ export const IPC = {
   logStatus: invoke<[], LogStatusPayload>('apiary:log-status', tuple()),
   logReveal: invoke<[], string>('apiary:log-reveal', tuple()),
   logClear: invoke<[], LogStatusPayload>('apiary:log-clear', tuple()),
+  heapSnapshotSave: invoke<[], HeapSnapshots>('apiary:heap-snapshot-save', tuple()),
   // Loose: `level`/`scope` are checked only as strings (`LogLevel`/`LogScope` bind the renderer's
   // own callers at compile time); `Logger.log` is the validator for what is written — it prefixes
   // the scope with `renderer:`, redacts every field and lets no field override the fixed keys.

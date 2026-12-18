@@ -1,6 +1,8 @@
 import { getHeapStatistics } from 'node:v8'
 import { app } from 'electron'
 import { MemoryWatch } from '../exec/memoryWatch'
+import { threadHeaps } from '../exec/threads'
+import { ignoreErrorsAsync } from '@shared/ignoreErrors'
 import { ProcessIsolationService } from '../exec/processIsolation'
 import { createExec } from '../exec/run'
 
@@ -21,6 +23,9 @@ export function createMemory(platform: NodeJS.Platform = process.platform): Memo
     exec,
     apiaryKb: () => app.getAppMetrics().reduce((sum, m) => sum + m.memory.workingSetSize, 0),
     heap: getHeapStatistics,
+    externalBytes: () => process.memoryUsage().external,
+    threadHeaps,
+    privateKb: async () => (await ignoreErrorsAsync(() => process.getProcessMemoryInfo(), 'a sample without it still says the rest'))?.private ?? null,
     windowKb: () => app.getAppMetrics().filter((m) => m.type === 'Tab').map((m) => ({ pid: m.pid, kb: m.memory.workingSetSize })),
   })
   return { isolation, watch }

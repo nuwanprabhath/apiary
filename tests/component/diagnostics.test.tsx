@@ -18,4 +18,15 @@ describe('diagnostics settings', () => {
     await expect.element(privacy).toMatchTextContent('no prompts')
     await expect.element(privacy).toMatchTextContent('~')
   })
+
+  it('saves heap snapshots of main and its threads, and says where they went', async () => {
+    const { fake } = await renderApp()
+    fake.emit('openSettingsDialog')
+    await until(() => document.querySelector('[data-testid="settings-dialog"]') !== null)
+    await userEvent.click(page.getByTestId('settings-nav-diagnostics'))
+    await userEvent.click(page.getByTestId('heap-snapshot-save'))
+    const saved = page.getByTestId('heap-snapshot-saved')
+    await expect.element(saved).toMatchTextContent('Saved 3 files to /fake/userData/heap-snapshots')
+    expect(fake.callsTo('heapSnapshotSave')).toHaveLength(1)
+  })
 })

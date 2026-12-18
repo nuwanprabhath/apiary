@@ -1,12 +1,14 @@
+import { join } from 'node:path'
 import { shell } from 'electron'
 import { log } from '../../log/logger'
+import type { HeapSnapshots } from '@shared/domain/log'
 import type { Handlers, Listeners } from '../registrar'
 
-type HandledKeys = 'logStatus' | 'logReveal' | 'logClear'
+type HandledKeys = 'logStatus' | 'logReveal' | 'logClear' | 'heapSnapshotSave'
 type ListenedKeys = 'logWrite'
 
 /** The diagnostic log's own IPC surface — see CLAUDE.md "The diagnostic log". */
-export function logHandlers(): {
+export function logHandlers(deps: { saveHeapSnapshots: (() => Promise<HeapSnapshots>) | null }): {
   handlers: Pick<Handlers, HandledKeys>
   listeners: Pick<Listeners, ListenedKeys>
 } {
@@ -22,6 +24,12 @@ export function logHandlers(): {
         const error = await shell.openPath(dir)
         if (error !== '') shell.showItemInFolder(dir)
         return dir
+      },
+      heapSnapshotSave: async () => {
+        if (deps.saveHeapSnapshots === null) throw new Error('Heap snapshots are not available here.')
+        const saved = await deps.saveHeapSnapshots()
+        shell.showItemInFolder(join(saved.dir, saved.files[0] ?? ''))
+        return saved
       },
     },
     listeners: {

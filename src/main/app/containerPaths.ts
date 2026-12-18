@@ -37,6 +37,8 @@ export interface ContainerPaths {
   playbookSessionsDir: string
   /** What worker sessions escalated to Regent (`main/escalations/escalationStore.ts`). */
   escalationsFile: string
+  /** The last heap snapshots saved from Settings → Diagnostics (`main/exec/heapSnapshots.ts`); each save replaces them. */
+  heapSnapshotsDir: string
 }
 
 export function containerPaths(
@@ -67,5 +69,6 @@ export function containerPaths(
     playbooksFile: join(userData, 'playbooks.json'),
     playbookSessionsDir: join(userData, 'playbooks', 'sessions'),
     escalationsFile: join(userData, 'escalations.json'),
+    heapSnapshotsDir: join(userData, 'heap-snapshots'),
   }
 }

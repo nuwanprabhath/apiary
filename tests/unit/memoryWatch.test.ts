@@ -8,7 +8,7 @@ const USER = '/user.slice/user-1000.slice/user@1000.service'
 const psi = (full: number): string => `some avg10=${String(full + 5)} avg60=1.00 avg300=0.50 total=1\nfull avg10=${full.toFixed(2)} avg60=0.80 avg300=0.40 total=1\n`
 
 /** A Linux watch over `files` (path to text) and a `ps` table, on a clock the test moves. */
-function watch(o: { files: Record<string, string>; ps?: string; live: LiveProcess[]; platform?: NodeJS.Platform; heap?: { used_heap_size: number; heap_size_limit: number } }) {
+function watch(o: { files: Record<string, string>; ps?: string; live: LiveProcess[]; platform?: NodeJS.Platform; heap?: { used_heap_size: number; heap_size_limit: number }; privateKb?: number | null }) {
   const clock = { now: 0 }
   const timers: { fn: () => void; ms: number }[] = []
   const w = new MemoryWatch({
@@ -18,6 +18,9 @@ function watch(o: { files: Record<string, string>; ps?: string; live: LiveProces
     apiaryKb: () => 800 * 1024,
     heap: () => o.heap ?? { used_heap_size: 500 * 1048576, heap_size_limit: 4096 * 1048576 },
     windowKb: () => [{ pid: 77, kb: 300 * 1024 }],
+    externalBytes: () => 7 * 1048576,
+    threadHeaps: () => Promise.resolve([{ name: 'search', usedBytes: 12 * 1048576 }, { name: 'screen', usedBytes: 5 * 1048576 }]),
+    privateKb: () => Promise.resolve(o.privateKb === undefined ? 1130 * 1024 : o.privateKb),
     readText: (path) => Promise.resolve(o.files[path] ?? null),
     now: () => clock.now,
     setTimer: (fn, ms) => { timers.push({ fn, ms }); return () => {} },
@@ -90,6 +93,16 @@ describe('memory watch', () => {
     clock.now = 3 * WARN_COOLDOWN_MS
     await w.tick()
     expect(warned).toHaveLength(2)
+  })
+
+  it("counts what main's heap leaves out: memory outside it, each worker thread's heap, and the private memory freed pages still hold", async () => {
+    const { w } = watch({ files: {}, live: [], heap: { used_heap_size: 20 * 1048576, heap_size_limit: 4096 * 1048576 } })
+    const sample = await w.tick()
+    expect(sample?.mainExternalMb).toBe(7)
+    expect(sample?.threads).toEqual([{ name: 'search', mb: 12 }, { name: 'screen', mb: 5 }])
+    expect(sample?.mainPrivateMb).toBe(1130)
+    const unknown = await watch({ files: {}, live: [], privateKb: null }).w.tick()
+    expect(unknown?.mainPrivateMb).toBeNull()
   })
 
   it('outside a user manager it reads the system pressure; on macOS there is none and process trees come from ps', async () => {

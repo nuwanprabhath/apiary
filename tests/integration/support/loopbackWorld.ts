@@ -52,6 +52,7 @@ import { fakeContents, fakeWindow, loopback, resetLoopback } from './electronLoo
 import { CloseGuard } from '../../../src/main/windows/closeConfirm'
 import { sendEvent } from '../../../src/main/windows/sendEvent'
 import { loopbackConnectingOutside, seedRemoteHosts } from './remoteHome'
+import { saveHeapSnapshots } from '../../../src/main/exec/heapSnapshots'
 
 /**
  * The world both contract loopbacks run in (`contract.test.ts`, `remoteContract.test.ts`): the
@@ -304,6 +305,7 @@ export async function buildLoopbackWorld(
     onAutoImportIntervalChange: null, sessionLayoutStore: null, layoutFlushCoordinator: null,
     router: extras.router ?? null,
     hostDirectory,
+    saveHeapSnapshots: () => saveHeapSnapshots(join(home, 'heap-snapshots')),
     service,
     chat: service.chat,
     plugins: service.plugins,

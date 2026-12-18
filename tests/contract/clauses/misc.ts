@@ -72,6 +72,13 @@ export function defineMiscClauses(ctx: Ctx): void {
       ctx.api.logWrite('info', 'ipc', 'a line from the contract')
       ctx.api.logWrite('info', 'ipc', 'with fields', { count: 3 })
     })
+
+    it('saves heap snapshots, main first, and names the files it wrote in the folder it reports', async () => {
+      const saved = await ctx.api.heapSnapshotSave()
+      expect(saved.files[0]).toBe('main.heapsnapshot')
+      expect(saved.files.every((f) => f.endsWith('.heapsnapshot'))).toBe(true)
+      expect(saved.dir.endsWith('heap-snapshots')).toBe(true)
+    })
   })
 
   describe('requests', () => {

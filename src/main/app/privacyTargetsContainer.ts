@@ -1,5 +1,4 @@
 import { dialog } from 'electron'
-import { readFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { AppSettings } from '../settings'
 import type { AppService } from '../appService'
@@ -14,6 +13,8 @@ import type { ResidentService } from '../residents/residentService'
 import type { SlackBridge } from '../slack/slackBridge'
 import type { SessionStore } from '../store/sessionStore'
 import { ImageStore } from '../media/imageStore'
+import { imagesNamedIn } from '../media/referencedImages'
+import { clearHeapSnapshots } from '../exec/heapSnapshots'
 import { ResidentSpace } from '../residents/residentSpace'
 import { log } from '../log/logger'
 import { errorMessage } from '@shared/errors'
@@ -34,25 +35,6 @@ export interface PrivacyTargetsHost {
   proactive: ProactiveParts
   escalations: Pick<EscalationsParts, 'privacy'>
   proactiveRuntime: Pick<ProactiveRuntime, 'engine'>
-}
-
-const PASTED_IMAGE_NAME = /pasted-images[\\/]+([\w.-]+\.(?:png|jpe?g|gif|webp))/g
-
-/**
- * Image names any of these transcripts last modified at or after `sinceMs` mention; a transcript that
- * cannot be read keeps nothing alive.
- */
-async function imagesNamedIn(files: string[], sinceMs: number): Promise<Set<string>> {
-  const names = new Set<string>()
-  for (const file of files) {
-    let text: string
-    try {
-      if ((await stat(file)).mtimeMs < sinceMs) continue
-      text = await readFile(file, 'utf8')
-    } catch { continue }
-    for (const m of text.matchAll(PASTED_IMAGE_NAME)) if (m[1] !== undefined) names.add(m[1])
-  }
-  return names
 }
 
 function clearSessionMetadata(store: SessionStore): void {
@@ -102,7 +84,7 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
       proactiveData: { paths: [paths.proactiveFile, paths.proactiveActionsFile], run: async () => { proactive.service.forgetAll(); c.proactiveRuntime.engine.quiet() } },
       searchIndex: { paths: [join(dirname(paths.dbPath), 'search.db')], run: () => c.service.rebuildSearchIndex() },
       digests: { paths: [paths.knowledgeDbPath], run: () => knowledge.digester.reset() },
-      logs: { paths: [join(paths.userData, 'logs')], run: async () => { log.clear() } },
+      logs: { paths: [join(paths.userData, 'logs'), paths.heapSnapshotsDir], run: async () => { log.clear(); await clearHeapSnapshots(paths.heapSnapshotsDir) } },
       residentHistory: {
         paths: [paths.residentsDir, paths.escalationsFile],
         run: async () => {

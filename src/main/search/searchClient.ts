@@ -1,4 +1,5 @@
-import { Worker } from 'node:worker_threads'
+import type { Worker } from 'node:worker_threads'
+import { startThread } from '../exec/threads'
 import { errorMessage } from '@shared/errors'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -33,7 +34,7 @@ export class SearchClient {
       // the `main` build inputs in electron.vite.config.ts).
       const here = dirname(fileURLToPath(import.meta.url))
       const path = this.workerPath ?? join(here, 'searchWorker.js')
-      const worker = new Worker(path, { workerData: { dbPath: this.dbPath } })
+      const worker = startThread('search', path, { workerData: { dbPath: this.dbPath } })
       worker.on('message', (r: { id: number; ids?: string[] }) => {
         const resolve = this.pending.get(r.id)
         if (resolve === undefined) return

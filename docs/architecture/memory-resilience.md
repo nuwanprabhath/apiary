@@ -51,8 +51,13 @@ Why a scope per child, and what was ruled out: [ADR-0025](../adr/0025-each-long-
    it tells Regent the heaviest processes, at most once per 10 minutes, so it can stop work before
    oomd does. It also reads main's own V8 heap: at 85% of `heap_size_limit` it warns Regent the
    same way and within the same cooldown, since past the limit main itself aborts. It logs a sample
-   every 5 minutes, and every sample under pressure, under scope `memory`, with main's heap and each
-   window's renderer memory.
+   every 5 minutes, and every sample under pressure, under scope `memory`, with main's heap, its
+   memory outside the heap (`mainExternalMb`), each worker thread's own heap (`threads`, from
+   `src/main/exec/threads.ts`: the search and screen workers), main's private memory
+   (`mainPrivateMb`, the footprint on macOS) and each window's renderer memory. A private figure far
+   above the heap means memory main freed is still held: macOS keeps the compressed pages of a large
+   heap V8 has released. To see what a heap holds, Settings → Diagnostics saves a heap snapshot of
+   main and each thread (`src/main/exec/heapSnapshots.ts`).
 
 6. **End the whole tree** (`src/main/exec/processTree.ts`, `ProcessIsolation.beforeKill`). Claude
    Code starts each tool command in a session of its own, so a signal to the agent or its process
