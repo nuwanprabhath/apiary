@@ -98,6 +98,10 @@ async function expectCopyAndCard(root: Element): Promise<void> {
   for (const a of root.querySelectorAll('a[href]')) {
     const copy = a.closest('.ref-link-wrap')?.querySelector('button[data-ref-copy]') ?? null
     expect(copy?.getAttribute('data-ref-copy'), `copy button of ${a.textContent}`).toBe(a.textContent)
+    // Away first, so the link is hovered itself and not through another card: the last link's, or the
+    // sidebar row's that the click left the pointer on, which a slow machine opens on the way here.
+    await mouse.move(1, window.innerHeight - 1)
+    await until(() => document.querySelector('.hover-card') === null)
     await hover(a)
     const want = `MR ${a.textContent.split('!')[1] ?? ''}`
     try {
@@ -105,9 +109,6 @@ async function expectCopyAndCard(root: Element): Promise<void> {
     } catch (e) {
       throw new Error(`no card titled ${want}: ${whatIsUnder(a)}`, { cause: e })
     }
-    // Away first, so the next link is hovered itself and not through this one's card.
-    await mouse.move(1, window.innerHeight - 1)
-    await until(() => document.querySelector('[data-testid="reference-card"]') === null)
   }
 }
 

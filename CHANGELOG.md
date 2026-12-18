@@ -4,7 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.116.0] - 2026-12-18
+## [1.116.1] - 2026-12-18
+
+### Fixed
+
+- The reference-card test no longer fails on a slow machine: it moved the pointer away after each
+  link, so a card left open by the sidebar row the click left the pointer on could still be the one
+  hovered. It now moves away and waits for no card before hovering each link.
+
+## [1.116.0] - 2026-12-18 (not released on its own: shipped in 1.116.1)
 
 ### Added
 
