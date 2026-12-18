@@ -32,6 +32,7 @@ export interface ResidentHost {
   onTurnEnded: (r: Resident, origin: ResidentTurnOrigin, text: string, quiet: string | null) => void
   /** A resident's claude reported the default account's limits. */
   onLimits: (limits: ReportedLimits) => void
+  onToolError: (r: Resident, e: { tool: string; text: string; novel: boolean }) => void
 }
 
 /** A resident record for `config`, with its space and its chat (not started). */
@@ -64,6 +65,7 @@ export function createResident(config: ResidentConfig, host: ResidentHost): Resi
     onTurnStarting: (origin) => { if (kind.turnGuard === true) host.writeTurnOrigin(space.dir, origin) },
     onKilled: (cause) => { host.onKilled(created, cause) },
     onLimits: host.onLimits,
+    onToolError: (e) => { host.onToolError(created, e) },
     ...(host.spawn !== undefined ? { spawn: host.spawn } : {}),
     ...(host.isolation !== undefined ? { isolation: { isolation: host.isolation, residentId: config.id } } : {}),
   })

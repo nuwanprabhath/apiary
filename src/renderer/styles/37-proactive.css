@@ -91,6 +91,8 @@
 .proactive-entry-kind { min-width: 0; overflow-wrap: anywhere; }
 .proactive-entry-time { flex-shrink: 0; }
 .proactive-entry[data-kind="shadow"] { border-style: dashed; }
+.proactive-entry[data-kind="refused"] { border-left-color: var(--warning); }
+.proactive-section-head { margin: 0; color: var(--muted); font-size: inherit; font-weight: 600; }
 .proactive-goal[data-status="confirmed"] { border-left-color: var(--accent); }
 .proactive-goal[data-status="inferred"] { border-left-color: var(--muted); }
 .proactive-suggestion { border-left-color: var(--accent); }

@@ -1,5 +1,5 @@
 import type {
-  ResidentAttention, ResidentConfig, ResidentKindId, ResidentKindInfo, ResidentMessage, ResidentMessagePush, ResidentPermissionRequest, ResidentStatus, ResidentTurn, ResidentTurnOrigin, SessionHit,
+  ResidentAttention, ResidentConfig, ResidentKindId, ResidentKindInfo, ResidentMessage, ResidentMessagePush, ResidentPermissionRequest, ResidentRefused, ResidentStatus, ResidentTurn, ResidentTurnOrigin, SessionHit,
 } from '@shared/domain/residents'
 import type { PrivacyFeature } from '@shared/domain/privacy'
 import { beforeCycle, overLimit } from './residentUsage'
@@ -17,7 +17,7 @@ import { approvalControlFor } from './approvalControl'
 import { kindInfos, kindOf, newResident, unknownKindFilter, type ResidentKind } from './kinds'
 import { McpServer } from './mcp/server'
 import type { DeskControls } from './mcp/deskControl'
-import type { ResidentControl, ToolDeps } from './mcp/toolKit'
+import type { ToolDeps } from './mcp/toolKit'
 import { runCommand, type RunCommand } from './quickActionCommand'
 import { requireFolderOption, runInSpace, runKindAction, storeFolderOption } from './residentQuickAction'
 import { ticketControl } from './residentTickets'
@@ -26,7 +26,7 @@ import { ResidentDigest } from './residentDigest'
 import { createResident, type ResidentHost } from './residentCreate'
 import { ResidentOutside, type NoteInput, type ResidentName } from './residentDelegation'
 import { Listeners } from './residentListeners'
-import { residentStatusReport } from './residentStatusReport'
+import { residentControl } from './residentControl'
 import { isOnDuty } from '@shared/residentSchedule'
 import { ResidentClock, lifecycleStep } from './residentLifecycle'
 import { PendingChecks } from './pendingChecks'
@@ -120,6 +120,7 @@ export class ResidentService {
   private desk: DeskControls | null = null
   private readonly digest: ResidentDigest
   private readonly turnEnded = new Listeners<[ResidentTurn]>()
+  private readonly refused = new Listeners<[ResidentRefused]>()
   private readonly kindSignals = new Listeners<[string, string]>()
   private readonly recovery = new ResidentRecovery({
     now: () => this.now().getTime(),
@@ -137,7 +138,10 @@ export class ResidentService {
     this.runnable = unknownKindFilter(this.kindOf, (c) => { log.warn('residents', 'unknown resident kind, not running it', { resident: c.id, kind: c.kind }) })
     this.server = new McpServer({
       version: deps.version,
-      tools: { ...deps.tools, knowledge: deps.knowledge, residents: this.control(), desk: () => this.desk, approval: approvalControlFor((id) => this.require(id), (r, argv, extraEnv) => this.runIn(r, argv, extraEnv)) },
+      tools: { ...deps.tools, knowledge: deps.knowledge, residents: residentControl({
+        require: (id) => this.require(id), all: () => this.residents.values(), now: () => this.now(), statusOf: (r, now) => this.statusOf(r, now),
+        digest: deps.digest, awayRange: deps.awayRange, setAttention: (id, a) => { this.setAttention(id, a) }, outside: this.outside,
+      }), desk: () => this.desk, approval: approvalControlFor((id) => this.require(id), (r, argv, extraEnv) => this.runIn(r, argv, extraEnv)) },
       capabilitiesOf: (id) => this.residents.get(id)?.kind.capabilities ?? null,
       spaceOf: (id) => this.require(id).space,
       onToolCall: (id, tool, args) => { this.residents.get(id)?.chat.toolCalled(tool, args) },
@@ -213,6 +217,9 @@ export class ResidentService {
 
   /** Every finished turn of every resident. Returns how to remove the listener. */
   onTurnEnded(listener: (e: ResidentTurn) => void): () => void { return this.turnEnded.add(listener) }
+
+  /** Each of a resident's own tool calls that came back refused or failed. */
+  onRefusal(listener: (e: ResidentRefused) => void): () => void { return this.refused.add(listener) }
 
   /** The stdout of a kind's `signals` command, after each of its cycle turns. Returns how to remove the listener. */
   onKindSignals(listener: (residentId: string, stdout: string) => void): () => void { return this.kindSignals.add(listener) }
@@ -295,25 +302,6 @@ export class ResidentService {
     return this.residents.get(id) ?? noResident(id)
   }
 
-  /** What the `apiary_status` and attention tools reach, for the resident their token names. */
-  private control(): ResidentControl {
-    return {
-      statusText: (id) => {
-        const r = this.require(id)
-        const now = this.now()
-        const others = [...this.residents.values()].filter((o) => o !== r).map((o) => this.statusOf(o, now))
-        return residentStatusReport(r, { now, self: this.statusOf(r, now), others, digest: this.deps.digest, awayRange: this.deps.awayRange })
-      },
-      setAttention: (id, attention) => { this.setAttention(id, attention) },
-      names: () => this.names(),
-      ask: (from, to, text) => this.ask(from, to, text),
-      check: (from, to) => this.check(from, to),
-      setActivity: (id, text) => { this.require(id).chat.setOwnActivity(text) },
-      kindOf: (id) => this.outside.kindOf(id),
-      currentOrigin: (id) => this.outside.currentOrigin(id),
-    }
-  }
-
   /** Runs the kind's `pending` command for an enabled resident that is set up; the badge shows its answer. */
   private checkPending(r: Resident): void {
     const check = r.kind.pending
@@ -390,6 +378,10 @@ export class ResidentService {
       claudeBin: this.deps.claudeBin,
       launchEnv: this.deps.launchEnv,
       onLimits: (limits) => { this.deps.reportLimits?.(limits) },
+      onToolError: (r, e) => {
+        this.refused.emit({ residentId: r.config.id, ...e })
+        this.statusChanged()
+      },
       titleOf: (sessionId) => this.deps.tools.session(sessionId)?.title ?? null,
       now: this.now,
       spawn: this.deps.spawn,

@@ -1,4 +1,4 @@
-import { MAX_WATCHING, isSubjectRef, type SubjectRef } from '@shared/domain/proactive'
+import { CHECK_BACK_ABOUT_MAX, MAX_WATCHING, isSubjectRef, type SubjectRef } from '@shared/domain/proactive'
 import { isPersonsTurn } from '@shared/domain/residents'
 import { DAY_NAMES } from '@shared/residentSchedule'
 import { TIME_RE } from '@shared/settings/residents'
@@ -98,13 +98,14 @@ export const GOAL_TOOLS: Tool[] = [
   tool<{ at: number; about: string; subject?: SubjectRef }>({
     name: 'remind_me_at', capability: OFFER,
     description: "Wake yourself at a time (in the future, within 7 days; give it with the user's offset, e.g. 2026-12-16T17:30:00+10:30: one without an offset is read as the user's local time) to look at something again. For something that repeats, use set_routine instead.",
-    inputSchema: { type: 'object', properties: { at: { type: 'string' }, about: { type: 'string', maxLength: 300 }, subject: { type: 'object' } }, required: ['at', 'about'], additionalProperties: false },
+    inputSchema: { type: 'object', properties: { at: { type: 'string' }, about: { type: 'string', maxLength: CHECK_BACK_ABOUT_MAX }, subject: { type: 'object' } }, required: ['at', 'about'], additionalProperties: false },
     parse: (a) => {
-      const bad = unknownKey(a, ['at', 'about', 'subject'])
-      const about = text(a.about, 300)
+      // `text` is what Regent wrote when it guessed the argument's name; it means the same.
+      const bad = unknownKey(a, ['at', 'about', 'subject', 'text'])
+      const about = text(a.about ?? a.text, CHECK_BACK_ABOUT_MAX)
       const at = isoMs(a.at)
       if (bad !== null) return bad
-      if (about === null) return 'about is 1 to 300 characters.'
+      if (about === null) return `about is 1 to ${String(CHECK_BACK_ABOUT_MAX)} characters.`
       if (Number.isNaN(at) || at <= Date.now() || at > Date.now() + 7 * GOAL_DAY_MS) return 'at is an ISO time in the future, at most 7 days away.'
       if (a.subject !== undefined && !isSubjectRef(a.subject)) return 'subject is a subject reference.'
       return { at, about, ...(a.subject === undefined ? {} : { subject: a.subject }) }

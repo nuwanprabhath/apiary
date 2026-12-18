@@ -44,6 +44,7 @@ export function residentStatuses(state: FakeState): ResidentStatus[] {
       setupNeeded: kind.setup(c),
       hasTickets: kind.tickets !== undefined,
       cycle: cycleStatus(kind, c, { nextCycleAt: state.residentNextCycle.get(c.id) ?? null, running: busy && lastAsked === kind.cycle?.prompt, now }),
+      refusals: state.residentRefusals.get(c.id) ?? [],
     }
   })
 }

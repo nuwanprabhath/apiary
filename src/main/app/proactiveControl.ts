@@ -3,7 +3,7 @@ import { isPersonsTurn, type CardAnswer } from '@shared/domain/residents'
 import { errorMessage } from '@shared/errors'
 import { localizeTimes } from '@shared/time'
 import { COULD_NOT_ACT_PREFIX, type Goal, type NewOfferInput, type Offer, type OfferAction, type Routine, type OfferAnswer, type SubjectRef } from '@shared/domain/proactive'
-import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
+import { awayPhase, type ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { ProactiveDeskControl } from '../desk/deskPiece'
 import type { CiJobs, GuardRefusal, ProactiveControl } from '../residents/mcp/toolKit'
 import type { Engine } from '../proactive/engine'
@@ -251,5 +251,6 @@ export function deskControl(d: DeskControlDeps): ProactiveDeskControl {
     posted: (offerId) => d.service.offers.get(offerId)?.slack !== undefined,
     nameUsers: () => d.settings().nameUsersInSlack,
     enabled: () => d.settings().enabled,
+    onHoliday: () => awayPhase(d.settings().away, localDate(new Date(d.now()))) === 'now',
   }
 }

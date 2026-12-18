@@ -99,7 +99,9 @@ describe('the goal tools', () => {
     for (const bad of [new Date(NOW - 1000).toISOString(), new Date(NOW + 8 * 86400_000).toISOString(), 'soon']) {
       expect((await call('remind_me_at', { at: bad, about: 'x' })).isError).toBe(true)
     }
-    expect((await call('remind_me_at', { at, about: 'x'.repeat(301) })).isError).toBe(true)
+    expect((await call('remind_me_at', { at, about: 'x'.repeat(1001) })).isError).toBe(true)
+    expect((await call('remind_me_at', { at, about: 'x'.repeat(1000) })).isError).toBe(false)
+    expect((await call('remind_me_at', { at, text: 'the same as about' })).isError).toBe(false)
     expect((await call('remind_me_at', { at, about: 'x', extra: 1 })).isError).toBe(true)
   })
 })

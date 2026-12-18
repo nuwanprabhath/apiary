@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Offer } from '@shared/domain/proactive'
 import { JsonStore } from '../../../src/main/fs/jsonStore'
 import { ProactiveStore, SAVE_MS } from '../../../src/main/proactive/proactiveStore'
+import { log } from '../../../src/main/log/logger'
 
 const offer = (id: string): Offer => ({
   id, createdAt: 1, expiresAt: 2, group: 'ciWrite', importance: 'minor', signalIds: [], subject: { type: 'job', project: 'g/p', id: 1 },
@@ -86,5 +87,16 @@ describe('ProactiveStore', () => {
     const s = new ProactiveStore(f)
     expect(s.read().offers.map((o) => o.id)).toEqual(['good'])
     expect(s.read().agentToken).toBe('sealed')
+  })
+  it('says how many records of each kind it dropped on load, so a loss after a restart is in the log', () => {
+    const f = files()
+    const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
+    writeFileSync(f.main, JSON.stringify({ version: 1, offers: [offer('good'), { id: 'bad' }], checkBacks: [{ id: 'c', at: 1, about: 'x'.repeat(5000) }] }))
+    new ProactiveStore(f)
+    expect(warn).toHaveBeenCalledWith('proactive', 'records dropped on load', { offers: 1, checkBacks: 1 })
+    warn.mockClear()
+    new ProactiveStore(files())
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
   })
 })

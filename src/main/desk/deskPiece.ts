@@ -43,6 +43,8 @@ export interface ProactiveDeskControl {
   nameUsers(): boolean
   /** Whether proactive mode is on now; the commands answer "Proactive mode is off." while it is not. */
   enabled(): boolean
+  /** Whether today is inside the person's holiday ("Away" in Proactive settings), whether or not proactive mode is on. */
+  onHoliday(): boolean
 }
 
 /** One `claude auth login` run (`accounts/claudeLogin.ts`'s `ClaudeLogin`). */

@@ -15,7 +15,7 @@ const regent: ResidentConfig = {
 const regentStatus = (extra: Partial<ResidentStatus> = {}): ResidentStatus => ({
   id: 'regent', kind: REGENT_KIND, name: 'Regent', enabled: true, state: 'idle', activity: null, phase: null, progress: null, onDuty: true,
   appearance: { glyph: 'bee', palette: 'gold', animation: 'halo' }, digest: null, digestPaused: null, attention: null, pending: null,
-  permissions: [], quickActions: [], setupNeeded: null, hasTickets: false, cycle: null, ...extra,
+  permissions: [], quickActions: [], setupNeeded: null, hasTickets: false, cycle: null, refusals: [], ...extra,
 })
 
 async function open(section: string, residents: ResidentConfig[], arrange?: (f: FakeApiary) => void): Promise<FakeApiary> {

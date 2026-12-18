@@ -32,7 +32,7 @@ describe('UI: Settings → Residents', () => {
     fake.emit('residentsChanged', [
       { id: 'regent', kind: REGENT_KIND, name: 'Regent', enabled: true, state: 'idle', activity: null, phase: null, progress: null, onDuty: true,
         appearance: { glyph: 'bee', palette: 'gold', animation: 'halo' }, digest: null, digestPaused: 'consent', attention: null, pending: null,
-        permissions: [], quickActions: [], setupNeeded: null, hasTickets: false, cycle: null },
+        permissions: [], quickActions: [], setupNeeded: null, hasTickets: false, cycle: null, refusals: [] },
       mrDeskStatus('idle', { cycle: { everyMinutes: 15, nextAt: null, running: false, paused: 'consent' } }),
     ])
     await until(() => document.querySelector('[data-testid="resident-digest-paused-regent"]') !== null)
@@ -57,7 +57,7 @@ describe('UI: Settings → Residents', () => {
     const { fake } = await openResidents([regent])
     fake.emit('residentsChanged', [{
       id: 'regent', kind: REGENT_KIND, name: 'Regent', enabled: true, state: 'working', activity: 'Reading', phase: null, progress: null, onDuty: true,
-      appearance: { glyph: 'bee', palette: 'gold', animation: 'halo' }, digest: { done: 612, total: 840 }, digestPaused: null, attention: null, pending: null, permissions: [], quickActions: [], setupNeeded: null, hasTickets: false, cycle: null,
+      appearance: { glyph: 'bee', palette: 'gold', animation: 'halo' }, digest: { done: 612, total: 840 }, digestPaused: null, attention: null, pending: null, permissions: [], quickActions: [], setupNeeded: null, hasTickets: false, cycle: null, refusals: [],
     }])
     await until(() => (document.body.textContent ?? '').includes('Digested 612 of 840 sessions'))
     await reviewUi('residents mid-digest', { widths: WIDTHS })

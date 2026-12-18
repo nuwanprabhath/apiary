@@ -14,7 +14,7 @@ function control(given: Offer[] = [], reply: string | null = null) {
   const c: ProactiveDeskControl = {
     offerByThread: (ts) => offers.find((o) => o.slack?.ts === ts) ?? null,
     answer: (id, a) => { answered.push({ id, a }); return reply },
-    nameUsers: () => false, setOffToday: () => undefined, pause: () => undefined, brief: () => Promise.resolve(), goals: () => [], enabled: () => true,
+    nameUsers: () => false, setOffToday: () => undefined, pause: () => undefined, brief: () => Promise.resolve(), goals: () => [], enabled: () => true, onHoliday: () => false,
     recordPost: (id, channel, ts) => { recorded.push({ id, channel, ts }) },
     posted: (id) => recorded.some((r) => r.id === id),
   }
@@ -152,7 +152,7 @@ describe('proactive desk', () => {
       answer: (id) => { answered.push(id); return null },
       recordPost: (id, channel, ts, shown) => { const o = offers.find((x) => x.id === id); if (o !== undefined) o.slack = { channel, ts, ...shown } },
       posted: (id) => offers.some((o) => o.id === id && o.slack !== undefined),
-      nameUsers: () => false, setOffToday: () => undefined, pause: () => undefined, brief: () => Promise.resolve(), goals: () => [], enabled: () => true,
+      nameUsers: () => false, setOffToday: () => undefined, pause: () => undefined, brief: () => Promise.resolve(), goals: () => [], enabled: () => true, onHoliday: () => false,
     }
     proactiveDesk({ ...w.parts, proactive: c })
     await postBrief(w.bridge, c, { nightlies: [], doneForYou: [], goalsAtRisk: [], offers }, opts)

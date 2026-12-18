@@ -7,6 +7,7 @@ import { PRIVACY_FEATURES, type PrivacyFeature } from '@shared/domain/privacy'
 import { REGENT_KIND } from '@shared/domain/residents'
 import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
 import { createDriving } from '../../../src/main/app/drivingContainer'
+import { createEscalations, type EscalationsParts } from '../../../src/main/app/escalationsContainer'
 import { parseLibraryState } from '@shared/libraryState'
 import { createProactive, createProactiveRuntime, wireInvestigations, type ProactiveRuntime } from '../../../src/main/app/proactiveContainer'
 import { investigationStarter } from '../../../src/main/app/proactiveStarts'
@@ -47,6 +48,8 @@ export interface World {
   settings: SettingsService
   runtime: ProactiveRuntime
   proactive: ReturnType<typeof createProactive>
+  /** Escalations from worker sessions, wired to Regent as the app wires them. */
+  escalations: EscalationsParts
   driver: ReturnType<typeof createDriving>
   chat: ReturnType<typeof buildServices>['service']['chat']
   /** Polls Slack once. */
@@ -101,6 +104,13 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
     store: built.store, chat: built.service.chat, git: built.git, catalog: built.catalog,
     tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] }, sendPrompt: (ptyId, text) => built.service.sendPrompt(ptyId, text),
   })
+  // As container.ts wires it: Regent is built below, so the escalations reach it late.
+  let residentsLate: ResidentService | null = null
+  const escalations = createEscalations({
+    paths: { escalationsFile: join(home, 'escalations.json') }, titleOf: (id) => built.store.getSession(asSessionId(id))?.title ?? null,
+    residents: () => { if (residentsLate === null) throw new Error('residents not built yet'); return residentsLate },
+    send: (id, text) => driver.send(asSessionId(id), text),
+  })
 
   const bin = join(home, 'claude')
   writeFileSync(bin, `#!/bin/sh\nexec node ${JSON.stringify(RESIDENT_CLAUDE)} "$@"\n`)
@@ -132,9 +142,11 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
     tools: {
       session: (id) => { const s = built.store.getSession(id); return s === null || s.archived ? null : { title: s.title ?? s.firstPrompt ?? 'Untitled session' } },
       openSession: () => {}, openTabs: () => [], focusedWindow: () => null, proactive: () => control, ciJobs: () => runtime.ciJobs,
+      escalations: () => escalations.control,
     },
     onChanged: () => {}, onMessage: () => {}, version: '0.0.0', now: () => NIGHT,
   })
+  residentsLate = residents
   residents.start()
 
   const slack = fakeSlack()
@@ -182,7 +194,7 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
   }
 
   return {
-    home, repo, slack, bridge, residents, settings, runtime, proactive, driver, chat: built.service.chat, script,
+    home, repo, slack, bridge, residents, settings, runtime, proactive, escalations, driver, chat: built.service.chat, script,
     poll: () => { poll() },
     launches: () => { try { return readFileSync(launchLog, 'utf8').split('\n').filter((l) => l !== '') } catch { return [] } },
     glabCalls: () => glabLines().map((l) => l.args),

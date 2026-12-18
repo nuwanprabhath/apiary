@@ -44,6 +44,16 @@ describe('offer accepts near misses', () => {
     expect(offered[0]?.subject).toEqual(want ?? undefined)
   })
 
+  it.each([
+    [{ kind: 'sendToSession', sessionId: 's1', text: 'continue' }, { kind: 'sendToSession', sessionId: 's1', message: 'continue' }],
+    [{ kind: 'askResident', residentId: 'r', text: 'check' }, { kind: 'askResident', residentId: 'r', message: 'check' }],
+    [{ kind: 'ciJob', op: 'retry', project: 'g/p', jobId: '7' }, { kind: 'ciJob', op: 'retry', project: 'g/p', jobId: 7 }],
+  ])('choice %j, as send_to_session words it', async (choice, want) => {
+    offered.length = 0
+    const r = await call(offerTool, { ...base, subject: MR, choices: [choice] })
+    expect(r.isError).toBe(false)
+    expect(offered[0]?.choices).toEqual([want])
+  })
   it('still refuses the rest, naming the field and the valid values', async () => {
     const issue = await call(offerTool, { ...base, subject: { type: 'issue', id: 1 } })
     expect(issue.isError).toBe(true)
@@ -51,8 +61,11 @@ describe('offer accepts near misses', () => {
     expect(issue.text).toContain("{ type: 'mr', project: 'group/project', iid: 123 }")
     const group = await call(offerTool, { ...base, group: 'mr-1932', subject: MR })
     expect(group.text).toContain("group 'mr-1932' is not one of nudgeSession, investigate, ciWrite, mrViaSession, startWork")
-    const imp = await call(offerTool, { ...base, importance: 'high', subject: MR })
+    const imp = await call(offerTool, { ...base, importance: 'pressing', subject: MR })
     expect(imp.text).toContain('minor, important, urgent')
+    offered.length = 0
+    expect((await call(offerTool, { ...base, importance: 'high', subject: MR })).isError).toBe(false)
+    expect(offered[0]?.importance).toBe('important')
     const choice = await call(offerTool, { ...base, subject: MR, choices: [{ kind: 'nope' }] })
     expect(choice.text).toContain("choices[0]")
     expect(choice.text).toContain('sendToSession')

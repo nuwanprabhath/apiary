@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ResidentMessage } from '@shared/domain/residents'
@@ -73,5 +73,15 @@ describe('clearing notes and state ("Delete my data")', () => {
     expect(existsSync(join(space.dir, 'tka', 'config.json'))).toBe(true)
     expect(existsSync(join(space.dir, 'bin'))).toBe(true)
     expect(existsSync(outside)).toBe(true)
+  })
+})
+
+describe('the MCP config', () => {
+  it('asks Claude Code to load Apiary\'s tools up front, so no call is made against a schema it has not seen', () => {
+    const root = mkdtempSync(join(tmpdir(), 'apiary-space-'))
+    dirs.push(root)
+    const file = new ResidentSpace(root, 'regent').writeMcpConfig('http://127.0.0.1:1/mcp', 'token')
+    const config = JSON.parse(readFileSync(file, 'utf8')) as { mcpServers: Record<string, { alwaysLoad?: unknown }> }
+    expect(config.mcpServers.apiary?.alwaysLoad).toBe(true)
   })
 })

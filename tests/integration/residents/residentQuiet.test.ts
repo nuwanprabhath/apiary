@@ -66,3 +66,25 @@ describe('a turn that found nothing to do', () => {
     expect(space.loadHistory().some((m) => m.quiet === true)).toBe(false)
   })
 })
+
+describe('refused tool calls', () => {
+  it('counts each refused call by tool and wording, says when a kind is new, and shows the latest kind first', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'apiary-refused-'))
+    dirs.push(dir)
+    const space = new ResidentSpace(dir, 'regent')
+    const heard: { tool: string; novel: boolean }[] = []
+    const ended: ResidentTurnOrigin[] = []
+    const c = new ResidentChat({
+      space, name: () => 'Regent', claudeBin: () => FAKE, env: () => ({}), spawn: direct,
+      launch: async () => ({ mcpConfig: space.writeMcpConfig('http://127.0.0.1:1/mcp', 'token'), model: 'sonnet', systemPrompt: 'x', permissionMode: 'manual' }),
+      titleOf: () => null, onMessage: () => undefined, onActivity: () => undefined,
+      onTurnEnded: (origin) => { ended.push(origin) },
+      onToolError: (e) => { heard.push({ tool: e.tool, novel: e.novel }) },
+    })
+    chats.push(c)
+    await c.send('refused', null, { origin: 'proactive' })
+    await vi.waitFor(() => { expect(ended).toHaveLength(1) }, 5000)
+    expect(heard).toEqual([{ tool: 'mcp__apiary__offer', novel: true }, { tool: 'mcp__apiary__offer', novel: false }])
+    expect(c.refusals()).toEqual([{ tool: 'mcp__apiary__offer', reason: 'offer says: summary must be # to # characters (try #)', count: 2, lastAt: expect.any(Number) as number }])
+  })
+})

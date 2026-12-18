@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { regentPrompt } from '../../../src/main/residents/kinds'
+import { REGENT_KIND } from '@shared/domain/residents'
+import { kindOf, regentPrompt } from '../../../src/main/residents/kinds'
+import { toolsFor } from '../../../src/main/residents/mcp/tools'
+import type { ResidentCapability } from '../../../src/main/residents/kindTypes'
+
+const EVERY_CAPABILITY: Record<ResidentCapability, true> = {
+  'sessions.read': true, 'workspace.read': true, 'workspace.open': true, 'space.notes': true, 'apiary.status': true, 'resident.attention': true,
+  'gitlab.approve': true, 'sessions.drive': true, 'residents.delegate': true, 'slack.post': true, 'proactive.offer': true, 'gitlab.read': true, 'gitlab.ci': true,
+}
 
 const RULES = [
   'A message that begins [Proactive signals', 'A message that begins [Routine', 'A message that begins [Situation review]', 'A message that begins [Check-back', 'A message that begins [Offer answer',
@@ -15,6 +23,13 @@ const RULES = [
 ]
 
 describe("Regent's prompt", () => {
+  it('names only tools Regent has: list_escalations was named while its capability was missing', () => {
+    const every = toolsFor(Object.keys(EVERY_CAPABILITY) as ResidentCapability[]).map((t) => t.name)
+    const regents = new Set(toolsFor(kindOf(REGENT_KIND).capabilities).map((t) => t.name))
+    const named = every.filter((n) => new RegExp(`\\b${n}\\b`).test(regentPrompt()))
+    expect(named.length).toBeGreaterThan(10)
+    expect(named.filter((n) => !regents.has(n))).toEqual([])
+  })
   for (const r of RULES) it(`says: ${r}`, () => { expect(regentPrompt()).toContain(r) })
   it('puts the proactive block before Memory', () => {
     const p = regentPrompt()

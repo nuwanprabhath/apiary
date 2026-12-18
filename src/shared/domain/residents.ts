@@ -193,7 +193,15 @@ export interface ResidentStatus {
   hasTickets: boolean
   /** Its kind's cycle, or null for a kind without one. */
   cycle: ResidentCycle | null
+  /** Its tool calls that came back refused or failed since Apiary started, the latest kind first: a resident stuck on one shows here. */
+  refusals: ResidentRefusal[]
 }
+
+/** One kind of refused or failed tool call: the tool, the first line of what it answered (numbers as #), how often. */
+export interface ResidentRefusal { tool: string; reason: string; count: number; lastAt: number }
+
+/** A tool's name as a person reads it: Apiary's own without Claude Code's `mcp__apiary__` prefix. */
+export const apiaryToolName = (tool: string): string => (tool.startsWith('mcp__apiary__') ? tool.slice('mcp__apiary__'.length) : tool)
 
 export interface ResidentMessage {
   id: string
@@ -220,6 +228,9 @@ export type ResidentTurnOrigin = 'user' | 'slack' | 'note' | 'cycle' | 'own' | '
 export const isPersonsTurn = (origin: ResidentTurnOrigin): boolean => origin === 'user' || origin === 'slack'
 
 /** A finished turn of a resident, with its final assistant text ('' for none). */
+/** One refused or failed tool call of a resident (`ResidentService.onRefusal`); `novel` when its tool and wording are new since Apiary started. */
+export interface ResidentRefused { residentId: string; tool: string; text: string; novel: boolean }
+
 export interface ResidentTurn {
   residentId: string
   text: string

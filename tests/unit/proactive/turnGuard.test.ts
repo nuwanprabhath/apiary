@@ -143,6 +143,13 @@ describe('the proactive turn guard', () => {
       expect(await askSend('shift-1989', transcript([user([{ type: 'text', text: PEER.replace(/^[^\n]*\n/, '') }]), assistant]))).toBe('allow')
       expect(await askSend('shift-1989', transcript([{ type: 'attachment', attachment: { type: 'queued_command', prompt: PEER } }, assistant]))).toBe('allow')
     })
+    // What Regent's own jobs need, whoever started the turn: loading a tool's schema (ToolSearch was
+    // refused ten times in proactive turns, so Regent called its tools blind), reading, and Apiary's tools.
+    const JOB_TOOLS = ['ToolSearch', 'Read', 'Grep', 'Glob', 'mcp__apiary__offer', 'mcp__apiary__gitlab_read', 'mcp__apiary__answer_escalation', 'mcp__apiary__slack_post', 'mcp__apiary__remind_me_at']
+    it.each(['proactive', 'user', 'slack', 'note', 'cycle', 'own'])('lets every tool Regent\'s jobs need through in a %s turn', async (origin) => {
+      const decisions = await Promise.all(JOB_TOOLS.map(async (tool) => [tool, await ask(tool, fileOf(origin))]))
+      expect(decisions).toEqual(JOB_TOOLS.map((t) => [t, 'allow']))
+    })
     it('a file that is not JSON denies Bash', async () => {
       expect(await ask('Bash', fileWith('not json'))).toBe('deny')
       expect(hookDecision('unreadable', 'Bash')).toBe('deny')

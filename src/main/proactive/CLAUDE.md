@@ -29,6 +29,11 @@ default; shadow mode (offers recorded, nothing sent or run) on by default.
   [ADR-0028](../../../docs/adr/0028-proactive-regent-acts-only-after-yes.md) and
   [proactive-regent](../../../docs/architecture/proactive-regent.md). Tests: `gate.test.ts`, `turnGuard.test.ts`,
   `tests/integration/proactive/actOnlyAfterYes.test.ts`.
+- Regent's jobs stay possible in every origin: `tests/integration/proactive/regentJobs.test.ts` runs each job's tool in a
+  user, Slack, note and proactive turn, and `tests/integration/proactive/regentRestart.test.ts` writes everything at its largest and reads it back in
+  fresh stores. Calls Regent really made are replayed by `tests/unit/residents/regentRealCalls.test.ts` from
+  `tests/fixtures/regent/refusedCalls.json`; add new ones from a Regent transcript with
+  `node scripts/regent-refusals.mjs <transcript.jsonl> --merge` (free text is blanked), then set each one's verdict.
 
 - This folder imports only `exec`, `fs` and `log` (`MAIN_EDGES`). The rest of main (driving,
   residents, sessions) is reached through the interfaces in `ports.ts`, which the container fills.

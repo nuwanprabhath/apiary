@@ -335,8 +335,11 @@ export function isGoal(v: unknown): v is Goal {
     && isNum(v.createdAt) && Array.isArray(v.sources) && v.sources.every(isSubjectRef) && Array.isArray(v.watching) && v.watching.every(isSubjectRef)
 }
 
+/** The longest check-back note: the tool that takes it and the store that reads it back agree on it. */
+export const CHECK_BACK_ABOUT_MAX = 1000
+
 export function isCheckBack(v: unknown): v is CheckBack {
-  return isRecord(v) && isId(v.id) && isNum(v.at) && isBounded(v.about, 500) && (v.subject === undefined || isSubjectRef(v.subject))
+  return isRecord(v) && isId(v.id) && isNum(v.at) && isBounded(v.about, CHECK_BACK_ABOUT_MAX) && (v.subject === undefined || isSubjectRef(v.subject))
 }
 
 export function isActivityEntry(v: unknown): v is ActivityEntry {

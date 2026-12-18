@@ -83,6 +83,22 @@ describe("Regent's popup tabs", () => {
     await reviewUi('regent goals tab', { widths: [620, 1000], within: popup })
   })
 
+  it('Activity: refused calls above the entries, one with a long wording', async () => {
+    await renderApp({ proactive: STATE }, (f) => {
+      withRegent(f)
+      f.state.residentRefusals.set('regent', [
+        { tool: 'mcp__apiary__offer', reason: 'offer says: subject is not one of session, routine, checkBack, goal, pipeline, job, schedule, mr; give its type and id', count: 4, lastAt: NOW - 6e4 },
+        { tool: 'Bash', reason: 'Proactive turns act only through Apiary tools', count: 1, lastAt: NOW - 36e5 },
+      ])
+    })
+    await until(() => document.querySelector('[data-testid="resident-badge-regent"]') !== null)
+    await userEvent.click(document.querySelector('[data-testid="resident-badge-regent"]')!)
+    await until(() => document.querySelector('[data-testid="resident-popup"]') !== null)
+    await userEvent.click(document.querySelector('[data-testid="proactive-tab-activity"]')!)
+    await until(() => document.querySelector('[data-testid="activity-refusals"]') !== null)
+    await reviewUi('regent activity tab with refused calls', { widths: [620, 1000], within: popup })
+  })
+
   it('Activity: autonomous with Undo and a shadow entry', async () => {
     await open('activity')
     await until(() => document.querySelector('[data-testid="activity-tab"]') !== null)

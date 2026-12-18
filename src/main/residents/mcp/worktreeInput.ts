@@ -21,3 +21,8 @@ export function parseWorktree(v: unknown): WorktreeCreateRequest | null | string
   }
   return { name, branch: { kind: 'local', branch } }
 }
+
+/** What an offer's startSession keeps of a worktree request: its name and the branch it is on. */
+export function optionalWorktree(w: WorktreeCreateRequest | null): { worktree?: { name: string; branch: string } } {
+  return w === null || (w.branch.kind !== 'new' && w.branch.kind !== 'local') ? {} : { worktree: { name: w.name, branch: w.branch.branch } }
+}

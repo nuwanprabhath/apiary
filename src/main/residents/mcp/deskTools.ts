@@ -3,7 +3,7 @@ import { asSessionId, type SessionId } from '@shared/domain/ids'
 import { notProactive, withDesk, withWrite } from './deskGuard'
 import { ANSWER_PROMPT_DESCRIPTION, ANSWER_PROMPT_PROPERTIES, answerAsMessage, driveAnswer, parseAnswerPrompt, type AnswerArgs } from './answerPromptInput'
 import { sendAnswer } from './sendAnswer'
-import { folderLine, NAME_MAX, parseWorktree } from './worktreeInput'
+import { folderLine, NAME_MAX, optionalWorktree, parseWorktree } from './worktreeInput'
 import { fail, ok, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
 import type { OfferAction } from '@shared/domain/proactive'
 
@@ -19,10 +19,6 @@ const sessionIdSchema = { sessionId: { type: 'string', description: 'A session i
 function optionalTask(v: unknown): string | null | { problem: string } {
   if (v === undefined || v === null) return null
   return typeof v === 'string' && TASK_ID.test(v) ? v : { problem: TASK_HELP }
-}
-
-function optionalWorktree(w: WorktreeCreateRequest | null): { worktree?: { name: string; branch: string } } {
-  return w === null || (w.branch.kind !== 'new' && w.branch.kind !== 'local') ? {} : { worktree: { name: w.name, branch: w.branch.branch } }
 }
 
 /** The resident's id for the name the agent gave; the name itself when none matches (the call then fails on its own). */
@@ -73,7 +69,8 @@ export const DESK_TOOLS: Tool[] = [
     inputSchema: { type: 'object', properties: { ...sessionIdSchema, text: { type: 'string' }, ...taskIdSchema, ...offerIdSchema }, required: ['sessionId', 'text'] },
     parse: (a) => {
       const base = parseSessionTask(a)
-      const body = text(a.text, DESK_TEXT_MAX)
+      // An offer's choice calls it `message`, so Regent sometimes does here too.
+      const body = text(a.text ?? a.message, DESK_TEXT_MAX)
       if (typeof base === 'string') return base
       return body === null ? `text is 1 to ${String(DESK_TEXT_MAX)} characters.` : { ...base, text: body, offerId: offerIdOf(a) }
     },

@@ -8,17 +8,19 @@ import { withAnswer, quietTrigger, sentMessage, type SendShape } from './residen
 import { exitReason } from './residentExit'
 import { residentFlags, type ResidentLaunch } from './residentFlags'
 import { updateAttention } from './updateAttention'
-import { type CardAnswer, type ResidentMessage, type ResidentPermissionRequest, type ResidentTurnOrigin } from '@shared/domain/residents'
+import { type CardAnswer, type ResidentMessage, type ResidentPermissionRequest, type ResidentRefusal, type ResidentTurnOrigin } from '@shared/domain/residents'
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { DeathCause, ProcessIsolation } from '../exec/processIsolation'
 import { spawnLoginShell, type LoginShellSpawn, type PipedLoginShell } from '../exec/spawnLoginShell'
 import { rateLimitsOf, type ReportedLimits } from '../chat/rateLimits'
-import { backgroundTasksOf, controlLine, parseLine, permissionReply, permissionRequestOf, replayedTextsOf, userLine, type Line, type PendingPermission } from '../chat/protocol'
+import { backgroundTasksOf, controlLine, parseLine, permissionReply, permissionRequestOf, replayedTextsOf, userLine, type Line } from '../chat/protocol'
 import { EMIT_EVERY_MS, INTERRUPT_SETTLE_MS, STDERR_TAIL, STOP_GRACE_MS } from '../chat/chatSession'
 import { log } from '../log/logger'
 import { activityForTool, backgroundActivity, clipActivity, permissionSummary, THINKING, WRITING } from './activity'
 import { TOOL_WAIT_MS, type ResidentSpace } from './residentSpace'
 import { stricter, TurnOrigins } from './turnOrigins'
+import { ToolRefusals } from './toolRefusals'
+import { askCard, denyAsked, type Waiting } from './residentCards'
 
 export interface ResidentChatDeps {
   space: ResidentSpace
@@ -43,17 +45,13 @@ export interface ResidentChatDeps {
   onKilled?: (cause: DeathCause) => void
   /** Its claude reported the account's limits (`rate_limit_event`). */
   onLimits?: (limits: ReportedLimits) => void
+  /** One of its own tool calls came back refused or failed; `novel` when its tool and wording were not seen before. */
+  onToolError?: (e: { tool: string; text: string; novel: boolean }) => void
 }
 
 function newTurn(ownStartAttentionWrites: number | null, origin: ResidentTurnOrigin, trigger: Turn['trigger'] = null): Turn {
   return { message: { id: randomUUID(), role: 'assistant', text: '', at: Date.now(), streaming: true }, streamed: false, ownStartAttentionWrites, origin, trigger }
 }
-
-
-/** A tool use claude waits on (answered over stdin), or a question main asked itself (`askUser`, answered by `settle`). */
-type Waiting =
-  | { request: ResidentPermissionRequest; pending: PendingPermission; settle?: undefined }
-  | { request: ResidentPermissionRequest; pending?: undefined; settle: (answer: CardAnswer) => void }
 
 interface Turn {
   message: ResidentMessage
@@ -89,6 +87,7 @@ export class ResidentChat {
   private readonly waiting = new Map<string, Waiting>()
   /** claude's last `background_tasks_changed` list; emptied when the process goes. */
   private background: BackgroundTask[] = []
+  private readonly refused = new ToolRefusals()
   /** When the last turn ended (or the process started): the idle stop counts from here. */
   lastActive = Date.now()
 
@@ -113,6 +112,8 @@ export class ResidentChat {
   backgroundTasks(): string[] { return this.background.map((t) => t.description) }
   permissions(): ResidentPermissionRequest[] { return [...this.waiting.values()].map((w) => w.request) }
 
+  refusals(): ResidentRefusal[] { return this.refused.list() }
+
   /** The resident's own words for what it is doing (`set_activity`), until its next tool call or the turn's end. */
   setOwnActivity(text: string): void {
     if (this.turn !== null) this.setActivity(clipActivity(text))
@@ -134,42 +135,13 @@ export class ResidentChat {
     this.deps.onActivity()
   }
 
-  /**
-   * Shows the user a permission card that main itself asks (an `approve_mr` call) and resolves with
-   * their answer; unanswered when `waitMs` passes first (the card is taken down) or the chat stops.
-   * The summary is main's own words, never the agent's.
-   */
+  /** A permission card main itself asks (`askCard`), resolving with the person's answer. */
   askUser(tool: string, summary: string, waitMs: number | null): Promise<CardAnswer> {
-    const requestId = randomUUID()
-    return new Promise((resolve) => {
-      let timer: NodeJS.Timeout | null = null
-      const settle = (answer: CardAnswer): void => {
-        if (timer !== null) clearTimeout(timer)
-        resolve(answer)
-      }
-      this.waiting.set(requestId, { request: { requestId, tool, summary }, settle })
-      if (waitMs !== null) {
-        timer = setTimeout(() => {
-          if (!this.waiting.delete(requestId)) return
-          resolve('unanswered')
-          this.deps.onActivity()
-        }, waitMs)
-      }
-      this.deps.onActivity()
-    })
+    return askCard(this.waiting, () => { this.deps.onActivity() }, { tool, summary, waitMs })
   }
 
   /** Whether a message the person typed in this chat names MR `iid` (`namedByUser`). */
   userNamed(iid: number): boolean { return namedByUser(this.messages, iid) }
-
-  /** Denies every question main asked: nobody is left to answer them. */
-  private denyAsked(): void {
-    for (const [id, w] of this.waiting) {
-      if (w.settle === undefined) continue
-      this.waiting.delete(id)
-      w.settle('unanswered')
-    }
-  }
 
   /** Adds a finished assistant message no model wrote (a quick action's output). */
   appendAssistant(text: string): void {
@@ -238,7 +210,7 @@ export class ResidentChat {
 
   private async stopProcess(): Promise<void> {
     if ([...this.waiting.values()].some((w) => w.settle !== undefined)) {
-      this.denyAsked()
+      denyAsked(this.waiting)
       this.deps.onActivity()
     }
     const starting = this.starting
@@ -325,7 +297,7 @@ export class ResidentChat {
   private exited(proc: PipedLoginShell, reason: string, cause: DeathCause | null): void {
     if (this.proc !== proc) return
     this.proc = null
-    this.denyAsked()
+    denyAsked(this.waiting)
     if (this.starting === null) this.origins.lost()
     if (this.waiting.size > 0 || this.background.length > 0) { this.waiting.clear(); this.background = []; this.deps.onActivity() }
     if (this.stopping) {
@@ -369,6 +341,7 @@ export class ResidentChat {
     const own = line.parent_tool_use_id === null || line.parent_tool_use_id === undefined
     if (line.type === 'stream_event' && own) { this.openOwnTurn(); this.streamed(line.event); return }
     if (line.type === 'assistant' && own) { this.openOwnTurn(); this.assistant(line.message); return }
+    if (line.type === 'user' && own) for (const e of this.refused.results(line.message, Date.now())) this.deps.onToolError?.(e)
     const replayed = replayedTextsOf(line)
     if (replayed !== null) { for (const text of replayed) this.origins.replayed(text); return }
     if (line.type === 'result') this.origins.answered()
@@ -401,6 +374,7 @@ export class ResidentChat {
     if (turn === null || !isRecord(message) || !Array.isArray(message.content)) return
     for (const block of message.content) {
       if (!isRecord(block)) continue
+      this.refused.used(block)
       if (block.type === 'tool_use' && typeof block.name === 'string') this.setActivity(activityForTool(block.name, block.input, this.deps.titleOf))
       if (block.type === 'text' && typeof block.text === 'string' && !turn.streamed) {
         this.append(turn.message.text === '' ? block.text : `\n\n${block.text}`)
@@ -453,6 +427,7 @@ export class ResidentChat {
     if (turn === null) return
     this.turn = null
     this.activityText = null
+    this.refused.clear()
     if (this.emitTimer !== null) { clearTimeout(this.emitTimer); this.emitTimer = null }
     const text = turnEndText(turn.message.text, note)
     this.lastActive = Date.now()

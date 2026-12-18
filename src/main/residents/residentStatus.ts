@@ -87,5 +87,6 @@ export function residentStatus(
     setupNeeded: r.kind.setup(r.config),
     hasTickets: r.kind.tickets !== undefined,
     cycle: cycleStatus(r.kind, r.config, { nextCycleAt: r.nextCycleAt, running, now, consent: ctx.cycleConsent }),
+    refusals: r.chat.refusals(),
   }
 }

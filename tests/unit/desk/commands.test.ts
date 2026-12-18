@@ -6,7 +6,7 @@ import { deskWorld } from './deskWorld'
 function proactive() {
   const calls: string[] = []
   const c: ProactiveDeskControl = {
-    offerByThread: () => null, answer: () => null, recordPost: () => undefined, posted: () => false, nameUsers: () => false, enabled: () => true,
+    offerByThread: () => null, answer: () => null, recordPost: () => undefined, posted: () => false, nameUsers: () => false, enabled: () => true, onHoliday: () => false,
     setOffToday: (on) => { calls.push(`off:${String(on)}`) },
     pause: (ms) => { calls.push(`pause:${String(ms)}`) },
     brief: () => { calls.push('brief'); return Promise.resolve() },

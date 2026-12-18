@@ -52,7 +52,7 @@ function stepTab(e: KeyboardEvent, residentId: string, tabs: readonly Tab[], ind
  * Tickets for a kind that keeps a ticket list (Scout). Any other resident has the chat alone. The
  * chat stays mounted behind the other tabs, so its scroll and draft survive a look away.
  */
-export function PopupTabs({ resident, chat }: { resident: Pick<ResidentStatus, 'id' | 'kind' | 'name' | 'hasTickets'>; chat: ReactNode }): JSX.Element {
+export function PopupTabs({ resident, chat }: { resident: Pick<ResidentStatus, 'id' | 'kind' | 'name' | 'hasTickets' | 'refusals'>; chat: ReactNode }): JSX.Element {
   const stored = selected.useStore((m) => m.get(resident.id) ?? 'chat')
   const state = useProactive()
   // The card carries the resident it was opened for, so switching residents never shows a stale one.
@@ -96,7 +96,7 @@ export function PopupTabs({ resident, chat }: { resident: Pick<ResidentStatus, '
         <div className="proactive-panel" role="tabpanel" id={`proactive-panel-${tab}`} aria-labelledby={`proactive-tab-${tab}`}>
           {tab === 'offers' && <OffersTab state={state} />}
           {tab === 'goals' && <GoalsTab state={state} />}
-          {tab === 'activity' && <ActivityTab state={state} />}
+          {tab === 'activity' && <ActivityTab state={state} refusals={resident.refusals} />}
           {tab === 'tickets' && <TicketsTab key={resident.id} residentId={resident.id} name={resident.name} />}
         </div>
       )}

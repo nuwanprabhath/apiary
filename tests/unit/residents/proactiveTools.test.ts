@@ -140,7 +140,7 @@ describe('proactive tools', () => {
     for (const p of ['/projects/12/pipelines', '/projects/g%2Fp/pipelines/5/jobs', '/projects/g%2Fsub%2Fp/runners', '/projects/g%2fp/jobs/3','/projects/12/jobs/3', '/projects/12/pipeline_schedules/4/pipelines', '/projects/12/runners', '/projects/12/merge_requests/9']) {
       expect((await call('gitlab_read', { path: p }, deps(c))).isError).toBe(false)
     }
-    for (const p of ['/projects/12/jobs/3/retry', '/user', '/projects/12/pipelines/../../user', '/projects/12/repository/files/a']) {
+    for (const p of ['/projects/12/jobs/3/retry', '/user', '/projects/12/pipelines/../../user', '/projects/12/variables', '/projects/12/repository/files/..%2F..%2Fx/raw']) {
       expect((await call('gitlab_read', { path: p }, deps(c))).isError).toBe(true)
     }
     expect((await call('gitlab_read', { path: '/projects/12/runners', method: 'POST' }, deps(c))).isError).toBe(true)

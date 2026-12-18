@@ -18,7 +18,7 @@ export function regentStatus(state: ResidentStatus['state'], activity: string | 
   return {
     id: 'regent', kind: REGENT_KIND, name: 'Regent', enabled: state !== 'asleep', state, activity, phase: null, progress: null, onDuty: true,
     appearance: { glyph: 'bee', palette: 'gold', animation: 'halo' }, digest: null, digestPaused: null, attention: null, pending: null, permissions: [], quickActions: [], setupNeeded: null, hasTickets: false,
-    cycle: null,
+    cycle: null, refusals: [],
   }
 }
 
@@ -36,7 +36,7 @@ export function scoutStatus(state: ResidentStatus['state'], extra: Partial<Resid
     id: 'scout', kind: SCOUT_KIND, name: 'Scout', enabled: state !== 'asleep', state, activity,
     phase: state === 'working' && activity !== null ? kindOf(SCOUT_KIND).phaseOf?.(activity) ?? null : null, progress: null, onDuty: true,
     appearance: { glyph: 'compass', palette: 'ember', animation: 'seek' }, digest: null, digestPaused: null, attention: null, pending: null, permissions: [], quickActions: [], setupNeeded: null, hasTickets: true,
-    cycle: { everyMinutes: 60, nextAt: null, running: false, paused: null },
+    cycle: { everyMinutes: 60, nextAt: null, running: false, paused: null }, refusals: [],
     ...extra,
   }
 }
@@ -53,7 +53,7 @@ export function mrDeskStatus(state: ResidentStatus['state'], extra: Partial<Resi
   return {
     id: 'mr-desk', kind: MR_DESK_KIND, name: 'MR desk', enabled: state !== 'asleep', state, activity: null, phase: null, progress: null, onDuty: true,
     appearance: { glyph: 'honeypot', palette: 'amber', animation: 'stir' }, digest: null, digestPaused: null, attention: null, pending: null, permissions: [], quickActions: [], setupNeeded: null, hasTickets: false,
-    cycle: { everyMinutes: 15, nextAt: null, running: false, paused: null },
+    cycle: { everyMinutes: 15, nextAt: null, running: false, paused: null }, refusals: [],
     ...extra,
   }
 }

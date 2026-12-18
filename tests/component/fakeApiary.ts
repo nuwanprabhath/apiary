@@ -140,6 +140,7 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     residentNextCycle: new Map(),
     residentAttention: new Map(),
     residentPending: new Map(),
+    residentRefusals: new Map(),
     residentTickets: new Map(),
     residentProgress: new Map(),
     residentPermissions: new Map(),

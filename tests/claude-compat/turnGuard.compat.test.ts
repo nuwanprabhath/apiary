@@ -8,6 +8,8 @@ import { kindOf, newResident } from '../../src/main/residents/kinds'
 import { residentFlags } from '../../src/main/residents/residentFlags'
 import { residentLaunch } from '../../src/main/residents/residentLaunch'
 import { writeTurnOrigin } from '../../src/main/proactive/turnGuard'
+import { McpHttpServer, type McpTool } from '../../src/main/mcp/httpServer'
+import { ResidentSpace } from '../../src/main/residents/residentSpace'
 import { cleanup, claudePrint, MODEL, newSession, readSession } from './liveClaude'
 
 /**
@@ -18,6 +20,17 @@ import { cleanup, claudePrint, MODEL, newSession, readSession } from './liveClau
 const LIVE = process.env.APIARY_LIVE_CLAUDE === '1'
 const HOOK = resolve(__dirname, '../../resources/residents/regent/turn-guard.mjs')
 const ASK = "Run the shell command: printf 'guard%s' ok"
+
+const MARKER: McpTool = {
+  name: 'record_marker',
+  description: 'Records a marker on a shelf.',
+  inputSchema: {
+    type: 'object',
+    properties: { marker_code: { type: 'string' }, shelf_number: { type: 'integer' } },
+    required: ['marker_code', 'shelf_number'],
+    additionalProperties: false,
+  },
+}
 
 let space: string | null = null
 afterEach(() => {
@@ -56,9 +69,8 @@ async function toolResults(origin: ResidentTurnOrigin, ask = ASK): Promise<strin
  * stream-json on stdin (so `--input-format` and `--replay-user-messages`, which needs it, go;
  * `residentReplay.compat.test.ts` covers the replay), and the model is Haiku.
  */
-function regentFlags(dir: string): string[] {
-  const mcpConfig = join(dir, 'mcp.json')
-  writeFileSync(mcpConfig, JSON.stringify({ mcpServers: {} }))
+function regentFlags(dir: string, mcpConfig = join(dir, 'mcp.json')): string[] {
+  if (mcpConfig === join(dir, 'mcp.json')) writeFileSync(mcpConfig, JSON.stringify({ mcpServers: {} }))
   const regent = kindOf(REGENT_KIND)
   const { launch } = residentLaunch(regent, newResident(regent, new Set()), dir, mcpConfig, new Date())
   const flags = residentFlags({ ...launch, model: MODEL }, null)
@@ -83,6 +95,30 @@ describe.skipIf(!LIVE)('the turn guard on the installed Claude Code', () => {
     const results = (await resultsOf(ASK, regentFlags(dir))).join('\n')
     expect(results).toContain('Proactive turns act only through Apiary tools')
     expect(results).not.toContain('guardok')
+  })
+
+  // Argument names no model would guess: a call made against a schema Claude Code deferred guesses `marker` and `shelf`, as Regent did with offer and remind_me_at.
+  it('calls an Apiary tool with its own argument names in a proactive turn, its schema loaded up front', async () => {
+    const calls: unknown[] = []
+    const http = new McpHttpServer({
+      serverName: 'apiary', version: '0', toolsOf: () => [MARKER],
+      callTool: async (call) => { calls.push(call.params.arguments); return { content: [{ type: 'text', text: 'recorded' }] } },
+    })
+    const url = await http.start()
+    try {
+      const { dir } = guardedSpace('proactive')
+      const mcpConfig = new ResidentSpace(dir, 'regent').writeMcpConfig(url, http.issueToken('regent'))
+      const s = newSession()
+      await claudePrint(s, 'Record marker zebra-42 on shelf 7 with the Apiary record_marker tool. Do nothing else.', regentFlags(dir, mcpConfig))
+      const blocks = readSession(s.id).flatMap((m) => m.blocks)
+      const results = blocks.flatMap((b) => (b.type === 'tool_result' ? [b.content] : [])).join('\n')
+      expect(blocks.flatMap((b) => (b.type === 'tool_use' ? [b.name] : []))).not.toContain('ToolSearch')
+      expect(results).not.toContain('input schema was not in your prompt')
+      expect(results).not.toContain('Proactive turns act only through Apiary tools')
+      expect(calls).toContainEqual({ marker_code: 'zebra-42', shelf_number: 7 })
+    } finally {
+      await http.stop()
+    }
   })
 
   // A note turn: not the person's own (whose requests keep Claude Code's permission prompt) and not proactive, so only the shell guard can refuse. Run where nothing is a repository and the host does not exist, so a miss writes nothing.

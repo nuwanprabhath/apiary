@@ -193,6 +193,15 @@ async function turn(text) {
     await sleep(400)
     out({ type: 'user', uuid: randomUUID(), session_id: sessionId, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolUseId, content: 'No sessions matched.' }] } })
   }
+  if (text.includes('refused')) {
+    // A resident's call refused twice with the same wording, its result as text blocks the way Claude Code writes an MCP error.
+    for (const n of [1, 2]) {
+      const toolUseId = `toolu_${randomUUID()}`
+      assistant([{ type: 'tool_use', id: toolUseId, name: 'mcp__apiary__offer', input: {} }])
+      const content = [{ type: 'text', text: `<tool_use_error>offer says: summary must be 1 to 200 characters (try ${String(n)})</tool_use_error>` }]
+      out({ type: 'user', uuid: randomUUID(), session_id: sessionId, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolUseId, content, is_error: true }] } })
+    }
+  }
   if (text.includes('background')) {
     const toolUseId = `toolu_${randomUUID()}`
     const taskId = `bfake${String(Date.now() % 100000)}`

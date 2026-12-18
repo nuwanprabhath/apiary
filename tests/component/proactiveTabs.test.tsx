@@ -127,6 +127,29 @@ describe("Regent's popup tabs", () => {
     expect(fake.callsTo('proactiveUndo')).toEqual([['new']])
   })
 
+  it('Activity shows the calls Regent made that came back refused, above what it did, and nothing of them when there are none', async () => {
+    await open({ activity: [entry({ text: 'Retried job 7' })] }, (f) => {
+      withRegent(f)
+      f.state.residentRefusals.set('regent', [{ tool: 'mcp__apiary__offer', reason: 'offer says: importance must be minor, important or urgent', count: 3, lastAt: 5000 }])
+    })
+    await userEvent.click(tab('activity'))
+    await until(() => document.querySelector('[data-testid="activity-refusals"]') !== null)
+    const card = document.querySelector('[data-testid="activity-refusal"]')!
+    expect(card.querySelector('.proactive-entry-kind')!.textContent).toBe('Refused: offer, 3 times')
+    expect(card.querySelector('.proactive-entry-text')!.textContent).toBe('offer says: importance must be minor, important or urgent')
+    expect([...document.querySelectorAll('[data-testid="activity-tab"] .proactive-entry-text')].map((e) => e.textContent)).toEqual([
+      'offer says: importance must be minor, important or urgent', 'Retried job 7',
+    ])
+  })
+
+  it('Activity with no refusals shows no refusals section', async () => {
+    await open({ activity: [] })
+    await userEvent.click(tab('activity'))
+    await until(() => document.querySelector('[data-testid="activity-tab"]') !== null)
+    expect(document.querySelector('[data-testid="activity-refusals"]')).toBeNull()
+    expect(document.querySelector('[data-testid="activity-tab"]')!.textContent).toContain('Nothing yet.')
+  })
+
   it('a suggestion accepts or rejects', async () => {
     const rule = { group: 'ciWrite' as const, mode: 'act' as const, scope: {}, evidence: { offerIds: [], actionIds: [] } }
     const fake = await open({ suggestions: [{ id: 's1', rule, question: 'Retry timeouts without asking from now on?' }] })

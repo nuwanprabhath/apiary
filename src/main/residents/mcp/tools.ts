@@ -175,7 +175,9 @@ const NOTE_TOOLS: Tool[] = [
     parse: (a) => {
       const key = text(a.key, NOTE_KEY_MAX)
       if (key === null) return `key is 1 to ${String(NOTE_KEY_MAX)} characters.`
-      return typeof a.text === 'string' && a.text.length <= NOTE_TEXT_MAX ? { key, text: a.text } : `text is at most ${String(NOTE_TEXT_MAX)} characters.`
+      // A note is a key and a value, so Regent sometimes calls the text `value`.
+      const body = a.text ?? a.value
+      return typeof body === 'string' && body.length <= NOTE_TEXT_MAX ? { key, text: body } : `text is at most ${String(NOTE_TEXT_MAX)} characters.`
     },
     run: ({ key, text: body }, { space }) => {
       try {

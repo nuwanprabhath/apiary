@@ -3,6 +3,7 @@ import { startDesk, type DeskParts } from '../../../src/main/desk/desk'
 
 vi.mock('../../../src/main/desk/slackDesk', () => ({ slackDesk: () => () => {} }))
 vi.mock('../../../src/main/desk/memoryDesk', () => ({ memoryDesk: () => () => {} }))
+vi.mock('../../../src/main/desk/regentWatch', () => ({ regentWatch: () => () => {} }))
 
 describe('the desk', () => {
   it('starts the Slack poller, and its disposer stops it', async () => {

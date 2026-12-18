@@ -95,7 +95,7 @@ describe('keepAwake', () => {
     service.keepAwake('regent', 'Slack task 1')
     service.keepAwake('regent', 'watching session 4')
     // The tool text is what the resident's claude reads.
-    const text = service['control']().statusText('regent')
+    const text = service['server']['deps'].tools.residents.statusText('regent')
     expect(text).toContain('Kept awake: Slack task 1, watching session 4.')
   })
 })

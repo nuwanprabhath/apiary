@@ -40,6 +40,10 @@ back to the task's thread.
 - `memoryDesk.ts`: `[Apiary memory]` notes to Regent for a killed chat or terminal, another resident
   restarted after a kill, memory pressure (`parts.memory.onPressure`) and an unclean previous run; when
   Regent itself is killed too often it posts in every open task thread instead.
+- `regentWatch.ts`: while today is in the person's holiday (`ProactiveDeskControl.onHoliday`), Apiary watches Regent for them:
+  a new kind of refused or failed tool call (`ResidentService.onRefusal`, counted per tool and wording by `residents/toolRefusals.ts`),
+  a setup problem, or no finished turn for 6 hours on duty is one top-level line, each once per run, at most 6 a day.
+  The same counts show on Regent's Activity tab (`ResidentStatus.refusals`).
 - `deskPiece.ts`: the `DeskParts` (with `repos`, wired in `app/backgroundWork.ts`) and `DeskPiece` types. `DESK_PIECES` runs references, commands, the sign-in, approvals, proactive,
   then Regent's piece, so the cheaper handlers see a message first.
 

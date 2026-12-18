@@ -1,7 +1,7 @@
 import { errorMessage } from '@shared/errors'
 import { IMPORTANCES, isActionGroup, type NewOfferInput, type Offer, type OfferAction } from '@shared/domain/proactive'
 import { isAllowedReadPath, normaliseReadPath, READ_LIST, readRefusal } from './gitlabReadPath'
-import { choicesRefusal, groupRefusal, importanceRefusal, OFFER_EXAMPLE, OFFER_SCHEMA, parseSubject } from './offerInput'
+import { choicesRefusal, groupRefusal, normaliseChoices, normaliseImportance, importanceRefusal, OFFER_EXAMPLE, OFFER_SCHEMA, parseSubject } from './offerInput'
 import { isOneOf } from '@shared/guards'
 import { GOAL_TOOLS } from './goalTools'
 import { fail, ok, reportSpent, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
@@ -12,19 +12,20 @@ function parseOffer(a: Record<string, unknown>): NewOfferInput | string {
   const summary = text(a.summary, 200)
   const why = text(a.why, 600)
   if (!isActionGroup(a.group)) return groupRefusal(a.group)
-  if (!isOneOf(IMPORTANCES, a.importance)) return importanceRefusal(a.importance)
+  const importance = normaliseImportance(a.importance)
+  if (!isOneOf(IMPORTANCES, importance)) return importanceRefusal(a.importance)
   const subject = parseSubject(a.subject)
   if (typeof subject === 'string') return subject
   if (summary === null) return 'summary is 1 to 200 characters.'
   if (why === null) return 'why is 1 to 600 characters.'
-  const choices = a.choices
+  const choices = normaliseChoices(a.choices)
   const badChoices = choicesRefusal(choices)
   if (badChoices !== null) return badChoices
   const goalId = a.goalId === undefined ? undefined : text(a.goalId, 64)
   if (goalId === null) return 'goalId is a goal id.'
   const signals = a.signalIds === undefined ? [] : a.signalIds
   if (!Array.isArray(signals) || !signals.every((s) => typeof s === 'string' && s.length <= 64)) return 'signalIds is a list of signal ids.'
-  return { group: a.group, importance: a.importance, subject, summary, why, choices: choices as OfferAction[], signalIds: signals as string[], ...(goalId === undefined ? {} : { goalId }) }
+  return { group: a.group, importance, subject, summary, why, choices: choices as OfferAction[], signalIds: signals as string[], ...(goalId === undefined ? {} : { goalId }) }
 }
 
 interface BriefArgs { nightlies: string[]; doneForYou: string[]; goalsAtRisk: string[]; offerIds: string[] }

@@ -42,7 +42,7 @@ export function regentPrompt(name = 'Regent'): string {
     '- Record a goal you infer with track_goal; it stays inferred until the user confirms it. Add what it depends on with watch_item.',
     '- When something is still running, use remind_me_at instead of waiting. It is a single check back.',
     '- For anything that repeats, use set_routine (list_routines shows what exists), only when the person asks.',
-    '- These turns have no shell. Read GitLab with gitlab_read. Delegate anything that needs a shell to an investigation session. Offer start_session with investigate: true.',
+    '- These turns have no shell and no Edit or Write: each is refused. Read GitLab (pipelines, issues, files) with gitlab_read, a session\'s transcript with read_session, and keep what you want to remember with note_put. Delegate anything that needs a shell to an investigation session. Offer start_session with investigate: true.',
     '- End a routine that asks for a brief with send_brief. Otherwise end with one word.',
     '',
     'Channels and watches.',

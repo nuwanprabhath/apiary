@@ -4,7 +4,37 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.114.1] - 2026-12-18
+## [1.115.0] - 2026-12-18
+
+### Added
+
+- While you are on holiday (Proactive settings → Away), Apiary watches Regent for you and says in
+  your Slack channel when something is wrong: a new kind of tool call that came back refused or
+  failed, a setup problem (such as `node` not found), or no finished turn for 6 hours while on duty.
+  Each problem is said once, at most 6 lines a day.
+- Regent's Activity tab lists its tool calls that came back refused or failed since Apiary started:
+  the tool, how often, when last and what it was told.
+
+### Fixed
+
+- Regent sees the input of every Apiary tool from the start. Claude Code used to hold the tools back
+  behind its tool search, and Regent then guessed argument names; most of its refused calls came
+  from that.
+- Regent's calls are read the way it actually writes them:
+  - an offer with `high`, `medium` or `low` importance;
+  - choices shaped like tool calls (`{ tool: 'start_session', … }`) or with `text` for the message;
+  - a subject with `kind` for its type;
+  - `text` for `remind_me_at`'s `about`, `message` for `send_to_session`'s `text`, and `value` for
+    `note_put`'s `text`.
+- A check-back may be up to 1000 characters. It was refused over 300 by the tool, and one over 500
+  vanished when Apiary restarted.
+- `gitlab_read` can read a repository file (`/repository/files/<path>/raw`).
+- Records that Apiary drops when it loads Regent's proactive state are now logged with their counts,
+  rather than vanishing silently.
+- Regent's instructions name the Apiary tool to use in place of the shell or Edit in a proactive
+  turn.
+
+## [1.114.1] - 2026-12-18 (not released on its own: shipped in 1.115.0)
 
 ### Fixed
 

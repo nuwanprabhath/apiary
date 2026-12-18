@@ -1,0 +1,66 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { regentWatchWith, SILENT_AFTER_MS, WATCH_POSTS_PER_DAY } from '../../../src/main/desk/regentWatch'
+import { stays } from '../../fixtures/stays'
+import { deskWorld } from './deskWorld'
+
+const EVERY = 60_000
+let now = 0
+const watch = regentWatchWith({ now: () => now, everyMs: EVERY })
+
+beforeEach(() => { now = 1_000_000; vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }) })
+afterEach(() => { vi.useRealTimers() })
+
+const refusal = (text: string, novel = true) => ({ residentId: 'r1', tool: 'mcp__apiary__offer', text, novel })
+
+describe('Apiary watches Regent while the person is on holiday', () => {
+  it('posts a new kind of refused call once, top-level, naming the tool and the wording; nothing while not on holiday', async () => {
+    const w = await deskWorld()
+    const stop = watch(w.parts)
+    w.refused(refusal('offer says: summary is required'))
+    expect(w.slack.posts()).toEqual([])
+    w.away.holiday = true
+    w.refused(refusal('<tool_use_error>offer says: importance 7 is not one of minor</tool_use_error>'))
+    w.refused(refusal('offer says: importance 7 is not one of minor', false))
+    w.refused({ ...refusal('anything'), residentId: 'mr-desk' })
+    await expect.poll(() => w.slack.posts()).toHaveLength(1)
+    const post = w.slack.posts()[0]
+    expect(post?.thread).toBeNull()
+    expect(post?.text).toContain('Apiary here, about Regent:')
+    expect(post?.text).toContain('`offer`')
+    expect(post?.text).toContain('`offer says: importance # is not one of minor`')
+    stop()
+  })
+
+  it('says a setup problem once, and a Regent with no finished turn for hours on duty, until a turn ends', async () => {
+    const w = await deskWorld()
+    w.away.holiday = true
+    const stop = watch(w.parts)
+    w.regent.setupNeeded = 'node was not found'
+    vi.advanceTimersByTime(EVERY * 3)
+    await expect.poll(() => w.slack.posts().map((p) => p.text)).toEqual([expect.stringContaining('it cannot work: `node was not found`')])
+    w.regent.setupNeeded = null
+    now += SILENT_AFTER_MS
+    vi.advanceTimersByTime(EVERY * 3)
+    await expect.poll(() => w.slack.posts()).toHaveLength(2)
+    expect(w.slack.posts()[1]?.text).toContain('has not finished a turn for 6 hours while on duty')
+    w.turnEnded({ residentId: 'r1', text: 'done', origin: 'cycle' })
+    vi.advanceTimersByTime(EVERY)
+    w.regent.state = 'asleep'
+    now += SILENT_AFTER_MS
+    vi.advanceTimersByTime(EVERY)
+    await stays(() => w.slack.posts().length === 2, 150, 'no post for an asleep Regent or after a turn ended')
+    stop()
+  })
+
+  it('posts at most a few lines a day, however many ways Regent fails', async () => {
+    const w = await deskWorld()
+    w.away.holiday = true
+    const stop = watch(w.parts)
+    for (let i = 0; i < WATCH_POSTS_PER_DAY + 3; i++) w.refused(refusal(`kind ${'x'.repeat(i)}`))
+    await expect.poll(() => w.slack.posts()).toHaveLength(WATCH_POSTS_PER_DAY)
+    now += 24 * 3_600_000
+    w.refused(refusal('a new day'))
+    await expect.poll(() => w.slack.posts()).toHaveLength(WATCH_POSTS_PER_DAY + 1)
+    stop()
+  })
+})

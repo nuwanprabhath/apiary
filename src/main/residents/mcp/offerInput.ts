@@ -1,5 +1,6 @@
 import { ACTION_GROUPS, IMPORTANCES, isOfferAction, isSubjectRef, type SubjectRef } from '@shared/domain/proactive'
 import { isRecord } from '@shared/guards'
+import { optionalWorktree, parseWorktree } from './worktreeInput'
 
 const SUBJECT_TYPES = ['session', 'routine', 'checkBack', 'goal', 'pipeline', 'job', 'schedule', 'mr'] as const
 const OFFER_ACTION_KINDS = ['sendToSession', 'startSession', 'askResident', 'ciJob'] as const
@@ -26,13 +27,15 @@ function mrRef(v: unknown): { project: string; iid: number } | null {
 /** The near misses of a subject made exact; anything else is returned as it came. */
 function normaliseSubject(v: unknown): unknown {
   if (!isRecord(v)) return v
-  const type = v.type === 'merge_request' ? 'mr' : v.type
+  // `kind` is what an offer's choices call their type, so Regent sometimes writes it here too.
+  const named = v.type ?? v.kind
+  const type = named === 'merge_request' ? 'mr' : named
   if (type === undefined && typeof v.ref === 'string') {
     const ref = mrRef(v.ref)
     return ref === null ? v : { type: 'mr', ...ref }
   }
   if (type === 'mr') {
-    const fromRef = v.project === undefined ? mrRef(v.id ?? v.iid) : null
+    const fromRef = v.project === undefined ? mrRef(v.ref ?? v.id ?? v.iid) : null
     if (fromRef !== null) return { type: 'mr', ...fromRef }
     return { type: 'mr', project: v.project, iid: toNumber(v.iid ?? v.id) }
   }
@@ -53,6 +56,47 @@ export function parseSubject(v: unknown): SubjectRef | string {
 
 export const groupRefusal = (v: unknown): string => `group ${shown(v)} is not one of ${ACTION_GROUPS.join(', ')}.`
 export const importanceRefusal = (v: unknown): string => `importance ${shown(v)} is not one of ${IMPORTANCES.join(', ')}.`
+
+const IMPORTANCE_ALIASES: Record<string, string> = { high: 'important', medium: 'important', normal: 'important', low: 'minor', critical: 'urgent' }
+
+/** `high`, `low` and the like as the importance they mean; anything else as it came. */
+export const normaliseImportance = (v: unknown): unknown => (typeof v === 'string' ? IMPORTANCE_ALIASES[v.toLowerCase()] ?? v : v)
+
+const choiceMessage = (r: Record<string, unknown>): unknown => r.message ?? r.text
+
+/** A choice written as the tool call it would make (`{ label, action: { tool: 'start_session', … } }`), as the offer action it means; null when it names no tool Apiary knows. */
+function fromToolCall(a: Record<string, unknown>): Record<string, unknown> | null {
+  switch (a.tool) {
+    case 'start_session': {
+      const w = parseWorktree(a.worktree)
+      return { kind: 'startSession', folderId: a.folderId, message: choiceMessage(a), investigate: a.investigate === true, ...(typeof w === 'string' ? { worktree: a.worktree } : optionalWorktree(w)) }
+    }
+    case 'send_to_session': return { kind: 'sendToSession', sessionId: a.sessionId, message: choiceMessage(a) }
+    case 'ask_resident': return { kind: 'askResident', residentId: a.residentId ?? a.name, message: choiceMessage(a) }
+    case 'ci_job': return { kind: 'ciJob', op: a.op, project: a.project, jobId: toNumber(a.jobId) }
+    default: return null
+  }
+}
+
+/**
+ * A choice's near misses made exact: `text` for `message` (send_to_session itself takes `text`),
+ * a numeric string for `jobId`, a choice written as a tool call, and a choice that is only a label
+ * ("No thanks": no is always an answer) left out. Anything else is returned as it came.
+ */
+export function normaliseChoices(v: unknown): unknown {
+  if (!Array.isArray(v)) return v
+  const fixed = v.map((c: unknown) => {
+    if (!isRecord(c)) return c
+    if (c.kind === undefined && isRecord(c.action)) return fromToolCall(c.action) ?? c
+    if (c.kind === undefined && c.action === undefined && Object.keys(c).every((k) => k === 'label')) return null
+    const { text, ...rest } = c
+    const message = rest.message ?? (typeof text === 'string' ? text : undefined)
+    const out = message === undefined ? c : { ...rest, message }
+    return 'jobId' in out ? { ...out, jobId: toNumber(out.jobId) } : out
+  })
+  const kept = fixed.filter((c) => c !== null)
+  return kept.length > 0 ? kept : v
+}
 
 export function choicesRefusal(v: unknown): string | null {
   if (!Array.isArray(v) || v.length < 1 || v.length > 3) return `choices ${shown(v)} must be a list of 1 to 3 actions: ${ACTION_SHAPES}`

@@ -179,10 +179,15 @@ export class ResidentSpace {
     return removed
   }
 
+  /**
+   * `alwaysLoad` puts Apiary's tool schemas in the prompt instead of behind Claude Code's tool
+   * search: a deferred tool is called with guessed argument names, which Regent's transcript showed
+   * as most of its refused calls.
+   */
   writeMcpConfig(url: string, token: string): string {
     this.ensure()
     const file = join(this.dir, 'mcp.json')
-    writePrivateJson(file, { mcpServers: { apiary: { type: 'http', url, headers: { Authorization: `Bearer ${token}` }, timeout: TOOL_WAIT_MS } } })
+    writePrivateJson(file, { mcpServers: { apiary: { type: 'http', url, headers: { Authorization: `Bearer ${token}` }, timeout: TOOL_WAIT_MS, alwaysLoad: true } } })
     return file
   }
 }

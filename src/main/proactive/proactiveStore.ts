@@ -58,16 +58,23 @@ export class ProactiveStore {
     files: { main: string; actions: string },
     private readonly options: { compact?: (d: ProactiveData, a: ActionData) => void; retentionDays?: () => number } = {},
   ) {
+    const dropped: Record<string, number> = {}
+    const kept = <T>(raw: Record<string, unknown>, key: string, ok: (v: unknown) => v is T): T[] => {
+      const all = entries(raw[key])
+      const good = all.filter(ok)
+      if (good.length < all.length) dropped[key] = all.length - good.length
+      return good
+    }
     this.main = new JsonStore<ProactiveData>({
       file: files.main, version: 1, private: true, fallback: nothingStored,
       parse: (raw) => (isRecord(raw) ? this.keepingExtras(raw, {
-        offers: entries(raw.offers).filter(isOffer), evidence: entries(raw.evidence).filter(isOfferEvidence), goals: entries(raw.goals).filter(isGoal),
-        checkBacks: entries(raw.checkBacks).filter(isCheckBack), activity: entries(raw.activity).filter(isActivityEntry),
+        offers: kept(raw, 'offers', isOffer), evidence: kept(raw, 'evidence', isOfferEvidence), goals: kept(raw, 'goals', isGoal),
+        checkBacks: kept(raw, 'checkBacks', isCheckBack), activity: kept(raw, 'activity', isActivityEntry),
         routineRuns: runs(raw.routineRuns),
         agentToken: typeof raw.agentToken === 'string' ? raw.agentToken : null,
         investigations: entries(raw.investigations).filter(isMark),
         seenSignals: texts(raw.seenSignals),
-      }) : nothingStored()),
+      }, dropped) : nothingStored()),
     })
     this.actions = new JsonStore<ActionData>({
       file: files.actions, version: 1, private: true, fallback: () => ({ events: [] }),
@@ -77,7 +84,9 @@ export class ProactiveStore {
     this.actionData = this.actions.load()
   }
 
-  private keepingExtras(raw: Record<string, unknown>, known: ProactiveData): ProactiveData {
+  private keepingExtras(raw: Record<string, unknown>, known: ProactiveData, lost: Record<string, number>): ProactiveData {
+    // A record its guard refuses is dropped; say so, or a tool and a guard that disagree lose data unseen at the next start.
+    if (Object.keys(lost).length > 0) log.warn('proactive', 'records dropped on load', { ...lost })
     this.extras = Object.fromEntries(Object.entries(raw).filter(([k]) => !(k in known)))
     return known
   }
