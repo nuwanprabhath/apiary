@@ -165,6 +165,12 @@ architecture tests. A test goes in the cheapest one that can prove what it claim
 - `APIARY_BENCH=1 npm run test:e2e -- tests/e2e/bench/` (`APIARY_BENCH_GPU=off` for software
   compositing) — measures theme performance. See
   [src/shared/theme/CLAUDE.md](../src/shared/theme/CLAUDE.md).
+- `npm run test:budget` (`tests/e2e/bench/resourceBudget.spec.ts`, sets `APIARY_BUDGET=1`): main's memory
+  and CPU against budgets on a library written for the run (a 600 MB transcript, over V8's string
+  limit, one of 250 MB, 200 small ones, an old pasted image): peak resident memory over the whole run
+  (the kernel's high-water mark, so a spike between samples counts), heap after a GC, idle CPU,
+  renderer memory, and that the image is kept. `nightly-budget.yml` runs it on Linux every night and
+  files a `nightly-budget` issue, which holds back a release tag. Writes 850 MB; about 2 minutes.
 - `npm run bench:load` (`APIARY_BENCH_*` settings in the header of `tests/e2e/bench/loadPerf.spec.ts`) —
   N chat sessions in M windows (default 6 in 2, glass theme) while a message box is typed into:
   CPU and memory of every process (`app.getAppMetrics()` plus `ps` or `/proc` for `claude` and

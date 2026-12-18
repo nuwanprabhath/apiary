@@ -4,7 +4,17 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.117.0] - 2026-12-19
+## [1.117.1] - 2026-12-19
+
+### Added
+
+- A nightly resource budget (`npm run test:budget`, `nightly-budget.yml`): Apiary runs on a library
+  with a 600 MB and a 250 MB transcript, 200 small sessions and an old pasted image, and main's peak
+  memory, its heap after the background work, its idle CPU and the renderer's memory must stay under
+  set limits. It fails on 1.116.3 (main peaked at 1.5 to 2.1 GB) and passes on 1.117.0 (337 MB). A
+  failure files a `nightly-budget` issue, and no release goes out while it is open.
+
+## [1.117.0] - 2026-12-19 (not released on its own: shipped in 1.117.1)
 
 ### Fixed
 

@@ -21,7 +21,7 @@ export function ciVerdict(runs, sha) {
   return null
 }
 
-/** The labels the scheduled runs file their failures under (nightly-e2e, nightly-slow, nightly-clock). */
+/** The labels the scheduled runs file their failures under (nightly-e2e, nightly-slow, nightly-clock, nightly-budget). */
 const NIGHTLY = /^nightly-/
 
 /**
