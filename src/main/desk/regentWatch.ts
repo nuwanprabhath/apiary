@@ -6,7 +6,7 @@ import { refusalReason } from '../residents/toolRefusals'
 import type { DeskParts } from './deskPiece'
 
 const WATCH_EVERY_MS = 15 * 60_000
-/** On duty this long with no finished turn means Regent is stuck or cannot start: its cycle alone ends a turn every hour at most. */
+/** On duty this long (off-duty hours not counted) with no finished turn means Regent is stuck or cannot start: its cycle alone ends a turn every hour at most. */
 export const SILENT_AFTER_MS = 6 * 3_600_000
 /** A day's cap on the watch's own posts, so a Regent failing in many ways cannot flood the channel. */
 export const WATCH_POSTS_PER_DAY = 6
@@ -54,6 +54,7 @@ export function regentWatchWith(clock: { now: () => number; everyMs: number }) {
       const r = regent()
       if (r === undefined) return
       if (r.setupNeeded !== null) say(`setup\n${r.setupNeeded}`, `it cannot work: ${code(r.setupNeeded)}.`)
+      if (!r.onDuty) { lastTurnAt = clock.now(); return }
       const silentFor = clock.now() - lastTurnAt
       if (r.state !== 'asleep' && r.setupNeeded === null && silentFor >= SILENT_AFTER_MS) {
         say(`silent\n${String(lastTurnAt)}`, `it has not finished a turn for ${String(Math.floor(silentFor / 3_600_000))} hours while on duty. It may be stuck or unable to start.`)

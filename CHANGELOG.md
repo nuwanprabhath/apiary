@@ -4,6 +4,12 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.117.2] - 2026-12-19
+
+### Fixed
+
+- The holiday watch no longer says Regent "has not finished a turn for 6 hours while on duty" when Regent is off duty. An open Slack task keeps Regent awake outside its schedule (its status reads idle, not asleep), and the watch took that for duty, so a weekend counted as silence. It now counts only hours inside Regent's schedule, starting again when duty starts.
+
 ## [1.117.1] - 2026-12-19
 
 ### Added

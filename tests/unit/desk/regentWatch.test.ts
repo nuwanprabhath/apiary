@@ -52,6 +52,24 @@ describe('Apiary watches Regent while the person is on holiday', () => {
     stop()
   })
 
+  it('counts no silence while Regent is off duty, even kept awake by an open Slack task, and counts again from when duty starts', async () => {
+    const w = await deskWorld()
+    w.away.holiday = true
+    const stop = watch(w.parts)
+    w.regent.state = 'idle'
+    w.regent.onDuty = false
+    now += SILENT_AFTER_MS * 2
+    vi.advanceTimersByTime(EVERY * 3)
+    w.regent.onDuty = true
+    now += SILENT_AFTER_MS - EVERY * 10
+    vi.advanceTimersByTime(EVERY * 3)
+    await stays(() => w.slack.posts().length === 0, 150, 'no post for a weekend off duty, nor before 6 on-duty hours')
+    now += EVERY * 10
+    vi.advanceTimersByTime(EVERY)
+    await expect.poll(() => w.slack.posts().map((p) => p.text)).toEqual([expect.stringContaining('has not finished a turn for 6 hours while on duty')])
+    stop()
+  })
+
   it('posts at most a few lines a day, however many ways Regent fails', async () => {
     const w = await deskWorld()
     w.away.holiday = true

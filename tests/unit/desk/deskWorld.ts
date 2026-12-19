@@ -38,7 +38,7 @@ export async function deskWorld() {
   const recoveredListeners = new Set<(e: ResidentRecovered) => void>()
   const turnListeners = new Set<(e: { residentId: string; text: string; origin: string }) => void>()
   const refusalListeners = new Set<(e: ResidentRefused) => void>()
-  const regent = { id: 'r1', name: 'Regent', kindId: 'regent', state: 'idle', setupNeeded: null as string | null }
+  const regent = { id: 'r1', name: 'Regent', kindId: 'regent', state: 'idle', onDuty: true, setupNeeded: null as string | null }
   const away = { holiday: false }
   const restarted: string[] = []
   const killListeners = new Set<(k: DeskMemoryKill) => void>()

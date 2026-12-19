@@ -44,7 +44,7 @@ back to the task's thread.
   Regent itself is killed too often it posts in every open task thread instead.
 - `regentWatch.ts`: while today is in the person's holiday (`ProactiveDeskControl.onHoliday`), Apiary watches Regent for them:
   a new kind of refused or failed tool call (`ResidentService.onRefusal`, counted per tool and wording by `residents/toolRefusals.ts`),
-  a setup problem, or no finished turn for 6 hours on duty is one top-level line, each once per run, at most 6 a day.
+  a setup problem, or no finished turn for 6 hours inside Regent's schedule (off-duty hours, even kept awake by a Slack task, never count) is one top-level line, each once per run, at most 6 a day.
   The same counts show on Regent's Activity tab (`ResidentStatus.refusals`).
 - `deskPiece.ts`: the `DeskParts` (with `repos`, wired in `app/backgroundWork.ts`) and `DeskPiece` types. `DESK_PIECES` runs references, commands, the sign-in, approvals, proactive,
   then Regent's piece, so the cheaper handlers see a message first.
