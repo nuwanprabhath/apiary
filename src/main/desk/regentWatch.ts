@@ -2,7 +2,7 @@ import { apiaryToolName, REGENT_KIND, type ResidentRefused } from '@shared/domai
 import { DAY_MS } from '@shared/time'
 import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
-import { refusalReason } from '../residents/toolRefusals'
+import { refusalReason, refusalWording } from '../residents/toolRefusals'
 import type { DeskParts } from './deskPiece'
 
 const WATCH_EVERY_MS = 15 * 60_000
@@ -45,7 +45,7 @@ export function regentWatchWith(clock: { now: () => number; everyMs: number }) {
     const offRefused = residents.onRefusal((e: ResidentRefused) => {
       if (!e.novel || e.residentId !== regent()?.id) return
       const reason = refusalReason(e.text)
-      say(`refused\n${e.tool}\n${reason}`, `a call to ${code(apiaryToolName(e.tool))} came back refused or failed: ${code(reason)}. If Regent keeps hitting this, that part of its job waits until you are back.`)
+      say(`refused\n${e.tool}\n${reason}`, `a call to ${code(apiaryToolName(e.tool))} came back refused or failed: ${code(refusalWording(e.text))}. If Regent keeps hitting this, that part of its job waits until you are back.`)
     })
 
     const offTurn = residents.onTurnEnded((e) => { if (e.residentId === regent()?.id) lastTurnAt = clock.now() })

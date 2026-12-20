@@ -4,6 +4,16 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.117.3] - 2026-12-21
+
+### Fixed
+
+- `remind_me_at` sets the new check-back when `replaces` names one that is no longer waiting, and says
+  nothing was dropped. Regent most often names the check-back that woke it, which was retired as it
+  fired, so the call was refused, nothing was set, and Apiary sent a holiday alert about it.
+- The holiday watch quotes a refused call as written. It showed every digit as `#` (a check-back id
+  read `f#e#bf-…`) and ended with two full stops.
+
 ## [1.117.2] - 2026-12-19
 
 ### Fixed

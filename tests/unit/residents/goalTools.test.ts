@@ -110,7 +110,7 @@ describe('the goal tools', () => {
   })
 
   it('remind_me_at lists the other check-backs still waiting, and replaces drops the one named', async () => {
-    const { call, wait, waiting, remindAt } = setup()
+    const { call, wait, waiting } = setup()
     const at = new Date(NOW + 3600_000).toISOString()
     expect((await call('remind_me_at', { at, about: 'look at deploy' })).text).toBe('Check-back cb1 set.')
     wait([{ id: 'old1', at: NOW + 1800_000, about: '#3332 watch: check\nsession 09ef' }])
@@ -120,9 +120,18 @@ describe('the goal tools', () => {
     expect(listed).toContain('#3332 watch: check session 09ef')
     expect((await call('remind_me_at', { at, about: 'again', replaces: 'old1' })).text).toBe('Check-back cb1 set.')
     expect(waiting().map((c) => c.id)).toEqual(['cb1'])
-    remindAt.mockClear()
-    const gone = await call('remind_me_at', { at, about: 'again', replaces: 'old1' })
-    expect(gone).toMatchObject({ isError: true, text: 'No waiting check-back old1: nothing was set.' })
-    expect(remindAt).not.toHaveBeenCalled()
+  })
+
+  it('remind_me_at still sets the check-back when replaces names one no longer waiting, such as the one that woke this turn', async () => {
+    const { call, wait, waiting, remindAt } = setup()
+    const at = new Date(NOW + 3600_000).toISOString()
+    wait([{ id: 'other', at: NOW + 1800_000, about: 'something else' }])
+    const fired = await call('remind_me_at', { at, about: 'again', replaces: 'woke-me' })
+    expect(fired.isError).toBeFalsy()
+    expect(remindAt).toHaveBeenCalledTimes(1)
+    expect(fired.text).toContain('Check-back cb1 set.')
+    expect(fired.text).toContain('woke-me was not waiting (it had already fired, or the id is wrong), so nothing was dropped.')
+    expect(fired.text).toContain('- other at ')
+    expect(waiting().map((c) => c.id).sort()).toEqual(['cb1', 'other'])
   })
 })

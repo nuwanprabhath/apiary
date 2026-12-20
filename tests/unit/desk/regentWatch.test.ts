@@ -27,7 +27,20 @@ describe('Apiary watches Regent while the person is on holiday', () => {
     expect(post?.thread).toBeNull()
     expect(post?.text).toContain('Apiary here, about Regent:')
     expect(post?.text).toContain('`offer`')
-    expect(post?.text).toContain('`offer says: importance # is not one of minor`')
+    expect(post?.text).toContain('`offer says: importance 7 is not one of minor`')
+    stop()
+  })
+
+  it('quotes the refusal as written, ids and numbers intact, with one full stop', async () => {
+    const w = await deskWorld()
+    w.away.holiday = true
+    const stop = watch(w.parts)
+    w.refused(refusal('<tool_use_error>No waiting check-back f698e4bf-f5ea-4db0-a217-3ef4e0844940: nothing was set.</tool_use_error>'))
+    await expect.poll(() => w.slack.posts()).toHaveLength(1)
+    const text = w.slack.posts()[0]?.text ?? ''
+    expect(text).toContain('`No waiting check-back f698e4bf-f5ea-4db0-a217-3ef4e0844940: nothing was set`.')
+    expect(text).not.toContain('#')
+    expect(text).not.toContain('..')
     stop()
   })
 

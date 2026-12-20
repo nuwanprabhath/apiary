@@ -122,9 +122,12 @@ export const GOAL_TOOLS: Tool[] = [
       return { at, about, ...(a.subject === undefined ? {} : { subject: a.subject }), ...(typeof a.replaces === 'string' ? { replaces: a.replaces.trim() } : {}) }
     },
     run: (a, _c, deps) => withProactive(deps, (c) => {
-      if (a.replaces !== undefined && c.dropCheckBack?.(a.replaces) === false) return fail(`No waiting check-back ${a.replaces.slice(0, 100)}: nothing was set.`)
+      // The one that woke this turn was retired as it fired, so naming it is the common case: set the new one anyway.
+      const notDropped = a.replaces !== undefined && c.dropCheckBack?.(a.replaces) === false
+        ? [`${a.replaces.slice(0, 100)} was not waiting (it had already fired, or the id is wrong), so nothing was dropped.`]
+        : []
       const set = c.remindAt(a.at, a.about, a.subject)
-      return ok([`Check-back ${set.id} set.`, ...waitingBesides(c.checkBacks?.() ?? [], set.id)].join('\n'))
+      return ok([`Check-back ${set.id} set.`, ...notDropped, ...waitingBesides(c.checkBacks?.() ?? [], set.id)].join('\n'))
     }),
   }),
   tool<RoutineInput>({

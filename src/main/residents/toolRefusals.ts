@@ -6,11 +6,20 @@ const REFUSAL_KINDS_KEPT = 30
 /** How many kinds of refusal a status carries. */
 export const REFUSALS_SHOWN = 8
 
+const errorLine = (text: string): string => text.replace(/<\/?tool_use_error>/g, '').trim().split('\n')[0] ?? ''
+const capped = (line: string): string => {
+  const flat = line.replace(/\s+/g, ' ').trim()
+  return flat.length > REASON_MAX ? `${flat.slice(0, REASON_MAX - 1)}…` : flat
+}
+
 /** The first line of a tool's error, without Claude Code's `<tool_use_error>` tags, numbers as `#`: one kind per wording. */
 export function refusalReason(text: string): string {
-  const line = text.replace(/<\/?tool_use_error>/g, '').trim().split('\n')[0] ?? ''
-  const flat = line.replace(/\d+/g, '#').replace(/\s+/g, ' ').trim()
-  return flat.length > REASON_MAX ? `${flat.slice(0, REASON_MAX - 1)}…` : flat
+  return capped(errorLine(text).replace(/\d+/g, '#'))
+}
+
+/** The same line as a person should read it: ids and numbers kept, no closing full stop (the sentence around it adds one). */
+export function refusalWording(text: string): string {
+  return capped(errorLine(text)).replace(/[.\s]+$/, '')
 }
 
 function refusalText(content: unknown): string {
