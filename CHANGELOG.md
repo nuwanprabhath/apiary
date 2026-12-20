@@ -4,6 +4,17 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.117.4] - 2026-12-21
+
+### Fixed
+
+- After a scroll settles with the pointer resting on a sidebar row's split button, the layout picker
+  comes back. The row's own hover card opened as well and, since only one card may be open, closed
+  the picker.
+- Two component tests that failed on a loaded machine (the nightly at 60% CPU): the layout picker
+  test moved its fake clock once, so a late scroll stranded the reopen, and the copy test copied
+  before the copy handler was attached.
+
 ## [1.117.3] - 2026-12-21
 
 ### Fixed

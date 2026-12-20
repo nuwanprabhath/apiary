@@ -44,6 +44,11 @@ async function mount(): Promise<void> {
   root.render(<NotificationProvider><Probe /></NotificationProvider>)
   cleanup = () => { root.unmount(); host.remove() }
   await expect.poll(() => document.getElementById('md')).not.toBeNull()
+  // The copy listener is attached in an effect, after the markup is on the page: a copy made between
+  // the two on a loaded machine came back empty.
+  selectNodes(el('last'))
+  await expect.poll(() => copied().text).toBe('The end')
+  window.getSelection()?.removeAllRanges()
 }
 
 function selectNodes(from: Node, to: Node | null = null): void {

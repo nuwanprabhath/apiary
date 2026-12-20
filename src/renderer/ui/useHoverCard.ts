@@ -282,7 +282,9 @@ export function useHoverCard<T extends HTMLElement>(options: HoverCardOptions = 
   useEffect(() => {
     const el = ref.current
     if (el === null) return
-    const onSettle = (): void => {
+    const onSettle = (e: Event): void => {
+      // The innermost card under the pointer decides; the row around a button's picker would otherwise open its own card over it.
+      e.stopPropagation()
       if (scrolledJustNow() || popupOpen()) return
       const rect = el.getBoundingClientRect()
       if (!isDegenerate(rect)) { lastKnownRect.current = rect; setAnchor(rect) }

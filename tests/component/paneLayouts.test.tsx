@@ -32,19 +32,24 @@ function row(title: string): HTMLElement {
  * Waits for the picker that names `session` in its heading ("Open “…” here"), not whichever picker
  * is up first. Taking the first one failed now and then on CI: the zone clicked placed "Fix CSV
  * export bug" (the row clicked just before) instead of the session being placed. */
-async function openPickerOn(button: Element, hoverFirst: Element, session: string): Promise<HTMLElement> {
+async function openPickerOn(button: Element, hoverFirst: Element, session: string, scrolled = false): Promise<HTMLElement> {
   const ours = (): HTMLElement | undefined => all('layout-picker').find((p) => p.textContent?.includes(`“${session}”`))
   await hoverWhenStill(hoverFirst)
   // The row's buttons show only while it is hovered.
   await until(() => (button as HTMLElement).checkVisibility({ visibilityProperty: true, opacityProperty: true }))
   // The picker's hover delay runs on a fake clock: on a loaded machine a real one let a late reflow
-  // restart it under a still pointer, and the picker never opened.
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  // restart it under a still pointer, and the picker never opened. `Date` is faked with it and the
+  // clock moves on every poll: a late scroll cancels the pending open and retries it once the
+  // scroll has been quiet (`Date.now()`), on a timer, which a single jump left stranded.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
   try {
     await hoverWhenStill(button)
     await until(() => button.matches(':hover'))
-    vi.advanceTimersByTime(1000)
-    await until(() => ours() !== undefined && all('layout-picker').length === 1)
+    if (scrolled) document.dispatchEvent(new Event('scroll'))
+    await until(() => {
+      vi.advanceTimersByTime(1000)
+      return ours() !== undefined && all('layout-picker').length === 1
+    })
   } finally {
     vi.useRealTimers()
   }
@@ -255,6 +260,14 @@ describe('pane layouts', () => {
     const grown = must(all('session-column')[0]).getBoundingClientRect().height
     await userEvent.keyboard('{ArrowUp}')
     await until(() => must(all('session-column')[0]).getBoundingClientRect().height < grown)
+  })
+
+  it('a scroll under a resting pointer puts the split button\'s picker back once it settles, not the row\'s card', async () => {
+    await renderApp()
+    const target = row('Add worktree switcher')
+    const picker = await openPickerOn(must(within(target, 'split-session-button')[0]), target, 'Add worktree switcher', true)
+    expect(picker.isConnected).toBe(true)
+    expect(all('layout-picker')).toHaveLength(1)
   })
 
   it('closing the last tab in a pane steps the layout down', async () => {
