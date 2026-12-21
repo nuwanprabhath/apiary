@@ -6,7 +6,22 @@ const REFUSAL_KINDS_KEPT = 30
 /** How many kinds of refusal a status carries. */
 export const REFUSALS_SHOWN = 8
 
-const errorLine = (text: string): string => text.replace(/<\/?tool_use_error>/g, '').trim().split('\n')[0] ?? ''
+/** From here up the shell could not run the command (126, 127) or something ended it: below, the command ran and this is its answer. */
+const FIRST_FAILED_EXIT = 126
+const exitCode = (text: string): number | null => { const m = /^Exit code (\d+)\s*$/.exec(text.split('\n')[0] ?? ''); return m === null ? null : Number(m[1]) }
+
+/** The first line; for a command that could not run, with the next one, which says why. */
+function errorLine(text: string): string {
+  const [first = '', second = ''] = text.replace(/<\/?tool_use_error>/g, '').trim().split('\n')
+  return (exitCode(first) ?? 0) >= FIRST_FAILED_EXIT && second.trim() !== '' ? `${first.trim()}: ${second.trim()}` : first
+}
+
+/** A Bash command that ran and ended with an exit code of its own: often only "nothing found", as from grep. */
+export function isPlainExit(tool: string, text: string): boolean {
+  const code = exitCode(text)
+  return tool === 'Bash' && code !== null && code < FIRST_FAILED_EXIT
+}
+
 const capped = (line: string): string => {
   const flat = line.replace(/\s+/g, ' ').trim()
   return flat.length > REASON_MAX ? `${flat.slice(0, REASON_MAX - 1)}…` : flat

@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.118.5] - 2026-12-22
+
+### Fixed
+
+- While you are on holiday, Apiary no longer posts to Slack that Regent's Bash call "came back refused
+  or failed: Exit code 1" when the command simply ended with an exit code, which often only means
+  nothing was found. A command that could not run at all is still reported, now with the reason.
+
 ## [1.118.4] - 2026-12-22
 
 ### Security

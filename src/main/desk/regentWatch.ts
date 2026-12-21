@@ -2,7 +2,7 @@ import { apiaryToolName, REGENT_KIND, type ResidentRefused } from '@shared/domai
 import { DAY_MS } from '@shared/time'
 import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
-import { refusalReason, refusalWording } from '../residents/toolRefusals'
+import { isPlainExit, refusalReason, refusalWording } from '../residents/toolRefusals'
 import type { DeskParts } from './deskPiece'
 
 const WATCH_EVERY_MS = 15 * 60_000
@@ -16,7 +16,7 @@ const code = (text: string): string => `\`${text.replace(/`/g, "'")}\``
 
 /**
  * While the person is on holiday, Apiary watches Regent for them, since Regent is their only link and
- * cannot report its own failures: a new kind of refused or failed tool call, a setup problem (node
+ * cannot report its own failures: a new kind of refused or failed tool call (not a command's own exit code), a setup problem (node
  * missing, signed out), or no finished turn for hours on duty each become one line in the owner's
  * Slack channel. Each problem is said once per Apiary run, at most `WATCH_POSTS_PER_DAY` a day.
  */
@@ -43,7 +43,7 @@ export function regentWatchWith(clock: { now: () => number; everyMs: number }) {
     }
 
     const offRefused = residents.onRefusal((e: ResidentRefused) => {
-      if (!e.novel || e.residentId !== regent()?.id) return
+      if (!e.novel || e.residentId !== regent()?.id || isPlainExit(e.tool, e.text)) return
       const reason = refusalReason(e.text)
       say(`refused\n${e.tool}\n${reason}`, `a call to ${code(apiaryToolName(e.tool))} came back refused or failed: ${code(refusalWording(e.text))}. If Regent keeps hitting this, that part of its job waits until you are back.`)
     })

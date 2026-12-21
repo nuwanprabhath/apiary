@@ -44,6 +44,23 @@ describe('Apiary watches Regent while the person is on holiday', () => {
     stop()
   })
 
+  it('says nothing of a command that ran and answered with an exit code, but does of one that could not run', async () => {
+    const w = await deskWorld()
+    w.away.holiday = true
+    const stop = watch(w.parts)
+    const bash = (text: string): void => { w.refused({ ...refusal(text), tool: 'Bash' }) }
+    bash('Exit code 1\n2026-12-22T06:32:23 the log it asked for')
+    bash('Exit code 2')
+    bash('Exit code 127\n/bin/bash: line 1: glab: command not found')
+    bash('Permission to use Bash has been denied.')
+    await expect.poll(() => w.slack.posts()).toHaveLength(2)
+    expect(w.slack.posts().map((p) => p.text)).toEqual([
+      expect.stringContaining('`Exit code 127: /bin/bash: line 1: glab: command not found`'),
+      expect.stringContaining('`Permission to use Bash has been denied`'),
+    ])
+    stop()
+  })
+
   it('says a setup problem once, and a Regent with no finished turn for hours on duty, until a turn ends', async () => {
     const w = await deskWorld()
     w.away.holiday = true

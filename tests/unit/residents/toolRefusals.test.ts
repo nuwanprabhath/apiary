@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { RefusalTally, REFUSALS_SHOWN, refusalReason, toolErrorsIn } from '../../../src/main/residents/toolRefusals'
+import { isPlainExit, RefusalTally, REFUSALS_SHOWN, refusalReason, toolErrorsIn } from '../../../src/main/residents/toolRefusals'
 
 describe('refused tool calls', () => {
   it('reads one kind per wording: the first line, tags gone, numbers as #, cut long', () => {
     expect(refusalReason('<tool_use_error>Unknown session id 1234\nmore</tool_use_error>')).toBe('Unknown session id #')
     expect(refusalReason('x'.repeat(400))).toHaveLength(160)
+  })
+
+  it('tells a command that could not run from one that answered with an exit code', () => {
+    const tally = new RefusalTally()
+    expect(tally.record('Bash', 'Exit code 1\nsome output', 1)).toBe(true)
+    expect(tally.record('Bash', 'Exit code 2\nother output', 2)).toBe(false)
+    expect(tally.record('Bash', 'Exit code 127\nglab: command not found', 3)).toBe(true)
+    expect(isPlainExit('Bash', 'Exit code 1\nsome output')).toBe(true)
+    expect(isPlainExit('Bash', 'Exit code 126\nx: Permission denied')).toBe(false)
+    expect(isPlainExit('mcp__apiary__offer', 'Exit code 1')).toBe(false)
+    expect(isPlainExit('Bash', 'Command timed out after 120000ms')).toBe(false)
   })
 
   it('names a refused result from the tool use it answers, and skips results that succeeded', () => {
