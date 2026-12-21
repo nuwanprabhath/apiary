@@ -1,4 +1,3 @@
-import { join } from 'node:path'
 import { app, BrowserWindow, Notification, powerMonitor } from 'electron'
 import { createExec } from '../exec/run'
 import { startDesk } from '../desk/desk'
@@ -8,16 +7,14 @@ import { mrDeskRepo } from '../desk/references'
 import { fireAndForget } from '../log/fireAndForget'
 import { startLoginPty } from '../pty/loginPty'
 import type { Container } from './container'
-import { previousRun, stalePid } from './previousRun'
+import { previousRun } from './previousRun'
 import { stopInOrder } from './stopOrder'
 
 /**
  * Starts what runs on its own once a window can hear it: the residents, scheduled messages, the
  * Slack desk and the retention sweeper. Returns how to stop them all, for quit.
  */
-export function startBackgroundWork(container: Container): () => Promise<void> {
-  // Read before the schedules rewrite `apiary.pid`: a pid left there is a run that never quit.
-  const stale = stalePid(join(container.paths.userData, 'apiary.pid'))
+export function startBackgroundWork(container: Container, stale: number | null): () => Promise<void> {
   const { isolation, watch } = container.memory
   const stopWatch = watch.start()
   // Stops every resident's claude and the MCP server.

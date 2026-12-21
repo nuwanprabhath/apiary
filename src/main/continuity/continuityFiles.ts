@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { isRecord } from '@shared/guards'
 import { JsonStore } from '../fs/jsonStore'
 import type { InterruptedEntry, RestartReason, StoppedTask, WorkLog } from './interruptedWork'
@@ -57,6 +58,17 @@ function reasonStore(file: string): JsonStore<ReasonFile> {
 /** Writes `restart-reason.json` before an update quits Apiary (also from `apiary --update`'s own process). */
 export function writeRestartReason(file: string, reason: RestartReason): void {
   reasonStore(file).save({ restart: reason })
+}
+
+/**
+ * What `apiary --update`, a process of its own beside the running Apiary, needs of continuity: to
+ * mark the restart as an update's, and how many sessions the running one logged as mid-work.
+ */
+export function cliContinuity(userData: string): { markUpdateRestart: (from: string, to: string) => void; interruptedCount: () => number } {
+  return {
+    markUpdateRestart: (from, to) => { writeRestartReason(join(userData, 'restart-reason.json'), { reason: 'update', from, to, at: Date.now() }) },
+    interruptedCount: () => readWorkLog(join(userData, 'interrupted-work.json'))?.entries.length ?? 0,
+  }
 }
 
 /** Reads `restart-reason.json` once and clears it, so a later start does not read it again. */

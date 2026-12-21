@@ -167,12 +167,3 @@ export function resumeNote(ctx: NoteContext, entry: InterruptedEntry): string {
   }
   return lines.join('\n')
 }
-
-/** R8's line for `apiary --update`; null when nothing was working. */
-export function carryOnLine(count: number, resumeOn: boolean): string | null {
-  if (count <= 0) return null
-  const n = count === 1 ? '1 session is' : `${String(count)} sessions are`
-  return resumeOn
-    ? `${n} working; they will be told to carry on after the restart.\n`
-    : `${n} working; they will stop (Settings → Updates to carry them on).\n`
-}

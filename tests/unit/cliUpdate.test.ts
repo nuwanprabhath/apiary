@@ -12,7 +12,8 @@ function world(over: Partial<CliUpdateDeps> & { latest?: string | null; codes?: 
   const ran: Array<{ command: Command; env?: Record<string, string> }> = []
   const said: string[] = []
   const removed: string[] = []
-  const stop = vi.fn(async () => {})
+  const events: string[] = []
+  const stop = vi.fn(async (pid: number) => { events.push(`stop ${String(pid)}`) })
   const latest = over.latest === undefined ? '1.60.0' : over.latest
   const deps: CliUpdateDeps = {
     currentVersion: '1.56.0',
@@ -31,9 +32,12 @@ function world(over: Partial<CliUpdateDeps> & { latest?: string | null; codes?: 
     execPath: '/opt/Apiary/apiary',
     ownArgs: ['--update'],
     ownEnv: { DISPLAY: undefined, APIARY_X: '1', HOME: '/home/me' },
+    markUpdateRestart: (from, to) => { events.push(`mark ${from}->${to}`) },
+    interruptedCount: () => 0,
+    resumeInterrupted: true,
     ...over,
   }
-  return { deps, ran, said: () => said.join(''), removed, stop }
+  return { deps, ran, said: () => said.join(''), removed, stop, events }
 }
 
 const background: RunningApiary = {
@@ -45,6 +49,22 @@ const background: RunningApiary = {
 }
 
 describe('apiary --update', () => {
+  it('writes the restart reason before stopping the running Apiary and says how many sessions will carry on', async () => {
+    const w = world({ runningNow: background, interruptedCount: () => 3 })
+    expect(await cliUpdate(w.deps)).toBe(0)
+    expect(w.events).toEqual(['mark 1.56.0->1.60.0', 'stop 4242'])
+    expect(w.said()).toContain('3 sessions are working; they will be told to carry on after the restart.\n')
+  })
+
+  it('says the sessions will stop when carrying on is off, and nothing when none are working', async () => {
+    const off = world({ runningNow: background, interruptedCount: () => 2, resumeInterrupted: false })
+    await cliUpdate(off.deps)
+    expect(off.said()).toContain('2 sessions are working; they will stop (Settings → Updates to carry them on).\n')
+    const idle = world({ runningNow: background })
+    await cliUpdate(idle.deps)
+    expect(idle.said()).not.toContain('working;')
+  })
+
   it('restarts the installed service through systemd when the running Apiary came from it', async () => {
     // Chromium puts its main process in a scope of its own; the parent, which ran it again with no
     // display, is still in apiary.service (seen under real systemd in Docker).

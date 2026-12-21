@@ -14,7 +14,7 @@ import { createSettingsStore } from '../settings'
 import { homedir } from 'node:os'
 import { installService, uninstallService } from './backgroundService'
 import { readTextFile, removeFileForProgram, writeFileForProgram } from '../fs/textFile'
-import { cliUpdate } from './cliUpdate'
+import { cliUpdate, type CliUpdateDeps } from './cliUpdate'
 import { findRunningApiary } from './runningApiary'
 import { runInTerminal } from '../exec/runInTerminal'
 import { ignoreErrors } from '@shared/ignoreErrors'
@@ -133,7 +133,9 @@ async function stopProcess(pid: number): Promise<void> {
  * real .deb. Reads (never writes) the settings file for the prerelease preference: nothing else
  * of Apiary is started.
  */
-export async function runCommandLineUpdate(env: UpdaterEnv): Promise<number> {
+export async function runCommandLineUpdate(
+  env: UpdaterEnv, continuity: Pick<CliUpdateDeps, 'markUpdateRestart' | 'interruptedCount'>,
+): Promise<number> {
   const fake = env.fakeUpdate
   const faking = fake !== undefined && fake !== ''
   const platform = faking && env.fakeUpdateMode === 'deb' ? 'linux' : process.platform
@@ -153,12 +155,15 @@ export async function runCommandLineUpdate(env: UpdaterEnv): Promise<number> {
     ? createFakeUpdateBackend({ fake, fakeMode: env.fakeUpdateMode, fakeFile })
     : createUpdateBackend({ repo: 'nuwanprabhath/apiary', platform: process.platform, arch: process.arch }, installer)
   const userData = app.getPath('userData')
+  const settings = createSettingsStore(join(userData, 'settings.json')).load()
   return cliUpdate({
+    ...continuity,
+    resumeInterrupted: settings.updateResumeInterrupted,
     currentVersion: app.getVersion(),
     platform,
     capability,
     backend,
-    allowPrerelease: createSettingsStore(join(userData, 'settings.json')).load().updateAllowPrerelease,
+    allowPrerelease: settings.updateAllowPrerelease,
     out: (text) => { process.stdout.write(text) },
     run: (command, extraEnv) => runInTerminal(command.file, command.args, { ...process.env, ...extraEnv }),
     running: () => findRunningApiary(userData),

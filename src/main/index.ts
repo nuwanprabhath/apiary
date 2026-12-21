@@ -14,6 +14,8 @@ import { createAutoImport } from './app/autoImport'
 import { readsClaudeKeychain, resolveConfigRoot } from './app/config'
 import { createContainer } from './app/container'
 import { startBackgroundWork } from './app/backgroundWork'
+import { stalePid } from './app/previousRun'
+import { cliContinuity } from './continuity/continuityFiles'
 import { containerPaths } from './app/containerPaths'
 import { resolveResourcesDir } from './app/resourcesDir'
 import { installAppMenu } from './app/appMenu'
@@ -120,6 +122,7 @@ let disposeIpc: (() => void) | null = null
 let disposeRemote: (() => Promise<void>) | null = null
 /** Stops the residents, the playbooks server, scheduled messages, the Slack desk and the retention sweeper. */
 let disposeBackground: (() => Promise<void>) | null = null
+let continuity: Container['continuity'] | null = null
 /** Quits a background-started app with no window and remote access off; set once remote access starts. */
 let quitIfIdleBackground: () => void = () => {}
 
@@ -371,7 +374,12 @@ async function start(): Promise<void> {
   // Started after the window exists, so the first status push has somewhere to land.
   updater?.start()
   if (updater !== null) fireAndForget(updater.restorePreviousInstall(), 'update')
-  disposeBackground = startBackgroundWork(container)
+  // Read before the schedules rewrite `apiary.pid`: a pid left there is a run that never quit.
+  const stale = stalePid(join(container.paths.userData, 'apiary.pid'))
+  disposeBackground = startBackgroundWork(container, stale)
+  // Everything is up (services, residents, windows, remote server): carry on what the last run left mid-work.
+  continuity = container.continuity
+  fireAndForget(continuity.resumeInterrupted({ crashed: stale !== null }), 'continuity')
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length > 0) return
     windowManager!.create()
@@ -385,7 +393,7 @@ void app.whenReady().then(async () => {
   if (isTerminalCommand(launchMode)) {
     // `apiary --update` or a service command from a terminal: it starts none of Apiary, and exits.
     app.dock?.hide()
-    app.exit(launchMode.service === null ? await runCommandLineUpdate(env) : runServiceCommand(launchMode.service))
+    app.exit(launchMode.service === null ? await runCommandLineUpdate(env, cliContinuity(app.getPath('userData'))) : runServiceCommand(launchMode.service))
     return
   }
   try {
@@ -402,6 +410,13 @@ void app.whenReady().then(async () => {
 const { isQuitting } = installQuitDeferral(() => shutdown())
 
 async function shutdown(): Promise<void> {
+  // First, before anything stops a claude: the last work log, with the timer stopped so no later tick empties it.
+  try {
+    continuity?.stop()
+    await continuity?.snapshotNow()
+  } catch (err) {
+    log.warn('continuity', 'could not take the work log at quit', { error: errorMessage(err) })
+  }
   try {
     // Before dispose(), so a pending rescan can never fire against a closed store.
     setAutoImportInterval(null)
