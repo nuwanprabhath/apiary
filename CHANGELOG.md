@@ -4,6 +4,16 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.117.5] - 2026-12-21
+
+### Fixed
+
+- The e2e suite's terminals no longer run the developer's own shell profile. Every terminal and chat
+  starts through `$SHELL -l`, which read the profile on the machine running the suite (nvm and the
+  rest): 0.4 s a start on an idle Mac, up to 39 s on a loaded one, so specs that wait for a `claude`
+  to start timed out and stopped a release tag. A stand-in shell runs bash with the run's throwaway
+  home; specs on the real `claude` keep the real shell.
+
 ## [1.117.4] - 2026-12-21
 
 ### Fixed

@@ -420,6 +420,17 @@ export async function launchApiary(
     writeFileSync(claudeBin, '#!/bin/sh\nprintf \'\\033[?1049h\'\nexec "${SHELL:-/bin/bash}" -l\n')
     chmodSync(claudeBin, 0o755)
   }
+  // Every terminal and chat starts through `$SHELL -l`, which read the developer's own profile (nvm
+  // and the rest): 0.4 s a start on an idle Mac, up to 39 s on a loaded one, and specs timed out
+  // waiting for a claude to start. A stand-in named `bash` runs bash with the throwaway home, so only
+  // the shells change, never Electron's `HOME` (the macOS keychain is found through it). A real
+  // `claude` (`claudeBin: null`) keeps the real shell, which is what puts it on PATH.
+  const shell = join(home, 'bin', 'bash')
+  if (claudeBin !== null) {
+    mkdirSync(join(home, 'bin'), { recursive: true })
+    writeFileSync(shell, `#!/bin/sh\nHOME=${JSON.stringify(home)} exec /bin/bash "$@"\n`)
+    chmodSync(shell, 0o755)
+  }
   // The Claude usage plugin asks for consent in a dialog on first launch (ADR-0019); left on, that
   // dialog would sit over every spec's window. Only statusBar.spec turns it on, to test the question.
   mkdirSync(userDataDir, { recursive: true })
@@ -452,6 +463,7 @@ export async function launchApiary(
     ...(opts.sshConfig !== undefined ? { APIARY_SSH_CONFIG: opts.sshConfig } : {}),
     ...(opts.windowChrome !== undefined ? { APIARY_WINDOW_CHROME: opts.windowChrome } : {}),
     APIARY_FAKE_CODE_LOG: vsCodeLog,
+    ...(claudeBin !== null ? { SHELL: shell } : {}),
     ...packagedIsolationEnv(home, opts.configRoot ?? home),
     ...opts.extraEnv,
   })
