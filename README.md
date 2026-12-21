@@ -66,6 +66,9 @@ pick it up where it left off, and work on several side by side, even on another 
     and restarts the Apiary that is running, the way it was started.
   - `apiary --background` starts it with no window, even with nobody logged in to the desktop.
   - `apiary --update --background` does both.
+  - After a restart with nobody signed in at the desktop, Ubuntu's login keyring is locked, and your
+    Claude and Slack sign-ins are in it. Both commands then ask for your Ubuntu login password and
+    unlock it, also for an Apiary that is already running.
   - Open Apiary on that machine's desktop later and it joins the background one: the same
     sessions, terminals and chats, with nothing restarted.
   - `apiary --install-service` keeps it running for good: a systemd user service that starts

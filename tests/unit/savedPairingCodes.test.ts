@@ -7,7 +7,7 @@ import { SavedPairingCodes } from '../../src/main/remote/savedPairingCodes'
 
 /** Reverses the text: not encryption, but a stored value that is not the code itself. */
 const cipher = (available = true, prefix = 'enc:', stalePrefix?: string): CodeCipher => ({
-  available: () => Promise.resolve(available),
+  ready: async () => true, available: () => Promise.resolve(available),
   encrypt: (text) => Promise.resolve(`${prefix}${[...text].reverse().join('')}`),
   decrypt: (encrypted) => {
     const known = [prefix, stalePrefix].find((p) => p !== undefined && encrypted.startsWith(p))

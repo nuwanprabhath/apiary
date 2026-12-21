@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AppService } from '../../src/main/appService'
 import { CHANNELS } from '@shared/api'
+import { memoryCipher } from '../fixtures/memoryCipher'
 import { SignInTokens } from '../../src/main/accounts/signInTokens'
 
 /**
@@ -129,7 +130,7 @@ beforeEach(async () => {
     }).service,
     playbooks: createPlaybooks({ paths: { playbooksFile: join(home, 'playbooks.json'), playbookSessionsDir: join(home, 'playbooks', 'sessions') }, version: '0.0.0' }),
     slack: null,
-    proactive: createProactive({ paths: { proactiveFile: join(home, 'proactive.json'), proactiveActionsFile: join(home, 'proactive-actions.json'), investigationGuardDir: join(home, 'investigation-guard') }, settings, resourcesDir: join(home, 'resources') }).service,
+    proactive: createProactive({ paths: { proactiveFile: join(home, 'proactive.json'), proactiveActionsFile: join(home, 'proactive-actions.json'), investigationGuardDir: join(home, 'investigation-guard') }, settings, resourcesDir: join(home, 'resources'), cipher: memoryCipher() }).service,
     theme: {
       store: new ThemeStore(join(home, 'themes.json')),
       safeMode: false,

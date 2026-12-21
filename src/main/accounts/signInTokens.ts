@@ -26,18 +26,37 @@ export class SignInTokens {
   /** Each account's plain token by id. Invalidated by `remember` and `forget`, which `AccountService` calls on every change. */
   private readonly open = new Map<string, string>()
 
+  /** The accounts whose token has not been read yet, so a launch can say so rather than go without it. */
+  private readonly unread = new Set<string>()
+
   constructor(private readonly cipher: CodeCipher | null) {}
 
+  /** Asks the keychain nothing when no token is stored. */
   async unlock(stored: Iterable<[id: string, sealed: SealedSignIn]>): Promise<void> {
-    if (this.cipher === null || !(await this.cipher.available())) return
-    for (const [id, { sealed }] of stored) {
-      try {
-        this.open.set(id, (await this.cipher.decrypt(sealed)).text)
-      } catch (e) {
-        log.warn('accounts', `The sign-in token of account ${id} could not be opened, so it signs in as before: ${errorMessage(e)}`)
-      }
+    const tokens = [...stored]
+    const { cipher } = this
+    if (cipher === null || tokens.length === 0) return
+    for (const [id] of tokens) this.unread.add(id)
+    try {
+      if (!(await cipher.ready()) || !(await cipher.available())) return
+      for (const [id, { sealed }] of tokens) await this.openOne(cipher, id, sealed)
+    } finally {
+      this.unread.clear()
     }
   }
+
+  private async openOne(cipher: CodeCipher, id: string, sealed: string): Promise<void> {
+    try {
+      const { text } = await cipher.decrypt(sealed)
+      // Given a new token, or none, while this one was being read: that answer stands.
+      if (this.unread.has(id)) this.open.set(id, text)
+    } catch (e) {
+      log.warn('accounts', `The sign-in token of account ${id} could not be opened, so it signs in as before: ${errorMessage(e)}`)
+    }
+  }
+
+  /** Whether the account has a token that has not been read yet. */
+  isUnread(id: string): boolean { return this.unread.has(id) }
 
   async seal(token: string, now: number): Promise<SealedSignIn> {
     if (!isSignInToken(token)) throw new Error('That is not a sign-in token: run `claude setup-token` and paste the line starting sk-ant-oat.')
@@ -47,9 +66,15 @@ export class SignInTokens {
     return { sealed: await this.cipher.encrypt(token), setAt: now }
   }
 
-  remember(id: string, token: string): void { this.open.set(id, token) }
+  remember(id: string, token: string): void {
+    this.unread.delete(id)
+    this.open.set(id, token)
+  }
 
-  forget(id: string): void { this.open.delete(id) }
+  forget(id: string): void {
+    this.unread.delete(id)
+    this.open.delete(id)
+  }
 
   envFor(id: string): Record<string, string> {
     const token = this.open.get(id)

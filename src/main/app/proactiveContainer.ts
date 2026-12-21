@@ -17,7 +17,6 @@ import type { CodeCipher } from '../slack/slackStore'
 import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import type { PrivacyGate } from '../privacy/privacyGate'
-import { safeStorageCipher } from '../remote/safeStorageCipher'
 import { overLimit } from '../residents/residentUsage'
 import type { ResidentService } from '../residents/residentService'
 import type { SettingsService } from '../settings/settingsService'
@@ -121,7 +120,7 @@ export function createProactive(o: {
   resourcesDir: string
   history?: ProactiveServiceDeps['history']
   cancelHistory?: ProactiveServiceDeps['cancelHistory']
-  cipher?: CodeCipher
+  cipher: CodeCipher
   now?: () => number
   /** Where Regent's `prepare` found `node`; an investigation's guard runs the same hook on it. Absent: a bare `node`. */
   node?: Pick<NodeProbe, 'path'>
@@ -131,7 +130,7 @@ export function createProactive(o: {
   const store = new ProactiveStore({ main: o.paths.proactiveFile, actions: o.paths.proactiveActionsFile }, {
     compact: (d, a) => { compact(d, a, now(), retentionDays()) }, retentionDays,
   })
-  const agentToken = new AgentToken(store, o.cipher ?? safeStorageCipher())
+  const agentToken = new AgentToken(store, o.cipher)
   const service = new ProactiveService({
     store, agentToken, settings: () => o.settings.get().proactive, saveSettings: (next) => { o.settings.patch({ proactive: next }) }, now,
     history: o.history,

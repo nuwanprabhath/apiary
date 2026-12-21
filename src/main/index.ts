@@ -9,6 +9,8 @@ import { registerIpc } from './ipc'
 import type { SessionLayoutStore } from './windows/sessionLayoutStore'
 import { type LayoutFlushCoordinator } from './windows/layoutFlushCoordinator'
 import type { TabRegistry } from './windows/tabRegistry'
+import { askForKeyring, createKeyring } from './app/keyringContainer'
+import { joinBackground, openRemoteHost } from './app/openRemote'
 import { restoreWindows } from './app/restoreWindows'
 import { createAutoImport } from './app/autoImport'
 import { readsClaudeKeychain, resolveConfigRoot } from './app/config'
@@ -39,7 +41,6 @@ import { installPermissionGuards } from './app/permissions'
 import { broadcast, registerBroadcastSkip, registerBroadcastTargets } from './windows/broadcast'
 import type { Container } from './app/container'
 import type { KnowledgeParts } from './app/knowledgeContainer'
-import type { RemoteClientService } from './remote/remoteClientService'
 import type { Dispatcher } from './ipc/registrar'
 import { rendererEntryFile } from './ipc/ipcSenderGuard'
 import { fireAndForget } from './log/fireAndForget'
@@ -52,7 +53,7 @@ import { linuxXWaylandWanted } from './settings'
 import { runCommandLineUpdate, runServiceCommand } from './update/createUpdater'
 import { findRunningApiary } from './update/runningApiary'
 import { NO_DISPLAY_SWITCH, XWAYLAND_SWITCH } from '@shared/launchFlags'
-import { desktopProfile, isTerminalCommand, needsNoDisplay, needsXWayland, shouldJoinBackground, shouldHoldSingleInstanceLock, shouldOpenFirstWindow, shouldQuitIdleBackground, shouldQuitWhenNoWindows } from './app/launchMode'
+import { canOpenWindows, desktopProfile, isTerminalCommand, needsNoDisplay, needsXWayland, shouldJoinBackground, shouldHoldSingleInstanceLock, shouldOpenFirstWindow, shouldQuitIdleBackground, shouldQuitWhenNoWindows } from './app/launchMode'
 import { saveHeapSnapshots } from './exec/heapSnapshots'
 
 const dirname = fileURLToPath(new URL('.', import.meta.url))
@@ -87,13 +88,18 @@ if (needsXWayland(launchMode, process.platform, process.env, process.argv, linux
 const joining = shouldJoinBackground(launchMode, process.platform, process.env, findRunningApiary(app.getPath('userData'))?.args ?? null)
 if (joining) app.setPath('userData', desktopProfile(app.getPath('userData')))
 
+// Asked before the lock, so it also unlocks the keyring for a background Apiary already waiting for it.
+if (launchMode.background && !isTerminalCommand(launchMode)) await askForKeyring()
+
 // One Apiary per profile: a second launch (the user starting it normally after a background start)
 // hands over to the running one, which opens a window.
 if (shouldHoldSingleInstanceLock(launchMode, app.isPackaged)) {
-  if (!app.requestSingleInstanceLock()) app.quit()
-  else {
+  if (!app.requestSingleInstanceLock()) {
+    if (launchMode.background) process.stdout.write('Apiary is already running.\n')
+    app.quit()
+  } else {
     app.on('second-instance', () => {
-      if (!app.isReady()) return
+      if (!app.isReady() || !canOpenWindows(process.argv)) return
       const front = windowManager?.front()
       if (front) front.focus()
       else windowManager?.create()
@@ -118,6 +124,8 @@ let disposeRemote: (() => Promise<void>) | null = null
 /** Stops the residents, the playbooks server, scheduled messages, the Slack desk and the retention sweeper. */
 let disposeBackground: (() => Promise<void>) | null = null
 let continuity: Container['continuity'] | null = null
+/** What every stored sign-in is read through. */
+const keyring = createKeyring()
 /** Quits a background-started app with no window and remote access off; set once remote access starts. */
 let quitIfIdleBackground: () => void = () => {}
 
@@ -165,26 +173,6 @@ function showRemoteDialog(): void {
   if (opened === undefined) return
   const contents = webContents.fromId(opened.webContentsId)
   contents?.once('did-finish-load', () => { sendEvent(contents, IPC.openRemoteDialog) })
-}
-
-/** File → Open Remote Session → a host: the same path as the dialog's Connect; a failure shows over the focused window. */
-/** Opens the background Apiary's windows (`shouldJoinBackground`); with none it could reach, says why and quits. */
-function joinBackground(client: RemoteClientService): void {
-  log.info('remote', 'joining the background Apiary on this machine')
-  const joined = client.connectLocal(hostname(), join(homedir(), '.apiary', 'remote.sock')).catch((error: unknown) => {
-    dialog.showErrorBox('Could not open the Apiary running in the background', errorMessage(error))
-    app.quit()
-  })
-  fireAndForget(joined, 'remote')
-}
-
-function openRemoteHost(client: RemoteClientService, host: string): void {
-  const connecting = client.connect(host).catch((error: unknown) => {
-    const win = BrowserWindow.getFocusedWindow()
-    const options = { type: 'error', title: 'Could not open the remote session', message: `Could not connect to ${host}`, detail: errorMessage(error) } as const
-    return win !== null ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options)
-  })
-  fireAndForget(connecting, 'remote')
 }
 
 let sessionWatcher: SessionWatcher | null = null
@@ -270,7 +258,7 @@ async function start(): Promise<void> {
     linkHelper: { browser: writeLinkHelper(join(userData, 'bin'), writeExecutableText), token: randomBytes(16).toString('hex') },
     dirname,
     statusBarKeychain: readsClaudeKeychain(process.platform, env.configRoot),
-    isQuitting, homeDir: homedir(),
+    isQuitting, homeDir: homedir(), cipher: keyring.cipher,
     host: hostname(),
     appVersion: app.getVersion(),
     resourcesDir: resolveResourcesDir({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() }),
@@ -278,7 +266,7 @@ async function start(): Promise<void> {
   settingsService = container.settingsService
   // Whether each long-lived child can run in a scope of its own (Linux): asked now, awaited before the first terminal or resident starts.
   const isolationProbed = container.memory.isolation.probe()
-  // The accounts' sign-in tokens, opened by the keychain: awaited at the same point, so no `claude` starts without its token.
+  // The accounts' sign-in tokens, opened by the keychain: awaited before anything here starts a `claude`.
   const signInsUnlocked = container.accounts.unlockSignIns()
   ;({ sessionLayoutStore, layoutFlushCoordinator, tabRegistry, windowManager, service, knowledge } = container)
   updater = container.updater
@@ -358,9 +346,12 @@ async function start(): Promise<void> {
     otherRemoteHost: showRemoteDialog,
     resetTheme: (route) => { resetTheme(route) },
   })
-  await Promise.all([isolationProbed, signInsUnlocked])
+  await isolationProbed
+  const opensWindows = shouldOpenFirstWindow(launchMode, false)
+  // A restored tab starts its claude at once. With no window, only what comes last below needs the tokens.
+  if (opensWindows) await signInsUnlocked
   if (joining) joinBackground(container.remoteClient)
-  else restoreWindows(container, shouldOpenFirstWindow(launchMode, false))
+  else restoreWindows(container, opensWindows)
   // Every window the restore will open is open: a pet whose window did not come back goes to one that did.
   container.petPlacement.start()
   container.plugins.startStatusBar()
@@ -369,6 +360,8 @@ async function start(): Promise<void> {
   // Started after the window exists, so the first status push has somewhere to land.
   updater?.start()
   if (updater !== null) fireAndForget(updater.restorePreviousInstall(), 'update')
+  await signInsUnlocked
+  if (isQuitting()) return
   disposeBackground = startBackgroundWork(container)
   continuity = container.continuity
   app.on('activate', () => {
@@ -384,7 +377,7 @@ void app.whenReady().then(async () => {
   if (isTerminalCommand(launchMode)) {
     // `apiary --update` or a service command from a terminal: it starts none of Apiary, and exits.
     app.dock?.hide()
-    app.exit(launchMode.service === null ? await runCommandLineUpdate(env, cliContinuity) : runServiceCommand(launchMode.service))
+    app.exit(launchMode.service === null ? await runCommandLineUpdate(env, cliContinuity, askForKeyring) : runServiceCommand(launchMode.service))
     return
   }
   try {
@@ -403,6 +396,7 @@ const { isQuitting } = installQuitDeferral(() => shutdown())
 async function shutdown(): Promise<void> {
   // First, before anything stops a claude.
   await snapshotAtQuit(continuity)
+  keyring.lock.stop()
   try {
     // Before dispose(), so a pending rescan can never fire against a closed store.
     setAutoImportInterval(null)

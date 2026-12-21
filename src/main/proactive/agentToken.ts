@@ -36,7 +36,7 @@ export class AgentToken {
     const sealed = this.store.read().agentToken
     if (sealed === null) return {}
     try {
-      if (!(await this.cipher.available())) return {}
+      if (!(await this.cipher.ready()) || !(await this.cipher.available())) return {}
       return { GITLAB_TOKEN: (await this.cipher.decrypt(sealed)).text }
     } catch (e) {
       if (!this.warned) {

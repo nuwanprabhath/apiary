@@ -7,7 +7,7 @@ export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
  * error until it is added here.
  */
 export type LogScope =
-  | 'accounts' | 'activity' | 'app' | 'auto-import' | 'chat' | 'claude-usage' | 'continuity' | 'desk' | 'driving' | 'exec' | 'git' | 'gitlab-mr' | 'ipc' | 'knowledge' | 'layout'
+  | 'accounts' | 'activity' | 'app' | 'auto-import' | 'chat' | 'claude-usage' | 'continuity' | 'desk' | 'driving' | 'exec' | 'git' | 'gitlab-mr' | 'ipc' | 'keyring' | 'knowledge' | 'layout'
   | 'library' | 'live-sessions' | 'memory' | 'mr-status' | 'navigation' | 'pets' | 'playbooks' | 'privacy' | 'proactive' | 'process' | 'prompt' | 'pty' | 'refresh' | 'remote' | 'rename'
   | 'rescan' | 'residents' | 'resume' | 'schedule' | 'search' | 'session-tracker' | 'settings' | 'shell' | 'slack' | 'status-bar' | 'tabs' | 'theme'
   | 'update' | 'usage' | 'vscode' | 'vscode-detect' | 'watcher' | 'window' | 'worktree-resolve'

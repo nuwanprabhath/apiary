@@ -1,9 +1,9 @@
 import { webContents } from 'electron'
-import { safeStorageCipher } from '../remote/safeStorageCipher'
+import type { CodeCipher } from '../remote/savedPairingCodes'
 import { type AppService } from '../appService'
 import { PtyManager, type LinkHelper } from '../pty/ptyManager'
 import { createMemory, type MemoryParts } from './memoryContainer'
-import { SessionWatcher } from '../sessions/sessionWatcher'
+import type { SessionWatcher } from '../sessions/sessionWatcher'
 import { type ActiveTabsService } from '../terminals/activeTabsService'
 import { createContinuity } from './continuityContainer'
 import { sessionTitleFrom } from './sessionTitle'
@@ -12,8 +12,6 @@ import { ClaudeOneShot } from '../claude/claudeOneShot'
 import { type KnowledgeParts } from './knowledgeContainer'
 import { type PluginService } from '../plugins/pluginService'
 import { asSessionId } from '@shared/domain/ids'
-import { treeChangeOfPaths } from '@shared/domain/session'
-import { fireAndForget } from '../log/fireAndForget'
 import { closeGraceMs } from '../windows/closeGrace'
 import type { IpcState } from '../ipc/ipcState'
 import { SettingsService } from '../settings/settingsService'
@@ -61,6 +59,7 @@ import { type AccountService } from '../accounts/accountService'
 import type { ContainerPaths } from './containerPaths'
 import { createServices } from './servicesContainer'
 import { createIpcState } from './ipcStateContainer'
+import { watchSessions } from './watcherContainer'
 
 /**
  * The composition root: every long-lived main-process object and what it is built from.
@@ -91,6 +90,8 @@ export interface ContainerInputs {
   host: string
   appVersion: string
   resourcesDir: string
+  /** The keychain, behind the keyring's lock (`createKeyring`): every stored sign-in is read through it. */
+  cipher: CodeCipher
 }
 
 export interface Container {
@@ -190,7 +191,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     onSessionRemoved: autoSlot.sessionRemoved,
     remoteClients: remoteServer, configRoot: paths.configRoot, playbooks: playbooks.launch,
     launchPolicy: (sessionId) => later.investigations().launchPolicy(sessionId), forked: (pty, parent) => later.investigations().noteFork(pty, parent), dbPath: paths.dbPath, claudeBin: settings.claudeBin ?? undefined,
-    accountsFile: paths.accountsFile, accountsDir: paths.accountsDir, accountsCipher: safeStorageCipher(), homeDir: inputs.homeDir, knowledge: paths,
+    accountsFile: paths.accountsFile, accountsDir: paths.accountsDir, accountsCipher: inputs.cipher, homeDir: inputs.homeDir, knowledge: paths,
     onAccountsChanged: () => { broadcast(IPC.accountsChanged, accounts.list()) },
     onSessionAccountsChanged: () => { broadcast(IPC.sessionAccountsChanged, service.chat.liveSessionAccounts()) },
     autoImportAll: settings.autoImportAll, searchChatContent: settings.searchChatContent, searchSessionNotes: settings.searchSessionNotes,
@@ -222,7 +223,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   const { remoteWindows, hostDirectory, remoteClient } = createRemoteConnecting({
     homeDir: inputs.homeDir, host: inputs.host, appVersion: inputs.appVersion, vsCodePath: inputs.vsCodePath,
     sshConfig: env.sshConfig, tailscalePath: env.tailscalePath, hostsFile: paths.remoteHostsFile, pairingCodesFile: paths.remotePairingCodesFile, windowManager,
-  }, realConnectingOutside(inputs.host))
+  }, realConnectingOutside(inputs.host, inputs.cipher))
   const updater = createUpdater(settingsService, env, inputs.macSigned, (from, to) => { continuity.markUpdateRestart(from, to) })
   // One runner per kind of call, over whichever `claude` is configured at the time it runs.
   const makeRunner = (): ClaudeOneShot => new ClaudeOneShot({ claudeBin: () => service.claudeBin, env: () => accounts.defaultEnv() })
@@ -252,7 +253,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     version: inputs.appVersion, resourcesDir: inputs.resourcesDir, privacyGate, isolation: memory.isolation,
   })
   const proactive = createProactive({
-    paths, settings: settingsService, resourcesDir: inputs.resourcesDir, node,
+    paths, settings: settingsService, resourcesDir: inputs.resourcesDir, node, cipher: inputs.cipher,
     ...proactiveHistory({ runner: makeRunner(), allows: () => privacyGate.allows('backgroundDigest'), store, residentsDir: paths.residentsDir, knowledge: knowledge.service, env: () => accounts.defaultEnv() }),
   })
   later.set(proactive)
@@ -264,7 +265,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     model: env.scheduleModel, isRestricted: (id) => proactive.investigations.isInvestigation(id),
   })
   autoSlot.attach(createAutoContinue({ schedules: schedules.service, settings: settingsService, library }))
-  const slack = createAppSlack(paths, env, privacyGate)
+  const slack = createAppSlack(paths, env, inputs.cipher, privacyGate)
   const proactiveRuntime = createProactiveRuntime(proactive, {
     ...(env.proactiveTickMs === undefined ? {} : { tickMs: env.proactiveTickMs }), settings: settingsService, privacyGate, residents, setControl: (c) => { proactiveSlot.control = c }, driver: driving, bridge: slack, chat: service.chat, sessions: store,
     investigations: investigationStarter(driving, proactive.investigations),
@@ -284,18 +285,6 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   }, store)
 }
 
-/** The watcher over Claude's session files: each change refreshes the tree and is read for a usage-limit hit. */
-function watchSessions(dir: string, service: { refresh(o: { paths: string[] }): Promise<unknown> }, filesChanged: (paths: string[]) => void): SessionWatcher {
-  return new SessionWatcher({
-    dir,
-    onChange: (changed) => {
-      // A background task starting or finishing writes the session file while its terminal may be quiet.
-      broadcast(IPC.activeTabsChanged)
-      filesChanged(changed)
-      fireAndForget(service.refresh({ paths: changed }).then(() => { broadcast(IPC.treeChanged, treeChangeOfPaths(changed)) }), 'watcher')
-    },
-  })
-}
 
 
 /** The library state, seeded once from what an older settings file held for its keys; every change reaches every window. */

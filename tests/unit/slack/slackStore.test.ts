@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { SlackBridge } from '../../../src/main/slack/slackBridge'
 import { NO_KEYCHAIN, SlackStore } from '../../../src/main/slack/slackStore'
 import { fakeSlack } from '../../fixtures/fakeSlack'
@@ -31,6 +31,31 @@ describe('SlackStore', () => {
     await expect(bridge.configure({ token: 'xoxb-x' })).rejects.toThrow('no keychain')
     expect(store.state.token).toBeNull()
     expect(bridge.status().canStoreToken).toBe(false)
+  })
+
+  it('while the keyring is locked nothing stored is lost, and it is read once unlocked', async () => {
+    const path = file()
+    const first = new SlackStore(path, memoryCipher())
+    await first.saveToken('xoxb-kept')
+    first.update({ awaiting: [{ ts: '1.1', text: 'still want it?', askedAt: 5 }] })
+    await vi.waitFor(() => { expect(readFileSync(path, 'utf8')).toContain('sealed') })
+
+    let open: (ready: boolean) => void = () => undefined
+    const opened = new Promise<boolean>((resolve) => { open = resolve })
+    let locked = true
+    const cipher = { ...memoryCipher(), ready: () => opened, available: async () => !locked }
+    const store = new SlackStore(path, cipher)
+    await expect(store.token()).rejects.toThrow('keychain_unavailable')
+    store.update({ cursor: '2.2' })
+    const onDisk = new SlackStore(path, memoryCipher())
+    await onDisk.ready()
+    expect(onDisk.state.awaiting.map((a) => a.text)).toEqual(['still want it?'])
+
+    locked = false
+    open(true)
+    await store.ready()
+    expect(store.state.awaiting.map((a) => a.text)).toEqual(['still want it?'])
+    expect(await store.token()).toBe('xoxb-kept')
   })
 
   it('a damaged task entry is dropped and the rest kept', () => {

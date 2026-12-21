@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { memoryCipher } from '../fixtures/memoryCipher'
 
 vi.mock('electron', () => ({
   app: { getVersion: () => '1.0.0', isPackaged: false, getPath: () => tmpdir() },
@@ -79,7 +80,7 @@ describe('createContainer', () => {
     const c = createContainer(env, paths, {
       vsCodePath: null, zshPromptShim: join(dir, 'zsh'), linkHelper: { browser: join(dir, 'apiary-browser'), token: 'test' }, dirname: dir,
       statusBarKeychain: false, macSigned: false, isQuitting: () => false,
-      homeDir: dir, host: 'test-host', appVersion: '0.0.0', resourcesDir: join(dir, 'resources'),
+      homeDir: dir, host: 'test-host', appVersion: '0.0.0', resourcesDir: join(dir, 'resources'), cipher: memoryCipher(),
     })
     try {
       expect(c.service.pty).toBeDefined()

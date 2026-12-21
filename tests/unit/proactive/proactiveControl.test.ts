@@ -20,7 +20,7 @@ function build(settings: Partial<ProactiveSettings>, stale: string | null | Erro
   const dir = mkdtempSync(join(tmpdir(), 'pcontrol-'))
   const store = new ProactiveStore({ main: join(dir, 'p.json'), actions: join(dir, 'a.json') })
   let merged: ProactiveSettings = { ...PROACTIVE_DEFAULTS, enabled: true, shadow: false, ...settings }
-  const service = new ProactiveService({ store, settings: () => merged, saveSettings: () => {}, now: () => 1, emit: () => {}, agentToken: new AgentToken(store, { available: async () => false, encrypt: async (t) => t, decrypt: async (e) => ({ text: e, stale: false }) }) })
+  const service = new ProactiveService({ store, settings: () => merged, saveSettings: () => {}, now: () => 1, emit: () => {}, agentToken: new AgentToken(store, { ready: async () => true, available: async () => false, encrypt: async (t) => t, decrypt: async (e) => ({ text: e, stale: false }) }) })
   const release = vi.fn()
   const control = proactiveControl({
     service, settings: () => merged, saveSettings: (next) => { merged = next }, goals: {} as never, checkBacks: { add: (at, about) => ({ id: 'c', at, about }), list: () => [], done: () => {} },

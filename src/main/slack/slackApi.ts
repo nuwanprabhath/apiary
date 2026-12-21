@@ -73,6 +73,7 @@ export function describeSlackError(error: unknown, about: { channel?: string | n
       return `The bot is not in ${channel}. Invite it with /invite @${about.bot ?? 'regent'}.`
     }
     case 'missing_scope': return error.needed === null ? 'The Slack app is missing a permission (scope).' : `The Slack app is missing the ${error.needed} scope.`
+    case 'keychain_unavailable': return 'The Slack token could not be read from the keychain. If the keyring of the machine Apiary runs on is locked, run `apiary --background` in a terminal there.'
     case 'network': return 'Could not reach Slack.'
     case 'too_large': return 'The file is larger than Apiary takes.'
     case 'not_slack_file': return 'The file is not stored in Slack.'

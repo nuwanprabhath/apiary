@@ -34,6 +34,7 @@ function world(over: Partial<CliUpdateDeps> & { latest?: string | null; codes?: 
     ownEnv: { DISPLAY: undefined, APIARY_X: '1', HOME: '/home/me' },
     markUpdateRestart: (from, to) => { events.push(`mark ${from}->${to}`) },
     interruptedCount: () => 0,
+    askForKeyring: async () => { events.push('ask') },
     resumeInterrupted: true,
     ...over,
   }
@@ -52,8 +53,25 @@ describe('apiary --update', () => {
   it('writes the restart reason before stopping the running Apiary and says how many sessions will carry on', async () => {
     const w = world({ runningNow: background, interruptedCount: () => 3 })
     expect(await cliUpdate(w.deps)).toBe(0)
-    expect(w.events).toEqual(['mark 1.56.0->1.60.0', 'stop 4242'])
+    expect(w.events).toEqual(['ask', 'mark 1.56.0->1.60.0', 'stop 4242'])
     expect(w.said()).toContain('3 sessions are working; they will be told to carry on after the restart.\n')
+  })
+
+  it('asks for a locked keyring\'s password after the install and before the new Apiary starts', async () => {
+    const order: string[] = []
+    const run = (c: Command): number => { order.push(c.file); return 0 }
+    const askForKeyring = async (): Promise<void> => { order.push('ask') }
+    await cliUpdate(world({ runningNow: background, run, askForKeyring }).deps)
+    expect(order).toEqual(['sudo', 'ask', 'systemd-run'])
+    order.length = 0
+    await cliUpdate(world({ latest: null, ownArgs: ['--update', '--background'], run, askForKeyring }).deps)
+    expect(order).toEqual(['ask', 'systemd-run'])
+  })
+
+  it('asks nothing when it neither starts nor restarts Apiary', async () => {
+    const w = world({})
+    await cliUpdate(w.deps)
+    expect(w.events).toEqual([])
   })
 
   it('says the sessions will stop when carrying on is off, and nothing when none are working', async () => {

@@ -286,7 +286,7 @@ export async function buildLoopbackWorld(
   await schedules.service.start()
   // The fake Slack and an in-memory keychain: never the network. Not started, so nothing polls.
   const slack = createSlack({ paths: { slackFile: join(home, 'slack.json'), slackFilesDir: join(home, 'slack-files') }, env: { slackApi: undefined }, cipher: memoryCipher(), onResume: () => () => undefined, api: fakeSlack() })
-  const proactive = createProactive({ paths: { proactiveFile: join(home, 'proactive.json'), proactiveActionsFile: join(home, 'proactive-actions.json'), investigationGuardDir: join(home, 'investigation-guard') }, settings, resourcesDir: join(home, 'resources'),
+  const proactive = createProactive({ paths: { proactiveFile: join(home, 'proactive.json'), proactiveActionsFile: join(home, 'proactive-actions.json'), investigationGuardDir: join(home, 'investigation-guard') }, settings, resourcesDir: join(home, 'resources'), cipher: memoryCipher(),
     // The scan's canned findings, the fake's too: never the knowledge index.
     history: () => Promise.resolve(structuredClone(HISTORY_WORLD)) })
   // What `WindowManager` builds for every window it opens.

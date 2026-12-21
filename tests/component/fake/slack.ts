@@ -33,7 +33,7 @@ export function slackApi(env: Env): SlackApiFake {
     slackConfigure: async (change) => {
       let next = { ...state.slack }
       if (change.token !== undefined) {
-        if (!next.canStoreToken) throw new Error('This machine has no keychain to keep the Slack token in.')
+        if (!next.canStoreToken) throw new Error('This machine has no keychain to keep the Slack token in, or its keyring is locked.')
         next = { ...next, hasToken: true, bot: null }
       }
       if (change.ownerId !== undefined) next = { ...next, ownerId: change.ownerId }

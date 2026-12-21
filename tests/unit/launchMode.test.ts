@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { desktopProfile, needsNoDisplay, needsXWayland, parseLaunchMode, shouldJoinBackground, shouldHoldSingleInstanceLock, shouldOpenFirstWindow, shouldQuitIdleBackground, shouldQuitWhenNoWindows } from '../../src/main/app/launchMode'
+import { canOpenWindows, desktopProfile, needsNoDisplay, needsXWayland, parseLaunchMode, shouldJoinBackground, shouldHoldSingleInstanceLock, shouldOpenFirstWindow, shouldQuitIdleBackground, shouldQuitWhenNoWindows } from '../../src/main/app/launchMode'
 import { parseRuntimeEnv } from '../../src/main/app/env'
 
 describe('launch mode', () => {
@@ -101,6 +101,11 @@ describe('launch mode', () => {
     expect(parseLaunchMode(['apiary', '--uninstall-service']).service).toBe('uninstall')
     expect(shouldHoldSingleInstanceLock(install, true)).toBe(false)
     expect(needsNoDisplay(install, 'linux', {})).toBe(true)
+  })
+
+  it('an Apiary with no display opens no window when Apiary is started again: that would crash it', () => {
+    expect(canOpenWindows(['/opt/Apiary/apiary', '--background', '--ozone-platform=headless'])).toBe(false)
+    expect(canOpenWindows(['/opt/Apiary/apiary', '--background'])).toBe(true)
   })
 
   it('a packaged app and a background start hold the single-instance lock; a dev run does not', () => {

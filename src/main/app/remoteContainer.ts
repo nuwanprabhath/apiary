@@ -11,7 +11,6 @@ import { RemoteClientService, type RemoteClientDeps } from '../remote/remoteClie
 import { RemoteConnection } from '../remote/remoteConnection'
 import { RemoteServer } from '../remote/remoteServer'
 import { RemoteWindows } from '../remote/remoteWindows'
-import { safeStorageCipher } from '../remote/safeStorageCipher'
 import { SavedPairingCodes, type CodeCipher } from '../remote/savedPairingCodes'
 import { sshExec, startSshTunnel } from '../remote/sshTunnel'
 import { VirtualContentsRegistry } from '../remote/virtualContents'
@@ -128,7 +127,7 @@ export interface ConnectingOutside {
 }
 
 /** The real outside world: ssh through the login shell, the `tailscale` CLI, Electron's safeStorage. */
-export function realConnectingOutside(host: string): ConnectingOutside {
+export function realConnectingOutside(host: string, cipher: CodeCipher): ConnectingOutside {
   return {
     // The macOS app's binary can ignore SIGTERM and stay in the Dock; SIGKILL ends it.
     tailscaleExec: createExec({ timeoutMs: 3000, scope: 'remote', killSignal: 'SIGKILL' }),
@@ -136,7 +135,7 @@ export function realConnectingOutside(host: string): ConnectingOutside {
     sshExec: sshExec(20_000),
     startTunnel: startSshTunnel,
     connect: (path, options) => RemoteConnection.connect(path, { ...options, client: host }),
-    cipher: safeStorageCipher(),
+    cipher,
     makeTempDir: makePrivateDir, removeDir: removePrivateDir, socketExists: pathExists,
     startWait: {},
   }

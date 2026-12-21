@@ -4,6 +4,24 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.118.3] - 2026-12-22
+
+### Fixed
+
+- Apiary no longer hangs at startup when it is started over SSH after the machine restarted. With
+  nobody signed in at the desktop, Ubuntu's login keyring is locked, and Apiary waited forever for
+  the Claude and Slack sign-ins it keeps there. It now starts what it can and waits for the rest:
+  Regent, scheduled messages and sessions under an account with a sign-in token begin once the
+  keyring is unlocked, with no restart needed.
+- Running `apiary --background` while a background Apiary was already running with no display crashed
+  the running one, and its sessions with it. It now says Apiary is already running and leaves it alone.
+
+### Added
+
+- `apiary --background` and `apiary --update` ask for your Ubuntu login password when the keyring is
+  locked, and unlock it. This also works for an Apiary that is already running and waiting. The
+  password goes only to Ubuntu's keyring; Apiary does not keep it. Press Enter to skip.
+
 ## [1.118.2] - 2026-12-22
 
 ### Fixed

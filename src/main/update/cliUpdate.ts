@@ -31,6 +31,8 @@ export interface CliUpdateDeps {
   markUpdateRestart: (from: string, to: string) => void
   /** How many sessions the running Apiary's work log lists as mid-work or waiting. */
   interruptedCount: () => number
+  /** Asks at the terminal for a locked login keyring's password: what is about to start needs it (`keyring/askToUnlock.ts`). */
+  askForKeyring: () => Promise<void>
   /** The `updateResumeInterrupted` setting. */
   resumeInterrupted: boolean
 }
@@ -98,6 +100,7 @@ export async function cliUpdate(deps: CliUpdateDeps): Promise<number> {
 
   const running = deps.running()
   if (running === null) return wantsBackground ? ensureBackground(deps) : (out('Apiary is not running. Start it with `apiary`, or `apiary --background` over SSH.\n'), 0)
+  await deps.askForKeyring()
   // The new one is started first: it waits for the old pid to exit, which holds the profile's lock.
   const display = relaunchEnv(running.env)
   const relaunch = relaunchCommand({
@@ -134,7 +137,8 @@ function carryOnLine(count: number, resumeOn: boolean): string | null {
 }
 
 /** Starts Apiary in the background unless one already runs on this profile. */
-function ensureBackground(deps: CliUpdateDeps): number {
+async function ensureBackground(deps: CliUpdateDeps): Promise<number> {
+  await deps.askForKeyring()
   const running = deps.running()
   if (running !== null) {
     deps.out(`Apiary is already running (pid ${String(running.pid)}).\n`)

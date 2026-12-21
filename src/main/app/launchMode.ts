@@ -106,3 +106,6 @@ export function shouldJoinBackground(
 export function desktopProfile(userData: string): string {
   return `${userData}-desktop`
 }
+
+/** False for an Apiary started with no display: opening a window there crashes it, and every session in it (seen on Electron 45.8.2). */
+export function canOpenWindows(argv: readonly string[]): boolean { return !argv.includes(NO_DISPLAY_SWITCH) }

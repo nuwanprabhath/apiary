@@ -135,6 +135,7 @@ async function stopProcess(pid: number): Promise<void> {
  */
 export async function runCommandLineUpdate(
   env: UpdaterEnv, continuity: (userData: string) => Pick<CliUpdateDeps, 'markUpdateRestart' | 'interruptedCount'>,
+  askForKeyring: () => Promise<void>,
 ): Promise<number> {
   const fake = env.fakeUpdate
   const faking = fake !== undefined && fake !== ''
@@ -158,6 +159,7 @@ export async function runCommandLineUpdate(
   const settings = createSettingsStore(join(userData, 'settings.json')).load()
   return cliUpdate({
     ...continuity(userData),
+    askForKeyring,
     resumeInterrupted: settings.updateResumeInterrupted,
     currentVersion: app.getVersion(),
     platform,

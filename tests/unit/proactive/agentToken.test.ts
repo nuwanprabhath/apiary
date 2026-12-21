@@ -11,7 +11,7 @@ import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
 
 const reverse = (s: string): string => [...s].reverse().join('')
 const cipher: CodeCipher = {
-  available: async () => true,
+  ready: async () => true, available: async () => true,
   encrypt: async (t) => `sealed:${reverse(t)}`,
   decrypt: async (e) => ({ text: reverse(e.slice('sealed:'.length)), stale: false }),
 }

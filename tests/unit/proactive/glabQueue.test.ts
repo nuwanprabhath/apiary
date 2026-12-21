@@ -122,7 +122,7 @@ describe('GlabQueue', () => {
     const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
     const dir = mkdtempSync(join(tmpdir(), 'glab-token-'))
     const store = new ProactiveStore({ main: join(dir, 'p.json'), actions: join(dir, 'a.json') })
-    const cipher: CodeCipher = { available: async () => true, encrypt: async (t) => t, decrypt: async () => { throw new Error('sealed by another build') } }
+    const cipher: CodeCipher = { ready: async () => true, available: async () => true, encrypt: async (t) => t, decrypt: async () => { throw new Error('sealed by another build') } }
     const token = new AgentToken(store, cipher)
     await token.set('glpat-readonly-1234')
     const h = harness(undefined, () => token.env())

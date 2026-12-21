@@ -39,6 +39,9 @@ export interface AccountServiceDeps {
 export type LaunchAccounts = Pick<AccountService, 'launchEnv' | 'accountOf' | 'setAccountOf' | 'defaultId'>
 
 /** The `accounts.json` store, built the same way by the app and by tests. */
+/** Claude is not started without its token: it would run under whatever login the folder has, or none. */
+const SIGN_IN_UNREAD = 'Apiary has not been able to read this account\'s Claude sign-in from the keyring yet. Try again in a moment. If the keyring of the machine Apiary runs on is locked, run `apiary --background` in a terminal there to unlock it.'
+
 export function createAccountsStore(file: string): JsonStore<AccountsFile> {
   return new JsonStore<AccountsFile>({
     file, version: 1, parse: parseAccountsFile,
@@ -178,8 +181,9 @@ export class AccountService {
       : { ...this.file, accounts: this.file.accounts.map((a) => (a.id === id ? withSignIn(a, 'signIn') : a)) })
   }
 
-  /** What every launcher asks: `prepareLaunch`, then `envFor`, so no `claude` starts in a half-made account. */
+  /** What every launcher asks: `prepareLaunch`, then `envFor`, so no `claude` starts in a half-made account. Throws while the account's token waits for the keyring. */
   launchEnv(id: AccountId): Record<string, string> {
+    if (this.deps.signIn.isUnread(this.resolve(id))) throw new Error(SIGN_IN_UNREAD)
     this.prepareLaunch(id)
     return this.envFor(id)
   }

@@ -2,12 +2,13 @@ import { isRecord } from '@shared/guards'
 import type { CodeCipher } from '../fs/codeCipher'
 import { JsonStore } from '../fs/jsonStore'
 import { log } from '../log/logger'
+import { SlackApiError } from './slackApi'
 import { parseTask, type SlackTask } from './slackTasks'
 
 /** The keychain's shape lives in `fs/codeCipher.ts`; the container imports it from here. */
 export type { CodeCipher }
 
-export const NO_KEYCHAIN = 'This machine has no keychain to keep the Slack token in.'
+export const NO_KEYCHAIN = 'This machine has no keychain to keep the Slack token in, or its keyring is locked.'
 
 /** A top-level message waiting for the owner's "still want it?" answer. */
 export interface AwaitingMessage { ts: string; text: string; askedAt: number }
@@ -67,6 +68,8 @@ export class SlackStore {
   /** Each awaiting message's ciphertext, for the text it was made from. Invalidated by a change of that text. */
   private readonly sealedBy = new Map<string, { text: string; sealed: string }>()
   private sealing: Promise<void> = Promise.resolve()
+  /** The file's sealed messages until they are opened, so a write meanwhile keeps them. */
+  private unopened: DiskAwaiting[] = []
 
   constructor(file: string, private readonly cipher: CodeCipher | null) {
     this.store = new JsonStore<DiskFile>({ file, version: 1, private: true, parse: parseSlackFile, fallback: () => ({ ...EMPTY_DISK }) })
@@ -91,7 +94,7 @@ export class SlackStore {
       const known = this.sealedBy.get(a.ts)
       return known?.text === a.text ? [{ ts: a.ts, askedAt: a.askedAt, sealed: known.sealed }] : []
     })
-    this.store.save({ ...this.data, awaiting })
+    this.store.save({ ...this.data, awaiting: [...this.unopened, ...awaiting] })
   }
 
   /** Encrypts the awaiting texts not yet encrypted, then writes; without a keychain they stay in memory only. */
@@ -109,6 +112,10 @@ export class SlackStore {
   }
 
   private async openAwaiting(entries: DiskAwaiting[]): Promise<void> {
+    if (this.cipher !== null && entries.some((e) => e.sealed !== undefined)) {
+      this.unopened = entries
+      if (!(await this.cipher.ready())) return
+    }
     let dropped = 0
     const opened: AwaitingMessage[] = []
     for (const e of entries) {
@@ -124,11 +131,15 @@ export class SlackStore {
     }
     if (dropped > 0) log.warn('slack', 'dropped waiting messages that could not be decrypted', { count: dropped })
     const have = new Set(this.data.awaiting.map((a) => a.ts))
+    this.unopened = []
     this.data = { ...this.data, awaiting: [...opened.filter((a) => !have.has(a.ts)), ...this.data.awaiting] }
     this.write()
     this.seal()
     await this.sealing
   }
+
+  /** Settles when the keychain can be asked (`CodeCipher.ready`). */
+  async keychainReady(): Promise<void> { await this.cipher?.ready() }
 
   async canStoreToken(): Promise<boolean> { return this.cipher !== null && await this.cipher.available() }
 
@@ -138,10 +149,12 @@ export class SlackStore {
     this.update({ token: await this.cipher.encrypt(token) })
   }
 
-  /** The token, or null when none is saved or it can no longer be decrypted (then it is dropped). */
+  /** The token, or null when none is saved or it can no longer be decrypted (then it is dropped). Throws `keychain_unavailable` while the keychain cannot be asked. */
   async token(): Promise<string | null> {
     const encrypted = this.data.token
-    if (encrypted === null || this.cipher === null || !(await this.cipher.available())) return null
+    if (encrypted === null || this.cipher === null) return null
+    // Not waited for: a poll tries again on its own, and the Test button needs an answer.
+    if (!(await this.cipher.available())) throw new SlackApiError('keychain_unavailable')
     try {
       const { text, stale } = await this.cipher.decrypt(encrypted)
       if (stale) await this.saveToken(text)

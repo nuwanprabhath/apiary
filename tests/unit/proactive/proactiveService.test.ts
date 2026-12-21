@@ -101,7 +101,7 @@ describe('ProactiveService', () => {
 
   it('a token is kept sealed by the one AgentToken and only its presence is reported; null forgets it', async () => {
     const { store } = build()
-    const cipher: CodeCipher = { available: async () => true, encrypt: async (t) => `sealed:${t}`, decrypt: async (e) => ({ text: e.slice(7), stale: false }) }
+    const cipher: CodeCipher = { ready: async () => true, available: async () => true, encrypt: async (t) => `sealed:${t}`, decrypt: async (e) => ({ text: e.slice(7), stale: false }) }
     const agentToken = new AgentToken(store, cipher)
     const service = new ProactiveService({ store, settings: () => PROACTIVE_DEFAULTS, saveSettings: () => {}, now: () => 50, emit: () => {}, agentToken })
     await service.setAgentToken('glpat-abcdefgh')

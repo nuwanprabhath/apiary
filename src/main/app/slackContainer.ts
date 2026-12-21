@@ -1,7 +1,6 @@
 import { powerMonitor } from 'electron'
 import { IPC } from '@shared/api'
 import { migrateSlackConsent } from '../slack/slackConsent'
-import { safeStorageCipher } from '../remote/safeStorageCipher'
 import { SlackBridge } from '../slack/slackBridge'
 import { SlackFiles } from '../slack/slackFiles'
 import { createSlackApi, type SlackApi } from '../slack/slackApi'
@@ -40,9 +39,9 @@ export function createSlack(o: {
 }
 
 /** The app's own Slack: the OS keychain for the token, and Electron's wake-from-sleep event. */
-export function createAppSlack(paths: Pick<ContainerPaths, 'slackFile' | 'slackFilesDir'>, env: Pick<RuntimeEnv, 'slackApi'>, privacyGate?: PrivacyGate): SlackBridge {
+export function createAppSlack(paths: Pick<ContainerPaths, 'slackFile' | 'slackFilesDir'>, env: Pick<RuntimeEnv, 'slackApi'>, cipher: CodeCipher, privacyGate?: PrivacyGate): SlackBridge {
   return createSlack({
-    paths, env, cipher: safeStorageCipher(), privacyGate,
+    paths, env, cipher, privacyGate,
     onResume: (poll) => { powerMonitor.on('resume', poll); return () => { powerMonitor.off('resume', poll) } },
   })
 }

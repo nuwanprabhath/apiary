@@ -33,6 +33,50 @@ beforeEach(() => {
 })
 afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
 
+describe('sign-in tokens behind a locked keyring', () => {
+  /** A keyring that is locked until `open()`. */
+  function lockedCipher() {
+    let open: (ready: boolean) => void = () => undefined
+    const opened = new Promise<boolean>((resolve) => { open = resolve })
+    return { cipher: { ...memoryCipher(), ready: () => opened }, open }
+  }
+
+  it('starts no claude without its token, and passes it on once the keyring is unlocked', async () => {
+    await make().setSignIn(MAIN_ACCOUNT_ID, TOKEN)
+    const { cipher, open } = lockedCipher()
+    const s = make(cipher)
+    const other = s.add('No token')
+    const unlocking = s.unlockSignIns()
+    expect(() => s.launchEnv(MAIN_ACCOUNT_ID)).toThrow('apiary --background')
+    expect(s.launchEnv(other)).not.toHaveProperty('CLAUDE_CODE_OAUTH_TOKEN')
+    open(true)
+    await unlocking
+    expect(s.launchEnv(MAIN_ACCOUNT_ID)).toEqual({ CLAUDE_CODE_OAUTH_TOKEN: TOKEN })
+  })
+
+  it('keeps a token given, or taken away, while the old one waits', async () => {
+    const first = make()
+    const work = first.add('Work')
+    await first.setSignIn(MAIN_ACCOUNT_ID, TOKEN)
+    await first.setSignIn(work, TOKEN)
+    const { cipher, open } = lockedCipher()
+    const s = make(cipher)
+    const unlocking = s.unlockSignIns()
+    await s.setSignIn(MAIN_ACCOUNT_ID, OTHER)
+    await s.setSignIn(work, null)
+    open(true)
+    await unlocking
+    expect(s.launchEnv(MAIN_ACCOUNT_ID)).toEqual({ CLAUDE_CODE_OAUTH_TOKEN: OTHER })
+    expect(s.launchEnv(work)).not.toHaveProperty('CLAUDE_CODE_OAUTH_TOKEN')
+  })
+
+  it('does not ask the keyring at all when no token is stored', async () => {
+    const ready = vi.fn(() => new Promise<boolean>(() => undefined))
+    await make({ ...memoryCipher(), ready }).unlockSignIns()
+    expect(ready).not.toHaveBeenCalled()
+  })
+})
+
 describe('sign-in tokens', () => {
   it("every claude of the account gets the token, and an added account keeps its own config folder", async () => {
     const s = make()

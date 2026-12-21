@@ -99,7 +99,7 @@ describe("Regent's shells", () => {
   it('still start, without the token, when the keychain cannot open it', async () => {
     const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
     const store = new ProactiveStore({ main: join(mkdtempSync(join(tmpdir(), 'regent-env-')), 'p.json'), actions: join(tmpdir(), 'unused-actions.json') })
-    const cipher: CodeCipher = { available: async () => true, encrypt: async (t) => t, decrypt: async () => { throw new Error('sealed by another build') } }
+    const cipher: CodeCipher = { ready: async () => true, available: async () => true, encrypt: async (t) => t, decrypt: async () => { throw new Error('sealed by another build') } }
     const token = new AgentToken(store, cipher)
     await token.set('glpat-readonly-1234')
     const kind = regent({ ...UNWIRED_KIND_DEPS, agentEnv: () => token.env() })

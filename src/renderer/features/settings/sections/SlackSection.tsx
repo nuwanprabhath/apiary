@@ -108,7 +108,7 @@ function TokenRow({ status, error, onSave }: { status: SlackStatus; error: strin
         </div>
       )}
       {!status.canStoreToken && (
-        <span className="settings-help" data-testid="slack-no-keychain">This machine has no keychain, so Apiary cannot keep the token safely.</span>
+        <span className="settings-help" data-testid="slack-no-keychain">This machine has no keychain, or its keyring is locked, so Apiary cannot keep the token safely. If it is locked, run <code>apiary --background</code> in a terminal there to unlock it.</span>
       )}
       {(error ?? held.error ?? null) !== null && <span className="settings-help remote-pairing-error" role="alert" data-testid="slack-token-error">{error ?? held.error}</span>}
     </div>

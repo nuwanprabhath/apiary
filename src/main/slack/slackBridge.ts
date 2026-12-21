@@ -91,7 +91,7 @@ export class SlackBridge {
   start(): () => Promise<void> {
     this.started = true
     this.stopResume = this.onResume?.(() => { if (this.started) this.schedule(0) }) ?? null
-    void this.store.canStoreToken().then((can) => { this.canStore = can; this.emit() })
+    void this.store.keychainReady().then(() => this.store.canStoreToken()).then((can) => { this.canStore = can; this.emit() })
     this.stopGate = this.gate?.onChange(() => { if (this.started) this.restart() }) ?? null
     this.restart()
     return async () => {

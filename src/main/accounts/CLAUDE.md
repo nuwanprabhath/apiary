@@ -20,7 +20,7 @@ Added accounts live in the `accounts` folder of userData, one folder per id.
 - `signInTokens.ts`: an account's `claude setup-token` token, which `envFor` passes to every `claude` of
   the account as `CLAUDE_CODE_OAUTH_TOKEN` (Claude Code then ignores the stored login). The accounts file
   holds only the keychain-sealed form; `unlockSignIns` opens them once at startup (`index.ts` awaits it
-  before any window or resident starts) and main keeps them in memory, because a launch asks for its
+  before anything there starts a `claude`; until then `launchEnv` throws for that account, see [`keyring/`](../keyring/CLAUDE.md)) and main keeps them in memory, because a launch asks for its
   environment synchronously. The renderer sees only when it was given and when it stops working (a
   year later, `signInInfo`); `signInWarnings.ts` notifies in its last two weeks. Every process the
   `claude` starts (its Bash tool, a hook) inherits the variable, as with any `CLAUDE_CODE_OAUTH_TOKEN`.
