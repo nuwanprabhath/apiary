@@ -1,6 +1,6 @@
 {
   "name": "apiary",
-  "version": "1.118.3",
+  "version": "1.118.4",
   "private": true,
   "type": "module",
   "description": "Browse, search and resume Claude Code sessions across folders and worktrees.",
@@ -170,6 +170,7 @@
       "semver": "^7.8.6"
     },
     "app-builder-lib": {
+      "plist": "^5.2.2",
       "semver": "^7.8.6",
       "@electron/get": {
         "semver": "^6.3.2",

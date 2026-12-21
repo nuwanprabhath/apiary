@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.118.4] - 2026-12-22
+
+### Security
+
+- The build tools use plist 5.2.2, which fixes a denial of service in its binary property-list parser
+  (GHSA-rwwr-mcmf-whxp). plist only writes the Mac app's Info.plist while building; it is not in Apiary.
+
 ## [1.118.3] - 2026-12-22
 
 ### Fixed
