@@ -17,8 +17,9 @@ const MAIN_APP = '^src/main/app/|^src/main/index\\.ts$'
  */
 const MAIN_EDGES = {
   accounts: ['exec', 'fs', 'log'],
-  app: ['accounts', 'chat', 'claude', 'desk', 'driving', 'escalations', 'exec', 'folders', 'git', 'ipc', 'knowledge', 'library', 'log', 'media', 'pets', 'playbooks', 'plugins', 'privacy', 'proactive', 'pty', 'remote', 'residents', 'schedule', 'search', 'sessions', 'settings', 'slack', 'sources', 'spelling', 'statusBar', 'store', 'terminals', 'theme', 'transcript', 'update', 'vscode', 'windows'],
+  app: ['accounts', 'chat', 'claude', 'continuity', 'desk', 'driving', 'escalations', 'exec', 'folders', 'git', 'ipc', 'knowledge', 'library', 'log', 'media', 'pets', 'playbooks', 'plugins', 'privacy', 'proactive', 'pty', 'remote', 'residents', 'schedule', 'search', 'sessions', 'settings', 'slack', 'sources', 'spelling', 'statusBar', 'store', 'terminals', 'theme', 'transcript', 'update', 'vscode', 'windows'],
   chat: ['accounts', 'claude', 'exec', 'log', 'pty', 'sessions', 'store', 'terminals', 'transcript', 'windows'],
+  continuity: ['fs', 'log'],
   claude: ['accounts', 'exec', 'log', 'pty'],
   escalations: ['fs', 'log'],
   desk: ['driving', 'log', 'proactive', 'residents', 'slack'],

@@ -125,7 +125,7 @@ export async function cliUpdate(deps: CliUpdateDeps): Promise<number> {
 }
 
 /** What becomes of the sessions mid-work when the update stops Apiary; null when none were working. */
-export function carryOnLine(count: number, resumeOn: boolean): string | null {
+function carryOnLine(count: number, resumeOn: boolean): string | null {
   if (count <= 0) return null
   const n = count === 1 ? '1 session is' : `${String(count)} sessions are`
   return resumeOn

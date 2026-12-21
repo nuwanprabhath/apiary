@@ -134,7 +134,7 @@ async function stopProcess(pid: number): Promise<void> {
  * of Apiary is started.
  */
 export async function runCommandLineUpdate(
-  env: UpdaterEnv, continuity: Pick<CliUpdateDeps, 'markUpdateRestart' | 'interruptedCount'>,
+  env: UpdaterEnv, continuity: (userData: string) => Pick<CliUpdateDeps, 'markUpdateRestart' | 'interruptedCount'>,
 ): Promise<number> {
   const fake = env.fakeUpdate
   const faking = fake !== undefined && fake !== ''
@@ -157,7 +157,7 @@ export async function runCommandLineUpdate(
   const userData = app.getPath('userData')
   const settings = createSettingsStore(join(userData, 'settings.json')).load()
   return cliUpdate({
-    ...continuity,
+    ...continuity(userData),
     resumeInterrupted: settings.updateResumeInterrupted,
     currentVersion: app.getVersion(),
     platform,

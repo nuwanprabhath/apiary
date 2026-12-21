@@ -29,11 +29,11 @@ export interface RestartReason { reason: 'update'; from: string; to: string; at:
 export type StartCause = 'update' | 'crash' | 'quit'
 
 /** A reason older than this was not the update that ended the last run. */
-export const REASON_MAX_AGE_MS = 30 * 60_000
+const REASON_MAX_AGE_MS = 30 * 60_000
 /** A log older than this describes work too stale to carry on. */
-export const LOG_MAX_AGE_MS = 2 * 60 * 60_000
+const LOG_MAX_AGE_MS = 2 * 60 * 60_000
 
-const TEXT_MAX = 300
+const FENCED_MAX = 300
 
 function stopped(tasks: readonly BackgroundTask[]): StoppedTask[] {
   return tasks.map((t) => ({ kind: t.kind, description: t.description, command: t.command }))
@@ -95,7 +95,7 @@ export function classifyResident(r: ResidentReading): InterruptedEntry | null {
   })
 }
 
-export function startCause(reason: RestartReason | null, crashed: boolean, now: number): StartCause {
+function startCause(reason: RestartReason | null, crashed: boolean, now: number): StartCause {
   if (reason !== null && now - reason.at >= 0 && now - reason.at < REASON_MAX_AGE_MS) return 'update'
   return crashed ? 'crash' : 'quit'
 }
@@ -144,9 +144,9 @@ export function decideStart(input: StartInput): StartDecision {
 export interface NoteContext { cause: 'update' | 'crash'; at: number; from: string | null; to: string | null }
 
 function bullet(task: StoppedTask): string {
-  if (task.kind === 'agent') return `- background subagent: ${fenceLine(task.description, TEXT_MAX)}`
-  const command = task.command === null ? '' : ` (${fenceLine(task.command, TEXT_MAX)})`
-  return `- background shell task: ${fenceLine(task.description, TEXT_MAX)}${command}`
+  if (task.kind === 'agent') return `- background subagent: ${fenceLine(task.description, FENCED_MAX)}`
+  const command = task.command === null ? '' : ` (${fenceLine(task.command, FENCED_MAX)})`
+  return `- background shell task: ${fenceLine(task.description, FENCED_MAX)}${command}`
 }
 
 /** The message a resumed session is sent: what stopped, and what to do now (R7). */
@@ -159,7 +159,7 @@ export function resumeNote(ctx: NoteContext, entry: InterruptedEntry): string {
   if (entry.midTurn) lines.push('- the turn you were in the middle of')
   for (const task of entry.tasks) lines.push(bullet(task))
   if (entry.question !== null) {
-    lines.push(`- you were waiting on the person: ${entry.question === '' ? 'a question on your screen (its text could not be read)' : fenceLine(entry.question, TEXT_MAX)}`)
+    lines.push(`- you were waiting on the person: ${entry.question === '' ? 'a question on your screen (its text could not be read)' : fenceLine(entry.question, FENCED_MAX)}`)
   }
   lines.push('Check what each left behind, rerun what still needs doing, and carry on where you left off. If you were waiting on the person, ask again.')
   if (ctx.cause === 'crash') {

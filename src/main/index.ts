@@ -14,8 +14,7 @@ import { createAutoImport } from './app/autoImport'
 import { readsClaudeKeychain, resolveConfigRoot } from './app/config'
 import { createContainer } from './app/container'
 import { startBackgroundWork } from './app/backgroundWork'
-import { stalePid } from './app/previousRun'
-import { cliContinuity } from './continuity/continuityFiles'
+import { cliContinuity, snapshotAtQuit } from './app/continuityContainer'
 import { containerPaths } from './app/containerPaths'
 import { resolveResourcesDir } from './app/resourcesDir'
 import { installAppMenu } from './app/appMenu'
@@ -49,7 +48,7 @@ import { installQuitDeferral } from './app/lifecycle'
 import { sendEvent } from './windows/sendEvent'
 import { runInTerminal } from './exec/runInTerminal'
 import { launchDetached } from './exec/launchDetached'
-import { createSettingsStore } from './settings'
+import { linuxXWaylandWanted } from './settings'
 import { runCommandLineUpdate, runServiceCommand } from './update/createUpdater'
 import { findRunningApiary } from './update/runningApiary'
 import { NO_DISPLAY_SWITCH, XWAYLAND_SWITCH } from '@shared/launchFlags'
@@ -74,10 +73,6 @@ if (needsNoDisplay(launchMode, process.platform, process.env) && !process.argv.i
   process.exit(runInTerminal(process.execPath, [...process.argv.slice(1), NO_DISPLAY_SWITCH]))
 }
 
-/** The XWayland setting, read before anything starts: only Linux has it. */
-function linuxXWaylandWanted(userData: string): boolean {
-  return process.platform === 'linux' && createSettingsStore(join(userData, 'settings.json')).load().linuxXWayland
-}
 
 // On a Wayland desktop, the windows go through XWayland so they come back on their own monitors.
 // The same: only the real command line counts, so this process starts Apiary again with it, as
@@ -374,12 +369,8 @@ async function start(): Promise<void> {
   // Started after the window exists, so the first status push has somewhere to land.
   updater?.start()
   if (updater !== null) fireAndForget(updater.restorePreviousInstall(), 'update')
-  // Read before the schedules rewrite `apiary.pid`: a pid left there is a run that never quit.
-  const stale = stalePid(join(container.paths.userData, 'apiary.pid'))
-  disposeBackground = startBackgroundWork(container, stale)
-  // Everything is up (services, residents, windows, remote server): carry on what the last run left mid-work.
+  disposeBackground = startBackgroundWork(container)
   continuity = container.continuity
-  fireAndForget(continuity.resumeInterrupted({ crashed: stale !== null }), 'continuity')
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length > 0) return
     windowManager!.create()
@@ -393,7 +384,7 @@ void app.whenReady().then(async () => {
   if (isTerminalCommand(launchMode)) {
     // `apiary --update` or a service command from a terminal: it starts none of Apiary, and exits.
     app.dock?.hide()
-    app.exit(launchMode.service === null ? await runCommandLineUpdate(env, cliContinuity(app.getPath('userData'))) : runServiceCommand(launchMode.service))
+    app.exit(launchMode.service === null ? await runCommandLineUpdate(env, cliContinuity) : runServiceCommand(launchMode.service))
     return
   }
   try {
@@ -410,13 +401,8 @@ void app.whenReady().then(async () => {
 const { isQuitting } = installQuitDeferral(() => shutdown())
 
 async function shutdown(): Promise<void> {
-  // First, before anything stops a claude: the last work log, with the timer stopped so no later tick empties it.
-  try {
-    continuity?.stop()
-    await continuity?.snapshotNow()
-  } catch (err) {
-    log.warn('continuity', 'could not take the work log at quit', { error: errorMessage(err) })
-  }
+  // First, before anything stops a claude.
+  await snapshotAtQuit(continuity)
   try {
     // Before dispose(), so a pending rescan can never fire against a closed store.
     setAutoImportInterval(null)

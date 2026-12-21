@@ -5,8 +5,8 @@ import { PtyManager, type LinkHelper } from '../pty/ptyManager'
 import { createMemory, type MemoryParts } from './memoryContainer'
 import { SessionWatcher } from '../sessions/sessionWatcher'
 import { type ActiveTabsService } from '../terminals/activeTabsService'
-import type { ContinuityService } from '../continuity/continuityService'
 import { createContinuity } from './continuityContainer'
+import { sessionTitleFrom } from './sessionTitle'
 import { type ChatService } from '../chat/chatService'
 import { ClaudeOneShot } from '../claude/claudeOneShot'
 import { type KnowledgeParts } from './knowledgeContainer'
@@ -144,7 +144,7 @@ export interface Container {
   schedules: ScheduleParts
   driving: ReturnType<typeof createDriving>
   /** The work log kept across an update, and the start-time resume (`continuityContainer.ts`). */
-  continuity: ContinuityService
+  continuity: ReturnType<typeof createContinuity>
   /** Playbooks (`playbooksContainer.ts`). */
   playbooks: PlaybooksParts
   slack: ReturnType<typeof createAppSlack>
@@ -272,7 +272,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     usagePercent: () => service.plugins.usage.fiveHourPercent(accounts.defaultId()), glabPath: env.glabPath === '' ? undefined : env.glabPath,
   })
   const continuity = createContinuity({
-    paths, version: inputs.appVersion, settings: settingsService, pty: service.pty, store, terminals, chat: service.chat, backgroundTasks, residents: () => residents,
+    paths, version: inputs.appVersion, settings: settingsService, service, store, terminals, backgroundTasks, residents: () => residents,
   })
   return withPrivacyTargets({
     paths, settingsService, sessionLayoutStore, layoutFlushCoordinator, tabRegistry, windowManager, service,
@@ -297,13 +297,6 @@ function watchSessions(dir: string, service: { refresh(o: { paths: string[] }): 
   })
 }
 
-/** A session's title for a menu line: its own, else its first prompt; null for an unknown id. */
-function sessionTitleFrom(store: SessionStore): (sessionId: string) => string | null {
-  return (sessionId) => {
-    const found = store.getSession(sessionId)
-    return found === null ? null : found.title ?? found.firstPrompt ?? null
-  }
-}
 
 /** The library state, seeded once from what an older settings file held for its keys; every change reaches every window. */
 function createLibraryState(paths: ContainerPaths, settingsService: SettingsService): LibraryStateService {
