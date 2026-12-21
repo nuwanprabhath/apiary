@@ -62,13 +62,6 @@ const blocksOf = (e: Entry): Block[] => {
 const userTexts = (id: string): string[] => entries(id).filter((e) => e.type === 'user').flatMap((e) => blocksOf(e).filter((b) => b.type === 'text').map((b) => b.text ?? ''))
 const assistantTexts = (id: string): string[] => entries(id).filter((e) => e.type === 'assistant').flatMap((e) => blocksOf(e).filter((b) => b.type === 'text').map((b) => b.text ?? ''))
 
-/** A tool call of `name` whose input mentions `needle` and that has no result yet. */
-function openCall(id: string, name: string, needle: string): boolean {
-  const all = entries(id).flatMap(blocksOf)
-  const done = new Set(all.filter((b) => b.type === 'tool_result').map((b) => b.tool_use_id))
-  return all.some((b) => b.type === 'tool_use' && b.name === name && JSON.stringify(b.input ?? {}).includes(needle) && !done.has(b.id))
-}
-
 /** Notes starting with `prefix`, and whether claude wrote an answer after the last one. */
 function notes(id: string, prefix: string): { count: number; answered: boolean } {
   const es = entries(id)
@@ -92,6 +85,9 @@ function defineLive(): void {
     const f = join(userData(), 'interrupted-work.json')
     return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) as unknown : null
   }
+  interface Logged { id: string; midTurn: boolean; tasks: Array<{ kind: string }>; question: string | null }
+  /** What Apiary's own work log says each session is doing, by id. */
+  const logged = (): Map<string, Logged> => new Map(((workLog() as { log?: { entries?: Logged[] } } | null)?.log?.entries ?? []).map((e) => [e.id, e]))
 
   const send = async (id: string, text: string): Promise<void> => {
     await h.page.evaluate(async ({ id, text }) => {
@@ -114,8 +110,9 @@ function defineLive(): void {
 
   test.beforeAll(async () => {
     mkdirSync(join(lab, '.claude'), { recursive: true })
-    // The waiting state needs Write to ask; the sleeps (S1, S2, S3's subagent) must not.
-    writeFileSync(join(lab, '.claude', 'settings.local.json'), JSON.stringify({ permissions: { allow: ['Bash(sleep:*)', 'Bash(echo:*)'] } }))
+    // The waiting state needs Write to ask, whatever the user's own permission mode allows; the
+    // sleeps (S1, S2, S3's subagent) must not ask.
+    writeFileSync(join(lab, '.claude', 'settings.local.json'), JSON.stringify({ permissions: { allow: ['Bash(sleep:*)', 'Bash(echo:*)'], ask: ['Write'] } }))
     const made = await Promise.all(Object.keys(ids).map(async (k) => {
       const { stdout } = await run('claude', ['-p', '--model', MODEL, '--output-format', 'json', `You are session ${k}. Reply with the word READY`], { cwd: lab, timeout: 180_000 })
       return [k, (JSON.parse(stdout) as { session_id: string }).session_id] as const
@@ -133,6 +130,9 @@ function defineLive(): void {
   })
 
   test.afterAll(async () => {
+    for (const [k, id] of Object.entries(ids)) {
+      try { writeFileSync(test.info().outputPath(`${k}.jsonl`), readFileSync(transcriptOf(id))) } catch { /* never written */ }
+    }
     writeFileSync(test.info().outputPath('evidence.txt'), `${evidence.join('\n')}\n`)
     console.warn(evidence.join('\n'))
     await h.close()
@@ -146,19 +146,28 @@ function defineLive(): void {
     }
     rmSync(join(lab, '.claude', 'settings.local.json'), { force: true })
     rmSync(join(lab, 'claude-haiku.sh'), { force: true })
+    rmSync(join(lab, 's4-note.txt'), { force: true })
   })
 
   test('(a) an update restart wakes the sessions it cut off and leaves the idle one alone', async () => {
-    await send(ids.S1, 'Use the Bash tool, in the foreground (not in the background), to run exactly: sleep 120; echo S1-DONE . Then tell me what it printed.')
-    await backgroundAgain('S2')
-    await send(ids.S3, 'Use the Agent tool with run_in_background set to true to start a general-purpose subagent with this task: "Use the Bash tool to run exactly: sleep 600; echo S3-SUB-DONE . Then report what it printed." Then reply with just the word S3-LAUNCHED and end your turn.')
+    await send(ids.S1, 'Use the Bash tool, in the foreground (not in the background), to run exactly: sleep 900; echo S1-DONE . Then tell me what it printed.')
+    await send(ids.S2, 'Use the Bash tool with run_in_background set to true to run exactly: sleep 900; echo S2-DONE . Then reply with just the word S2-STARTED and end your turn.')
+    await send(ids.S3, 'Use the Agent tool with run_in_background set to true to start a general-purpose subagent with this task: "Use the Bash tool in the foreground (never with run_in_background) to run exactly: sleep 900; echo S3-SUB-DONE . Wait for it to finish, then report what it printed." Then reply with just the word S3-LAUNCHED and end your turn.')
     await send(ids.S4, 'Use the Write tool to create a file named s4-note.txt containing the word hello.')
-    await expect.poll(() => openCall(ids.S1, 'Bash', 'sleep 120'), { timeout: 180_000, intervals: [2000] }).toBe(true)
-    await expect.poll(() => assistantTexts(ids.S3).some((t) => t.includes('S3-LAUNCHED')), { timeout: 180_000, intervals: [2000] }).toBe(true)
-    await expect.poll(() => openCall(ids.S4, 'Write', 's4-note'), { timeout: 180_000, intervals: [2000] }).toBe(true)
-    // S5 was never opened: it was idle with no claude at all. Opening it makes it a live, idle session.
+    // S5 is opened and left alone: a live, idle claude.
     await h.page.evaluate(async ({ id }) => { await window.apiary.resume(id as never, null) }, { id: ids.S5 })
-    await expect.poll(() => (workLog() as { sessions?: unknown[] } | null)?.sessions?.length ?? 0, { timeout: 30_000, intervals: [2000] }).toBe(4)
+    // Each state as Apiary's work log (taken every 10 s) classifies it.
+    const reached = (): string => {
+      const l = logged()
+      return JSON.stringify({
+        S1: l.get(ids.S1)?.midTurn === true,
+        S2: l.get(ids.S2)?.tasks.some((t) => t.kind === 'shell') === true,
+        S3: l.get(ids.S3)?.tasks.some((t) => t.kind === 'agent') === true,
+        S4: l.get(ids.S4)?.question !== null && l.has(ids.S4),
+        S5: !l.has(ids.S5),
+      })
+    }
+    await expect.poll(reached, { timeout: 240_000, intervals: [3000] }).toBe(JSON.stringify({ S1: true, S2: true, S3: true, S4: true, S5: true }))
     note(`work log before (a): ${JSON.stringify(workLog())}`)
 
     await bannerRestart()

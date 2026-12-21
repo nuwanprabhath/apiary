@@ -50,6 +50,14 @@ describe('interrupted work', () => {
     expect(await classifyTerminal({ id: 'd', screen: '', lastOutputAt: NOW, now: NOW, alive: false, tasks: none })).toBeNull()
   })
 
+  it('a terminal mid-turn or waiting keeps its background tasks, so the note names them too', async () => {
+    const agent = async () => [task({ kind: 'agent', command: null, description: 'review' })]
+    const running = await classifyTerminal({ id: 'a', screen: 'working', lastOutputAt: NOW, now: NOW, alive: true, tasks: agent })
+    expect(running).toMatchObject({ midTurn: true, tasks: [{ kind: 'agent', description: 'review', command: null }] })
+    const waiting = await classifyTerminal({ id: 'b', screen: PROMPT, lastOutputAt: QUIET, now: NOW, alive: true, tasks: agent })
+    expect(waiting?.tasks).toEqual([{ kind: 'agent', description: 'review', command: null }])
+  })
+
   it('a chat with pending permissions is logged with its question', () => {
     const logged = classifyChat({
       sessionId: 's1' as never, status: 'idle', backgroundTasks: null,

@@ -49,18 +49,20 @@ export interface TerminalReading {
   lastOutputAt: number
   now: number
   alive: boolean
-  /** Asked only when the screen says idle. */
+  /** Asked for every live terminal: a turn or a prompt on screen does not mean no task runs behind it. */
   tasks: () => Promise<BackgroundTask[]>
 }
 
-/** A terminal session's pty: mid-turn, waiting on a prompt, or idle with background tasks. */
+/** A terminal session's pty: mid-turn, waiting on a prompt, or idle, with the background tasks it runs. */
 export async function classifyTerminal(r: TerminalReading): Promise<InterruptedEntry | null> {
   const { status } = explainActivity(r.screen, r.lastOutputAt, r.now, r.alive)
-  const base = { id: r.id, kind: 'terminal' as const, residentId: null }
-  if (status === 'running') return { ...base, midTurn: true, tasks: [], question: null }
-  if (status === 'waiting') return { ...base, midTurn: false, tasks: [], question: readTerminalPrompt(r.screen)?.question ?? '' }
-  if (status !== 'idle') return null
-  return entryOrNull({ ...base, midTurn: false, tasks: stopped(await r.tasks()), question: null })
+  if (status !== 'running' && status !== 'waiting' && status !== 'idle') return null
+  return entryOrNull({
+    id: r.id, kind: 'terminal', residentId: null,
+    midTurn: status === 'running',
+    tasks: stopped(await r.tasks()),
+    question: status === 'waiting' ? readTerminalPrompt(r.screen)?.question ?? '' : null,
+  })
 }
 
 type ChatReading = Pick<ChatState, 'sessionId' | 'status' | 'permissions' | 'backgroundTasks'>
