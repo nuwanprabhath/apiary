@@ -30,7 +30,7 @@ describe('isPetPatch', () => {
 describe('pickPetPatch', () => {
   it('keeps the known fields and drops anything else a renderer attached', () => {
     const sent = { name: 'Pip', size: 80, id: 'other', spec: { evil: true }, createdAt: 1 }
-    expect(pickPetPatch(sent as Parameters<typeof pickPetPatch>[0])).toEqual({ name: 'Pip', size: 80 })
+    expect(pickPetPatch(sent)).toEqual({ name: 'Pip', size: 80 })
   })
 
   it('keeps an explicit null place (put away) and leaves an absent one absent', () => {

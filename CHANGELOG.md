@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.118.1] - 2026-12-21
+
+### Changed
+
+- **Dependencies.** chokidar 6.0.1, @eslint-react/eslint-plugin 5.30.9, @fontsource/inter 5.3.2,
+  @playwright/test 1.66.1, dependency-cruiser 18.9.1, electron 45.8.2, eslint 10.17.0, js-yaml
+  5.6.1, knip 6.57.0, marked 18.4.2, minimatch 11.0.20 and typescript-eslint 8.76.0 (#74).
+- **GitHub actions.** softprops/action-gh-release 3.0.6 (#73).
+
 ## [1.118.0] - 2026-12-21
 
 ### Added

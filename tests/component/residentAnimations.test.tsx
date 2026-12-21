@@ -118,7 +118,7 @@ describe.each(KINDS)('the $id badge ($appearance.glyph, $appearance.animation)',
     { from: 'a permission', extra: { permissions: [{ requestId: 'r1', tool: 'Bash', summary: 'Run: glab mr view 1047' }] }, count: '1', words: 'Waiting for your OK' },
   ])('needs you from $from: the ring pulses, the orb hops, the count and the pill show', async ({ extra, count, words }) => {
     const fake = await mount(kind.id)
-    fake.emit('residentsChanged', [statusFor(kind.id, 'idle', extra as Partial<ResidentStatus>)])
+    fake.emit('residentsChanged', [statusFor(kind.id, 'idle', extra)])
     await until(() => badge(kind.id)?.dataset.needs === 'true')
     await expect.poll(() => names(kind.id)).toEqual([...expected(kind, 'idle'), ...NEEDS].sort())
     expect(badge(kind.id)!.querySelector('[data-testid="resident-count"]')!.textContent).toBe(count)
