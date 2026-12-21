@@ -96,10 +96,10 @@ function defineLive(): void {
     }, { id, text })
   }
 
-  /** Starts S2's background `sleep` again and waits until claude has said it started. */
+  /** Starts S2's background `sleep` again and waits until Apiary's work log lists it (Haiku's reply wording varies). */
   const backgroundAgain = async (tag: string): Promise<void> => {
-    await send(ids.S2, `Use the Bash tool with run_in_background set to true to run exactly: sleep 900; echo ${tag}-DONE . Then reply with just the word ${tag}-STARTED and end your turn.`)
-    await expect.poll(() => assistantTexts(ids.S2).some((t) => t.includes(`${tag}-STARTED`)), { timeout: 180_000, intervals: [2000] }).toBe(true)
+    await send(ids.S2, `Use the Bash tool with run_in_background set to true to run exactly: sleep 900; echo ${tag}-DONE . Then end your turn.`)
+    await expect.poll(() => JSON.stringify(workLog()).includes(`${tag}-DONE`), { timeout: 180_000, intervals: [2000] }).toBe(true)
   }
 
   const bannerRestart = async (): Promise<void> => {

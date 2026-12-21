@@ -111,8 +111,16 @@ describe('interrupted work', () => {
     expect(note).toContain(`- you were waiting on the person: ${UNTRUSTED_OPEN} Shall I deploy? ${UNTRUSTED_CLOSE}`)
     // The description's own `>>>` cannot close the fence early.
     expect(note.split(UNTRUSTED_CLOSE).length - 1).toBe(4)
-    expect(note).toContain('Check what each left behind, rerun what still needs doing, and carry on where you left off. If you were waiting on the person, ask again.')
+    expect(note).toContain('Check what each left behind, rerun what still needs doing, and carry on where you left off. You were waiting on the person: ask again.')
     expect(note).not.toContain('do not rerun it as it was')
+  })
+
+  it('the note asks to ask again only when the session was waiting on the person', () => {
+    const ctx = { cause: 'update' as const, at: NOW, from: '1.117.5', to: '1.118.0' }
+    const busy = resumeNote(ctx, entry({ tasks: [{ kind: 'shell', description: 'build', command: 'npm run build' }], question: null }))
+    expect(busy).toContain('Check what each left behind, rerun what still needs doing, and carry on where you left off.')
+    expect(busy).not.toContain('ask again')
+    expect(resumeNote(ctx, entry({ question: 'Shall I deploy?' }))).toContain('You were waiting on the person: ask again.')
   })
 
   it('the crash note warns not to rerun what may have caused it', () => {
