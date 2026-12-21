@@ -30,7 +30,7 @@
 // An `interrupt` control request ends the running turn (a hold lets go, no later step runs, its
 // `result` still comes) and drops every message queued behind it unreplayed, as claude does.
 import { randomUUID } from 'node:crypto'
-import { execSync } from 'node:child_process'
+import { exec } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -127,7 +127,9 @@ async function runScript(script, steps) {
       rawToolUse('Bash', { command: step.command })
       if (step.run === true) {
         const env = { ...process.env, PATH: [script.path, process.env.PATH].filter(Boolean).join(':') }
-        try { execSync(step.command, { env, stdio: 'ignore', timeout: 60_000 }) } catch { /* a failed command is the scenario's to judge */ }
+        // Never `execSync`: blocking the event loop for longer than the MCP server's 5 s keep-alive
+        // left fetch reusing a socket the server had closed ("fetch failed"), as real claude never does.
+        await new Promise((resolve) => { exec(step.command, { env, timeout: 60_000 }, () => { resolve() }) })
       }
     } else if (step.tool === 'Agent') rawToolUse('Agent', { description: step.description, prompt: step.description })
     else if (step.tool === 'WebSearch') rawToolUse('WebSearch', { query: step.query })
