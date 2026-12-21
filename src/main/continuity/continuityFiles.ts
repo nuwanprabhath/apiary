@@ -27,7 +27,6 @@ function logEntryOf(raw: unknown): InterruptedEntry | null {
 
 type LogFile = { log: WorkLog | null }
 
-/** `interrupted-work.json`: the sessions mid-work when it was last taken. */
 export function workLogStore(file: string): JsonStore<LogFile> {
   return new JsonStore<LogFile>({
     file, version: VERSION,

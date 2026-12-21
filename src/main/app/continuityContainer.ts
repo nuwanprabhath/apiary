@@ -28,7 +28,6 @@ export function createContinuity(o: {
   paths: ContainerPaths
   version: string
   settings: SettingsService
-  /** The live ptys and the chats. */
   service: { pty: PtyManager; chat: ChatService }
   store: SessionStore
   terminals: Pick<TerminalService, 'resume' | 'sendPrompt'>

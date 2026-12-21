@@ -10,9 +10,7 @@ import {
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { ChatState } from '@shared/domain/chat'
 
-/** How often the work log is taken. */
 export const SNAPSHOT_INTERVAL_MS = 10_000
-/** The gap between two resumed sessions. */
 export const RESUME_STAGGER_MS = 3_000
 
 export interface ContinuityDeps {
@@ -80,7 +78,6 @@ export class ContinuityService {
     }
   }
 
-  /** Every session mid-work or waiting now. */
   async collect(): Promise<InterruptedEntry[]> {
     const { pty, isSession, backgroundTasks } = this.deps
     const at = this.now()
@@ -109,7 +106,6 @@ export class ContinuityService {
     this.lastWritten = content
   }
 
-  /** Takes the log every 10 s until `stop`. */
   startTimer(): void {
     if (this.timer !== null) return
     this.timer = this.timers.setInterval(() => {
@@ -123,7 +119,7 @@ export class ContinuityService {
   }
 
   /**
-   * At start: reads the last run's log and why it ended, decides (R5), logs that with counts only,
+   * At start: reads the last run's log and why it ended, decides, logs that with counts only,
    * then starts the timer and resumes each entry 3 s apart. Resolves once every resume was tried.
    */
   async resumeInterrupted(opts: { crashed: boolean }): Promise<StartDecision> {

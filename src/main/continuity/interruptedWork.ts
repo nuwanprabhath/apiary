@@ -10,9 +10,7 @@ export type WorkKind = 'terminal' | 'chat' | 'resident'
 
 export interface StoppedTask { kind: 'shell' | 'agent'; description: string; command: string | null }
 
-/** One session that was mid-work or waiting on the person when the log was taken. */
 export interface InterruptedEntry {
-  /** The session id; a resident's own id for a resident. */
   id: string
   kind: WorkKind
   residentId: string | null
@@ -82,7 +80,6 @@ export function classifyChat(chat: ChatReading): InterruptedEntry | null {
 export interface ResidentReading {
   residentId: string
   busy: boolean
-  /** Descriptions of its running background tasks. */
   backgroundTasks: string[]
   permissions: ResidentPermissionRequest[]
 }
@@ -122,7 +119,6 @@ export interface StartDecision {
   counts: { midTurn: number; tasks: number; waiting: number }
 }
 
-/** What to do at start with the last run's log: R5's table. */
 export function decideStart(input: StartInput): StartDecision {
   const cause = startCause(input.reason, input.crashed, input.now)
   const all = input.log?.entries ?? []
@@ -151,7 +147,6 @@ function bullet(task: StoppedTask): string {
   return `- background shell task: ${fenceLine(task.description, FENCED_MAX)}${command}`
 }
 
-/** The message a resumed session is sent: what stopped, and what to do now (R7). */
 export function resumeNote(ctx: NoteContext, entry: InterruptedEntry): string {
   const when = agentTime(ctx.at)
   const head = ctx.cause === 'update'
