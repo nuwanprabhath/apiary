@@ -275,10 +275,11 @@ export async function launchApiary(
      * Pretend a release of this version exists, so the update banner can be driven without a
      * network or a packaged build. `updateMode` picks which capability is simulated: 'assisted'
      * (an unsigned mac build — download and open), 'auto' (an AppImage — install and restart), or
-     * 'deb' (a Linux .deb — downloaded, but nothing on the desktop can open it).
+     * 'deb' (a Linux .deb — downloaded, but nothing on the desktop can open it), or 'installed'
+     * (a .deb already installed on disk, so the banner only offers Restart).
      */
     fakeUpdate?: string
-    updateMode?: 'assisted' | 'auto' | 'deb'
+    updateMode?: 'assisted' | 'auto' | 'deb' | 'installed'
     /** Extra Chromium/Electron switches — the theme benchmark uses `--disable-gpu`. */
     electronArgs?: string[]
     /** Start a fresh profile on the real first-run theme instead of the original look. */
@@ -535,6 +536,22 @@ export async function relaunchApiary(h: Harness, extraEnv: Record<string, string
   await settleUiState(h.page)
   await closeApp(h.app)
   await launchAgainst(h, extraEnv)
+}
+
+/**
+ * `relaunchApiary`, but the app is ended by a signal instead of a quit: SIGTERM is what
+ * `apiary --update` sends the running Apiary, SIGKILL stands in for a crash or an out-of-memory kill.
+ */
+export async function relaunchApiaryAfterSignal(h: Harness, signal: 'SIGTERM' | 'SIGKILL'): Promise<void> {
+  await settleUiState(h.page)
+  const proc = h.app.process()
+  proc.kill(signal)
+  if (!(await exitedWithin(proc, 20_000))) {
+    console.warn(`[e2e] Apiary (pid ${String(proc.pid)}) was still running 20s after ${signal}; killing it`)
+    proc.kill('SIGKILL')
+    await exitedWithin(proc, 5000)
+  }
+  await launchAgainst(h)
 }
 
 /** `relaunchApiary` with something done while the app is closed (an OS job that sends only then). */
