@@ -72,6 +72,14 @@ describe('settings search: matching', () => {
     expect(navIds()).toEqual([])
   })
 
+  it('searching for "crash" finds the resume-after-crash setting', async () => {
+    const { fake } = await renderApp()
+    await openSettings(fake)
+    await typeQuery('crash')
+    await until(() => present('settings-result-update-resume-after-crash'))
+    expect(present('settings-result-update-resume-interrupted')).toBe(false)
+  })
+
   it('splits text into marked runs', () => {
     expect(queryWords('  Foo  bar ')).toEqual(['foo', 'bar'])
     expect(highlightRuns('Search a.b', ['a.b', 'sea'])).toEqual([

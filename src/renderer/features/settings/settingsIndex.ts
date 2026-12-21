@@ -159,6 +159,18 @@ export const SEARCH_ENTRIES: readonly SettingEntry[] = [
     description: 'Offers beta builds as well as finished releases. Off unless you want to test what is coming next.',
     keywords: ['prerelease', 'beta', 'preview', 'insider'], testIds: ['setting-update-prerelease'], keys: ['updateAllowPrerelease'],
   },
+  {
+    id: 'update-resume-interrupted', section: 'updates', label: 'Carry on interrupted sessions after an update',
+    description: 'When an update restarts Apiary, sessions that were working, running background tasks or waiting on you are resumed and told what stopped. Idle sessions are left alone.',
+    keywords: ['resume', 'continue', 'restart', 'background', 'interrupted'],
+    testIds: ['setting-update-resume-interrupted'], keys: ['updateResumeInterrupted'],
+  },
+  {
+    id: 'update-resume-after-crash', section: 'updates', label: 'Carry on interrupted sessions after Apiary stops unexpectedly',
+    description: 'Off by default: if a session\'s own work made Apiary stop, resuming it could stop Apiary again.',
+    keywords: ['resume', 'crash', 'killed', 'memory', 'interrupted'],
+    testIds: ['setting-update-resume-after-crash'], keys: ['updateResumeAfterCrash'],
+  },
   ...GENERAL_ENTRIES,
   {
     id: 'default-account', section: 'accounts', label: 'Default account',
