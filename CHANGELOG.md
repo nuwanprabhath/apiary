@@ -4,6 +4,16 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.118.0] - 2026-12-21
+
+### Added
+
+- Sessions carry on after an update. When an update restarts Apiary (the banner or `apiary --update`),
+  every session that was mid-turn, running background tasks or subagents, or waiting on a question
+  is resumed and told what stopped, so it can pick its work up again; idle sessions are left alone.
+  On by default (Settings → Updates). A second setting, off by default, does the same after Apiary
+  stops unexpectedly; the event is logged either way.
+
 ## [1.117.5] - 2026-12-21
 
 ### Fixed
