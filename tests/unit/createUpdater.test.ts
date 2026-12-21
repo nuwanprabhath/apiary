@@ -39,7 +39,7 @@ describe('createUpdater (MAIN-15 step 2)', () => {
   it('returns an UpdateService when a fake release is configured (test-only path)', () => {
     home = mkdtempSync(join(tmpdir(), 'apiary-updater-'))
     const settings = new SettingsService(join(home, 'settings.json'))
-    const updater = createUpdater(settings, { ...baseEnv(), fakeUpdate: '9.9.9' }, false)
+    const updater = createUpdater(settings, { ...baseEnv(), fakeUpdate: '9.9.9' }, false, () => {})
     expect(updater).not.toBeNull()
   })
 
@@ -47,7 +47,7 @@ describe('createUpdater (MAIN-15 step 2)', () => {
     home = mkdtempSync(join(tmpdir(), 'apiary-updater-'))
     const settings = new SettingsService(join(home, 'settings.json'))
     settings.patch({ updateAllowPrerelease: true })
-    const updater = createUpdater(settings, { ...baseEnv(), fakeUpdate: '9.9.9' }, false)
+    const updater = createUpdater(settings, { ...baseEnv(), fakeUpdate: '9.9.9' }, false, () => {})
     expect(updater).not.toBeNull()
   })
 })

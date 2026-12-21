@@ -63,6 +63,8 @@ describe('containerPaths', () => {
       playbookSessionsDir: '/u/playbooks/sessions',
       escalationsFile: '/u/escalations.json',
       heapSnapshotsDir: '/u/heap-snapshots',
+      workLogFile: '/u/interrupted-work.json',
+      restartReasonFile: '/u/restart-reason.json',
     })
     const real = containerPaths(parseRuntimeEnv({}, [], false), '/u', () => '/real/.claude')
     expect(real.configRoot).toBe('/real/.claude')

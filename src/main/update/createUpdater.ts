@@ -1,5 +1,5 @@
 import { app } from 'electron'
-import { UpdateService, type UpdateSettings } from './updateService'
+import { UpdateService, type UpdateServiceOptions, type UpdateSettings } from './updateService'
 import { decideCapability } from './capability'
 import { createUpdateBackend } from './electronUpdaterBackend'
 import { createFakeUpdateBackend } from './fakeBackend'
@@ -14,7 +14,7 @@ import { createSettingsStore } from '../settings'
 import { homedir } from 'node:os'
 import { installService, uninstallService } from './backgroundService'
 import { readTextFile, removeFileForProgram, writeFileForProgram } from '../fs/textFile'
-import { cliUpdate } from './cliUpdate'
+import { cliUpdate, type CliUpdateDeps } from './cliUpdate'
 import { findRunningApiary } from './runningApiary'
 import { runInTerminal } from '../exec/runInTerminal'
 import { ignoreErrors } from '@shared/ignoreErrors'
@@ -37,7 +37,9 @@ interface UpdaterEnv {
  * (`macSignature.ts`, asked once by `index.ts` at startup): an ad-hoc signature has none, and
  * Squirrel will refuse to replace such a bundle (`capability.ts`).
  */
-export function createUpdater(settings: SettingsService, env: UpdaterEnv, macSigned: boolean): UpdateService | null {
+export function createUpdater(
+  settings: SettingsService, env: UpdaterEnv, macSigned: boolean, markUpdateRestart: UpdateServiceOptions['markUpdateRestart'],
+): UpdateService | null {
   const repo = 'nuwanprabhath/apiary'
   // Test-only: pretend a release exists. Nothing here reaches the network or the disk.
   const fake = env.fakeUpdate
@@ -95,6 +97,7 @@ export function createUpdater(settings: SettingsService, env: UpdaterEnv, macSig
       }
     },
     onStatus: (status) => { broadcast(IPC.updateChanged, status) },
+    markUpdateRestart,
     installedVersion: faking
       // `installed` pretends the package on disk is the fake version, newer than the running app.
       ? (fakeMode === 'installed' ? async () => fake : undefined)
@@ -130,7 +133,9 @@ async function stopProcess(pid: number): Promise<void> {
  * real .deb. Reads (never writes) the settings file for the prerelease preference: nothing else
  * of Apiary is started.
  */
-export async function runCommandLineUpdate(env: UpdaterEnv): Promise<number> {
+export async function runCommandLineUpdate(
+  env: UpdaterEnv, continuity: (userData: string) => Pick<CliUpdateDeps, 'markUpdateRestart' | 'interruptedCount'>,
+): Promise<number> {
   const fake = env.fakeUpdate
   const faking = fake !== undefined && fake !== ''
   const platform = faking && env.fakeUpdateMode === 'deb' ? 'linux' : process.platform
@@ -150,12 +155,15 @@ export async function runCommandLineUpdate(env: UpdaterEnv): Promise<number> {
     ? createFakeUpdateBackend({ fake, fakeMode: env.fakeUpdateMode, fakeFile })
     : createUpdateBackend({ repo: 'nuwanprabhath/apiary', platform: process.platform, arch: process.arch }, installer)
   const userData = app.getPath('userData')
+  const settings = createSettingsStore(join(userData, 'settings.json')).load()
   return cliUpdate({
+    ...continuity(userData),
+    resumeInterrupted: settings.updateResumeInterrupted,
     currentVersion: app.getVersion(),
     platform,
     capability,
     backend,
-    allowPrerelease: createSettingsStore(join(userData, 'settings.json')).load().updateAllowPrerelease,
+    allowPrerelease: settings.updateAllowPrerelease,
     out: (text) => { process.stdout.write(text) },
     run: (command, extraEnv) => runInTerminal(command.file, command.args, { ...process.env, ...extraEnv }),
     running: () => findRunningApiary(userData),

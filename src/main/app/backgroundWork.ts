@@ -44,6 +44,8 @@ export function startBackgroundWork(container: Container): () => Promise<void> {
   const disposeSweeper = container.privacy.startSweeper()
   const stopProactive = startProactive(container)
   const stopSignInWarnings = startSignInWarnings(container.accounts, notifySystem)
+  // Everything is up (services, residents, windows, the remote server): carry on what the last run left mid-work.
+  fireAndForget(container.continuity.resumeInterrupted({ crashed: stale !== null }), 'continuity')
   return () => stopInOrder({
     proactive: () => {
       stopProactive()

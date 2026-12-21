@@ -28,6 +28,8 @@ const OWNERS: Record<string, string> = {
   'slack.json': 'src/main/slack/slackStore.ts',
   'proactive.json': 'src/main/proactive/proactiveStore.ts',
   'proactive-actions.json': 'src/main/proactive/proactiveStore.ts',
+  'interrupted-work.json': 'src/main/continuity/continuityFiles.ts',
+  'restart-reason.json': 'src/main/continuity/continuityFiles.ts',
   'scheduled-messages.json': 'src/main/schedule/scheduleStore.ts',
   'playbooks.json': 'src/main/playbooks/playbookStore.ts',
   'escalations.json': 'src/main/escalations/escalationStore.ts',

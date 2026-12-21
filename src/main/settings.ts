@@ -1,4 +1,4 @@
-import { isAbsolute } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import type { AppSettingsPayload } from '@shared/domain/settings'
 import { errorMessage } from '@shared/errors'
 import { clamp, isFiniteNumber, isRecord } from '@shared/guards'
@@ -124,6 +124,11 @@ function movedSettings(raw: unknown): LibraryPatch {
  * migration, and missing or corrupt settings give the defaults — they must never stop the app from
  * starting.
  */
+/** The XWayland setting, read before anything starts: only Linux has it. */
+export function linuxXWaylandWanted(userData: string): boolean {
+  return process.platform === 'linux' && createSettingsStore(join(userData, 'settings.json')).load().linuxXWayland
+}
+
 export function createSettingsStore(file: string, onMoved?: (moved: LibraryPatch) => void): JsonStore<AppSettings> {
   return new JsonStore<AppSettings>({
     file,

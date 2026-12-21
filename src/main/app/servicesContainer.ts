@@ -31,6 +31,7 @@ import { createKnowledge, type KnowledgeParts, type KnowledgePaths } from './kno
 import { PluginRegistry } from '../plugins/registry'
 import { PluginService } from '../plugins/pluginService'
 import { StatusBarRegistry } from '../statusBar/registry'
+import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { ChatLifecycle } from '@shared/domain/chat'
 import type { SessionId } from '@shared/domain/ids'
 import type { PluginSettingValues } from '@shared/domain/plugins'
@@ -152,6 +153,10 @@ export interface Services {
   /** What the session driver creates worktrees and asks for scans through. */
   git: GitService
   catalog: SessionCatalog
+  /** What the start-time resume restarts a terminal session through. */
+  terminals: TerminalService
+  /** A session's running background tasks, read from its file. */
+  backgroundTasks: (sessionId: string) => Promise<BackgroundTask[]>
 }
 
 /**
@@ -273,5 +278,5 @@ export function createServices(options: ServicesOptions): Services {
     pty, store, git, vscode, images, search, terminals, catalog, actions, transcripts, chat, plugins, disposed,
   })
   const knowledge = createKnowledge({ ...options.knowledge, dataDir, store, search, accounts, claudeBin: () => terminals.getClaudeBin(), privacyGate: options.privacyGate, backgroundTasks: (id) => transcripts.backgroundTaskList(id) })
-  return { service, source, activeTabs, vscode, store, accounts, knowledge, git, catalog }
+  return { service, source, activeTabs, vscode, store, accounts, knowledge, git, catalog, terminals, backgroundTasks: (id: string) => transcripts.backgroundTaskList(id) }
 }

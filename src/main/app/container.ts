@@ -5,6 +5,8 @@ import { PtyManager, type LinkHelper } from '../pty/ptyManager'
 import { createMemory, type MemoryParts } from './memoryContainer'
 import { SessionWatcher } from '../sessions/sessionWatcher'
 import { type ActiveTabsService } from '../terminals/activeTabsService'
+import { createContinuity } from './continuityContainer'
+import { sessionTitleFrom } from './sessionTitle'
 import { type ChatService } from '../chat/chatService'
 import { ClaudeOneShot } from '../claude/claudeOneShot'
 import { type KnowledgeParts } from './knowledgeContainer'
@@ -141,6 +143,8 @@ export interface Container {
   /** Scheduled messages, session driving and Slack: `index.ts` starts them once windows can hear them. */
   schedules: ScheduleParts
   driving: ReturnType<typeof createDriving>
+  /** The work log kept across an update, and the start-time resume (`continuityContainer.ts`). */
+  continuity: ReturnType<typeof createContinuity>
   /** Playbooks (`playbooksContainer.ts`). */
   playbooks: PlaybooksParts
   slack: ReturnType<typeof createAppSlack>
@@ -182,7 +186,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   // Built below, once the history scan's inputs exist; the services only ask it when a claude starts.
   const later = lateProactive()
   const autoSlot = autoContinueSlot()
-  const { service, source, activeTabs, vscode, accounts, knowledge, store, git, catalog } = createServices({
+  const { service, source, activeTabs, vscode, accounts, knowledge, store, git, catalog, terminals, backgroundTasks } = createServices({
     onSessionRemoved: autoSlot.sessionRemoved,
     remoteClients: remoteServer, configRoot: paths.configRoot, playbooks: playbooks.launch,
     launchPolicy: (sessionId) => later.investigations().launchPolicy(sessionId), forked: (pty, parent) => later.investigations().noteFork(pty, parent), dbPath: paths.dbPath, claudeBin: settings.claudeBin ?? undefined,
@@ -219,7 +223,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     homeDir: inputs.homeDir, host: inputs.host, appVersion: inputs.appVersion, vsCodePath: inputs.vsCodePath,
     sshConfig: env.sshConfig, tailscalePath: env.tailscalePath, hostsFile: paths.remoteHostsFile, pairingCodesFile: paths.remotePairingCodesFile, windowManager,
   }, realConnectingOutside(inputs.host))
-  const updater = createUpdater(settingsService, env, inputs.macSigned)
+  const updater = createUpdater(settingsService, env, inputs.macSigned, (from, to) => { continuity.markUpdateRestart(from, to) })
   // One runner per kind of call, over whichever `claude` is configured at the time it runs.
   const makeRunner = (): ClaudeOneShot => new ClaudeOneShot({ claudeBin: () => service.claudeBin, env: () => accounts.defaultEnv() })
   const themeGenerator = new ThemeGenerator({ runner: makeRunner() })
@@ -267,12 +271,15 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     frontSession: () => frontSessionOf(ipcState.tabMover, windowManager, sessionLayoutStore),
     usagePercent: () => service.plugins.usage.fiveHourPercent(accounts.defaultId()), glabPath: env.glabPath === '' ? undefined : env.glabPath,
   })
+  const continuity = createContinuity({
+    paths, version: inputs.appVersion, settings: settingsService, service, store, terminals, backgroundTasks, residents: () => residents,
+  })
   return withPrivacyTargets({
     paths, settingsService, sessionLayoutStore, layoutFlushCoordinator, tabRegistry, windowManager, service,
     chat: service.chat, plugins: service.plugins, spelling, folderBrowser, ipcState, sessionWatcher, updater,
     themeStore, themeGenerator, petStore, petService, petPlacement, activeTabs, remoteServer, remotePairing,
     virtualContents, remoteWindows, remoteClient, hostDirectory, library, accounts, knowledge, privacy,
-    residents, driving, schedules, slack, proactive, proactiveRuntime, memory, playbooks, escalations,
+    residents, driving, schedules, slack, proactive, proactiveRuntime, memory, playbooks, escalations, continuity,
     sessionTitle: sessionTitleFrom(store),
   }, store)
 }
@@ -290,13 +297,6 @@ function watchSessions(dir: string, service: { refresh(o: { paths: string[] }): 
   })
 }
 
-/** A session's title for a menu line: its own, else its first prompt; null for an unknown id. */
-function sessionTitleFrom(store: SessionStore): (sessionId: string) => string | null {
-  return (sessionId) => {
-    const found = store.getSession(sessionId)
-    return found === null ? null : found.title ?? found.firstPrompt ?? null
-  }
-}
 
 /** The library state, seeded once from what an older settings file held for its keys; every change reaches every window. */
 function createLibraryState(paths: ContainerPaths, settingsService: SettingsService): LibraryStateService {

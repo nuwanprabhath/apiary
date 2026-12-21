@@ -11,14 +11,15 @@ function setup(read: () => Promise<string | null>) {
   let now = 1_000
   const timeouts: { at: number; fn: () => void; id: number }[] = []
   let nextId = 1
-  const restarts: number[] = []
+  const restarts: string[] = []
   const statuses: UpdateStatus[] = []
   const backend = {
     check: async () => null,
     restart: () => { throw new Error('the installed copy is started with relaunch, not restart') },
-    relaunch: () => { restarts.push(1) },
+    relaunch: () => { restarts.push('relaunch') },
   } as unknown as UpdateBackend
   const service = new UpdateService({
+    markUpdateRestart: (from, to) => { restarts.push(`mark ${from}->${to}`) },
     currentVersion: '1.59.14',
     capabilityInput: { platform: 'linux', packaged: true, appImagePath: undefined, macSigned: false },
     backend,
@@ -75,7 +76,8 @@ describe('a newer Apiary installed under the running one', () => {
     await t.service.checkInstalled()
     expect(t.service.current().installedVersion).toBe('1.60.40')
     t.service.install()
-    expect(t.restarts).toHaveLength(1)
+    // An update restart is marked before quitting, so the next start carries on interrupted sessions.
+    expect(t.restarts).toEqual([expect.stringMatching(/^mark 1\.59\.14->/), 'relaunch'])
   })
 
   it('a window gaining focus looks again, at most once a minute', async () => {

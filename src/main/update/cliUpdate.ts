@@ -27,6 +27,12 @@ export interface CliUpdateDeps {
   /** This command's own arguments after the binary (`--update`, maybe `--background`, `--user-data-dir=…`). */
   ownArgs: string[]
   ownEnv: Record<string, string | undefined>
+  /** Writes `restart-reason.json`, so the restarted Apiary knows an update stopped it (`continuity/`). */
+  markUpdateRestart: (from: string, to: string) => void
+  /** How many sessions the running Apiary's work log lists as mid-work or waiting. */
+  interruptedCount: () => number
+  /** The `updateResumeInterrupted` setting. */
+  resumeInterrupted: boolean
 }
 
 const APT = (path: string): Command => ({ file: 'sudo', args: ['apt-get', 'install', '-y', '--allow-downgrades', path] })
@@ -109,10 +115,22 @@ export async function cliUpdate(deps: CliUpdateDeps): Promise<number> {
     out('Could not start the new version. Apiary is still running the old one; quit it and start it again.\n')
     return 1
   }
+  deps.markUpdateRestart(deps.currentVersion, latest)
+  const carryOn = carryOnLine(deps.interruptedCount(), deps.resumeInterrupted)
+  if (carryOn !== null) out(carryOn)
   out(`Restarting the running Apiary (pid ${String(running.pid)})…\n`)
   await deps.stop(running.pid)
   out(`Done: Apiary ${latest} is starting.\n`)
   return 0
+}
+
+/** What becomes of the sessions mid-work when the update stops Apiary; null when none were working. */
+function carryOnLine(count: number, resumeOn: boolean): string | null {
+  if (count <= 0) return null
+  const n = count === 1 ? '1 session is' : `${String(count)} sessions are`
+  return resumeOn
+    ? `${n} working; they will be told to carry on after the restart.\n`
+    : `${n} working; they will stop (Settings → Updates to carry them on).\n`
 }
 
 /** Starts Apiary in the background unless one already runs on this profile. */

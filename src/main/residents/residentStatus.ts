@@ -1,4 +1,4 @@
-import type { ResidentAttention, ResidentConfig, ResidentPending, ResidentState, ResidentStatus } from '@shared/domain/residents'
+import type { ResidentAttention, ResidentConfig, ResidentPending, ResidentPermissionRequest, ResidentState, ResidentStatus } from '@shared/domain/residents'
 import { WAITING_FOR_OK } from '@shared/domain/residents'
 import { isOnDuty } from '@shared/residentSchedule'
 import type { DigestJob } from '../knowledge/types'
@@ -10,6 +10,15 @@ import type { ResidentSpace } from './residentSpace'
 import type { ResidentPermissions } from './statusText'
 
 /** One resident as `ResidentService` holds it. */
+/** A resident's turn, background tasks and the permissions it waits on. */
+export interface ResidentInFlight { residentId: string; busy: boolean; backgroundTasks: string[]; permissions: ResidentPermissionRequest[] }
+
+export function inFlightOf(residents: ReadonlyMap<string, Resident>): ResidentInFlight[] {
+  return [...residents.entries()].map(([residentId, r]) => ({
+    residentId, busy: r.chat.busy, backgroundTasks: r.chat.backgroundTasks(), permissions: r.chat.permissions(),
+  }))
+}
+
 export interface Resident {
   config: ResidentConfig
   kind: ResidentKind

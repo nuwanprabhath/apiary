@@ -33,7 +33,7 @@ import { PendingChecks } from './pendingChecks'
 import { readKindSignals } from './kindSignals'
 import { StatusPush } from './statusPush'
 import { programDataControl } from './residentProgramData'
-import { residentStatus, type Resident } from './residentStatus'
+import { inFlightOf, residentStatus, type Resident, type ResidentInFlight } from './residentStatus'
 
 /** Status changes inside this window go out as one `residentsChanged`. */
 const SEND_MAX = 8000
@@ -178,6 +178,9 @@ export class ResidentService {
   }
 
   kinds(): ResidentKindInfo[] { return kindInfos() }
+
+  /** Each resident's work in flight, for the work log kept across an update. */
+  inFlight(): ResidentInFlight[] { return inFlightOf(this.residents) }
 
   /** Appends a resident of `kind` with its defaults and a fresh id. */
   add(kindId: ResidentKindId): ResidentConfig {
