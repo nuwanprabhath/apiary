@@ -37,6 +37,9 @@ export default defineConfig({
           name: 'unit',
           include: ['tests/unit/**/*.test.ts'],
           fileParallelism: true,
+          // A test that reads every source file, or starts a hook script, takes a second or two and
+          // overran Vitest's 5 s default whenever the machine was busy.
+          testTimeout: 20_000,
         },
       },
       {

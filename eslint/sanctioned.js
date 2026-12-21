@@ -80,6 +80,18 @@ export const SANCTIONED = [
       'A `resolve` plus `startsWith(root + sep)` check is lexical: a symlink inside the root that points outside it passes (imageStore.read did).',
   },
   {
+    name: 'keychain-via-cipher',
+    kind: 'import',
+    files: MAIN,
+    sources: ['electron'],
+    importNames: ['safeStorage'],
+    allow: ['src/main/remote/safeStorageCipher.ts'],
+    description: 'The OS keychain is reached through the one CodeCipher.',
+    message:
+      'Take a `CodeCipher` (src/main/fs/codeCipher.ts) from the container, and await its `ready()` before reading a stored secret. ' +
+      'With the login keyring locked and no display, a direct `safeStorage` call never settles: Apiary hung at startup.',
+  },
+  {
     name: 'no-short-refnames',
     kind: 'syntax',
     files: MAIN,

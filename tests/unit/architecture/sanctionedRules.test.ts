@@ -33,6 +33,11 @@ const CASES: Record<string, Case> = {
     allowed: { file: 'src/main/fs/confine.ts', code: "import { relative } from 'node:path'\nrelative('a', 'b')" },
     outside: { file: 'src/main/x.ts', code: "declare const name: string\nname.startsWith('.')" },
   },
+  'keychain-via-cipher': {
+    bad: { file: 'src/main/app/slackContainer.ts', code: "import { safeStorage } from 'electron'\nvoid safeStorage.isAsyncEncryptionAvailable()" },
+    allowed: { file: 'src/main/remote/safeStorageCipher.ts', code: "import { safeStorage } from 'electron'\nvoid safeStorage.isAsyncEncryptionAvailable()" },
+    outside: { file: 'src/main/x.ts', code: "import { app } from 'electron'\napp.quit()" },
+  },
   'no-short-refnames': {
     // branchOps.ts before B20: the format string whose `origin/HEAD` came out as a bare `origin` on git 2.48.
     bad: { file: 'src/main/git/branchOps.ts', code: "const args = ['for-each-ref', '--format=%(refname:short)', 'refs/remotes/']\nvoid args" },

@@ -15,7 +15,6 @@ even once the keyring is unlocked (seen on Electron 45.8.2, GNOME keyring 50).
 
 Rules:
 
-- **Never call `safeStorage` except through `safeStorageCipher(lock, …)`**, or a locked keyring hangs it.
 - **A stored secret is read only after `CodeCipher.ready()`** or when `available()` is true. "Locked"
   is not "cannot be decrypted": the latter drops the secret.
 - **The password goes to the socket and nowhere else**: no log line, no argument, no environment.
