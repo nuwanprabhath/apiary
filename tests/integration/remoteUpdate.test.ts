@@ -51,6 +51,7 @@ function machine(current: string, offered: string, password: string) {
     takePreviousInstall: async () => null,
   }
   const service: UpdateServiceType = new UpdateService({
+    markUpdateRestart: () => {},
     currentVersion: current,
     capabilityInput: { platform: 'linux', packaged: true, appImagePath: undefined, macSigned: false },
     backend,

@@ -88,6 +88,8 @@ export interface UpdateServiceOptions {
   /** Persists a settings change the service makes on the user's behalf (skipping a version). */
   saveSettings: (patch: Partial<UpdateSettings>) => void
   onStatus: (status: UpdateStatus) => void
+  /** Records that this quit is an update's restart, from one version to another, so the next start carries on interrupted sessions. Called before every restart. */
+  markUpdateRestart: (from: string, to: string) => void
   /** The version of Apiary installed on disk, or null when it cannot be told (`installedVersion.ts`). */
   installedVersion?: () => Promise<string | null>
   /** Injected so tests can drive time; defaults to the real timers. */
@@ -380,10 +382,14 @@ export class UpdateService {
   /** `auto` only: restarts into the staged update. */
   install(): void {
     // The newer files are already on disk, so restarting is all it takes.
-    if (this.status.installedVersion !== null) { this.opts.backend.relaunch(); return }
-    if (this.status.phase !== 'ready') return
-    this.opts.backend.install()
+    const installed = this.status.installedVersion
+    if (installed === null && this.status.phase !== 'ready') return
+    this.markRestart(installed ?? this.status.availableVersion ?? '')
+    if (installed !== null) this.opts.backend.relaunch()
+    else this.opts.backend.install()
   }
+
+  private markRestart(to: string): void { this.opts.markUpdateRestart(this.opts.currentVersion, to) }
 
   /** `assisted` only: opens (or reveals) the installer again, for anyone who closed it. */
   async openDownloaded(): Promise<OpenInstallerResult> {
@@ -450,6 +456,7 @@ export class UpdateService {
     }
     if (outcome.ok) {
       this.patch({ phase: 'restarting', downloadedPath: null })
+      this.markRestart(version)
       this.opts.backend.restart()
     } else if (outcome.reason === 'password') {
       this.patch({ phase: 'needs-password', installError: PASSWORD_NOT_ACCEPTED })

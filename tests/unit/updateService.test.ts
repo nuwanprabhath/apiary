@@ -44,7 +44,9 @@ class StubBackend implements UpdateBackend {
     onProgress(100)
   }
 
-  install(): void { this.installs += 1 }
+  /** Each restart, install-and-quit and update-restart mark, in order. */
+  readonly quits: string[] = []
+  install(): void { this.installs += 1; this.quits.push('install') }
 
   /** Overridden by the .deb test, since the extension is what decides the instructions. */
   installerPath = '/tmp/Apiary-1.9.0.dmg'
@@ -73,7 +75,7 @@ class StubBackend implements UpdateBackend {
     this.installedVersions.push(opts.version)
     return { ok: true }
   }
-  restart(): void { /* Not exercised here: tests/unit/updateInstall.test.ts covers installing. */ }
+  restart(): void { this.quits.push('restart') }
   relaunch(): void { /* Not exercised here: tests/unit/installedVersion.test.ts covers it. */ }
   async takePreviousInstall(): Promise<null> { return null }
 }
@@ -152,6 +154,7 @@ function harness(
   const saved: Partial<UpdateSettings>[] = []
   const service = new UpdateService({
     currentVersion: '1.8.2',
+    markUpdateRestart: (from, to) => { backend.quits.push(`mark ${from}->${to}`) },
     capabilityInput,
     backend,
     settings: () => settings,
@@ -259,6 +262,18 @@ describe('downloading', () => {
     expect(mac.backend.opened).toEqual(['/tmp/Apiary-1.9.0.dmg'])
     // And it never tries to install, which is the step that would fail on an unsigned bundle.
     expect(mac.backend.installs).toBe(0)
+  })
+
+  it('every restart path marks an update restart before quitting', async () => {
+    await h.service.check({ manual: false })
+    await h.service.download()
+    h.service.install()
+    expect(h.backend.quits).toEqual(['mark 1.8.2->1.9.0', 'install'])
+
+    const deb = harness(debPackage)
+    await deb.service.check({ manual: false })
+    await deb.service.prepareInstall()
+    expect(deb.backend.quits).toEqual(['mark 1.8.2->1.9.0', 'restart'])
   })
 
   it('refuses to install when nothing has been staged', async () => {

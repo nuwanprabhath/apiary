@@ -45,6 +45,11 @@ export class ChatManager {
     return this.sessions.get(sessionId)?.current ?? null
   }
 
+  /** The state of every session whose process is running. */
+  runningStates(): ChatState[] {
+    return [...this.sessions.values()].filter((s) => s.running).map((s) => s.current)
+  }
+
   /** The last state of every session whose process has ended and that has not been forgotten. */
   exitedStates(): ChatState[] {
     return [...this.sessions.values()].filter((s) => !s.running).map((s) => s.current)

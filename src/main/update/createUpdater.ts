@@ -1,5 +1,5 @@
 import { app } from 'electron'
-import { UpdateService, type UpdateSettings } from './updateService'
+import { UpdateService, type UpdateServiceOptions, type UpdateSettings } from './updateService'
 import { decideCapability } from './capability'
 import { createUpdateBackend } from './electronUpdaterBackend'
 import { createFakeUpdateBackend } from './fakeBackend'
@@ -37,7 +37,9 @@ interface UpdaterEnv {
  * (`macSignature.ts`, asked once by `index.ts` at startup): an ad-hoc signature has none, and
  * Squirrel will refuse to replace such a bundle (`capability.ts`).
  */
-export function createUpdater(settings: SettingsService, env: UpdaterEnv, macSigned: boolean): UpdateService | null {
+export function createUpdater(
+  settings: SettingsService, env: UpdaterEnv, macSigned: boolean, markUpdateRestart: UpdateServiceOptions['markUpdateRestart'],
+): UpdateService | null {
   const repo = 'nuwanprabhath/apiary'
   // Test-only: pretend a release exists. Nothing here reaches the network or the disk.
   const fake = env.fakeUpdate
@@ -95,6 +97,7 @@ export function createUpdater(settings: SettingsService, env: UpdaterEnv, macSig
       }
     },
     onStatus: (status) => { broadcast(IPC.updateChanged, status) },
+    markUpdateRestart,
     installedVersion: faking
       // `installed` pretends the package on disk is the fake version, newer than the running app.
       ? (fakeMode === 'installed' ? async () => fake : undefined)

@@ -193,6 +193,8 @@ export class ChatService {
     return () => { this.stateListeners.delete(listener) }
   }
 
+  /** Every running chat's state, for the work log kept across an update. */
+  runningStates(): ChatState[] { return this.deps.chats.runningStates() }
   send(sessionId: SessionId, text: string): void { this.deps.chats.send(sessionId, text) }
   interrupt(sessionId: SessionId): void { this.deps.chats.interrupt(sessionId) }
   sendNow(sessionId: SessionId, queuedId: string): void { this.deps.chats.sendNow(sessionId, queuedId) }

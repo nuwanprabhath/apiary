@@ -39,6 +39,10 @@ export interface ContainerPaths {
   escalationsFile: string
   /** The last heap snapshots saved from Settings → Diagnostics (`main/exec/heapSnapshots.ts`); each save replaces them. */
   heapSnapshotsDir: string
+  /** The sessions mid-work when last looked (`main/continuity/`), resumed after an update. */
+  workLogFile: string
+  /** Why the last run quit, written before an update restarts Apiary (`main/continuity/`). */
+  restartReasonFile: string
 }
 
 export function containerPaths(
@@ -70,5 +74,7 @@ export function containerPaths(
     playbookSessionsDir: join(userData, 'playbooks', 'sessions'),
     escalationsFile: join(userData, 'escalations.json'),
     heapSnapshotsDir: join(userData, 'heap-snapshots'),
+    workLogFile: join(userData, 'interrupted-work.json'),
+    restartReasonFile: join(userData, 'restart-reason.json'),
   }
 }

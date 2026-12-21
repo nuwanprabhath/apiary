@@ -48,6 +48,7 @@ function harness(capabilityInput: CapabilityInput = debPackage) {
   const backend = new StubBackend()
   const statuses: UpdateStatus[] = []
   const service = new UpdateService({
+    markUpdateRestart: () => {},
     currentVersion: '1.50.0',
     capabilityInput,
     backend,

@@ -118,6 +118,7 @@ describe('installing a .deb', () => {
     const backend = createFakeUpdateBackend({ fake: '1.51.0', fakeMode: 'deb', fakeFile: { path: deb, downloadDir: join(dir, 'downloads'), installer: i } })
     const statuses: unknown[] = []
     const service = new UpdateService({
+      markUpdateRestart: () => {},
       currentVersion: '1.50.0',
       capabilityInput: { platform: 'linux', packaged: true, appImagePath: undefined, macSigned: false },
       backend,

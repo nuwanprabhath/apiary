@@ -179,6 +179,13 @@ export class ResidentService {
 
   kinds(): ResidentKindInfo[] { return kindInfos() }
 
+  /** Each resident's work in flight (a turn, background tasks, permissions it waits on), for the work log kept across an update. */
+  inFlight(): Array<{ residentId: string; busy: boolean; backgroundTasks: string[]; permissions: ResidentPermissionRequest[] }> {
+    return [...this.residents.entries()].map(([residentId, r]) => ({
+      residentId, busy: r.chat.busy, backgroundTasks: r.chat.backgroundTasks(), permissions: r.chat.permissions(),
+    }))
+  }
+
   /** Appends a resident of `kind` with its defaults and a fresh id. */
   add(kindId: ResidentKindId): ResidentConfig {
     const current = this.deps.settings.get()

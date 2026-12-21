@@ -331,7 +331,7 @@ export async function buildLoopbackWorld(
     requireWindowWidth: null,
     confirmWindowClose: (win) => { closeGuard.confirm(win) },
     pickFolder: async () => (cancelPicker ? null : picked),
-    updater: createUpdater(settings, { fakeUpdate: FEED_VERSION, fakeUpdateMode: undefined, fakeUpdateFile: undefined }, false),
+    updater: createUpdater(settings, { fakeUpdate: FEED_VERSION, fakeUpdateMode: undefined, fakeUpdateFile: undefined }, false, () => {}),
     theme: {
       store: new ThemeStore(join(home, 'themes.json'), null),
       safeMode: false,
