@@ -123,6 +123,11 @@ describe('interrupted work', () => {
     expect(resumeNote(ctx, entry({ question: 'Shall I deploy?' }))).toContain('You were waiting on the person: ask again.')
   })
 
+  it('the note says Apiary sent it because the person asked for interrupted sessions to carry on', () => {
+    const note = resumeNote({ cause: 'update', at: NOW, from: '1.117.5', to: '1.118.0' }, entry())
+    expect(note).toContain('Apiary sent this for the person, who turned on carrying on interrupted sessions (Settings → Updates).')
+  })
+
   it('the crash note warns not to rerun what may have caused it', () => {
     const note = resumeNote({ cause: 'crash', at: NOW, from: null, to: null }, entry())
     expect(note.startsWith('[Apiary restart]')).toBe(true)

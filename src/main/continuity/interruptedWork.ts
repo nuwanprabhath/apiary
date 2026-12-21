@@ -159,6 +159,8 @@ export function resumeNote(ctx: NoteContext, entry: InterruptedEntry): string {
     lines.push(`- you were waiting on the person: ${entry.question === '' ? 'a question on your screen (its text could not be read)' : fenceLine(entry.question, FENCED_MAX)}`)
   }
   lines.push(`Check what each left behind, rerun what still needs doing, and carry on where you left off.${entry.question !== null ? ' You were waiting on the person: ask again.' : ''}`)
+  // Without it, a session read the note as text of unknown origin and asked before rerunning anything.
+  lines.push('Apiary sent this for the person, who turned on carrying on interrupted sessions (Settings → Updates).')
   if (ctx.cause === 'crash') {
     lines.push('If what you were running may have caused this (a heavy build, many agents at once), do not rerun it as it was: run it smaller, or ask the person first.')
   }
