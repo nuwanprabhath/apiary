@@ -5,7 +5,7 @@ import { connect, createServer, type Server, type Socket } from 'node:net'
 import { join } from 'node:path'
 import { IPC, type InvokeKey, type IpcKey, type SendKey } from '@shared/ipc/contract'
 import { errorMessage } from '@shared/errors'
-import { chatHoldKey, closeIfOverfull } from './congestion'
+import { closeIfOverfull, HeldChats } from './congestion'
 import { isRecord } from '@shared/guards'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
 import { log } from '../log/logger'
@@ -233,15 +233,10 @@ export class RemoteServer {
     // (its pty ids kept, per window); a `result` never is.
     let congested = false
     const dropped = new Map<number, Set<string>>()
-    // The newest `chatChanged` per window and session while congested; Map order is the order of first hold.
-    const held = new Map<string, ServerMessage>()
+    const heldChats = new HeldChats()
     const write = (message: ServerMessage): void => {
       if (socket.destroyed) return
-      const holdKey = congested ? chatHoldKey(message) : null
-      if (holdKey !== null) {
-        held.set(holdKey, message)
-        return
-      }
+      if (congested && heldChats.hold(message)) return
       if (congested && message.t === 'event' && message.channel === IPC.ptyData.channel) {
         const id = message.args[0]
         if (typeof id === 'string') {
@@ -331,9 +326,7 @@ export class RemoteServer {
     })
     socket.on('drain', () => {
       congested = false
-      const pending = [...held.values()]
-      held.clear()
-      for (const message of pending) write(message)
+      for (const message of heldChats.take()) write(message)
       for (const [w, ids] of dropped) {
         const win = windows.get(w)
         if (win) for (const id of ids) this.deps.resyncPty?.(id, win)

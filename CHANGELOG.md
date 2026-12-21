@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.118.2] - 2026-12-22
+
+### Fixed
+
+- A chat in a remote window could freeze on an old state: no working animation or Stop button while
+  Claude worked, and the previous turn's "Crunched for 3s" still showing, with only new messages
+  appearing. A busy connection kept just the newest of the updates it was holding back, which lost the
+  ones before it. They are now combined, and a window that has fallen behind keeps asking to catch up.
+
 ## [1.118.1] - 2026-12-21
 
 ### Changed

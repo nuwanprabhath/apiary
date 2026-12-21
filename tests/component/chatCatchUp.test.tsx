@@ -74,4 +74,26 @@ describe('a chat view that fell behind', () => {
     }
     expect(caughtUp).toBe(true)
   })
+
+  it('catches up again after a second gap, when the whole state it asked for never arrives', async () => {
+    const { fake } = await renderApp({ settings: { transcriptChat: true } })
+    const sessionId = asSessionId(fake.state.sessions.find((s) => s.title === TITLE)!.sessionId)
+    const streaming = { text: 'word 0', thinking: false, thinkingSince: null, thinkingTokens: null }
+    let now: ChatState = { ...emptyChatState(sessionId), status: 'busy', seq: 10, turnStartedAt: Date.now(), streaming }
+    fake.state.chats.set(sessionId, now)
+    await userEvent.click(sidebarSession(TITLE))
+    await expect.element(page.getByTestId('chat-streaming')).toHaveTextContent('word 0')
+    /** Only ever a change, never the whole state: what a congested connection could leave a window with. */
+    const step = (word: number, delivered: boolean): void => {
+      const next = { ...now, seq: now.seq + 1, streaming: { ...streaming, text: `word ${String(word)}` } }
+      fake.state.chats.set(sessionId, next)
+      if (delivered) fake.emit('chatChanged', chatPush(now, next))
+      now = next
+    }
+    for (const first of [1, 101]) {
+      step(first, false)
+      for (let n = first + 1; n < first + 60; n++) { step(n, true); await nextFrames(1) }
+      await expect.element(page.getByTestId('chat-streaming')).toHaveTextContent(`word ${String(first + 59)}`)
+    }
+  })
 })

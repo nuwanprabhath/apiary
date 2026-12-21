@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { applyChatPush, chatPush } from '@shared/chatPush'
+import { applyChatPush, chatPush, mergeChatPush } from '@shared/chatPush'
 import { emptyChatState } from '@shared/domain/chat'
 import { asSessionId } from '@shared/domain/ids'
 
@@ -36,5 +36,29 @@ describe('applyChatPush', () => {
 
   it('takes a full state whatever the snapshot is', () => {
     expect(applyChatPush(null, { kind: 'full', state: base })).toBe(base)
+  })
+})
+
+describe('mergeChatPush', () => {
+  const second = { ...base, seq: 4, status: 'busy' as const, turnStartedAt: 7 }
+  const third = { ...second, seq: 5, model: 'claude-haiku-4-5' }
+  const [toSecond, toThird] = [chatPush(base, second), chatPush(second, third)]
+
+  it('carries both changes, onto the state before the first or the one between them', () => {
+    const merged = mergeChatPush(toSecond, toThird)
+    expect(applyChatPush(base, merged)).toEqual(third)
+    expect(applyChatPush(second, merged)).toEqual(third)
+  })
+
+  it('keeps a whole state whole, brought up to date by a change after it', () => {
+    expect(mergeChatPush({ kind: 'full', state: second }, toThird)).toEqual({ kind: 'full', state: third })
+  })
+
+  it('is just the newer push when that is whole, or was not computed from the held one', () => {
+    const whole = { kind: 'full' as const, state: third }
+    expect(mergeChatPush(toSecond, whole)).toBe(whole)
+    const unrelated = chatPush({ ...base, seq: 8 }, { ...base, seq: 9, status: 'busy' })
+    expect(mergeChatPush(toSecond, unrelated)).toBe(unrelated)
+    expect(mergeChatPush({ kind: 'full', state: base }, unrelated)).toBe(unrelated)
   })
 })

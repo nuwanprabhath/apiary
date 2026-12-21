@@ -26,8 +26,10 @@ export function useChatMode(): boolean {
 const sessionOfKey = (key: string): SessionId => asSessionId(key)
 
 const attached = new Set<string>()
-/** Attached sessions whose copy here fell behind main's: re-attached, waiting for a whole push. */
-const behind = new Set<string>()
+/** How many deltas a session that fell behind drops before it asks again; doubled each time, so the answer to a slow link's question is not superseded by the next. */
+const ASK_AGAIN_AFTER = 20
+/** Attached sessions whose copy here fell behind main's: re-attached, waiting for a whole push, with the deltas dropped since. */
+const behind = new Map<string, { dropped: number; askAgainAt: number }>()
 
 const chatStore = createKeyedIpcStore<ChatState | null>({
   scope: 'chat',
@@ -42,12 +44,17 @@ const chatStore = createKeyedIpcStore<ChatState | null>({
     const keys = p.kind === 'full'
       ? [p.state.sessionId]
       : p.previousSessionId === null ? [p.sessionId] : [p.sessionId, p.previousSessionId]
-    if (p.kind === 'full') keys.forEach((k) => { behind.delete(k) })
     const next = applyChatPush(keys.map((k) => chatStore.getSnapshot(k)).find((s) => s !== null) ?? null, p)
-    if (next !== 'refetch') { push(next); return }
+    if (next !== 'refetch') {
+      keys.forEach((k) => { behind.delete(k) })
+      push(next)
+      return
+    }
     for (const key of keys) {
-      if (!attached.has(key) || behind.has(key)) continue
-      behind.add(key)
+      if (!attached.has(key)) continue
+      const waiting = behind.get(key)
+      if (waiting !== undefined && ++waiting.dropped < waiting.askAgainAt) continue
+      behind.set(key, { dropped: 0, askAgainAt: waiting === undefined ? ASK_AGAIN_AFTER : waiting.askAgainAt * 2 })
       window.apiary.chatAttach(sessionOfKey(key))
       invalidate(key)
     }

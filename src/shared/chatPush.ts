@@ -19,9 +19,27 @@ export function chatPush(prev: ChatState | null, next: ChatState): ChatPush {
   }
 }
 
-/** The state after `push`, or `'refetch'` when it cannot be applied onto `snapshot` (none, or not the one the delta was computed from). */
+/**
+ * The state after `push`, or `'refetch'` when it cannot be applied onto `snapshot`: none, or one from
+ * outside the span the delta covers. Anywhere inside it will do, since `changes` holds each field's
+ * final value and not a step towards it.
+ */
 export function applyChatPush(snapshot: ChatState | null, push: ChatPush): ChatState | 'refetch' {
   if (push.kind === 'full') return push.state
-  if (snapshot === null || snapshot.seq !== push.base) return 'refetch'
+  if (snapshot === null || snapshot.seq < push.base || snapshot.seq > push.seq) return 'refetch'
   return { ...snapshot, ...push.changes, seq: push.seq }
+}
+
+/**
+ * One push that does what `held` and then `next` would, for a sender that can only keep one of them.
+ * Keeping just the newest loses what `held` changed, or the whole state a window is waiting for.
+ */
+export function mergeChatPush(held: ChatPush, next: ChatPush): ChatPush {
+  if (next.kind === 'full') return next
+  if (held.kind === 'full') {
+    const state = applyChatPush(held.state, next)
+    return state === 'refetch' ? next : { kind: 'full', state }
+  }
+  if (held.seq !== next.base) return next
+  return { ...next, base: held.base, changes: { ...held.changes, ...next.changes } }
 }

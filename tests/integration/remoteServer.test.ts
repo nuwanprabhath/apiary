@@ -5,10 +5,12 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { IPC, type IpcKey } from '@shared/ipc/contract'
+import { applyChatPush, chatPush } from '@shared/chatPush'
+import { emptyChatState, type ChatPush, type ChatState } from '@shared/domain/chat'
 import type { RemoteClientInfo } from '@shared/domain/remote'
 import { log } from '../../src/main/log/logger'
 import { at } from '../contract/must'
-import { terminalRef } from '@shared/domain/ids'
+import { asSessionId, terminalRef } from '@shared/domain/ids'
 import { SessionResolver } from '../../src/main/sessions/sessionResolver'
 import { VsCodeService } from '../../src/main/vscode/vscodeService'
 import type { SessionStore } from '../../src/main/store/sessionStore'
@@ -164,7 +166,7 @@ describe('RemoteServer', () => {
 
     afterEach(() => { uncongest(); written.clear() })
 
-    it('keeps the newest chatChanged per session, sent in order of first hold on drain', async () => {
+    it('sends one chatChanged per session on drain, in order of first hold', async () => {
       await boot()
       const c = await greeted()
       c.send({ t: 'open', w: 1 })
@@ -179,6 +181,41 @@ describe('RemoteServer', () => {
       uncongest()
       for (const socket of written) socket.emit('drain')
       await vi.waitFor(() => { expect(chats(c)).toEqual([1, 6, 5]) })
+    })
+
+    /** What a window that applies every chat push it gets ends up showing. */
+    const shown = (c: Client, from: ChatState | null): ChatState | 'refetch' | null => c.messages.reduce<ChatState | 'refetch' | null>(
+      (state, m) => (m.t === 'event' && m.channel === IPC.chatChanged.channel && state !== 'refetch' ? applyChatPush(state, m.args[0] as ChatPush) : state), from)
+
+    async function heldThenDrained(pushes: ChatPush[]): Promise<Client> {
+      await boot()
+      const c = await greeted()
+      c.send({ t: 'open', w: 1 })
+      await vi.waitFor(() => { expect(registry.list()).toHaveLength(1) })
+      const window = at(registry.list(), 0)
+      congest(() => 0)
+      window.send(IPC.chatLifecycle.channel, { kind: 'started' })
+      for (const p of pushes) window.send(IPC.chatChanged.channel, p)
+      uncongest()
+      for (const socket of written) socket.emit('drain')
+      c.send({ t: 'layouts', id: 1 })
+      await c.next((m) => m.t === 'layouts')
+      return c
+    }
+    const S1 = asSessionId('11111111-1111-4111-8111-111111111111')
+    const idle: ChatState = { ...emptyChatState(S1), status: 'idle', seq: 1 }
+    const busy: ChatState = { ...idle, seq: 2, status: 'busy', turnStartedAt: 5 }
+    const typing: ChatState = { ...busy, seq: 3, streaming: { text: 'hi', thinking: false, thinkingSince: null, thinkingTokens: null } }
+
+    it('leaves the window on the newest state when several changes to a chat were held', async () => {
+      const c = await heldThenDrained([chatPush(idle, busy), chatPush(busy, typing)])
+      expect(chats(c)).toEqual([3])
+      expect(shown(c, idle)).toEqual(typing)
+    })
+
+    it('still delivers a whole state the window asked for when a change to it is held after it', async () => {
+      const c = await heldThenDrained([{ kind: 'full', state: busy }, chatPush(busy, typing)])
+      expect(shown(c, null)).toEqual(typing)
     })
 
     it('closes a connection whose queue passes 32 MB', async () => {

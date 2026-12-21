@@ -59,7 +59,11 @@ A chat streams about 8 pushes a second (one per 120 ms, each carrying only the f
 - A view whose copy cannot take a delta (it missed one) attaches again and fetches once, dropping
   deltas until the whole state arrives (`chatStore`'s `behind`). Fetching for every delta never
   caught up: each fetch was superseded by the next while the stream (a push every ~120 ms) outran
-  the round trip, which a remote window's over SSH does, and the view sat on an old state.
+  the round trip, which a remote window's over SSH does, and the view sat on an old state. If the
+  whole state does not come either, it asks again after 20 dropped deltas, then 40, and so on.
+- A congested remote connection holds one push per window and session (`HeldChats` in
+  `src/main/remote/congestion.ts`), and a newer push is merged into it (`mergeChatPush`): keeping only the
+  newest lost the changes before it, or the whole state the window was waiting for.
 - `chatLifecycle` is the small event every window hears. A tab in a background pane shows no chat and
   is attached to none, but it must still drop a dead terminal or follow a chat that moved.
 - A background tab fetches `chatState` when it becomes the active tab.
