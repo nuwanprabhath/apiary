@@ -130,6 +130,36 @@ export function UpdatesSection(
         label="Include pre-release versions"
         help="Offers beta builds as well as finished releases. Off unless you want to test what is coming next."
       />
+
+      <ResumeAfterUpdateSwitches draft={draft} patch={patch} />
+    </>
+  )
+}
+
+/** The two switches for sessions carrying on after an update. Neither disables the other. */
+function ResumeAfterUpdateSwitches(
+  { draft, patch }: {
+    draft: AppSettingsPayload
+    patch: (fields: Partial<AppSettingsPayload>) => void
+  },
+): JSX.Element {
+  return (
+    <>
+      <CheckboxSetting
+        testId="setting-update-resume-interrupted"
+        checked={draft.updateResumeInterrupted}
+        onChange={(checked) => { patch({ updateResumeInterrupted: checked }) }}
+        label="Carry on interrupted sessions after an update"
+        help="When an update restarts Apiary, sessions that were working, running background tasks or waiting on you are resumed and told what stopped. Idle sessions are left alone."
+      />
+
+      <CheckboxSetting
+        testId="setting-update-resume-after-crash"
+        checked={draft.updateResumeAfterCrash}
+        onChange={(checked) => { patch({ updateResumeAfterCrash: checked }) }}
+        label="Carry on interrupted sessions after Apiary stops unexpectedly"
+        help="Off by default: if a session's own work made Apiary stop, resuming it could stop Apiary again."
+      />
     </>
   )
 }

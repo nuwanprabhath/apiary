@@ -209,6 +209,35 @@ describe('the updater', () => {
     await expect.element(row).toMatchTextContent('Unsigned build')
   })
 
+  it('the resume-after-update switches start as their defaults: interrupted sessions carry on, a crash does not resume', async () => {
+    const { fake } = await renderApp()
+    await openUpdateSettings(fake)
+    await expect.element(page.getByTestId('setting-update-resume-interrupted')).toBeChecked()
+    await expect.element(page.getByTestId('setting-update-resume-after-crash')).not.toBeChecked()
+  })
+
+  it('each resume switch saves the value it was switched to', async () => {
+    const { fake } = await renderApp()
+    await openUpdateSettings(fake)
+    await userEvent.click(page.getByTestId('setting-update-resume-interrupted'))
+    await userEvent.click(page.getByTestId('setting-update-resume-after-crash'))
+    await userEvent.click(page.getByTestId('settings-save'))
+    await until(() => document.querySelector('[data-testid="settings-dialog"]') === null)
+    expect(fake.callsTo('settingsSet').at(-1)?.[0]).toMatchObject({
+      updateResumeInterrupted: false,
+      updateResumeAfterCrash: true,
+    })
+  })
+
+  it('turning one resume switch off does not stop the other from being switched on', async () => {
+    const { fake } = await renderApp()
+    await openUpdateSettings(fake)
+    await userEvent.click(page.getByTestId('setting-update-resume-interrupted'))
+    await userEvent.click(page.getByTestId('setting-update-resume-after-crash'))
+    await expect.element(page.getByTestId('setting-update-resume-after-crash')).toBeChecked()
+    await expect.element(page.getByTestId('setting-update-resume-interrupted')).not.toBeChecked()
+  })
+
   it('"Check now" answers inside the dialog, where the question was asked', async () => {
     // The banner the pushed status feeds is drawn behind the settings dialog's backdrop, so an
     // answer that only ever appeared there was invisible to whoever pressed the button.
