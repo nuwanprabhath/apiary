@@ -235,6 +235,8 @@ test('a question Claude asks in its terminal shows over the chat\'s message box'
     await p.getByTestId('sidebar-refresh').click()
     await sidebarSession(p, 'Fix CSV export bug').click()
     await p.getByTestId('resume-button').click()
+    // The resume shows the terminal when main answers, so wait for it before switching back.
+    await expect(p.getByTestId('view-terminal')).toBeVisible()
     await p.getByTestId('view-transcript').click()
     const card = p.getByTestId('chat-terminal-question')
     await expect(card).toBeVisible({ timeout: 15_000 })

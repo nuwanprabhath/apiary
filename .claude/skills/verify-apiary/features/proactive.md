@@ -59,7 +59,9 @@ contains it; `capture` keeps an id for `{{name}}`), a stand-in glab (`tests/fixt
 is a JSON file, every call is logged), and a Slack over loopback HTTP (`tests/fixtures/fakeSlackServer.ts`,
 `APIARY_SLACK_API`). `launchProactive({ fresh: true })` starts with the mode off and nothing consented.
 `drives/proactive.verify.ts` turns it on through the consent dialog, seeds one offer through the stand-in
-Regent, answers Yes in the Offers tab and checks the glab log. Specs: `tests/e2e/proactive.spec.ts`.
+Regent, answers Yes in the Offers tab and checks the glab log. `drives/features-1-121.verify.ts` adds
+and removes a status command (a pipe refused first; `settings.json` holds the saved one), which needs
+no consent. Specs: `tests/e2e/proactive.spec.ts`.
 
 ## Gotchas
 

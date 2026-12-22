@@ -41,6 +41,12 @@ path.
   no web page: drive with `gitlabRemote`, `glabPath` and `sessionTitle`, and stub
   `shell.openExternal` in main so no browser opens (`features-1-91`). Resting the pointer on one
   opens its hover card ([references.md](references.md)).
+- A session a `claude` outside Apiary has open (another terminal, VS Code) is never opened a second
+  time unasked: `resume-button`, or sending a chat message, shows `conflict-dialog` ("This session is
+  already running", its pid) with `conflict-cancel`, `conflict-open` (Open anyway, in a terminal) and
+  `conflict-fork`. After a send, the draft stays in the box and an error notification says the message
+  was not sent; it stays up after the choice. Found from `<config root>/sessions/<pid>.json` checked
+  against `ps`, or `--resume <id>` in a claude's arguments (`src/main/claude/live/liveSessionDetector.ts`).
 - With a chat busy, Terminal waits for it: `resume-handoff` under the title, with
   `resume-handoff-now` and `resume-handoff-cancel`.
 - Several shells per session: `terminal-add`, the list `terminal-list-toggle` with a
@@ -83,8 +89,15 @@ The close confirm: open two tabs, then
 Proof: `content`'s `data-preset`, which pane holds which tab, and text still in the shell after a
 move (the pty belongs to main, so output must survive a remount).
 
+Open elsewhere: spawn a process of the drive's own whose argv[0] ends in `claude`
+(`bash -c 'exec -a <dir>/claude sleep 120'`), write `<h.home>/sessions/<its pid>.json` with
+`{ pid, sessionId, entrypoint: 'cli', status: 'idle', startedAt }`, then send a message
+(`drives/features-1-121.verify.ts`). Kill that process by its own handle afterwards.
+
 ## Gotchas
 
+- After `resume-button`, wait for `view-terminal` before clicking `view-transcript`: main looks for
+  the session elsewhere first, and its answer switches the tab to the terminal, over your click.
 - Each pane is a `session-column`; the shell panel's height is `bottom-resizer`. After a tab moves,
   `shell-toggle` may need clicking again to show its shell.
 

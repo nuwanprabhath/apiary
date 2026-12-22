@@ -16,8 +16,9 @@ says which.
 - Auto-import, in the Sessions section (`settings-nav-sessions`; `setting-auto-import-all`, `setting-auto-import-interval-enabled`,
   `setting-interval-preset-15`).
 - Search (`setting-search-chat-content`, `search-index-status`, `search-rebuild`).
-- Themes, pets, accounts, residents, Slack and Privacy have their own feature files; plugins, updates and
-  diagnostics have none yet.
+- Themes, pets, accounts, residents, Slack, Privacy, [updates](updates.md) and
+  [diagnostics](diagnostics.md) have their own feature files; plugins has none (its one plugin is in
+  [status-bar.md](status-bar.md)).
 - General also holds remote access (`setting-remote-access`, `setting-remote-pairing`, see
   [remote.md](remote.md)), the claude path, the proofing language, the system title bar, chat mode
   (`setting-transcript-chat`, `setting-new-sessions-in-chat`) and XWayland on Linux.
