@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { isGitlabTraceRead } from '@shared/gitlabReads'
 import { isPersonsTurn, type CardAnswer } from '@shared/domain/residents'
 import { errorMessage } from '@shared/errors'
 import { localizeTimes } from '@shared/time'
@@ -183,8 +184,8 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
       // A read the person did not ask for is an automatic request to the GitLab server, as the watchers' are.
       if (!isPersonsTurn(origin) && !d.watchingConsented()) throw new Error('GitLab watching has no consent in Settings → Privacy, so nothing was read.')
       const read = await d.queue.agentGet(path)
-      // A job trace is text whose end holds the failure; JSON would escape every newline.
-      if (typeof read === 'string') return read.slice(-GITLAB_READ_MAX)
+      // Text as it is (JSON would escape every newline): a job trace's end holds the failure, a file reads from its start.
+      if (typeof read === 'string') return isGitlabTraceRead(path) ? read.slice(-GITLAB_READ_MAX) : read.slice(0, GITLAB_READ_MAX)
       return JSON.stringify(localizeTimes(read)).slice(0, GITLAB_READ_MAX)
     },
     goals: d.goals,

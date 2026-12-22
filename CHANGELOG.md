@@ -4,6 +4,18 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.118.10] - 2026-12-22
+
+### Added
+
+- Regent can read a GitLab runner and its jobs by the runner's id, so it can tell what is holding a queue.
+
+### Fixed
+
+- Regent could not read a merge request's notes and discussions, or a file in a repository, although it
+  was told it could: a second list of allowed paths refused them. There is now one list. A file comes back
+  as it is written, from its start.
+
 ## [1.118.9] - 2026-12-22
 
 ### Changed

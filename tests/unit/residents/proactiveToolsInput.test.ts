@@ -151,6 +151,23 @@ describe('gitlab_read normalises the path', () => {
     expect(r.isError).toBe(false)
     expect(reads).toEqual([want])
   })
+  it.each([
+    ['runners/42', '/runners/42'],
+    ['/api/v4/runners/42/jobs', '/runners/42/jobs'],
+    ['https://gitlab.com/api/v4/runners/42/jobs?status=running&per_page=5', '/runners/42/jobs?status=running&per_page=5'],
+  ])('reads a runner by id: %s', async (input, want) => {
+    reads.length = 0
+    const r = await call(readTool, { path: input })
+    expect(r.isError).toBe(false)
+    expect(reads).toEqual([want])
+  })
+  it('refuses every other runners path', async () => {
+    reads.length = 0
+    for (const path of ['/runners', '/runners/all', '/runners/42/reset_authentication_token', '/runners/42/jobs/1', '/runners/abc', '/runners/42/..', '/runners/%34%32']) {
+      expect((await call(readTool, { path })).isError).toBe(true)
+    }
+    expect(reads).toEqual([])
+  })
   it('refuses with the list and the normalised path', async () => {
     const r = await call(readTool, { path: 'groups/12/members' })
     expect(r.isError).toBe(true)

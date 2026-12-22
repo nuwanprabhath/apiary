@@ -1,0 +1,27 @@
+import { GITLAB_PROJECT_SEGMENT } from './domain/proactive'
+
+const SEG = GITLAB_PROJECT_SEGMENT
+
+/** Every shape `gitlab_read` reads (GET only), which the queue that runs it accepts too: one list, so neither offers what the other refuses, with the example the description and refusals show. */
+export const GITLAB_READ_SHAPES: ReadonlyArray<{ path: string; example: string }> = [
+  { path: `/projects/${SEG}/pipelines`, example: '/projects/group%2Fproject/pipelines?ref=main&per_page=5' },
+  { path: `/projects/${SEG}/pipelines/\\d+`, example: '/projects/group%2Fproject/pipelines/123' },
+  { path: `/projects/${SEG}/pipelines/\\d+/jobs`, example: '/projects/group%2Fproject/pipelines/123/jobs' },
+  { path: `/projects/${SEG}/jobs/\\d+`, example: '/projects/group%2Fproject/jobs/456' },
+  { path: `/projects/${SEG}/jobs/\\d+/trace`, example: '/projects/group%2Fproject/jobs/456/trace (text: the last 300 lines)' },
+  { path: `/projects/${SEG}/pipeline_schedules/\\d+/pipelines`, example: '/projects/group%2Fproject/pipeline_schedules/7/pipelines' },
+  { path: `/projects/${SEG}/runners`, example: '/projects/group%2Fproject/runners' },
+  { path: `/projects/${SEG}/merge_requests`, example: '/projects/group%2Fproject/merge_requests?state=opened' },
+  { path: `/projects/${SEG}/merge_requests/\\d+`, example: '/projects/group%2Fproject/merge_requests/1934' },
+  { path: `/projects/${SEG}/merge_requests/\\d+/pipelines`, example: '/projects/group%2Fproject/merge_requests/1934/pipelines' },
+  { path: `/projects/${SEG}/merge_requests/\\d+/notes`, example: '/projects/group%2Fproject/merge_requests/1934/notes' },
+  { path: `/projects/${SEG}/merge_requests/\\d+/discussions`, example: '/projects/group%2Fproject/merge_requests/1934/discussions' },
+  { path: `/projects/${SEG}/issues/\\d+`, example: '/projects/group%2Fproject/issues/12' },
+  { path: '/runners/\\d+', example: '/runners/42' },
+  { path: '/runners/\\d+/jobs', example: '/runners/42/jobs?status=running&per_page=5' },
+  { path: `/projects/${SEG}/repository/files/[A-Za-z0-9_.%-]+(?:/raw)?`, example: '/projects/group%2Fproject/repository/files/data%2Fresults.json/raw?ref=main' },
+]
+
+/** Reads answered in plain text, not JSON: a job's log and a raw file. */
+export const isGitlabTraceRead = (path: string): boolean => /\/jobs\/\d+\/trace(\?|$)/.test(path)
+export const isGitlabFileRead = (path: string): boolean => /\/repository\/files\/[^/?]+\/raw(\?|$)/.test(path)

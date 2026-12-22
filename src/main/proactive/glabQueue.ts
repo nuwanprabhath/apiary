@@ -1,4 +1,5 @@
 import { GITLAB_PROJECT_SEGMENT } from '@shared/domain/proactive'
+import { GITLAB_READ_SHAPES, isGitlabFileRead, isGitlabTraceRead } from '@shared/gitlabReads'
 import type { GlabRunner, PipelineReads } from './ports'
 import { pipelinesQuery, rec, restJob, toPipelineNow, type PipelineNow } from './glabQueries'
 
@@ -15,23 +16,12 @@ const OWN_RETRIES_KEPT = 200
 
 const ID = GITLAB_PROJECT_SEGMENT
 const QUERY_STRING = '(?:\\?[A-Za-z0-9_=&%.,\\[\\]-]*)?'
-/** The only REST reads the feature makes. */
-const READ_PATHS: RegExp[] = [
-  new RegExp(`^/projects/${ID}/pipelines/\\d+(?:/jobs)?${QUERY_STRING}$`),
-  new RegExp(`^/projects/${ID}/pipeline_schedules/\\d+/pipelines${QUERY_STRING}$`),
-  new RegExp(`^/projects/${ID}/jobs(?:/\\d+)?${QUERY_STRING}$`),
-  new RegExp(`^/projects/${ID}/runners${QUERY_STRING}$`),
-  new RegExp(`^/projects/${ID}/pipelines${QUERY_STRING}$`),
-  new RegExp(`^/projects/${ID}/merge_requests/\\d+${QUERY_STRING}$`),
-  new RegExp(`^/projects/${ID}/merge_requests${QUERY_STRING}$`),
-  new RegExp(`^/projects/${ID}/merge_requests/\\d+/pipelines${QUERY_STRING}$`),
-  new RegExp(`^/projects/${ID}/issues/\\d+${QUERY_STRING}$`),
-  new RegExp(`^/projects/${ID}/jobs/\\d+/trace${QUERY_STRING}$`),
-]
-const TRACE_PATH = /\/jobs\/\d+\/trace(\?|$)/
+/** The only REST reads the feature makes: what `gitlab_read` offers, and the job list the watchers page through. */
+const READ_PATHS: RegExp[] = [...GITLAB_READ_SHAPES.map((x) => x.path), `/projects/${ID}/jobs`].map((path) => new RegExp(`^${path}${QUERY_STRING}$`))
 const TRACE_LINES = 300
 const METHOD_TRICK = /(^|\s)-(X|-method|f|F|-field|-raw-field)\b/
 const CLIMBING = /\.\.|%2e/i
+const mayRead = (path: string): boolean => !METHOD_TRICK.test(path) && !CLIMBING.test(path) && READ_PATHS.some((re) => re.test(path))
 
 interface Batch {
   ids: number[]
@@ -147,16 +137,21 @@ export class GlabQueue implements GlabRunner, PipelineReads {
   }
 
   private read(path: string, env?: Record<string, string>): Promise<unknown> {
-    if (METHOD_TRICK.test(path) || CLIMBING.test(path) || !READ_PATHS.some((re) => re.test(path))) return Promise.reject(new Error(`glab read refused: ${path}`))
+    if (!mayRead(path)) return Promise.reject(new Error(`glab read refused: ${path}`))
     return this.json(['api', path], READ_TIMEOUT_MS, env)
   }
 
-  /** A job's log is text, not JSON: only its last lines come back, with a note that it was cut. */
-  private async readTrace(path: string, env?: Record<string, string>): Promise<string> {
-    if (METHOD_TRICK.test(path) || CLIMBING.test(path) || !READ_PATHS.some((re) => re.test(path))) throw new Error(`glab read refused: ${path}`)
+  private async readText(path: string, env?: Record<string, string>): Promise<string> {
+    if (!mayRead(path)) throw new Error(`glab read refused: ${path}`)
     const { stdout } = await this.slot(() => this.o.exec(this.o.glabPath, ['api', path], env === undefined ? { timeoutMs: READ_TIMEOUT_MS } : { env, timeoutMs: READ_TIMEOUT_MS }))
-    const lines = stdout.split('\n')
-    return lines.length <= TRACE_LINES ? stdout : `[cut: the last ${String(TRACE_LINES)} of ${String(lines.length)} lines]\n${lines.slice(-TRACE_LINES).join('\n')}`
+    return stdout
+  }
+
+  /** Only a job log's last lines come back, with a note that it was cut. */
+  private async readTrace(path: string, env?: Record<string, string>): Promise<string> {
+    const log = await this.readText(path, env)
+    const lines = log.split('\n')
+    return lines.length <= TRACE_LINES ? log : `[cut: the last ${String(TRACE_LINES)} of ${String(lines.length)} lines]\n${lines.slice(-TRACE_LINES).join('\n')}`
   }
 
   /** Regent's own reads, under the maintainer's login. */
@@ -168,7 +163,8 @@ export class GlabQueue implements GlabRunner, PipelineReads {
   async agentGet(path: string): Promise<unknown> {
     const env = await this.o.readEnv?.()
     const useEnv = env === undefined || Object.keys(env).length === 0 ? undefined : env
-    if (TRACE_PATH.test(path)) return this.readTrace(path, useEnv)
+    if (isGitlabTraceRead(path)) return this.readTrace(path, useEnv)
+    if (isGitlabFileRead(path)) return this.readText(path, useEnv)
     return this.read(path, useEnv)
   }
 

@@ -7,6 +7,7 @@ import { log } from '../../../src/main/log/logger'
 import { AgentToken } from '../../../src/main/proactive/agentToken'
 import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
 import { GlabQueue, type GlabExec } from '../../../src/main/proactive/glabQueue'
+import { GITLAB_READ_SHAPES } from '@shared/gitlabReads'
 import { fixture } from './gitlabFixtures'
 
 interface Call { bin: string; args: string[]; env?: Record<string, string>; timeoutMs?: number; release: (stdout: string) => void }
@@ -91,6 +92,33 @@ describe('GlabQueue', () => {
       h.call(i).release('[]')
       await p
     }
+  })
+  it('reads a runner and its jobs by id, and no other runners path', async () => {
+    const h = harness()
+    for (const [i, path] of ['/runners/42', '/runners/42/jobs?status=running&per_page=5'].entries()) {
+      const p = h.queue.agentGet(path)
+      await vi.waitFor(() => expect(h.calls).toHaveLength(i + 1))
+      expect(h.call(i).args).toEqual(['api', path])
+      h.call(i).release('[]')
+      await p
+    }
+    for (const path of ['/runners', '/runners/all', '/runners/42/reset_authentication_token']) await expect(h.queue.agentGet(path)).rejects.toThrow(/refused/)
+    expect(h.calls).toHaveLength(2)
+  })
+  it.each(GITLAB_READ_SHAPES.map((x) => x.example.replace(/ \(.*$/, '')))('runs what gitlab_read offers: %s', async (path) => {
+    const h = harness()
+    const p = h.queue.agentGet(path)
+    await vi.waitFor(() => expect(h.calls).toHaveLength(1))
+    expect(h.call(0).args).toEqual(['api', path])
+    h.call(0).release('[]')
+    await p
+  })
+  it('a raw file comes back as its text, whatever it holds', async () => {
+    const h = harness()
+    const p = h.queue.agentGet('/projects/g%2Fp/repository/files/README.md/raw?ref=main')
+    await vi.waitFor(() => expect(h.calls).toHaveLength(1))
+    h.call(0).release('# Title\nnot json')
+    expect(await p).toBe('# Title\nnot json')
   })
   it('get runs under the maintainer login, agentGet under the read-only token', async () => {
     const h = harness()
