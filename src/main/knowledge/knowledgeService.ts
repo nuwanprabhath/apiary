@@ -10,7 +10,7 @@ import { BestWindows, countNewlines, forwardLines, readTranscriptTail, withSourc
 import type { ReadOptions, ResumeFacts, SessionJobs, SessionKnowledge, SessionTopic } from './types'
 import { resumeFacts, type ProjectLookup } from './resumeFacts'
 import type { BackgroundTask } from '@shared/backgroundTasks'
-import { scheduledJobs } from './scheduledJobs'
+import { liveJobs, type ScheduledJob, type ScheduledJobReader } from './scheduledJobs'
 import { readLastAnswer } from './lastAnswer'
 
 /** A message read for a person (or a model answering one) is not cut as short as one read for a digest. */
@@ -33,6 +33,7 @@ export class KnowledgeService implements SessionKnowledge {
     store: Pick<SessionStore, 'getSession' | 'visibleSessions'>
     search: Pick<SearchService, 'search' | 'sessionsWithRefs'>
     knowledge: KnowledgeStore
+    scheduled: ScheduledJobReader
     /** `userData/residents`: a session under it is a resident's own chat and is never a result. */
     residentsDir?: string
     /** The session's running background tasks (`TranscriptService.backgroundTaskList`); absent lists none. */
@@ -49,8 +50,20 @@ export class KnowledgeService implements SessionKnowledge {
   async jobs(sessionId: SessionId): Promise<SessionJobs | null> {
     const session = this.deps.store.getSession(sessionId)
     if (session === null) return null
-    const [scheduled, background] = await Promise.all([scheduledJobs(session.filePath), this.deps.backgroundTasks?.(sessionId) ?? Promise.resolve([])])
+    const [scheduled, background] = await Promise.all([this.deps.scheduled.jobs(session.filePath), this.deps.backgroundTasks?.(sessionId) ?? Promise.resolve([])])
     return { scheduled, background }
+  }
+
+  /** The scheduled jobs that can still fire, for the work log; none for an unknown session. Rejects when its file cannot be read. */
+  async liveJobs(sessionId: string, now: number): Promise<ScheduledJob[]> {
+    const session = this.deps.store.getSession(sessionId)
+    return session === null ? [] : liveJobs(await this.deps.scheduled.jobs(session.filePath), now)
+  }
+
+  /** As `liveJobs`, from the last read that finished: never reads the file. */
+  lastKnownJobs(sessionId: string, now: number): ScheduledJob[] {
+    const session = this.deps.store.getSession(sessionId)
+    return session === null ? [] : liveJobs(this.deps.scheduled.lastKnown(session.filePath), now)
   }
 
   async find(query: string, limit: number): Promise<SessionHit[]> {

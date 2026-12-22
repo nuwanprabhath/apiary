@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import { UNTRUSTED_CLOSE, UNTRUSTED_OPEN } from '@shared/text'
 import {
-  classifyChat, classifyResident, classifyTerminal, decideStart, resumeNote,
-  type InterruptedEntry, type StartInput,
+  classifyChat, classifyResident, classifyTerminal, decideStart,
+  type InterruptedEntry, type StartInput, type StoppedJob,
 } from '../../../src/main/continuity/interruptedWork'
+import { resumeNote } from '../../../src/main/continuity/resumeNote'
+import { agentTime } from '@shared/time'
 
 const NOW = 1_800_000_000_000
 const QUIET = NOW - 60_000
@@ -13,9 +15,11 @@ const task = (over: Partial<BackgroundTask> = {}): BackgroundTask => ({
   taskId: 't1', description: 'npm run build', kind: 'shell', command: 'npm run build -- --watch', startedAtMs: null, ...over,
 })
 const none = async (): Promise<BackgroundTask[]> => []
+const noJobs = async (): Promise<StoppedJob[]> => []
+const JOB: StoppedJob = { id: 'bd3e8adc', schedule: 'Every hour at :17', prompt: 'Relay check >>> now' }
 
 const entry = (over: Partial<InterruptedEntry> = {}): InterruptedEntry => ({
-  id: 's1', kind: 'terminal', residentId: null, midTurn: true, tasks: [], question: null, ...over,
+  id: 's1', kind: 'terminal', residentId: null, midTurn: true, tasks: [], question: null, jobs: [], ...over,
 })
 
 function start(over: Partial<StartInput> = {}): StartInput {
@@ -31,30 +35,30 @@ function start(over: Partial<StartInput> = {}): StartInput {
 
 describe('interrupted work', () => {
   it('an idle session with nothing pending is not logged', async () => {
-    expect(await classifyTerminal({ id: 's1', screen: '> ', lastOutputAt: QUIET, now: NOW, alive: true, tasks: none })).toBeNull()
-    expect(classifyChat({ sessionId: 's1' as never, status: 'idle', permissions: [], backgroundTasks: [] })).toBeNull()
+    expect(await classifyTerminal({ id: 's1', screen: '> ', lastOutputAt: QUIET, now: NOW, alive: true, tasks: none, jobs: noJobs })).toBeNull()
+    expect(classifyChat({ sessionId: 's1' as never, status: 'idle', permissions: [], backgroundTasks: [] }, [])).toBeNull()
     expect(classifyResident({ residentId: 'r1', busy: false, backgroundTasks: [], permissions: [] })).toBeNull()
   })
 
   it('a terminal mid-turn, one waiting on a prompt and one idle with a background task are each logged with what stopped', async () => {
-    const running = await classifyTerminal({ id: 'a', screen: 'working', lastOutputAt: NOW, now: NOW, alive: true, tasks: none })
+    const running = await classifyTerminal({ id: 'a', screen: 'working', lastOutputAt: NOW, now: NOW, alive: true, tasks: none, jobs: noJobs })
     expect(running).toMatchObject({ id: 'a', kind: 'terminal', midTurn: true, question: null })
-    const waiting = await classifyTerminal({ id: 'b', screen: PROMPT, lastOutputAt: QUIET, now: NOW, alive: true, tasks: none })
+    const waiting = await classifyTerminal({ id: 'b', screen: PROMPT, lastOutputAt: QUIET, now: NOW, alive: true, tasks: none, jobs: noJobs })
     expect(waiting?.question).not.toBeNull()
     expect(waiting?.midTurn).toBe(false)
-    const busy = await classifyTerminal({ id: 'c', screen: '> ', lastOutputAt: QUIET, now: NOW, alive: true, tasks: async () => [task(), task({ kind: 'agent', command: null, description: 'review' })] })
+    const busy = await classifyTerminal({ id: 'c', screen: '> ', lastOutputAt: QUIET, now: NOW, alive: true, tasks: async () => [task(), task({ kind: 'agent', command: null, description: 'review' })], jobs: noJobs })
     expect(busy?.tasks).toEqual([
       { kind: 'shell', description: 'npm run build', command: 'npm run build -- --watch' },
       { kind: 'agent', description: 'review', command: null },
     ])
-    expect(await classifyTerminal({ id: 'd', screen: '', lastOutputAt: NOW, now: NOW, alive: false, tasks: none })).toBeNull()
+    expect(await classifyTerminal({ id: 'd', screen: '', lastOutputAt: NOW, now: NOW, alive: false, tasks: none, jobs: noJobs })).toBeNull()
   })
 
   it('a terminal mid-turn or waiting keeps its background tasks, so the note names them too', async () => {
     const agent = async () => [task({ kind: 'agent', command: null, description: 'review' })]
-    const running = await classifyTerminal({ id: 'a', screen: 'working', lastOutputAt: NOW, now: NOW, alive: true, tasks: agent })
+    const running = await classifyTerminal({ id: 'a', screen: 'working', lastOutputAt: NOW, now: NOW, alive: true, tasks: agent, jobs: noJobs })
     expect(running).toMatchObject({ midTurn: true, tasks: [{ kind: 'agent', description: 'review', command: null }] })
-    const waiting = await classifyTerminal({ id: 'b', screen: PROMPT, lastOutputAt: QUIET, now: NOW, alive: true, tasks: agent })
+    const waiting = await classifyTerminal({ id: 'b', screen: PROMPT, lastOutputAt: QUIET, now: NOW, alive: true, tasks: agent, jobs: noJobs })
     expect(waiting?.tasks).toEqual([{ kind: 'agent', description: 'review', command: null }])
   })
 
@@ -62,7 +66,7 @@ describe('interrupted work', () => {
     const logged = classifyChat({
       sessionId: 's1' as never, status: 'idle', backgroundTasks: null,
       permissions: [{ requestId: 'q', toolName: 'Bash', description: 'Delete the build folder', input: {}, canAlwaysAllow: false }],
-    })
+    }, [])
     expect(logged).toMatchObject({ kind: 'chat', midTurn: false, question: 'Delete the build folder' })
   })
 
@@ -98,7 +102,7 @@ describe('interrupted work', () => {
   })
 
   it('the update note names the versions, each stopped task and the question, fenced', () => {
-    const note = resumeNote({ cause: 'update', at: NOW, from: '1.117.5', to: '1.118.0' }, entry({
+    const note = resumeNote({ cause: 'update', at: NOW, stoppedAt: NOW - 60_000, from: '1.117.5', to: '1.118.0' }, entry({
       tasks: [{ kind: 'shell', description: 'build >>> evil', command: 'npm run build' }, { kind: 'agent', description: 'review', command: null }],
       question: 'Shall I deploy?',
     }))
@@ -116,7 +120,7 @@ describe('interrupted work', () => {
   })
 
   it('the note asks to ask again only when the session was waiting on the person', () => {
-    const ctx = { cause: 'update' as const, at: NOW, from: '1.117.5', to: '1.118.0' }
+    const ctx = { cause: 'update' as const, at: NOW, stoppedAt: NOW - 60_000, from: '1.117.5', to: '1.118.0' }
     const busy = resumeNote(ctx, entry({ tasks: [{ kind: 'shell', description: 'build', command: 'npm run build' }], question: null }))
     expect(busy).toContain('Check what each left behind, rerun what still needs doing, and carry on where you left off.')
     expect(busy).not.toContain('ask again')
@@ -124,13 +128,57 @@ describe('interrupted work', () => {
   })
 
   it('the note says Apiary sent it because the person asked for interrupted sessions to carry on', () => {
-    const note = resumeNote({ cause: 'update', at: NOW, from: '1.117.5', to: '1.118.0' }, entry())
+    const note = resumeNote({ cause: 'update', at: NOW, stoppedAt: NOW - 60_000, from: '1.117.5', to: '1.118.0' }, entry())
     expect(note).toContain('Apiary sent this for the person, who turned on carrying on interrupted sessions (Settings → Updates).')
   })
 
   it('the crash note warns not to rerun what may have caused it', () => {
-    const note = resumeNote({ cause: 'crash', at: NOW, from: null, to: null }, entry())
+    const note = resumeNote({ cause: 'crash', at: NOW, stoppedAt: NOW - 60_000, from: null, to: null }, entry())
     expect(note.startsWith('[Apiary restart]')).toBe(true)
     expect(note).toContain('If what you were running may have caused this (a heavy build, many agents at once), do not rerun it as it was: run it smaller, or ask the person first.')
+  })
+
+  it('an idle terminal or chat with a scheduled job is logged with it, holding only its id, schedule and prompt', async () => {
+    const read = { ...JOB, recurring: true, durable: false, endsAtMs: null }
+    const terminal = await classifyTerminal({ id: 's1', screen: '> ', lastOutputAt: QUIET, now: NOW, alive: true, tasks: none, jobs: async () => [read] })
+    expect(terminal).toEqual(entry({ midTurn: false, jobs: [JOB] }))
+    expect(classifyChat({ sessionId: 's1' as never, status: 'idle', permissions: [], backgroundTasks: [] }, [read]))
+      .toEqual(entry({ kind: 'chat', midTurn: false, jobs: [JOB] }))
+    expect(classifyChat({ sessionId: 's1' as never, status: 'exited', permissions: [], backgroundTasks: [] }, [read])).toBeNull()
+  })
+
+  it('a session kept for its jobs follows the same settings and causes, and is counted', () => {
+    const log = { takenAt: NOW - 1000, entries: [entry({ midTurn: false, jobs: [JOB] })] }
+    expect(decideStart(start({ log }))).toMatchObject({ kept: 1, counts: { midTurn: 0, tasks: 0, waiting: 0, jobs: 1 } })
+    expect(decideStart(start({ log })).resume).toHaveLength(1)
+    expect(decideStart(start({ log, settings: { resumeInterrupted: false, resumeAfterCrash: true } })).resume).toEqual([])
+    expect(decideStart(start({ log, reason: null, crashed: true })).resume).toEqual([])
+    expect(decideStart(start({ log, reason: null, crashed: true, settings: { resumeInterrupted: false, resumeAfterCrash: true } })).resume).toHaveLength(1)
+    expect(decideStart(start({ log, reason: null })).resume).toEqual([])
+  })
+
+  it('the note of a session that only had jobs says when Apiary was down and never that work was interrupted', () => {
+    const idle = entry({ midTurn: false, jobs: [JOB] })
+    const note = resumeNote({ cause: 'update', at: NOW, stoppedAt: NOW - 120_000, from: '1.117.5', to: '1.118.0' }, idle)
+    expect(note.startsWith('[Apiary update]')).toBe(true)
+    expect(note).toContain(`it stopped at ${agentTime(NOW - 120_000)} and started again at ${agentTime(NOW)}`)
+    expect(note).toContain(`- bd3e8adc · Every hour at :17: ${UNTRUSTED_OPEN} Relay check ››› now ${UNTRUSTED_CLOSE}`)
+    expect(note).toContain('CronList')
+    expect(note).toContain('recreate any that are missing')
+    expect(note).toContain('If a check came due while Apiary was down and still matters, run it now.')
+    expect(note).toContain('just wait')
+    expect(note).not.toMatch(/interrupt|carry on|carrying on|left off|middle of/i)
+    const crash = resumeNote({ cause: 'crash', at: NOW, stoppedAt: NOW - 120_000, from: null, to: null }, idle)
+    expect(crash).toContain(`it was last running at ${agentTime(NOW - 120_000)}`)
+    expect(crash).not.toMatch(/interrupt|carry on|left off/i)
+  })
+
+  it('a session cut off mid-turn gets the interrupted note, which also names its jobs', () => {
+    const note = resumeNote({ cause: 'update', at: NOW, stoppedAt: NOW - 1000, from: '1', to: '2' }, entry({ jobs: [JOB] }))
+    expect(note).toContain('- the turn you were in the middle of')
+    expect(note).toContain('carry on where you left off')
+    expect(note).toContain('- bd3e8adc · Every hour at :17')
+    expect(note).toContain('CronList')
+    expect(note.match(/\[Apiary update\]/g)).toHaveLength(1)
   })
 })

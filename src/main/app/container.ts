@@ -275,7 +275,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     usagePercent: () => service.plugins.usage.fiveHourPercent(accounts.defaultId()), glabPath: env.glabPath === '' ? undefined : env.glabPath,
   })
   const continuity = createContinuity({
-    paths, version: inputs.appVersion, settings: settingsService, service, store, terminals, backgroundTasks, residents: () => residents,
+    paths, version: inputs.appVersion, settings: settingsService, service, store, terminals, backgroundTasks, knowledge: knowledge.service, residents: () => residents,
   })
   return withPrivacyTargets({
     paths, settingsService, sessionLayoutStore, layoutFlushCoordinator, tabRegistry, windowManager, service,

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { asSessionId } from '@shared/domain/ids'
 import { at } from '../../contract/must'
+import { ScheduledJobReader } from '../../../src/main/knowledge/scheduledJobs'
 import { KnowledgeService } from '../../../src/main/knowledge/knowledgeService'
 import { KnowledgeStore } from '../../../src/main/knowledge/knowledgeStore'
 import { SearchClient } from '../../../src/main/search/searchClient'
@@ -46,7 +47,7 @@ describe('KnowledgeService', () => {
     search = new SearchService({
       store, createIndex: () => new SearchIndex(dbPath), createClient: () => new SearchClient(dbPath), isDisposed: () => false,
     })
-    service = new KnowledgeService({ store, search, knowledge })
+    service = new KnowledgeService({ store, search, knowledge, scheduled: new ScheduledJobReader() })
     add('byref', 10, [line('user', 'Can you review !1175 in grp/proj?')])
     add('bytopic', 20, [line('user', 'lets talk'), line('assistant', 'sure'), line('user', 'about the interface')])
     add('bytext', 30, [line('user', 'we should redesign the interface layer')])

@@ -5,6 +5,7 @@ import { Digester } from '../knowledge/digester'
 import { KnowledgeService } from '../knowledge/knowledgeService'
 import { KnowledgeStore } from '../knowledge/knowledgeStore'
 import type { ProjectLookup } from '../knowledge/resumeFacts'
+import { ScheduledJobReader } from '../knowledge/scheduledJobs'
 import type { SearchService } from '../search/searchService'
 import type { SessionStore } from '../store/sessionStore'
 import type { PrivacyGate } from '../privacy/privacyGate'
@@ -45,7 +46,7 @@ export function createKnowledge(inputs: KnowledgeInputs): KnowledgeParts {
   const store = new KnowledgeStore(inputs.knowledgeDbPath ?? join(inputs.dataDir, 'knowledge.db'))
   return {
     store,
-    service: new KnowledgeService({ store: inputs.store, search: inputs.search, knowledge: store, residentsDir: inputs.residentsDir ?? join(inputs.dataDir, 'residents'), ...(inputs.backgroundTasks !== undefined ? { backgroundTasks: inputs.backgroundTasks } : {}), ...(inputs.project !== undefined ? { project: inputs.project } : {}) }),
+    service: new KnowledgeService({ store: inputs.store, search: inputs.search, knowledge: store, scheduled: new ScheduledJobReader(), residentsDir: inputs.residentsDir ?? join(inputs.dataDir, 'residents'), ...(inputs.backgroundTasks !== undefined ? { backgroundTasks: inputs.backgroundTasks } : {}), ...(inputs.project !== undefined ? { project: inputs.project } : {}) }),
     digester: new Digester({
       store,
       sessions: () => inputs.store.visibleSessions().map((s) => ({
