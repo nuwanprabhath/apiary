@@ -11,6 +11,10 @@ export interface SendShape {
   via?: 'slack'
   note?: true
   origin?: ResidentTurnOrigin
+  /** A note Apiary raises again by itself after a restart, so it is not kept for one (`KeptNotes`). */
+  relisted?: true
+  /** Asked as a line held for another turn is about to go: false drops it, as what it rests on (a consent) has gone. */
+  still?: () => boolean
 }
 
 export interface QuietTrigger { id: string; label: string }

@@ -34,7 +34,7 @@ offer's approval once. CI writes go through the `ci_job` tool, in GitLab's own w
 
 ## Status commands
 
-A turn Regent starts itself has no shell. To let it check the state of something there, the owner lists
+A turn the person did not start has no shell. To let it check the state of something there, the owner lists
 commands in Settings → Proactive → Status commands, each a name and one line, at most 20. Regent calls
 `run_status_command` with a name, or with none to list the names, and nothing else: any other argument is
 refused, and no tool can add, change or remove a command.
@@ -65,17 +65,20 @@ cannot be written the launch fails.
 The guard is a mistake-stopper, not an isolation boundary.
 
 `resources/residents/regent/turn-guard.mjs` is a PreToolUse hook that reads the turn's origin file and denies
-everything but Apiary's tools, ToolSearch, Read, Grep and Glob in a proactive turn (and SendMessage back to the session whose message opened it, so a shift's direct message can be acknowledged); `bash-guard.mjs` tokenises a
-Bash command and refuses `git push` and GitLab writes in every turn but the person's own (`user`,
-`slack`: there the normal permission prompt decides, as before proactive mode) and in investigation
-sessions (their guard writes the origin `investigation`).
+everything but Apiary's tools, ToolSearch, Read, Grep and Glob in a proactive turn (and SendMessage back to the session whose message opened it, so a shift's direct message can be acknowledged). In a `note`, `cycle` or `own` turn it denies what runs a command
+or writes a file (Bash, PowerShell, Monitor, Edit, MultiEdit, Write, NotebookEdit) and leaves the rest: text from a session can be
+the prompt there. In the person's own turn (`user`, `slack`) the normal permission prompt decides. `bash-guard.mjs` tokenises a
+Bash command and refuses `git push` and GitLab writes in investigation sessions (their guard writes the origin `investigation`).
+
+One file holds one origin, so turns of different classes never overlap: Apiary holds a line that would
+join a turn of another class and writes it when that turn ends, the person's first (`turnLines.ts`,
+[residents](../../src/main/residents/CLAUDE.md)).
 
 ## What the guards do not cover
 
 - Local changes by an investigation session's shell (`sed -i`, redirects, `rm`, a commit behind a wrapper).
-- Own, cycle and note turns: the hook removes the shell and file tools only in proactive turns
-  (`src/shared/turnGuard.ts`), so those turns keep Bash, Edit and Write. Shadow and off stop only
-  Apiary's write tools in them.
+- Own, cycle and note turns keep every tool but the shell and the file writes: web reads, `SendMessage`,
+  agents and the person's own MCP servers. Shadow and off stop only Apiary's write tools in them.
 - A program Regent is allowed to run that does something else on its own, a tool Claude Code adds
   later that the hook does not name, or anything when Claude Code does not run the hook (the hook
   denies on its own errors, but cannot act if it never starts).

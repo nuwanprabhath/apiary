@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { UUID_RE } from '@shared/domain/ids'
 import { isRecord } from '@shared/guards'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
-import { ChatClosings, startFailureNote, turnEndText } from './chatClosings'
+import { ChatClosings, isStartDropped, startFailureNote, turnEndText } from './chatClosings'
 import { quietTrigger, sentMessage, type SendShape } from './residentMessages'
 import { exitReason } from './residentExit'
 import { ResidentHistory } from './residentHistory'
@@ -20,7 +20,9 @@ import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import { activityForTool, backgroundActivity, clipActivity, permissionSummary, THINKING, WRITING } from './activity'
 import { TOOL_WAIT_MS, type ResidentSpace } from './residentSpace'
-import { stricter, TurnOrigins } from './turnOrigins'
+import { stricter } from './turnOrigins'
+import { heldLine, type HeldLine } from './heldLines'
+import { TurnLines } from './turnLines'
 import { ToolRefusals } from './toolRefusals'
 import { askCard, denyAsked, type Waiting } from './residentCards'
 
@@ -41,6 +43,8 @@ export interface ResidentChatDeps {
   /** A turn is about to start with `origin`: called before its first message is written to claude, never for a turn claude opens itself. */
   onTurnStarting?: (origin: ResidentTurnOrigin) => void
   spawn?: LoginShellSpawn
+  /** Its kind has a turn guard: a person's turn, a note's and a wake's are kept apart (`TurnLines`). */
+  guarded?: boolean
   /** Runs its claude apart from Apiary, named by the resident's id, so a memory kill takes it alone. */
   isolation?: { isolation: ProcessIsolation; residentId: string }
   /** Its claude died of a kill Apiary did not send, while not being stopped: the service decides whether to start it again. */
@@ -61,8 +65,8 @@ export class ResidentChat {
   private readonly closings = new ChatClosings()
   private readonly messages: ResidentHistory
   private turn: Turn | null = null
-  /** Lines written and not yet answered; a turn claude opens itself after a background task reports `lastOrigin`. */
-  private readonly origins = new TurnOrigins()
+  /** The lines held for claude, and those given and not yet answered; a turn claude opens itself after a background task reports `lastOrigin`. */
+  private readonly lines: TurnLines
   private activityText: string | null = null
   private emitTimer: NodeJS.Timeout | null = null
   /** Tool uses claude is waiting on the user for, by request id, oldest first. */
@@ -75,16 +79,23 @@ export class ResidentChat {
 
   constructor(private readonly deps: ResidentChatDeps) {
     this.messages = new ResidentHistory(deps.space, deps.onMessage)
+    this.lines = new TurnLines({
+      guarded: deps.guarded === true, notes: deps.space.waitingNotes,
+      turnOrigin: () => this.turn?.origin ?? null,
+      up: () => this.claude?.writable === true,
+      closed: () => this.closings.closed,
+      give: (batch) => { this.give(batch) },
+    })
   }
 
   history(): ResidentMessage[] { return this.messages.all() }
   /** What started the latest turn a message opened, as the turn guard holds it (`TurnOrigins`); null before any. */
-  get lastOrigin(): ResidentTurnOrigin | null { return this.origins.last }
+  get lastOrigin(): ResidentTurnOrigin | null { return this.lines.origins.last }
   get running(): boolean { return this.claude !== null || this.starting !== null }
-  /** A turn runs. Background tasks alone do not make it busy: claude takes a message then. */
-  get busy(): boolean { return this.turn !== null }
-  /** A turn runs, or claude's background tasks do. */
-  get working(): boolean { return this.turn !== null || this.background.length > 0 }
+  /** A turn runs, or a line held for the next one is about to open it. Background tasks alone do not make it busy: claude takes a message then. */
+  get busy(): boolean { return this.turn !== null || this.lines.held }
+  /** It is busy, or claude's background tasks run. */
+  get working(): boolean { return this.busy || this.background.length > 0 }
   /** Its claude is being started and is not up yet. */
   get launching(): boolean { return this.starting !== null }
   /** What the turn is doing, or what the background tasks are, or null when neither runs. */
@@ -137,38 +148,54 @@ export class ResidentChat {
   }
 
   /** Starts claude ahead of the first message (a warm start); a no-op while it runs. */
-  async start(): Promise<void> { await this.ensureRunning() }
-
-  /** `doing` is what the turn says until claude's first tool use or text (a quick action's words). */
-  async send(text: string, doing: string | null = null, shape: SendShape = {}): Promise<void> {
-    const sent = sentMessage(randomUUID(), text, shape, Date.now())
-    this.messages.add(sent)
-    const starting = this.openTurn(sent, text, shape)
-    this.activityText = doing === null ? null : clipActivity(doing)
-    this.deps.onActivity()
-    await this.deliver(text, starting)
+  async start(): Promise<void> {
+    await this.ensureRunning()
+    this.lines.next()
   }
 
-  /** The turn this line opens or joins; its origin when that opens it or closes its guard further, else null. */
-  private openTurn(sent: ResidentMessage, text: string, shape: SendShape): ResidentTurnOrigin | null {
+  /**
+   * `doing` is what the turn says until claude's first tool use or text (a quick action's words). The history shows the
+   * message at once; it may be held until the running turn ends (`TurnLines`). Resolves when claude was given it, or
+   * with false when it never will be.
+   */
+  send(text: string, doing: string | null = null, shape: SendShape = {}): Promise<boolean> {
+    const sent = sentMessage(randomUUID(), text, shape, Date.now())
+    this.messages.add(sent)
+    return new Promise((resolve) => { this.lines.add(heldLine(sent, text, doing, shape, resolve)) })
+  }
+
+  /** Opens or joins a turn with these lines, and writes them to claude as one message. */
+  private give(batch: HeldLine[]): void {
+    const { origin, text } = this.lines.written(batch)
+    const starting = this.openTurn(origin, batch[0]?.trigger ?? null)
+    const doing = batch[0]?.doing ?? null
+    this.activityText = doing === null ? null : clipActivity(doing)
+    this.deps.onActivity()
+    fireAndForget(this.deliver(batch, text, starting), 'residents')
+  }
+
+  /** The turn a message opens or joins; its origin when that opens it or closes its guard further, else null. */
+  private openTurn(origin: ResidentTurnOrigin, trigger: Turn['trigger']): ResidentTurnOrigin | null {
     // As close as the strictest unanswered line; one that joins a less guarded turn closes its guard for the rest of it.
-    const origin = this.origins.written(shape.origin ?? 'user', text)
     const reopen = this.turn === null || stricter(this.turn.origin, origin) !== this.turn.origin
-    this.turn ??= newTurn(null, origin, shape.note === true ? { id: sent.id, label: sent.text } : null)
+    this.turn ??= newTurn(null, origin, trigger)
     if (!reopen) return null
     this.turn.origin = origin
-    this.origins.opened(origin)
+    this.lines.origins.opened(origin)
     return origin
   }
 
-  /** Writes a line to claude, starting it if need be; `starting` is told first. A claude that cannot start ends the turn saying so. */
-  private async deliver(text: string, starting: ResidentTurnOrigin | null): Promise<void> {
+  /** Writes a message to claude, starting it if need be; `starting` is told first. A claude that cannot start ends the turn saying so. */
+  private async deliver(batch: HeldLine[], text: string, starting: ResidentTurnOrigin | null): Promise<void> {
     try {
-      const claude = await this.ensureRunning()
+      let claude = await this.ensureRunning()
+      // Stopped between the answer and the write: a held line is for the next one, not lost with this one.
+      while (this.deps.guarded === true && claude.stopped) claude = await this.ensureRunning()
       if (starting !== null) this.deps.onTurnStarting?.(starting)
       claude.write(userLine(text))
+      this.lines.given(batch, text)
     } catch (e) {
-      this.origins.unwritten(text)
+      this.lines.notGiven(batch, text, isStartDropped(e))
       this.endTurn(startFailureNote(this.deps.name(), e))
     }
   }
@@ -178,8 +205,10 @@ export class ResidentChat {
     if (this.turn === null) return
     if (this.claude === null) { this.endTurn(null); return }
     let turn: Turn | null = null
+    const settled = this.lines.interrupting()
     fireAndForget(this.claude.interrupt(() => { turn = this.turn }).then(() => {
       if (turn !== null && this.turn === turn) this.endTurn(null)
+      settled()
     }), 'residents')
   }
 
@@ -215,18 +244,22 @@ export class ResidentChat {
   async restart(): Promise<void> {
     await this.stop()
     this.appendAssistant('Restarted.')
-    await this.ensureRunning()
+    await this.start()
     this.deps.onActivity()
   }
 
-  /** Drops history written before `cutoffMs` (`ResidentHistory`); returns how many messages went. */
-  pruneOlderThan(cutoffMs: number): number { return this.messages.pruneOlderThan(cutoffMs) }
+  /** Drops history and waiting notes written before `cutoffMs` (`ResidentHistory`); returns how many messages went. */
+  pruneOlderThan(cutoffMs: number): number {
+    this.deps.space.waitingNotes.pruneOlderThan(cutoffMs)
+    return this.messages.pruneOlderThan(cutoffMs)
+  }
 
-  /** Forgets the conversation: the process, the visible history and claude's session id. */
+  /** Forgets the conversation: the process, what is held for it, the visible history and claude's session id. */
   async clear(): Promise<void> {
     await this.closings.run(async () => {
       await this.stopProcess()
       this.turn = null
+      this.lines.clear()
       this.messages.clear()
       this.deps.space.setClaudeSessionId(null)
     }, true)
@@ -275,17 +308,18 @@ export class ResidentChat {
     if (this.claude !== claude) return
     this.claude = null
     denyAsked(this.waiting)
-    if (this.starting === null) this.origins.lost()
+    this.lines.gone(exit.stopped ? 'stopped' : (exit.cause ?? null) === null ? 'crashed' : 'killed')
     if (this.waiting.size > 0 || this.background.length > 0) { this.waiting.clear(); this.background = []; this.deps.onActivity() }
     if (exit.stopped) {
       // A start waiting on this exit owns the turn: the message that opened it goes to the next process.
-      if (this.turn !== null && this.starting === null) this.endTurn(null)
+      if (this.starting === null) { this.endTurn(null); this.lines.next() }
       return
     }
     const reason = exitReason(exit, exit.stderr)
     const cause = exit.cause ?? null
     log.warn('residents', 'exited', { reason: cause === null ? reason : `killed (${cause})` })
-    if (this.turn !== null) this.endTurn(`${this.deps.name()} stopped unexpectedly: ${reason}`)
+    this.endTurn(`${this.deps.name()} stopped unexpectedly: ${reason}`)
+    this.lines.next()
     if (cause !== null) this.deps.onKilled?.(cause)
   }
 
@@ -309,9 +343,17 @@ export class ResidentChat {
     if (line.type === 'assistant' && own) { this.openOwnTurn(); this.assistant(line); return }
     if (line.type === 'user' && own) for (const e of this.refused.results(line.message, Date.now())) this.deps.onToolError?.(e)
     const replayed = replayedTextsOf(line)
-    if (replayed !== null) { for (const text of replayed) this.origins.replayed(text); return }
-    if (line.type === 'result') this.origins.answered()
-    if (line.type === 'result') this.endTurn(this.turn?.message.text === '' && typeof line.result === 'string' ? line.result : null)
+    if (replayed !== null) { this.takenIn(replayed); return }
+    if (line.type !== 'result') return
+    this.lines.origins.answered()
+    this.endTurn(this.turn?.message.text === '' && typeof line.result === 'string' ? line.result : null)
+    this.lines.next()
+  }
+
+  /** claude took these messages in. For a guarded resident one it had queued opens its turn here, so nothing of another class is written into it. */
+  private takenIn(texts: readonly string[]): void {
+    const ours = texts.map((text) => this.lines.replayed(text)).includes(true)
+    if (ours && this.deps.guarded === true) this.openOwnTurn()
   }
 
   /** Output with no turn open is a turn claude started on its own (a background task ended): it opens one, as `send` does. */
@@ -393,5 +435,6 @@ export class ResidentChat {
     }
     this.deps.onActivity()
     this.deps.onTurnEnded?.(turn.origin, text, quiet?.label ?? null, turn.loginRefused)
+    this.lines.next()
   }
 }

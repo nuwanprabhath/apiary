@@ -45,7 +45,7 @@ export function createResident(config: ResidentConfig, host: ResidentHost): Resi
     preparedFor: null, preparing: false, actions: [], turnSeq: 0, holds: [], permissionsKey: '', cycleSkipLogged: null,
   }
   const chat = new ResidentChat({
-    space,
+    space, guarded: kind.turnGuard === true,
     name: () => resident.config.name,
     claudeBin: host.claudeBin,
     env: async () => ({ ...host.launchEnv(), ...((await kind.env?.(resident.config, space.dir)) ?? {}) }),

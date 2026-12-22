@@ -68,7 +68,7 @@ export class ResidentRecovery {
       let restarted = true
       try {
         const origin = this.deps.desk()?.slack.servesOpenTask(id) === true ? 'slack' : 'note'
-        this.deps.outside.note(id, { label: 'Restarted after being killed for memory', text: recoveryNote(cause, at, recent.length), origin })
+        this.deps.outside.note(id, { label: 'Restarted after being killed for memory', text: recoveryNote(cause, at, recent.length), origin, relisted: true })
         log.info('residents', 'restarted after a kill', { resident: id, cause })
       } catch {
         restarted = false

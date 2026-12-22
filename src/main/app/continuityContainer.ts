@@ -79,7 +79,7 @@ export function createContinuity(o: {
         await chat.start(id, { takeOver: true })
         chat.send(id, note)
       },
-      resident: (residentId, text, label) => { o.residents().outside.note(residentId, { text, label }) },
+      resident: (residentId, text, label) => { o.residents().outside.note(residentId, { text, label, relisted: true }) },
     },
   })
 }

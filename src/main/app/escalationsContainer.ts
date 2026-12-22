@@ -12,7 +12,7 @@ import type { ContainerPaths } from './containerPaths'
 export interface EscalationOutside {
   residents: {
     names(): { id: string; kindId: string }[]
-    note(id: string, o: { label: string; text: string }): void
+    note(id: string, o: { label: string; text: string; relisted?: true }): void
   }
   send(sessionId: string, text: string): Promise<SendResult>
 }
@@ -43,13 +43,13 @@ export function createEscalations(o: {
   send: EscalationOutside['send']
 }): EscalationsParts {
   let awake = false
-  const toRegent = (): ((label: string, text: string) => boolean) | null => {
+  const toRegent = (): ((label: string, text: string, relisted: boolean) => boolean) | null => {
     const residents = o.residents()
     const id = residents.names().find((n) => n.kindId === REGENT_KIND)?.id
     if (id === undefined) return null
-    return (label, text) => {
+    return (label, text, relisted) => {
       try {
-        residents.note(id, { label, text })
+        residents.note(id, { label, text, ...(relisted ? { relisted: true as const } : {}) })
         return true
       } catch (e) {
         log.warn('residents', 'a note to Regent was refused', { reason: errorMessage(e).slice(0, 100) })

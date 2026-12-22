@@ -27,6 +27,8 @@ const JOBS: Array<{ mcp: string; args: Record<string, unknown> }> = [
   { mcp: 'list_offers', args: {} },
   { mcp: 'list_tasks', args: {} },
   { mcp: 'list_routines', args: {} },
+  { mcp: 'run_status_command', args: {} },
+  { mcp: 'run_status_command', args: { name: 'node-version' } },
   { mcp: 'gitlab_read', args: { path: `projects/${encodeURIComponent(PROJECT)}/merge_requests/1` } },
   { mcp: 'remind_me_at', args: { at: inAnHour(), about: 'Look at the pipeline again' } },
   { mcp: 'track_goal', args: { title: 'Ship the release' } },
@@ -53,6 +55,7 @@ describe('Regent can do its own jobs from every kind of turn', () => {
     it(`a ${origin} turn: every job's tool answers without a refusal`, async () => {
       world = await buildWorld()
       const w = world
+      w.settings.patch({ proactive: { ...w.settings.get().proactive, statusCommands: [{ name: 'node-version', command: 'node --version' }] } })
       const key = `JOBS ${origin}`
       w.script({ [key]: steps(key) })
       await start(w, `${key}: do your rounds`)

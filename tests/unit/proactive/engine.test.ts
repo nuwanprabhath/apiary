@@ -29,6 +29,8 @@ function harness(opts: { presence?: Presence; settings?: Partial<ProactiveSettin
     presence: opts.presence ?? { kind: 'inApiary', idleSeconds: 0 },
     regent: true, slack: true, paused: false, wakeFails: false, slackFails: false, runFails: false,
     seen: new Map<string, number>(), items: [] as ItemState[],
+    /** Set: a wake waits for it, as one does behind another turn. */
+    held: null as Promise<void> | null,
   }
   const timers: Timer[] = []
   let nextTimer = 0
@@ -58,7 +60,7 @@ function harness(opts: { presence?: Presence; settings?: Partial<ProactiveSettin
   const engine = new Engine({
     service, executor, goals: new GoalBoardImpl(store, () => t, () => {}), actions: new ActionLog(store, () => t, () => true),
     presence: () => state.presence, seenAt: (id) => state.seen.get(id) ?? null, settings: () => settings,
-    wake: async (text) => { if (state.wakeFails) throw new Error('no claude'); woken.push(text) }, deliver, itemStates: () => state.items, sessions: () => [],
+    wake: async (text) => { if (state.wakeFails) throw new Error('no claude'); if (state.held !== null) await state.held; woken.push(text) }, deliver, itemStates: () => state.items, sessions: () => [],
     allows: (f) => (f === 'proactiveRegent' ? state.regent : state.slack), usagePaused: () => state.paused, now: () => t,
     ...(opts.batchMs === undefined ? {} : { batchMs: opts.batchMs }),
     setTimer: (fn, ms) => { nextTimer += 1; timers.push({ id: nextTimer, at: t + ms, fn }); return nextTimer },
@@ -536,6 +538,23 @@ describe('Engine wake hygiene', () => {
     expect(h.engine.currentRoutine()).toBeNull()
     h.engine.turnEnded()
     expect(h.engine.currentRoutine()).toBeNull()
+  })
+
+  it('a routine whose wake is held behind another turn holds the marker only once Regent has it, and not after quiet', async () => {
+    const routine: Routine = { id: 'triage', name: 'Triage', enabled: true, days: [1], time: '06:00', instructions: 'x', allowsInvestigate: true }
+    for (const quiet of [false, true]) {
+      const h = harness({ presence: AWAY, settings: { routines: [routine] } })
+      let give = (): void => undefined
+      h.state.held = new Promise((resolve) => { give = resolve })
+      h.engine.ingest(h.signal({ kind: 'routineDue', subject: { type: 'routine', id: 'triage' } }))
+      await h.settle()
+      expect(h.engine.currentRoutine()).toBeNull()
+      if (quiet) h.engine.quiet()
+      give()
+      await h.settle()
+      expect(h.woken).toHaveLength(1)
+      expect(h.engine.currentRoutine()?.id ?? null).toBe(quiet ? null : 'triage')
+    }
   })
 
   it('quiet (a consent withdrawn, a purge) drops the running routine marker, so its turn can no longer investigate alone', async () => {
