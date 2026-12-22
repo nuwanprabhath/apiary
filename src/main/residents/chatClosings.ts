@@ -6,6 +6,9 @@ class StartDropped extends Error {
   constructor() { super('stopped') }
 }
 
+/** Whether a start was refused because the chat was turned off, cleared or closed, rather than failing. */
+export const isStartDropped = (e: unknown): boolean => e instanceof StartDropped
+
 /** What a message's turn ends with when claude could not be started for it. */
 export function startFailureNote(name: string, e: unknown): string {
   return e instanceof StartDropped ? `${name} was stopped before it could answer.` : `${name} could not be started: ${errorMessage(e)}`
@@ -47,6 +50,7 @@ export class ChatClosings {
 
   /** Quit, or the resident removed: no start ever runs again. */
   closeForGood(): void { this.closedForGood = true }
+  get closed(): boolean { return this.closedForGood }
 
   /**
    * Waits out the stop under way (or, with none recorded, the old process's `exited`), then throws

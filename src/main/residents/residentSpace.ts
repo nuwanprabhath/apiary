@@ -6,6 +6,7 @@ import { RESIDENT_ID_RE } from '@shared/settings/residents'
 import { realPathInside } from '../fs/confine'
 import type { ResidentAttention, ResidentMessage } from '@shared/domain/residents'
 import { JsonStore } from '../fs/jsonStore'
+import { KeptNotes } from './keptNotes'
 import { ensurePrivateDir, writePrivateJson } from '../fs/atomicWrite'
 
 /** The newest mtime of `path` and everything under it, read with `lstat` so a symlink is never followed. */
@@ -56,7 +57,7 @@ interface Notes { notes: Record<string, string> }
 
 /**
  * A resident's private folder, `userData/residents/<id>/` (mode 0700): its chat history, its
- * claude session id, its notes, its MCP config and claude's working directory. The id is a slug
+ * claude session id, its notes, what waits to be told to it, its MCP config and claude's working directory. The id is a slug
  * (`RESIDENT_ID_RE`, enforced by the setting), so it cannot leave `root`.
  */
 export class ResidentSpace {
@@ -64,9 +65,12 @@ export class ResidentSpace {
   private readonly history: JsonStore<History>
   private readonly state: JsonStore<ChatState>
   private readonly notesStore: JsonStore<Notes>
+  /** What Apiary told it and its claude has not taken in yet. */
+  readonly waitingNotes: KeptNotes
 
   constructor(root: string, id: string) {
     this.dir = join(root, id)
+    this.waitingNotes = new KeptNotes(this.dir)
     this.history = new JsonStore<History>({
       file: join(this.dir, 'history.json'),
       version: 1,
@@ -141,17 +145,19 @@ export class ResidentSpace {
    * how long claude lets a call sit silent (`timeout`). Without it claude drops a call after 300 s
    * of "no response or progress", which ended a card the person had not answered yet.
    */
-  /** Drops history entries written before `cutoffMs` (epoch); returns how many went. */
+  /** Drops history entries and waiting notes written before `cutoffMs` (epoch); returns how many history entries went. */
   pruneHistoryOlderThan(cutoffMs: number): number {
+    this.waitingNotes.pruneOlderThan(cutoffMs)
     const messages = this.loadHistory()
     const kept = messages.filter((m) => m.at >= cutoffMs)
     if (kept.length !== messages.length) this.saveHistory(kept)
     return messages.length - kept.length
   }
 
-  /** Empties the notes and the MR desk's working state (`mra/state`); history goes through the chat's own clear. */
+  /** Empties the notes, what waits to be told and the MR desk's working state (`mra/state`); history goes through the chat's own clear. */
   async clearNotesAndState(programDirs: readonly string[] = []): Promise<void> {
     this.notesStore.save({ notes: {} })
+    this.waitingNotes.clear()
     for (const dir of [join(this.dir, 'mra', 'state'), ...programDirs]) {
       const state = await realPathInside(this.dir, dir)
       if (state !== null && state !== (await realPathInside(this.dir, this.dir))) await rm(state, { recursive: true, force: true })

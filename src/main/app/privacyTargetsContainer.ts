@@ -112,7 +112,7 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
     now: Date.now,
     digests: () => knowledge.store.allTopics(),
     residents: () => residentIds().map((id) => ({
-      id, history: () => space(id).loadHistory(), notes: () => space(id).notes(), programData: () => residents.programData.exportOf(id),
+      id, history: () => space(id).loadHistory(), notes: () => space(id).notes(), waitingNotes: () => space(id).waitingNotes.list(), programData: () => residents.programData.exportOf(id),
     })),
     settings: () => c.settingsService.get(),
     proactive: () => proactive.service.exportable(),

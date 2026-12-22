@@ -83,7 +83,8 @@ kind's own `options`). Regent is the first kind, the MR desk the second, Scout t
 
 `userData/residents/<id>/`, mode 0700, owned by `residentSpace.ts`: history.json (the visible
 chat, last 500 messages), state.json (the claude session id and the attention), notes.json (the
-`note_*` tools, keys ≤ 80, text ≤ 4000, ≤ 500 keys), mcp.json. It is also the claude's cwd and the
+`note_*` tools, keys ≤ 80, text ≤ 4000, ≤ 500 keys), mcp.json, and for a guarded kind waiting-notes.json (`keptNotes.ts`:
+notes claude has not taken in, 0600, ≤ 100, 24 h). It is also the claude's cwd and the
 cwd of its quick-action commands.
 
 ## The schedule and cycles
@@ -152,12 +153,21 @@ is disabled or its `setup` reports something, never for duty, usage or a running
 earlier turn is known; after a background task the turn claude opens itself reports the last non-own origin), and
 `loginRefused` when its last message is Claude Code's own `authentication_failed` (`isLoginRefusal`, `chat/protocol.ts`). A kind with
 `turnGuard` (Regent) gets `<space>/turn.json` written by `onTurnStarting` before a turn's first message, and a PreToolUse hook
-in the space's settings file that refuses everything but Apiary's tools and reads in a proactive turn (`proactive/CLAUDE.md`).
+in the space's settings file that refuses everything but Apiary's tools and reads in a proactive turn, and the shell and file writes in a
+note, cycle or own turn (`proactive/CLAUDE.md`).
 The hook runs on the absolute `node` the login shell names (`NodeProbe`, `kinds/nodeProbe.ts`, asked in each `prepare`): Electron
 cannot run it (`runAsNode` is off) and `sh -l -c` reads no `.zshrc`. When the login shell names none, `installedNode` (`kinds/installedNode.ts`)
 looks in nvm's (its default alias), fnm's, volta's, asdf's and mise's folders, then the system's and Homebrew's bin folders. With none found the hook still fails closed and Regent's
 `setup` says so (`NODE_MISSING`), which the popup shows and which holds back its cycles, wakes and outside sends.
-A turn is held at the strictest origin (proactive, then note/cycle/own, then slack/user) of the lines written and not yet answered,
+Such a kind's turns hold one class each (`TurnLines`, `turnLines.ts`): the person's (`user`, `slack`), automatic (`note`, `cycle`, `own`) or
+proactive. A line is written at once only when no turn runs, or the running one is of its class and nothing of another class waits; else it is held and
+written when the turn ends, the person's first, all waiting lines of one class as one message (`heldLines.ts`; a `/command` goes alone).
+The history shows a held line at once. Stop leaves held lines to go next; what Claude Code dropped from its own queue goes again. A restart hands them to the next
+claude, a kill to the one its recovery note starts, a crash to the next started; turning the resident off drops them and says so once. A note not taken in when Apiary goes arrives
+once at the next start with when it was raised; wakes, cycles, `slack` notes and notes sent again anyway (`relisted`) are not kept.
+`sendProactive` resolves once claude has the wake and throws when it never will.
+
+`TurnOrigins` is the net under that, and the whole rule for a kind without a guard: a turn is held at the strictest origin (proactive, then note/cycle/own, then slack/user) of the lines written and not yet answered,
 a line being answered by the first `result` after claude replays it (`--replay-user-messages`, `TurnOrigins` in `turnOrigins.ts`).
 Lines that queue up while claude is idle come back as one replay with a text block per line (`replayedTextsOf`), and each block answers its own line:
 reading the joined text kept ten check-backs unanswered, and the person's next turn ran proactive.

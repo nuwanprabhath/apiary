@@ -55,8 +55,8 @@ export interface OutsideDeps {
   cycle: (r: Resident, origin: ResidentTurnOrigin) => void
 }
 
-/** A note to a resident: `text` for claude, `label` for the chat; `origin` defaults to `note`. */
-export interface NoteInput { text: string; label: string; origin?: 'note' | 'slack' }
+/** A note to a resident: `text` for claude, `label` for the chat; `origin` defaults to `note`; `relisted` as in `SendShape`. */
+export interface NoteInput { text: string; label: string; origin?: 'note' | 'slack'; relisted?: true }
 
 /**
  * What something other than the popup may do to a resident: send it a message, give it a note,
@@ -77,15 +77,17 @@ export class ResidentOutside {
   /**
    * Regent's own wake: claude is sent `text` as a turn with origin `proactive`, which the turn guard
    * holds to the read-only tools. Refused only when the resident is disabled or its setup reports
-   * something; not held back by duty, usage or a running turn.
+   * something; not held back by duty or usage. Resolves once claude has it, which a running turn of another
+   * class delays; throws when it never will. `still` as in `SendShape`.
    */
-  async sendProactive(id: string, text: string, shown?: string): Promise<void> {
+  async sendProactive(id: string, text: string, shown?: string, still?: () => boolean): Promise<void> {
     const r = this.deps.require(id)
     requireWorking(r)
     if (text.trim() === '' || text.length > PROACTIVE_TEXT_MAX) throw new Error(`A proactive message is 1 to ${String(PROACTIVE_TEXT_MAX)} characters`)
     r.turnSeq = this.deps.nextSeq()
     const head = text.trim().split('\n', 1)[0] ?? ''
-    await r.chat.send(text, null, { shown: (shown ?? humanLabel(head)).slice(0, NOTE_LABEL_MAX), note: true, origin: 'proactive' })
+    const given = await r.chat.send(text, null, { shown: (shown ?? humanLabel(head)).slice(0, NOTE_LABEL_MAX), note: true, origin: 'proactive', ...(still === undefined ? {} : { still }) })
+    if (!given) throw new Error(`${r.config.name} could not be given this wake`)
   }
 
   /** Shows the person a permission card in the resident's chat. */
@@ -111,7 +113,7 @@ export class ResidentOutside {
     if (o.text.trim() === '' || o.text.length > TEXT_MAX) throw new Error(`A note is 1 to ${String(TEXT_MAX)} characters`)
     if (o.label.length < 1 || o.label.length > NOTE_LABEL_MAX) throw new Error(`A note's label is 1 to ${String(NOTE_LABEL_MAX)} characters`)
     r.turnSeq = this.deps.nextSeq()
-    fireAndForget(r.chat.send(o.text, null, { shown: o.label, note: true, origin: o.origin ?? 'note' }), 'residents')
+    fireAndForget(r.chat.send(o.text, null, { shown: o.label, note: true, origin: o.origin ?? 'note', ...(o.relisted === true ? { relisted: true as const } : {}) }), 'residents')
   }
 
   /** Keeps the resident's claude running off duty until the returned function is called; the idle minutes then start again. */

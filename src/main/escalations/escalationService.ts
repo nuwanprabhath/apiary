@@ -12,10 +12,13 @@ const ANSWERED_DAYS = 30
 const TURN_END_COVERED_MS = 60_000
 export const NO_REGENT = (id: string): string => `Stored as ${id}, but no Regent is running: the owner will see it when Regent starts.`
 
+/** `relisted`: `noteOpenTo` tells it again at every start, so the note itself is not kept for one. */
+type ToRegent = (label: string, text: string, relisted: boolean) => boolean
+
 export interface EscalationDeps {
   store: Pick<JsonStore<EscalationFile>, 'load' | 'save'>
   /** A note to the running Regent; false when none is enabled. Read late: Regent is built after the launch. */
-  toRegent: () => ((label: string, text: string) => boolean) | null
+  toRegent: () => ToRegent | null
   /** Delivers text to a session as the person would; null while the session driver is not up. */
   toSession: () => ((sessionId: string, text: string) => Promise<SendResult>) | null
   now?: () => number
@@ -86,7 +89,7 @@ export class EscalationService {
     const at = e.createdAt
     this.save([...this.load().map((x) => (x.sessionId === e.sessionId && x.status === 'open' && isReport(x) ? { ...x, status: 'withdrawn' as const, answeredAt: at } : x)), e])
     const regent = this.deps.toRegent()
-    const delivered = regent !== null && regent(`Escalation: ${e.summary}`.slice(0, 120), escalationNote(e))
+    const delivered = regent !== null && regent(`Escalation: ${e.summary}`.slice(0, 120), escalationNote(e), !isReport(e))
     if (!delivered) return NO_REGENT(e.id)
     this.remember(e.sessionId)
     return `Sent to Regent as ${e.id}. ${e.blocked ? 'Wait for the answer' : 'Carry on; the answer'} arrives as a message from Regent.`
@@ -111,11 +114,11 @@ export class EscalationService {
   }
 
   /** Called when Regent starts: one note listing what is open; false when nothing is open or the note was refused. */
-  noteOpenTo(regent: (label: string, text: string) => boolean): boolean {
+  noteOpenTo(regent: ToRegent): boolean {
     const open = this.list('open').filter((e) => !isReport(e))
     if (open.length === 0) return false
     const lines = open.map((e) => `- ${e.id} (session ${e.sessionId}, ${e.kind}, ${e.urgency}): ${fenceLine(e.summary, 300)}`)
-    return regent('Open escalations', `[Session escalations waiting on an answer: ${String(open.length)}]\n${lines.join('\n')}\nAnswer each with answer_escalation. Reports (fyi, done) are not listed: list_escalations shows them.`)
+    return regent('Open escalations', `[Session escalations waiting on an answer: ${String(open.length)}]\n${lines.join('\n')}\nAnswer each with answer_escalation. Reports (fyi, done) are not listed: list_escalations shows them.`, true)
   }
 
   /** Delivers the answer to the session that asked, and marks it answered. Refused for an unknown id or one not open. */

@@ -62,6 +62,18 @@ describe('the turns the engine woke Regent for', () => {
     t.ended('proactive')
     expect(end).toHaveBeenCalledTimes(1)
   })
+  it('does not count a wake still held behind a running turn as carried by that turn', async () => {
+    const end = vi.fn()
+    const t = new WakeTurns(end)
+    let give = (): void => undefined
+    const asked = t.wake(() => new Promise<void>((resolve) => { give = resolve }))
+    t.ended('proactive')
+    expect(end).not.toHaveBeenCalled()
+    give()
+    await asked
+    t.ended('proactive')
+    expect(end).toHaveBeenCalledTimes(1)
+  })
   it('ends nothing for a proactive turn claude opened itself, and does not count a wake that failed to send', async () => {
     const end = vi.fn()
     const t = new WakeTurns(end)

@@ -11,6 +11,7 @@ import { backOff, suggest } from './learning'
 import { BASE_IMPORTANCE, decide } from './policy'
 import { ReachLimiter } from './reach'
 import { buildSnapshot, snapshotChanged } from './snapshot'
+import { WakesInFlight } from './wakesInFlight'
 import type { Transition } from './offers'
 import type { Brief } from './slackFormat'
 
@@ -45,9 +46,7 @@ export class Engine {
   private held: Offer[] = []
   private readonly reachOf = new Map<string, Reach>()
   private readonly limiter: ReachLimiter
-  private routine: Routine | null = null
-  /** Wakes sent whose turn has not ended. The routine marker is trusted only when the routine's is the one turn. */
-  private inFlight = 0
+  private readonly wakes = new WakesInFlight()
   /** Routines and check-backs that fell due, and edit answers given, during a pause; sent once when it ends. */
   private dueDuringPause: Signal[] = []
   private editsDuringPause: { offerId: string; text: string }[] = []
@@ -171,18 +170,18 @@ export class Engine {
   }
 
   turnEnded(): void {
-    this.inFlight = Math.max(0, this.inFlight - 1)
-    if (this.inFlight === 0) this.routine = null
+    this.wakes.ended()
   }
 
   /** The routine whose turn is running, for the gate's `routineAllowsInvestigate`; null when another turn may overlap it. */
-  currentRoutine(): Routine | null { return this.inFlight === 1 ? this.routine : null }
+  currentRoutine(): Routine | null { return this.wakes.routine }
 
   /**
    * A consent Regent rests on was withdrawn: its timers stop and what it was holding (waiting, batched,
    * kept signals, edits and routines due during a pause) is dropped. The minute tick keeps running.
    */
   quiet(): void {
+    this.wakes.quiet()
     for (const t of [...this.recheckTimers, this.batchTimer, this.pauseTimer]) if (t !== null) this.d.clearTimer(t)
     this.recheckTimers.clear()
     this.batchTimer = null
@@ -194,8 +193,6 @@ export class Engine {
     this.held = []
     this.dueDuringPause = []
     this.editsDuringPause = []
-    // The running routine's turn loses what its routine allowed; the count still falls as turns end, so a routine woken meanwhile sees the overlap.
-    this.routine = null
   }
 
   dispose(): void {
@@ -240,13 +237,15 @@ export class Engine {
     this.batch = []
     if (items.length === 0) return
     const reach = highestReach(items.map((i) => i.reach))
+    const quieted = this.wakes.untilQuiet()
     let sent = false
     try {
       sent = await this.wakeWith({ kind: 'signals', of: items.map((i) => i.signal.kind) }, () => signalsWake(reach, this.snapshot(items.map((i) => i.signal))), null, signalsLabel(reach))
     } catch (e) {
       log.warn('proactive', 'waking Regent failed; the signals wait for the next wake', { error: errorMessage(e) })
     }
-    if (!sent) this.kept = items.slice(-KEPT_MAX)
+    // A wake may wait for another turn to end, so signals may have been kept meanwhile.
+    if (!sent && !quieted()) this.kept = [...items, ...this.kept].slice(-KEPT_MAX)
   }
 
   private async special(s: Signal): Promise<void> {
@@ -291,21 +290,20 @@ export class Engine {
     if (sent && review) this.lastReview = snap
   }
 
-  /** Any wake that is not the routine's own clears the routine marker; the routine's sets it only when it is the one wake in flight. */
   private async wakeWith(what: WakeLogged, text: () => string, routine: Routine | null = null, shown?: string): Promise<boolean> {
     if (this.disposed || this.paused() || !this.d.allows('proactiveRegent')) return false
-    this.routine = routine !== null && this.inFlight === 0 ? routine : null
-    this.inFlight += 1
+    const given = this.wakes.begin(routine)
     try {
       // Only a wake whose text holds a snapshot moves the settled mark on.
       this.snapshotAt = null
       const body = text()
+      const builtAt = this.snapshotAt
       log.info('proactive', 'wake', { ...what })
       await this.d.wake(body, shown)
-      if (this.snapshotAt !== null) this.settledSince = this.snapshotAt
+      if (builtAt !== null) this.settledSince = Math.max(this.settledSince ?? builtAt, builtAt)
+      given()
     } catch (e) {
-      this.inFlight -= 1
-      if (this.inFlight === 0) this.routine = null
+      this.wakes.ended()
       throw e
     }
     return true
