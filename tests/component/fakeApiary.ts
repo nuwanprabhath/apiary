@@ -128,6 +128,7 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     remoteHostProbes: [],
     projects,
     sessions,
+    unscanned: [],
     imported: new Set(opts.imported === 'none' ? [] : sessions.map((s) => s.sessionId)),
     archived: new Set(),
     settings: { ...DEFAULT_SETTINGS, ...opts.settings },

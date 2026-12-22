@@ -364,6 +364,7 @@ export async function buildLoopbackWorld(
     windowsClosed: () => loopback.windowsClosed,
     rightClick: (params: ContextMenuParamsLike) => { for (const fn of loopback.contextMenuListeners) fn({}, params) },
     outside: {
+      writeSession: async (sessionId, title) => { makeSession(projects, STD.csv.slug, { sessionId, cwd: workA, title }) },
       clickWindowClose: () => { fakeWindow.close(); return Promise.resolve() },
       linkOutsideHome: async (name) => {
         const elsewhere = mkdtempSync(join(tmpdir(), 'apiary-contract-elsewhere-'))

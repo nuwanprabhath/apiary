@@ -80,6 +80,13 @@ describe('ui polish', () => {
     expect(Math.abs(before.width - after.width)).toBeLessThan(2)
   })
 
+  it('the refresh button shows a session written since the last scan', async () => {
+    const { fake } = await renderApp()
+    fake.state.unscanned.push({ sessionId: '99999999-9999-9999-9999-999999999999', title: 'Written since', projectPath: '/fixture/work-a' })
+    await userEvent.click(page.getByTestId('sidebar-refresh'))
+    await expect.element(page.getByTestId('session-item').filter({ hasText: 'Written since' })).toBeVisible()
+  })
+
   it('the buttons in a dialog footer are the same size as each other', async () => {
     // Regression: every group of buttons in the app used to carry its own padding, so a Cancel
     // and a Save sitting side by side were visibly different heights. They now resolve one set of

@@ -218,7 +218,7 @@ async function stopTracingAndScreenshot(app: ElectronApplication, page: Page): P
  * app's own startup scan picks them up the same way it picks up the standard four. A session
  * written to disk only after launch is picked up either by the filesystem watcher's debounced
  * rescan, or by clicking "Refresh" in the UI, which now triggers a real rescan of disk (not just
- * a re-fetch of whatever the store already holds). Each entry needs its own project `slug`; `cwd` is
+ * a re-fetch of whatever the store already holds). Each entry names its project `slug`; `cwd` is
  * derived from the slug and created automatically (the caller cannot know `home`, the throwaway
  * root this function creates, ahead of time), so `cwd` is omitted from `FixtureOptions` here.
  */

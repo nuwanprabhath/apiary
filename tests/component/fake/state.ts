@@ -179,6 +179,8 @@ export interface FakeState {
   remoteHostProbes: boolean[]
   projects: FakeProject[]
   sessions: FakeSession[]
+  /** Sessions on disk since the last scan: `refresh` finds them, into folders already imported. */
+  unscanned: FakeSession[]
   imported: Set<string>
   /** Removed from the tree (main archives; the session stays discovered and imported). */
   archived: Set<string>

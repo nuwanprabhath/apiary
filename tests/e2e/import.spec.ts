@@ -4,8 +4,7 @@ import { launchApiary, relaunchApiary, type Harness } from './helpers'
 /**
  * Most of the import dialog's behaviour moved to tests/component/import.test.tsx, driven against
  * the fake `window.apiary`. What is left here needs the real disk: a filesystem watcher picking up
- * a session written after launch, a real rescan racing that watcher, a real relaunch to prove a
- * setting survives it, and clicking the native scrollbar's own arrow buttons (unreliable to
+ * a session written after launch, a real relaunch to prove a setting survives it, and clicking the native scrollbar's own arrow buttons (unreliable to
  * automate outside a real launch — see the component test file for what was measured).
  */
 
@@ -39,29 +38,6 @@ test.describe('default fixture (one session per group)', () => {
     })
 
     await expect(h.page.getByTestId('session-item')).toHaveCount(2, { timeout: 10000 })
-  })
-
-  // @serial: it proves which path answered by timing (well inside the watcher's 1.5 s window), and
-  // under three other apps' load the button's own rescan can take longer than that margin.
-  test('the sidebar Refresh button rescans disk immediately, without waiting for the watcher (Finding 2)', { tag: '@serial' }, async () => {
-    await openImportDialog(h)
-    const workAGroup = h.page.getByTestId('import-group').filter({ hasText: h.workdir })
-    await workAGroup.getByTestId('import-group-checkbox').check()
-    await h.page.getByTestId('import-confirm').click()
-    await expect(h.page.getByTestId('session-item')).toHaveCount(1)
-
-    const { makeSession } = await import('../fixtures/makeSession')
-    makeSession(h.projectsRoot, '-work-a', {
-      sessionId: '99999999-9999-9999-9999-999999999999',
-      cwd: h.workdir,
-      title: 'Picked up by the Refresh button',
-    })
-
-    await h.page.getByTestId('sidebar-refresh').click()
-    // The watcher's own debounce+settle window is at least 1500ms (1000ms debounce plus a
-    // 500ms awaitWriteFinish stability threshold), so a pass within well under that margin
-    // can only be the button's own rescan, not the watcher happening to fire in the background.
-    await expect(h.page.getByTestId('session-item')).toHaveCount(2, { timeout: 900 })
   })
 })
 

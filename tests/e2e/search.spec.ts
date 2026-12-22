@@ -79,13 +79,19 @@ test('settings reports how much has been indexed, and can rebuild it', async () 
  * unusable.
  */
 const SCALE = 400
+/**
+ * The folders they are spread over. The first window waits for the first scan, which starts git in
+ * each folder: a folder per session made that 30 s on a Mac with a virus scanner, for a measurement
+ * that is about rows.
+ */
+const FOLDERS = 40
 
 test('the search box keeps up with typing, with a realistic number of sessions', { tag: '@serial' }, async () => {
   // The reported bug: typing "test" stalls at "te" and the rest of the word lands seconds later.
   // Seeded before launch, which is the only point the scan picks new project folders up.
   const many = await launchApiary({
     extraSessions: Array.from({ length: SCALE }, (_, i) => ({
-      slug: `-bulk-${String(i)}`,
+      slug: `-bulk-${String(i % FOLDERS)}`,
       sessionId: `bulk${String(i).padStart(4, '0')}-0000-4000-8000-${String(i).padStart(12, '0')}`,
       title: `Test session number ${String(i)} about exports and pipelines`,
       firstPrompt: `work item ${String(i)}`,

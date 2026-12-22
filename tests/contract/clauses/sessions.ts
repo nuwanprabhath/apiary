@@ -64,6 +64,14 @@ export function defineSessionClauses(ctx: Ctx): void {
       expect(titles(await ctx.api.tree())).toEqual([...STANDARD_TITLES].sort())
     })
 
+    it('refresh finds a session written since the last scan, which no call shows before it', async () => {
+      await ctx.api.importSessions([], [ctx.bridge.folders.workA])
+      await ctx.bridge.outside.writeSession(UNKNOWN_SESSION, 'Written since')
+      expect(sessionOf(await ctx.api.tree(), UNKNOWN_SESSION)).toBeUndefined()
+      await ctx.api.refresh()
+      expect(sessionOf(await ctx.api.tree(), UNKNOWN_SESSION)?.session.title).toBe('Written since')
+    })
+
     it('a session some other process is running is live in the tree and has a conflict naming it; one nobody runs has none', async () => {
       expect(sessionOf(await ctx.api.tree(), STD.csv.id)?.session.isLive).toBe(false)
       expect(await ctx.api.checkConflict(STD.csv.id)).toBeNull()

@@ -43,6 +43,8 @@ export interface Bridge {
   rightClick(params: ContextMenuParamsLike): void
   /** What happens in the world outside the app, which no call can cause. */
   outside: {
+    /** Claude writes a new session's file in work-a. Nothing watches the disk here, so only a rescan can find it. */
+    writeSession(sessionId: string, title: string): Promise<void>
     /** The person clicks the window's X (or presses Cmd+W): the operating system asks it to close. */
     clickWindowClose(): Promise<void>
     /** A link named `name` appears in home that leads to a folder outside it. */

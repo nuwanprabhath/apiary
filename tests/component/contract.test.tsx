@@ -59,6 +59,7 @@ defineBridgeContract('fakeApiary', async ({ imported = true, longSessionMessages
     windowsClosed: () => fake.state.windowCloseConfirms + fake.state.windowsClosedAtOnce,
     rightClick: (params: ContextMenuParamsLike) => { fake.emit('contextMenuRequested', contextMenuRequestFrom(params)) },
     outside: {
+      writeSession: (sessionId, title) => { fake.state.unscanned.push({ sessionId, title, projectPath: '/fixture/work-a' }); return Promise.resolve() },
       // As main's CloseGuard: a window with two tabs or more asks first, while the setting is on.
       clickWindowClose: () => {
         const tabs = fake.state.tabs.filter((t) => t.windowNumber === THIS_WINDOW.number).length

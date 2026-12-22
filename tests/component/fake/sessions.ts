@@ -95,7 +95,10 @@ export function sessionsApi(env: Env): SessionsApi {
     // Real main sends mrStatusesInvalidated on refresh, not treeChanged (ipc.ts) — the caller
     // re-fetches the tree from the invoke's own return value (Sidebar.tsx's reloadNow), not from
     // an event.
-    refresh: async () => { emit('mrStatusesInvalidated') },
+    refresh: async () => {
+      for (const s of state.unscanned.splice(0)) { state.sessions.push(s); state.imported.add(s.sessionId) }
+      emit('mrStatusesInvalidated')
+    },
     tree: async () => tree(),
     discovered: async (): Promise<DiscoveredSession[]> => state.sessions.map((s) => ({
       sessionId: asSessionId(s.sessionId), projectPath: s.projectPath, title: s.title,
