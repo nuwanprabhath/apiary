@@ -105,6 +105,13 @@ module.exports = {
   forbidden: [
     ...mainDomainEdges,
     {
+      name: 'one-claude-process',
+      severity: 'error',
+      comment: 'A chat or a resident does not spawn, read or stop claude itself: that is ClaudeProcess (src/main/chat/claudeProcess.ts). Give it a ClaudeRun and its events.',
+      from: { path: '^src/main/(chat|residents)/', pathNot: '^src/main/chat/claudeProcess\\.ts$' },
+      to: { path: '^src/main/exec/spawnLoginShell\\.ts$', dependencyTypesNot: ['type-only'] },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       comment: 'A cycle makes load order matter and hides which module owns what. Move the shared piece down a layer (often to src/shared).',

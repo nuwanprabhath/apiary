@@ -4,32 +4,18 @@ import {
   emptyChatState, type ChatDecision, type ChatEffort, type ChatElicitationAnswer, type ChatModel, type ChatPermissionMode, type ChatState,
 } from '@shared/domain/chat'
 import type { DeathCause } from '../exec/processIsolation'
-import type { PipedLoginShell } from '../exec/spawnLoginShell'
 import type { LaunchExtra, LaunchPolicy } from '../pty/resumeCommand'
 import { fireAndForget } from '../log/fireAndForget'
-import { log } from '../log/logger'
 import type { McpAnswer, McpRequest } from '@shared/domain/mcp'
+import { CHAT_STOPPED, ClaudeProcess, EMIT_EVERY_MS, type ClaudeExit, type ClaudeRun } from './claudeProcess'
 import { mcpControl, mcpServersOf, mcpSignInOf } from './mcpProtocol'
-import { rateLimitsOf, type ReportedLimits } from './rateLimits'
+import type { ReportedLimits } from './rateLimits'
 import {
-  appliedOf, commandsOf, contextUsageOf, elicitationReply, modelsOf, controlLine, parseLine, permissionReply, permissionRequestOf, reduce, userLine, type Line, type PendingPermission,
+  appliedOf, commandsOf, contextUsageOf, elicitationReply, modelsOf, controlLine, permissionReply, permissionRequestOf, reduce, userLine, type Line, type PendingPermission,
 } from './protocol'
 
-/** How often a burst of streamed text reaches the window: often enough to read as live. */
-export const EMIT_EVERY_MS = 120
-/** How much of stderr is kept, to say why a process stopped. */
-export const STDERR_TAIL = 2000
-/** How long a stopped process gets to exit before it is killed outright. */
-export const STOP_GRACE_MS = 3000
-/**
- * How long after claude answers an interrupt its turn's `result` may still come. A turn it stops
- * ends at once, its `result` right behind the answer; with no turn running, claude answers and
- * sends nothing more (measured on 2.1.302).
- */
-export const INTERRUPT_SETTLE_MS = 2000
 /** The end of a turn claude never ended, applied as its own `result` would be. */
 const SETTLED_BY_STOP = { type: 'result', subtype: 'error_during_execution', is_error: true } as const
-
 
 /** What a chat was started with, kept so it can be started again under another account. */
 export interface ChatLaunch {
@@ -39,146 +25,71 @@ export interface ChatLaunch {
   account: AccountId
 }
 
-/**
- * One session's `claude` process in chat mode. Turns its stdout into `ChatState` (protocol.ts does
- * the reading) and the window's actions into lines on its stdin.
- */
 /** The reason in a control request's error answer. */
 function errorOf(answer: Line): string {
   return typeof answer.error === 'string' && answer.error !== '' ? answer.error : 'claude did not answer'
 }
 
-/** A line longer than this (in characters) is dropped: no stream-json event is that large. */
-export const MAX_STREAM_LINE_CHARS = 64 * 1024 * 1024
-
 /**
- * Splits a stream into lines in time linear in its length: the unterminated tail is kept as parts,
- * and only each new chunk is searched for a newline.
+ * One session's chat. Turns what its `ClaudeProcess` prints into `ChatState` (protocol.ts does the
+ * reading) and the window's actions into lines for it.
  */
-export class LineBuffer {
-  /** Characters searched for a newline so far. */
-  scanned = 0
-  private parts: string[] = []
-  private length = 0
-  private discarding = false
-
-  constructor(private readonly onDropped: (length: number) => void = () => {}) {}
-
-  push(chunk: string): string[] {
-    const lines: string[] = []
-    let start = 0
-    for (;;) {
-      const newline = chunk.indexOf('\n', start)
-      this.scanned += (newline < 0 ? chunk.length : newline) - start
-      if (newline < 0) break
-      const piece = chunk.slice(start, newline)
-      const total = this.length + piece.length
-      if (this.discarding || total > MAX_STREAM_LINE_CHARS) {
-        this.onDropped(total)
-      } else {
-        this.parts.push(piece)
-        lines.push(this.parts.length === 1 ? piece : this.parts.join(''))
-      }
-      this.parts = []
-      this.length = 0
-      this.discarding = false
-      start = newline + 1
-    }
-    const rest = start === 0 ? chunk : chunk.slice(start)
-    if (rest === '') return lines
-    this.length += rest.length
-    if (this.discarding) return lines
-    if (this.length > MAX_STREAM_LINE_CHARS) {
-      this.parts = []
-      this.discarding = true
-    } else this.parts.push(rest)
-    return lines
-  }
-}
-
 export class ChatSession {
   /** Set by `ChatManager.start`, which owns what a process was launched with. */
   launch: ChatLaunch | null = null
   private state: ChatState
   private readonly pending = new Map<string, PendingPermission>()
-  private readonly lines = new LineBuffer((length) => { log.warn('chat', `dropped an output line of ${length} characters`) })
-  private stderr = ''
+  private readonly claude: ClaudeProcess
   private emitTimer: NodeJS.Timeout | null = null
-  /** Set by `stop()`: an exit we asked for is never an error, whatever code claude exits with
-   *  (it exits 143 on SIGTERM rather than dying of the signal). */
-  private stopping = false
-  private readonly exited: Promise<void>
-  /** Our own control requests waiting for claude's `control_response`, by request id. */
-  private readonly awaiting = new Map<string, (response: Line) => void>()
   /** Queued messages whose Send now stopped a turn: written when its result arrives, not into it. */
   private readonly sendNowIds = new Set<string>()
 
   constructor(
     public sessionId: SessionId,
-    private readonly proc: PipedLoginShell,
+    run: ClaudeRun,
     private readonly onChange: (state: ChatState) => void,
     /** Claude moved the chat onto a new session (`/clear`); the manager re-files it. */
     private readonly onRekey: (from: SessionId, to: SessionId) => void = () => {},
     /** Claude reported the account's limits (`rate_limit_event`). */
-    private readonly onLimits: (limits: ReportedLimits) => void = () => {},
+    onLimits: (limits: ReportedLimits) => void = () => {},
   ) {
     // Ready to take a message the moment it exists: stdin is buffered until claude reads it.
     this.state = { ...emptyChatState(sessionId), status: 'idle' }
-    const child = proc.child
-    child.stdout.setEncoding('utf8')
-    child.stdout.on('data', (chunk: string) => { this.read(chunk) })
-    child.stderr.setEncoding('utf8')
-    child.stderr.on('data', (chunk: string) => { this.stderr = (this.stderr + chunk).slice(-STDERR_TAIL) })
-    // A write after the process has gone is reported here rather than thrown at the caller.
-    child.stdin.on('error', () => {})
+    this.claude = new ClaudeProcess(run, {
+      scope: 'chat', onLimits, onLines: (lines) => { this.read(lines) }, onExit: (exit) => { this.ended(exit) },
+    })
     // claude's model list (what the picker offers) comes in its answer to `initialize`.
-    // `request` never rejects (it resolves an error line instead), so what `fireAndForget` can log
+    // `ClaudeProcess.request` never rejects (it resolves an error line instead), so what `fireAndForget` can log
     // here is the handler itself throwing.
     // `promptSuggestions` asks for a `prompt_suggestion` after each turn, as the VS Code extension does.
-    fireAndForget(this.request({ subtype: 'initialize', promptSuggestions: true }).then((r) => {
+    fireAndForget(this.claude.request({ subtype: 'initialize', promptSuggestions: true }).then((r) => {
       const models = modelsOf(r.response)
       const commands = commandsOf(r.response)
       this.update({ ...this.state, models: models ?? this.state.models, commands: commands ?? this.state.commands }, true)
       // The ring shows from the start: a resumed session's context is already full of it.
       this.refreshContext()
     }), 'chat')
-    // `exited` settles on the process ending *or* failing to start (`spawnLoginShell`), so a chat
-    // whose shell cannot be run still ends as `exited` rather than leaving `stop()` waiting.
-    this.exited = proc.exited.then(({ code, signal, error, cause }) => {
-      const clean = error === undefined && (this.stopping || code === 0)
-      this.update({
-        ...this.state,
-        status: 'exited',
-        streaming: null,
-        turnStartedAt: null,
-        permissions: [],
-        elicitations: [],
-        error: clean ? null : (error !== undefined
-          ? `claude could not be started: ${error.message}`
-          : (killedText(cause) ?? (this.stderr.trim().split('\n').slice(-3).join('\n') || `claude exited (${String(code ?? signal)})`))),
-      }, true)
-      for (const reject of this.awaiting.values()) reject({ subtype: 'error', error: 'claude exited' })
-      this.awaiting.clear()
-    })
   }
 
-  /** Sends a control request and resolves with claude's answer (`response`, `subtype`, `error`). */
-  private request(request: Line): Promise<Line> {
-    const id = randomUUID()
-    return new Promise((resolve) => {
-      this.awaiting.set(id, resolve)
-      try {
-        this.write(controlLine(id, request))
-      } catch {
-        this.awaiting.delete(id)
-        resolve({ subtype: 'error', error: 'This chat has stopped' })
-      }
-    })
+  /** An exit `stop` asked for is never an error, whatever code claude exits with (143 on SIGTERM, rather than dying of the signal). */
+  private ended({ code, signal, error, cause, stopped, stderr }: ClaudeExit): void {
+    const clean = error === undefined && (stopped || code === 0)
+    this.update({
+      ...this.state,
+      status: 'exited',
+      streaming: null,
+      turnStartedAt: null,
+      permissions: [],
+      elicitations: [],
+      error: clean ? null : (error !== undefined
+        ? `claude could not be started: ${error.message}`
+        : (killedText(cause) ?? (stderr.trim().split('\n').slice(-3).join('\n') || `claude exited (${String(code ?? signal)})`))),
+    }, true)
   }
 
   /** Re-reads which model and effort are really in effect — after init, and after any change. */
   private refreshApplied(): void {
-    fireAndForget(this.request({ subtype: 'get_settings' }).then((r) => {
+    fireAndForget(this.claude.request({ subtype: 'get_settings' }).then((r) => {
       if (r.subtype !== 'success') return
       const { model, effort } = appliedOf(r.response)
       this.update({ ...this.state, model: model ?? this.state.model, effort }, true)
@@ -187,6 +98,7 @@ export class ChatSession {
 
   get current(): ChatState { return this.state }
   get running(): boolean { return this.state.status !== 'exited' }
+  get pid(): number | null { return this.claude.pid }
 
   send(text: string): void {
     this.write(userLine(text))
@@ -226,7 +138,7 @@ export class ChatSession {
   }
 
   private startSendNow(state: ChatState, texts: string[]): ChatState {
-    if (texts.length === 0 || !this.writable) return state
+    if (texts.length === 0 || !this.claude.writable) return state
     for (const text of texts) this.write(userLine(text))
     return { ...state, status: 'busy', error: null, turnStartedAt: Date.now() }
   }
@@ -234,7 +146,7 @@ export class ChatSession {
   /** Re-reads how full the context is — at the start, and after every turn. The window's size is
    *  only otherwise known from a turn's `result`, which a long first turn keeps the ring waiting for. */
   private refreshContext(): void {
-    fireAndForget(this.request({ subtype: 'get_context_usage' }).then((r) => {
+    fireAndForget(this.claude.request({ subtype: 'get_context_usage' }).then((r) => {
       const usage = r.subtype === 'success' ? contextUsageOf(r.response) : null
       if (usage !== null) this.update({ ...this.state, contextUsed: usage.used, contextWindow: usage.window }, true)
     }), 'chat')
@@ -248,8 +160,7 @@ export class ChatSession {
    */
   interrupt(): void {
     const turn = this.state.turnStartedAt
-    fireAndForget(this.request({ subtype: 'interrupt' }).then(async () => {
-      await new Promise((r) => setTimeout(r, INTERRUPT_SETTLE_MS))
+    fireAndForget(this.claude.interrupt().then(() => {
       if (this.state.status !== 'busy' || this.state.turnStartedAt !== turn) return
       this.update(this.consume(SETTLED_BY_STOP, this.state).next, true)
     }), 'chat')
@@ -262,11 +173,11 @@ export class ChatSession {
   async mcp(request: McpRequest): Promise<McpAnswer> {
     let signIn = null
     if (request.kind !== 'status') {
-      const done = await this.request(mcpControl(request))
+      const done = await this.claude.request(mcpControl(request))
       if (done.subtype !== 'success') throw new Error(errorOf(done))
       if (request.kind === 'authenticate') signIn = mcpSignInOf(request.server, done.response)
     }
-    const status = await this.request(mcpControl({ kind: 'status' }))
+    const status = await this.claude.request(mcpControl({ kind: 'status' }))
     const servers = status.subtype === 'success' ? mcpServersOf(status.response) : null
     if (servers === null) throw new Error(errorOf(status))
     return { servers, signIn }
@@ -278,17 +189,17 @@ export class ChatSession {
   }
 
   setModel(model: ChatModel): void {
-    void this.request({ subtype: 'set_model', model }).then(() => { this.refreshApplied() })
+    void this.claude.request({ subtype: 'set_model', model }).then(() => { this.refreshApplied() })
   }
 
   /** Stops one background task; claude's list follows with `background_tasks_changed`. */
   async stopTask(taskId: string): Promise<void> {
-    const answer = await this.request({ subtype: 'stop_task', task_id: taskId })
+    const answer = await this.claude.request({ subtype: 'stop_task', task_id: taskId })
     if (answer.subtype !== 'success') throw new Error(errorOf(answer))
   }
 
   setEffort(effort: ChatEffort): void {
-    void this.request({ subtype: 'apply_flag_settings', settings: { effortLevel: effort } }).then(() => { this.refreshApplied() })
+    void this.claude.request({ subtype: 'apply_flag_settings', settings: { effortLevel: effort } }).then(() => { this.refreshApplied() })
   }
 
   respond(requestId: string, decision: ChatDecision): void {
@@ -314,31 +225,18 @@ export class ChatSession {
     this.update({ ...this.state, elicitations: this.state.elicitations.filter((e) => e.requestId !== requestId) }, true)
   }
 
-  /** Ends the process: SIGTERM, then SIGKILL if it has not gone after a grace period. */
-  async stop(): Promise<void> {
-    if (!this.running) return
-    this.stopping = true
-    this.proc.child.stdin.end()
-    await this.proc.stop(STOP_GRACE_MS)
-    await this.exited
-  }
+  async stop(): Promise<void> { await this.claude.stop() }
 
-  /** False from the moment `stop` ends stdin: a line written then would reach no claude. */
-  private get writable(): boolean { return this.running && !this.stopping }
-
+  /** Throws once the chat is stopping: a line written then would reach no claude. */
   private write(line: Line): void {
-    if (!this.writable) throw new Error('This chat has stopped')
-    this.proc.child.stdin.write(`${JSON.stringify(line)}\n`)
+    if (!this.claude.writable) throw new Error(CHAT_STOPPED)
+    this.claude.write(line)
   }
 
-  private read(chunk: string): void {
+  private read(lines: Iterable<Line>): void {
     let next = this.state
     let urgent = false
-    for (const line of this.lines.push(chunk)) {
-      const event = parseLine(line)
-      if (event === null) continue
-      const limits = rateLimitsOf(event)
-      if (limits !== null) this.onLimits(limits)
+    for (const event of lines) {
       const step = this.consume(event, next)
       next = step.next
       urgent ||= step.urgent
@@ -350,13 +248,6 @@ export class ChatSession {
   private consume(event: Line, current: ChatState): { next: ChatState; urgent: boolean } {
     let next = current
     let urgent = false
-    if (event.type === 'control_response') {
-      const response = event.response as Line | undefined
-      const id = typeof response?.request_id === 'string' ? response.request_id : null
-      const waiter = id !== null ? this.awaiting.get(id) : undefined
-      if (waiter !== undefined && id !== null) { this.awaiting.delete(id); waiter(response ?? {}) }
-      return { next, urgent }
-    }
     if (event.type === 'system' && event.subtype === 'init') {
       // `/clear` starts a new conversation in the same process: claude says so by initialising
       // under a new session id. Everything after it belongs to that session, not this one.

@@ -11,10 +11,15 @@ message sent mid-turn, subagent messages) are in [`src/main/CLAUDE.md`](../CLAUD
   permission default), the actions, `terminalBusy`, `reload` (start the session's claude again for
   new MCP servers), `/clear` adoption, per-window delivery and pruning of exited chats.
 - `chatManager.ts`: `ChatManager`. The chats by session id. Holds processes; decides nothing.
-- `chatSession.ts`: `ChatSession`. One `claude` process; stdout to `ChatState`, actions to stdin.
+- `chatSession.ts`: `ChatSession`. One chat: what claude prints to `ChatState`, actions to lines for it.
+- `claudeProcess.ts`: `ClaudeProcess`, the one owner of a long-lived stream-json `claude`, under chats and
+  residents (`ResidentChat`) alike: spawn, lines (`lineBuffer.ts`), stderr, control requests and their
+  answers, interrupt, limits, stop, one `onExit`. It decides nothing, and has no mode for either owner:
+  what a line or an exit means, and permission prompts (a chat drops its open ones at a `result`, a
+  resident does not), stay with the owner.
 - `protocol.ts`: the stream-json protocol, pure. Read its header before changing anything.
 - `rateLimits.ts`: `rateLimitsOf`, the account's limits from the `rate_limit_event` claude prints each turn;
-  `ChatManager` and `ResidentChat` hand them on (`onLimits`) to the Claude usage item's `UsageFeed.reported`.
+  `ClaudeProcess` reads them, and `ChatManager` and `ResidentChat` hand them on (`onLimits`) to the Claude usage item's `UsageFeed.reported`.
 - `mcpProtocol.ts`: the MCP control requests behind the `/mcp` card (`ChatSession.mcp`), pure.
 - `startMode.ts`: `chatStartMode`, the permission mode a chat starts in.
 
@@ -34,7 +39,7 @@ message sent mid-turn, subagent messages) are in [`src/main/CLAUDE.md`](../CLAUD
   (`restrictedMode`). A new start path asks the policy too.
 - **`[From Regent]` is added in one place, `SessionDriver`**, and a person's text has a leading one
   neutralised (`neutraliseFromRegent`) in the `chatSend`, `sendPrompt` and `ptyWrite` handlers.
-- **Starting the process**: only through `spawnLoginShell`. Never `child_process` here (`no-raw-subprocess`).
+- **Starting the process**: only `new ClaudeProcess` (the `one-claude-process` rule in `.dependency-cruiser.cjs`).
 - **Who hears a state**: `ChatService.onChanged` sends `chatChanged` to attached windows and
   announces `chatLifecycle` to all. Do not call `broadcast` for chat state.
 - **Construction**: `ChatManager` and `ChatService` are built in `createContainer` only.
@@ -43,6 +48,9 @@ message sent mid-turn, subagent messages) are in [`src/main/CLAUDE.md`](../CLAUD
 
 - `tests/unit/chatProtocol.test.ts`: the reducer, from recorded lines.
 - `tests/unit/chatService.test.ts`: take-over, adoption, per-window delivery, pruning.
+- `tests/unit/claudeProcess.test.ts`, `tests/unit/chatSessionProcess.test.ts` (and the resident's
+  `tests/unit/residents/residentChatProcess.test.ts`): the process on a claude the test scripts byte by
+  byte (`tests/fixtures/scriptedClaude.ts`).
 - `tests/unit/chatSpawnError.test.ts`: a spawn that fails ends the chat as `exited`.
 - `tests/integration/chatManager.test.ts`, `tests/integration/chatStartMode.test.ts`: a real process
   (`tests/fixtures/fake-claude-chat.mjs`) and the settings files.
@@ -52,11 +60,11 @@ message sent mid-turn, subagent messages) are in [`src/main/CLAUDE.md`](../CLAUD
 
 - **Non-JSON lines are normal.** A login shell can print before `exec`; `parseLine` returns null.
 - **Our own `stop()` is never an error.** claude exits 143 on SIGTERM instead of dying of the
-  signal, so `ChatSession` sets `stopping` and treats any exit after it as clean.
+  signal, so `ClaudeExit.stopped` says `stop` asked for it and `ChatSession` treats that exit as clean.
 - **`exited` is final.** `ChatSession.update` ignores everything after it: a reply to a request that
   was in flight (`initialize`) settles after the exit and used to emit the exited state again, so
   `chatLifecycle {running:false}` went out twice. A new run is a new `ChatSession`.
-- **A failed start must still end the chat.** `proc.exited` settles on spawn errors too; without
+- **A failed start must still end the chat.** `ClaudeProcess.exited` settles on spawn errors too; without
   that, `stopAll` hangs and the app cannot quit. A stdin write after exit is swallowed by a listener.
 - **Two `claude`s on one session corrupt the file.** Stop the terminal before a chat starts and the
   chat before a terminal resumes; `checkConflict` must not count our own chat.

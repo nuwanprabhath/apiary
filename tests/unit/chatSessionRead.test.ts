@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LineBuffer, MAX_STREAM_LINE_CHARS } from '../../src/main/chat/chatSession'
+import { LineBuffer, MAX_STREAM_LINE_CHARS } from '../../src/main/chat/lineBuffer'
 
 describe('LineBuffer', () => {
   it('scans each delivered character once, however many chunks one line takes', () => {

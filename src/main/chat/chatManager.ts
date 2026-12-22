@@ -5,7 +5,7 @@ import type { McpAnswer, McpRequest } from '@shared/domain/mcp'
 import type { LaunchAccounts } from '../accounts/accountService'
 import { buildChatCommand } from '../pty/resumeCommand'
 import type { ProcessIsolation } from '../exec/processIsolation'
-import { spawnLoginShell, type LoginShellSpawn } from '../exec/spawnLoginShell'
+import type { LoginShellSpawn } from '../exec/spawnLoginShell'
 import { log } from '../log/logger'
 import { ChatSession, type ChatLaunch } from './chatSession'
 
@@ -16,7 +16,7 @@ export interface ChatManagerDeps {
   claudeBin: () => string | undefined
   accounts: LaunchAccounts
   onChange: (state: ChatState) => void
-  /** Injectable for tests; the chat runs `command` in a login shell (`spawnLoginShell`), as terminals do. */
+  /** Injectable for tests; the chat runs `command` in a login shell, as terminals do. */
   spawn?: SpawnChat
   /** Runs each chat apart from Apiary, so a memory kill takes one chat, not the app (`exec/processIsolation.ts`). */
   isolation?: ProcessIsolation
@@ -86,11 +86,10 @@ export class ChatManager {
     const policy = opts.policy
     const command = buildChatCommand(sessionId, { claudeBin: this.deps.claudeBin(), ...flags }, extra)
     const isolation = this.deps.isolation
-    const proc = spawnLoginShell({
-      command, cwd, extraEnv: { ...this.deps.accounts.launchEnv(account), ...policy?.env },
+    const session = new ChatSession(sessionId, {
+      command, cwd, env: { ...this.deps.accounts.launchEnv(account), ...policy?.env }, spawn: this.deps.spawn,
       ...(isolation !== undefined ? { isolate: { isolation, owner: { kind: 'chat', ref: sessionId } } } : {}),
-    }, this.deps.spawn)
-    const session = new ChatSession(sessionId, proc, (state) => {
+    }, (state) => {
       if (state.status === 'exited' && state.error !== null) log.warn('chat', 'exited', { sessionId: state.sessionId, error: state.error })
       this.deps.onChange(state)
     }, (from, to) => {
@@ -103,7 +102,7 @@ export class ChatManager {
     }, (limits) => { this.deps.onLimits?.(account, limits) })
     session.launch = { cwd, opts, account }
     this.sessions.set(sessionId, session)
-    log.info('chat', 'started', { sessionId, pid: proc.child.pid ?? null })
+    log.info('chat', 'started', { sessionId, pid: session.pid })
     this.deps.onChange(session.current)
     return session.current
   }

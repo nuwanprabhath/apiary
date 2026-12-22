@@ -22,7 +22,7 @@ import { ActiveTabsService } from '../../../src/main/terminals/activeTabsService
 import { SessionWatcher } from '../../../src/main/sessions/sessionWatcher'
 import { spawnLoginShell } from '../../../src/main/exec/spawnLoginShell'
 import { unscopedIsolation } from '../../../src/main/exec/processIsolation'
-import * as chatSessionModule from '../../../src/main/chat/chatSession'
+import * as lineBufferModule from '../../../src/main/chat/lineBuffer'
 import { IPC } from '@shared/ipc/contract'
 
 declare const gc: () => void
@@ -435,7 +435,7 @@ const scenarios: Record<string, () => Promise<unknown>> = {
         return n
       })
       // The app's own reader, where the tree has it (`current` above is the reader it replaced).
-      const LineBuffer = (chatSessionModule as Record<string, unknown>).LineBuffer as (new () => { push(chunk: string): string[] }) | undefined
+      const LineBuffer = (lineBufferModule as Record<string, unknown>).LineBuffer as (new () => { push(chunk: string): string[] }) | undefined
       const app = LineBuffer === undefined ? null : await measure(async () => {
         const buffer = new LineBuffer(); let n = 0
         for (const chunk of chunks) {
