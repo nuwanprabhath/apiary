@@ -26,7 +26,7 @@ back to the task's thread.
     `answered`, or `notReceived` (its claude ended first), or `refused` (nothing went). A chat says so through its queue; a terminal
     holding a message is looked at every 10 s. What the last run left `sent` is judged at start from the transcript (`takenIn.ts`).
     Regent is told of a `notReceived` message once (`notReceived.ts`: in the "stopped" event when that goes to it, else a
-    `[Messages not received]` note), and **nothing here ever sends a message again**. The log gets ids and states only.
+    `[Messages not received]` note), and **nothing here ever sends a message again**. A note Regent accepted counts as told: `residents/keptNotes.ts` carries it over a restart. The log gets ids and states only.
 - `deskControls.ts`: the `DriveControl` / `SlackControl` adapters over the driver and the bridge.
 - `commands.ts` (order 10): a top-level `status` and a `stop` reply in a task's thread, with no model.
 - `loginDesk.ts` (order 15): the sign-ins from Slack, one at a time: it posts the program's page, takes the owner's next
