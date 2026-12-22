@@ -253,6 +253,7 @@ export const CHANNEL_SCOPES = {
   openRemoteDialog: 'local',
   remoteStatus: 'local',
   remoteStatusNow: 'local',
+  remoteConnecting: 'local',
   remoteHosts: 'local',
   remoteForgetHost: 'local',
   remoteHostsChanged: 'local',

@@ -283,6 +283,7 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     onContextMenuRequested: on('contextMenuRequested'),
     onOpenRemoteDialog: on('openRemoteDialog'),
     onRemoteStatus: on('remoteStatus'),
+    onRemoteConnecting: on('remoteConnecting'),
     onRemoteHostsChanged: on('remoteHostsChanged'),
     onRemoteClientsChanged: on('remoteClientsChanged'),
     onRemoteServerStateChanged: on('remoteServerStateChanged'),

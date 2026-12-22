@@ -7,6 +7,7 @@ import { isRecord } from '@shared/guards'
 import { log } from '../log/logger'
 import { encodeFrame, encodeHandshakeFrame, FrameDecoder } from './frames'
 import { contractHash, PROTOCOL_VERSION, type ClientMessage, type RemoteWindowLayout, type ResolveRequest, type Resolved, type ServerMessage } from './protocol'
+import { versionRefusal } from './versionRefusal'
 
 export interface RemoteConnectOptions {
   appVersion: string
@@ -101,7 +102,7 @@ export class RemoteConnection {
           } else if (message.t === 'refused') {
             const { reason } = message
             const pairing = reason === 'pairing-required' || reason === 'pairing-wrong' || reason === 'rate-limited'
-            fail(new Error(pairing ? pairingErrorMessage(reason, fallbackHost) : message.message))
+            fail(new Error(pairing ? pairingErrorMessage(reason, fallbackHost) : versionRefusal(message.message)))
           }
         }
       })

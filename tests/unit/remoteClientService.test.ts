@@ -7,6 +7,7 @@ import { RemoteClientService, type ClientConnection, type RemoteClientDeps } fro
 import type { SshTunnel } from '../../src/main/remote/sshTunnel'
 import type { DisconnectedListener } from '../../src/main/remote/remoteWindows'
 import { UNREACHABLE_PREFIX } from '../../src/main/remote/remoteConnection'
+import { stays } from '../fixtures/stays'
 
 vi.mock('electron', () => ({ ipcMain: { handle: () => {}, on: () => {} }, BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -75,10 +76,10 @@ describe('RemoteClientService', () => {
   it('asks for the home directory and forwards the socket with exactly the expected argv', async () => {
     const { service, exec, startTunnel } = setup()
     await service.connect('work-box')
-    expect(exec).toHaveBeenCalledWith('ssh', ['-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=10', '--', 'work-box', 'printf', '%s', '$HOME'], expect.any(String))
+    expect(exec).toHaveBeenCalledWith('ssh', ['-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=30', '--', 'work-box', 'printf', '%s', '$HOME'], expect.any(String))
     expect(startTunnel).toHaveBeenCalledWith(
       ['-N', '-o', 'ExitOnForwardFailure=yes', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=3',
-        '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=10',
+        '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=45',
         '-L', '/tmp/apiary-x/s:/home/me/.apiary/remote.sock'],
       'work-box', '/tmp/apiary-x')
   })
@@ -115,11 +116,95 @@ describe('RemoteClientService', () => {
     await expect(service.connect('work-box')).rejects.toThrow(expected)
   })
 
-  it('maps a timed-out ssh to "did not answer"', async () => {
+  it('says the setup took too long, not that the machine did not answer, when the first ssh call is stopped by its limit', async () => {
     const err = new Error('Command failed: ssh', { cause: { killed: true } })
     const { service } = setup({ exec: vi.fn(() => Promise.reject(err)) })
+    await expect(service.connect('work-box')).rejects.toThrow(/^Apiary could not set up the SSH connection to work-box in 1 second\. This computer or the network may be busy; try again\.$/)
+  })
+
+  it('says "did not answer" when ssh itself says the connection timed out', async () => {
+    const stderr = 'ssh: connect to host work-box port 22: Operation timed out'
+    const { service } = setup({ exec: vi.fn(() => Promise.reject(new Error(stderr, { cause: { killed: false } }))) })
     await expect(service.connect('work-box')).rejects.toThrow('work-box did not answer.')
   })
+
+  describe('a slow forward', () => {
+    afterEach(() => { vi.useRealTimers() })
+
+    it('is waited for 45 seconds, then says so', async () => {
+      vi.useFakeTimers()
+      const { service, tunnel } = setup({ socketExists: () => false })
+      let failed = ''
+      void service.connect('work-box').catch((e: unknown) => { failed = errorMessage(e) })
+      await vi.advanceTimersByTimeAsync(44_000)
+      expect(failed).toBe('')
+      expect(tunnel.stopFn).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(failed).toBe('Apiary could not set up the SSH connection to work-box in 45 seconds. This computer or the network may be busy; try again.')
+      expect(tunnel.stopFn).toHaveBeenCalled()
+    })
+
+    it('that appears late still connects', async () => {
+      vi.useFakeTimers()
+      let there = false
+      const { service, openWindow } = setup({ socketExists: () => there })
+      const connecting = service.connect('work-box')
+      await vi.advanceTimersByTimeAsync(40_000)
+      there = true
+      await vi.advanceTimersByTimeAsync(100)
+      await connecting
+      expect(openWindow).toHaveBeenCalled()
+    })
+  })
+
+  it('gives the forward a connect limit that does not cut its wait short', async () => {
+    const { service, startTunnel } = setup()
+    await service.connect('work-box')
+    expect(must(startTunnel.mock.calls[0])[0]).toContain('ConnectTimeout=45')
+  })
+
+  describe('the connecting notice', () => {
+    afterEach(() => { vi.useRealTimers() })
+    const slow = (over: Partial<RemoteClientDeps> = {}) => {
+      vi.useFakeTimers()
+      let answer!: (home: string) => void
+      let fail!: (error: Error) => void
+      const exec = vi.fn(() => new Promise<string>((resolve, reject) => { answer = resolve; fail = reject }))
+      const onConnecting = vi.fn()
+      const s = setup({ exec, onConnecting, ...over })
+      return { ...s, onConnecting, answer: () => { answer('/home/me\n') }, fail: () => { fail(new Error('nope')) } }
+    }
+
+    it('names a host still connecting after a second, and drops it on success', async () => {
+      const s = slow()
+      const connecting = s.service.connect('work-box')
+      await vi.advanceTimersByTimeAsync(999)
+      expect(s.onConnecting).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(s.onConnecting.mock.calls).toEqual([[['work-box']]])
+      s.answer()
+      await connecting
+      expect(s.onConnecting.mock.calls.at(-1)).toEqual([[]])
+    })
+
+    it('drops it on failure', async () => {
+      const s = slow()
+      const connecting = s.service.connect('work-box')
+      const failed = connecting.catch(() => 'failed')
+      await vi.advanceTimersByTimeAsync(1000)
+      s.fail()
+      expect(await failed).toBe('failed')
+      expect(s.onConnecting.mock.calls).toEqual([[['work-box']], [[]]])
+    })
+
+    it('says nothing for a connect that is quick', async () => {
+      const onConnecting = vi.fn()
+      const { service } = setup({ onConnecting })
+      await service.connect('work-box')
+      expect(onConnecting).not.toHaveBeenCalled()
+    })
+  })
+
 
   it('fails with the mapped stderr when the forwarding ssh exits before the socket appears, and cleans up', async () => {
     const { service, tunnel, removeDir } = setup({ socketExists: () => false, pollMs: 1 })
@@ -215,6 +300,20 @@ describe('RemoteClientService', () => {
       await Promise.all([s.service.connect('work-box'), s.service.connect('work-box')])
       expect(s.startTunnel).toHaveBeenCalledTimes(1)
       expect(s.openWindow).toHaveBeenCalledTimes(2)
+    })
+
+    it('a second connect while the windows are still opening joins the attempt too', async () => {
+      const s = setup()
+      let release!: () => void
+      s.connection.layouts.mockImplementationOnce(() => new Promise((r) => { release = () => { r([]) } }))
+      const first = s.service.connect('work-box')
+      await vi.waitFor(() => { expect(release).toBeTypeOf('function') })
+      let joined = false
+      const second = s.service.connect('work-box').then(() => { joined = true })
+      await stays(() => !joined, 20, 'the second connect waits for the first')
+      release()
+      await Promise.all([first, second])
+      expect(s.startTunnel).toHaveBeenCalledTimes(1)
     })
 
     it('dispose stops a connect still establishing, and it leaves no session', async () => {

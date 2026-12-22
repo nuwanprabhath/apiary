@@ -12,6 +12,7 @@ import { RemoteConnection } from '../remote/remoteConnection'
 import { RemoteServer } from '../remote/remoteServer'
 import { RemoteWindows } from '../remote/remoteWindows'
 import { SavedPairingCodes, type CodeCipher } from '../remote/savedPairingCodes'
+import { SSH_EXEC_TIMEOUT_MS } from '../remote/sshCommand'
 import { sshExec, startSshTunnel } from '../remote/sshTunnel'
 import { VirtualContentsRegistry } from '../remote/virtualContents'
 import { createBridges } from '../remote/bridges'
@@ -132,7 +133,7 @@ export function realConnectingOutside(host: string, cipher: CodeCipher): Connect
     // The macOS app's binary can ignore SIGTERM and stay in the Dock; SIGKILL ends it.
     tailscaleExec: createExec({ timeoutMs: 3000, scope: 'remote', killSignal: 'SIGKILL' }),
     probeExec: sshExec(6000),
-    sshExec: sshExec(20_000),
+    sshExec: sshExec(SSH_EXEC_TIMEOUT_MS),
     startTunnel: startSshTunnel,
     connect: (path, options) => RemoteConnection.connect(path, { ...options, client: host }),
     cipher,
@@ -174,6 +175,7 @@ export function createRemoteConnecting(inputs: ConnectingInputs, outside: Connec
     windows: remoteWindows,
     sendStatus: (id, status: RemoteStatus) => { sendEvent(webContents.fromId(id), IPC.remoteStatus, status) },
     onConnected: (host) => { hostDirectory.connected(host) },
+    onConnecting: (hosts) => { broadcast(IPC.remoteConnecting, hosts) },
     probe: (host) => hostDirectory.probeNow(host),
     ...outside.startWait,
   })
