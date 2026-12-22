@@ -18,7 +18,7 @@ import { toMessage } from '../transcript/transcriptReader'
  *   form, 2.1.341, answered the same way), `control_cancel_request`, and `result` at the end of
  *   every turn.
  *
- * Everything here is pure; `chatSession.ts` owns the process.
+ * Everything here is pure; `claudeProcess.ts` owns the process.
  */
 
 export type Line = Record<string, unknown>

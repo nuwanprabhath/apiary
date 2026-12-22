@@ -15,7 +15,8 @@ turns its output into one `ChatState` per session (`shared/domain/chat.ts`).
 | --- | --- | --- |
 | `ChatService` | `src/main/chat/chatService.ts` | Decides whether and how a chat starts: take-over, working-directory check, permission default, `/clear` adoption, who hears about it |
 | `ChatManager` | `src/main/chat/chatManager.ts` | Holds the `ChatSession` of every session by id; `forget` drops an exited one |
-| `ChatSession` | `src/main/chat/chatSession.ts` | One `claude` process: stdout to `ChatState`, actions to stdin |
+| `ChatSession` | `src/main/chat/chatSession.ts` | One chat: what claude prints to `ChatState`, actions to lines for it |
+| `ClaudeProcess` | `src/main/chat/claudeProcess.ts` | One long-lived `claude`, for a chat or a resident: spawn, lines, control requests, interrupt, stop |
 | Protocol | `src/main/chat/protocol.ts` | Pure: parses lines, reduces them into `ChatState`, builds replies |
 | `spawnLoginShell` | `src/main/exec/spawnLoginShell.ts` | Starts `claude`; its `exited` promise always settles, even when the spawn fails |
 | `WindowAttachments` | `src/main/windows/windowAttachments.ts` | Which window shows which session (shared with ptys) |
@@ -31,7 +32,7 @@ turns its output into one `ChatState` per session (`shared/domain/chat.ts`).
    session runs in a terminal, `takeOver` must be true; then `PtyManager.killAndWait` stops that
    terminal first. The folder must still exist. The permission mode is the composer's pick, or
    `chatStartMode` (`auto` unless Claude Code's own settings choose one).
-3. `ChatManager.start` builds the command (`buildChatCommand`) and starts it with `spawnLoginShell`.
+3. `ChatManager.start` builds the command (`buildChatCommand`) and starts it (`ClaudeProcess`, over `spawnLoginShell`).
 4. `ChatSession` writes the user line to stdin and reads stdout. Streamed text is emitted at most
    every 120 ms. Every state goes to `ChatService.onChanged`.
 5. `onChanged` sends `chatChanged` (a `ChatPush`: the whole state the first time, then only the

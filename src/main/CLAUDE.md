@@ -26,6 +26,8 @@ logging, `execFile` only. `spawnLoginShell` (`spawnLoginShell.ts`) is for a long
 through the user's login shell (chat, one-shot): it owns the argv and env (`loginShell.ts`, shared
 with the node-pty spawn), process-group kill and `stop()`, and its `exited` promise always settles,
 including when the spawn itself fails, so await that rather than listening to the child's events.
+A stream-json `claude` that stays up (a chat, a resident) is a `ClaudeProcess` (`chat/claudeProcess.ts`)
+over it; nothing else in `chat/` or `residents/` calls `spawnLoginShell`.
 A program that must outlive Apiary (VS Code) goes through `launchDetached`.
 
 A long-lived child (terminal, chat, resident) passes `isolate` (`spawnLoginShell`) or an `owner`

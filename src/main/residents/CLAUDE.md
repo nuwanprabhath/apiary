@@ -100,7 +100,8 @@ waiting permission retries a minute later; `setupNeeded` skips a whole cycle. Ea
 
 ## The chat process
 
-- `residentChat.ts`: one stream-json `claude` per resident through `spawnLoginShell`, under the
+- `residentChat.ts`: one stream-json `claude` per resident, a `ClaudeProcess`
+  (`chat/claudeProcess.ts`, which chats sit on too), with `ResidentHistory` for the messages; under the
   default account's `launchEnv` plus the kind's `env`, with `--resume` and the stored session id.
 - **Full tools, chat-mode permissions.** It runs as a normal session: the default tools, the user's
   settings, MCP servers, skills and plugins, Apiary's server added with `--mcp-config` and allowed

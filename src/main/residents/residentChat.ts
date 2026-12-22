@@ -3,18 +3,20 @@ import { UUID_RE } from '@shared/domain/ids'
 import { isRecord } from '@shared/guards'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
 import { ChatClosings, startFailureNote, turnEndText } from './chatClosings'
-import { namedByUser } from './namedByUser'
-import { withAnswer, quietTrigger, sentMessage, type SendShape } from './residentMessages'
+import { quietTrigger, sentMessage, type SendShape } from './residentMessages'
 import { exitReason } from './residentExit'
+import { ResidentHistory } from './residentHistory'
+import { newTurn, type Turn } from './residentTurn'
 import { residentFlags, type ResidentLaunch } from './residentFlags'
 import { updateAttention } from './updateAttention'
 import { type CardAnswer, type ResidentMessage, type ResidentPermissionRequest, type ResidentRefusal, type ResidentTurnOrigin } from '@shared/domain/residents'
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { DeathCause, ProcessIsolation } from '../exec/processIsolation'
-import { spawnLoginShell, type LoginShellSpawn, type PipedLoginShell } from '../exec/spawnLoginShell'
-import { rateLimitsOf, type ReportedLimits } from '../chat/rateLimits'
-import { backgroundTasksOf, controlLine, isLoginRefusal, parseLine, permissionReply, permissionRequestOf, replayedTextsOf, userLine, type Line } from '../chat/protocol'
-import { EMIT_EVERY_MS, INTERRUPT_SETTLE_MS, STDERR_TAIL, STOP_GRACE_MS } from '../chat/chatSession'
+import type { LoginShellSpawn } from '../exec/spawnLoginShell'
+import type { ReportedLimits } from '../chat/rateLimits'
+import { backgroundTasksOf, isLoginRefusal, permissionReply, permissionRequestOf, replayedTextsOf, userLine, type Line } from '../chat/protocol'
+import { ClaudeProcess, EMIT_EVERY_MS, type ClaudeExit } from '../chat/claudeProcess'
+import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import { activityForTool, backgroundActivity, clipActivity, permissionSummary, THINKING, WRITING } from './activity'
 import { TOOL_WAIT_MS, type ResidentSpace } from './residentSpace'
@@ -49,42 +51,20 @@ export interface ResidentChatDeps {
   onToolError?: (e: { tool: string; text: string; novel: boolean }) => void
 }
 
-function newTurn(ownStartAttentionWrites: number | null, origin: ResidentTurnOrigin, trigger: Turn['trigger'] = null): Turn {
-  return { message: { id: randomUUID(), role: 'assistant', text: '', at: Date.now(), streaming: true }, streamed: false, ownStartAttentionWrites, origin, trigger, loginRefused: false }
-}
-
-interface Turn {
-  message: ResidentMessage
-  /** Text came as stream deltas, so the whole `assistant` message repeats it. */
-  streamed: boolean
-  /** Set for a turn claude started with nothing sent (a background task ended): the space's attention write count when it opened. */
-  ownStartAttentionWrites: number | null
-  /** What started it; a message that joins the turn does not change it. */
-  origin: ResidentTurnOrigin
-  /** The note that opened this turn, when one did: hidden with the answer if the turn found nothing to do. */
-  trigger: { id: string; label: string } | null
-  /** Its latest message is Claude Code refusing its login (`isLoginRefusal`). */
-  loginRefused: boolean
-}
-
 /**
- * One resident's long-lived `claude` (stream-json), and the chat the popup shows. The history is
- * Apiary's own (`history.json`); claude's memory of the conversation is its session, resumed by id.
+ * One resident's `claude` (a `ClaudeProcess`, started again as needed), and the chat the popup shows. The
+ * history is Apiary's own (`ResidentHistory`); claude's memory of the conversation is its session, resumed by id.
  */
 export class ResidentChat {
-  private proc: PipedLoginShell | null = null
-  private starting: Promise<PipedLoginShell> | null = null
-  private stopping = false
+  private claude: ClaudeProcess | null = null
+  private starting: Promise<ClaudeProcess> | null = null
   private readonly closings = new ChatClosings()
-  private buffer = ''
-  private stderr = ''
-  private messages: ResidentMessage[]
+  private readonly messages: ResidentHistory
   private turn: Turn | null = null
   /** Lines written and not yet answered; a turn claude opens itself after a background task reports `lastOrigin`. */
   private readonly origins = new TurnOrigins()
   private activityText: string | null = null
   private emitTimer: NodeJS.Timeout | null = null
-  private interruptId: string | null = null
   /** Tool uses claude is waiting on the user for, by request id, oldest first. */
   private readonly waiting = new Map<string, Waiting>()
   /** claude's last `background_tasks_changed` list; emptied when the process goes. */
@@ -94,13 +74,13 @@ export class ResidentChat {
   lastActive = Date.now()
 
   constructor(private readonly deps: ResidentChatDeps) {
-    this.messages = deps.space.loadHistory()
+    this.messages = new ResidentHistory(deps.space, deps.onMessage)
   }
 
-  history(): ResidentMessage[] { return this.messages }
+  history(): ResidentMessage[] { return this.messages.all() }
   /** What started the latest turn a message opened, as the turn guard holds it (`TurnOrigins`); null before any. */
   get lastOrigin(): ResidentTurnOrigin | null { return this.origins.last }
-  get running(): boolean { return this.proc !== null || this.starting !== null }
+  get running(): boolean { return this.claude !== null || this.starting !== null }
   /** A turn runs. Background tasks alone do not make it busy: claude takes a message then. */
   get busy(): boolean { return this.turn !== null }
   /** A turn runs, or claude's background tasks do. */
@@ -130,10 +110,10 @@ export class ResidentChat {
       this.deps.onActivity()
       return
     }
-    if (waiting === undefined || this.proc === null) return
+    if (waiting === undefined || this.claude === null) return
     const reply = permissionReply(requestId, allow ? { behavior: 'allow' } : { behavior: 'deny' }, waiting.pending)
     this.waiting.delete(requestId)
-    this.proc.child.stdin.write(`${JSON.stringify(reply)}\n`)
+    this.claude.write(reply)
     this.deps.onActivity()
   }
 
@@ -143,17 +123,13 @@ export class ResidentChat {
   }
 
   /** Whether a message the person typed in this chat names MR `iid` (`namedByUser`). */
-  userNamed(iid: number): boolean { return namedByUser(this.messages, iid) }
+  userNamed(iid: number): boolean { return this.messages.userNamed(iid) }
 
   /** Adds a finished assistant message no model wrote (a quick action's output). */
-  appendAssistant(text: string): void {
-    this.add({ id: randomUUID(), role: 'assistant', text, at: Date.now(), streaming: false })
-  }
+  appendAssistant(text: string): void { this.messages.appendAssistant(text) }
 
   /** Adds the person's choice of a quick action, by its label, so the chat shows what was asked. */
-  appendAction(label: string): void {
-    this.add({ id: randomUUID(), role: 'user', text: label, at: Date.now(), streaming: false, action: true })
-  }
+  appendAction(label: string): void { this.messages.appendAction(label) }
 
   /** An Apiary tool this resident called, as the MCP server saw it: the same words as its tool-use line. */
   toolCalled(name: string, input: unknown): void {
@@ -166,30 +142,45 @@ export class ResidentChat {
   /** `doing` is what the turn says until claude's first tool use or text (a quick action's words). */
   async send(text: string, doing: string | null = null, shape: SendShape = {}): Promise<void> {
     const sent = sentMessage(randomUUID(), text, shape, Date.now())
-    this.add(sent)
-    const asked = shape.origin ?? 'user'
-    // As close as the strictest unanswered line; one that joins a less guarded turn closes its guard for the rest of it.
-    const origin = this.origins.written(asked, text)
-    const reopen = this.turn === null || stricter(this.turn.origin, origin) !== this.turn.origin
-    this.turn ??= newTurn(null, origin, shape.note === true ? { id: sent.id, label: sent.text } : null)
-    if (reopen) { this.turn.origin = origin; this.origins.opened(origin) }
+    this.messages.add(sent)
+    const starting = this.openTurn(sent, text, shape)
     this.activityText = doing === null ? null : clipActivity(doing)
     this.deps.onActivity()
+    await this.deliver(text, starting)
+  }
+
+  /** The turn this line opens or joins; its origin when that opens it or closes its guard further, else null. */
+  private openTurn(sent: ResidentMessage, text: string, shape: SendShape): ResidentTurnOrigin | null {
+    // As close as the strictest unanswered line; one that joins a less guarded turn closes its guard for the rest of it.
+    const origin = this.origins.written(shape.origin ?? 'user', text)
+    const reopen = this.turn === null || stricter(this.turn.origin, origin) !== this.turn.origin
+    this.turn ??= newTurn(null, origin, shape.note === true ? { id: sent.id, label: sent.text } : null)
+    if (!reopen) return null
+    this.turn.origin = origin
+    this.origins.opened(origin)
+    return origin
+  }
+
+  /** Writes a line to claude, starting it if need be; `starting` is told first. A claude that cannot start ends the turn saying so. */
+  private async deliver(text: string, starting: ResidentTurnOrigin | null): Promise<void> {
     try {
-      const proc = await this.ensureRunning()
-      if (reopen) this.deps.onTurnStarting?.(origin)
-      proc.child.stdin.write(`${JSON.stringify(userLine(text))}\n`)
+      const claude = await this.ensureRunning()
+      if (starting !== null) this.deps.onTurnStarting?.(starting)
+      claude.write(userLine(text))
     } catch (e) {
       this.origins.unwritten(text)
       this.endTurn(startFailureNote(this.deps.name(), e))
     }
   }
 
-  /** Stops the turn; if claude ends nothing (no turn was running), the turn is ended here. */
+  /** Stops the turn. The one open as claude answers is ended here if no `result` ends it (no turn was running). */
   interrupt(): void {
-    if (this.proc === null || this.turn === null) { if (this.turn !== null) this.endTurn(null); return }
-    this.interruptId = randomUUID()
-    this.proc.child.stdin.write(`${JSON.stringify(controlLine(this.interruptId, { subtype: 'interrupt' }))}\n`)
+    if (this.turn === null) return
+    if (this.claude === null) { this.endTurn(null); return }
+    let turn: Turn | null = null
+    fireAndForget(this.claude.interrupt(() => { turn = this.turn }).then(() => {
+      if (turn !== null && this.turn === turn) this.endTurn(null)
+    }), 'residents')
   }
 
   /**
@@ -216,12 +207,8 @@ export class ResidentChat {
       this.deps.onActivity()
     }
     const starting = this.starting
-    if (this.proc === null && starting !== null) await ignoreErrorsAsync(() => starting, 'a start that failed left no process to stop')
-    const proc = this.proc
-    if (proc === null) return
-    this.stopping = true
-    proc.child.stdin.end()
-    await proc.stop(STOP_GRACE_MS)
+    if (this.claude === null && starting !== null) await ignoreErrorsAsync(() => starting, 'a start that failed left no process to stop')
+    await this.claude?.stop()
   }
 
   /** Stops claude and starts it again on the same session, so launch flags and permissions are read afresh. */
@@ -232,103 +219,80 @@ export class ResidentChat {
     this.deps.onActivity()
   }
 
-  /** Drops history written before `cutoffMs` (epoch) from memory and disk alike, so the next write cannot bring it back; returns how many went. */
-  pruneOlderThan(cutoffMs: number): number {
-    const kept = this.messages.filter((m) => m.at >= cutoffMs)
-    const dropped = this.messages.length - kept.length
-    if (dropped > 0) {
-      this.messages = kept
-      this.deps.space.saveHistory(kept)
-    }
-    return dropped
-  }
+  /** Drops history written before `cutoffMs` (`ResidentHistory`); returns how many messages went. */
+  pruneOlderThan(cutoffMs: number): number { return this.messages.pruneOlderThan(cutoffMs) }
 
   /** Forgets the conversation: the process, the visible history and claude's session id. */
   async clear(): Promise<void> {
     await this.closings.run(async () => {
       await this.stopProcess()
       this.turn = null
-      this.messages = []
-      this.deps.space.saveHistory([])
+      this.messages.clear()
       this.deps.space.setClaudeSessionId(null)
     }, true)
     this.deps.onActivity()
   }
 
   /** A process being stopped takes nothing more: a message sent then waits for the stop to finish and goes to the next one. */
-  private ensureRunning(): Promise<PipedLoginShell> {
-    const proc = this.proc
-    if (proc !== null && !this.stopping) return Promise.resolve(proc)
+  private ensureRunning(): Promise<ClaudeProcess> {
+    const { claude } = this
+    if (claude !== null && !claude.stopped) return Promise.resolve(claude)
     this.starting ??= (async () => {
-      await this.closings.beforeStart(proc?.exited ?? null)
+      await this.closings.beforeStart(claude?.exited ?? null)
       return this.spawn()
     })().finally(() => { this.starting = null })
     return this.starting
   }
 
-  private async spawn(): Promise<PipedLoginShell> {
+  private async spawn(): Promise<ClaudeProcess> {
     const launch = await this.deps.launch()
     this.deps.space.ensure()
     // A new claude starts closed: it reads no earlier run's origin until a turn of its own opens it.
     this.deps.onTurnStarting?.('proactive')
     const stored = this.deps.space.claudeSessionId()
     const resume = stored !== null && UUID_RE.test(stored) ? stored : null
-    const proc = spawnLoginShell({
+    const claude: ClaudeProcess = new ClaudeProcess({
       command: { bin: this.deps.claudeBin() ?? 'claude', flags: residentFlags(launch, resume) },
       cwd: this.deps.space.dir,
-      extraEnv: { ...(await this.deps.env()), MCP_TOOL_TIMEOUT: String(TOOL_WAIT_MS) },
+      env: { ...(await this.deps.env()), MCP_TOOL_TIMEOUT: String(TOOL_WAIT_MS) },
+      spawn: this.deps.spawn,
       ...(this.deps.isolation !== undefined
         ? { isolate: { isolation: this.deps.isolation.isolation, owner: { kind: 'resident' as const, ref: this.deps.isolation.residentId } } }
         : {}),
-    }, this.deps.spawn)
-    this.proc = proc
-    this.stopping = false
-    this.buffer = ''
-    this.stderr = ''
+    }, {
+      scope: 'residents',
+      onLines: (lines) => { for (const line of lines) this.consume(line) },
+      onLimits: (limits) => { this.deps.onLimits?.(limits) },
+      onExit: (exit) => { this.exited(claude, exit) },
+    })
+    this.claude = claude
     this.lastActive = Date.now()
-    proc.child.stdout.setEncoding('utf8')
-    proc.child.stdout.on('data', (chunk: string) => { this.read(chunk) })
-    proc.child.stderr.setEncoding('utf8')
-    proc.child.stderr.on('data', (chunk: string) => { this.stderr = (this.stderr + chunk).slice(-STDERR_TAIL) })
-    proc.child.stdin.on('error', () => {})
-    void proc.exited.then((exit) => { this.exited(proc, exitReason(exit, this.stderr), exit.cause ?? null) })
-    log.info('residents', 'started', { pid: proc.child.pid ?? null, resumed: resume !== null })
-    return proc
+    log.info('residents', 'started', { pid: claude.pid, resumed: resume !== null })
+    return claude
   }
 
-  private exited(proc: PipedLoginShell, reason: string, cause: DeathCause | null): void {
-    if (this.proc !== proc) return
-    this.proc = null
+  private exited(claude: ClaudeProcess, exit: ClaudeExit): void {
+    if (this.claude !== claude) return
+    this.claude = null
     denyAsked(this.waiting)
     if (this.starting === null) this.origins.lost()
     if (this.waiting.size > 0 || this.background.length > 0) { this.waiting.clear(); this.background = []; this.deps.onActivity() }
-    if (this.stopping) {
+    if (exit.stopped) {
       // A start waiting on this exit owns the turn: the message that opened it goes to the next process.
       if (this.turn !== null && this.starting === null) this.endTurn(null)
       return
     }
+    const reason = exitReason(exit, exit.stderr)
+    const cause = exit.cause ?? null
     log.warn('residents', 'exited', { reason: cause === null ? reason : `killed (${cause})` })
     if (this.turn !== null) this.endTurn(`${this.deps.name()} stopped unexpectedly: ${reason}`)
     if (cause !== null) this.deps.onKilled?.(cause)
   }
 
-  private read(chunk: string): void {
-    this.buffer += chunk
-    let newline: number
-    while ((newline = this.buffer.indexOf('\n')) >= 0) {
-      const line = parseLine(this.buffer.slice(0, newline))
-      this.buffer = this.buffer.slice(newline + 1)
-      if (line !== null) this.consume(line)
-    }
-  }
-
   private consume(line: Line): void {
-    const limits = rateLimitsOf(line)
-    if (limits !== null) { this.deps.onLimits?.(limits); return }
     if (typeof line.session_id === 'string' && UUID_RE.test(line.session_id) && (line.type === 'result' || (line.type === 'system' && line.subtype === 'init'))) {
       if (this.deps.space.claudeSessionId() !== line.session_id) this.deps.space.setClaudeSessionId(line.session_id)
     }
-    if (line.type === 'control_response') { this.settleInterrupt(line); return }
     if (line.type === 'control_request') { this.permissionAsked(line); return }
     if (line.type === 'control_cancel_request') {
       if (typeof line.request_id === 'string' && this.waiting.delete(line.request_id)) this.deps.onActivity()
@@ -395,20 +359,6 @@ export class ResidentChat {
     this.deps.onActivity()
   }
 
-  private settleInterrupt(line: Line): void {
-    const response = isRecord(line.response) ? line.response : {}
-    if (this.interruptId === null || response.request_id !== this.interruptId) return
-    this.interruptId = null
-    const turn = this.turn
-    setTimeout(() => { if (this.turn === turn && turn !== null) this.endTurn(null) }, INTERRUPT_SETTLE_MS)
-  }
-
-  private add(message: ResidentMessage): void {
-    this.messages = [...this.messages, message]
-    this.deps.space.saveHistory(this.messages)
-    this.deps.onMessage(message)
-  }
-
   private setActivity(text: string): void {
     if (this.activityText === text) return
     this.activityText = text
@@ -437,11 +387,7 @@ export class ResidentChat {
     this.lastActive = Date.now()
     const quiet = quietTrigger(turn, text, note)
     if (text !== '') {
-      const { messages, done, hidden } = withAnswer(this.messages, turn.message, text, quiet)
-      this.messages = messages
-      if (hidden !== null) this.deps.onMessage(hidden)
-      this.deps.space.saveHistory(this.messages)
-      this.deps.onMessage(done)
+      const done = this.messages.answer(turn.message, text, quiet)
       // The person did not ask for this answer, so the badge says there is one, unless the resident said itself.
       if (turn.ownStartAttentionWrites === this.deps.space.attentionWrites) this.deps.space.setAttention(updateAttention(this.deps.space.attention(), done.id))
     }
