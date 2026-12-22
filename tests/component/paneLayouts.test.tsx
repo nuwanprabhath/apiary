@@ -295,8 +295,7 @@ describe('pane layouts', () => {
     const filler = must(within(must(all('session-column')[1]), 'pane-filler')[0])
     await until(() => within(filler, 'pane-filler-tab').length > 0)
     // The tab in front of the other pane is offered to move over.
-    const fillerTab = within(filler, 'pane-filler-tab').find((el) => el.textContent?.includes('Add worktree switcher'))!
-    await userEvent.click(fillerTab)
+    await userEvent.click(page.getByTestId('session-column').nth(1).getByTestId('pane-filler-tab').filter({ hasText: 'Add worktree switcher' }))
     await until(() => must(all('session-column')[1]).textContent?.includes('Add worktree switcher') === true)
     expect(within(must(all('session-column')[0]), 'session-tab')).toHaveLength(1)
   })

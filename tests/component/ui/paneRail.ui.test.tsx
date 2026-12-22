@@ -3,7 +3,7 @@ import { page, userEvent } from 'vitest/browser'
 import { renderApp } from '../renderApp'
 import { until } from '../helpers'
 import { openLayout, panes } from '../paneFoldSetup'
-import { TITLES, card, collapse, markStatus, openThirds } from '../paneRailSetup'
+import { TITLES, card, collapse, fillerTab, markStatus, openThirds } from '../paneRailSetup'
 import { reviewUi } from './review'
 import { must, take } from '../must'
 
@@ -25,7 +25,7 @@ async function hideSidebar(): Promise<void> {
 /** Two columns, the first holding every other session, the second one taken from its list. */
 async function openHalves(): Promise<HTMLElement[]> {
   await openLayout('halves-h', TITLES)
-  await userEvent.click(must(panes()[1]).querySelector<HTMLElement>('[data-testid="pane-filler-tab"]')!)
+  await userEvent.click(fillerTab(1))
   await until(() => must(panes()[1]).getAttribute('data-placeholder') === 'false')
   return panes()
 }
