@@ -160,7 +160,7 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
 
   const proactive = createProactive({
     paths: { proactiveFile: join(home, 'proactive.json'), proactiveActionsFile: join(home, 'proactive-actions.json'), investigationGuardDir: join(home, 'investigation-guard') },
-    settings, cipher: memoryCipher(), resourcesDir: RESOURCES,
+    settings, cipher: memoryCipher(), resourcesDir: RESOURCES, now: () => NIGHT.getTime(),
   })
   later.investigations = proactive.investigations
   wireInvestigations({
