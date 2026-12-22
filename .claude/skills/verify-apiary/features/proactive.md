@@ -15,6 +15,10 @@ what it would do into Activity) until the person turns that off. Main side: `src
   (`proactive-hours`, `proactive-day-<n>`, `proactive-work-start`, `proactive-quiet-start`), Slack reach
   (`proactive-slack-away`, `proactive-slack-outside`), limits (`proactive-limits`), routines
   (`proactive-routines-card`) and the GitLab token card (`proactive-token-card`). Every control saves at once.
+- Status commands (`proactive-status-card`): `proactive-status-name`, `proactive-status-command` and
+  `proactive-status-add` save `{ name, command }` to `proactive.statusCommands`; each entry is
+  `proactive-status-item-<name>` with `proactive-status-remove-<name>`. A bad name or a pipe shows
+  `proactive-status-error` and saves nothing. Regent runs one with its `run_status_command` tool.
 - Holiday (`proactive-holiday`, in the Hours card): `proactive-away-from` and `proactive-away-to` are
   date inputs; once both are set and valid, `proactive.away = {"from":"YYYY-MM-DD","to":"YYYY-MM-DD"}`
   is saved and `proactive-away-summary` reads "Away 10 Jan 2027 – 20 Jan 2027". An end before the

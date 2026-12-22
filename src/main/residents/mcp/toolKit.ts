@@ -90,6 +90,8 @@ export interface ProactiveControl {
   ciCard(op: 'retry' | 'cancel', project: string, jobId: number, skipCard: boolean): Promise<string | null>
   /** An allowlisted GET through glab, as text. Any turn but the person's own reads only with the GitLab watching consent. */
   gitlabRead(path: string, origin: ResidentTurnOrigin): Promise<string>
+  /** Runs the owner's status command of that name as they wrote it, or lists the names when null. Any turn but the person's own needs the `proactiveRegent` consent. */
+  statusCommand(name: string | null, origin: ResidentTurnOrigin): Promise<ToolResult>
   goals: GoalControl
   brief(b: BriefInput): Promise<string>
   /** Regent's own check-back at `at`; the clock wakes it then. */

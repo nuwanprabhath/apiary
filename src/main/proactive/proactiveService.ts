@@ -220,22 +220,22 @@ export class ProactiveService {
     return n
   }
 
-  /** Forgets everything personal: offers, goals, events, the token, and the rules and routines back to their defaults. */
+  /** Forgets everything personal: offers, goals, events, the token, and the rules, routines and status commands back to their defaults. */
   forgetAll(): void {
     this.offers.clear()
     this.deps.store.clearAll()
     this.deps.agentToken.clear()
     this.suggestions = []
     this.historySuggestions = []
-    this.deps.saveSettings({ ...this.deps.settings(), rules: [], routines: structuredClone(PROACTIVE_DEFAULTS.routines) })
+    this.deps.saveSettings({ ...this.deps.settings(), rules: [], routines: structuredClone(PROACTIVE_DEFAULTS.routines), statusCommands: [] })
     this.changed()
   }
 
-  /** What an export holds: both files without the token, and the rules and routines. */
+  /** What an export holds: both files without the token, and the rules, routines and status commands. */
   exportable(): { main: object; actions: object; settings: object } {
     const { agentToken: _token, ...main } = { ...this.deps.store.read(), offers: this.offers.all() }
-    const { rules, routines } = this.deps.settings()
-    return { main, actions: this.deps.store.readActions(), settings: { rules, routines } }
+    const { rules, routines, statusCommands } = this.deps.settings()
+    return { main, actions: this.deps.store.readActions(), settings: { rules, routines, statusCommands } }
   }
 
   /** Applies the retention now, through the store's own compaction; returns how many entries went. */

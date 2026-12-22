@@ -18,6 +18,8 @@ export interface CreateExecOptions {
   env?: Record<string, string>
   /** Sent at the timeout; SIGTERM when omitted. */
   killSignal?: NodeJS.Signals
+  /** Logged in place of the file, arguments and output, for a command whose text or output is private. */
+  logAs?: string
 }
 
 /** How long a spawn may run before it is logged as slow, even when it eventually succeeds. */
@@ -42,21 +44,23 @@ export function createExec(options: CreateExecOptions = {}): ExecFn {
 /** `createExec` for a command whose report is on stderr even when it succeeds: resolves with both
  *  streams. A failure throws exactly as `createExec` does (the message is stderr, then stdout). */
 export function createExecWithStderr(options: CreateExecOptions = {}): (file: string, args: string[], cwd: string) => Promise<ExecOutput> {
-  const { timeoutMs = 8000, maxBuffer = 1024 * 1024, scope = 'exec', env, killSignal } = options
+  const { timeoutMs = 8000, maxBuffer = 1024 * 1024, scope = 'exec', env, killSignal, logAs } = options
+  const named = (file: string, args: string[]): Record<string, string> => (logAs === undefined ? { file, args: args.join(' ') } : { command: logAs })
   return async (file, args, cwd) => {
     const startedAt = Date.now()
     try {
       const { stdout, stderr } = await run(file, args, { cwd, timeout: timeoutMs, maxBuffer, ...(killSignal !== undefined ? { killSignal } : {}), env: { ...process.env, ...toolPathEnv(), ...env } })
       const durationMs = Date.now() - startedAt
       if (durationMs > SLOW_SPAWN_MS) {
-        log.debug(scope, 'slow spawn', { file, args: args.join(' '), durationMs })
+        log.debug(scope, 'slow spawn', { ...named(file, args), durationMs })
       }
       return { stdout, stderr }
     } catch (e) {
       const durationMs = Date.now() - startedAt
-      const err = e as { stdout?: string; stderr?: string; message: string }
+      const err = e as { stdout?: string; stderr?: string; message: string; code?: string | number | null }
       const text = [err.stderr, err.stdout].filter(Boolean).join('\n').trim()
-      log.debug(scope, 'spawn failed', { file, args: args.join(' '), durationMs, error: text !== '' ? text : err.message })
+      const reason = logAs === undefined ? { error: text !== '' ? text : err.message } : { code: err.code ?? null }
+      log.debug(scope, 'spawn failed', { ...named(file, args), durationMs, ...reason })
       throw new Error(text !== '' ? text : err.message, { cause: e })
     }
   }

@@ -28,6 +28,11 @@ const showHoliday = async (): Promise<void> => {
   await Promise.resolve()
 }
 
+const showStatus = async (): Promise<void> => {
+  document.querySelector('[data-testid="proactive-status-card"]')?.scrollIntoView({ block: 'center' })
+  await Promise.resolve()
+}
+
 describe('UI: Settings → Regent → Proactive', () => {
   it('proactive on, with a learned rule, both routines and away detection', async () => {
     await open({
@@ -53,6 +58,28 @@ describe('UI: Settings → Regent → Proactive', () => {
     await userEvent.fill(page.getByTestId('proactive-away-to'), '2026-12-10')
     await until(() => document.querySelector('[data-testid="proactive-away-error"]') !== null)
     await reviewUi('proactive holiday invalid', { widths: WIDTHS, open: showHoliday })
+  })
+
+  it('no status commands yet', async () => {
+    await open({})
+    await reviewUi('proactive status commands empty', { widths: WIDTHS, open: showStatus })
+  })
+
+  it('status commands, one of them long', async () => {
+    await open({ statusCommands: [
+      { name: 'disk-space', command: 'df -h' },
+      { name: 'a-name-as-long-as-a-name-is-allowed-tobe', command: `/Users/someone/bin/runner-report.sh --project "group/a rather long project name" --format=short --since=yesterday /srv/${'very-long-folder-name-'.repeat(6)}end` },
+    ] })
+    await reviewUi('proactive status commands filled', { widths: WIDTHS, open: showStatus })
+  })
+
+  it('a status command with a pipe shows why it is not saved', async () => {
+    await open({ statusCommands: [{ name: 'disk-space', command: 'df -h' }] })
+    await userEvent.fill(page.getByTestId('proactive-status-name'), 'errors')
+    await userEvent.fill(page.getByTestId('proactive-status-command'), 'tail -n 200 /var/log/system.log | grep error')
+    await userEvent.click(page.getByTestId('proactive-status-add'))
+    await until(() => document.querySelector('[data-testid="proactive-status-error"]') !== null)
+    await reviewUi('proactive status commands invalid', { widths: WIDTHS, open: showStatus })
   })
 
   it('the consent dialog with five boxes, one ticked', async () => {

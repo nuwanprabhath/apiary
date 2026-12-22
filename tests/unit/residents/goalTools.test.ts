@@ -30,6 +30,7 @@ function setup() {
     list: () => [],
     ciCard: () => Promise.resolve(null),
     gitlabRead: () => Promise.resolve(''),
+    statusCommand: () => Promise.reject(new Error('unexpected status command')),
     goals,
     remindAt,
     checkBacks: () => waiting,

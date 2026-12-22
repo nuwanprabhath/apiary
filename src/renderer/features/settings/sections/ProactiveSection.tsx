@@ -16,6 +16,7 @@ import { RoutinesEditor } from './proactive/RoutinesEditor'
 import { HolidayRange } from './proactive/HolidayRange'
 import { HistoryScan } from './proactive/HistoryScan'
 import { RulesList } from './proactive/RulesList'
+import { StatusCommands } from './proactive/StatusCommands'
 
 const CONSENT_FEATURES: readonly string[] = ['proactiveRegent', 'proactiveSlack', 'gitlabWatching', 'presenceDetection', 'learningFromActions']
 
@@ -163,6 +164,9 @@ export function ProactiveSection(): JSX.Element {
           <HistoryScan />
         </Card>
         <Card title="Routines" help="Jobs Regent does on a schedule, such as a morning triage. Each can be turned on, edited or removed." testId="proactive-routines-card"><RoutinesEditor routines={p.routines} /></Card>
+        <Card title="Status commands" help="Regent has no shell in the turns it starts itself. There it can run exactly these, with nothing added. Use commands that only read." testId="proactive-status-card">
+          <StatusCommands commands={p.statusCommands} />
+        </Card>
         <Card title="GitLab token for investigations" help="A read_api token lets investigation sessions read pipelines and jobs without write access." testId="proactive-token-card">
           <AgentTokenField isSet={state?.agentTokenSet ?? false} />
         </Card>

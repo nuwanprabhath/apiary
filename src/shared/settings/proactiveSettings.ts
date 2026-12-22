@@ -2,6 +2,7 @@ import { isRecord } from '../guards'
 import { isResidentKindId } from '../domain/residents'
 import { formatDay } from '../time'
 import { TIME_RE } from './residents'
+import { isStatusCommands, loadStatusCommands, type StatusCommand } from './statusCommands'
 import { ACTION_GROUPS, type ActionGroup, type GroupMode, type Importance, type LearnedRule, type Routine } from '../domain/proactive'
 
 export interface HoursWindow { days: number[]; start: string; end: string }
@@ -54,6 +55,8 @@ export interface ProactiveSettings {
   offToday: string | null
   /** A holiday range: every day and hour inside it counts as away. Null when none is set. */
   away: AwayRange | null
+  /** What Regent may run by name with `run_status_command`; only Settings writes it. */
+  statusCommands: StatusCommand[]
 }
 
 export const MORNING_TRIAGE_TEMPLATE = [
@@ -88,6 +91,7 @@ export const PROACTIVE_DEFAULTS: ProactiveSettings = {
   desktopNotifications: true,
   offToday: null,
   away: null,
+  statusCommands: [],
 }
 
 const isHhmm = (v: unknown): v is string => typeof v === 'string' && TIME_RE.test(v)
@@ -134,6 +138,7 @@ export function loadProactive(raw: unknown): ProactiveSettings {
     routines: Array.isArray(raw.routines) ? raw.routines.filter(isRoutine).slice(0, 30) : d.routines,
     reviewEveryMinutes: pick('reviewEveryMinutes'), maxAutonomousPerDay: pick('maxAutonomousPerDay'), maxInvestigations: pick('maxInvestigations'),
     nameUsersInSlack: pick('nameUsersInSlack'), desktopNotifications: pick('desktopNotifications'), offToday: pick('offToday'), away: pick('away'),
+    statusCommands: loadStatusCommands(raw.statusCommands),
   }
   return isProactiveSettings(out) ? out : PROACTIVE_DEFAULTS
 }
@@ -155,4 +160,5 @@ export function isProactiveSettings(v: unknown): v is ProactiveSettings {
     && typeof v.nameUsersInSlack === 'boolean' && typeof v.desktopNotifications === 'boolean'
     && (v.offToday === null || (typeof v.offToday === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.offToday)))
     && (v.away === null || isAwayRange(v.away))
+    && isStatusCommands(v.statusCommands)
 }

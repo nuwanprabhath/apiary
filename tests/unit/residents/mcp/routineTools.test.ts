@@ -36,6 +36,7 @@ describe('set_routine', () => {
       { ...GOOD, time: '24:00' }, { ...GOOD, time: '9:00' }, { ...GOOD, time: '10:60' },
       { ...GOOD, instructions: '' }, { ...GOOD, instructions: 'x'.repeat(2001) },
       { ...GOOD, allowsInvestigate: true }, { ...GOOD, allowsInvestigate: false },
+      { ...GOOD, statusCommands: [{ name: 'x', command: 'x' }] },
     ]
     for (const a of bad) expect((await call('set_routine', a)).isError).toBe(true)
     expect(setRoutine).not.toHaveBeenCalled()

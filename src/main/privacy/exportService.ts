@@ -31,7 +31,8 @@ residents/<id>/     For each resident agent: history.json (its chat) and notes.j
                     for Scout also tka.json (the tickets, comments and judgments it keeps, and your
                     notes and backlog).
 proactive/          What proactive mode keeps: offers, goals and activity (proactive.json), what you did
-                    that it learned from (proactive-actions.json), and its rules and routines (settings.json).
+                    that it learned from (proactive-actions.json), and its rules, routines and status
+                    commands (settings.json).
 escalations.json    What your sessions escalated to Regent, with the answers.
 settings.json       Your Apiary settings.
 

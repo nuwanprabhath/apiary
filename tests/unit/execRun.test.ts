@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { createExec, createExecWithStderr } from '../../src/main/exec/run'
+import { log } from '../../src/main/log/logger'
 
 describe('createExec', () => {
   it('resolves to stdout on success', async () => {
@@ -49,6 +50,29 @@ describe('createExec', () => {
       process.cwd(),
     )).rejects.toThrow()
     expect(Date.now() - startedAt).toBeLessThan(3000)
+  })
+})
+
+describe('what createExec logs of a failure', () => {
+  const fail = ['-e', 'console.error("written"); process.exit(7)', 'argument']
+  const lineFor = async (logAs?: string): Promise<string> => {
+    const debug = vi.spyOn(log, 'debug').mockImplementation(() => {})
+    try {
+      await createExec(logAs === undefined ? {} : { logAs })(process.execPath, fail, process.cwd()).catch(() => 'failed')
+      return JSON.stringify(debug.mock.calls)
+    } finally { debug.mockRestore() }
+  }
+
+  it('the file, the arguments and what it wrote', async () => {
+    const line = await lineFor()
+    for (const part of [process.execPath, 'argument', 'written']) expect(line).toContain(part)
+  })
+
+  it('with logAs, only that name and the exit code', async () => {
+    const line = await lineFor('disk')
+    expect(line).toContain('disk')
+    expect(line).toContain('7')
+    for (const part of [process.execPath, 'argument', 'written']) expect(line).not.toContain(part)
   })
 })
 

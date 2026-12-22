@@ -66,7 +66,7 @@ export const PRIVACY_DISCLOSURES: Record<PrivacyFeature, PrivacyDisclosure> = {
   proactiveRegent: {
     label: 'Proactive Regent',
     recipient: 'Anthropic',
-    sends: 'snapshots of your goals, the state of watched pipelines, jobs and merge requests, session topic summaries, and fenced excerpts of session turns when an offer needs them',
+    sends: 'snapshots of your goals, the state of watched pipelines, jobs and merge requests, session topic summaries, fenced excerpts of session turns when an offer needs them, and what your status commands write when Regent runs them',
     when: 'when something changes, on your routines and on the situation review, without you starting it',
   },
   proactiveSlack: {
@@ -141,7 +141,7 @@ export interface PurgeRequest {
   scheduledLogs: boolean
   /** apiary.db renames, notes, archived rows. */
   sessionMetadata: boolean
-  /** proactive.json and proactive-actions.json emptied, learned rules and routines reset, the agent token removed. */
+  /** proactive.json and proactive-actions.json emptied, learned rules, routines and status commands reset, the agent token removed. */
   proactiveData: boolean
   /** Also delete the posts Regent made to Slack recently (main fixes how far back). Not an item: it has no target of its own. */
   deleteRecentSlackPosts?: boolean

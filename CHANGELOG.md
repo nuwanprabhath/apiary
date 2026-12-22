@@ -4,6 +4,16 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.119.0] - 2026-12-22
+
+### Added
+
+- Settings → Proactive → Status commands: commands you write that Regent may run in the turns it starts
+  itself, where it has no shell. Regent picks one by its name and runs it exactly as you wrote it, with
+  nothing added, for at most 30 seconds. The list starts empty and only you can change it. They run
+  without a shell, so put a pipe or a variable in a script and name the script. What a command writes
+  goes to Anthropic with the rest of Regent's turn; the diagnostic log gets only its name.
+
 ## [1.118.10] - 2026-12-22
 
 ### Added

@@ -117,8 +117,8 @@ export const SEARCH_ENTRIES: readonly SettingEntry[] = [
   },
   {
     id: 'proactive', section: 'residents', label: 'Proactive Regent',
-    description: 'Regent notices what needs you (a question, a failed pipeline, a due routine) and offers the next step. Hours, away detection, how much it may do on its own, learned rules and routines.',
-    keywords: ['offers', 'autonomy', 'away', 'quiet hours', 'routine', 'shadow', 'goals'],
+    description: 'Regent notices what needs you (a question, a failed pipeline, a due routine) and offers the next step. Hours, away detection, how much it may do on its own, learned rules, routines and status commands.',
+    keywords: ['offers', 'status command', 'script', 'autonomy', 'away', 'quiet hours', 'routine', 'shadow', 'goals'],
     testIds: ['proactive-*'], keys: ['proactive'],
   },
   {

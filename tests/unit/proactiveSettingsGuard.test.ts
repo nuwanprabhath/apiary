@@ -23,6 +23,31 @@ describe('proactive settings arriving over IPC', () => {
     expect(send({ ...PROACTIVE_DEFAULTS, routines })).toEqual(PROACTIVE_DEFAULTS)
   })
 
+  const status = (statusCommands: unknown): ProactiveSettings => send({ ...PROACTIVE_DEFAULTS, statusCommands } as ProactiveSettings)
+  const DISK = { name: 'disk', command: 'df -h' }
+
+  it('status commands are saved when each one is valid, up to 20', () => {
+    const twenty = Array.from({ length: 20 }, (_, i) => ({ name: `c${String(i)}`, command: 'x'.repeat(500) }))
+    expect(status(twenty).statusCommands).toEqual(twenty)
+    expect(status([...twenty, DISK]).statusCommands).toEqual([])
+  })
+
+  it.each([
+    ['an upper-case name', [{ name: 'Disk', command: 'df' }]],
+    ['a name starting with a dash', [{ name: '-disk', command: 'df' }]],
+    ['a name over 40 characters', [{ name: 'd'.repeat(41), command: 'df' }]],
+    ['two of one name', [DISK, DISK]],
+    ['an empty command', [{ name: 'disk', command: ' ' }]],
+    ['a command over 500 characters', [{ name: 'disk', command: 'x'.repeat(501) }]],
+    ['a command of two lines', [{ name: 'disk', command: 'df\nrm x' }]],
+    ['an unclosed quote', [{ name: 'disk', command: 'df "x' }]],
+    ['a pipe', [{ name: 'disk', command: 'df | tail' }]],
+    ['no command', [{ name: 'disk' }]],
+    ['not a list', 'df'],
+  ])('status commands with %s are refused', (_what, bad) => {
+    expect(status(bad)).toEqual(PROACTIVE_DEFAULTS)
+  })
+
   it('a valid change is kept', () => {
     expect(send({ ...PROACTIVE_DEFAULTS, shadow: false }).shadow).toBe(false)
   })
@@ -74,6 +99,16 @@ describe('proactive settings read from settings.json', () => {
     ]) expect(load({ ...PROACTIVE_DEFAULTS, away: bad }).away).toBeNull()
     expect(load({ ...PROACTIVE_DEFAULTS, away: { from: '2026-01-01', to: '2027-01-02' } }).away).not.toBeNull()
     expect(send({ ...PROACTIVE_DEFAULTS, away: { from: '2027-01-04', to: '2026-12-18' } })).toEqual(PROACTIVE_DEFAULTS)
+  })
+
+  it('there are no status commands by default, and a malformed or repeated one is dropped while the rest stay', () => {
+    expect(load({ enabled: true }).statusCommands).toEqual([])
+    const disk = { name: 'disk', command: 'df -h' }, runners = { name: 'runners', command: '/opt/bin/runners.sh "all of them"' }
+    const p = load({ ...PROACTIVE_DEFAULTS, shadow: false, statusCommands: [disk, { name: 'Bad Name', command: 'x' }, 7, { name: 'disk', command: 'other' }, { name: 'pipe', command: 'a | b' }, runners] })
+    expect(p.statusCommands).toEqual([disk, runners])
+    expect(p.shadow).toBe(false)
+    expect(load({ ...PROACTIVE_DEFAULTS, statusCommands: 'df' }).statusCommands).toEqual([])
+    expect(load({ ...PROACTIVE_DEFAULTS, statusCommands: Array.from({ length: 25 }, (_, i) => ({ name: `c${String(i)}`, command: 'x' })) }).statusCommands).toHaveLength(20)
   })
 
   it('not an object at all gives the defaults; a valid value loads unchanged', () => {

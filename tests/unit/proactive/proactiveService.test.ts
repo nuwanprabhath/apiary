@@ -40,6 +40,17 @@ describe('ProactiveService choice targets', () => {
   })
 })
 
+describe('ProactiveService and the status commands', () => {
+  const statusCommands = [{ name: 'disk', command: 'df -h' }]
+
+  it('an export holds them and "delete my data" clears them', () => {
+    const { service, saved } = build({ ...PROACTIVE_DEFAULTS, statusCommands })
+    expect(service.exportable().settings).toMatchObject({ statusCommands })
+    service.forgetAll()
+    expect(saved.at(-1)?.statusCommands).toEqual([])
+  })
+})
+
 describe('ProactiveService', () => {
   it('an offer left approved by the last run is settled as not run when the service starts', () => {
     const { store } = build()

@@ -23,3 +23,15 @@
   unproven against real Claude Code until a claude-compat case exists; the release review tracks it.
 - **Enforced by:** `tests/unit/proactive/gate.test.ts`, `tests/unit/proactive/turnGuard.test.ts` and
   `tests/integration/proactive/actOnlyAfterYes.test.ts`. Story: [proactive-regent](../architecture/proactive-regent.md).
+
+## Addendum: status commands
+
+`run_status_command` runs a command in a proactive turn without an offer or a rule. The boundary holds
+because the owner wrote the command: Regent chooses only which one runs, never what it does. It passes a
+name and nothing else, the stored words run without a shell so nothing in them is expanded, no tool can
+write the list, and the output comes back fenced as untrusted text. Text that steers Regent can at worst
+run a command the owner already chose. Two alternatives were rejected: a shell with an allowlist of
+command patterns, because a pattern leaves the arguments to the model, and arguments passed to a fixed
+command, for the same reason. What a command does is the owner's responsibility: Apiary does not check that
+it only reads. Enforced by `tests/unit/proactive/statusCommands.test.ts`,
+`tests/unit/residents/mcp/statusCommandTool.test.ts` and `tests/unit/proactive/proactiveControl.test.ts`.

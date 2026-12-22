@@ -33,7 +33,7 @@ A new userData store that holds personal data joins both:
 
 - Purge `proactiveData` calls `ProactiveService.forgetAll`, which sets the named personal collections on a copy of
   the stored data (offers, evidence, goals, check-backs, activity, routine runs, the agent token; `ProactiveStore.clearAll`),
-  clears the token through `AgentToken`, resets rules and routines to their defaults, and the purge target then calls
+  clears the token through `AgentToken`, resets rules, routines and status commands to their defaults, and the purge target then calls
   `Engine.quiet()`. Every other key keeps its value: `investigations` (the read-only marks, which only hold session ids) and
   any key the store does not know. A test makes real marks and sees them survive and still launch restricted.
 - `deleteRecentSlackPosts` on a purge request deletes the Slack posts of offers newer than 7 days (the constant is in

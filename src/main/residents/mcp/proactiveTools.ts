@@ -4,6 +4,7 @@ import { isAllowedReadPath, normaliseReadPath, READ_LIST, readRefusal } from './
 import { choicesRefusal, groupRefusal, normaliseChoices, normaliseImportance, importanceRefusal, OFFER_EXAMPLE, OFFER_SCHEMA, parseSubject } from './offerInput'
 import { isOneOf } from '@shared/guards'
 import { GOAL_TOOLS } from './goalTools'
+import { STATUS_COMMAND_TOOL } from './statusCommandTool'
 import { fail, ok, reportSpent, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
 import { OFFER, withProactive } from './withProactive'
 
@@ -168,5 +169,6 @@ export const PROACTIVE_TOOLS: Tool[] = [
       return ok(await c.brief({ nightlies: a.nightlies, doneForYou: a.doneForYou, goalsAtRisk: a.goalsAtRisk, offers }))
     }),
   }),
+  STATUS_COMMAND_TOOL,
   ...GOAL_TOOLS,
 ]

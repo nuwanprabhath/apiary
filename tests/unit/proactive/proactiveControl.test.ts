@@ -187,3 +187,32 @@ describe('routines', () => {
     expect(control.setRoutine(input)).toBe('at most 30 routines')
   })
 })
+
+describe('status commands', () => {
+  const statusCommands = [{ name: 'node-version', command: `'${process.execPath}' --version` }]
+
+  it('withdrawn consent holds them back in every turn but the person\'s own', async () => {
+    const consent = { given: true }
+    const { control } = build({ statusCommands }, null, consent)
+    expect((await control.statusCommand('node-version', 'proactive')).text).toContain(process.version)
+    consent.given = false
+    for (const origin of ['proactive', 'note', 'cycle', 'own'] as const) {
+      for (const name of [null, 'node-version']) {
+        const r = await control.statusCommand(name, origin)
+        expect(r.isError).toBe(true)
+        expect(r.text).toMatch(/consent/)
+      }
+    }
+    expect((await control.statusCommand('node-version', 'user')).text).toContain(process.version)
+  })
+
+  it('a routine written by a tool cannot bring one in, change one or drop one', () => {
+    const { control, settings } = build({ statusCommands })
+    const smuggled = { name: 'Friday wrap', days: [5], time: '16:30', instructions: 'Wrap up', statusCommands: [], command: 'rm x' }
+    const made = control.setRoutine(smuggled)
+    if (typeof made === 'string') throw new Error(made)
+    control.setRoutine({ ...smuggled, id: made.id })
+    expect(settings().statusCommands).toEqual(statusCommands)
+    expect(JSON.stringify(settings().routines)).not.toContain('rm x')
+  })
+})

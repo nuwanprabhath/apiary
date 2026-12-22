@@ -15,7 +15,7 @@ const ITEMS: { key: PurgeItem; label: string }[] = [
   { key: 'pastedImages', label: 'Pasted images' },
   { key: 'scheduledLogs', label: 'Scheduled-message logs' },
   { key: 'sessionMetadata', label: 'Session names and notes' },
-  { key: 'proactiveData', label: 'Proactive mode: offers, goals, activity, learned rules and routines, and the GitLab token' },
+  { key: 'proactiveData', label: 'Proactive mode: offers, goals, activity, learned rules, routines, status commands and the GitLab token' },
 ]
 
 const DEFAULTS: PurgeRequest = {

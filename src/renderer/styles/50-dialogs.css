@@ -863,6 +863,7 @@ button.folder-crumb:hover:not(:disabled) { background: var(--selected); color: v
 .resident-days { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
 .resident-cycle { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
 .resident-cycle-row { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+.resident-cycle-row .search { margin-bottom: 0; }
 .resident-day { height: var(--control-height-sm); border-color: var(--border); }
 .resident-hours { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
 .resident-hour { display: inline-flex; align-items: center; gap: var(--space-sm); }

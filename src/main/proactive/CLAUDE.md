@@ -53,3 +53,7 @@ default; shadow mode (offers recorded, nothing sent or run) on by default.
 - Regent's shells get the optional GitLab token (its scope is never checked) as `GITLAB_TOKEN` (the kind's `env`, unsealed per launch); `gitlab_read` reads under it.
 - Settings live in `shared/settings/proactiveSettings.ts`; the types in `shared/domain/proactive.ts`.
 - `set_routine` (with `list_routines`, in `goalTools.ts`) adds or changes a non-built-in routine through `ProactiveControl.setRoutine`; a routine is made only in a `user` or `slack` turn (`isPersonsTurn`); every other origin is refused. It never grants `allowsInvestigate`: the key is refused, a new routine gets `false` and a replaced one keeps its own value; only Settings → Proactive → Routines sets it, so injected text cannot widen a standing permission.
+- `run_status_command` is the one command Regent can run in a turn it starts itself: the owner writes each command in
+  Settings → Proactive (`statusCommands`), Regent passes only a name, and `statusCommandRunner` (`app/statusCommands.ts`) runs the
+  stored words without a shell. Never give the tool another argument, and never let a tool write `statusCommands`: either one hands
+  Regent a shell. The log names the command only (`logAs` in `exec/run.ts`). Tests: `statusCommands.test.ts`, `proactiveControl.test.ts`.

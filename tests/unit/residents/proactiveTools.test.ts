@@ -26,6 +26,7 @@ function control(over: Partial<ProactiveControl> = {}) {
     list: vi.fn(() => [stored]),
     ciCard: vi.fn(async (): Promise<string | null> => 'Retried.'),
     gitlabRead: vi.fn(async () => '{}'),
+    statusCommand: vi.fn(async () => ({ text: 'ran', isError: false })),
     goals: { all: () => [], track: vi.fn(), update: vi.fn(), watch: vi.fn() },
     remindAt: vi.fn(),
     routines: () => [],

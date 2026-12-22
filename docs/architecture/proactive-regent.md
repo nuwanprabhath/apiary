@@ -32,6 +32,24 @@ through the executor first: the daily cap, the retry cap and the investigation c
 pre-flight re-reads the subject. A stale pre-flight supersedes the offer. `gateKeeper.ts` spends an
 offer's approval once. CI writes go through the `ci_job` tool, in GitLab's own words.
 
+## Status commands
+
+A turn Regent starts itself has no shell. To let it check the state of something there, the owner lists
+commands in Settings → Proactive → Status commands, each a name and one line, at most 20. Regent calls
+`run_status_command` with a name, or with none to list the names, and nothing else: any other argument is
+refused, and no tool can add, change or remove a command.
+
+`statusCommandRunner` (`src/main/app/statusCommands.ts`) splits the stored line into words
+(`src/shared/commandLine.ts`) and runs them without a shell, in the home folder, for at most 30 seconds,
+one run of a name at a time. Pipes, `&&`, variables, `~` and globs therefore do not work; they belong in a
+script that the command names. An unquoted shell operator is refused when the command is saved.
+
+Regent gets the last 8,000 characters the command wrote, inside the untrusted fence, since a log line or a
+job name in it can come from anyone. The diagnostic log gets the command's name only. The tool needs the
+`proactiveRegent` consent in every turn but the person's own, and works in shadow mode, as `gitlab_read`
+does. Investigation sessions do not have it. Apiary cannot check that a command only reads: that is the
+owner's to choose.
+
 ## Investigation sessions cannot edit, push or write to GitLab
 
 A session started to investigate an offer (`investigations.ts`) is marked in the main proactive file as

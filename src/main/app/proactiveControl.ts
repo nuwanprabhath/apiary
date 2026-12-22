@@ -6,7 +6,7 @@ import { localizeTimes } from '@shared/time'
 import { COULD_NOT_ACT_PREFIX, type Goal, type NewOfferInput, type Offer, type OfferAction, type Routine, type OfferAnswer, type SubjectRef } from '@shared/domain/proactive'
 import { awayPhase, type ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { ProactiveDeskControl } from '../desk/deskPiece'
-import type { CiJobs, GuardRefusal, ProactiveControl } from '../residents/mcp/toolKit'
+import { fail, type CiJobs, type GuardRefusal, type ProactiveControl } from '../residents/mcp/toolKit'
 import type { Engine } from '../proactive/engine'
 import type { Executor } from '../proactive/executor'
 import { allows, groupOf } from '../proactive/gate'
@@ -18,6 +18,7 @@ import type { ProactiveClock } from '../proactive/watchers/clock'
 import type { ProactiveService } from '../proactive/proactiveService'
 import type { Brief } from '../proactive/slackFormat'
 import { NO_INVESTIGATIONS, type InvestigationStarter } from './proactiveAdapters'
+import { statusCommandRunner } from './statusCommands'
 
 const URGENT_EXPIRY_MS = 2 * 3_600_000
 const WORK_DAY_MS = 86_400_000
@@ -111,6 +112,7 @@ const NO_CONSENT_SENTENCE = 'Proactive Regent has no consent in Settings → Pri
 const SHADOW_SENTENCE = 'Shadow mode is on, so nothing was run. It is noted as "Would have run".'
 
 export function proactiveControl(d: ControlDeps): ProactiveControlParts {
+  const runStatusCommand = statusCommandRunner({ settings: d.settings })
   const gate: ProactiveControl['gate'] = (call) => {
     const s = d.settings()
     const ctx = { routineAllowsInvestigate: d.engine.currentRoutine()?.allowsInvestigate ?? false, now: d.now() }
@@ -188,6 +190,7 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
       if (typeof read === 'string') return isGitlabTraceRead(path) ? read.slice(-GITLAB_READ_MAX) : read.slice(0, GITLAB_READ_MAX)
       return JSON.stringify(localizeTimes(read)).slice(0, GITLAB_READ_MAX)
     },
+    statusCommand: async (name, origin) => (!isPersonsTurn(origin) && !d.consented() ? fail(NO_CONSENT_SENTENCE) : runStatusCommand(name)),
     goals: d.goals,
     remindAt: (at, about, subject) => d.checkBacks.add(at, about, subject),
     checkBacks: () => d.checkBacks.list(),
