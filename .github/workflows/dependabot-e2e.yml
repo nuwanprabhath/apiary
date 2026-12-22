@@ -1,6 +1,6 @@
 # The full e2e suite on Linux and macOS for one branch, started by dependabot-bump.yml on the branch
-# it pushed (a push made with GITHUB_TOKEN starts no workflows, and ci.yml runs only the `@smoke`
-# subset). The result is written to the branch's head commit as a commit status, so the pull request
+# it pushed (a push made with GITHUB_TOKEN starts no workflows, and ci.yml runs the
+# macOS half only for `main` and `release/**`). The result is written to the branch's head commit as a commit status, so the pull request
 # shows it. Also runnable by hand: pass any branch or `main` as `ref`.
 name: Dependabot e2e
 
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-26, as release.yml: macos-latest jobs went unacquired for 15 min on 2026-12-07 and -08.
+        # macos-26, which ci.yml does not cover: macos-latest jobs went unacquired for 15 min on 2026-12-07 and -08.
         os: [ubuntu-24.04, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -51,7 +51,7 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       - if: runner.os == 'Linux'
-        run: xvfb-run -a npm run test:e2e
+        run: bash scripts/with-display.sh npm run test:e2e
 
       - if: runner.os == 'macOS'
         run: npm run test:e2e

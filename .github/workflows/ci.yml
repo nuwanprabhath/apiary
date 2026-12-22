@@ -1,16 +1,18 @@
-# Typecheck, lint and the fast tests on every push to main and every pull request, so a problem
-# shows up on the commit that made it rather than at tag time (see release.yml, which repeats the
-# unit suite on each platform before building).
+# Everything a commit must pass, each check once per system and all of them at the same time.
 #
-# `e2e-smoke` runs the `@smoke` subset of the e2e suite on Linux under xvfb, with a stand-in
-# `claude`/`glab`/`code` and an isolated git identity so it needs nothing beyond what CI provides
-# (see tests/e2e/helpers.ts). The rest of the suite — the parallel/serial split, multi-window and
-# timing-sensitive specs — stays a local/manual gate before tagging, as CLAUDE.md says.
+# - A pull request, and a branch dependabot-bump.yml started this on, run the Linux checks.
+# - A push to `main` or to a `release/**` branch also runs the macOS checks and builds the
+#   installers beside them. They stay as artifacts of this run: release.yml signs and publishes
+#   them, and only when every job here passed on the commit its tag names.
+#
+# macOS jobs are kept to five, the most a free account runs at once; a sixth would wait for a slot.
+# They use macos-15: macos-26 jobs that arrive together wait 5 to 15 minutes for a machine. The nightly
+# e2e run covers macOS 26.
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'release/**']
   pull_request:
   # Started by dependabot-bump.yml on a branch it just pushed: a GITHUB_TOKEN push starts no
   # workflows, so the bumped commit would otherwise have no CI.
@@ -24,7 +26,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A release moves `main` to the commit its candidate branch passed on: that run stands for it.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      passed: ${{ steps.look.outputs.passed }}
+    steps:
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - id: look
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if node scripts/release-artifacts.mjs find "$GITHUB_SHA"; then echo "passed=true" >> "$GITHUB_OUTPUT"; fi
+
   lint:
+    needs: gate
+    if: needs.gate.outputs.passed != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -44,14 +70,15 @@ jobs:
           BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           AFTER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: |
-          if [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then BEFORE=$(git rev-list --max-count=1 "$AFTER~20" 2>/dev/null || git rev-list --max-parents=0 "$AFTER"); fi
+          if [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then BEFORE=$(git merge-base origin/main "$AFTER"); fi
+          if [ "$BEFORE" = "$AFTER" ]; then BEFORE=$(git rev-list --max-count=1 "$AFTER~20"); fi
           node scripts/pushed-commits-gate.mjs --range "$BEFORE..$AFTER"
 
       # --ignore-scripts: nothing here needs node-pty or better-sqlite3 compiled.
       - run: npm ci --ignore-scripts
 
-      # `npm audit` at every severity (scripts/audit.mjs) as a pre-merge gate, before build/test spend any time —
-      # every dependency in the tree, dev included (see SEC-1: `--omit=dev` hid Electron's CVEs).
+      # `npm audit` at every severity (scripts/audit.mjs): every dependency in the tree, dev
+      # included (see SEC-1: `--omit=dev` hid Electron's CVEs).
       - run: npm run audit
 
       - run: npm run typecheck
@@ -65,12 +92,14 @@ jobs:
       - run: npm run lint
 
   test:
+    needs: gate
+    if: needs.gate.outputs.passed != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       # The unit/integration suite runs in Node and the component job's suite in headless
       # Chromium via Playwright — neither one launches Electron, so `npm ci`'s own download of
-      # Electron's binary is pure waste here (TEST-12). The e2e-smoke job below unsets this.
+      # Electron's binary is pure waste here (TEST-12). The e2e jobs below need it.
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -99,9 +128,16 @@ jobs:
           path: coverage/
           if-no-files-found: ignore
 
-  # The component suite in its own job, beside the Node suites rather than after them: one after the
-  # other, they had grown to 14 of the job's 15 minutes, and a slow runner went over.
+  # The renderer in headless Chromium against a fake bridge, no Electron. Nine minutes on one
+  # runner, so it is split; `component-coverage` adds the parts up and holds the thresholds.
   component:
+    name: component (${{ matrix.shard }} of 5)
+    needs: gate
+    if: needs.gate.outputs.passed != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -116,44 +152,66 @@ jobs:
 
       - run: npm ci
 
-      - name: Cache Playwright browsers
-        id: playwright-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - run: npx playwright install --with-deps --only-shell chromium
+
+      - run: npm run test:component:coverage -- --shard=${{ matrix.shard }}/5 --reporter=default --reporter=blob
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: ~/.cache/ms-playwright
-          # Keyed on the installed @playwright/test version, from the lockfile it is pinned in.
-          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          name: component-report-${{ matrix.shard }}
+          path: .vitest/blob/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
-      # Component tests: the renderer in headless Chromium against a fake bridge — no Electron.
-      - run: npx playwright install --with-deps chromium
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
+  component-coverage:
+    needs: component
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # A cache hit still needs the OS-level shared libraries a fresh runner image lacks; only
-      # the browser binary itself is skipped.
-      - run: npx playwright install-deps chromium
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
 
-      - run: npm run test:component:coverage
+      - run: npm ci
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: component-report-*
+          path: .vitest/blob
+          merge-multiple: true
+
+      - run: npm run test:component:coverage -- --merge-reports
 
       - name: Coverage summary
         if: always()
         run: node scripts/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
 
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-component
-          path: coverage/
-          if-no-files-found: ignore
-
-  e2e-smoke:
+  # The whole e2e suite with a stand-in `claude`/`glab`/`code` and an isolated git identity
+  # (tests/e2e/helpers.ts). `--no-deps`: `serial` depends on `parallel`, and a shard would run all
+  # of a project it depends on. A test that passes only on its second try fails the job.
+  e2e-linux:
+    name: e2e-linux (${{ matrix.part }})
+    needs: gate
+    if: needs.gate.outputs.passed != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: 1 of 2, args: --project=parallel --shard=1/2 }
+          - { part: 2 of 2, args: --project=parallel --shard=2/2 }
+          - { part: serial, args: --project=serial }
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      # `resumeCommand.ts` already falls back to /bin/bash when $SHELL is unset, but the stand-in
-      # `claude` script itself execs "$SHELL" directly — set it explicitly rather than lean on a
-      # runner image detail.
+      # The stand-in `claude` script execs "$SHELL" directly.
       SHELL: /bin/bash
+      CI: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -164,14 +222,159 @@ jobs:
       # Ubuntu 24.04 restricts unprivileged user namespaces; Electron's sandbox needs one of these.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
-      - run: xvfb-run -a npm run test:e2e:smoke
-        env:
-          CI: '1'
+      - run: npm run build
+
+      - run: bash scripts/with-display.sh npx playwright test --no-deps --fail-on-flaky-tests ${{ matrix.args }}
 
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-smoke-results
+          name: e2e-linux-${{ strategy.job-index }}
           path: |
             test-results/
             playwright-report/
+
+  e2e-macos:
+    name: e2e-macos (${{ matrix.shard }} of 3)
+    needs: gate
+    if: github.event_name == 'push' && needs.gate.outputs.passed != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      SHELL: /bin/bash
+      CI: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup
+
+      - run: npm run build
+
+      - run: npx playwright test --no-deps --fail-on-flaky-tests --project=parallel --shard=${{ matrix.shard }}/3
+
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-macos-${{ matrix.shard }}
+          path: |
+            test-results/
+            playwright-report/
+
+  # Real pty, codesign, `/private/var` realpath and zsh behaviour only run here.
+  test-macos:
+    needs: gate
+    if: github.event_name == 'push' && needs.gate.outputs.passed != 'true'
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      CI: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup
+
+      - run: npm run lint:residents
+
+      - run: npm test
+
+  # The installers release.yml publishes, each built natively on its own system. No
+  # secret and no write token exists anywhere in this workflow.
+  #
+  # No macOS x64: GitHub's Intel runners are being wound down and one sat queued for 10+ minutes.
+  # Intel users build from source (README, `npm run dist:mac:x64`).
+  package:
+    name: package (${{ matrix.system }})
+    needs: gate
+    if: github.event_name == 'push' && needs.gate.outputs.passed != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Apple Silicon, native arm64. GitHub retired macos-14 in November 2026.
+          - system: macos
+            os: macos-15
+            script: dist:mac:arm64
+            artifacts: |
+              release/*.dmg
+              release/*.zip
+              release/latest-mac.yml
+          - system: linux
+            os: ubuntu-24.04
+            script: dist:linux
+            artifacts: |
+              release/*.AppImage
+              release/*.deb
+              release/latest-linux.yml
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+        with:
+          cache: 'false'
+
+      # Retry once, and only when the log shows a 5xx from a binary download.
+      - name: Package
+        shell: bash
+        env:
+          SCRIPT: ${{ matrix.script }}
+        run: |
+          set -o pipefail
+          log="$(mktemp)"
+          if npm run "$SCRIPT" 2>&1 | tee "$log"; then exit 0; fi
+          if grep -q 'Response code 5' "$log"; then
+            echo "A download failed with a 5xx; retrying once in 20 s"
+            sleep 20
+            npm run "$SCRIPT"
+          else
+            exit 1
+          fi
+
+      # A packaged test build reads APIARY_* hooks (src/main/app/env.ts, isTestBuild); a release must
+      # never be one. An asar stores package.json uncompressed, so the marker's key is greppable.
+      - name: The built app is not a test build
+        shell: bash
+        run: |
+          set -euo pipefail
+          check() {
+            [ -f "$1" ] || { echo "::error::no app.asar in $2"; exit 1; }
+            if grep -qa '"apiaryTestBuild"' "$1"; then echo "::error::$2 is a test build"; exit 1; fi
+            echo "$2: not a test build"
+          }
+          if [ "$RUNNER_OS" = Linux ]; then
+            for deb in release/*.deb; do d=$(mktemp -d); dpkg-deb -x "$deb" "$d"; check "$(find "$d" -name app.asar | head -n 1)" "$deb"; done
+          else
+            for zip in release/*.zip; do d=$(mktemp -d); unzip -q "$zip" -d "$d"; check "$(find "$d" -name app.asar | head -n 1)" "$zip"; done
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers-${{ matrix.system }}
+          path: ${{ matrix.artifacts }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      # The `@serial` e2e specs (clipboard, focus, timing) need a machine to themselves, and a job
+      # of their own would be a sixth on macOS. After the upload, on the build just made.
+      - if: runner.os == 'macOS'
+        env:
+          SHELL: /bin/bash
+          CI: '1'
+        run: npx playwright test --no-deps --fail-on-flaky-tests --project=serial
+
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-${{ matrix.system }}-serial
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore

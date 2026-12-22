@@ -1,7 +1,5 @@
-# The full e2e suite on Linux and macOS, nightly and on demand. ci.yml runs only the one-minute
-# `@smoke` subset on Linux; until this workflow, chat, pets, update, external links and every
-# multi-window spec ran only on the maintainer's machine before a tag (guardrails review §6.6).
-# A red nightly is a regression on `main` that the per-commit smoke run did not reach.
+# The full e2e suite on Linux and macOS, nightly and on demand, each on one runner. ci.yml runs the same
+# specs split over several; a nightly run finds the ones that fail only now and then.
 name: Nightly e2e
 
 on:
@@ -21,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-26, as release.yml: macos-latest jobs went unacquired for 15 min on 2026-12-07 and -08.
+        # macos-26, which ci.yml does not cover: macos-latest jobs went unacquired for 15 min on 2026-12-07 and -08.
         os: [ubuntu-24.04, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -29,7 +27,7 @@ jobs:
       contents: read
       issues: write
     env:
-      # The stand-in `claude` script execs "$SHELL" directly (see ci.yml's e2e-smoke job).
+      # The stand-in `claude` script execs "$SHELL" directly.
       SHELL: /bin/bash
       CI: '1'
     steps:
@@ -46,7 +44,7 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       - if: runner.os == 'Linux'
-        run: xvfb-run -a npm run test:e2e -- --fail-on-flaky-tests
+        run: bash scripts/with-display.sh npm run test:e2e -- --fail-on-flaky-tests
 
       - if: runner.os == 'macOS'
         run: npm run test:e2e -- --fail-on-flaky-tests

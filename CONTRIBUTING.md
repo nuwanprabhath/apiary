@@ -90,27 +90,25 @@ For coding agents, `.claude/settings.json` adds two more: `.claude/hooks/lint-ed
 file right after it is edited, and `.claude/hooks/definition-of-done.mjs` blocks a stop while the
 typecheck or the changed files' lint fails.
 
-CI (`ci.yml`) has four jobs on every push to main and every pull request: `lint` (`npm run audit`,
-then `typecheck`, then `lint`), `test` (`npm test` with coverage) and `component`
-(`npm run test:component` with coverage), side by side and both headless — neither launches
-Electron, so `ELECTRON_SKIP_BINARY_DOWNLOAD=1` skips downloading its binary for nothing — and `e2e-smoke` (`npm run test:e2e:smoke` on Ubuntu under `xvfb-run`, with stand-in
-`claude`/`glab`/`code` binaries and an isolated git identity). The rest of the e2e suite — the
-parallel/serial split, multi-window and timing-sensitive specs — stays a local/manual gate before
-tagging a release.
+CI (`ci.yml`) runs every check at once, each on its own runner: `lint` (`npm run audit`, `typecheck`,
+`lint`), `test` (unit and integration with coverage), `component` in five shards whose coverage
+`component-coverage` adds up, and the whole e2e suite on Linux on a virtual display, with stand-in
+`claude`/`glab`/`code` binaries and an isolated git identity. A push to `main` or `release/**` adds
+the unit, integration and e2e suites on macOS and builds the installers (`package`).
 
 A disable comment (ESLint, Stylelint) is fine when it says why (`-- <reason>`);
 `reportUnusedDisableDirectives` fails the lint once the reason stops applying.
 
 ## Release steps (maintainer)
 
-1. Confirm `npm run typecheck && npm run lint && npm test && npm run test:component` pass, and the
-   e2e suite you touched (see [`tests/CLAUDE.md`](tests/CLAUDE.md) for running one spec fast, or the
-   full `npm run test:e2e` for main-process/wiring changes).
-2. Confirm `package.json`'s version matches the latest `CHANGELOG.md` heading.
-3. `git tag vX.Y.Z && git push origin main --tags` — this triggers `.github/workflows/release.yml`
-   (verify → build → publish; see [`docs/packaging.md`](docs/packaging.md) for what each leg does).
-4. Watch the release workflow. It fails closed: a failure in `verify` or either `build` leg means
-   `publish` never runs, so a release goes out whole or not at all.
+1. `npm run release -- --check` lists what is still to fold in; fix those first.
+2. `npm run release`. It pushes the commit to `release/<version>`, where CI runs every check on Linux
+   and macOS and builds the installers beside them, then pushes `main` and the tag together.
+   `.github/workflows/release.yml` signs and publishes the installers that run built
+   (see [`docs/packaging.md`](docs/packaging.md)). `--candidate` stops after CI, so that a later
+   `npm run release` only publishes.
+3. It fails closed. A failed check leaves `main`, the tag and the version unused: commit the fix and
+   run it again.
 
 ## Architecture
 

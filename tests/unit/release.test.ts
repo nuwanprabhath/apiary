@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { compatGap, parseVersion } from '../../scripts/claude-compat.mjs'
-import { push, versionsToAnnotate, isTransientDownloadFailure, tagsWithoutRelease, missingAssets, outstanding, awaitRun, waitForCi } from '../../scripts/release.mjs'
+import { push, versionsToAnnotate, isTransientDownloadFailure, tagsWithoutRelease, missingAssets, outstanding, onlyFetchingFailed, awaitRun, waitForCi } from '../../scripts/release.mjs'
 
 const CHANGELOG = `# Changelog
 
@@ -29,6 +29,14 @@ describe('release script', () => {
     expect(isTransientDownloadFailure('download failed: ETIMEDOUT')).toBe(true)
     expect(isTransientDownloadFailure('read ECONNRESET')).toBe(true)
     expect(isTransientDownloadFailure('FAIL tests/unit/x.test.ts')).toBe(false)
+  })
+
+  it('re-runs a job whose download failed, never one whose test did', () => {
+    const job = (name: string): { steps: { name: string; conclusion: string }[] } => ({ steps: [{ name: 'Set up job', conclusion: 'success' }, { name, conclusion: 'failure' }] })
+    expect(onlyFetchingFailed([job('Package'), job('Run npm ci'), job('Run ./.github/actions/setup')])).toBe(true)
+    expect(onlyFetchingFailed([job('Package'), job('Run npm test')])).toBe(false)
+    expect(onlyFetchingFailed([job('Run xvfb-run -a npx playwright test --no-deps')])).toBe(false)
+    expect(onlyFetchingFailed([])).toBe(false)
   })
 
   it('lists tags with no release and missing assets', () => {
@@ -116,9 +124,9 @@ describe('pushing a ref', () => {
   // A refused tag push left only "failed to push some refs": the hook's report was captured and dropped.
   it('shows git and the hook their terminal, and says which push failed', () => {
     const calls: unknown[][] = []
-    const refused = push('v1.89.0', (...args) => { calls.push(args); return { status: 1 } })
-    expect(calls).toEqual([['git', ['push', 'origin', 'v1.89.0'], { stdio: 'inherit' }]])
-    expect(refused).toBe("git push origin v1.89.0 failed (exit 1); the pre-push hook's report is above")
-    expect(push('main', () => ({ status: 0 }))).toBeNull()
+    const refused = push(['main', 'v1.89.0'], (...args) => { calls.push(args); return { status: 1 } })
+    expect(calls).toEqual([['git', ['push', '--atomic', 'origin', 'main', 'v1.89.0'], { stdio: 'inherit' }]])
+    expect(refused).toBe("git push origin main v1.89.0 failed (exit 1); the pre-push hook's report is above")
+    expect(push(['main'], () => ({ status: 0 }))).toBeNull()
   })
 })

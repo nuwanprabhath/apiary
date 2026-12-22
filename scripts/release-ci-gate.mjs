@@ -2,11 +2,10 @@
 // Refuses to push a release tag until CI has passed on the commit it tags and no nightly failure is
 // left open. Run by .husky/pre-push.
 //
-// The release workflow runs the same checks as CI, on Linux, before it builds anything. A tag
-// pushed while CI on its commit was still running or had failed stops at those checks, publishes
-// nothing, and the version has to be bumped again. A suite can pass on macOS and fail on Linux font
-// widths, which only CI can see.
+// The release workflow publishes the installers CI built on the tagged commit, and tests nothing
+// itself. A tag on a commit CI has not passed publishes nothing, and its version is spent.
 import { execFileSync } from 'node:child_process'
+import { findRun } from './release-artifacts.mjs'
 
 /**
  * What to do about a tag on a commit whose CI runs are `runs` (newest first, as `gh run list`
@@ -15,9 +14,9 @@ import { execFileSync } from 'node:child_process'
 export function ciVerdict(runs, sha) {
   const short = sha.slice(0, 8)
   const run = runs[0]
-  if (run === undefined) return `CI has not run on ${short}. Push the branch (main) first, wait for CI to pass, then push the tag again.`
+  if (run === undefined) return `CI has not run on ${short}. Push it to a release/ branch (npm run release does), wait for CI to pass, then push the tag again.`
   if (run.status !== 'completed') return `CI on ${short} is still ${run.status}. Wait for it (gh run watch ${run.databaseId}), then push the tag again.`
-  if (run.conclusion !== 'success') return `CI on ${short} ended "${run.conclusion}" (gh run view ${run.databaseId} --log-failed). Fix it on main and tag the fixed commit with a new version.`
+  if (run.conclusion !== 'success') return `CI on ${short} ended "${run.conclusion}" (gh run view ${run.databaseId} --log-failed). Fix it in a new commit, and tag that one.`
   return null
 }
 
@@ -61,8 +60,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.error(`pre-push: the release tag is not pushed: ${nightly}`)
     process.exit(1)
   }
-  const why = ciVerdict(runs, sha)
-  if (why !== null) {
+  const why = ciVerdict(runs, sha) ?? `CI passed on ${sha.slice(0, 8)} but holds no installers (they expire after 14 days). Re-run it, then push the tag again.`
+  if (findRun(sha) === null) {
     console.error(`pre-push: the release tag is not pushed. ${why}`)
     process.exit(1)
   }

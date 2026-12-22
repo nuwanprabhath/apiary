@@ -44,7 +44,7 @@ jobs:
         name: Resource budget
         run: |
           set -o pipefail
-          xvfb-run -a npm run test:budget 2>&1 | tee budget.log
+          bash scripts/with-display.sh npm run test:budget 2>&1 | tee budget.log
 
       - if: always()
         name: Open, update or close the nightly-budget issue

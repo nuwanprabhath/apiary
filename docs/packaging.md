@@ -6,12 +6,12 @@ into, and [`src/main/update/CLAUDE.md`](../src/main/update/CLAUDE.md) for why th
 here (`latest-*.yml`, the macOS `zip` target) matter to the in-app updater.
 
 Prebuilt artifacts for macOS (arm64) and Linux (x64) are attached to each
-[GitHub release](https://github.com/nuwanprabhath/apiary/releases), built by
-`.github/workflows/release.yml` on a `v*` tag push — see that file's own
-comments for why it builds each OS/arch natively on its own runner rather
-than cross-compiling, and why there's no automated x64 macOS build (GitHub's
-Intel Mac runner capacity has become unreliable enough that it isn't worth
-carrying). To build locally instead:
+[GitHub release](https://github.com/nuwanprabhath/apiary/releases), built by the
+`package` job of `.github/workflows/ci.yml`, each on its own system's runner, at the same time as
+the checks on the same commit. A `v*` tag starts `.github/workflows/release.yml`, which takes those
+files from the run that passed on the tagged commit, checks each against its update feed, signs the
+feeds and publishes. There is no automated x64 macOS build: GitHub's Intel Mac runners have become
+too unreliable to carry. To build locally instead:
 
     npm run dist
 

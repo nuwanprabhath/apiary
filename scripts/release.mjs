@@ -1,9 +1,12 @@
 #!/usr/bin/env node
-// One command for a release: checks, push main, wait for CI, tag, watch the release run, retry
-// transient download failures, check the published release. `--dry-run` prints the plan only.
+// One command for a release: push the commit to `release/<version>`, where CI runs every check and
+// builds the installers at the same time; then move main and the tag to it together, which signs and
+// publishes those installers. A candidate that fails leaves main, the tag and the version unused.
+// `--dry-run` prints the plan only.
 //
-//   node scripts/release.mjs [--check] [--dry-run] [--yes] [--allow-gap] [--allow-open]
+//   node scripts/release.mjs [--check] [--dry-run] [--candidate] [--yes] [--allow-gap] [--allow-open]
 //
+// `--candidate` stops once CI has passed: a later run finds that and only has to publish.
 // `--check` lists what the release still has to fold in (open issues and pull requests, due quality
 // skills) and fails while anything is listed; a release refuses in the same state unless
 // `--allow-open` says the maintainer chose to leave those open.
@@ -13,6 +16,7 @@ import { createInterface } from 'node:readline/promises'
 import { ciVerdict } from './release-ci-gate.mjs'
 import { dueNow } from './quality-cadence.mjs'
 import { compatGapNow } from './claude-compat.mjs'
+import { findRun } from './release-artifacts.mjs'
 
 const EXPECTED_ASSETS = [/\.dmg$/, /\.zip$/, /^latest-mac\.yml$/, /\.AppImage$/, /\.deb$/, /^latest-linux\.yml$/, /^latest-mac\.yml\.sig$/, /^latest-linux\.yml\.sig$/]
 const MAX_RERUNS = 2
@@ -85,16 +89,16 @@ export function missingAssets(names) {
 const sh = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8' }).trim()
 
 /**
- * Pushes `ref` with git's and the pre-push hook's output on screen, and says why it failed, or null.
+ * Pushes `refs` (all of them or none) with git's and the pre-push hook's output on screen, and says why it failed, or null.
  * Run through `sh`, the hook's report (lint, tests, the CI and nightly gates) was swallowed, and a
  * refused tag left only "failed to push some refs".
- * @param {string} ref
+ * @param {string[]} refs
  * @param {(cmd: string, args: string[], opts: { stdio: 'inherit' }) => { status: number | null }} run
  * @returns {string | null}
  */
-export function push(ref, run = spawnSync) {
-  const { status } = run('git', ['push', 'origin', ref], { stdio: 'inherit' })
-  return status === 0 ? null : `git push origin ${ref} failed (exit ${String(status)}); the pre-push hook's report is above`
+export function push(refs, run = spawnSync) {
+  const { status } = run('git', ['push', '--atomic', 'origin', ...refs], { stdio: 'inherit' })
+  return status === 0 ? null : `git push origin ${refs.join(' ')} failed (exit ${String(status)}); the pre-push hook's report is above`
 }
 const gh = (...args) => sh('gh', args)
 const step = (n, text) => console.log(`[${n}] ${text}`)
@@ -102,11 +106,11 @@ const step = (n, text) => console.log(`[${n}] ${text}`)
 const PLAN = [
   'refuse unless on main, clean tree, package.json version = newest changelog heading',
   'list tags without a release (stop unless --allow-gap)',
-  'confirm (unless --yes), then push main',
-  'wait for CI on that commit',
-  'create and push the tag',
+  'confirm (unless --yes), then push the commit to release/<version>',
+  'wait for CI there: every check and both installers; re-run failed jobs on a transient download error (at most twice)',
+  'create the tag, and push it with main in one push',
   'watch the release run; re-run failed jobs on a transient download error (at most twice)',
-  'check the release is published with its eight assets',
+  'check the release is published with its eight assets, and delete the candidate branch',
 ]
 
 /**
@@ -184,19 +188,52 @@ export async function awaitRun(list, wait, tries) {
   return null
 }
 
+/** Steps that download, install or package: a failure in any other (a test, a check) is never re-run. */
+const FETCHES = /^(Set up job|Run (actions\/|\.\/\.github\/actions\/setup|npm ci|bash scripts\/apt-install\.sh|npx playwright install)|Package$)/
+
+/**
+ * Whether every failed step of a run only fetches or packages, so that a re-run hides no failed test.
+ * @param {{ steps: { name: string, conclusion: string }[] }[]} jobs
+ * @returns {boolean}
+ */
+export function onlyFetchingFailed(jobs) {
+  const failed = jobs.flatMap((j) => j.steps).filter((s) => s.conclusion === 'failure')
+  return failed.length > 0 && failed.every((s) => FETCHES.test(s.name))
+}
+
+/** Re-runs the failed jobs of a run that ended on a download error; false when it failed for real, or too often. */
+function rerunAfterDownloadError(id, attempt) {
+  const log = spawnSync('gh', ['run', 'view', id, '--log-failed'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).stdout ?? ''
+  const { jobs } = JSON.parse(gh('run', 'view', id, '--json', 'jobs'))
+  if (!onlyFetchingFailed(jobs) || !isTransientDownloadFailure(log) || attempt >= MAX_RERUNS) return false
+  step('retry', `transient download error; re-running failed jobs (${attempt + 1} of ${MAX_RERUNS})`)
+  gh('run', 'rerun', id, '--failed')
+  return true
+}
+
+const watchRun = (id) => spawnSync('gh', ['run', 'watch', String(id), '--exit-status'], { stdio: 'inherit' }).status
+
 async function watchRelease(tag) {
   const listRuns = () => JSON.parse(gh('run', 'list', '--workflow', 'release.yml', '--branch', tag, '--limit', '1', '--json', 'databaseId'))
   for (let attempt = 0; ; attempt++) {
-    const run = await awaitRun(listRuns, () => new Promise((resolve) => setTimeout(resolve, 5000)), 36)
+    const run = await awaitRun(listRuns, fiveSeconds, 36)
     if (run === null) fail(`no release run started for ${tag} within 3 minutes`)
     const id = String(run.databaseId)
-    const watched = spawnSync('gh', ['run', 'watch', id, '--exit-status'], { stdio: 'inherit' })
-    if (watched.status === 0) return
-    const log = spawnSync('gh', ['run', 'view', id, '--log-failed'], { encoding: 'utf8' }).stdout ?? ''
-    if (!isTransientDownloadFailure(log)) fail(`the release run failed (gh run view ${id} --log-failed)`)
-    if (attempt >= MAX_RERUNS) fail(`the release run failed ${attempt + 1} times on download errors`)
-    step('retry', `transient download error; re-running failed jobs (${attempt + 1} of ${MAX_RERUNS})`)
-    gh('run', 'rerun', id, '--failed')
+    if (watchRun(id) === 0) return
+    if (!rerunAfterDownloadError(id, attempt)) fail(`the release run failed (gh run view ${id} --log-failed)`)
+  }
+}
+
+async function passCandidate(sha, branch) {
+  if (findRun(sha) !== null) return
+  const refused = push([`${sha}:refs/heads/${branch}`])
+  if (refused !== null) fail(refused)
+  step(4, PLAN[3])
+  const ciRuns = () => JSON.parse(gh('run', 'list', '--workflow', 'ci.yml', '--commit', sha, '--branch', branch, '--limit', '5', '--json', 'databaseId,status,conclusion'))
+  for (let attempt = 0; ; attempt++) {
+    const why = await waitForCi(sha, ciRuns, watchRun)
+    if (why === null) return
+    if (!rerunAfterDownloadError(String(ciRuns()[0]?.databaseId), attempt)) fail(why)
   }
 }
 
@@ -230,21 +267,21 @@ async function main() {
   if (gap.length > 0 && !flags.has('--allow-gap')) fail(`tags with no release: ${gap.join(', ')}. Fix them or pass --allow-gap.`)
 
   step(3, PLAN[2])
-  if (!flags.has('--yes') && !(await confirm(`Push main and release ${tag}?`))) fail('cancelled')
-  const mainRefused = push('main')
-  if (mainRefused !== null) fail(mainRefused)
+  const branch = `release/${version}`
   const sha = sh('git', ['rev-parse', 'HEAD'])
-
-  step(4, PLAN[3])
-  const ciRuns = () => JSON.parse(gh('run', 'list', '--workflow', 'ci.yml', '--commit', sha, '--limit', '5', '--json', 'databaseId,status,conclusion'))
-  const watchRun = (id) => { spawnSync('gh', ['run', 'watch', String(id), '--exit-status'], { stdio: 'inherit' }) }
-  const why = await waitForCi(sha, ciRuns, watchRun)
-  if (why !== null) fail(why)
+  const candidateOnly = flags.has('--candidate')
+  if (!flags.has('--yes') && !(await confirm(candidateOnly ? `Push ${branch} and run CI on it?` : `Release ${tag}?`))) fail('cancelled')
+  await passCandidate(sha, branch)
+  if (candidateOnly) { console.log(`release: ${branch} passed; run this without --candidate to publish it.`); return }
 
   step(5, PLAN[4])
-  sh('git', ['tag', tag])
-  const tagRefused = push(tag)
-  if (tagRefused !== null) fail(`${tagRefused}. The tag ${tag} exists locally; once it is fixed, \`git push origin ${tag}\` and watch the release run.`)
+  // The commit CI passed, whatever was committed here while it ran.
+  sh('git', ['tag', tag, sha])
+  const refused = push([`${sha}:refs/heads/main`, tag])
+  if (refused !== null) {
+    sh('git', ['tag', '--delete', tag])
+    fail(refused)
+  }
 
   step(6, PLAN[5])
   await watchRelease(tag)
@@ -254,6 +291,7 @@ async function main() {
   if (info.isDraft) fail(`${tag} is still a draft`)
   const missing = missingAssets(info.assets.map((a) => a.name))
   if (missing.length > 0) fail(`${tag} is missing assets: ${missing.join(', ')}`)
+  if (sh('git', ['ls-remote', '--heads', 'origin', branch]) !== '') push([`:refs/heads/${branch}`])
   console.log(`release: ${tag} is published with ${info.assets.length} assets.`)
 }
 

@@ -4,6 +4,25 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.119.1] - 2026-12-22
+
+### Changed
+
+- **Releases take minutes, not an hour.** CI runs every check on Linux and macOS and builds the
+  installers at the same time, on GitHub's machines. A tag then only signs and publishes the
+  installers built from exactly the commit that passed; before, each check ran up to five times,
+  one after the other.
+
+### Fixed
+
+- The Linux end-to-end tests no longer fail now and then with "Missing X server": the virtual display
+  reset itself whenever one test's app quit, and refused another that started at that moment.
+
+### Security
+
+- Before the update feeds are signed, every installer is checked byte for byte against the feed that
+  names it, and a file no feed names stops the release.
+
 ## [1.119.0] - 2026-12-22
 
 ### Added

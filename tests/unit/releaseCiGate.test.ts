@@ -14,7 +14,7 @@ describe('a release tag waits for CI on its commit', () => {
   })
 
   it('refuses a commit whose CI failed, or that CI never ran on', () => {
-    expect(ciVerdict([{ databaseId: 2, status: 'completed', conclusion: 'failure' }], SHA)).toMatch(/ended "failure".*new version/)
+    expect(ciVerdict([{ databaseId: 2, status: 'completed', conclusion: 'failure' }], SHA)).toMatch(/ended "failure".*new commit/)
     expect(ciVerdict([], SHA)).toMatch(/has not run on 334387d5/)
   })
 })
