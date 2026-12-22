@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.118.7] - 2026-12-22
+
+### Fixed
+
+- When Regent asks not to hear a session's routine answers (`quietWhen`, for example "Relay check: all
+  quiet"), that now lasts until it stops watching the session. It was kept in memory only, so after every
+  restart of Apiary Regent was woken by each of those answers again.
+
 ## [1.118.6] - 2026-12-22
 
 ### Security

@@ -50,9 +50,9 @@ export function createDeskControls({ bridge, driver }: { bridge: SlackBridge; dr
       watch: (sessionId, task, quietWhen = null) => {
         if (task !== null) openTask(task)
         driver.watch(sessionId)
-        hooks.quietWhen(sessionId, quietWhen)
         if (task !== null) tasks.addSession(task, sessionId)
         else hooks.watchedAlone(sessionId, true)
+        hooks.quietWhen(sessionId, quietWhen)
       },
       unwatch: (sessionId) => {
         driver.unwatch(sessionId)

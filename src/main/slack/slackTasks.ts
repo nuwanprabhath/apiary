@@ -1,5 +1,7 @@
 import { isRecord } from '@shared/guards'
 
+export interface QuietSession { sessionId: string; opening: string }
+
 export interface SlackTask {
   /** The task's id: the ts of the top-level message that started it. */
   thread: string
@@ -12,6 +14,8 @@ export interface SlackTask {
   residents: string[]
   /** Sessions whose permission prompts are answered "allow" without asking, until it is done. */
   autoAllow: string[]
+  /** Opening words of a session's answers Regent asked not to hear (`watch_session` quietWhen), lower case. */
+  quiet: QuietSession[]
   /** The ts of the newest reply read in its thread. */
   lastReplyTs: string | null
   /** The owner's messages in it that show `eyes` and wait for their answer (the task's own ts for the top-level one). */
@@ -24,6 +28,9 @@ const DONE_KEPT_MAX = 200
 
 const stringList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 
+const quietList = (v: unknown): QuietSession[] => (Array.isArray(v) ? v : []).flatMap((x: unknown) =>
+  (isRecord(x) && typeof x.sessionId === 'string' && typeof x.opening === 'string' && x.opening !== '' ? [{ sessionId: x.sessionId, opening: x.opening }] : []))
+
 /** One saved task, or null when it is damaged. */
 export function parseTask(raw: unknown): SlackTask | null {
   if (!isRecord(raw) || typeof raw.thread !== 'string' || raw.thread === '' || typeof raw.text !== 'string') return null
@@ -32,6 +39,7 @@ export function parseTask(raw: unknown): SlackTask | null {
   return {
     thread: raw.thread, text: raw.text, startedAt: raw.startedAt, state: raw.state,
     sessions: stringList(raw.sessions), residents: stringList(raw.residents), autoAllow: stringList(raw.autoAllow),
+    quiet: quietList(raw.quiet),
     lastReplyTs: typeof raw.lastReplyTs === 'string' ? raw.lastReplyTs : null,
     receipts: stringList(raw.receipts),
   }
@@ -52,7 +60,7 @@ export class SlackTasks {
   open(thread: string, text: string): SlackTask {
     const found = this.tasks.get(thread)
     if (found === undefined) {
-      const task: SlackTask = { thread, text, startedAt: this.now(), state: 'open', sessions: [], residents: [], autoAllow: [], lastReplyTs: null, receipts: [] }
+      const task: SlackTask = { thread, text, startedAt: this.now(), state: 'open', sessions: [], residents: [], autoAllow: [], quiet: [], lastReplyTs: null, receipts: [] }
       this.tasks.set(thread, task)
       this.changed()
       return task
@@ -74,7 +82,34 @@ export class SlackTasks {
 
   addSession(thread: string, sessionId: string): void { this.edit(thread, (t) => { t.sessions = add(t.sessions, sessionId) }) }
   removeSession(thread: string, sessionId: string): void {
-    this.edit(thread, (t) => { t.sessions = t.sessions.filter((s) => s !== sessionId); t.autoAllow = t.autoAllow.filter((s) => s !== sessionId) })
+    this.edit(thread, (t) => {
+      t.sessions = t.sessions.filter((s) => s !== sessionId)
+      t.autoAllow = t.autoAllow.filter((s) => s !== sessionId)
+      t.quiet = t.quiet.filter((q) => q.sessionId !== sessionId)
+    })
+  }
+  /** The session goes on under a new id: it stays on the task with its quiet words, and asks about permissions again. */
+  moveSession(thread: string, from: string, to: string): void {
+    const opening = this.quietOf(from)
+    this.removeSession(thread, from)
+    this.addSession(thread, to)
+    this.setQuiet(to, opening)
+  }
+  /** Sets (or, with null, clears) the session's quiet words on every open task that has it. */
+  setQuiet(sessionId: string, opening: string | null): void {
+    for (const task of this.list().filter((t) => t.state === 'open' && t.sessions.includes(sessionId))) {
+      this.edit(task.thread, (t) => {
+        const others = t.quiet.filter((q) => q.sessionId !== sessionId)
+        t.quiet = opening === null ? others : [...others, { sessionId, opening }]
+      })
+    }
+  }
+  quietOf(sessionId: string): string | null {
+    for (const t of this.list()) {
+      const found = t.state === 'open' ? t.quiet.find((q) => q.sessionId === sessionId) : undefined
+      if (found !== undefined) return found.opening
+    }
+    return null
   }
   addResident(thread: string, residentId: string): void { this.edit(thread, (t) => { t.residents = add(t.residents, residentId) }) }
   setAutoAllow(thread: string, sessionId: string): void { this.edit(thread, (t) => { t.autoAllow = add(t.autoAllow, sessionId) }) }
@@ -98,9 +133,9 @@ export class SlackTasks {
     return this.list().find((t) => t.state === 'open' && t.residents.includes(residentId)) ?? null
   }
 
-  /** Done; sessions, residents and autoAllow cleared. */
+  /** Done; sessions, residents, autoAllow and quiet words cleared. */
   finish(thread: string): void {
-    this.edit(thread, (t) => { t.state = 'done'; t.sessions = []; t.residents = []; t.autoAllow = [] })
+    this.edit(thread, (t) => { t.state = 'done'; t.sessions = []; t.residents = []; t.autoAllow = []; t.quiet = [] })
   }
 
   /** Forgets every task and the message text it holds; the connection itself (token, channel, owner) is not here. */

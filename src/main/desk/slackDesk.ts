@@ -8,6 +8,7 @@ import { log } from '../log/logger'
 import { createDeskControls } from './deskControls'
 import type { DeskParts } from './deskPiece'
 import type { SlackAttachment } from '../slack/slackFiles'
+import { TurnHearing } from './turnHearing'
 
 /** Where the desk's handler sits: after commands (10) and approvals (20). */
 const HANDLER_ORDER = 100
@@ -52,10 +53,6 @@ function promptNote(
  * sessions Regent drives and the residents it asks report back to it as notes, and a Slack turn
  * that ended without a post has its final text posted.
  */
-/** A turn whose answer opens with the words Regent asked not to hear (`watch_session` quietWhen); an interrupted one is always heard. */
-const isQuietTurn = (prefix: string | undefined, e: { text: string; interrupted: boolean }): boolean =>
-  prefix !== undefined && !e.interrupted && e.text.trim().toLowerCase().startsWith(prefix)
-
 /** A watched session's turn end as Regent reads it: an empty answer said plainly, and a task's open state when nothing runs on. */
 function turnEndedText(head: string, e: { text: string; interrupted: boolean; backgroundTasks: number }, thread: string | null): string {
   const extra = `${e.interrupted ? ', interrupted' : ''}${e.backgroundTasks > 0 ? `, ${String(e.backgroundTasks)} background tasks still running` : ''}`
@@ -77,8 +74,7 @@ export function slackDesk(parts: DeskParts): () => void {
   let starting = 0
   /** Sessions Regent watches with no Slack task (`watch_session` without `taskId`). */
   const watchedAlone = new Set<string>()
-  /** Opening words of a watched session's answers that Regent asked not to hear (`watch_session` quietWhen). */
-  const quiet = new Map<string, string>()
+  const hearing = new TurnHearing(tasks)
   let buffered: SessionEvent[] = []
   let release: (() => void) | null = null
 
@@ -116,8 +112,7 @@ export function slackDesk(parts: DeskParts): () => void {
     if (e.kind === 'moved') {
       const task = tasks.taskOfSession(e.from)
       if (task === null) return
-      tasks.removeSession(task.thread, e.from)
-      tasks.addSession(task.thread, e.sessionId)
+      tasks.moveSession(task.thread, e.from, e.sessionId)
       return
     }
     if (e.kind === 'permission-gone') return
@@ -127,7 +122,7 @@ export function slackDesk(parts: DeskParts): () => void {
     if (task === null && !watchedAlone.has(e.sessionId)) return
     const head = task === null ? `[Session event, session ${e.sessionId} "${e.title.slice(0, TITLE_SHOWN)}"]` : heading(task.thread, e)
     if (e.kind === 'turn-ended') {
-      if (isQuietTurn(quiet.get(e.sessionId), e)) return
+      if (!hearing.hears(e)) return
       note(sessionLookLabel(e.title, 'finished a turn'), turnEndedText(head, e, task?.thread ?? null))
     } else {
       note(sessionLookLabel(e.title, 'stopped'), `${head} Its chat stopped${e.reason === null ? '' : `: ${e.reason.slice(0, 300)}`}.`)
@@ -167,7 +162,7 @@ export function slackDesk(parts: DeskParts): () => void {
   const controls = createDeskControls(parts, {
     posted: (task) => { posted.add(task) },
     watchedAlone: (sessionId, on) => { if (on) watchedAlone.add(sessionId); else watchedAlone.delete(sessionId) },
-    quietWhen: (sessionId, prefix) => { if (prefix === null) quiet.delete(sessionId); else quiet.set(sessionId, prefix.trim().toLowerCase()) },
+    quietWhen: (sessionId, words) => { hearing.quietWhen(sessionId, words) },
     startBegan: () => { starting += 1 },
     startEnded: () => {
       starting -= 1

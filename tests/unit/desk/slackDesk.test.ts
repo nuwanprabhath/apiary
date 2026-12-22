@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { REGENT_KIND } from '@shared/domain/residents'
-import { asSessionId } from '@shared/domain/ids'
+import { asSessionId, type SessionId } from '@shared/domain/ids'
 import type { DeskParts } from '../../../src/main/desk/desk'
 import { slackDesk } from '../../../src/main/desk/slackDesk'
 import type { SessionEvent } from '../../../src/main/driving/sessionDriver'
@@ -35,6 +35,7 @@ async function world(o: { regent?: boolean; sendThrows?: string } = {}) {
   const driver = {
     watch: vi.fn((id: string) => { if (id === 'unknown') throw new Error('unknown') }),
     unwatch: vi.fn(),
+    send: vi.fn(() => Promise.resolve('sent' as const)),
     watched: vi.fn((): string[] => []),
     onEvent: (l: (e: SessionEvent) => void) => { driverListeners.add(l); return () => { driverListeners.delete(l) } },
   }
@@ -241,6 +242,25 @@ describe('slackDesk', () => {
     w.desk().drive.watch(S1, null)
     w.emit({ kind: 'turn-ended', sessionId: S1, title: 'Relay', text: 'Relay check: all quiet', backgroundTasks: 0, interrupted: false })
     expect(w.residents.note).toHaveBeenCalledTimes(3)
+  })
+
+  it("a task's quietWhen outlives a restart, a message sent for the task and a move to a new id, and ends with the watch", async () => {
+    const w = await boot()
+    const ts = w.slack.ownerSays('watch the relay')
+    await w.tick(PICK_UP)
+    const quietTurn = (sessionId: SessionId): void => { w.emit({ kind: 'turn-ended', sessionId, title: 'Relay', text: 'Relay check: all quiet', backgroundTasks: 0, interrupted: false }) }
+    w.desk().drive.watch(S1, ts, 'Relay check: all quiet')
+    w.stop()
+    slackDesk({ bridge: w.bridge, driver: w.driver, residents: w.residents } as unknown as DeskParts)
+    quietTurn(S1)
+    await w.desk().drive.send(S1, 'carry on', ts)
+    quietTurn(S1)
+    w.emit({ kind: 'moved', sessionId: S2, from: S1 })
+    quietTurn(S2)
+    expect(w.residents.note).not.toHaveBeenCalled()
+    w.desk().drive.watch(S2, ts)
+    quietTurn(S2)
+    expect(w.residents.note).toHaveBeenCalledTimes(1)
   })
 
   it('a session the driver only has open, with no task and no watch, tells Regent nothing', async () => {
