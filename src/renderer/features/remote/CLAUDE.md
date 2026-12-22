@@ -10,6 +10,9 @@ remote access: the work machine is somewhere else, main runs ssh and opens its w
   in any window; the banner and the title only in a remote window (`remoteHost()` in
   `state/windowParams.ts`, from `remote=` in the URL). The banner sits in an `ErrorBoundary compact`,
   the dialog in a `DialogBoundary` (`features/dialogs`).
+- A connect still running after a moment shows "Connecting to <host>…" in every window, whoever
+  asked (menu or dialog): main sends the list (`remoteConnecting`,
+  `main/remote/connectingNotice.ts`) and `useConnectingNotice` keeps one notification per host.
 - Escape closes the connect dialog even while a connect runs, and that is a cancel to the person: a
   later success only opens (and focuses) the window they asked for, a later failure is a notification
   (`surfaceLateRemoteFailure`), never written into the gone dialog (`useStillOpen`).

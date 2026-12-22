@@ -29,6 +29,23 @@ const LONG_SSH_ERROR = [
   'is on there, and that ~/.ssh/config names the right user and key for work-box.corp.example.com.',
 ].join('\n')
 
+describe('UI: a slow connect', () => {
+  it('connecting notice', async () => {
+    const { fake } = await renderApp()
+    await reviewUi('remote connecting notice', {
+      widths: [620, 900],
+      open: async () => {
+        fake.emit('remoteConnecting', ['build-server.corp.example.com'])
+        await until(() => document.querySelector('[data-testid="notification"]') !== null)
+      },
+      close: async () => {
+        fake.emit('remoteConnecting', [])
+        await until(() => document.querySelector('[data-testid="notification"]') === null)
+      },
+    })
+  })
+})
+
 describe('UI: the connect dialog', () => {
   const askForCode = async (fake: FakeApiary, unsaved: boolean): Promise<void> => {
     await openDialog(fake)

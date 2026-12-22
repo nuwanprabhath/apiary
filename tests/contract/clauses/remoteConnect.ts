@@ -35,6 +35,11 @@ export function defineRemoteConnectClauses(ctx: Ctx): void {
       await expect(ctx.api.remoteConnect(REMOTE_WORLD.pairing)).rejects.toThrow(pairingSeenMessage(undefined))
     })
 
+    it('names no host as connecting for a connect that is quick', async () => {
+      await ctx.api.remoteConnect(REMOTE_WORLD.up)
+      expect(ctx.heard.count('remoteConnecting')).toBe(0)
+    })
+
     it('puts the host first in the recent list, ready, and announces the list once it is connected', async () => {
       await ctx.api.remoteConnect(REMOTE_WORLD.up)
       const announced = ctx.heard.payloads('remoteHostsChanged')

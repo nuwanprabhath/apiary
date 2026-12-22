@@ -6,12 +6,14 @@ import { useRemoteStatus } from '../../state/remoteStatusStore'
 import { remoteHost } from '../../state/windowParams'
 import { RemoteBanner } from './RemoteBanner'
 import { RemoteDialog } from './RemoteDialog'
+import { useConnectingNotice } from './useConnectingNotice'
 
-/** The connect dialog (any window) and, in a remote window, the disconnected banner. */
+/** The connect dialog and the notice of a slow connect (any window) and, in a remote window, the disconnected banner. */
 export function RemoteView(): JSX.Element {
   const host = remoteHost()
   const [dialogOpen, setDialogOpen] = useState(false)
   const status = useRemoteStatus()
+  useConnectingNotice()
 
   useEffect(() => onOpenRemoteDialog(() => { setDialogOpen(true) }), [])
 

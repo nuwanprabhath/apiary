@@ -1,13 +1,15 @@
 import { pairingError, pairingErrorMessage, type RemoteStatus } from '@shared/domain/remote'
 import { errorMessage } from '@shared/errors'
-import { isRecord } from '@shared/guards'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
 import { log } from '../log/logger'
 import { fireAndForget } from '../log/fireAndForget'
 import type { ExecFn } from '../exec/run'
 import { UNREACHABLE_PREFIX, type RemoteConnectOptions } from './remoteConnection'
 import type { RemoteLink, RemoteWindows } from './remoteWindows'
-import { describeSshFailure, forwardFlags, homeDirArgs, startAppArgs } from './sshCommand'
+import { ConnectError, ConnectSteps } from './connectFailure'
+import { ConnectingNotice } from './connectingNotice'
+import { FORWARD_WAIT_MS, forwardFlags, startAppArgs } from './sshCommand'
+import { homeDirectory, waitForForward } from './sshSetup'
 import type { SshTunnel, StartSshTunnel } from './sshTunnel'
 import type { RemoteWindowLayout } from './protocol'
 import type { SavedPairingCodes } from './savedPairingCodes'
@@ -25,7 +27,7 @@ export interface RemoteClientDeps {
   appVersion: string
   /** `APIARY_SSH_CONFIG`, test-only. */
   sshConfig: string | undefined
-  /** Short-lived ssh through the login shell (`sshExec`, 20 s), the same environment as the tunnel. */
+  /** Short-lived ssh through the login shell (`sshExec`, `SSH_EXEC_TIMEOUT_MS`), the same environment as the tunnel. */
   exec: ExecFn
   startTunnel: StartSshTunnel
   connect(socketPath: string, options: RemoteConnectOptions): Promise<ClientConnection>
@@ -43,6 +45,9 @@ export interface RemoteClientDeps {
   onConnected?(host: string): void
   /** The pairing codes that worked, encrypted at rest (main only). Omitted: none is kept. */
   pairingCodes?: Pick<SavedPairingCodes, 'get' | 'save' | 'forget' | 'canSave'>
+  /** The hosts a connect has been running to for more than `noticeDelayMs`, each time that changes. */
+  onConnecting?(hosts: string[]): void
+  noticeDelayMs?: number
   /** How long to wait for the forwarded socket, and how often to look. */
   socketWaitMs?: number
   pollMs?: number
@@ -79,12 +84,14 @@ interface Session {
 interface CodeToSend { code: string | null; saved: boolean }
 
 /** A refusal that will not fix itself (a version mismatch, remote access off): retrying is pointless. */
-class FinalRefusal extends Error {}
+class FinalRefusal extends ConnectError {
+  constructor(message: string, options?: ErrorOptions) { super(message, 'refused', options) }
+}
 
-const SOCKET_WAIT_MS = 15_000
 const POLL_MS = 50
 const START_WAIT_MS = 20_000
 const START_POLL_MS = 1000
+const NOTICE_DELAY_MS = 1000
 /** Wait before each retry: 1, 2, 5, 10 s, then every 30 s. */
 const BACKOFF_MS = [1000, 2000, 5000, 10_000]
 const BACKOFF_REPEAT_MS = 30_000
@@ -105,6 +112,7 @@ export class RemoteClientService {
   private readonly sessions = new Map<string, Session>()
   /** A connect still establishing, by the host typed; a second connect to it awaits this one. Cleared when it settles. */
   private readonly pending = new Map<string, Promise<void>>()
+  private readonly notice: ConnectingNotice
   /** Tunnels of connects that have not finished, so `dispose` can stop them. */
   private readonly starting = new Set<SshTunnel>()
   private disposed = false
@@ -114,6 +122,7 @@ export class RemoteClientService {
   private local: { host: string; socketPath: string } | null = null
 
   constructor(private readonly deps: RemoteClientDeps) {
+    this.notice = new ConnectingNotice(deps.noticeDelayMs ?? NOTICE_DELAY_MS, (hosts) => { deps.onConnecting?.(hosts) })
     deps.windows.onDisconnected((ids, serverName, reason) => {
       // The connection's host is the work machine's own name; sessions are keyed by what was typed.
       const session = [...this.sessions.values()].find((s) => ids.some((id) => s.windows.has(id)))
@@ -144,29 +153,33 @@ export class RemoteClientService {
 
   /** Resolves once every window is open; rejects with a sentence a person can act on. */
   async connect(host: string, typedCode?: string): Promise<void> {
+    // Before the sessions: a session exists while its windows are still opening.
+    const inFlight = this.pending.get(host)
+    if (inFlight !== undefined) return inFlight
     const existing = this.sessions.get(host)
     if (existing !== undefined) {
       const first = [...existing.windows.keys()][0]
       if (first !== undefined) this.deps.focusWindow(first)
       return
     }
-    const inFlight = this.pending.get(host)
-    if (inFlight !== undefined) return inFlight
     const run = this.connectNew(host, typedCode)
     this.pending.set(host, run)
+    const settled = this.notice.start(host)
     try {
       await run
     } finally {
+      settled()
       if (this.pending.get(host) === run) this.pending.delete(host)
     }
   }
 
   private async connectNew(host: string, typedCode: string | undefined): Promise<void> {
     log.info('remote', 'connect start', { host })
+    const steps = new ConnectSteps()
     try {
       if (this.disposed) throw new Error('Apiary is quitting.')
       const code = await this.codeFor(host, typedCode)
-      const link = await this.establish(host, code)
+      const link = await this.establish(host, code, steps)
       if (this.disposed) {
         link.connection.close()
         await this.cleanup(link.dir, link.tunnel)
@@ -177,7 +190,7 @@ export class RemoteClientService {
       this.sessions.set(host, session)
       this.watchTunnel(session, link)
       try {
-        await this.openRemoteWindows(session)
+        await steps.run('windows', () => this.openRemoteWindows(session))
       } catch (error) {
         await this.teardown(session)
         throw error
@@ -185,9 +198,8 @@ export class RemoteClientService {
       log.info('remote', 'connected', { host })
       this.deps.onConnected?.(host)
     } catch (error) {
-      const message = errorMessage(error)
-      log.warn('remote', 'connect failed', { host, message })
-      throw new Error(message, { cause: error })
+      log.warn('remote', 'connect failed', steps.failure(error))
+      throw new Error(errorMessage(error), { cause: error })
     }
   }
 
@@ -225,25 +237,31 @@ export class RemoteClientService {
   }
 
   /** ssh, the forward and the connection; whatever was started is stopped again if a step fails. */
-  private async establish(host: string, code: CodeToSend): Promise<Link> {
+  private async establish(host: string, code: CodeToSend, steps = new ConnectSteps()): Promise<Link> {
     const ownSocket = this.local?.host === host ? this.local.socketPath : undefined
-    if (ownSocket !== undefined) return { dir: null, tunnel: NO_TUNNEL, connection: await this.reach(ownSocket, host, code) }
-    let dir: string | null = null
-    let tunnel: SshTunnel | null = null
+    if (ownSocket !== undefined) return { dir: null, tunnel: NO_TUNNEL, connection: await steps.run('reach', () => this.reach(ownSocket, host, code)) }
+    // What has been started, for the cleanup when a later step fails.
+    const made: { dir: string | null; tunnel: SshTunnel | null } = { dir: null, tunnel: null }
     try {
-      const home = await this.homeDirectory(host)
-      dir = await this.deps.makeTempDir()
-      const local = `${dir}/s`
-      tunnel = this.deps.startTunnel(forwardFlags(local, `${home}/.apiary/remote.sock`, this.deps.sshConfig), host, dir)
-      this.starting.add(tunnel)
-      await this.waitForSocket(local, tunnel, host)
-      const connection = await this.reach(local, host, code)
+      const home = await steps.run('home', () => homeDirectory(this.deps.exec, host, this.deps.sshConfig))
+      const { dir, tunnel, socket } = await steps.run('forward', async () => {
+        const dir = await this.deps.makeTempDir()
+        made.dir = dir
+        const socket = `${dir}/s`
+        const tunnel = this.deps.startTunnel(forwardFlags(socket, `${home}/.apiary/remote.sock`, this.deps.sshConfig), host, dir)
+        made.tunnel = tunnel
+        this.starting.add(tunnel)
+        const { socketWaitMs: waitMs = FORWARD_WAIT_MS, pollMs = POLL_MS } = this.deps
+        await waitForForward(tunnel, host, () => this.deps.socketExists(socket), { waitMs, pollMs })
+        return { dir, tunnel, socket }
+      })
+      const connection = await steps.run('reach', () => this.reach(socket, host, code))
       return { dir, tunnel, connection }
     } catch (error) {
-      await this.cleanup(dir, tunnel)
+      await this.cleanup(made.dir, made.tunnel)
       throw error
     } finally {
-      if (tunnel !== null) this.starting.delete(tunnel)
+      if (made.tunnel !== null) this.starting.delete(made.tunnel)
     }
   }
 
@@ -253,37 +271,6 @@ export class RemoteClientService {
       session.lostReason = `The SSH connection to ${session.host} was lost.`
       link.connection.close()
     })
-  }
-
-  private async homeDirectory(host: string): Promise<string> {
-    let out: string
-    try {
-      out = await this.deps.exec('ssh', homeDirArgs(host, this.deps.sshConfig), process.cwd())
-    } catch (error) {
-      // The timeout stops ssh and marks the error's cause `killed`.
-      const killed = isRecord(error) && isRecord(error.cause) && error.cause.killed === true
-      throw new Error(describeSshFailure(errorMessage(error), host, killed), { cause: error })
-    }
-    const home = out.trim()
-    if (home === '') throw new Error(`${host} did not say where its home directory is.`)
-    return home
-  }
-
-  private async waitForSocket(path: string, tunnel: SshTunnel, host: string): Promise<void> {
-    const { socketWaitMs = SOCKET_WAIT_MS, pollMs = POLL_MS } = this.deps
-    let ended = false
-    void tunnel.exited.then(() => { ended = true })
-    const deadline = Date.now() + socketWaitMs
-    while (Date.now() < deadline) {
-      if (this.deps.socketExists(path)) return
-      if (ended) {
-        // ssh may exit just after creating nothing: its stderr says why.
-        throw new Error(describeSshFailure(tunnel.stderr(), host))
-      }
-      await new Promise<void>((resolve) => { setTimeout(resolve, pollMs) })
-    }
-    await tunnel.stop()
-    throw new Error(`${host} did not answer.`)
   }
 
   private async codeFor(host: string, typed: string | undefined): Promise<CodeToSend> {
@@ -306,7 +293,7 @@ export class RemoteClientService {
       // An unreachable socket is retried while reconnecting: mid-session it is usually the work
       // machine's Apiary restarting or quit for a moment, not remote access being turned off. Only
       // the server's own refusal (a version mismatch) will not fix itself.
-      if (message.startsWith(UNREACHABLE_PREFIX)) throw new Error(NOT_ACCEPTING(host), { cause: error })
+      if (message.startsWith(UNREACHABLE_PREFIX)) throw new ConnectError(NOT_ACCEPTING(host), 'not-accepting', { cause: error })
       throw new FinalRefusal(message, { cause: error })
     }
   }

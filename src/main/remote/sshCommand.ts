@@ -12,9 +12,19 @@ function baseOptions(sshConfig: string | undefined, connectTimeoutSeconds = 10):
   ]
 }
 
+/**
+ * ssh's own limits on reaching a machine during a connect. The first call's is what an unreachable
+ * host takes to fail; the forward comes after the host has answered, so its limit is the whole wait
+ * for the forward and never cuts it short on a busy computer.
+ */
+const HOME_CONNECT_SECONDS = 30
+export const FORWARD_WAIT_MS = 45_000
+/** How long a short ssh call of a connect may run before it is stopped: more than ssh's own limit. */
+export const SSH_EXEC_TIMEOUT_MS = 60_000
+
 /** Asks the work machine for its home directory; the remote shell expands `$HOME`. */
 export function homeDirArgs(host: string, sshConfig: string | undefined): string[] {
-  return [...baseOptions(sshConfig), '--', host, 'printf', '%s', '$HOME']
+  return [...baseOptions(sshConfig, HOME_CONNECT_SECONDS), '--', host, 'printf', '%s', '$HOME']
 }
 
 /**
@@ -55,7 +65,7 @@ export function startAppArgs(host: string, sshConfig: string | undefined): strin
 export function forwardFlags(localSocket: string, remoteSocket: string, sshConfig: string | undefined): string[] {
   return [
     '-N', '-o', 'ExitOnForwardFailure=yes', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=3',
-    ...baseOptions(sshConfig), '-L', `${localSocket}:${remoteSocket}`,
+    ...baseOptions(sshConfig, FORWARD_WAIT_MS / 1000), '-L', `${localSocket}:${remoteSocket}`,
   ]
 }
 
@@ -71,9 +81,14 @@ export function isLoginRefused(stderr: string): boolean {
   return stderr.includes('Permission denied') || TAILSCALE_REFUSAL.test(stderr)
 }
 
+/** Whether ssh says the machine did not answer it in time. */
+export function isConnectTimeout(stderr: string): boolean {
+  return /(Operation|Connection) timed out/.test(stderr)
+}
+
 /** ssh's stderr as a sentence a person can act on. */
 export function describeSshFailure(stderr: string, host: string, timedOut = false): string {
-  if (timedOut) return `${host} did not answer.`
+  if (timedOut || isConnectTimeout(stderr)) return `${host} did not answer.`
   const tailscale = TAILSCALE_REFUSAL.exec(stderr)
   if (tailscale !== null) {
     // Tailscale SSH logs in as a user of the work machine; with no user given, ssh sends this

@@ -533,3 +533,16 @@ describe('the Active section in a remote window', () => {
     expect(fake.callsTo('focusTab')).toHaveLength(0)
   })
 })
+
+describe('a connect that is taking a while', () => {
+  const toasts = (): string[] => [...document.querySelectorAll('[data-testid="notification"]')].map((n) => n.textContent)
+  const says = (host: string): boolean => toasts().some((t) => t.includes(`Connecting to ${host}…`))
+
+  it('says which host it is connecting to until the connect is over', async () => {
+    const { fake } = await renderApp()
+    fake.emit('remoteConnecting', ['work-box'])
+    await expect.poll(() => says('work-box')).toBe(true)
+    fake.emit('remoteConnecting', [])
+    await expect.poll(toasts).toEqual([])
+  })
+})
