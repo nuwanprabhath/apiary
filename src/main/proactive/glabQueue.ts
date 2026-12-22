@@ -1,7 +1,9 @@
 import { GITLAB_PROJECT_SEGMENT } from '@shared/domain/proactive'
-import { GITLAB_READ_SHAPES, isGitlabFileRead, isGitlabTraceRead } from '@shared/gitlabReads'
+import { GITLAB_READ_SHAPES, isGitlabFileRead, isGitlabPipelineRead, isGitlabTraceRead } from '@shared/gitlabReads'
+import { errorMessage } from '@shared/errors'
+import { log } from '../log/logger'
 import type { GlabRunner, PipelineReads } from './ports'
-import { pipelinesQuery, rec, restJob, toPipelineNow, type PipelineNow } from './glabQueries'
+import { pipelineErrorsOf, pipelineErrorsQuery, pipelinesQuery, rec, restJob, toPipelineNow, type PipelineNow } from './glabQueries'
 
 export interface GlabExecOptions {
   env?: Record<string, string>
@@ -159,13 +161,29 @@ export class GlabQueue implements GlabRunner, PipelineReads {
     return this.read(path)
   }
 
-  /** The `gitlab_read` tool's reads, under the agents' read-only token. */
-  async agentGet(path: string): Promise<unknown> {
+  /** Why GitLab made no jobs for a failed pipeline, which only GraphQL says (REST's `yaml_errors` is null then); the pipeline as it came when there is nothing to add. */
+  private async withRejection(read: unknown, env?: Record<string, string>): Promise<unknown> {
+    const pipeline = rec(read)
+    const project = typeof pipeline?.web_url === 'string' ? /^https?:\/\/[^/]+\/(.+?)\/-\/pipelines\/\d+$/.exec(pipeline.web_url)?.[1] : undefined
+    if (pipeline?.status !== 'failed' || typeof pipeline.id !== 'number' || project === undefined) return read
+    try {
+      const answer = await this.json(['api', 'graphql', '-f', `query=${pipelineErrorsQuery(pipeline.id)}`, '-F', `path=${project}`], READ_TIMEOUT_MS, env)
+      const errors = pipelineErrorsOf(answer)
+      return errors.length === 0 ? read : { ...pipeline, error_messages: errors }
+    } catch (e) {
+      log.info('proactive', 'could not read why a pipeline failed', { error: errorMessage(e).slice(0, 120) })
+      return read
+    }
+  }
+
+  /** The `gitlab_read` tool's reads, under the agents' read-only token. `whole`: all of a job log, not only its last lines. */
+  async agentGet(path: string, o?: { whole: boolean }): Promise<unknown> {
     const env = await this.o.readEnv?.()
     const useEnv = env === undefined || Object.keys(env).length === 0 ? undefined : env
-    if (isGitlabTraceRead(path)) return this.readTrace(path, useEnv)
+    if (isGitlabTraceRead(path)) return o?.whole === true ? this.readText(path, useEnv) : this.readTrace(path, useEnv)
     if (isGitlabFileRead(path)) return this.readText(path, useEnv)
-    return this.read(path, useEnv)
+    const read = await this.read(path, useEnv)
+    return isGitlabPipelineRead(path) ? this.withRejection(read, useEnv) : read
   }
 
   async ciJob(op: 'retry' | 'cancel', project: string, jobId: number): Promise<string> {

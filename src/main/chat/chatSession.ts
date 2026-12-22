@@ -11,7 +11,7 @@ import { CHAT_STOPPED, ClaudeProcess, EMIT_EVERY_MS, type ClaudeExit, type Claud
 import { mcpControl, mcpServersOf, mcpSignInOf } from './mcpProtocol'
 import type { ReportedLimits } from './rateLimits'
 import {
-  appliedOf, commandsOf, contextUsageOf, elicitationReply, modelsOf, controlLine, permissionReply, permissionRequestOf, reduce, userLine, type Line, type PendingPermission,
+  appliedOf, commandsOf, contextUsageOf, elicitationReply, isNoticeResult, modelsOf, controlLine, permissionReply, permissionRequestOf, reduce, userLine, type Line, type PendingPermission,
 } from './protocol'
 
 /** The end of a turn claude never ended, applied as its own `result` would be. */
@@ -246,6 +246,7 @@ export class ChatSession {
 
   /** One line of claude's output applied to `current`: the state after it, and whether to show it at once. */
   private consume(event: Line, current: ChatState): { next: ChatState; urgent: boolean } {
+    if (isNoticeResult(event)) return { next: current, urgent: false }
     let next = current
     let urgent = false
     if (event.type === 'system' && event.subtype === 'init') {

@@ -8,7 +8,7 @@ import { ResidentChat, type ResidentChatDeps } from '../../../src/main/residents
 import type { ResidentLaunch } from '../../../src/main/residents/residentFlags'
 import { ResidentSpace, TOOL_WAIT_MS } from '../../../src/main/residents/residentSpace'
 import {
-  canUseTool, delta, INTERRUPTED, messageStart, replayOf, RESULT, ScriptedClaude, settled, spawning,
+  canUseTool, delta, INTERRUPTED, messageStart, replayOf, NOTICE_RESULT, RESULT, ScriptedClaude, settled, spawning,
 } from '../../fixtures/scriptedClaude'
 
 const dirs: string[] = []
@@ -43,6 +43,16 @@ const launchOf = (space: ResidentSpace): ResidentLaunch =>
 const timers = (): void => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }) }
 
 describe('ResidentChat: what claude prints', () => {
+  it('keeps the turn of the message sent when claude first clears a command the last run left unfinished', async () => {
+    const claude = new ScriptedClaude()
+    const { chat, ended } = bed([claude])
+    await chat.send('hello')
+    await claude.says(NOTICE_RESULT)
+    expect(ended).toEqual([])
+    await claude.says(messageStart, delta('here'), RESULT)
+    expect(ended).toHaveLength(1)
+  })
+
   it('starts it in the resident\'s folder with its environment, and writes the message', async () => {
     const claude = new ScriptedClaude()
     const { chat, started, space } = bed([claude])

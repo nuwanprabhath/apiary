@@ -113,6 +113,39 @@ describe('GlabQueue', () => {
     h.call(0).release('[]')
     await p
   })
+  it('a failed pipeline carries why GitLab rejected it, read under the same token; without a reason, or when that read fails, it is as it came', async () => {
+    const h = harness()
+    const failed = { id: 32, status: 'failed', yaml_errors: null, web_url: 'https://gitlab.com/g/sub/p/-/pipelines/32' }
+    /** Reads the pipeline, answers glab with each of `outputs` in turn, and gives the answer and the calls made. */
+    const read = async (...outputs: string[]): Promise<{ answer: unknown; args: string[][] }> => {
+      const n = h.calls.length
+      const p = h.queue.agentGet('/projects/g%2Fsub%2Fp/pipelines/32')
+      for (const [i, out] of outputs.entries()) {
+        await vi.waitFor(() => expect(h.calls).toHaveLength(n + i + 1))
+        h.call(n + i).release(out)
+      }
+      return { answer: await p, args: h.calls.slice(n).map((c) => c.args) }
+    }
+    const said = (nodes: unknown[]): string => JSON.stringify({ data: { project: { pipeline: { errorMessages: { nodes } } } } })
+    const raw = JSON.stringify(failed)
+    const why = await read(raw, said([{ content: '`CLAUDE_MODEL` input: not allowed' }]))
+    expect(why.answer).toEqual({ ...failed, error_messages: ['`CLAUDE_MODEL` input: not allowed'] })
+    expect(why.args[1]?.slice(0, 2)).toEqual(['api', 'graphql'])
+    expect(why.args[1]?.at(-1)).toBe('path=g/sub/p')
+    expect((await read(raw, said([]))).answer).toEqual(failed)
+    expect((await read(raw, 'not json')).answer).toEqual(failed)
+    expect((await read(JSON.stringify({ ...failed, status: 'success' }))).args).toHaveLength(1)
+  })
+  it('a job log comes back whole when part of it is asked for, else its last lines', async () => {
+    const h = harness()
+    const log = Array.from({ length: 400 }, (_, i) => `l${String(i)}`).join('\n')
+    for (const [i, whole] of [true, false].entries()) {
+      const p = h.queue.agentGet('/projects/1/jobs/2/trace', { whole })
+      await vi.waitFor(() => expect(h.calls).toHaveLength(i + 1))
+      h.call(i).release(log)
+      expect(String(await p).includes('l0\n')).toBe(whole)
+    }
+  })
   it('a raw file comes back as its text, whatever it holds', async () => {
     const h = harness()
     const p = h.queue.agentGet('/projects/g%2Fp/repository/files/README.md/raw?ref=main')

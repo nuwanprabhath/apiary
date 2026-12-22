@@ -98,6 +98,10 @@ message sent mid-turn, subagent messages) are in [`src/main/CLAUDE.md`](../CLAUD
 
 ## What makes a chat busy
 
+A `result` ends the turn, except one `isNoticeResult` knows: on a resume, claude first clears the notice of a
+background command the last run left unfinished and prints a `result` for it before it reads what was sent.
+`ChatSession` and `ResidentChat` both skip it, or the message just sent reads as answered with nothing.
+
 `reduce` marks a chat busy from claude's lines, so a line that only looks like a turn leaves the working
 animation running with no `result` to end it. `set_model` does this: claude replays "Set model to …" (`isReplay`,
 wrapped in `<local-command-stdout>`) with no turn behind it. `tests/claude-compat/idleChat.compat.test.ts` changes

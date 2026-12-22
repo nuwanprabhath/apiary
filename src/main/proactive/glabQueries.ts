@@ -32,6 +32,15 @@ export function pipelinesQuery(ids: number[]): string {
   return `query($path: ID!) { project(fullPath: $path) { ${fields} } }\n${PIPELINE_FRAGMENT}`
 }
 
+export const pipelineErrorsQuery = (id: number): string =>
+  `query($path: ID!) { project(fullPath: $path) { pipeline(id: "gid://gitlab/Ci::Pipeline/${String(id)}") { errorMessages { nodes { content } } } } }`
+
+/** The messages of a `pipelineErrorsQuery` answer. */
+export function pipelineErrorsOf(answer: unknown): string[] {
+  const nodes = rec(rec(rec(rec(rec(answer)?.data)?.project)?.pipeline)?.errorMessages)?.nodes
+  return Array.isArray(nodes) ? nodes.flatMap((n) => { const content = rec(n)?.content; return typeof content === 'string' ? [content] : [] }) : []
+}
+
 export function rec(v: unknown): Record<string, unknown> | null {
   return typeof v === 'object' && v !== null && !Array.isArray(v) ? Object.fromEntries(Object.entries(v)) : null
 }

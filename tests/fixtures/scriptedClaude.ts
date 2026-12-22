@@ -82,6 +82,8 @@ export function spawning(...claudes: ScriptedClaude[]): { spawn: LoginShellSpawn
   }
 }
 
+/** What 2.1.355 prints on a resume for a background command the last run left unfinished, before it reads what was sent. */
+export const NOTICE_RESULT = { type: 'result', subtype: 'success', is_error: false, num_turns: 0, duration_ms: 17, stop_reason: null, result: '', origin: { kind: 'task-notification' } }
 export const RESULT = { type: 'result', subtype: 'success', is_error: false }
 export const INTERRUPTED = { type: 'result', subtype: 'error_during_execution', is_error: true }
 export const delta = (text: string): Json => ({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } })

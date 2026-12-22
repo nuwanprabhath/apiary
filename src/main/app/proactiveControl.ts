@@ -11,6 +11,7 @@ import type { Engine } from '../proactive/engine'
 import type { Executor } from '../proactive/executor'
 import { allows, groupOf } from '../proactive/gate'
 import { gateAndConsume } from '../proactive/gateKeeper'
+import { gitlabAnswer, hideVariableValues } from '../proactive/gitlabAnswer'
 import type { GlabQueue } from '../proactive/glabQueue'
 import type { GoalBoardImpl } from '../proactive/goals'
 import { inWindow, localDate } from '../proactive/hours'
@@ -24,18 +25,8 @@ import { statusCommandRunner } from './statusCommands'
 const URGENT_EXPIRY_MS = 2 * 3_600_000
 const WORK_DAY_MS = 86_400_000
 const CARD_WAIT_MS = 10 * 60_000
-const GITLAB_READ_MAX = 20_000
 const MAX_ROUTINES = 30
 const AT_RISK_MS = 3 * WORK_DAY_MS
-
-/** What fits of a GitLab answer, saying so when some was left out: a cut list otherwise reads as a whole one. */
-function capRead(text: string, keepEnd: boolean): string {
-  if (text.length <= GITLAB_READ_MAX) return text
-  const size = `${String(GITLAB_READ_MAX)} of ${String(text.length)} characters`
-  return keepEnd
-    ? `[cut: the last ${size}]\n${text.slice(-GITLAB_READ_MAX)}`
-    : `[cut: the first ${size}; for a list, read fewer at a time with per_page and page]\n${text.slice(0, GITLAB_READ_MAX)}`
-}
 
 /** When an offer stops being useful: two hours when urgent, else the end of the next work day. */
 function offerExpiry(settings: ProactiveSettings, importance: Offer['importance'], now: number): number {
@@ -193,12 +184,12 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
       if (!skipCard && !(await allowedOnCard(d.queue, d.askCard, op, project, jobId))) return null
       return runCiJob(d.queue, op, project, jobId)
     },
-    gitlabRead: async (path, origin) => {
+    gitlabRead: async (ask, origin) => {
       // A read the person did not ask for is an automatic request to the GitLab server, as the watchers' are.
       if (!isPersonsTurn(origin) && !d.watchingConsented()) throw new Error('GitLab watching has no consent in Settings → Privacy, so nothing was read.')
-      const read = await d.queue.agentGet(path)
+      const read = await d.queue.agentGet(ask.path, { whole: ask.fromLine !== null || ask.search !== null })
       // Text as it is (JSON would escape every newline): a job trace's end holds the failure, a file reads from its start.
-      return capRead(typeof read === 'string' ? read : JSON.stringify(localizeTimes(read)), isGitlabTraceRead(path))
+      return gitlabAnswer(typeof read === 'string' ? read : hideVariableValues(localizeTimes(read)), ask, isGitlabTraceRead(ask.path))
     },
     statusCommand: async (name, origin) => (!isPersonsTurn(origin) && !d.consented() ? fail(NO_CONSENT_SENTENCE) : runStatusCommand(name)),
     goals: d.goals,

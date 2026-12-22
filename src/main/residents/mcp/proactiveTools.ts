@@ -1,9 +1,9 @@
 import { errorMessage } from '@shared/errors'
 import { IMPORTANCES, isActionGroup, type NewOfferInput, type Offer, type OfferAction } from '@shared/domain/proactive'
-import { isAllowedReadPath, normaliseReadPath, READ_LIST, readRefusal } from './gitlabReadPath'
 import { choicesRefusal, groupRefusal, normaliseChoices, normaliseImportance, importanceRefusal, OFFER_EXAMPLE, OFFER_SCHEMA, parseSubject } from './offerInput'
 import { isOneOf } from '@shared/guards'
 import { offeredText, offerLine } from './offerLines'
+import { GITLAB_READ_TOOL } from './gitlabReadTool'
 import { GOAL_TOOLS } from './goalTools'
 import { STATUS_COMMAND_TOOL } from './statusCommandTool'
 import { fail, ok, reportSpent, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
@@ -143,19 +143,7 @@ export const PROACTIVE_TOOLS: Tool[] = [
       })
     },
   }),
-  tool<{ path: string }>({
-    name: 'gitlab_read', capability: 'gitlab.read',
-    description: `Read GitLab (GET only). A full URL, a raw group/project and a missing leading slash are fixed for you. Readable, one example each: ${READ_LIST}. Nothing else.`,
-    inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'], additionalProperties: false },
-    parse: (a) => {
-      if (Object.keys(a).some((k) => k !== 'path')) return 'gitlab_read takes only a path; it never sends a method or flags.'
-      const raw = text(a.path, 500)
-      if (raw === null) return readRefusal('')
-      const path = normaliseReadPath(raw)
-      return isAllowedReadPath(path) ? { path } : readRefusal(raw)
-    },
-    run: (a, call, deps) => withProactive(deps, async (c) => ok(await c.gitlabRead(a.path, deps.residents.currentOrigin(call.residentId)))),
-  }),
+  GITLAB_READ_TOOL,
   tool<BriefArgs>({
     name: 'send_brief', capability: OFFER,
     description: 'Send the morning brief: what the nightlies did, what was done for the user, goals at risk, and the open offers (by id) worth their attention.',

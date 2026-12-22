@@ -2,13 +2,24 @@ import { GITLAB_PROJECT_SEGMENT } from './domain/proactive'
 
 const SEG = GITLAB_PROJECT_SEGMENT
 
+/** One `gitlab_read` call: the path, and which part of a long answer is wanted (null: from its start, or a job log's end). */
+export interface GitlabReadRequest {
+  path: string
+  fromLine: number | null
+  search: string | null
+  /** Keep only these keys of a JSON answer, wherever they are in it. */
+  fields: string[] | null
+}
+
 /** Every shape `gitlab_read` reads (GET only), which the queue that runs it accepts too: one list, so neither offers what the other refuses, with the example the description and refusals show. */
 export const GITLAB_READ_SHAPES: ReadonlyArray<{ path: string; example: string }> = [
   { path: `/projects/${SEG}/pipelines`, example: '/projects/group%2Fproject/pipelines?ref=main&per_page=5' },
-  { path: `/projects/${SEG}/pipelines/\\d+`, example: '/projects/group%2Fproject/pipelines/123' },
+  { path: `/projects/${SEG}/pipelines/\\d+`, example: '/projects/group%2Fproject/pipelines/123 (a failed one says why GitLab rejected it, in error_messages)' },
   { path: `/projects/${SEG}/pipelines/\\d+/jobs`, example: '/projects/group%2Fproject/pipelines/123/jobs' },
   { path: `/projects/${SEG}/jobs/\\d+`, example: '/projects/group%2Fproject/jobs/456' },
   { path: `/projects/${SEG}/jobs/\\d+/trace`, example: '/projects/group%2Fproject/jobs/456/trace (text: the last 300 lines)' },
+  { path: `/projects/${SEG}/pipeline_schedules`, example: '/projects/group%2Fproject/pipeline_schedules' },
+  { path: `/projects/${SEG}/pipeline_schedules/\\d+`, example: '/projects/group%2Fproject/pipeline_schedules/7 (its inputs too; variable values are hidden)' },
   { path: `/projects/${SEG}/pipeline_schedules/\\d+/pipelines`, example: '/projects/group%2Fproject/pipeline_schedules/7/pipelines' },
   { path: `/projects/${SEG}/runners`, example: '/projects/group%2Fproject/runners' },
   { path: `/projects/${SEG}/merge_requests`, example: '/projects/group%2Fproject/merge_requests?state=opened' },
@@ -26,3 +37,4 @@ export const GITLAB_READ_SHAPES: ReadonlyArray<{ path: string; example: string }
 /** Reads answered in plain text, not JSON: a job's log and a raw file. */
 export const isGitlabTraceRead = (path: string): boolean => /\/jobs\/\d+\/trace(\?|$)/.test(path)
 export const isGitlabFileRead = (path: string): boolean => /\/repository\/files\/[^/?]+\/raw(\?|$)/.test(path)
+export const isGitlabPipelineRead = (path: string): boolean => /\/pipelines\/\d+(\?|$)/.test(path)

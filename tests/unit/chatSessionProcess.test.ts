@@ -5,7 +5,7 @@ import { ChatManager } from '../../src/main/chat/chatManager'
 import type { ReportedLimits } from '../../src/main/chat/rateLimits'
 import { stubAccounts } from '../fixtures/launchAccounts'
 import {
-  canUseTool, delta, INTERRUPTED, messageStart, replayOf, RESULT, ScriptedClaude, settled, spawning,
+  canUseTool, delta, INTERRUPTED, messageStart, replayOf, NOTICE_RESULT, RESULT, ScriptedClaude, settled, spawning,
 } from '../fixtures/scriptedClaude'
 
 const SESSION = asSessionId('11111111-2222-3333-4444-555555555555')
@@ -31,6 +31,17 @@ function start(claude = new ScriptedClaude()): { claude: ScriptedClaude; manager
 const timers = (): void => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }) }
 
 describe('ChatSession: what claude prints', () => {
+  it('stays busy with the message sent when claude first clears a command the last run left unfinished', async () => {
+    const { claude, manager, states, now } = start()
+    manager.send(SESSION, 'carry on')
+    states.length = 0
+    await claude.says(NOTICE_RESULT)
+    expect(states.map((s) => s.status)).not.toContain('idle')
+    expect(now()).toMatchObject({ status: 'busy', lastTurn: null })
+    await claude.says(messageStart, RESULT)
+    expect(states.at(-1)?.status).toBe('idle')
+  })
+
   it('reads a line cut in two, even inside a character, and skips what is not JSON', async () => {
     const { claude, now } = start()
     const line = Buffer.from(`Last login: today\nnot json {\n[1]\n${JSON.stringify(messageStart)}\n${JSON.stringify(delta('café'))}\n`)

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { NewOfferInput, Offer } from '@shared/domain/proactive'
 import { asSessionId } from '@shared/domain/ids'
+import type { GitlabReadRequest } from '@shared/gitlabReads'
 import type { ResidentTurnOrigin } from '@shared/domain/residents'
 import type { DeskControls } from '../../../src/main/residents/mcp/deskControl'
 import type { ResidentSpace } from '../../../src/main/residents/residentSpace'
@@ -113,11 +114,12 @@ describe('proactive tools', () => {
     expect(byRule.guard).toHaveBeenCalledWith({ kind: 'ciJob', op: 'cancel', project: 'g/p', jobId: 2 }, null)
   })
   it('gitlab_read tells the control which turn asks, so it can hold a proactive read to the watching consent', async () => {
-    const read = vi.fn(async (_path: string, _origin: ResidentTurnOrigin) => '{}')
+    const read = vi.fn(async (_ask: GitlabReadRequest, _origin: ResidentTurnOrigin) => '{}')
     const c = control({ gitlabRead: read })
     await call('gitlab_read', { path: '/projects/12/runners' }, deps(c))
     await call('gitlab_read', { path: '/projects/12/runners' }, deps(c, {}, 'user'))
-    expect(read.mock.calls).toEqual([['/projects/12/runners', 'proactive'], ['/projects/12/runners', 'user']])
+    const ask = { path: '/projects/12/runners', fromLine: null, search: null, fields: null }
+    expect(read.mock.calls).toEqual([[ask, 'proactive'], [ask, 'user']])
   })
 
   it('slack_post and finish_task are refused in a proactive turn, and still work on the person\'s request', async () => {

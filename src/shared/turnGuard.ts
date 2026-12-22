@@ -40,3 +40,7 @@ export function hookDecision(origin: string | null, toolName: string, peer?: { s
   const reply = toolName === 'SendMessage' && peer !== undefined && repliesToPeer(peer.sender, peer.to)
   return effective !== 'proactive' || proactiveAllowed(toolName) || reply ? 'allow' : 'deny'
 }
+
+/** Whether a refused call's text is the turn guard's own (`turn-guard.mjs`): the rule at work, which Regent goes around, not a fault. */
+export const isTurnGuardRefusal = (text: string): boolean =>
+  / is refused in a turn the user did not start:|Proactive turns act only through Apiary tools:/.test(text)

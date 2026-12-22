@@ -1,3 +1,4 @@
+import type { GitlabReadRequest } from '@shared/gitlabReads'
 import { describe, expect, it, vi } from 'vitest'
 import { isRecord } from '@shared/guards'
 import type { NewOfferInput, Offer } from '@shared/domain/proactive'
@@ -14,11 +15,12 @@ const readTool = tools.find((t) => t.name === 'gitlab_read')!
 
 const offered: NewOfferInput[] = []
 const reads: string[] = []
+const asked: GitlabReadRequest[] = []
 const deps = {
   residents: { currentOrigin: () => 'user', kindOf: () => 'regent' },
   proactive: () => ({
     offer: (i: NewOfferInput) => { offered.push(i); return { offer: { id: 'o1' } as Offer, outcome: 'waiting' as const } },
-    gitlabRead: async (p: string) => { reads.push(p); return '{}' },
+    gitlabRead: async (ask: GitlabReadRequest) => { reads.push(ask.path); asked.push(ask); return '{}' },
   }),
 } as unknown as ToolDeps
 const call = (t: typeof offerTool, args: unknown) => t.call(args, { residentId: 'regent', space: {} as ResidentSpace }, deps)
@@ -169,6 +171,24 @@ describe('gitlab_read normalises the path', () => {
       expect((await call(readTool, { path })).isError).toBe(true)
     }
     expect(reads).toEqual([])
+  })
+  it('reads one pipeline schedule, and the list of them', async () => {
+    reads.length = 0
+    for (const path of [`${P}/pipeline_schedules/4505435`, `${P}/pipeline_schedules`]) expect((await call(readTool, { path })).isError).toBe(false)
+    expect(reads).toEqual([`${P}/pipeline_schedules/4505435`, `${P}/pipeline_schedules`])
+    expect((await call(readTool, { path: `${P}/pipeline_schedules/7/variables/KEY` })).isError).toBe(true)
+  })
+  it('hands on the part of the answer asked for, and says what is wrong with one it cannot read', async () => {
+    asked.length = 0
+    const path = `${P}/jobs/8/trace`
+    await call(readTool, { path, fromLine: 40, search: 'FAIL', fields: ['name', 'bug_likelihood'] })
+    expect(asked).toEqual([{ path, fromLine: 40, search: 'FAIL', fields: ['name', 'bug_likelihood'] }])
+    for (const [bad, says] of [[{ fromLine: 0 }, 'fromLine is'], [{ search: ' ' }, 'search is'], [{ fields: 'name' }, 'fields is'], [{ fields: ['user.name'] }, 'not paths'], [{ method: 'DELETE' }, 'never sends a method']] as const) {
+      const r = await call(readTool, { path, ...bad })
+      expect(r.isError).toBe(true)
+      expect(r.text).toContain(says)
+    }
+    expect(asked).toHaveLength(1)
   })
   it('refuses with the list and the normalised path', async () => {
     const r = await call(readTool, { path: 'groups/12/members' })

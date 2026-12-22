@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { regentWatchWith, SILENT_AFTER_MS, WATCH_POSTS_PER_DAY } from '../../../src/main/desk/regentWatch'
 import { stays } from '../../fixtures/stays'
@@ -58,6 +62,23 @@ describe('Apiary watches Regent while the person is on holiday', () => {
       expect.stringContaining('`Exit code 127: /bin/bash: line 1: glab: command not found`'),
       expect.stringContaining('`Permission to use Bash has been denied`'),
     ])
+    stop()
+  })
+
+  it('says nothing of the turn guard refusing the shell: Regent has other ways, and the rule is meant', async () => {
+    const w = await deskWorld()
+    w.away.holiday = true
+    const stop = watch(w.parts)
+    const guard = join(__dirname, '../../../resources/residents/regent/turn-guard.mjs')
+    const dir = mkdtempSync(join(tmpdir(), 'apiary-guard-'))
+    for (const origin of ['note', 'proactive']) {
+      writeFileSync(join(dir, 'turn.json'), JSON.stringify({ origin }))
+      const said = JSON.parse(execFileSync(process.execPath, [guard, join(dir, 'turn.json')], { input: '{"tool_name":"Bash","tool_input":{}}', encoding: 'utf8' })) as { hookSpecificOutput: { permissionDecisionReason: string } }
+      w.refused({ ...refusal(`PreToolUse:Bash hook error: ${said.hookSpecificOutput.permissionDecisionReason}`), tool: 'Bash' })
+    }
+    w.refused(refusal('something else'))
+    await expect.poll(() => w.slack.posts().map((p) => p.text)).toEqual([expect.stringContaining('something else')])
+    rmSync(dir, { recursive: true })
     stop()
   })
 

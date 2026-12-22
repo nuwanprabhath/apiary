@@ -179,18 +179,18 @@ describe('Regent\'s writes go through the executor', () => {
 })
 
 describe('the read-only token', () => {
-  const PATH = '/projects/g%2Fp/jobs/7'
+  const ASK = { path: '/projects/g%2Fp/jobs/7', fromLine: null, search: null, fields: null }
 
   it('is the environment of a gitlab_read once one is set, and nothing changes without one', async () => {
     world = await buildWorld()
     const w = world
-    await w.runtime.control.gitlabRead(PATH, 'proactive')
+    await w.runtime.control.gitlabRead(ASK, 'proactive')
     expect(w.glabTokens().at(-1)).toBeNull()
     await w.proactive.service.setAgentToken('glpat-readonly-token-1')
-    await w.runtime.control.gitlabRead(PATH, 'proactive')
+    await w.runtime.control.gitlabRead(ASK, 'proactive')
     expect(w.glabTokens().at(-1)).toBe('glpat-readonly-token-1')
     await w.proactive.service.setAgentToken(null)
-    await w.runtime.control.gitlabRead(PATH, 'proactive')
+    await w.runtime.control.gitlabRead(ASK, 'proactive')
     expect(w.glabTokens().at(-1)).toBeNull()
   }, 60_000)
 })

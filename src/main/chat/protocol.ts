@@ -4,6 +4,7 @@ import {
 import { contextTokensOf } from '../transcript/claudeEntry'
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import { answersProblem, ASK_USER_QUESTION } from '@shared/askQuestion'
+import { isRecord } from '@shared/guards'
 import { toMessage } from '../transcript/transcriptReader'
 
 /**
@@ -226,6 +227,15 @@ function windowOf(result: Line): number | null {
 }
 
 const NOT_THINKING = { thinking: false, thinkingSince: null, thinkingTokens: null } as const
+
+/**
+ * A `result` that ends no turn: on a resume with a background command the last run left unfinished,
+ * claude clears that command's notice before it reads anything sent, and prints a `result` for it
+ * with no model call (`origin.kind` "task-notification", `num_turns` 0; measured on 2.1.355).
+ */
+export function isNoticeResult(event: Line): boolean {
+  return event.type === 'result' && event.num_turns === 0 && isRecord(event.origin) && event.origin.kind === 'task-notification'
+}
 
 /**
  * Busy, from the first sign of a turn. Not every turn is one we started: when a background task

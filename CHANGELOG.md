@@ -4,6 +4,22 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.122.0] - 2026-12-23
+
+### Added
+
+- Regent can read part of a long GitLab answer: from a line, only the lines with some words, or only some keys of a
+  JSON answer or file. In a job log it searches the whole log.
+- Regent can read a project's pipeline schedules, with their inputs. The values of their variables are hidden.
+- When GitLab rejects a pipeline before making any jobs, Regent sees GitLab's reason with the pipeline.
+
+### Fixed
+
+- After an update, Regent no longer hears "no final answer" from a session that is only starting to carry on. A
+  chat also keeps its working animation until the real answer.
+- Apiary no longer reports in Slack that Regent was refused the shell in a turn you did not start. That is the
+  rule working, and Regent uses its other tools.
+
 ## [1.121.0] - 2026-12-23
 
 ### Added

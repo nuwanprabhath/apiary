@@ -14,7 +14,7 @@ import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { DeathCause, ProcessIsolation } from '../exec/processIsolation'
 import type { LoginShellSpawn } from '../exec/spawnLoginShell'
 import type { ReportedLimits } from '../chat/rateLimits'
-import { backgroundTasksOf, isLoginRefusal, permissionReply, permissionRequestOf, replayedTextsOf, userLine, type Line } from '../chat/protocol'
+import { backgroundTasksOf, isLoginRefusal, isNoticeResult, permissionReply, permissionRequestOf, replayedTextsOf, userLine, type Line } from '../chat/protocol'
 import { ClaudeProcess, EMIT_EVERY_MS, type ClaudeExit } from '../chat/claudeProcess'
 import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
@@ -343,7 +343,7 @@ export class ResidentChat {
     if (line.type === 'user' && own) for (const e of this.refused.results(line.message, Date.now())) this.deps.onToolError?.(e)
     const replayed = replayedTextsOf(line)
     if (replayed !== null) { this.takenIn(replayed); return }
-    if (line.type !== 'result') return
+    if (line.type !== 'result' || isNoticeResult(line)) return
     this.lines.origins.answered()
     this.endTurn(this.turn?.message.text === '' && typeof line.result === 'string' ? line.result : null)
     this.lines.next()

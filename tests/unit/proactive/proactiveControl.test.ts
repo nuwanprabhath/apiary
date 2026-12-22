@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OfferAction } from '@shared/domain/proactive'
+import type { GitlabReadRequest } from '@shared/gitlabReads'
 import { agentTime } from '@shared/time'
 import { PROACTIVE_DEFAULTS, isProactiveSettings, type ProactiveSettings } from '@shared/settings/proactiveSettings'
 import { deskControl, proactiveControl } from '../../../src/main/app/proactiveControl'
@@ -13,6 +14,7 @@ import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
 import { anOffer } from './offerFixture'
 
 let gitlabAnswer: unknown = null
+const ask = (path: string, part: Partial<GitlabReadRequest> = {}): GitlabReadRequest => ({ path, fromLine: null, search: null, fields: null, ...part })
 const RETRY: OfferAction = { kind: 'ciJob', op: 'retry', project: 'g/p', jobId: 7 }
 
 function build(settings: Partial<ProactiveSettings>, stale: string | null | Error = null, consent = { given: true }, routineAllowsInvestigate = false, watching = { given: true }) {
@@ -37,11 +39,11 @@ describe('gitlab_read', () => {
   it('in any turn but the person\'s own, reads only with the GitLab watching consent', async () => {
     const watching = { given: false }
     const { control } = build({}, null, { given: true }, false, watching)
-    for (const origin of ['proactive', 'note', 'cycle', 'own'] as const) await expect(control.gitlabRead('/projects/1/runners', origin)).rejects.toThrow(/watching/i)
-    await expect(control.gitlabRead('/projects/1/runners', 'user')).resolves.toBe('null')
-    await expect(control.gitlabRead('/projects/1/runners', 'slack')).resolves.toBe('null')
+    for (const origin of ['proactive', 'note', 'cycle', 'own'] as const) await expect(control.gitlabRead(ask('/projects/1/runners'), origin)).rejects.toThrow(/watching/i)
+    await expect(control.gitlabRead(ask('/projects/1/runners'), 'user')).resolves.toBe('null')
+    await expect(control.gitlabRead(ask('/projects/1/runners'), 'slack')).resolves.toBe('null')
     watching.given = true
-    await expect(control.gitlabRead('/projects/1/runners', 'proactive')).resolves.toBe('null')
+    await expect(control.gitlabRead(ask('/projects/1/runners'), 'proactive')).resolves.toBe('null')
   })
 
   it('hands the agent local times, never a UTC timestamp', async () => {
@@ -49,7 +51,7 @@ describe('gitlab_read', () => {
     const at = Date.UTC(2026, 11, 15, 7, 4, 25)
     gitlabAnswer = { status: 'failed', finished_at: '2026-12-15T07:04:25.962Z', jobs: [{ created_at: '2026-12-15T07:04:25.962Z' }] }
     try {
-      const read = JSON.parse(await control.gitlabRead('/projects/1/pipelines/2', 'user')) as { status: string; finished_at: string; jobs: { created_at: string }[] }
+      const read = JSON.parse(await control.gitlabRead(ask('/projects/1/pipelines/2'), 'user')) as { status: string; finished_at: string; jobs: { created_at: string }[] }
       expect(read.finished_at).toBe(agentTime(at))
       expect(read.jobs[0]?.created_at).toBe(agentTime(at))
       expect(read.status).toBe('failed')
@@ -60,10 +62,21 @@ describe('gitlab_read', () => {
     const { control } = build({})
     gitlabAnswer = `${'x'.repeat(40000)}\nlast line: FAIL qselect`
     try {
-      const read = await control.gitlabRead('/projects/1/jobs/2/trace', 'user')
+      const read = await control.gitlabRead(ask('/projects/1/jobs/2/trace'), 'user')
       expect(read.endsWith('last line: FAIL qselect')).toBe(true)
       expect(read).not.toContain('\\n')
       expect(read).toMatch(/^\[cut: the last 20000 of 40024 characters/)
+    } finally { gitlabAnswer = null }
+  })
+
+  it('hides the values of a schedule\'s variables, and keeps its inputs', async () => {
+    const { control } = build({})
+    gitlabAnswer = { id: 7, inputs: [{ name: 'CLAUDE_MODEL', value: 'claude-opus-5-5' }], variables: [{ key: 'DEPLOY_KEY', value: 's3cret', raw: false }] }
+    try {
+      const read = await control.gitlabRead(ask('/projects/1/pipeline_schedules/7'), 'user')
+      expect(read).toContain('claude-opus-5-5')
+      expect(read).toContain('DEPLOY_KEY')
+      expect(read).not.toContain('s3cret')
     } finally { gitlabAnswer = null }
   })
 
@@ -72,10 +85,10 @@ describe('gitlab_read', () => {
     const path = '/projects/1/merge_requests/2/diffs'
     try {
       gitlabAnswer = [{ new_path: 'a.ts', diff: 'x'.repeat(40000) }]
-      const cut = await control.gitlabRead(path, 'user')
-      expect(cut).toMatch(/^\[cut: the first 20000 of \d+ characters; for a list, read fewer at a time with per_page and page\]\n\[\{"new_path":"a\.ts"/)
+      const cut = await control.gitlabRead(ask(path), 'user')
+      expect(cut).toMatch(/^\[cut: the first 20000 of \d+ characters; read on with fromLine, [^\]]+ per_page and page\]\n\[\{"new_path":"a\.ts"/)
       gitlabAnswer = [{ new_path: 'a.ts', diff: 'x' }]
-      expect(await control.gitlabRead(path, 'user')).toBe('[{"new_path":"a.ts","diff":"x"}]')
+      expect(await control.gitlabRead(ask(path), 'user')).toBe('[{"new_path":"a.ts","diff":"x"}]')
     } finally { gitlabAnswer = null }
   })
 })
