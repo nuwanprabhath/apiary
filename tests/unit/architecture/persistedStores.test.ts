@@ -33,6 +33,7 @@ const OWNERS: Record<string, string> = {
   'scheduled-messages.json': 'src/main/schedule/scheduleStore.ts',
   'playbooks.json': 'src/main/playbooks/playbookStore.ts',
   'escalations.json': 'src/main/escalations/escalationStore.ts',
+  'regent-sessions.json': 'src/main/desk/regentRecordStore.ts',
 }
 
 const root = resolve(__dirname, '../../..')

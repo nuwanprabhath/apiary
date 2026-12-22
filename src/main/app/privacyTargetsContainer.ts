@@ -9,6 +9,7 @@ import type { ScheduleParts } from './scheduleContainer'
 import type { ProactiveParts, ProactiveRuntime } from './proactiveContainer'
 import { deleteRecentPosts, watchProactiveConsent } from '../proactive/proactiveRights'
 import type { EscalationsParts } from './escalationsContainer'
+import type { RegentRecordParts } from './regentRecordContainer'
 import type { ResidentService } from '../residents/residentService'
 import type { SlackBridge } from '../slack/slackBridge'
 import type { SessionStore } from '../store/sessionStore'
@@ -34,6 +35,7 @@ export interface PrivacyTargetsHost {
   slack: SlackBridge
   proactive: ProactiveParts
   escalations: Pick<EscalationsParts, 'privacy'>
+  regentRecord: Pick<RegentRecordParts, 'privacy'>
   proactiveRuntime: Pick<ProactiveRuntime, 'engine'>
 }
 
@@ -71,6 +73,7 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
     slackAwaiting: null,
     proactive: { compact: () => proactive.service.compactNow() },
     escalations: { pruneOlderThan: (cutoff) => c.escalations.privacy.pruneOlderThan(cutoff) },
+    regentSessions: { pruneOlderThan: (cutoff) => c.regentRecord.privacy.pruneOlderThan(cutoff) },
     now: Date.now,
     setTimer: (fn, ms) => setTimeout(fn, ms).unref(),
     clearTimer: (t) => { clearTimeout(t as NodeJS.Timeout) },
@@ -86,9 +89,10 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
       digests: { paths: [paths.knowledgeDbPath], run: () => knowledge.digester.reset() },
       logs: { paths: [join(paths.userData, 'logs'), paths.heapSnapshotsDir], run: async () => { log.clear(); await clearHeapSnapshots(paths.heapSnapshotsDir) } },
       residentHistory: {
-        paths: [paths.residentsDir, paths.escalationsFile],
+        paths: [paths.residentsDir, paths.escalationsFile, paths.regentSessionsFile],
         run: async () => {
           c.escalations.privacy.clear()
+          c.regentRecord.privacy.clear()
           for (const id of residentIds()) {
             await residents.clear(id)
             await residents.programData.erase(id).catch((e: unknown) => {
@@ -117,6 +121,7 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
     settings: () => c.settingsService.get(),
     proactive: () => proactive.service.exportable(),
     escalations: () => c.escalations.privacy.exportable(),
+    regentSessions: () => c.regentRecord.privacy.exportable(),
   })
   const workers: PrivacyWorkers = { purge: (req) => purge.purge(req), export: () => exporter.export(), sweeper }
   c.privacy.attach(workers)

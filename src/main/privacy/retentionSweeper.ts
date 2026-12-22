@@ -9,7 +9,7 @@ const AWAITING_KEPT_MS = RETENTION_DAY_MS
 const ORPHAN_GRACE_MS = 7 * RETENTION_DAY_MS
 
 export const SWEEP_STEPS = [
-  'missingDigests', 'oldDigests', 'pastedImages', 'scheduledLogs', 'residentHistory', 'residentProgramData', 'slackAwaiting', 'orphanResidents', 'proactiveData', 'escalations',
+  'missingDigests', 'oldDigests', 'pastedImages', 'scheduledLogs', 'residentHistory', 'residentProgramData', 'slackAwaiting', 'orphanResidents', 'proactiveData', 'escalations', 'regentSessions',
 ] as const
 export type SweepStep = (typeof SWEEP_STEPS)[number]
 /** How many things each step removed; `failed` and `skipped` steps removed nothing. */
@@ -37,6 +37,8 @@ export interface RetentionSweeperDeps {
   proactive: { compact(): number } | null
   /** Sessions' escalations to Regent; retention is absolute, open ones included. */
   escalations: { pruneOlderThan(cutoffMs: number): number } | null
+  /** The sessions Regent watches with no task and the messages it sent; a watch goes when it had no news since the cutoff. */
+  regentSessions: { pruneOlderThan(cutoffMs: number): number } | null
   now: () => number
   setTimer: (fn: () => void, ms: number) => unknown
   clearTimer: (timer: unknown) => void
@@ -67,6 +69,7 @@ export function createRetentionSweeper(deps: RetentionSweeperDeps): RetentionSwe
     slackAwaiting: deps.slackAwaiting === null ? null : async () => deps.slackAwaiting?.dropOlderThan(deps.now() - AWAITING_KEPT_MS) ?? 0,
     proactiveData: deps.proactive === null ? null : async () => deps.proactive?.compact() ?? 0,
     escalations: deps.escalations === null ? null : async () => deps.escalations?.pruneOlderThan(cutoff) ?? 0,
+    regentSessions: deps.regentSessions === null ? null : async () => deps.regentSessions?.pruneOlderThan(cutoff) ?? 0,
     orphanResidents: async () => (await deps.residentSpace.removeOrphans(
       deps.residentsDir, new Set(deps.settings().residents.map((r) => r.id)), deps.now() - ORPHAN_GRACE_MS,
     )).length,

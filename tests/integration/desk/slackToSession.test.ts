@@ -5,7 +5,7 @@ import { basename, join, resolve } from 'node:path'
 import { asSessionId } from '@shared/domain/ids'
 import { makeSession } from '../../fixtures/makeSession'
 import { REGENT_KIND } from '@shared/domain/residents'
-import { createDriving } from '../../../src/main/app/drivingContainer'
+import { createRecordedDriving, type RecordedDriving } from '../../../src/main/app/regentRecordContainer'
 import type { DeskParts } from '../../../src/main/desk/desk'
 import { slackDesk } from '../../../src/main/desk/slackDesk'
 import type { DeskControls } from '../../../src/main/residents/mcp/deskControl'
@@ -22,7 +22,8 @@ const FAKE = resolve(__dirname, '../../fixtures/fake-claude-chat.mjs')
 let home: string
 let workdir: string
 let built: Services
-let driver: ReturnType<typeof createDriving>
+let driver: RecordedDriving['driving']
+let record: RecordedDriving['regentRecord']
 let savedRoot: string | undefined
 
 beforeEach(async () => {
@@ -40,10 +41,13 @@ beforeEach(async () => {
   makeSession(join(configRoot, 'projects'), '-w', { sessionId: existing, cwd: workdir, title: 'Existing work' })
   await built.service.refresh()
   await built.service.importSessions([existing], [])
-  driver = createDriving({
-    store: built.store, chat: built.service.chat, git: built.git, catalog: built.catalog,
-    tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] }, sendPrompt: (ptyId, text) => built.service.sendPrompt(ptyId, text),
+  const recorded = createRecordedDriving({
+    paths: { regentSessionsFile: join(home, 'regent-sessions.json') }, proactive: null, service: built.service,
+    store: built.store, git: built.git, catalog: built.catalog,
+    tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] },
   })
+  driver = recorded.driving
+  record = recorded.regentRecord
 })
 afterEach(async () => {
   driver.dispose()
@@ -83,7 +87,7 @@ describe('Slack to a session through Regent', () => {
       onTurnEnded: (l: (e: { residentId: string; text: string; origin: string }) => void) => { turnListeners.add(l); return () => { turnListeners.delete(l) } },
       setDesk: (d: DeskControls | null) => { controls = d },
     }
-    const stop = slackDesk({ bridge, driver, residents, escalated: () => false } as unknown as DeskParts)
+    const stop = slackDesk({ bridge, driver, residents, record, escalated: () => false } as unknown as DeskParts)
     const stopBridge = bridge.start()
     await vi.waitFor(() => { expect(slack.calls().history).toBeGreaterThan(0) })
     await stays(() => true, 60, 'the first poll has set the cursor')
@@ -95,6 +99,7 @@ describe('Slack to a session through Regent', () => {
     }, { timeout: 20_000 })
     expect(slack.posts().some((p) => p.thread === thread && p.text.startsWith('Created a session'))).toBe(true)
     expect(bridge.tasks.get(thread)?.state).not.toBe('open')
+    expect(record.messages.shown()).toEqual([expect.objectContaining({ line: 'build the thing', state: 'answered' })])
     stop()
     await stopBridge()
   }, 40_000)

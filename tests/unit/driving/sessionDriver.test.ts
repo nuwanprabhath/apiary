@@ -38,7 +38,7 @@ function setup(opts: { known?: SessionId[]; terminalBusy?: () => boolean } = {})
     folders: () => [REPO],
     createWorktree: vi.fn(async (_p: string, _r: WorktreeCreateRequest) => '/secret/place/repo-wt'),
     describeFolder: (path: string, repoName: string): FolderSource => ({ path, name: 'repo-wt', branch: null, isRepo: true, worktreeOf: repoName }),
-    openSession: vi.fn(), refresh: vi.fn(async () => {}), nudged: vi.fn(), setTitle: vi.fn(),
+    openSession: vi.fn(), refresh: vi.fn(async () => {}), nudged: vi.fn(), sent: vi.fn(), setTitle: vi.fn(),
     now: () => now,
     sleep: (ms: number) => new Promise<void>((resolve) => { sleepers.push({ at: now + ms, resolve }) }),
   }
@@ -301,5 +301,33 @@ describe('SessionDriver', () => {
   it('an unknown folder id is an error', async () => {
     const { driver } = setup()
     await expect(driver.startSession('deadbeef0000', 'x')).rejects.toThrow('deadbeef0000')
+  })
+
+  it('says how each message went, with Regent\'s own text and no label', async () => {
+    const { driver, deps, chat, push } = setup()
+    await driver.send(S, 'first')
+    push(S, { status: 'busy' })
+    await driver.send(S, 'second')
+    expect(deps.sent.mock.calls).toEqual([[S, 'first', 'sent'], [S, 'second', 'queued']])
+    deps.sent.mockClear()
+    push(S, { status: 'exited' })
+    chat.start.mockRejectedValueOnce(new SessionOpenElsewhereError({ entrypoint: 'claude-vscode', status: 'shell' }))
+    await driver.send(S, 'third')
+    expect(deps.sent.mock.calls).toEqual([[S, 'third', { elsewhere: { where: 'VS Code', status: 'busy' } }]])
+    deps.sent.mockClear()
+    chat.start.mockRejectedValueOnce(new Error('claude is not installed'))
+    await expect(driver.send(S, 'fourth')).rejects.toThrow('claude is not installed')
+    expect(deps.sent.mock.calls).toEqual([[S, 'fourth', { failed: 'claude is not installed' }]])
+  })
+
+  it('says a new session\'s and a fork\'s first message went too, and nothing of an unknown session', async () => {
+    const { driver, deps } = setup()
+    const [folder] = driver.folders()
+    await driver.startSession(folder!.id, 'build it')
+    await driver.sendToFork(S, 'what is left?')
+    expect(deps.sent.mock.calls).toEqual([[NEW, 'build it', 'sent'], [NEW, 'what is left?', 'sent']])
+    deps.sent.mockClear()
+    await expect(driver.send(MOVED, 'hello')).rejects.toThrow()
+    expect(deps.sent).not.toHaveBeenCalled()
   })
 })

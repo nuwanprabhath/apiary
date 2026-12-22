@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { asSessionId } from '@shared/domain/ids'
 import { MR_DESK_KIND, REGENT_KIND, type ResidentConfig } from '@shared/domain/residents'
 import { createDriving } from '../../../src/main/app/drivingContainer'
+import { createRegentRecord } from '../../../src/main/app/regentRecordContainer'
 import { createSlack } from '../../../src/main/app/slackContainer'
 import { startDesk } from '../../../src/main/desk/desk'
 import { mrDeskRepo } from '../../../src/main/desk/references'
@@ -104,6 +105,10 @@ beforeEach(async () => {
   stopDesk = startDesk({
     bridge, driver, residents,
     repos: { ofSession: (id) => built.service.repoWebLocation({ kind: 'session', id }), mrDesk: () => mrDeskRepo(list) },
+    record: createRegentRecord({
+      paths: { regentSessionsFile: join(home, 'regent-sessions.json') }, store: built.store, chat: built.service.chat,
+      transcript: (id) => built.service.transcript(id), proactive: null,
+    }),
     escalated: () => false,
     proactive: null,
     login: null, antLogin: null,

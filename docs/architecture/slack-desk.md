@@ -21,6 +21,12 @@ Code: `src/main/slack/`, `src/main/desk/`, `src/main/driving/`, `src/main/reside
 `tests/integration/desk/regentOverSlack.test.ts` runs this whole path with only Slack and the
 claudes faked.
 
+## After a restart
+
+Regent's watches and what became of the messages it sent are kept in userData (`src/main/desk/sentMessages.ts`,
+`src/main/desk/aloneWatches.ts`). The next start watches the same sessions again, and tells Regent once, in one note, which
+messages their claude never took in. Apiary never sends one again: Regent checks the session and decides.
+
 ## Trust boundaries
 
 - Only the owner's member id instructs; bots and everyone else are ignored.

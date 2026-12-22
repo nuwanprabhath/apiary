@@ -1,4 +1,5 @@
 import { hasEnforcedScope, type ActivityEntry, type ChoiceTarget, type OfferAction, type GoalAction, type HistorySuggestion, type LearnedRule, type Offer, type OfferAnswer, type OfferEvidence, type ProactiveState, type RuleAction, type RuleSuggestion } from '@shared/domain/proactive'
+import type { RegentMessage } from '@shared/domain/regentMessages'
 import { PROACTIVE_DEFAULTS, type ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { AgentToken } from './agentToken'
 import { unresolvedReply } from './choiceTargets'
@@ -34,6 +35,7 @@ export class ProactiveService {
   private readonly reported = new Set<ReportedListener>()
   private readonly runRoutineListeners = new Set<RunRoutineListener>()
   private describer: ((a: OfferAction) => ChoiceTarget) | null = null
+  private sentMessages: () => RegentMessage[] = () => []
   private undoHandler: ((entry: ActivityEntry) => Promise<string>) | null = null
 
   constructor(private readonly deps: ProactiveServiceDeps) {
@@ -58,12 +60,15 @@ export class ProactiveService {
     const s = this.deps.settings(), d = this.deps.store.read()
     return {
       enabled: s.enabled, shadow: s.shadow, offers: this.offers.all(), targets: this.targets(), goals: d.goals,
-      activity: d.activity.slice(-200), suggestions: this.suggestions, agentTokenSet: this.deps.agentToken.isSet(),
+      activity: d.activity.slice(-200), messages: this.sentMessages(), suggestions: this.suggestions, agentTokenSet: this.deps.agentToken.isSet(),
     }
   }
 
   /** How a choice's target is named from main's own data; set once the session store and residents exist. */
   setDescriber(describe: (a: OfferAction) => ChoiceTarget): void { this.describer = describe }
+
+  /** Where the messages Regent sent to sessions are read; the container sets it. Its owner calls `changed` on each change. */
+  setSentMessages(read: () => RegentMessage[]): void { this.sentMessages = read }
 
   /** What each choice of an offer acts on. The runtime always sets a describer; a bare service (a unit test's) names nothing. */
   describeChoices(offer: Pick<Offer, 'choices'>): ChoiceTarget[] {

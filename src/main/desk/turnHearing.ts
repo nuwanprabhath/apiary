@@ -1,4 +1,6 @@
+import type { SessionId } from '@shared/domain/ids'
 import type { SlackTasks } from '../slack/slackTasks'
+import type { AloneWatches } from './aloneWatches'
 
 interface TurnEnd { sessionId: string; text: string; interrupted: boolean; backgroundTasks: number }
 
@@ -8,17 +10,13 @@ interface TurnEnd { sessionId: string; text: string; interrupted: boolean; backg
  * An interrupted turn is always heard, and one with background tasks running is not taken for a repeat.
  */
 export class TurnHearing {
-  /** The words of a session watched with no task, for this run as its watch is; a task's sessions keep theirs on the task. */
-  private readonly alone = new Map<string, string>()
+  constructor(private readonly tasks: SlackTasks, private readonly watches: AloneWatches, private readonly escalated: (sessionId: string) => boolean) {}
 
-  constructor(private readonly tasks: SlackTasks, private readonly escalated: (sessionId: string) => boolean) {}
-
-  /** `words` null: every turn is heard again. */
-  quietWhen(sessionId: string, words: string | null): void {
+  /** `words` null: every turn is heard again. Kept on the session's task, and on its watch when it has one of its own. */
+  quietWhen(sessionId: SessionId, words: string | null): void {
     const opening = words === null ? null : words.trim().toLowerCase()
     this.tasks.setQuiet(sessionId, opening)
-    if (opening === null || this.tasks.taskOfSession(sessionId) !== null) this.alone.delete(sessionId)
-    else this.alone.set(sessionId, opening)
+    this.watches.setOpening(sessionId, opening)
   }
 
   hears(e: TurnEnd): boolean {
@@ -26,7 +24,7 @@ export class TurnHearing {
     const repeat = this.escalated(e.sessionId)
     if (e.interrupted) return true
     if (repeat && e.backgroundTasks === 0) return false
-    const opening = this.tasks.quietOf(e.sessionId) ?? this.alone.get(e.sessionId) ?? null
+    const opening = this.tasks.quietOf(e.sessionId) ?? this.watches.openingOf(e.sessionId)
     return opening === null || !e.text.trim().toLowerCase().startsWith(opening)
   }
 }

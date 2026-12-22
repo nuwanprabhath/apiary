@@ -49,6 +49,7 @@ const world = (over: Partial<RetentionSweeperDeps> = {}): RetentionSweeperDeps &
     slackAwaiting: null,
     proactive: null,
     escalations: { pruneOlderThan: (cutoff) => { forgotten.push(`escalations:${String(NOW - cutoff)}`); return 3 } },
+    regentSessions: { pruneOlderThan: (cutoff) => { forgotten.push(`regentSessions:${String(NOW - cutoff)}`); return 2 } },
     now: () => NOW,
     setTimer: (fn, ms) => setTimeout(fn, ms),
     clearTimer: (t) => { clearTimeout(t as NodeJS.Timeout) },
@@ -60,11 +61,13 @@ beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'apiary-sweep-')) })
 afterEach(() => { rmSync(root, { recursive: true, force: true }) })
 
 describe('the retention sweeper', () => {
-  it('prunes escalations older than the retention and reports the count', async () => {
+  it('prunes escalations, and Regent\'s watches and messages, older than the retention and reports the counts', async () => {
     const w = world()
     const report = await createRetentionSweeper(w).runOnce()
     expect(report.escalations).toBe(3)
     expect(w.forgotten).toContain(`escalations:${String(30 * DAY)}`)
+    expect(report.regentSessions).toBe(2)
+    expect(w.forgotten).toContain(`regentSessions:${String(30 * DAY)}`)
   })
 
   it('has the residents\' programs prune what they keep beyond the retention, in days', async () => {
@@ -83,7 +86,7 @@ describe('the retention sweeper', () => {
   it('drops digests of missing sessions and digests older than the retention', async () => {
     const w = world()
     const report = await createRetentionSweeper(w).runOnce()
-    expect(w.forgotten.filter((f) => !f.startsWith('programs:') && !f.startsWith('escalations:'))).toEqual(['missing:s1', `older:${String(30 * DAY)}`])
+    expect(w.forgotten.filter((f) => !f.startsWith('programs:') && !f.startsWith('escalations:') && !f.startsWith('regentSessions:'))).toEqual(['missing:s1', `older:${String(30 * DAY)}`])
     expect(report).toMatchObject({ missingDigests: 2, oldDigests: 1, slackAwaiting: 'skipped' })
   })
 

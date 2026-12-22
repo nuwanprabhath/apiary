@@ -22,7 +22,7 @@ const MAIN_EDGES = {
   continuity: ['fs', 'log'],
   claude: ['accounts', 'exec', 'log', 'pty'],
   escalations: ['fs', 'log'],
-  desk: ['driving', 'log', 'proactive', 'residents', 'slack'],
+  desk: ['driving', 'fs', 'log', 'proactive', 'residents', 'slack'],
   driving: ['chat', 'log'],
   exec: ['log'],
   folders: ['fs'],

@@ -13,7 +13,7 @@ import type { Env } from './state'
 
 type ProactiveApi = Pick<ApiaryApi, 'proactiveState' | 'proactiveAnswer' | 'proactiveGoalAction' | 'proactiveRuleAction' | 'proactiveUndo' | 'proactiveRunRoutine' | 'proactiveSetAgentToken' | 'proactiveHistoryScan' | 'proactiveHistoryKeep' | 'proactiveHistoryCancel'>
 
-export const EMPTY_PROACTIVE: ProactiveState = { enabled: false, shadow: true, offers: [], targets: {}, goals: [], activity: [], suggestions: [], agentTokenSet: false }
+export const EMPTY_PROACTIVE: ProactiveState = { enabled: false, shadow: true, offers: [], targets: {}, goals: [], activity: [], messages: [], suggestions: [], agentTokenSet: false }
 
 /** Fills a target for each offer a test seeded without one, as main would resolve it; `targets` given by the test win. */
 export function withTargets(p: ProactiveState): ProactiveState {
