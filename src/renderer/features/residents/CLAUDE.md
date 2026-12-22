@@ -59,6 +59,8 @@ Read with root CLAUDE.md and [`src/main/residents/CLAUDE.md`](../../../main/resi
   `openOfferCount`), answers go through `state/proactiveCommands.ts`; an answer's refusal text shows
   on the card. The badge shows the open-offer count (`.resident-offers`) and `data-importance` of the
   most important one, coloured from `--danger`, `--warning`, `--muted`. Styles: `styles/37-proactive.css`.
+  Activity also lists the newest messages Regent sent to sessions and what became of each (`SentMessages.tsx`, from
+  `ProactiveState.messages`, which main fills whether or not proactive mode is on).
 - **Scout's Tickets tab** (`scout/`): a status with `hasTickets` gets Chat | Tickets from the same
   `PopupTabs` (which picks the tab set from the status, never from a kind other than Regent's, and
   keeps the info card only for the resident it opened on). `TicketsTab` loads through
