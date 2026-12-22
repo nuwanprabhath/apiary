@@ -162,15 +162,25 @@ test('dragging the bottom-pane resizer does not oscillate the shell terminal siz
   expect(afterQuietWindow - afterSettle).toBeLessThan(5)
 })
 
+/**
+ * Opens the bottom shell and waits for its first prompt. Text that reaches the pty before the shell
+ * reads it is echoed by the terminal and then printed again at the prompt, so it shows twice.
+ */
+async function openShellAtPrompt(): Promise<void> {
+  await h.page.getByTestId('shell-toggle').click()
+  const shell = h.page.getByTestId('terminal-shell')
+  await expect(shell).toBeVisible()
+  await expect(shell.locator('.xterm-rows')).toContainText(/\$\s*$/, { timeout: 20000 })
+  await shell.click()
+}
+
 // Regression test: xterm registers its own native `paste` DOM listener on the terminal's
 // textarea independently of attachCustomKeyEventHandler's keydown handling (see
 // @xterm/xterm's Terminal._initGlobal / Clipboard.handlePasteEvent). The key handler used to
 // read the clipboard and write it to the pty itself *as well as* letting that native listener
 // fire, so the same text landed twice — once raw, once wrapped in bracketed-paste markers.
 test('pasting writes the clipboard text once, with no bracketed-paste markers', { tag: '@serial' }, async () => {
-  await h.page.getByTestId('shell-toggle').click()
-  await expect(h.page.getByTestId('terminal-shell')).toBeVisible()
-  await h.page.getByTestId('terminal-shell').click()
+  await openShellAtPrompt()
 
   // Sets the real OS clipboard through Electron's own module, the way a person's copy would —
   // not `navigator.clipboard.writeText`, which a background page cannot always call without a
@@ -201,9 +211,7 @@ test('pasting writes the clipboard text once, with no bracketed-paste markers', 
 // covers it is not the same as having measured it. This drives whichever chord is this platform's
 // own paste binding and asserts the same single-write, no-marker outcome.
 test('pasting with the platform paste chord writes the clipboard text once, with no bracketed-paste markers', { tag: '@serial' }, async () => {
-  await h.page.getByTestId('shell-toggle').click()
-  await expect(h.page.getByTestId('terminal-shell')).toBeVisible()
-  await h.page.getByTestId('terminal-shell').click()
+  await openShellAtPrompt()
 
   const marker = 'APIARY_PASTE_MARKER_PLATFORM'
   await h.app.evaluate(({ clipboard }, text) => clipboard.writeText(text), marker)

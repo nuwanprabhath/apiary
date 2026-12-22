@@ -24,6 +24,10 @@ afterEach(async () => {
   dir = null
 })
 
+/** Nothing but the reply being streamed differs. */
+const onlyTextGrew = (before: ChatState, now: ChatState): boolean =>
+  (Object.keys(now) as (keyof ChatState)[]).every((k) => k === 'seq' || k === 'streaming' || now[k] === before[k])
+
 function start(): { states: ChatState[]; stamps: number[]; until: (pred: (s: ChatState) => boolean) => Promise<ChatState> } {
   dir = mkdtempSync(join(tmpdir(), 'apiary-chat-'))
   const states: ChatState[] = []
@@ -54,6 +58,11 @@ describe('ChatManager', () => {
   it('emits streamed text at most every ~120 ms, and the text arrives intact', async () => {
     const { states, stamps, until } = start()
     manager!.send(SESSION, 'slow')
+    // An answer to a request goes out at once, with whatever text has come since the last emit.
+    for (const [word, mode] of [['word8 ', 'plan'], ['word14 ', 'acceptEdits']] as const) {
+      await expect.poll(() => manager!.state(SESSION)?.streaming?.text ?? '', { interval: 5, timeout: 10_000 }).toContain(word)
+      manager!.setPermissionMode(SESSION, mode)
+    }
     const reached = await until((s) => (s.streaming?.text ?? '').includes('word30 '))
     const text = reached.streaming?.text ?? ''
     expect(text.startsWith('word0 word1 word2 ')).toBe(true)
@@ -63,7 +72,7 @@ describe('ChatManager', () => {
       const before = at(states, i - 1)
       const now = at(states, i)
       const prev = before.streaming?.text ?? ''
-      if (prev.length > 0 && now.status === before.status && (now.streaming?.text ?? '').startsWith(prev) && now.streaming!.text !== prev) gaps.push(at(stamps, i) - at(stamps, i - 1))
+      if (prev.length > 0 && onlyTextGrew(before, now) && (now.streaming?.text ?? '').startsWith(prev) && now.streaming!.text !== prev) gaps.push(at(stamps, i) - at(stamps, i - 1))
     }
     expect(gaps.length).toBeGreaterThan(3)
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(100)
