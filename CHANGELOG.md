@@ -4,6 +4,57 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.121.0] - 2026-12-22
+
+### Added
+
+- Regent's Activity tab lists the messages it sent to your sessions and what became of each: sent, received,
+  answered, not received, or not sent and why. The message still shows in the session itself, as "From Regent".
+- Regent hears when a turn ends in a terminal or in VS Code, for the sessions it watches.
+- Regent sees how old a session is, how large its conversation is, and whether its branch and folder are still
+  there, before it resumes it. It starts a new session when the work is new, or when the old one is stale and
+  large or its branch is gone. When it does resume one, it says so.
+- Regent can send to a copy of a session and leave the original alone.
+- An idle session that waits on its own scheduled checks is resumed after an update and told to make sure they
+  are back; before, they silently stopped. So is a terminal session started from "+". Regent also sees when a
+  session's scheduled jobs cannot fire because its Claude is not running.
+
+### Changed
+
+- **Apiary no longer starts a second Claude on a session that is open in VS Code or another terminal.** Regent,
+  scheduled messages, auto-continue and the resume after an update say where it is open and send nothing. The chat
+  box asks first; Open anyway still works.
+- **On a Mac, one Install and restart is enough.** The new version is copied while Apiary is still open, so it
+  closes only for a moment. If an update cannot be installed, Apiary says so and stays open.
+- Your message to Regent always gets its own turn. A session event or check-back that arrives meanwhile waits,
+  and your message goes first.
+- What Regent watches, and which answers it asked not to hear, survive a restart. It is told once of a message a
+  session never received; nothing is sent again by itself.
+- Connecting to another machine waits up to 45 seconds for SSH instead of 15, and shows "Connecting to …" while it
+  tries. Choosing the machine again meanwhile does not start a second attempt. The messages say whether SSH could
+  not be set up or the machine did not answer, and which side to update when versions differ.
+- Regent's list of offers includes those a rule approved and ran, and finished ones from the last day, with what came
+  of each. It is told what happened to an offer as it makes it, so it no longer asks about one that already ran.
+- Regent sees up to 24,000 characters of a status command's output and is told when some was left out, and asks for
+  a GitLab runner's newest jobs first.
+
+### Fixed
+
+- Changing the model in an idle chat no longer leaves the working animation running, or makes Regent think the
+  session is stuck.
+- News for Regent that was waiting when Apiary closed or updated is no longer lost: it gets it once at the next
+  start, with the time it was raised.
+- Apiary no longer offers or downloads a version that is already installed. Opening it while it is being updated
+  brings up the new version.
+- Installers Apiary downloaded are removed from Downloads once they are not needed. Files you downloaded yourself
+  are kept.
+- An escalation Regent could not answer because the session is open elsewhere stays open.
+
+### Security
+
+- Regent can no longer run shell commands or change files in a turn you did not start, such as when a session
+  finishes or escalates. It uses Apiary's own tools, starts a session, or asks you.
+
 ## [1.120.0] - 2026-12-22
 
 ### Added
