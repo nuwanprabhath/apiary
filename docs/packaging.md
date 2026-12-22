@@ -140,8 +140,10 @@ build cache, so that is left for Docker's own garbage collection.
 `node scripts/release.mjs` does the whole release and prints each step: it refuses unless you are
 on `main` with a clean tree and `package.json`'s version equals the newest `CHANGELOG.md` heading,
 lists tags that have no GitHub release (and stops, unless `--allow-gap`), asks before pushing
-(unless `--yes`), pushes `main`, waits for CI on that commit, tags and pushes, watches the release
-run (re-running failed jobs at most twice when the log shows a transient download error: `Response
-code 5xx`, `ETIMEDOUT`, `ECONNRESET`), and checks the release is not a draft and has its six assets
-(dmg, zip, `latest-mac.yml`, AppImage, deb, `latest-linux.yml`). `--dry-run` prints the plan and
+(unless `--yes`), pushes the commit to `release/<version>`, waits for CI there, then moves `main` and
+the tag to it, watches the release run, and checks the release is not a draft and has its eight
+assets (dmg, zip, AppImage, deb, and `latest-mac.yml` and `latest-linux.yml` with their signatures).
+It re-runs failed jobs, at most twice, only when none of them reached a test or a check: GitHub found
+no machine for the job, a download ran out of time, or the log shows a download error (`Response code
+5xx`, `ETIMEDOUT`, `ECONNRESET`). `--dry-run` prints the plan and
 performs nothing. An agent passes `--yes` only when the maintainer asked for the release.

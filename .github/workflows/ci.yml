@@ -152,7 +152,14 @@ jobs:
 
       - run: npm ci
 
-      - run: npx playwright install --with-deps --only-shell chromium
+      # It takes 16 s; once it hung until the job's own limit and stopped a release.
+      - name: Playwright browser (3 attempts, 90 s each)
+        run: |
+          for attempt in 1 2 3; do
+            if timeout --kill-after=10 90 npx playwright install --with-deps --only-shell chromium; then exit 0; fi
+            echo "playwright install failed or hung (attempt $attempt of 3)"
+          done
+          exit 1
 
       - run: npm run test:component:coverage -- --shard=${{ matrix.shard }}/5 --reporter=default --reporter=blob
 

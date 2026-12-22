@@ -107,9 +107,9 @@ const PLAN = [
   'refuse unless on main, clean tree, package.json version = newest changelog heading',
   'list tags without a release (stop unless --allow-gap)',
   'confirm (unless --yes), then push the commit to release/<version>',
-  'wait for CI there: every check and both installers; re-run failed jobs on a transient download error (at most twice)',
+  'wait for CI there: every check and both installers; re-run failed jobs that never reached a test: no machine, or a download error (at most twice)',
   'create the tag, and push it with main in one push',
-  'watch the release run; re-run failed jobs on a transient download error (at most twice)',
+  'watch the release run; re-run failed jobs that never reached a test: no machine, or a download error (at most twice)',
   'check the release is published with its eight assets, and delete the candidate branch',
 ]
 
@@ -189,24 +189,34 @@ export async function awaitRun(list, wait, tries) {
 }
 
 /** Steps that download, install or package: a failure in any other (a test, a check) is never re-run. */
-const FETCHES = /^(Set up job|Run (actions\/|\.\/\.github\/actions\/setup|npm ci|bash scripts\/apt-install\.sh|npx playwright install)|Package$)/
+const FETCHES = /^(Set up job|Run (actions\/|\.\/\.github\/actions\/setup|npm ci|bash scripts\/apt-install\.sh|npx playwright install)|Playwright browser|Package$)/
 
 /**
- * Whether every failed step of a run only fetches or packages, so that a re-run hides no failed test.
- * @param {{ steps: { name: string, conclusion: string }[] }[]} jobs
+ * Whether a failed run is worth running again: none of its failed jobs got as far as a test or a
+ * check, so a re-run hides nothing. A job with no steps never got a machine from GitHub; one stopped
+ * in a step that fetches ran out of time there; one that failed there needs a download error in `log`.
+ * A run someone cancelled is left alone.
+ * @param {{ conclusion: string, jobs: { conclusion: string, steps: { name: string, conclusion: string }[] }[] }} run
+ * @param {string} log
  * @returns {boolean}
  */
-export function onlyFetchingFailed(jobs) {
-  const failed = jobs.flatMap((j) => j.steps).filter((s) => s.conclusion === 'failure')
-  return failed.length > 0 && failed.every((s) => FETCHES.test(s.name))
+export function neverReachedTests(run, log) {
+  if (run.conclusion !== 'failure') return false
+  const bad = (x) => !['success', 'skipped', 'neutral'].includes(x.conclusion)
+  const jobs = run.jobs.filter(bad)
+  const stopped = jobs.flatMap((j) => j.steps).filter(bad)
+  if (!stopped.every((s) => FETCHES.test(s.name))) return false
+  // A job that ran and failed with every step fine failed for a reason not shown here.
+  if (jobs.some((j) => j.steps.length > 0 && !j.steps.some(bad))) return false
+  return jobs.length > 0 && (!stopped.some((s) => s.conclusion === 'failure') || isTransientDownloadFailure(log))
 }
 
-/** Re-runs the failed jobs of a run that ended on a download error; false when it failed for real, or too often. */
-function rerunAfterDownloadError(id, attempt) {
+/** Re-runs the failed jobs of a run that ended before any test (no machine, a download); false when it failed for real, or too often. */
+function rerunIfNothingTested(id, attempt) {
   const log = spawnSync('gh', ['run', 'view', id, '--log-failed'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).stdout ?? ''
-  const { jobs } = JSON.parse(gh('run', 'view', id, '--json', 'jobs'))
-  if (!onlyFetchingFailed(jobs) || !isTransientDownloadFailure(log) || attempt >= MAX_RERUNS) return false
-  step('retry', `transient download error; re-running failed jobs (${attempt + 1} of ${MAX_RERUNS})`)
+  const run = JSON.parse(gh('run', 'view', id, '--json', 'conclusion,jobs'))
+  if (!neverReachedTests(run, log) || attempt >= MAX_RERUNS) return false
+  step('retry', `GitHub gave no machine or a download failed; re-running failed jobs (${attempt + 1} of ${MAX_RERUNS})`)
   gh('run', 'rerun', id, '--failed')
   return true
 }
@@ -220,7 +230,7 @@ async function watchRelease(tag) {
     if (run === null) fail(`no release run started for ${tag} within 3 minutes`)
     const id = String(run.databaseId)
     if (watchRun(id) === 0) return
-    if (!rerunAfterDownloadError(id, attempt)) fail(`the release run failed (gh run view ${id} --log-failed)`)
+    if (!rerunIfNothingTested(id, attempt)) fail(`the release run failed (gh run view ${id} --log-failed)`)
   }
 }
 
@@ -233,7 +243,7 @@ async function passCandidate(sha, branch) {
   for (let attempt = 0; ; attempt++) {
     const why = await waitForCi(sha, ciRuns, watchRun)
     if (why === null) return
-    if (!rerunAfterDownloadError(String(ciRuns()[0]?.databaseId), attempt)) fail(why)
+    if (!rerunIfNothingTested(String(ciRuns()[0]?.databaseId), attempt)) fail(why)
   }
 }
 

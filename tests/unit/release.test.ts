@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { compatGap, parseVersion } from '../../scripts/claude-compat.mjs'
-import { push, versionsToAnnotate, isTransientDownloadFailure, tagsWithoutRelease, missingAssets, outstanding, onlyFetchingFailed, awaitRun, waitForCi } from '../../scripts/release.mjs'
+import { push, versionsToAnnotate, isTransientDownloadFailure, tagsWithoutRelease, missingAssets, outstanding, neverReachedTests, awaitRun, waitForCi } from '../../scripts/release.mjs'
 
 const CHANGELOG = `# Changelog
 
@@ -31,12 +31,32 @@ describe('release script', () => {
     expect(isTransientDownloadFailure('FAIL tests/unit/x.test.ts')).toBe(false)
   })
 
-  it('re-runs a job whose download failed, never one whose test did', () => {
-    const job = (name: string): { steps: { name: string; conclusion: string }[] } => ({ steps: [{ name: 'Set up job', conclusion: 'success' }, { name, conclusion: 'failure' }] })
-    expect(onlyFetchingFailed([job('Package'), job('Run npm ci'), job('Run ./.github/actions/setup')])).toBe(true)
-    expect(onlyFetchingFailed([job('Package'), job('Run npm test')])).toBe(false)
-    expect(onlyFetchingFailed([job('Run xvfb-run -a npx playwright test --no-deps')])).toBe(false)
-    expect(onlyFetchingFailed([])).toBe(false)
+  describe('re-running a failed run', () => {
+    type Job = Parameters<typeof neverReachedTests>[0]['jobs'][number]
+    const job = (name: string, conclusion = 'failure'): Job => ({ conclusion, steps: [{ name: 'Set up job', conclusion: 'success' }, { name, conclusion }] })
+    const run = (...jobs: Job[]): Parameters<typeof neverReachedTests>[0] => ({ conclusion: 'failure', jobs: [job('Run npm test', 'success'), ...jobs] })
+    const DOWNLOAD = 'Error: Response code 503'
+
+    it('re-runs a job whose download failed, never one whose test did', () => {
+      expect(neverReachedTests(run(job('Package'), job('Run npm ci'), job('Run ./.github/actions/setup')), DOWNLOAD)).toBe(true)
+      expect(neverReachedTests(run(job('Package')), 'error: cannot sign')).toBe(false)
+      expect(neverReachedTests(run(job('Package'), job('Run npm test')), DOWNLOAD)).toBe(false)
+      expect(neverReachedTests(run(job('Run xvfb-run -a npx playwright test --no-deps')), DOWNLOAD)).toBe(false)
+      expect(neverReachedTests(run(), DOWNLOAD)).toBe(false)
+    })
+
+    // CI run 51065369173, the first candidate of 1.121.0.
+    it('re-runs jobs GitHub found no machine for, and one that ran out of time downloading the browser', () => {
+      const noMachine: Job = { conclusion: 'cancelled', steps: [] }
+      const hung = job('Run npx playwright install --with-deps --only-shell chromium', 'cancelled')
+      expect(neverReachedTests(run(noMachine, noMachine, hung, { conclusion: 'skipped', steps: [] }), '')).toBe(true)
+      expect(neverReachedTests(run(noMachine, job('Run npm test')), '')).toBe(false)
+    })
+
+    it('leaves a test that ran out of time, and a run someone cancelled', () => {
+      expect(neverReachedTests(run(job('Run npm test', 'cancelled')), DOWNLOAD)).toBe(false)
+      expect(neverReachedTests({ ...run({ conclusion: 'cancelled', steps: [] }), conclusion: 'cancelled' }, '')).toBe(false)
+    })
   })
 
   it('lists tags with no release and missing assets', () => {
