@@ -278,6 +278,29 @@ describe('Engine offers', () => {
     expect(ask.calls.slack).toHaveLength(1)
   })
 
+  it('says what it did with an offer', () => {
+    const act = { groups: { ...PROACTIVE_DEFAULTS.groups, ciWrite: 'act' as const } }
+    const outcome = (opts: Parameters<typeof harness>[0], over: Partial<Offer> = {}): string => {
+      const h = harness(opts)
+      return h.engine.offered(h.offer(over))
+    }
+    expect(outcome({ presence: AWAY })).toBe('waiting')
+    expect(outcome({ presence: AWAY }, { importance: 'minor' })).toBe('held')
+    expect(outcome({ presence: AWAY, settings: act })).toBe('ruled')
+    expect(outcome({ settings: { ...act, shadow: true } })).toBe('shadow')
+    expect(outcome({ settings: { ...act, enabled: false } })).toBe('off')
+  })
+
+  it('an offer a rule would allow whose target cannot be named goes to the owner', async () => {
+    const h = harness({ presence: AWAY, settings: { groups: { ...PROACTIVE_DEFAULTS.groups, ciWrite: 'act' } } })
+    h.service.setDescriber(() => ({ resolved: false, name: 'job 7', detail: '' }))
+    const o = h.offer()
+    expect(h.engine.offered(o)).toBe('waiting')
+    await h.settle()
+    expect(h.service.offers.get(o.id)).toMatchObject({ state: 'offered', autonomous: false })
+    expect(h.calls.slack).toHaveLength(1)
+  })
+
   it('a rule with a failure kind allows only an offer of that kind', async () => {
     const rule: LearnedRule = { id: 'r1', group: 'ciWrite', mode: 'act', scope: { project: 'g/p', failureKind: 'timeout' }, source: 'user', createdAt: 1, evidence: { offerIds: [], actionIds: [] } }
     const h = harness({ presence: AWAY, settings: { rules: [rule] } })

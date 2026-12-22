@@ -21,9 +21,10 @@ function control(over: Partial<ProactiveControl> = {}) {
     gate: vi.fn((): ReturnType<ProactiveControl['gate']> => ({ ok: true, offerId: null })),
     guard: vi.fn(async () => ({ ok: true as const, release: () => {}, slotId: 'slot-1' })),
     investigate: vi.fn(async (a: { slotId: string | null }) => ({ sessionId: 'inv-1', text: `Started an investigation (slot ${a.slotId ?? 'none'}).` })),
-    offer: vi.fn((i: NewOfferInput): Offer => ({ ...stored, ...i, id: 'o9' })),
+    offer: vi.fn((i: NewOfferInput): ReturnType<ProactiveControl['offer']> => ({ offer: { ...stored, ...i, id: 'o9' }, outcome: 'waiting' })),
     report: vi.fn((id: string) => (id === 'o1' ? 'Reported.' : `There is no offer ${id}.`)),
     list: vi.fn(() => [stored]),
+    recent: vi.fn(() => [stored]),
     ciCard: vi.fn(async (): Promise<string | null> => 'Retried.'),
     gitlabRead: vi.fn(async () => '{}'),
     statusCommand: vi.fn(async () => ({ text: 'ran', isError: false })),
@@ -63,7 +64,7 @@ const good = { group: 'ciWrite', importance: 'minor', subject: { type: 'job', pr
 describe('proactive tools', () => {
   it('offer validates choices and group, and returns the id', async () => {
     const c = control()
-    expect(await call('offer', good, deps(c))).toEqual({ text: 'Offered o9.', isError: false })
+    expect(await call('offer', good, deps(c))).toEqual({ text: "Offered o9. It is waiting for the owner's answer.", isError: false })
     expect((await call('offer', { ...good, choices: [] }, deps(c))).isError).toBe(true)
     expect((await call('offer', { ...good, choices: Array(4).fill(good.choices[0]) }, deps(c))).isError).toBe(true)
     expect((await call('offer', { ...good, group: 'nope' }, deps(c))).isError).toBe(true)

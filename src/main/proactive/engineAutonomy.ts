@@ -3,15 +3,17 @@ import type { ProactiveSettings } from '@shared/settings/proactiveSettings'
 import type { Executor } from './executor'
 import { allows } from './gate'
 import { scopeKeyOf } from './learning'
+import type { ProactiveService } from './proactiveService'
 
 /**
  * Whether an `act` group or rule lets the offer's first choice run without asking, and the executor
  * would take it now (its daily, investigation and retry caps). A rule's failure kind is read off the
  * offer; a rule with a job pattern never allows, because an offer carries no job name.
  */
-export function mayActAlone(i: { offer: Offer; settings: ProactiveSettings; routine: Routine | null; executor: Pick<Executor, 'reserve'>; now: number }): boolean {
+export function mayActAlone(i: { offer: Offer; settings: ProactiveSettings; routine: Routine | null; executor: Pick<Executor, 'reserve'>; service: Pick<ProactiveService, 'describeChoices'>; now: number }): boolean {
   const action = i.offer.choices[0]
-  if (action === undefined) return false
+  // A choice whose target cannot be named is refused as an answer, so the owner is asked instead.
+  if (action === undefined || i.service.describeChoices(i.offer)[0]?.resolved === false) return false
   const s = i.settings
   const failureKind = scopeKeyOf(i.offer).split('|')[2] ?? ''
   const rules = s.rules.flatMap((r) => {

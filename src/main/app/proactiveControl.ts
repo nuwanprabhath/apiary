@@ -17,6 +17,7 @@ import { inWindow, localDate } from '../proactive/hours'
 import type { ProactiveClock } from '../proactive/watchers/clock'
 import type { ProactiveService } from '../proactive/proactiveService'
 import type { Brief } from '../proactive/slackFormat'
+import { recentOffers } from '../residents/mcp/offerLines'
 import { NO_INVESTIGATIONS, type InvestigationStarter } from './proactiveAdapters'
 import { statusCommandRunner } from './statusCommands'
 
@@ -143,14 +144,15 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
         choices: input.choices, state: 'offered', chosen: null, answers: [], reports: [], autonomous: false,
       }
       d.service.addOffer(offer)
-      d.engine.offered(offer)
-      return offer
+      const outcome = d.engine.offered(offer)
+      return { offer, outcome }
     },
     report: (offerId, text) => {
       const t = d.service.apply(offerId, { kind: 'report', text })
       return t.found ? 'Reported.' : `There is no offer ${offerId}.`
     },
     list: () => d.service.offers.all().filter((o) => o.state === 'offered'),
+    recent: () => recentOffers(d.service.offers.all(), d.now()),
     guard: async (action, offerId) => {
       // The gate has already spent the offer's approval and the tool performs the action itself, so
       // this repeats `Executor.executeOutcome`'s settling: a stale subject supersedes the offer, a

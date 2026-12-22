@@ -90,6 +90,8 @@ export interface ChoiceTarget {
 
 export type OfferState =
   | 'offered' | 'approved' | 'declined' | 'edited' | 'delegated' | 'reported' | 'expired' | 'withdrawn' | 'superseded'
+/** What became of an offer as it was made. */
+export type OfferOutcome = 'waiting' | 'held' | 'ruled' | 'shadow' | 'off'
 export const FINAL_OFFER_STATES: readonly OfferState[] = ['declined', 'reported', 'expired', 'withdrawn', 'superseded']
 
 /** How a report on an offer whose action never ran begins (a cap refused it, a check threw, the call failed); learning ignores such an offer. */

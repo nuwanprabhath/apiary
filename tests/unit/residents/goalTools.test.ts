@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CheckBack, Goal, NewOfferInput, Offer } from '@shared/domain/proactive'
+import type { CheckBack, Goal, NewOfferInput } from '@shared/domain/proactive'
 import type { ResidentSpace } from '../../../src/main/residents/residentSpace'
 import { toolsFor } from '../../../src/main/residents/mcp/tools'
 import type { GoalControl, ProactiveControl, ToolDeps } from '../../../src/main/residents/mcp/toolKit'
@@ -25,9 +25,10 @@ function setup() {
     gate: () => ({ ok: true, offerId: null }),
     guard: () => Promise.resolve({ ok: true as const, release: () => {}, slotId: 'slot' }),
     investigate: () => Promise.reject(new Error('unexpected investigation')),
-    offer: (i: NewOfferInput): Offer => { throw new Error(`unexpected offer ${i.summary}`) },
+    offer: (i: NewOfferInput): never => { throw new Error(`unexpected offer ${i.summary}`) },
     report: () => '',
     list: () => [],
+    recent: () => [],
     ciCard: () => Promise.resolve(null),
     gitlabRead: () => Promise.resolve(''),
     statusCommand: () => Promise.reject(new Error('unexpected status command')),
