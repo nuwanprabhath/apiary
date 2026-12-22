@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { spawn as nodeSpawn, type ChildProcess, type SpawnOptions } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { CLAUDE_ANSWERS_MS } from '../../fixtures/fakeClaude'
 import { writeTurnOrigin } from '../../../src/main/proactive/turnGuard'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -84,14 +85,14 @@ describe('a resident turn\'s origin', () => {
     await vi.waitFor(() => { expect(onDisk()).toBe('user') })
     await c.send('and then this', null, { origin: 'proactive' })
     expect(onDisk()).toBe('proactive')
-    await vi.waitFor(() => { expect(ended).toEqual(['proactive']) }, 5000)
+    await vi.waitFor(() => { expect(ended).toEqual(['proactive']) }, CLAUDE_ANSWERS_MS)
   })
 
   it('lines claude takes in as one message are each answered: the person\'s next turn is theirs', async () => {
     const { c, ended, onDisk } = build()
     await c.send('merge linger', null, { origin: 'proactive' })
     await Promise.all(['[Check-back 1] a', '[Check-back 2] b', '[Check-back 3] c'].map((t) => c.send(t, null, { origin: 'proactive' })))
-    await vi.waitFor(() => { expect(ended).toEqual(['proactive']) }, 5000)
+    await vi.waitFor(() => { expect(ended).toEqual(['proactive']) }, CLAUDE_ANSWERS_MS)
     await c.send('a question of mine', null, { origin: 'user' })
     expect(onDisk()).toBe('user')
   })
@@ -99,7 +100,7 @@ describe('a resident turn\'s origin', () => {
   it('hands on the limits claude reports on a turn, for the Claude usage item', async () => {
     const { c, ended, limits } = build()
     await c.send('hello', null, { origin: 'user' })
-    await vi.waitFor(() => { expect(ended).toEqual(['user']) }, 5000)
+    await vi.waitFor(() => { expect(ended).toEqual(['user']) }, CLAUDE_ANSWERS_MS)
     expect(limits).toHaveBeenCalledWith({
       fiveHour: { utilization: 14, resetsAt: '2026-12-17T08:30:00.000Z' }, sevenDay: { utilization: 5, resetsAt: '2026-12-23T16:00:00.000Z' },
     })
@@ -108,28 +109,28 @@ describe('a resident turn\'s origin', () => {
   it('announces a turn once, and never one claude opens itself', async () => {
     const { c, starting, ended } = build()
     await c.send('run it held in the background', null, { origin: 'slack' })
-    await vi.waitFor(() => { expect(ended).toEqual(['slack']) }, 5000)
+    await vi.waitFor(() => { expect(ended).toEqual(['slack']) }, CLAUDE_ANSWERS_MS)
     expect(starting.mock.calls.map((a) => a[0])).toEqual(['proactive', 'slack'])
     started.at(-1)?.kill('SIGUSR2')
-    await vi.waitFor(() => { expect(ended).toHaveLength(2) }, 5000)
+    await vi.waitFor(() => { expect(ended).toHaveLength(2) }, CLAUDE_ANSWERS_MS)
     expect(starting).toHaveBeenCalledTimes(2)
   })
 
   it.each(['user', 'slack', 'proactive'] as const)('an own turn after a background task reports the %s turn that started it', async (origin) => {
     const { c, ended } = build()
     await c.send('run it held in the background', null, { origin })
-    await vi.waitFor(() => { expect(ended).toEqual([origin]) }, 5000)
+    await vi.waitFor(() => { expect(ended).toEqual([origin]) }, CLAUDE_ANSWERS_MS)
     started.at(-1)?.kill('SIGUSR2')
-    await vi.waitFor(() => { expect(ended).toEqual([origin, origin]) }, 5000)
+    await vi.waitFor(() => { expect(ended).toEqual([origin, origin]) }, CLAUDE_ANSWERS_MS)
   })
 
   it('an own turn keeps the last non-own origin, not the first', async () => {
     const { c, ended } = build()
     await c.send('hello', null, { origin: 'user' })
-    await vi.waitFor(() => { expect(ended).toEqual(['user']) }, 5000)
+    await vi.waitFor(() => { expect(ended).toEqual(['user']) }, CLAUDE_ANSWERS_MS)
     await c.send('run it held in the background', null, { origin: 'proactive' })
-    await vi.waitFor(() => { expect(ended).toEqual(['user', 'proactive']) }, 5000)
+    await vi.waitFor(() => { expect(ended).toEqual(['user', 'proactive']) }, CLAUDE_ANSWERS_MS)
     started.at(-1)?.kill('SIGUSR2')
-    await vi.waitFor(() => { expect(ended).toEqual(['user', 'proactive', 'proactive']) }, 5000)
+    await vi.waitFor(() => { expect(ended).toEqual(['user', 'proactive', 'proactive']) }, CLAUDE_ANSWERS_MS)
   })
 })

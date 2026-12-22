@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
+import { CLAUDE_ANSWERS_MS } from '../../fixtures/fakeClaude'
 import { createDriving } from '../../../src/main/app/drivingContainer'
 import { wireInvestigations } from '../../../src/main/app/proactiveContainer'
 import { createSchedules, RESTRICTED_NOTE } from '../../../src/main/app/scheduleContainer'
@@ -77,7 +78,7 @@ describe('an investigation session', () => {
     const action = { kind: 'startSession' as const, folderId: folder?.id ?? '', message: 'look into it', investigate: true }
     const { sessionId, text } = await startInvestigation(driver, investigated, action, { id: 'offer-1' })
     expect(text).toMatch(/is not a git repository, so it runs in the folder itself/)
-    await vi.waitFor(() => { expect(lines()).toHaveLength(1) }, { timeout: 15_000 })
+    await vi.waitFor(() => { expect(lines()).toHaveLength(1) }, { timeout: CLAUDE_ANSWERS_MS })
     for (const tool of INVESTIGATION_DISALLOWED) expect(lines()[0]).toContain(tool)
     expect(lines()[0]).toContain('TOKEN=glpat-fake-token')
     expect(lines()[0]).toContain('--session-id')
@@ -85,7 +86,7 @@ describe('an investigation session', () => {
     expect(lines()[0]).toContain('--permission-mode auto')
 
     await built.service.chat.reload(asSessionId(sessionId), null)
-    await vi.waitFor(() => { expect(lines()).toHaveLength(2) }, { timeout: 15_000 })
+    await vi.waitFor(() => { expect(lines()).toHaveLength(2) }, { timeout: CLAUDE_ANSWERS_MS })
     expect(lines()[1]).toContain('--resume')
     expect(lines()[1]).toContain('Bash(git push:*)')
     expect(lines()[1]).toContain('--permission-mode auto')
@@ -98,7 +99,7 @@ describe('an investigation session', () => {
     const folder = driver.folders().find((f) => f.name === basename(workdir))
     const action = { kind: 'startSession' as const, folderId: folder?.id ?? '', message: 'look into it', investigate: true }
     await startInvestigation(driver, investigated, action, { id: 'offer-2' })
-    await vi.waitFor(() => { expect(lines()).toHaveLength(1) }, { timeout: 15_000 })
+    await vi.waitFor(() => { expect(lines()).toHaveLength(1) }, { timeout: CLAUDE_ANSWERS_MS })
     expect(lines()[0]).toContain('--permission-mode default')
   }, 40_000)
 
@@ -112,7 +113,7 @@ describe('an investigation session', () => {
     const action = { kind: 'startSession' as const, folderId: folder?.id ?? '', message: 'look into it', investigate: true }
     const { text } = await startInvestigation(driver, investigated, action, { id: 'abcdef12-offer' })
     expect(text).toMatch(/in a new worktree, repo-investigate-abcdef12/)
-    await vi.waitFor(() => { expect(lines()).toHaveLength(1) }, { timeout: 15_000 })
+    await vi.waitFor(() => { expect(lines()).toHaveLength(1) }, { timeout: CLAUDE_ANSWERS_MS })
     expect(lines()[0]).toContain('CWD=')
     expect(lines()[0]).toContain('repo-investigate-abcdef12')
     expect(lines()[0]).not.toMatch(/CWD=\S*\/repo$/)

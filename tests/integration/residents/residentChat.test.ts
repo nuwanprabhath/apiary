@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { ResidentMessage } from '@shared/domain/residents'
+import { CLAUDE_ANSWERS_MS } from '../../fixtures/fakeClaude'
 import { ResidentChat, type ResidentChatDeps } from '../../../src/main/residents/residentChat'
 import { unscopedIsolation } from '../../../src/main/exec/processIsolation'
 import { at } from '../../contract/must'
@@ -127,7 +128,7 @@ describe('ResidentChat', () => {
     const dir = root()
     const first = chat(dir)
     await first.chat.send('hello')
-    await vi.waitFor(() => { expect(answered(first.pushed)?.text).toBe('You said: hello') }, 5000)
+    await vi.waitFor(() => { expect(answered(first.pushed)?.text).toBe('You said: hello') }, CLAUDE_ANSWERS_MS)
     const sid = first.space.claudeSessionId()
     expect(sid).toMatch(/^[0-9a-f-]{36}$/)
     await first.chat.stop()
@@ -135,7 +136,7 @@ describe('ResidentChat', () => {
     const second = chat(dir)
     expect(second.chat.history().map((m) => [m.role, m.text])).toEqual([['user', 'hello'], ['assistant', 'You said: hello']])
     await second.chat.send('again')
-    await vi.waitFor(() => { expect(answered(second.pushed)?.text).toBe('You said: again') }, 5000)
+    await vi.waitFor(() => { expect(answered(second.pushed)?.text).toBe('You said: again') }, CLAUDE_ANSWERS_MS)
     // The fake answers under the session it was told to resume; a fresh start would mint a new one.
     expect(second.space.claudeSessionId()).toBe(sid)
     expect(second.chat.history()).toHaveLength(4)
@@ -150,7 +151,7 @@ describe('ResidentChat', () => {
       await c.send('hi')
       const asked = at(c.history(), 0).at
       skew = 50_000
-      await vi.waitFor(() => { expect(answered(pushed)).toBeDefined() }, 5000)
+      await vi.waitFor(() => { expect(answered(pushed)).toBeDefined() }, CLAUDE_ANSWERS_MS)
       expect(answered(pushed)!.at - asked).toBeGreaterThanOrEqual(50_000)
     } finally { spy.mockRestore() }
   })
@@ -158,7 +159,7 @@ describe('ResidentChat', () => {
   it('writes its MCP config where only its owner can read it, in a folder only its owner can enter', async () => {
     const { chat: c, pushed, space } = chat(root())
     await c.send('hi')
-    await vi.waitFor(() => { expect(answered(pushed)).toBeDefined() }, 5000)
+    await vi.waitFor(() => { expect(answered(pushed)).toBeDefined() }, CLAUDE_ANSWERS_MS)
     expect(statSync(join(space.dir, 'mcp.json')).mode & 0o777).toBe(0o600)
     expect(statSync(space.dir).mode & 0o777).toBe(0o700)
     expect(readFileSync(join(space.dir, 'mcp.json'), 'utf8')).toContain('Bearer token')
@@ -170,7 +171,7 @@ describe('ResidentChat', () => {
   it('activity follows tool use', async () => {
     const { chat: c, pushed, activities } = chat(root())
     await c.send('find the auth work')
-    await vi.waitFor(() => { expect(answered(pushed)).toBeDefined() }, 5000)
+    await vi.waitFor(() => { expect(answered(pushed)).toBeDefined() }, CLAUDE_ANSWERS_MS)
     const seen = activities.filter((a) => a !== null)
     expect(seen.indexOf('Searching sessions')).toBeGreaterThanOrEqual(0)
     expect(seen.indexOf('Writing')).toBeGreaterThan(seen.indexOf('Searching sessions'))
@@ -181,11 +182,11 @@ describe('ResidentChat', () => {
   it('a shell command is "Running …", thinking is "Thinking", and a turn with only text is "Writing"', async () => {
     const shell = chat(root())
     await shell.chat.send('run this in the background')
-    await vi.waitFor(() => { expect(shell.activities).toContain('Running sleep 1') }, 5000)
+    await vi.waitFor(() => { expect(shell.activities).toContain('Running sleep 1') }, CLAUDE_ANSWERS_MS)
 
     const text = chat(root())
     await text.chat.send('hello')
-    await vi.waitFor(() => { expect(answered(text.pushed)).toBeDefined() }, 5000)
+    await vi.waitFor(() => { expect(answered(text.pushed)).toBeDefined() }, CLAUDE_ANSWERS_MS)
     const seen = text.activities.filter((a) => a !== null)
     expect(seen).toEqual(['Thinking', 'Writing'])
   })
@@ -193,7 +194,7 @@ describe('ResidentChat', () => {
   it('streams the answer as one message, then saves it whole', async () => {
     const { chat: c, pushed } = chat(root())
     await c.send('stream this')
-    await vi.waitFor(() => { expect(answered(pushed)).toBeDefined() }, 5000)
+    await vi.waitFor(() => { expect(answered(pushed)).toBeDefined() }, CLAUDE_ANSWERS_MS)
     const ids = new Set(pushed.filter((m) => m.role === 'assistant').map((m) => m.id))
     expect(ids.size).toBe(1)
   })
@@ -214,7 +215,7 @@ describe('ResidentChat', () => {
     const dir = root()
     const { chat: c, pushed, space } = chat(dir)
     await c.send('hello')
-    await vi.waitFor(() => { expect(answered(pushed)).toBeDefined() }, 5000)
+    await vi.waitFor(() => { expect(answered(pushed)).toBeDefined() }, CLAUDE_ANSWERS_MS)
     await c.clear()
     expect(c.history()).toEqual([])
     expect(space.claudeSessionId()).toBeNull()
@@ -224,21 +225,21 @@ describe('ResidentChat', () => {
   it('a can_use_tool request is listed until it is allowed; the allow reply lets the tool run', async () => {
     const { chat: c, pushed } = chat(root())
     await c.send('needs permission')
-    await vi.waitFor(() => { expect(c.permissions()).toHaveLength(1) }, 5000)
+    await vi.waitFor(() => { expect(c.permissions()).toHaveLength(1) }, CLAUDE_ANSWERS_MS)
     const request = at(c.permissions(), 0)
     expect(request).toMatchObject({ tool: 'Bash', summary: 'Run: echo fake-ran' })
     expect(c.busy).toBe(true)
     c.answerPermission(request.requestId, true)
     expect(c.permissions()).toEqual([])
-    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('The command ran.') }, 5000)
+    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('The command ran.') }, CLAUDE_ANSWERS_MS)
   })
 
   it('a deny reply tells claude the user declined', async () => {
     const { chat: c, pushed } = chat(root())
     await c.send('needs permission')
-    await vi.waitFor(() => { expect(c.permissions()).toHaveLength(1) }, 5000)
+    await vi.waitFor(() => { expect(c.permissions()).toHaveLength(1) }, CLAUDE_ANSWERS_MS)
     c.answerPermission(at(c.permissions(), 0).requestId, false)
-    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('Understood, I did not run it.') }, 5000)
+    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('Understood, I did not run it.') }, CLAUDE_ANSWERS_MS)
     // An id already answered is ignored.
     c.answerPermission('gone', true)
   })
@@ -248,11 +249,11 @@ describe('ResidentChat', () => {
     c.setOwnActivity('ignored with no turn')
     expect(c.activity()).toBeNull()
     await c.send('needs permission')
-    await vi.waitFor(() => { expect(c.permissions()).toHaveLength(1) }, 5000)
+    await vi.waitFor(() => { expect(c.permissions()).toHaveLength(1) }, CLAUDE_ANSWERS_MS)
     c.setOwnActivity('Checking the merge requests on the desk now')
     expect(c.activity()).toBe('Checking the merge requests on the desk…')
     c.answerPermission(at(c.permissions(), 0).requestId, true)
-    await vi.waitFor(() => { expect(c.busy).toBe(false) }, 5000)
+    await vi.waitFor(() => { expect(c.busy).toBe(false) }, CLAUDE_ANSWERS_MS)
     c.appendAssistant('| MR | state |')
     expect(pushed.at(-1)).toMatchObject({ role: 'assistant', text: '| MR | state |', streaming: false })
     expect(c.history().at(-1)?.text).toBe('| MR | state |')
@@ -261,28 +262,28 @@ describe('ResidentChat', () => {
   it('a crash mid-turn adds the stopped message, and the next send restarts it', async () => {
     const { chat: c, pushed } = chat(root())
     await c.send('crash please')
-    await vi.waitFor(() => { expect(answered(pushed)?.text).toContain('Regent stopped unexpectedly: fatal: the fake fell over') }, 5000)
+    await vi.waitFor(() => { expect(answered(pushed)?.text).toContain('Regent stopped unexpectedly: fatal: the fake fell over') }, CLAUDE_ANSWERS_MS)
     expect(c.busy).toBe(false)
     await c.send('hello again')
-    await vi.waitFor(() => { expect(pushed.some((m) => m.role === 'assistant' && m.text === 'You said: hello again')).toBe(true) }, 5000)
+    await vi.waitFor(() => { expect(pushed.some((m) => m.role === 'assistant' && m.text === 'You said: hello again')).toBe(true) }, CLAUDE_ANSWERS_MS)
   })
 
   it('a message sent while its claude is being stopped is answered by the next one, not lost with the old', async () => {
     const isolation = unscopedIsolation()
     const { chat: c, pushed } = chat(root(), { isolation: { isolation, residentId: 'regent' } })
     await c.send('hello')
-    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('You said: hello') }, 5000)
+    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('You said: hello') }, CLAUDE_ANSWERS_MS)
     const stopped = c.stop()
     await c.send('while stopping')
     await stopped
-    await vi.waitFor(() => { expect(pushed.some((m) => m.role === 'assistant' && m.text === 'You said: while stopping')).toBe(true) }, 5000)
+    await vi.waitFor(() => { expect(pushed.some((m) => m.role === 'assistant' && m.text === 'You said: while stopping')).toBe(true) }, CLAUDE_ANSWERS_MS)
     expect(c.busy).toBe(false)
   })
 
   it('a message sent while it is being turned off starts nothing: stop resolves with no claude, and the message says it stopped', async () => {
     const { chat: c, pushed } = chat(root())
     await c.send('hello')
-    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('You said: hello') }, 5000)
+    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('You said: hello') }, CLAUDE_ANSWERS_MS)
     const stopped = c.stop({ final: true })
     const late = c.send('late')
     await stopped
@@ -295,20 +296,20 @@ describe('ResidentChat', () => {
   it('turned back on while its turn-off stop still runs, a message sent then is answered by the next claude', async () => {
     const { chat: c, pushed } = chat(root())
     await c.send('hello')
-    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('You said: hello') }, 5000)
+    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('You said: hello') }, CLAUDE_ANSWERS_MS)
     const stopped = c.stop({ final: true })
     c.reopen()
     const late = c.send('back on')
     await stopped
     await late
-    await vi.waitFor(() => { expect(pushed.some((m) => m.role === 'assistant' && m.text === 'You said: back on')).toBe(true) }, 5000)
+    await vi.waitFor(() => { expect(pushed.some((m) => m.role === 'assistant' && m.text === 'You said: back on')).toBe(true) }, CLAUDE_ANSWERS_MS)
     expect(pushed.some((m) => m.text === 'Regent was stopped before it could answer.')).toBe(false)
   })
 
   it('a message sent while it is being cleared neither brings back the old conversation nor starts a claude', async () => {
     const { chat: c, pushed, space } = chat(root())
     await c.send('hello')
-    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('You said: hello') }, 5000)
+    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('You said: hello') }, CLAUDE_ANSWERS_MS)
     const cleared = c.clear()
     const late = c.send('late')
     await cleared
@@ -321,7 +322,7 @@ describe('ResidentChat', () => {
   it('once closed (quit, or the resident removed) a send starts no claude', async () => {
     const { chat: c, pushed } = chat(root())
     await c.send('hello')
-    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('You said: hello') }, 5000)
+    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('You said: hello') }, CLAUDE_ANSWERS_MS)
     const closed = c.close()
     const during = c.send('during')
     await closed
@@ -336,12 +337,12 @@ describe('ResidentChat', () => {
     const killed: string[] = []
     const { chat: c, pushed } = chat(root(), { isolation: { isolation, residentId: 'regent' }, onKilled: (cause) => { killed.push(cause) } })
     await c.send('hello')
-    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('You said: hello') }, 5000)
+    await vi.waitFor(() => { expect(answered(pushed)?.text).toBe('You said: hello') }, CLAUDE_ANSWERS_MS)
     const pid = at(isolation.live(), 0).pid
     process.kill(pid, 'SIGKILL')
-    await vi.waitFor(() => { expect(killed).toEqual(['outside']) }, 5000)
+    await vi.waitFor(() => { expect(killed).toEqual(['outside']) }, CLAUDE_ANSWERS_MS)
     await c.send('again')
-    await vi.waitFor(() => { expect(isolation.live()).toHaveLength(1) }, 5000)
+    await vi.waitFor(() => { expect(isolation.live()).toHaveLength(1) }, CLAUDE_ANSWERS_MS)
     await c.stop()
     expect(killed).toEqual(['outside'])
   })

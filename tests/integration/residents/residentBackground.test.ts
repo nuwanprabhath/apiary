@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { IPC } from '@shared/ipc/contract'
 import { NEW_UPDATE, type ResidentMessage, type ResidentMessagePush } from '@shared/domain/residents'
+import { CLAUDE_ANSWERS_MS } from '../../fixtures/fakeClaude'
 import { ResidentChat } from '../../../src/main/residents/residentChat'
 import { ResidentSpace } from '../../../src/main/residents/residentSpace'
 import { broadcast } from '../../../src/main/windows/broadcast'
@@ -85,9 +86,9 @@ describe('a turn claude starts on its own', () => {
   it('is saved, pushed to every window, says what it waits on between turns, and asks for attention', async () => {
     const { chat: c, pushed, seen, space } = chat()
     await c.send('run it held in the background')
-    await vi.waitFor(() => { expect(seen).toContainEqual({ busy: false, working: true, activity: 'Sleep, then say done' }) }, 4000)
+    await vi.waitFor(() => { expect(seen).toContainEqual({ busy: false, working: true, activity: 'Sleep, then say done' }) }, CLAUDE_ANSWERS_MS)
     finishHeldTask()
-    await vi.waitFor(() => { expect(done(pushed)).toEqual(['Started it in the background.', 'The background task finished.']) }, 4000)
+    await vi.waitFor(() => { expect(done(pushed)).toEqual(['Started it in the background.', 'The background task finished.']) }, CLAUDE_ANSWERS_MS)
     // Between the turns no turn runs, but the task does: working, in the task's own words.
     expect(seen).toContainEqual({ busy: false, working: true, activity: 'Sleep, then say done' })
     // The unsolicited turn is a turn: busy, with an activity.
@@ -115,10 +116,10 @@ describe('a turn claude starts on its own', () => {
       sp.setAttention(null)
     })
     await c.send('run it held in the background')
-    await vi.waitFor(() => { expect(done(pushed)).toHaveLength(1) }, 4000)
-    await vi.waitFor(() => { expect(c.busy).toBe(false) }, 4000)
+    await vi.waitFor(() => { expect(done(pushed)).toHaveLength(1) }, CLAUDE_ANSWERS_MS)
+    await vi.waitFor(() => { expect(c.busy).toBe(false) }, CLAUDE_ANSWERS_MS)
     finishHeldTask()
-    await vi.waitFor(() => { expect(done(pushed)).toHaveLength(2) }, 4000)
+    await vi.waitFor(() => { expect(done(pushed)).toHaveLength(2) }, CLAUDE_ANSWERS_MS)
     await vi.waitFor(() => { expect(c.busy).toBe(false) })
     expect(space.attention()).toBeNull()
   })
@@ -126,7 +127,7 @@ describe('a turn claude starts on its own', () => {
   it('does not ask for attention after a turn the user started', async () => {
     const { chat: c, pushed, space } = chat()
     await c.send('hello')
-    await vi.waitFor(() => { expect(done(pushed)).toHaveLength(1) }, 5000)
+    await vi.waitFor(() => { expect(done(pushed)).toHaveLength(1) }, CLAUDE_ANSWERS_MS)
     await vi.waitFor(() => { expect(c.busy).toBe(false) })
     expect(space.attention()).toBeNull()
   })

@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { ResidentMessage, ResidentTurnOrigin } from '@shared/domain/residents'
+import { CLAUDE_ANSWERS_MS } from '../../fixtures/fakeClaude'
 import { ResidentChat } from '../../../src/main/residents/residentChat'
 import { ResidentSpace } from '../../../src/main/residents/residentSpace'
 
@@ -44,7 +45,7 @@ describe('a turn that found nothing to do', () => {
   it('a proactive turn answered "Quiet." hides its note and its answer, and tells Activity', async () => {
     const { c, space, pushed, ended } = build()
     await c.send('[Proactive signals slack] answer-quiet', null, { shown: 'Checked signals (Slack)', note: true, origin: 'proactive' })
-    await vi.waitFor(() => { expect(ended).toHaveLength(1) }, 5000)
+    await vi.waitFor(() => { expect(ended).toHaveLength(1) }, CLAUDE_ANSWERS_MS)
     expect(ended[0]?.quiet).toBe('Checked signals (Slack)')
     const stored = space.loadHistory().filter((m) => m.text !== '')
     expect(stored.map((m) => [m.text, m.quiet])).toEqual([['Checked signals (Slack)', true], ['Quiet.', true]])
@@ -54,7 +55,7 @@ describe('a turn that found nothing to do', () => {
   it('a person\'s own turn answered "Quiet." is not hidden', async () => {
     const { c, space, ended } = build()
     await c.send('answer-quiet', null, { origin: 'user' })
-    await vi.waitFor(() => { expect(ended).toHaveLength(1) }, 5000)
+    await vi.waitFor(() => { expect(ended).toHaveLength(1) }, CLAUDE_ANSWERS_MS)
     expect(ended[0]?.quiet).toBeNull()
     expect(space.loadHistory().some((m) => m.quiet === true)).toBe(false)
   })
@@ -62,7 +63,7 @@ describe('a turn that found nothing to do', () => {
   it('a proactive turn with a real answer is shown', async () => {
     const { c, space, ended } = build()
     await c.send('hello', null, { shown: 'Check-back: x', note: true, origin: 'proactive' })
-    await vi.waitFor(() => { expect(ended).toHaveLength(1) }, 5000)
+    await vi.waitFor(() => { expect(ended).toHaveLength(1) }, CLAUDE_ANSWERS_MS)
     expect(space.loadHistory().some((m) => m.quiet === true)).toBe(false)
   })
 })
@@ -83,7 +84,7 @@ describe('refused tool calls', () => {
     })
     chats.push(c)
     await c.send('refused', null, { origin: 'proactive' })
-    await vi.waitFor(() => { expect(ended).toHaveLength(1) }, 5000)
+    await vi.waitFor(() => { expect(ended).toHaveLength(1) }, CLAUDE_ANSWERS_MS)
     expect(heard).toEqual([{ tool: 'mcp__apiary__offer', novel: true }, { tool: 'mcp__apiary__offer', novel: false }])
     expect(c.refusals()).toEqual([{ tool: 'mcp__apiary__offer', reason: 'offer says: summary must be # to # characters (try #)', count: 2, lastAt: expect.any(Number) as number }])
   })

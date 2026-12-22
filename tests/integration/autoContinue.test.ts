@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { asSessionId } from '@shared/domain/ids'
 import { AUTO_CONTINUE_AFTER_RESET_MS } from '@shared/autoContinue'
+import { CLAUDE_ANSWERS_MS } from '../fixtures/fakeClaude'
 import { ChatManager } from '../../src/main/chat/chatManager'
 import { AutoContinue } from '../../src/main/schedule/autoContinue'
 import { sessionFileTail } from '../../src/main/schedule/limitReset'
@@ -55,7 +56,7 @@ describe('auto continue over a real chat', () => {
     })
     manager.start(SESSION, work)
     manager.send(SESSION, '/limit 1')
-    await expect.poll(() => sessionFile(root), { timeout: 15_000 }).not.toBeNull()
+    await expect.poll(() => sessionFile(root), { timeout: CLAUDE_ANSWERS_MS }).not.toBeNull()
     const file = sessionFile(root) ?? ''
 
     let saved: ScheduleFile = { messages: [], notices: [] }
@@ -84,7 +85,7 @@ describe('auto continue over a real chat', () => {
     expect(at - AUTO_CONTINUE_AFTER_RESET_MS).toBeLessThanOrEqual(Date.now() + 2 * 60_000)
 
     await schedules.sendNow(message?.id ?? '')
-    await expect.poll(() => received(log).map((r) => `${r.mode}:${r.text}`), { timeout: 15_000 }).toContain('chat:continue')
+    await expect.poll(() => received(log).map((r) => `${r.mode}:${r.text}`), { timeout: CLAUDE_ANSWERS_MS }).toContain('chat:continue')
     expect(schedules.state().messages).toEqual([])
     schedules.dispose()
   })

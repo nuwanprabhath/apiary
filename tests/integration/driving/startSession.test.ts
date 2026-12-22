@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { asSessionId } from '@shared/domain/ids'
+import { CLAUDE_ANSWERS_MS } from '../../fixtures/fakeClaude'
 import { createDriving } from '../../../src/main/app/drivingContainer'
 import type { SessionEvent } from '../../../src/main/driving/sessionDriver'
 import { buildServices } from '../../fixtures/buildService'
@@ -60,13 +61,13 @@ describe('driving real sessions', () => {
     expect(built.store.getSession(sessionId)?.firstPrompt).toContain('build the thing')
     driver.watch(sessionId)
     built.service.chat.send(sessionId, 'and test it')
-    await vi.waitFor(() => { expect(turnEnds()).toContain('You said: and test it') }, { timeout: 15_000 })
+    await vi.waitFor(() => { expect(turnEnds()).toContain('You said: and test it') }, { timeout: CLAUDE_ANSWERS_MS })
   }, 30_000)
 
   it('a message sent to an existing session is answered and reported', async () => {
     driver.watch(EXISTING)
     expect(await driver.send(EXISTING, 'hello there')).toBe('sent')
-    await vi.waitFor(() => { expect(turnEnds()).toContain('You said: [From Regent] hello there') }, { timeout: 15_000 })
+    await vi.waitFor(() => { expect(turnEnds()).toContain('You said: [From Regent] hello there') }, { timeout: CLAUDE_ANSWERS_MS })
   }, 30_000)
 
   it('a message to a session whose terminal is mid-turn is pasted into that terminal at once, and the terminal keeps running', async () => {
@@ -77,7 +78,7 @@ describe('driving real sessions', () => {
     built.service.pty.onData((id, data) => { if (id === pty) seen.push(data) })
     vi.spyOn(built.service.chat, 'terminalBusy').mockResolvedValue({ busy: true, backgroundTasks: 0 })
     expect(await driver.send(EXISTING, 'while you work')).toBe('typed')
-    await vi.waitFor(() => { expect(seen.join('')).toContain('[From Regent] while you work') }, { timeout: 15_000 })
+    await vi.waitFor(() => { expect(seen.join('')).toContain('[From Regent] while you work') }, { timeout: CLAUDE_ANSWERS_MS })
     expect(built.service.pty.has(pty ?? '')).toBe(true)
     expect(built.service.chat.state(EXISTING)).toBeNull()
   }, 30_000)

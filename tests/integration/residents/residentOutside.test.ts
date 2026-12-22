@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { ResidentConfig, ResidentTurn } from '@shared/domain/residents'
 import { REGENT_KIND } from '@shared/domain/residents'
+import { CLAUDE_ANSWERS_MS } from '../../fixtures/fakeClaude'
 import { ResidentService, type ResidentSettings } from '../../../src/main/residents/residentService'
 import type { ResidentRecovered } from '../../../src/main/residents/residentRecovery'
 import { unscopedIsolation } from '../../../src/main/exec/processIsolation'
@@ -48,7 +49,7 @@ describe('a resident driven from outside', () => {
     expect(service.list()[0]).toMatchObject({ onDuty: false, state: 'asleep' })
 
     service.sendFrom('regent', { text: '[Slack task 1] hello there', shown: 'hello there', via: 'slack' })
-    await expect.poll(() => heard.length, { timeout: 15_000 }).toBe(1)
+    await expect.poll(() => heard.length, { timeout: CLAUDE_ANSWERS_MS }).toBe(1)
     expect(heard[0]).toMatchObject({ residentId: 'regent', origin: 'slack' })
     expect(heard[0]?.text).not.toBe('')
     expect(service.history('regent')[0]).toMatchObject({ role: 'user', text: 'hello there', via: 'slack' })
@@ -72,12 +73,12 @@ describe('a resident driven from outside', () => {
     service.onTurnEnded((e) => turns.push(e))
     service.start()
     service.sendFrom('regent', { text: '[Slack task 1] run the suite', shown: 'run the suite', via: 'slack' })
-    await expect.poll(() => turns.length, { timeout: 15_000 }).toBe(1)
+    await expect.poll(() => turns.length, { timeout: CLAUDE_ANSWERS_MS }).toBe(1)
     const first = isolation.live()[0]?.pid
     expect(first).toBeDefined()
     process.kill(first ?? 0, 'SIGKILL')
-    await expect.poll(() => recovered, { timeout: 15_000 }).toEqual([expect.objectContaining({ residentId: 'regent', cause: 'outside', restarted: true })])
-    await expect.poll(() => turns.length, { timeout: 15_000 }).toBe(2)
+    await expect.poll(() => recovered, { timeout: CLAUDE_ANSWERS_MS }).toEqual([expect.objectContaining({ residentId: 'regent', cause: 'outside', restarted: true })])
+    await expect.poll(() => turns.length, { timeout: CLAUDE_ANSWERS_MS }).toBe(2)
     expect(turns[1]?.origin).toBe('note')
     expect(isolation.live().map((p) => p.pid)).not.toContain(first)
     expect(service.history('regent').some((m) => m.text === 'Restarted after being killed for memory')).toBe(true)
