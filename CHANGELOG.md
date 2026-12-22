@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.118.6] - 2026-12-22
+
+### Security
+
+- The diagnostic log (Settings → Diagnostics, off by default) no longer holds the start of what you
+  typed when you edited one of Regent's offers, or the text of Regent's check-backs. It names only the
+  kind of note and its id. Since 1.114.0 it could; a log written before this version still holds them
+  until you clear it or it ages out.
+
 ## [1.118.5] - 2026-12-22
 
 ### Fixed

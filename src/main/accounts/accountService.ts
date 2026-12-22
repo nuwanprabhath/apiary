@@ -38,10 +38,10 @@ export interface AccountServiceDeps {
 /** What the launchers (terminals, chats, one-shot calls) need of the accounts. */
 export type LaunchAccounts = Pick<AccountService, 'launchEnv' | 'accountOf' | 'setAccountOf' | 'defaultId'>
 
-/** The `accounts.json` store, built the same way by the app and by tests. */
 /** Claude is not started without its token: it would run under whatever login the folder has, or none. */
 const SIGN_IN_UNREAD = 'Apiary has not been able to read this account\'s Claude sign-in from the keyring yet. Try again in a moment. If the keyring of the machine Apiary runs on is locked, run `apiary --background` in a terminal there to unlock it.'
 
+/** The `accounts.json` store, built the same way by the app and by tests. */
 export function createAccountsStore(file: string): JsonStore<AccountsFile> {
   return new JsonStore<AccountsFile>({
     file, version: 1, parse: parseAccountsFile,

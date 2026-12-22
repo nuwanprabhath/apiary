@@ -6,7 +6,7 @@ import { log } from '../log/logger'
 import { awayCardEmpty, awayCardText } from './awayCard'
 import { mayActAlone } from './engineAutonomy'
 import type { Deliver, EngineDeps } from './engineTypes'
-import { checkBacksWake, editWake, highestReach, reviewWake, routineWake, signalsWake } from './engineWake'
+import { checkBacksWake, editWake, highestReach, reviewWake, routineWake, signalsWake, type WakeLogged } from './engineWake'
 import { backOff, suggest } from './learning'
 import { BASE_IMPORTANCE, decide } from './policy'
 import { ReachLimiter } from './reach'
@@ -145,7 +145,7 @@ export class Engine {
     this.dueDuringPause = []
     this.editsDuringPause = []
     for (const sig of dueSignals) fireAndForget(this.special(sig), 'proactive')
-    for (const e of edits) fireAndForget(this.wakeWith(() => editWake(e.offerId, e.text)), 'proactive')
+    for (const e of edits) fireAndForget(this.wakeWith({ kind: 'offerEdit', of: [e.offerId] }, () => editWake(e.offerId, e.text)), 'proactive')
   }
 
   presenceChanged(prev: Presence, next: Presence): void {
@@ -238,7 +238,7 @@ export class Engine {
     const reach = highestReach(items.map((i) => i.reach))
     let sent = false
     try {
-      sent = await this.wakeWith(() => signalsWake(reach, this.snapshot(items.map((i) => i.signal))), null, signalsLabel(reach))
+      sent = await this.wakeWith({ kind: 'signals', of: items.map((i) => i.signal.kind) }, () => signalsWake(reach, this.snapshot(items.map((i) => i.signal))), null, signalsLabel(reach))
     } catch (e) {
       log.warn('proactive', 'waking Regent failed; the signals wait for the next wake', { error: errorMessage(e) })
     }
@@ -253,7 +253,7 @@ export class Engine {
       const routineId = s.subject.type === 'routine' ? s.subject.id : null
       const r = settings.routines.find((x) => x.id === routineId)
       if (r === undefined || !r.enabled) return
-      await this.wakeWith(() => routineWake(r, this.snapshot([])), r)
+      await this.wakeWith({ kind: 'routine', of: [r.id] }, () => routineWake(r, this.snapshot([])), r)
       return
     }
     if (s.kind === 'checkBackDue') {
@@ -263,18 +263,18 @@ export class Engine {
       await Promise.resolve()
       const due = this.dueCheckBacks
       this.dueCheckBacks = []
-      await this.wakeWith(() => checkBacksWake(due, this.snapshot([])), null, groupedCheckBackLabel(due.map((c) => c.about)))
+      await this.wakeWith({ kind: 'checkBack', of: due.map((c) => c.id) }, () => checkBacksWake(due, this.snapshot([])), null, groupedCheckBackLabel(due.map((c) => c.about)))
       return
     }
     if (this.d.usagePaused()) return
     const snap = this.snapshot([])
     const builtAt = this.snapshotAt
     if (!snapshotChanged(this.lastReview, snap)) return
-    if (await this.wakeWith(() => { this.snapshotAt = builtAt; return reviewWake(snap) })) this.lastReview = snap
+    if (await this.wakeWith({ kind: 'review', of: [] }, () => { this.snapshotAt = builtAt; return reviewWake(snap) })) this.lastReview = snap
   }
 
   /** Any wake that is not the routine's own clears the routine marker; the routine's sets it only when it is the one wake in flight. */
-  private async wakeWith(text: () => string, routine: Routine | null = null, shown?: string): Promise<boolean> {
+  private async wakeWith(what: WakeLogged, text: () => string, routine: Routine | null = null, shown?: string): Promise<boolean> {
     if (this.disposed || this.paused() || !this.d.allows('proactiveRegent')) return false
     this.routine = routine !== null && this.inFlight === 0 ? routine : null
     this.inFlight += 1
@@ -282,7 +282,7 @@ export class Engine {
       // Only a wake whose text holds a snapshot moves the settled mark on.
       this.snapshotAt = null
       const body = text()
-      log.info('proactive', 'wake', { head: body.split('\n', 1)[0]?.slice(0, 300) ?? '', shown: shown ?? null })
+      log.info('proactive', 'wake', { ...what })
       await this.d.wake(body, shown)
       if (this.snapshotAt !== null) this.settledSince = this.snapshotAt
     } catch (e) {
@@ -368,7 +368,7 @@ export class Engine {
     if (t.effect === 'toRegent' && answer?.kind === 'edit') {
       const text = answer.text
       if (this.paused()) this.editsDuringPause.push({ offerId: offer.id, text })
-      else fireAndForget(this.wakeWith(() => editWake(offer.id, text)), 'proactive')
+      else fireAndForget(this.wakeWith({ kind: 'offerEdit', of: [offer.id] }, () => editWake(offer.id, text)), 'proactive')
     }
     if (offer.autonomous) return
     this.d.actions.add({ kind: 'answeredOffer', subject: offer.subject })

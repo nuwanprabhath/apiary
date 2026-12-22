@@ -5,6 +5,9 @@ const ABOUT_MAX = 500
 const WAKE_EDIT_MAX = 2000
 const ID_MAX = 64
 
+/** What the diagnostic log says of a wake. Its text and its label hold what the person or Regent wrote, which that log never gets. */
+export interface WakeLogged { kind: 'signals' | 'routine' | 'checkBack' | 'review' | 'offerEdit'; /** Its ids, or the kinds of its signals. */ of: readonly string[] }
+
 /** The highest reach: slack, then inApp, then none. */
 export function highestReach(reaches: readonly Reach[]): Reach {
   if (reaches.includes('slack')) return 'slack'
