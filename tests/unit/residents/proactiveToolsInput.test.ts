@@ -144,6 +144,8 @@ describe('gitlab_read normalises the path', () => {
     ['mr:ternandsparrow/paratoo-fdcp:1934', `${P}/merge_requests/1934`],
     [`${P}/merge_requests/1934/notes?per_page=50`, `${P}/merge_requests/1934/notes?per_page=50`],
     [`${P}/merge_requests/1934/discussions`, `${P}/merge_requests/1934/discussions`],
+    [`${P}/merge_requests/2008/diffs`, `${P}/merge_requests/2008/diffs`],
+    [`${P}/merge_requests/2008/diffs?per_page=5&page=2`, `${P}/merge_requests/2008/diffs?per_page=5&page=2`],
     [`${P}/pipelines?updated_after=2026-01-01T00:00:00+10:00&x[]=a@b`, `${P}/pipelines?updated_after=2026-01-01T00%3A00%3A00%2B10%3A00&x%5B%5D=a%40b`],
   ])('%s', async (input, want) => {
     reads.length = 0

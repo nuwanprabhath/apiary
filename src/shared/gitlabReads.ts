@@ -16,6 +16,7 @@ export const GITLAB_READ_SHAPES: ReadonlyArray<{ path: string; example: string }
   { path: `/projects/${SEG}/merge_requests/\\d+/pipelines`, example: '/projects/group%2Fproject/merge_requests/1934/pipelines' },
   { path: `/projects/${SEG}/merge_requests/\\d+/notes`, example: '/projects/group%2Fproject/merge_requests/1934/notes' },
   { path: `/projects/${SEG}/merge_requests/\\d+/discussions`, example: '/projects/group%2Fproject/merge_requests/1934/discussions' },
+  { path: `/projects/${SEG}/merge_requests/\\d+/diffs`, example: '/projects/group%2Fproject/merge_requests/1934/diffs?per_page=10&page=1 (what it changes, file by file)' },
   { path: `/projects/${SEG}/issues/\\d+`, example: '/projects/group%2Fproject/issues/12' },
   { path: '/runners/\\d+', example: '/runners/42' },
   { path: '/runners/\\d+/jobs', example: '/runners/42/jobs?order_by=id&sort=desc&per_page=5 (newest first)' },

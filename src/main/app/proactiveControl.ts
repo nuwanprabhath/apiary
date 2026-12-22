@@ -28,6 +28,15 @@ const GITLAB_READ_MAX = 20_000
 const MAX_ROUTINES = 30
 const AT_RISK_MS = 3 * WORK_DAY_MS
 
+/** What fits of a GitLab answer, saying so when some was left out: a cut list otherwise reads as a whole one. */
+function capRead(text: string, keepEnd: boolean): string {
+  if (text.length <= GITLAB_READ_MAX) return text
+  const size = `${String(GITLAB_READ_MAX)} of ${String(text.length)} characters`
+  return keepEnd
+    ? `[cut: the last ${size}]\n${text.slice(-GITLAB_READ_MAX)}`
+    : `[cut: the first ${size}; for a list, read fewer at a time with per_page and page]\n${text.slice(0, GITLAB_READ_MAX)}`
+}
+
 /** When an offer stops being useful: two hours when urgent, else the end of the next work day. */
 function offerExpiry(settings: ProactiveSettings, importance: Offer['importance'], now: number): number {
   if (importance === 'urgent') return now + URGENT_EXPIRY_MS
@@ -189,8 +198,7 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
       if (!isPersonsTurn(origin) && !d.watchingConsented()) throw new Error('GitLab watching has no consent in Settings → Privacy, so nothing was read.')
       const read = await d.queue.agentGet(path)
       // Text as it is (JSON would escape every newline): a job trace's end holds the failure, a file reads from its start.
-      if (typeof read === 'string') return isGitlabTraceRead(path) ? read.slice(-GITLAB_READ_MAX) : read.slice(0, GITLAB_READ_MAX)
-      return JSON.stringify(localizeTimes(read)).slice(0, GITLAB_READ_MAX)
+      return capRead(typeof read === 'string' ? read : JSON.stringify(localizeTimes(read)), isGitlabTraceRead(path))
     },
     statusCommand: async (name, origin) => (!isPersonsTurn(origin) && !d.consented() ? fail(NO_CONSENT_SENTENCE) : runStatusCommand(name)),
     goals: d.goals,

@@ -63,6 +63,19 @@ describe('gitlab_read', () => {
       const read = await control.gitlabRead('/projects/1/jobs/2/trace', 'user')
       expect(read.endsWith('last line: FAIL qselect')).toBe(true)
       expect(read).not.toContain('\\n')
+      expect(read).toMatch(/^\[cut: the last 20000 of 40024 characters/)
+    } finally { gitlabAnswer = null }
+  })
+
+  it('says when an answer was cut and how to read the rest, and adds nothing to a whole one', async () => {
+    const { control } = build({})
+    const path = '/projects/1/merge_requests/2/diffs'
+    try {
+      gitlabAnswer = [{ new_path: 'a.ts', diff: 'x'.repeat(40000) }]
+      const cut = await control.gitlabRead(path, 'user')
+      expect(cut).toMatch(/^\[cut: the first 20000 of \d+ characters; for a list, read fewer at a time with per_page and page\]\n\[\{"new_path":"a\.ts"/)
+      gitlabAnswer = [{ new_path: 'a.ts', diff: 'x' }]
+      expect(await control.gitlabRead(path, 'user')).toBe('[{"new_path":"a.ts","diff":"x"}]')
     } finally { gitlabAnswer = null }
   })
 })

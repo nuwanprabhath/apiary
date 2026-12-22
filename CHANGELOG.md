@@ -4,7 +4,7 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.121.0] - 2026-12-22
+## [1.121.0] - 2026-12-23
 
 ### Added
 
@@ -41,6 +41,8 @@ All notable changes to Apiary are documented here. Format follows
 ### Fixed
 
 - Stopping a session on a busy computer no longer leaves the commands it had started running with no owner.
+- Regent can read what a merge request changes in GitLab; before, that read was refused. When a GitLab answer is too
+  long to show whole, Regent is told that it was cut and how to read the rest.
 - Changing the model in an idle chat no longer leaves the working animation running, or makes Regent think the
   session is stuck.
 - News for Regent that was waiting when Apiary closed or updated is no longer lost: it gets it once at the next
