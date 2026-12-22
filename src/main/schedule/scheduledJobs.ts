@@ -42,7 +42,7 @@ export const launchdLabel = (id: string): string => `com.apiary.scheduled.${id}`
 /**
  * The POSIX sh script every OS job runs with the schedule id. It sends nothing while Apiary is
  * running (Apiary's own timer sends then), waits out an early wake, marks itself running so a
- * starting Apiary does not send twice, runs `claude --resume <id> -p -- <text>` in the session's
+ * starting Apiary does not send twice, sends nothing into a session a running claude has open, runs `claude --resume <id> -p -- <text>` in the session's
  * folder through the login shell, records the result as `<id>.done`, and removes its OS job last
  * (removing a launchd job ends the process that asks).
  */
@@ -67,6 +67,15 @@ remove_job() {
       systemctl --user daemon-reload >/dev/null 2>&1 ;;
   esac
 }
+# Whether a running claude has the session open, by the files Claude Code keeps for its processes.
+open_already() {
+  for file in "\${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sessions"/*.json; do
+    grep -q "\\"sessionId\\": *\\"$SID\\"" "$file" 2>/dev/null || continue
+    holder=$(basename "$file" .json)
+    ps -p "$holder" -o command= 2>/dev/null | grep -q claude && return 0
+  done
+  return 1
+}
 [ -f "$vars" ] || exit 0
 . "$vars"
 now=$(date +%s)
@@ -84,7 +93,10 @@ if [ -n "$MODEL" ]; then
 else
   set -- --resume "$SID" -p -- "$TEXT"
 fi
-if cd "$CWD" 2>/dev/null; then
+if open_already; then
+  echo "This session was already running in another program, so the message was not sent." > "$dir/$id.log"
+  code=1
+elif cd "$CWD" 2>/dev/null; then
   "$SHELL_BIN" -l -c 'exec "$0" "$@"' "$CLAUDE_BIN" "$@" > "$dir/$id.log" 2>&1 < /dev/null
   code=$?
 else

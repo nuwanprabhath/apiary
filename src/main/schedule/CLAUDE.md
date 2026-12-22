@@ -18,7 +18,8 @@ at that time. The renderer only shows and edits schedules (`src/renderer/feature
   bin/apiary-scheduled in userData, with the schedule's id.
 
 They never both send. The script reads `<id>.vars` (single-quoted shell assignments, never
-interpolated text), exits if `apiary.pid` names a live process, writes `<id>.running`, runs `claude`
+interpolated text), exits if `apiary.pid` names a live process, writes `<id>.running`, records a failed
+send if a running claude's session file names the session (never a second claude on it), else runs `claude`
 in the session's folder through the login shell, then `<id>.done` with the exit code, and removes
 its own OS job last. Apiary, at a schedule's time, first reads `.done` (a notice: sent while closed),
 then `.running` (the job is sending: look again every 30 s, never send it too; a `.running` older
