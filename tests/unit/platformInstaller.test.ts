@@ -2,8 +2,9 @@ import { must } from './support/must'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { EventEmitter } from 'node:events'
 import { mkdtemp, rm, writeFile, stat } from 'node:fs/promises'
+import { existsSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { PASSWORD_NOT_ACCEPTED } from '@shared/domain/update'
 
 /**
@@ -13,6 +14,8 @@ import { PASSWORD_NOT_ACCEPTED } from '@shared/domain/update'
 interface Spawned { file: string; args: string[]; options: Record<string, unknown>; stdin: string }
 const spawned: Spawned[] = []
 let reply: { code: number; stderr: string } = { code: 0, stderr: '' }
+/** What the macOS helper says in its status file; null when it exits having said nothing. */
+let helperSays: string | null = 'ready'
 
 function fakeChild(record: Spawned) {
   const child = Object.assign(new EventEmitter(), {
@@ -30,6 +33,14 @@ function fakeChild(record: Spawned) {
     kill: () => true,
     unref: () => {},
   })
+  const script = record.args.find((a) => a.endsWith('/install.sh'))
+  if (script !== undefined) {
+    if (helperSays === null) setImmediate(() => { child.emit('close', 1) })
+    else {
+      writeFileSync(join(dirname(script), 'status'), `${helperSays}\n`)
+      child.stdin.end = (data: string) => { record.stdin = data }
+    }
+  }
   return child
 }
 
@@ -55,6 +66,7 @@ let logged: unknown[]
 beforeEach(async () => {
   spawned.length = 0
   reply = { code: 0, stderr: '' }
+  helperSays = 'ready'
   dir = await mkdtemp(join(tmpdir(), 'apiary-install-test-'))
   deb = join(dir, 'apiary_1.51.0_arm64.deb')
   await writeFile(deb, 'not really a deb')
@@ -154,7 +166,7 @@ describe('a macOS app run from a quarantined copy', () => {
   })
 })
 
-describe('macOS: the helper that installs after quit', () => {
+describe('macOS: the helper that copies while Apiary runs and swaps after quit', () => {
   async function bundleIn(parent: string): Promise<string> {
     const { mkdir } = await import('node:fs/promises')
     await mkdir(join(parent, 'Apiary.app', 'Contents', 'MacOS'), { recursive: true })
@@ -210,11 +222,30 @@ describe('macOS: the helper that installs after quit', () => {
       .toEqual({ ok: false, reason: 'install', message: 'sudo: unable to resolve host' })
   })
 
-  it('restart only quits: the helper relaunches once Apiary has gone', async () => {
+  const helperDir = (): string => dirname(must(must(spawned.at(-1)).args.find((a) => a.endsWith('/install.sh'))))
+
+  it('restart lets the helper swap, then quits; until then nothing may be replaced', async () => {
+    const goAtQuit: boolean[] = []
+    const i = mac(await bundleIn(dir), () => { goAtQuit.push(existsSync(join(helperDir(), 'go'))) })
+    expect(await i.installDownloaded(deb, { password: null, version: '1.51.0' })).toEqual({ ok: true })
+    expect(existsSync(join(helperDir(), 'go'))).toBe(false)
+    i.restart()
+    expect(goAtQuit).toEqual([true])
+    await rm(helperDir(), { recursive: true, force: true })
+  })
+
+  it('a helper that says it failed, or stops without a word (sudo refused it), is an install failure, and Apiary runs on', async () => {
     const quit = vi.fn()
-    mac(await bundleIn(dir), quit).restart()
-    expect(quit).toHaveBeenCalledOnce()
-    expect(spawned).toEqual([])
+    const i = mac(await bundleIn(dir), quit)
+    helperSays = 'failed The disk image could not be opened.'
+    expect(await i.installDownloaded(deb, { password: null, version: '1.51.0' }))
+      .toEqual({ ok: false, reason: 'install', message: 'The disk image could not be opened.' })
+    helperSays = null
+    expect(await i.installDownloaded(deb, { password: PASSWORD, version: '1.51.0' }))
+      .toEqual({ ok: false, reason: 'install', message: 'The install helper stopped before the new version was copied.' })
+    expect(existsSync(helperDir())).toBe(false)
+    expect((await stat(deb)).isFile()).toBe(true)
+    expect(quit).not.toHaveBeenCalled()
   })
 })
 

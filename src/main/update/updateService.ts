@@ -3,6 +3,10 @@ import {
   decideCapability, installInstructions,
   type CapabilityInput,
 } from './capability'
+import type { InstallerShelf } from './downloadedInstallers'
+import { InstallerCleanup } from './installerCleanup'
+import { fireAndForget } from '../log/fireAndForget'
+import { InstalledWatch, type UpdateTimers } from './installedWatch'
 import { isNewer, shouldOffer } from './versions'
 import { log } from '../log/logger'
 import {
@@ -51,8 +55,8 @@ export interface UpdateBackend {
   /** Whether the file at `path` still hashes to the sha512 it was verified against when downloaded. */
   stillVerified(path: string): Promise<boolean>
   /**
-   * `assisted`: installs the verified file (Linux), or hands it to the helper that installs it once
-   * Apiary has quit (macOS).
+   * `assisted`: installs the verified file (Linux), or has a helper copy it beside the running app,
+   * ready to be swapped in once Apiary has quit (macOS). A failure leaves this Apiary as it was.
    */
   installDownloaded(path: string, opts: { password: string | null; version: string }): Promise<InstallOutcome>
   /** Quits; the installed version starts once this process has exited. */
@@ -92,22 +96,14 @@ export interface UpdateServiceOptions {
   markUpdateRestart: (from: string, to: string) => void
   /** The version of Apiary installed on disk, or null when it cannot be told (`installedVersion.ts`). */
   installedVersion?: () => Promise<string | null>
+  /** The installers Apiary downloaded, so old ones are deleted; undefined where none are kept. */
+  installers?: InstallerShelf
   /** Injected so tests can drive time; defaults to the real timers. */
-  timers?: {
-    setTimeout: (fn: () => void, ms: number) => NodeJS.Timeout | number
-    clearTimeout: (handle: NodeJS.Timeout | number) => void
-    now: () => number
-  }
+  timers?: UpdateTimers
 }
 
 /** How long after launch the first automatic check happens; not zero, so it does not compete with startup. */
 export const FIRST_CHECK_DELAY_MS = 30_000
-
-/** First look at the installed version after launch, then every `INSTALLED_CHECK_INTERVAL_MS`. */
-export const INSTALLED_FIRST_CHECK_DELAY_MS = 60_000
-export const INSTALLED_CHECK_INTERVAL_MS = 10 * 60_000
-/** A window gaining focus checks at most this often. */
-export const INSTALLED_FOCUS_THROTTLE_MS = 60_000
 
 const CHANGED_SINCE_VERIFIED = 'The downloaded file changed since it was verified, so it was not installed.'
 
@@ -116,16 +112,14 @@ const MAX_INTERVAL_HOURS = 24 * 7
 
 export class UpdateService {
   private readonly opts: UpdateServiceOptions
-  private readonly timers: NonNullable<UpdateServiceOptions['timers']>
+  private readonly timers: UpdateTimers
   private readonly capability: Capability
   private timer: NodeJS.Timeout | number | null = null
   private inFlight = false
-  private installedTimer: NodeJS.Timeout | number | null = null
-  /** A newer installed version, as read; `status.installedVersion` is this unless hidden. */
-  private installed: string | null = null
-  private dismissedInstalled: string | null = null
-  private loggedInstalled: string | null = null
-  private installedCheckedAt: number | null = null
+  private readonly installed: InstalledWatch
+  private readonly cleanup: InstallerCleanup
+  /** The version `status.downloadedPath` holds; read only while that is set. */
+  private downloadedVersion: string | null = null
 
   private status: UpdateStatus
 
@@ -136,6 +130,12 @@ export class UpdateService {
       clearTimeout: (handle) => { clearTimeout(handle as NodeJS.Timeout) },
       now: () => Date.now(),
     }
+    this.installed = new InstalledWatch({
+      currentVersion: opts.currentVersion, read: opts.installedVersion, timers: this.timers, onChange: () => { this.patch({}) },
+    })
+    this.cleanup = new InstallerCleanup({
+      shelf: opts.installers, currentVersion: opts.currentVersion, keep: () => this.status.downloadedPath,
+    })
     this.capability = decideCapability(opts.capabilityInput)
     this.status = {
       phase: 'idle',
@@ -164,7 +164,7 @@ export class UpdateService {
   /** Starts (or restarts) the automatic schedule to match the current settings. */
   start(): void {
     this.stop()
-    this.startInstalledChecks()
+    this.installed.start()
     if (this.capability.kind === 'unsupported') return
     if (!this.opts.settings().automaticChecks) return
     this.timer = this.timers.setTimeout(() => { void this.runScheduled() }, FIRST_CHECK_DELAY_MS)
@@ -175,53 +175,27 @@ export class UpdateService {
       this.timers.clearTimeout(this.timer)
       this.timer = null
     }
-    if (this.installedTimer !== null) {
-      this.timers.clearTimeout(this.installedTimer)
-      this.installedTimer = null
-    }
-  }
-
-  private startInstalledChecks(): void {
-    if (this.opts.installedVersion === undefined) return
-    this.installedTimer = this.timers.setTimeout(() => { void this.runInstalledCheck() }, INSTALLED_FIRST_CHECK_DELAY_MS)
-  }
-
-  private async runInstalledCheck(): Promise<void> {
-    await this.checkInstalled()
-    this.installedTimer = this.timers.setTimeout(() => { void this.runInstalledCheck() }, INSTALLED_CHECK_INTERVAL_MS)
+    this.installed.stop()
   }
 
   /** Reads the installed version and says so when it is newer than the running one. Never throws. */
-  async checkInstalled(): Promise<void> {
-    const read = this.opts.installedVersion
-    if (read === undefined) return
-    this.installedCheckedAt = this.timers.now()
-    let version: string | null
-    try {
-      version = await read()
-    } catch (e) {
-      log.warn('update', 'could not read the installed version', { error: errorMessage(e) })
-      version = null
-    }
-    this.installed = version !== null && isNewer(this.opts.currentVersion, version) ? version : null
-    if (this.installed !== null && this.installed !== this.loggedInstalled) {
-      this.loggedInstalled = this.installed
-      log.info('update', 'installed version newer than running', { running: this.opts.currentVersion, installed: this.installed })
-    }
-    this.patch({})
+  async checkInstalled(): Promise<void> { await this.installed.check() }
+
+  /** The newest version there is no need to download: the installed one when it is newer than the running one. */
+  private newestHere(): string { return this.installed.newer ?? this.opts.currentVersion }
+
+  /** A download or an install is under way, which nothing else may start over. */
+  private busy(): boolean {
+    const { phase } = this.status
+    return phase === 'downloading' || phase === 'installing' || phase === 'restarting'
   }
 
   /** A window gained focus: looks again, at most once a minute. */
-  windowFocused(): void {
-    if (this.opts.installedVersion === undefined) return
-    const last = this.installedCheckedAt
-    if (last !== null && this.timers.now() - last < INSTALLED_FOCUS_THROTTLE_MS) return
-    void this.checkInstalled()
-  }
+  windowFocused(): void { this.installed.windowFocused() }
 
   private shownInstalled(): string | null {
-    const { installed } = this
-    if (installed === null || installed === this.dismissedInstalled) return null
+    const installed = this.installed.undismissed
+    if (installed === null) return null
     const { phase, availableVersion } = this.status
     if (phase === 'downloading' || phase === 'installing' || phase === 'restarting' || phase === 'needs-password') return null
     if (availableVersion !== null && isNewer(installed, availableVersion)) return null
@@ -259,39 +233,38 @@ export class UpdateService {
       if (manual) this.patch({ phase: 'error', error: this.capability.reason })
       return this.status
     }
-    if (this.inFlight) return this.status
+    // An install lasts as long as the copy: a check then would put the offer back over it.
+    if (this.inFlight || this.busy()) return this.status
     this.inFlight = true
     this.patch({ phase: 'checking', error: null })
 
     try {
+      await this.checkInstalled()
       const settings = this.opts.settings()
       const found = await this.opts.backend.check({ allowPrerelease: settings.allowPrerelease })
       const lastCheckedAt = this.timers.now()
 
       if (found === null || !shouldOffer({
-        current: this.status.currentVersion,
+        current: this.newestHere(),
         candidate: found.version,
         // A manual check ignores the skip: "up to date" would be a lie about the skipped version.
         skipped: manual ? null : settings.skippedVersion,
         allowPrerelease: settings.allowPrerelease,
       })) {
+        // Asked by hand, the answer is the installed version waiting for a restart, dismissed or not.
+        if (manual) this.installed.undismiss()
         this.patch({
-          phase: manual ? 'up-to-date' : 'idle',
+          phase: manual && this.installed.newer === null ? 'up-to-date' : 'idle',
           availableVersion: null,
           lastCheckedAt,
         })
         return this.status
       }
 
-      this.patch({
-        phase: 'available',
-        availableVersion: found.version,
-        releaseNotes: found.releaseNotes,
-        releaseUrl: found.releaseUrl,
-        lastCheckedAt,
-      })
+      // Nothing is being installed now, even if an install was asked for and cancelled at the password.
+      this.offer(found, { lastCheckedAt, installRequested: false })
 
-      if (settings.autoDownload) await this.download()
+      if (settings.autoDownload && this.status.downloadedPath === null) await this.download()
       return this.status
     } catch (e) {
       this.patch({
@@ -317,29 +290,48 @@ export class UpdateService {
    * Looks at the feed again before anything is fetched and moves the offer to a newer release, so
    * Install never takes a version that has been superseded since the last scheduled check. An
    * installer already downloaded for the older one is dropped. A failed look leaves the offer as it is.
+   * An offer already installed on disk is withdrawn: only a restart is missing.
    */
   private async moveToNewest(): Promise<void> {
     const offered = this.status.availableVersion
     if (offered === null) return
+    await this.checkInstalled()
+    await this.offerNewerThan(offered)
+    const { availableVersion } = this.status
+    const installed = this.installed.newer
+    if (installed === null || availableVersion === null || isNewer(installed, availableVersion)) return
+    log.info('update', 'the offered version is already installed', { offered: availableVersion, installed })
+    this.installed.undismiss()
+    this.patch({ phase: 'idle', availableVersion: null, progressPercent: null, downloadedPath: null, install: null, openResult: null, installRequested: false })
+    fireAndForget(this.cleanup.installed(installed), 'update')
+  }
+
+  /** Puts `found` on offer. An installer downloaded for that very version stays ready; one for an older version is deleted. */
+  private offer(found: FeedResult, also: Partial<UpdateStatus>): void {
+    const ready = this.status.downloadedPath !== null && this.downloadedVersion === found.version
+    this.patch({
+      phase: ready ? 'downloaded' : 'available',
+      availableVersion: found.version,
+      releaseNotes: found.releaseNotes,
+      releaseUrl: found.releaseUrl,
+      ...(ready ? {} : { downloadedPath: null, install: null, openResult: null, installError: null }),
+      ...also,
+    })
+    fireAndForget(this.cleanup.supersededBy(found.version), 'update')
+  }
+
+  private async offerNewerThan(offered: string): Promise<void> {
     try {
       const settings = this.opts.settings()
       const found = await this.opts.backend.check({ allowPrerelease: settings.allowPrerelease })
       if (found === null || !isNewer(offered, found.version) || !shouldOffer({
-        current: this.status.currentVersion,
+        current: this.newestHere(),
         candidate: found.version,
         skipped: settings.skippedVersion,
         allowPrerelease: settings.allowPrerelease,
       })) return
       log.info('update', 'a newer release is out than the one offered', { offered, newest: found.version })
-      this.patch({
-        availableVersion: found.version,
-        releaseNotes: found.releaseNotes,
-        releaseUrl: found.releaseUrl,
-        downloadedPath: null,
-        install: null,
-        openResult: null,
-        ...(this.status.phase === 'downloaded' ? { phase: 'available' as const } : {}),
-      })
+      this.offer(found, this.status.phase === 'downloading' ? { phase: 'downloading' } : {})
     } catch (e) {
       log.warn('update', 'could not look for a newer release before installing', { error: errorMessage(e) })
     }
@@ -347,9 +339,10 @@ export class UpdateService {
 
   private async fetch({ forInstall, recheck = true }: { forInstall: boolean; recheck?: boolean }): Promise<UpdateStatus> {
     if (this.status.availableVersion === null) return this.status
-    if (this.status.phase === 'downloading') return this.status
+    if (this.busy()) return this.status
     this.patch({ phase: 'downloading', progressPercent: 0, error: null, installRequested: forInstall, installError: null })
     if (recheck) await this.moveToNewest()
+    if (this.status.availableVersion === null) return this.status
 
     const onProgress = (percent: number): void => {
       this.patch({ progressPercent: Math.max(0, Math.min(100, Math.round(percent))) })
@@ -362,6 +355,7 @@ export class UpdateService {
       } else {
         const path = await this.opts.backend.downloadInstaller(onProgress)
         const install = installInstructions(this.opts.capabilityInput, path)
+        this.downloadedVersion = this.status.availableVersion
         this.patch({ phase: 'downloaded', progressPercent: 100, downloadedPath: path, install })
         // Install and restart installs the file itself; opening it too would start a second install.
         if (forInstall) return this.status
@@ -412,6 +406,7 @@ export class UpdateService {
     }
     const looked = this.status.downloadedPath !== null
     if (looked) await this.moveToNewest()
+    if (this.status.availableVersion === null) return { needsPassword: false }
     if (this.status.downloadedPath === null) {
       await this.fetch({ forInstall: true, recheck: !looked })
       if (this.status.phase !== 'downloaded') return { needsPassword: false }
@@ -473,10 +468,16 @@ export class UpdateService {
   /**
    * Called once at startup: when the macOS helper could not install the last update after quit, the
    * banner says so and offers the installer it kept. A success says nothing; the version is the proof.
+   * Then the installers nothing will use any more are deleted.
    */
   async restorePreviousInstall(): Promise<void> {
     const previous = await this.opts.backend.takePreviousInstall()
-    if (previous === null || previous.ok) return
+    if (previous !== null && !previous.ok && isNewer(this.opts.currentVersion, previous.version)) this.offerRetry(previous)
+    await this.cleanup.atStart()
+  }
+
+  private offerRetry(previous: PreviousInstall): void {
+    this.downloadedVersion = previous.version
     this.patch({
       phase: 'downloaded',
       availableVersion: previous.version,
@@ -492,14 +493,14 @@ export class UpdateService {
     const version = this.status.availableVersion
     if (version === null) return
     this.opts.saveSettings({ skippedVersion: version })
-    this.patch({ phase: 'idle', availableVersion: null, skippedVersion: version })
+    this.patch({ phase: 'idle', availableVersion: null, skippedVersion: version, downloadedPath: null, install: null, openResult: null, installError: null })
+    fireAndForget(this.cleanup.skipped(version), 'update')
   }
 
   /** Dismisses the notice for now; the next check offers it again. */
   dismiss(): void {
     if (this.status.installedVersion !== null) {
-      this.dismissedInstalled = this.status.installedVersion
-      this.patch({})
+      this.installed.dismiss()
       return
     }
     if (this.status.phase === 'needs-password') {

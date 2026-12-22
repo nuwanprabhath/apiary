@@ -150,7 +150,7 @@ function ResumeAfterUpdateSwitches(
         checked={draft.updateResumeInterrupted}
         onChange={(checked) => { patch({ updateResumeInterrupted: checked }) }}
         label="Carry on interrupted sessions after an update"
-        help="When an update restarts Apiary, sessions that were working, running background tasks or waiting on you are resumed and told what stopped. Idle sessions are left alone."
+        help="When an update restarts Apiary, sessions that were working, running background tasks, holding scheduled jobs or waiting on you are resumed and told what stopped. Other idle sessions are left alone."
       />
 
       <CheckboxSetting

@@ -98,14 +98,15 @@ describe('the macOS install helper', () => {
     expect(script).toContain(`app='/Applications/Apiary.app'`)
   })
 
-  it('waits for the old pid with a bound, swaps the bundle in with a way back, clears quarantine, and deletes the .dmg only on success', () => {
-    expect(script).toContain('while kill -0 "$pid"')
+  it('copies and clears quarantine before it is ready, waits for the old pid with a bound, swaps with a way back, and deletes the .dmg only on success', () => {
+    expect(script.indexOf('xattr -cr "$stage"')).toBeLessThan(script.indexOf('say ready'))
+    expect(script.indexOf('say ready')).toBeLessThan(script.indexOf('mv "$app" "$old" ||'))
+    expect(script).toContain('while running')
     expect(script).toContain('[ "$i" -ge 300 ]')
     expect(script).toMatch(/hdiutil attach -nobrowse -quiet .*-mountpoint "\$mnt" "\$dmg"/)
     expect(script).toContain('ditto "$new" "$stage"')
     expect(script).toContain('if ! mv "$stage" "$app"; then mv "$old" "$app"')
-    expect(script).toContain('xattr -cr "$app"')
-    expect(script.indexOf('rm -f "$dmg"')).toBeGreaterThan(script.indexOf('xattr -cr "$app"'))
+    expect(script.indexOf('rm -f "$dmg"')).toBeGreaterThan(script.indexOf('if ! mv "$stage" "$app"'))
     expect(script.indexOf('rm -f "$dmg"')).toBeLessThan(script.indexOf('report true'))
   })
 

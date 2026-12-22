@@ -1,13 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import {
-  UpdateService, INSTALLED_FIRST_CHECK_DELAY_MS, INSTALLED_CHECK_INTERVAL_MS, INSTALLED_FOCUS_THROTTLE_MS,
-  type UpdateBackend, type UpdateStatus,
-} from '../../src/main/update/updateService'
+import { UpdateService, type UpdateBackend, type UpdateStatus } from '../../src/main/update/updateService'
+import { INSTALLED_FIRST_CHECK_DELAY_MS, INSTALLED_CHECK_INTERVAL_MS, INSTALLED_FOCUS_THROTTLE_MS } from '../../src/main/update/installedWatch'
 import { readInstalledVersion, plistVersion, type InstalledVersionInput } from '../../src/main/update/installedVersion'
 
 /** A newer package installed under the running app: the checker, with a clock the test owns. */
 
-function setup(read: () => Promise<string | null>) {
+function setup(read: () => Promise<string | null>, over: Partial<UpdateBackend> = {}, autoDownload = false) {
   let now = 1_000
   const timeouts: { at: number; fn: () => void; id: number }[] = []
   let nextId = 1
@@ -17,13 +15,14 @@ function setup(read: () => Promise<string | null>) {
     check: async () => null,
     restart: () => { throw new Error('the installed copy is started with relaunch, not restart') },
     relaunch: () => { restarts.push('relaunch') },
+    ...over,
   } as unknown as UpdateBackend
   const service = new UpdateService({
     markUpdateRestart: (from, to) => { restarts.push(`mark ${from}->${to}`) },
     currentVersion: '1.59.14',
     capabilityInput: { platform: 'linux', packaged: true, appImagePath: undefined, macSigned: false },
     backend,
-    settings: () => ({ automaticChecks: false, checkIntervalHours: 6, autoDownload: false, allowPrerelease: false, skippedVersion: null }),
+    settings: () => ({ automaticChecks: false, checkIntervalHours: 6, autoDownload, allowPrerelease: false, skippedVersion: null }),
     saveSettings: () => {},
     onStatus: (s) => statuses.push(s),
     installedVersion: read,
@@ -89,6 +88,47 @@ describe('a newer Apiary installed under the running one', () => {
     await t.advance(INSTALLED_FOCUS_THROTTLE_MS)
     t.service.windowFocused()
     expect(reads).toBe(2)
+  })
+})
+
+describe('a version already installed on disk', () => {
+  const feed = (version: string) => async () => ({ version, releaseNotes: null, releaseUrl: null })
+  function backend(version: string) {
+    const downloads: string[] = []
+    return { downloads, over: { check: feed(version), downloadInstaller: async () => { downloads.push(version); return '/tmp/apiary.deb' }, openInstaller: async () => ({ ok: 'opened' as const }) } }
+  }
+
+  it('is not offered or downloaded again: the restart banner shows instead, even once dismissed', async () => {
+    const b = backend('1.60.0')
+    const t = setup(async () => '1.60.0', b.over, true)
+    await t.service.check({ manual: false })
+    expect(t.service.current()).toMatchObject({ phase: 'idle', availableVersion: null, installedVersion: '1.60.0' })
+    t.service.dismiss()
+    await t.service.check({ manual: false })
+    expect(t.service.current().installedVersion).toBeNull()
+    await t.service.check({ manual: true })
+    expect(t.service.current()).toMatchObject({ phase: 'idle', installedVersion: '1.60.0' })
+    expect(b.downloads).toEqual([])
+  })
+
+  it('a release newer than the installed one is offered', async () => {
+    const t = setup(async () => '1.60.0', backend('1.61.0').over)
+    await t.service.check({ manual: false })
+    expect(t.service.current()).toMatchObject({ phase: 'available', availableVersion: '1.61.0', installedVersion: null })
+  })
+
+  it('installed after it was offered, Install and Download fetch nothing and offer the restart', async () => {
+    for (const act of ['prepareInstall', 'download'] as const) {
+      let installed = '1.59.14'
+      const b = backend('1.60.0')
+      const t = setup(async () => installed, b.over)
+      await t.service.check({ manual: false })
+      expect(t.service.current().phase).toBe('available')
+      installed = '1.60.0'
+      await t.service[act]()
+      expect(b.downloads).toEqual([])
+      expect(t.service.current()).toMatchObject({ phase: 'idle', availableVersion: null, installedVersion: '1.60.0' })
+    }
   })
 })
 

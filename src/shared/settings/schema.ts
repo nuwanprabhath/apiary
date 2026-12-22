@@ -190,7 +190,7 @@ export const SETTINGS = {
   updateAutoDownload: machine(flag(false)),
   /** Offer pre-release builds. */
   updateAllowPrerelease: machine(flag(false)),
-  /** After an update restarts Apiary, resume the sessions it cut off mid-work and tell them what stopped. */
+  /** After an update restarts Apiary, resume the sessions it cut off mid-work or with scheduled jobs and tell them what stopped. */
   updateResumeInterrupted: machine(flag(true)),
   /** The same after Apiary stopped unexpectedly. Off: a session's own work may have caused the crash. */
   updateResumeAfterCrash: machine(flag(false)),

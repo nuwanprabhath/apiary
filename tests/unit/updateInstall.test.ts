@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { UpdateService, type UpdateBackend, type UpdateStatus, type PreviousInstall } from '../../src/main/update/updateService'
 import type { CapabilityInput } from '../../src/main/update/capability'
 import { PASSWORD_NOT_ACCEPTED, type InstallOutcome } from '@shared/domain/update'
@@ -116,6 +116,23 @@ describe('Install and restart', () => {
     expect(backend.calls).not.toContain('restart')
   })
 
+  it('a check or a second Install while it installs changes nothing', async () => {
+    const { service, backend } = await offered()
+    let finish: (o: InstallOutcome) => void = () => {}
+    backend.installDownloaded = () => new Promise((resolve) => { finish = resolve })
+    const installing = service.prepareInstall()
+    await vi.waitFor(() => { expect(service.current().phase).toBe('installing') })
+    await service.check({ manual: true })
+    await service.download()
+    await service.prepareInstall()
+    expect(service.current().phase).toBe('installing')
+    expect(backend.calls.filter((c) => c === 'download')).toHaveLength(1)
+    finish({ ok: false, reason: 'install', message: 'The disk image could not be opened.' })
+    await installing
+    expect(service.current()).toMatchObject({ phase: 'downloaded', installError: 'The disk image could not be opened.', downloadedPath: '/tmp/apiary_1.51.0_amd64.deb' })
+    expect(backend.calls).not.toContain('restart')
+  })
+
   it('is refused in any other phase, and for an installation that updates itself', async () => {
     const idle = harness()
     expect(await idle.service.prepareInstall()).toEqual({ needsPassword: false })
@@ -149,6 +166,15 @@ describe('Install and restart', () => {
     backend.calls.length = 0
     await service.prepareInstall()
     expect(backend.calls).toEqual(['needsPassword'])
+  })
+
+  it('a check after Cancel keeps the file ready, and does not say it is installing', async () => {
+    const { service, backend } = await offered()
+    backend.sudoPassword = 'hunter2'
+    await service.prepareInstall()
+    service.dismiss()
+    await service.check({ manual: false })
+    expect(service.current()).toMatchObject({ phase: 'downloaded', installRequested: false, installError: null })
   })
 
   it('the password never appears in any status it emits', async () => {

@@ -20,6 +20,8 @@ export interface BackendOptions {
   arch: string
   /** Where to put an assisted download. Defaults to the OS downloads folder. */
   downloadDir?: string
+  /** Remembers a verified download as Apiary's own (`downloadedInstallers.ts`), so it can be deleted later. */
+  recordDownload?: (path: string) => Promise<void>
 }
 
 /**

@@ -162,6 +162,7 @@ describe('the IPC contract', () => {
       remoteStartAndConnect: 'apiary:remote-start-and-connect',
       remoteStatus: 'apiary:remote-status',
       remoteStatusNow: 'apiary:remote-status-now',
+      remoteConnecting: 'apiary:remote-connecting',
       remoteHosts: 'apiary:remote-hosts',
       remoteForgetHost: 'apiary:remote-forget-host',
       remoteHostsChanged: 'apiary:remote-hosts-changed',

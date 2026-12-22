@@ -1,9 +1,6 @@
 import { errorMessage } from '@shared/errors'
-import { agentTime } from '@shared/time'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
 import type { ResidentAttention } from '@shared/domain/residents'
-import { fenceLine } from '@shared/text'
-import type { SessionJobs } from '../../knowledge/types'
 import type { ResidentCapability } from '../kinds'
 import { ATTENTION_COUNT_MAX, ATTENTION_SUMMARY_MAX, NOTE_KEY_MAX, NOTE_TEXT_MAX } from '../residentSpace'
 import { DESK_TOOLS } from './deskTools'
@@ -11,6 +8,7 @@ import { NOTIFY_TOOLS } from './notifyTools'
 import { ESCALATION_TOOLS } from './escalationTools'
 import { GITLAB_TOOLS } from './gitlabTools'
 import { PROACTIVE_TOOLS } from './proactiveTools'
+import { jobsText } from './jobsText'
 import { hitLines, readHeading } from './resumeLine'
 import { fail, intIn, ok, text, tool, type Tool, type ToolDeps } from './toolKit'
 
@@ -31,16 +29,6 @@ function knownSession(args: Record<string, unknown>, deps: ToolDeps): { id: Sess
 }
 
 const sessionIdSchema = { sessionId: { type: 'string', description: 'A session id from find_sessions.' } }
-
-/** A session's jobs and tasks, one line each; what the session wrote is fenced. */
-function jobsText(j: SessionJobs): string {
-  const scheduled = j.scheduled.map((c) => `- ${c.id} · ${c.schedule}${c.recurring ? ', repeats' : ', once'}${c.durable ? '' : ', ends with that claude'}: ${fenceLine(c.prompt, 160)}`)
-  const background = j.background.map((t) => `- ${t.taskId} · ${t.kind}${t.startedAtMs === null ? '' : `, since ${agentTime(t.startedAtMs)}`}: ${fenceLine(t.command ?? t.description, 160)}`)
-  return [
-    scheduled.length === 0 ? 'Scheduled jobs: none.' : `Scheduled jobs (${String(scheduled.length)}):`, ...scheduled,
-    background.length === 0 ? 'Background tasks running: none.' : `Background tasks running (${String(background.length)}):`, ...background,
-  ].join('\n')
-}
 
 const SESSION_TOOLS: Tool[] = [
   tool<{ query: string; limit: number }>({
@@ -133,7 +121,7 @@ const SESSION_TOOLS: Tool[] = [
   tool<{ id: SessionId }>({
     name: 'session_jobs',
     capability: 'sessions.read',
-    description: 'What a session runs besides its turns: the jobs it scheduled for itself (CronCreate, not yet deleted) and its background tasks still running.',
+    description: 'What a session runs besides its turns: the jobs it scheduled for itself (CronCreate, not yet deleted) and its background tasks still running. Says so when the session\'s claude is not running: its jobs cannot fire then, and its tasks have stopped.',
     inputSchema: { type: 'object', properties: sessionIdSchema, required: ['sessionId'] },
     parse: (a) => (typeof a.sessionId === 'string' ? { id: asSessionId(a.sessionId) } : 'sessionId is required.'),
     run: async ({ id }, _call, deps) => {
@@ -141,7 +129,7 @@ const SESSION_TOOLS: Tool[] = [
       if (typeof session === 'string') return fail(session)
       const jobs = deps.knowledge?.jobs === undefined ? null : await deps.knowledge.jobs(session.id)
       if (jobs === null) return fail(deps.knowledge === null ? NO_INDEX : `Could not read ${session.title}.`)
-      return ok(jobsText(jobs))
+      return ok(jobsText(jobs, deps.isRunning?.(session.id) !== false))
     },
   }),
 ]
