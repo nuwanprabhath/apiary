@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { launchApiary, importAll, relaunchApiary, type Harness } from './helpers'
+import { FIRST_START_MS, launchApiary, importAll, relaunchApiary, type Harness } from './helpers'
 import { STANDARD_SESSIONS } from '../fixtures/standard'
 
 /**
@@ -41,8 +41,6 @@ case "$last" in
   *) echo '[]' ;;
 esac
 `
-/** A resident's first claude starts through a login shell: slow when four of these run on a busy machine. */
-const FIRST_START_MS = 30_000
 const HAS_PYTHON = spawnSync('python3', ['--version']).status === 0
 
 const SCENARIOS = {

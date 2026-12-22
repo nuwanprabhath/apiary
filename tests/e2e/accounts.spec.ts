@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { launchApiary, importAll, sidebarSession, type Harness } from './helpers'
+import { FIRST_START_MS, launchApiary, importAll, sidebarSession, type Harness } from './helpers'
 import { STANDARD_SESSIONS } from '../fixtures/standard'
 
 /**
@@ -36,6 +36,7 @@ test.beforeEach(async ({}, testInfo) => {
 test.afterEach(async () => { await h.close() })
 
 test('a chat moved to an added account restarts under its folder and keeps its conversation', async () => {
+  test.setTimeout(120_000) // room for its first-start waits
   // Settings → Accounts → Add account: the folder is made and a login session opens for it.
   // The menu item is main's own IPC; sent until the dialog is up (a just-loaded window can miss it).
   await expect(async () => {
@@ -52,7 +53,7 @@ test('a chat moved to an added account restarts under its folder and keeps its c
   await h.page.getByTestId('account-add-confirm').click()
   const folder = join(h.home, 'userdata', 'accounts', 'work')
   await expect.poll(() => existsSync(join(folder, 'projects'))).toBe(true)
-  await expect.poll(() => configDirs()).toContain(folder)
+  await expect.poll(() => configDirs(), { timeout: FIRST_START_MS }).toContain(folder)
 
   // The /login itself happens inside claude; here it is the file Claude would write.
   writeFileSync(join(folder, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'work@example.test' } }))
@@ -61,7 +62,7 @@ test('a chat moved to an added account restarts under its folder and keeps its c
   await sidebarSession(h.page, 'Fix CSV export bug').click()
   await h.page.getByTestId('composer-input').fill('before the switch')
   await h.page.getByTestId('composer-input').press('Enter')
-  await expect(h.page.getByTestId('chat-text').last()).toContainText('You said: before the switch')
+  await expect(h.page.getByTestId('chat-text').last()).toContainText('You said: before the switch', { timeout: FIRST_START_MS })
   const mainStarts = configDirs().filter((d) => d === '<unset>').length
   expect(mainStarts).toBeGreaterThan(0)
 

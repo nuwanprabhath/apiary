@@ -796,6 +796,12 @@ export async function pinRow(row: Locator): Promise<void> {
 
 /** Asserts `check` holds for the whole of `ms`, for tests whose point is that something does *not*
  *  happen; the one implementation is `fixtures/stays.ts`. */
+/**
+ * How long a spec waits for a `claude` stand-in it wrote itself to start. macOS and a virus scanner check
+ * each new script the first time it runs: 0.3 s when idle, over 15 s with four apps launching at once.
+ */
+export const FIRST_START_MS = 30_000
+
 export { stays as expectStays } from '../fixtures/stays'
 
 export { must } from '../fixtures/must'
