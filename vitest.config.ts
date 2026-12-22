@@ -47,6 +47,9 @@ export default defineConfig({
         test: {
           name: 'integration',
           setupFiles: ['tests/integration/setup.ts'],
+          // A chat, a resident and a pty start through the login shell. A person's own takes seconds to
+          // open on a busy machine (7.7 s measured, against 0.15 s for sh), longer than the tests wait.
+          env: { SHELL: '/bin/sh' },
           include: ['tests/integration/**/*.test.ts'],
           // These files drive real git and pty subprocesses. Every worker on every core made them
           // contend until a test awaiting real git overran its timeout (about half of runs, at 40-odd
@@ -59,8 +62,7 @@ export default defineConfig({
           // Its own group, after unit's: Vitest runs one group's projects with one worker count.
           sequence: { groupOrder: 1 },
           expect: { poll: { timeout: 5000 } },
-          // A chat or a pty starts through a login shell, which alone took 4 s on a loaded machine;
-          // at Vitest's 5 s default, tests that only drive one timed out a few per full run.
+          // At Vitest's 5 s default, tests that drive a real process timed out a few per full run.
           testTimeout: 20_000,
         },
       },
