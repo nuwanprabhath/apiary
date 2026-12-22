@@ -11,6 +11,7 @@ import { type LayoutFlushCoordinator } from './windows/layoutFlushCoordinator'
 import type { TabRegistry } from './windows/tabRegistry'
 import { askForKeyring, createKeyring } from './app/keyringContainer'
 import { joinBackground, openRemoteHost } from './app/openRemote'
+import { handOverToInstalled } from './app/handOver'
 import { restoreWindows } from './app/restoreWindows'
 import { createAutoImport } from './app/autoImport'
 import { readsClaudeKeychain, resolveConfigRoot } from './app/config'
@@ -381,6 +382,8 @@ void app.whenReady().then(async () => {
     return
   }
   try {
+    // Before anything starts: `exit`, not `quit`, as there is no layout or work log of this run to save.
+    if (await handOverToInstalled()) { app.exit(0); return }
     await start()
   } catch (error) {
     const message = errorMessage(error)

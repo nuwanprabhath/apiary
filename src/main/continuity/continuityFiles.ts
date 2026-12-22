@@ -70,6 +70,11 @@ export function cliContinuity(userData: string): { markUpdateRestart: (from: str
   }
 }
 
+/** The update restart no start has taken yet, left in place; null when there is none. */
+export function peekRestartReason(userData: string): RestartReason | null {
+  return reasonStore(join(userData, 'restart-reason.json')).load().restart
+}
+
 /** Reads `restart-reason.json` once and clears it, so a later start does not read it again. */
 export function takeRestartReason(file: string): RestartReason | null {
   const store = reasonStore(file)

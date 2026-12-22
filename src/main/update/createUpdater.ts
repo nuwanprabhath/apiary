@@ -3,9 +3,10 @@ import { UpdateService, type UpdateServiceOptions, type UpdateSettings } from '.
 import { decideCapability } from './capability'
 import { createUpdateBackend } from './electronUpdaterBackend'
 import { createFakeUpdateBackend } from './fakeBackend'
-import { createPlatformInstaller } from './platformInstaller'
+import { createPlatformInstaller, INSTALL_RESULT_FILE } from './platformInstaller'
 import { join } from 'node:path'
 import { IPC } from '@shared/api'
+import { HANDED_OVER_SWITCH } from '@shared/launchFlags'
 import { broadcast } from '../windows/broadcast'
 import { isAlive } from '../exec/processAlive'
 import type { SettingsService } from '../settings/settingsService'
@@ -22,6 +23,23 @@ import { createExec } from '../exec/run'
 import { readInstalledVersion } from './installedVersion'
 
 const installedExec = createExec({ timeoutMs: 5000, scope: 'update' })
+
+/** The version of the Apiary on disk that this process was started from (`readInstalledVersion`). */
+export function currentInstalledVersion(): Promise<string | null> {
+  return readInstalledVersion({
+    platform: process.platform,
+    packaged: app.isPackaged,
+    appImagePath: process.env.APPIMAGE,
+    execPath: process.execPath,
+    exec: installedExec,
+    readFile: readTextFile,
+  })
+}
+
+/** Starts this app again once it has quit, as it was started; the new one may hand over again if it must. */
+function relaunchApp(): void {
+  app.relaunch({ args: process.argv.slice(1).filter((a) => a !== HANDED_OVER_SWITCH) })
+}
 
 /** The two test hooks (`APIARY_FAKE_UPDATE*`, parsed in `app/env.ts`) the updater reads. */
 interface UpdaterEnv {
@@ -76,9 +94,9 @@ export function createUpdater(
 
   const installer = createPlatformInstaller({
     platform: process.platform,
-    resultFile: join(app.getPath('userData'), 'update-result.json'),
+    resultFile: join(app.getPath('userData'), INSTALL_RESULT_FILE),
     quit: () => { app.quit() },
-    relaunch: () => { app.relaunch() },
+    relaunch: relaunchApp,
   })
   const fakeFile = env.fakeUpdateFile === undefined || env.fakeUpdateFile === ''
     ? undefined
@@ -101,14 +119,7 @@ export function createUpdater(
     installedVersion: faking
       // `installed` pretends the package on disk is the fake version, newer than the running app.
       ? (fakeMode === 'installed' ? async () => fake : undefined)
-      : () => readInstalledVersion({
-        platform: process.platform,
-        packaged: app.isPackaged,
-        appImagePath: process.env.APPIMAGE,
-        execPath: process.execPath,
-        exec: installedExec,
-        readFile: readTextFile,
-      }),
+      : currentInstalledVersion,
   })
   app.on('browser-window-focus', () => { service.windowFocused() })
   return service
@@ -145,9 +156,9 @@ export async function runCommandLineUpdate(
     : { platform: process.platform, packaged: app.isPackaged, appImagePath: process.env.APPIMAGE, macSigned: false })
   const installer = createPlatformInstaller({
     platform: process.platform,
-    resultFile: join(app.getPath('userData'), 'update-result.json'),
+    resultFile: join(app.getPath('userData'), INSTALL_RESULT_FILE),
     quit: () => { app.quit() },
-    relaunch: () => { app.relaunch() },
+    relaunch: relaunchApp,
   })
   const fakeFile = env.fakeUpdateFile === undefined || env.fakeUpdateFile === ''
     ? undefined

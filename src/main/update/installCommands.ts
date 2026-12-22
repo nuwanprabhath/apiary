@@ -148,11 +148,17 @@ export interface MacScriptInput {
   relaunch?: string
 }
 
+/** The files the helper and Apiary talk through, in the helper's own 0700 folder. */
+export const HELPER_STATUS_FILE = 'status'
+export const HELPER_GO_FILE = 'go'
+
 /**
- * The helper that installs a verified `.dmg` after Apiary has quit (a running bundle must not be
- * replaced). It swaps the new bundle in beside the old one on the same volume, so a failure part way
- * puts the old one back; clears the quarantine on the installed bundle; deletes the .dmg only on
- * success; writes a one-line result for the next start; and relaunches as the logged-in user.
+ * The helper that installs a verified `.dmg`. While Apiary runs it copies the new app beside the old
+ * one (same volume) and clears its quarantine, then says `ready` in the status file. Only the swap is
+ * left for after the quit (a running bundle must not be replaced), and it happens only when Apiary
+ * wrote the go file first. A failure before `ready` is said in the status file and replaces nothing;
+ * one after the quit puts the old app back, writes the result file for the next start and relaunches.
+ * Apiary removing the folder calls the helper off. Whichever way it ends, the staged copy is removed.
  */
 export function macInstallScript(input: MacScriptInput): string {
   const q = shellQuote
@@ -166,39 +172,71 @@ result=${q(input.resultFile)}
 version_json=${q(JSON.stringify(input.version))}
 dmg_json=${q(JSON.stringify(input.dmg))}
 uid=${String(input.uid)}
+dir=$(dirname "$0")
 parent=$(dirname "$app")
 stage="$parent/.apiary-update-$$.app"
 old="$parent/.apiary-old-$$.app"
 mnt=""
+copying=""
 
 relaunch() { ${relaunch}; }
 report() {
   printf '{"version":%s,"ok":%s,"message":"%s","path":%s}\\n' "$version_json" "$1" "$2" "$dmg_json" > "$result"
   [ "$(id -u)" -eq 0 ] && chown "$uid" "$result"
 }
+# Renamed into place, so Apiary never reads half a line; readable by it when this runs as root.
+say() { (set -C; printf '%s\\n' "$1" > "$dir/.status") && chmod 644 "$dir/.status" && mv -f "$dir/.status" "$dir/${HELPER_STATUS_FILE}"; }
 detach() { [ -n "$mnt" ] && { hdiutil detach "$mnt" -quiet || hdiutil detach "$mnt" -quiet -force; rmdir "$mnt"; }; mnt=""; }
-fail() { rm -rf "$stage"; detach; report false "$1"; relaunch; rm -rf "$(dirname "$0")"; exit 1; }
+cleanup() {
+  [ -n "$copying" ] && { kill "$copying" 2>/dev/null; wait "$copying" 2>/dev/null; copying=""; }
+  [ ! -d "$app" ] && [ -d "$old" ] && mv "$old" "$app"
+  rm -rf "$stage"
+  detach
+}
+running() { kill -0 "$pid" 2>/dev/null; }
+wanted() { [ -d "$dir" ] && running; }
+leave() { rm -rf "$dir"; exit 1; }
+# Apiary called this off (it removed the folder, and says why itself), or went away without a go.
+stop() { cleanup; [ -d "$dir" ] && report false "Apiary was closed before the new version was ready, so it was not installed."; leave; }
+refuse() { cleanup; wanted || stop; say "failed $1"; exit 1; }
+fail() { cleanup; report false "$1"; relaunch; leave; }
+trap 'cleanup; exit 1' HUP INT TERM
 
-i=0
-while kill -0 "$pid" 2>/dev/null; do
-  i=$((i+1)); [ "$i" -ge 300 ] && { report false "Apiary did not quit in time, so the update was not installed."; rm -rf "$(dirname "$0")"; exit 1; }
-  sleep 0.2
+# A copy left by a helper that was killed.
+for a in "$parent"/.apiary-update-*.app; do
+  n=\${a##*-}; n=\${n%.app}
+  [ -d "$a" ] && ! ps -p "$n" >/dev/null 2>&1 && rm -rf "$a"
 done
 
-mnt=$(mktemp -d) || fail "Could not make a folder to open the disk image in."
-hdiutil attach -nobrowse -quiet -noverify -mountpoint "$mnt" "$dmg" || { rmdir "$mnt"; mnt=""; fail "The disk image could not be opened."; }
+mnt=$(mktemp -d) || refuse "Could not make a folder to open the disk image in."
+hdiutil attach -nobrowse -quiet -noverify -mountpoint "$mnt" "$dmg" || { rmdir "$mnt"; mnt=""; refuse "The disk image could not be opened."; }
 new=""
 for a in "$mnt"/*.app; do [ -d "$a" ] && { new=$a; break; }; done
-[ -n "$new" ] || fail "The disk image holds no app."
-ditto "$new" "$stage" || fail "The new version could not be copied out of the disk image."
+[ -n "$new" ] || refuse "The disk image holds no app."
+ditto "$new" "$stage" &
+copying=$!
+while kill -0 "$copying" 2>/dev/null; do wanted || stop; sleep 0.2; done
+wait "$copying"; copied=$?
+copying=""
+[ "$copied" -eq 0 ] || refuse "The new version could not be copied out of the disk image. Check that the disk has enough free space."
 detach
+xattr -cr "$stage"
+wanted || stop
+say ready || stop
+
+i=0
+while running; do
+  [ -d "$dir" ] || stop
+  i=$((i+1)); [ "$i" -ge 300 ] && { cleanup; report false "Apiary did not quit in time, so the update was not installed."; leave; }
+  sleep 0.2
+done
+[ -e "$dir/${HELPER_GO_FILE}" ] || stop
+
 mv "$app" "$old" || fail "The installed version could not be moved aside."
 if ! mv "$stage" "$app"; then mv "$old" "$app"; fail "The new version could not be moved into place."; fi
-rm -rf "$old"
-xattr -cr "$app"
 rm -f "$dmg"
 report true ""
 relaunch
-rm -rf "$(dirname "$0")"
+rm -rf "$old" "$dir"
 `
 }

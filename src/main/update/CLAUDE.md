@@ -44,6 +44,11 @@ downloaded for the older one is dropped, so the person installs once, whatever i
 look goes on with the offered version. `installAndRestart` does not look again: its password prompt
 is for the file just verified.
 
+**A version already installed on disk is never offered or downloaded.** `check` and `moveToNewest`
+read the installed version first (`checkInstalled`) and compare the feed with it when it is newer than
+the running one; the "is installed. Restart to use it." banner shows instead. While a download or an
+install runs (`busy`), `check` and `download` do nothing: an install lasts as long as its copy.
+
 ## Install and restart (the assisted path can install)
 
 On an `assisted` installation the banner's primary button is Install and restart:
@@ -71,13 +76,28 @@ it runs is a pure function in `installCommands.ts`.
   replaced in place, with the original arguments (`--user-data-dir=` included; Chromium adds its
   internal switches only to child processes).
 - **macOS (.dmg).** An app run from `/AppTranslocation/` (a quarantined copy macOS made read-only)
-  is refused before any password is asked, with what to do instead. A running bundle must not be replaced, so `macInstallScript` writes a helper to a
-  fresh 0700 temp dir and starts it detached (under `sudo -S` only when the bundle or its folder is
-  not writable). After Apiary quits it mounts the .dmg, `ditto`s the new app beside the old, swaps
-  them with a way back, runs `xattr -cr` on the installed bundle, deletes the .dmg only on success,
-  writes a one-line result file under userData and relaunches as the logged-in user. The next start
-  reads and deletes that file (`restorePreviousInstall`): a failure shows in the banner with the
-  kept .dmg; a success says nothing. The downloaded .dmg still gets `setQuarantine`.
+  is refused before any password is asked, with what to do instead. `macHelper.ts` writes a helper
+  (`macInstallScript`) to a fresh 0700 temp dir and starts it detached (under `sudo -S` only when the
+  bundle or its folder is not writable). It works in two halves:
+  - **While Apiary runs** (the banner says it is installing) it mounts the .dmg, `ditto`s the new app
+    beside the old and runs `xattr -cr` on the copy, then writes `ready` to the `status` file in its
+    dir. A failure there (or ten minutes without a word) is a failed install in the banner: Apiary
+    never quits, nothing is replaced, the .dmg is kept for Try again.
+  - **After the quit** only two renames (with a way back), the result file and the relaunch are left.
+    A running bundle must not be replaced, so it waits for the pid, up to 60 s. It swaps only if
+    Apiary wrote the `go` file right before quitting (`restart()`): an Apiary that crashed or was
+    closed during the copy installs nothing. Apiary removing the dir calls the helper off.
+  The staged copy is removed however it ends; one left by a killed helper is removed by the next.
+  The .dmg is deleted only on success. The one-line result file under userData is read and deleted by
+  the next start (`restorePreviousInstall`): a failure shows in the banner with the kept .dmg; a
+  success says nothing. The downloaded .dmg still gets `setQuarantine`.
+- **An old Apiary opened during the swap** (from the Dock, in the moment after the quit) would hold
+  the single-instance lock while its bundle is replaced under it. So before anything is restored,
+  `replacedAtStart` compares this process with the bundle on disk and starts that one when it is
+  newer. When the disk still holds this version but `restart-reason.json` says an update is under way
+  (under 2 minutes old), it waits up to 30 s for the swap or for the helper's failure. The one it starts carries
+  `HANDED_OVER_SWITCH` and never hands over, so it cannot loop. It is never asked later: once windows
+  are open the banner offers the restart.
 - **Where the password goes.** Only to sudo's stdin (`runWithInput`, `launchDetachedWithInput` in
   `main/exec`). Never into argv, a file, a log line or `UpdateStatusPayload`;
   `tests/unit/platformInstaller.test.ts` runs an install with a known password and checks the log
