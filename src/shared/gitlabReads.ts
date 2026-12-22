@@ -18,7 +18,7 @@ export const GITLAB_READ_SHAPES: ReadonlyArray<{ path: string; example: string }
   { path: `/projects/${SEG}/merge_requests/\\d+/discussions`, example: '/projects/group%2Fproject/merge_requests/1934/discussions' },
   { path: `/projects/${SEG}/issues/\\d+`, example: '/projects/group%2Fproject/issues/12' },
   { path: '/runners/\\d+', example: '/runners/42' },
-  { path: '/runners/\\d+/jobs', example: '/runners/42/jobs?status=running&per_page=5' },
+  { path: '/runners/\\d+/jobs', example: '/runners/42/jobs?order_by=id&sort=desc&per_page=5 (newest first)' },
   { path: `/projects/${SEG}/repository/files/[A-Za-z0-9_.%-]+(?:/raw)?`, example: '/projects/group%2Fproject/repository/files/data%2Fresults.json/raw?ref=main' },
 ]
 

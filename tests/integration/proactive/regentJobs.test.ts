@@ -61,6 +61,29 @@ describe('Regent can do its own jobs from every kind of turn', () => {
     }, 60_000)
   }
 
+  it('an offer a rule allows says so, and list_offers shows it ran', async () => {
+    world = await buildWorld()
+    const w = world
+    const s = w.settings.get().proactive
+    w.settings.patch({ proactive: { ...s, groups: { ...s.groups, nudgeSession: 'act' } } })
+    const offer = JOBS.find((j) => j.mcp === 'offer')!
+    // The fake writes what both tools answered back onto the offer, where the test can read it.
+    w.script({ RULED: [
+      { ...offer, capture: { as: 'said', pattern: '(Offered [^\\n]*)' } },
+      { mcp: 'list_offers', args: {}, capture: { as: 'line', pattern: '- (\\S+ .*a rule approved it)' } },
+      { mcp: 'list_offers', args: {}, capture: { as: 'id', pattern: '- (\\S+) ' } },
+      { mcp: 'report_offer', args: { offerId: '{{id}}', text: '{{said}} || {{line}}' } },
+      { text: 'Listed.' },
+    ] })
+    await w.residents.outside.sendProactive('regent', 'RULED: go')
+    await vi.waitFor(() => { expect(said(w).some((t) => t.startsWith('Listed.') || t.startsWith('MCP FAILED'))).toBe(true) }, SLOW)
+    const [made] = w.proactive.service.offers.all()
+    expect(made?.autonomous).toBe(true)
+    const heard = made?.reports.map((r) => r.text).join('\n') ?? ''
+    expect(heard).toContain('A rule approved this and Apiary is running it now: do not ask the owner')
+    expect(heard).toMatch(/· Tell the session to continue · offered .* · a rule approved it/)
+  }, 60_000)
+
   it('a session escalates, Regent\'s note turn answers it, and the escalation is answered', async () => {
     world = await buildWorld()
     const w = world

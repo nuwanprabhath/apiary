@@ -4,7 +4,7 @@ import { log } from '../../log/logger'
 import type { SendResult } from '@shared/domain/chat'
 import type { WorktreeCreateRequest } from '@shared/domain/git'
 import type { SessionId } from '@shared/domain/ids'
-import { COULD_NOT_ACT_PREFIX, type CheckBack, type GatedCall, type Goal, type Importance, type Reach, type NewOfferInput, type Offer, type OfferAction, type Routine, type SubjectRef } from '@shared/domain/proactive'
+import { COULD_NOT_ACT_PREFIX, type CheckBack, type GatedCall, type Goal, type Importance, type Reach, type NewOfferInput, type Offer, type OfferAction, type OfferOutcome, type Routine, type SubjectRef } from '@shared/domain/proactive'
 import type { Escalation } from '@shared/domain/escalation'
 import type { CardAnswer, CardPolicy, ResidentAttention, ResidentTurnOrigin } from '@shared/domain/residents'
 import type { SessionKnowledge } from '../../knowledge/types'
@@ -84,10 +84,13 @@ export interface ProactiveControl {
   reach(importance: Importance): Reach
   /** Notes in the Activity tab that a Slack thread of this importance was started (never its text). */
   logNotice(importance: Importance): void
-  offer(input: NewOfferInput): Offer
+  offer(input: NewOfferInput): { offer: Offer; outcome: OfferOutcome }
   /** Adds a report to an offer (the `report` transition); the answer says so when there is no such offer. */
   report(offerId: string, text: string): string
+  /** The offers waiting for the owner's answer. */
   list(): Offer[]
+  /** Open offers and the last day's, newest first. */
+  recent(): Offer[]
   /** Runs a CI job op. `skipCard` is true when an approved offer or a rule already allows it; null when the user denied. */
   ciCard(op: 'retry' | 'cancel', project: string, jobId: number, skipCard: boolean): Promise<string | null>
   /** An allowlisted GET through glab, as text. Any turn but the person's own reads only with the GitLab watching consent. */

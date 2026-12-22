@@ -8,11 +8,18 @@ import { fail, ok, type ToolResult } from '../residents/mcp/toolKit'
 
 const TIMEOUT_MS = 30_000
 const MAX_BUFFER = 1024 * 1024
-const OUTPUT_MAX = 8000
+const OUTPUT_MAX = 24_000
+
+const grouped = (n: number): string => n.toLocaleString('en-US')
 
 /** The end of what a command wrote, fenced: a report's last lines hold its result, and `fenceBlock` alone keeps the head. */
-const withOutput = (said: string, output: string): string =>
-  (output.trim() === '' ? `${said} It wrote nothing.` : `${said} It wrote:\n${fenceBlock(output.slice(-OUTPUT_MAX), OUTPUT_MAX)}`)
+function withOutput(said: string, output: string, stopped = false): string {
+  if (output.trim() === '') return `${said} It wrote nothing.`
+  const cut = output.length > OUTPUT_MAX
+    ? ` It wrote ${stopped ? 'more than ' : ''}${grouped(output.length)} characters; only the last ${grouped(OUTPUT_MAX)} are shown.`
+    : ''
+  return `${said}${cut} It wrote:\n${fenceBlock(output.slice(-OUTPUT_MAX), OUTPUT_MAX)}`
+}
 
 /** What came of a run that did not end well. Never the error's own message: that repeats the command text. */
 function failedRun(name: string, e: unknown): ToolResult {
@@ -21,7 +28,7 @@ function failedRun(name: string, e: unknown): ToolResult {
   const { code } = cause
   // An exit code is the command's answer (a check that found something), not a failed call.
   if (typeof code === 'number') return ok(withOutput(`${name} exited with an error (code ${String(code)}).`, written))
-  if (code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return fail(withOutput(`${name} wrote too much and was stopped.`, written))
+  if (code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return fail(withOutput(`${name} wrote too much and was stopped.`, written, true))
   if (cause.killed === true) return fail(withOutput(`${name} took too long and was stopped.`, written))
   if (typeof cause.signal === 'string') return fail(withOutput(`${name} was ended by ${cause.signal}.`, written))
   return fail(`${name} could not be started${typeof code === 'string' ? ` (${code})` : ''}. The owner can check it in Settings → Proactive → Status commands.`)

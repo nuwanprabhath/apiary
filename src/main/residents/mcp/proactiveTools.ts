@@ -3,6 +3,7 @@ import { IMPORTANCES, isActionGroup, type NewOfferInput, type Offer, type OfferA
 import { isAllowedReadPath, normaliseReadPath, READ_LIST, readRefusal } from './gitlabReadPath'
 import { choicesRefusal, groupRefusal, normaliseChoices, normaliseImportance, importanceRefusal, OFFER_EXAMPLE, OFFER_SCHEMA, parseSubject } from './offerInput'
 import { isOneOf } from '@shared/guards'
+import { offeredText, offerLine } from './offerLines'
 import { GOAL_TOOLS } from './goalTools'
 import { STATUS_COMMAND_TOOL } from './statusCommandTool'
 import { fail, ok, reportSpent, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
@@ -69,7 +70,10 @@ export const PROACTIVE_TOOLS: Tool[] = [
     description: `Offer the user a next step. subject says what it is about: an MR is { type: 'mr', project: 'group/project', iid: 123 }, a pipeline or job { type, project, id }. choices is required: a list of 1 to 3 actions (yes means the first); the offer waits for their answer, and an approved one runs once. Never act on your own without an approved offer. Example call: ${JSON.stringify(OFFER_EXAMPLE)}`,
     inputSchema: OFFER_SCHEMA,
     parse: parseOffer,
-    run: (a, _c, deps) => withProactive(deps, (c) => ok(`Offered ${c.offer(a).id}.`)),
+    run: (a, _c, deps) => withProactive(deps, (c) => {
+      const made = c.offer(a)
+      return ok(offeredText(made.offer.id, made.outcome))
+    }),
   }),
   tool<{ offerId: string; text: string }>({
     name: 'report_offer', capability: OFFER,
@@ -87,12 +91,12 @@ export const PROACTIVE_TOOLS: Tool[] = [
   }),
   tool<Record<string, never>>({
     name: 'list_offers', capability: OFFER,
-    description: 'The open offers and those of the last day, one line each.',
+    description: 'The open offers and those of the last day, newest first: state, when, whether a rule approved it, and the last report.',
     inputSchema: { type: 'object', properties: {} },
     parse: () => ({}),
     run: (_a, _c, deps) => withProactive(deps, (c) => {
-      const offers = c.list()
-      return ok(offers.length === 0 ? 'No offers.' : offers.map((o) => `- ${o.id} · ${o.state} · ${o.importance} · ${o.summary}`).join('\n'))
+      const offers = c.recent()
+      return ok(offers.length === 0 ? 'No offers.' : offers.map(offerLine).join('\n'))
     }),
   }),
   tool<CiArgs>({

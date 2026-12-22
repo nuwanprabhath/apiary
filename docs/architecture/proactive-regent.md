@@ -44,8 +44,8 @@ refused, and no tool can add, change or remove a command.
 one run of a name at a time. Pipes, `&&`, variables, `~` and globs therefore do not work; they belong in a
 script that the command names. An unquoted shell operator is refused when the command is saved.
 
-Regent gets the last 8,000 characters the command wrote, inside the untrusted fence, since a log line or a
-job name in it can come from anyone. The diagnostic log gets the command's name only. The tool needs the
+Regent gets the last 24,000 characters the command wrote, inside the untrusted fence, since a log line or a
+job name in it can come from anyone; when it wrote more, Apiary says how much outside the fence. The diagnostic log gets the command's name only. The tool needs the
 `proactiveRegent` consent in every turn but the person's own, and works in shadow mode, as `gitlab_read`
 does. Investigation sessions do not have it. Apiary cannot check that a command only reads: that is the
 owner's to choose.
@@ -82,8 +82,8 @@ sessions (their guard writes the origin `investigation`).
 - `git push` credentials: a push uses the user's own git credentials, not the GitLab token below;
   only the bash guard refuses it.
 
-The deny rules are unproven against real Claude Code until a claude-compat case exists; the final
-review tracks that case.
+`tests/claude-compat/turnGuard.compat.test.ts` checks the turn guard against the installed Claude Code
+(`npm run test:claude-compat`, run by the maintainer at release).
 
 ## The GitLab token for reads
 

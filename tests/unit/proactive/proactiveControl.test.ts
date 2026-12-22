@@ -24,7 +24,7 @@ function build(settings: Partial<ProactiveSettings>, stale: string | null | Erro
   const release = vi.fn()
   const control = proactiveControl({
     service, settings: () => merged, saveSettings: (next) => { merged = next }, goals: {} as never, checkBacks: { add: (at, about) => ({ id: 'c', at, about }), list: () => [], done: () => {} },
-    engine: { offered: () => {}, currentRoutine: () => (routineAllowsInvestigate ? { id: 'r', name: 'R', enabled: true, days: [1], time: '06:00', instructions: 'x', allowsInvestigate: true } : null), brief: async () => {}, reachFor: () => 'slack' },
+    engine: { offered: () => 'waiting', currentRoutine: () => (routineAllowsInvestigate ? { id: 'r', name: 'R', enabled: true, days: [1], time: '06:00', instructions: 'x', allowsInvestigate: true } : null), brief: async () => {}, reachFor: () => 'slack' },
     queue: { agentGet: async () => gitlabAnswer, ciJob: async () => '', job: async () => null },
     executor: { reserve: () => ({ release }), preflight: async () => { if (stale instanceof Error) throw stale; return stale } },
     askCard: async () => 'deny', now: () => 1, consented: () => consent.given, watchingConsented: () => watching.given, investigations: null,

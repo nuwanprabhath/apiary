@@ -17,7 +17,7 @@ const reads: string[] = []
 const deps = {
   residents: { currentOrigin: () => 'user', kindOf: () => 'regent' },
   proactive: () => ({
-    offer: (i: NewOfferInput) => { offered.push(i); return { id: 'o1' } as Offer },
+    offer: (i: NewOfferInput) => { offered.push(i); return { offer: { id: 'o1' } as Offer, outcome: 'waiting' as const } },
     gitlabRead: async (p: string) => { reads.push(p); return '{}' },
   }),
 } as unknown as ToolDeps

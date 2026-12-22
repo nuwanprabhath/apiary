@@ -1,4 +1,4 @@
-import type { ActivityEntry, Importance, Offer, Presence, Reach, Routine, Signal, SubjectRef } from '@shared/domain/proactive'
+import type { ActivityEntry, Importance, Offer, OfferOutcome, Presence, Reach, Routine, Signal, SubjectRef } from '@shared/domain/proactive'
 import { errorMessage } from '@shared/errors'
 import { groupedCheckBackLabel, signalsLabel } from '@shared/noteLabels'
 import { fireAndForget } from '../log/fireAndForget'
@@ -84,17 +84,19 @@ export class Engine {
   }
 
   /** Called by the offer tool after `service.addOffer`. */
-  offered(offer: Offer): void {
-    if (this.disposed) return
+  offered(offer: Offer): OfferOutcome {
+    if (this.disposed) return 'off'
     const s = this.d.settings()
-    if (!s.enabled) return
-    if (s.shadow) { this.activity('shadow', `Would have offered: ${offer.summary}`, false, offer.id); return }
-    if (!this.paused() && mayActAlone({ offer, settings: s, routine: this.currentRoutine(), executor: this.d.executor, now: this.d.now() })) {
+    if (!s.enabled) return 'off'
+    if (s.shadow) { this.activity('shadow', `Would have offered: ${offer.summary}`, false, offer.id); return 'shadow' }
+    if (!this.paused() && mayActAlone({ offer, settings: s, routine: this.currentRoutine(), executor: this.d.executor, service: this.d.service, now: this.d.now() })) {
       this.d.service.markAutonomous(offer.id)
       this.d.service.answer(offer.id, { kind: 'yes' }, 'apiary')
-      return
+      return 'ruled'
     }
-    fireAndForget(this.deliver(offer), 'proactive')
+    const reach = this.ladder(offer.subject, offer.importance)
+    fireAndForget(this.deliver(offer, reach), 'proactive')
+    return reach === 'none' && !this.paused() ? 'held' : 'waiting'
   }
 
   /** The thread of an offer already posted to Slack hears what came of it; consent and the mode gate it like every proactive post. */
@@ -332,8 +334,7 @@ export class Engine {
 
   private notifyOnFailure(offer: Offer): boolean { return this.d.settings().desktopNotifications && offer.importance !== 'minor' }
 
-  private async deliver(offer: Offer): Promise<void> {
-    const reach = this.ladder(offer.subject, offer.importance)
+  private async deliver(offer: Offer, reach: Reach): Promise<void> {
     this.reachOf.set(offer.id, reach)
     if (this.paused()) {
       this.d.deliver.inApp(offer, offer.importance === 'urgent' && this.d.settings().desktopNotifications)
