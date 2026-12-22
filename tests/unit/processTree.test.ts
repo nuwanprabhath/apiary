@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ProcessTree, descendants, parsePs, type ProcessRow } from '../../src/main/exec/processTree'
 
 const SELF = 100
@@ -38,6 +38,17 @@ describe('process tree', () => {
     expect((await tree.snapshot(200))?.groups).toEqual([200, 300])
     expect(calls).toEqual([['ps', '-A', '-o', 'pid=,ppid=,pgid=']])
     expect(await new ProcessTree({ exec: () => Promise.reject(new Error('no ps')), selfPid: SELF }).snapshot(200)).toBeNull()
+  })
+
+  it('gives null when ps never answers, so a kill is not held up for good', async () => {
+    vi.useFakeTimers()
+    try {
+      const snap = new ProcessTree({ exec: () => new Promise<string>(() => {}), selfPid: SELF }).snapshot(200)
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(await snap).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('SIGTERMs each recorded group, then SIGKILLs only the ones still there after the grace', async () => {

@@ -98,8 +98,12 @@ const REAP_GRACE_MS = 2000
 const REAP_POLL_MS = 50
 /** How long a SIGKILLed group gets to be torn down and collected by init before `reap` resolves. */
 const REAP_KILL_WAIT_MS = 500
-/** `ps -A` took 33 ms on an M4 Mac with 620 processes. */
-const SNAPSHOT_MAX_MS = 1000
+/**
+ * `ps -A` takes 33 ms on an idle M4 Mac with 620 processes, and took 1.4 s on the same Mac under a
+ * test suite and an antivirus scan. Past this limit the kill goes ahead with nothing recorded, and
+ * the agent's tool commands run on with no owner, so it is well above the slowest one seen.
+ */
+const SNAPSHOT_MAX_MS = 4000
 
 /**
  * Claude Code starts each tool command in a session of its own, so a signal to the agent or its

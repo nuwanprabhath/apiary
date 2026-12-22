@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { asSessionId } from '@shared/domain/ids'
 import type { ChatState } from '@shared/domain/chat'
 import { ChatManager } from '../../src/main/chat/chatManager'
-import { unscopedIsolation, type ProcessKill } from '../../src/main/exec/processIsolation'
+import { ProcessIsolationService, unscopedIsolation, type ProcessKill } from '../../src/main/exec/processIsolation'
+import { createExec } from '../../src/main/exec/run'
 import { launchDetached } from '../../src/main/exec/launchDetached'
 import { spawnLoginShell } from '../../src/main/exec/spawnLoginShell'
 import { PtyManager } from '../../src/main/pty/ptyManager'
@@ -120,8 +121,8 @@ function agentIn(dir: string, stubborn = false, toolIgnoresTerm = false): { comm
   return { command: `exec '${process.execPath}' '${script}' '${pidFile}'${extra}`, script, pidFile, pids }
 }
 
-async function runningAgent(stubborn = false, toolIgnoresTerm = false): Promise<{ ptys: PtyManager; pids: number[]; dir: string }> {
-  const ptys = new PtyManager(undefined, null, unscopedIsolation())
+async function runningAgent(stubborn = false, toolIgnoresTerm = false, isolation = unscopedIsolation()): Promise<{ ptys: PtyManager; pids: number[]; dir: string }> {
+  const ptys = new PtyManager(undefined, null, isolation)
   cleanups.push(() => ptys.killAll(1000))
   const dir = tempDir()
   const agent = agentIn(dir, stubborn, toolIgnoresTerm)
@@ -133,6 +134,15 @@ async function runningAgent(stubborn = false, toolIgnoresTerm = false): Promise<
 describe('ending an agent ends what it started', { timeout: 20_000 }, () => {
   it('a terminal killed with killAndWait leaves neither its own-session nor its same-group child', async () => {
     const { ptys, pids } = await runningAgent()
+    expect(await ptys.killAndWait('agent', 1000)).toBe('exited')
+    await expect.poll(() => pids.filter(alive), { timeout: 5000 }).toEqual([])
+  })
+
+  it('nothing is left behind when `ps` is as slow as a busy machine makes it', async () => {
+    const exec = createExec({ scope: 'exec', timeoutMs: 5000 })
+    // The slowest of 60 `ps -A` on a Mac running a test suite and an antivirus scan took 1.4 s.
+    const slowPs = (_file: string, args: string[], cwd: string): Promise<string> => exec('sh', ['-c', 'sleep 1.5; exec ps "$@"', 'ps', ...args], cwd)
+    const { ptys, pids } = await runningAgent(false, false, new ProcessIsolationService({ platform: 'aix', exec: slowPs, setOomScore: null }))
     expect(await ptys.killAndWait('agent', 1000)).toBe('exited')
     await expect.poll(() => pids.filter(alive), { timeout: 5000 }).toEqual([])
   })
