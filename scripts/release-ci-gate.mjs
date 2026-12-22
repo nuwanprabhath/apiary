@@ -5,7 +5,7 @@
 // The release workflow publishes the installers CI built on the tagged commit, and tests nothing
 // itself. A tag on a commit CI has not passed publishes nothing, and its version is spent.
 import { execFileSync } from 'node:child_process'
-import { findRun } from './release-artifacts.mjs'
+import { findRuns } from './release-artifacts.mjs'
 
 /**
  * What to do about a tag on a commit whose CI runs are `runs` (newest first, as `gh run list`
@@ -60,8 +60,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.error(`pre-push: the release tag is not pushed: ${nightly}`)
     process.exit(1)
   }
-  const why = ciVerdict(runs, sha) ?? `CI passed on ${sha.slice(0, 8)} but holds no installers (they expire after 14 days). Re-run it, then push the tag again.`
-  if (findRun(sha) === null) {
+  const why = ciVerdict(runs, sha) ?? `The Linux checks passed on ${sha.slice(0, 8)}, but the macOS half (the Mac A and Mac B runs) has not, or the installers have expired (14 days). Wait for it or re-run it, then push the tag again.`
+  if (findRuns(sha) === null) {
     console.error(`pre-push: the release tag is not pushed. ${why}`)
     process.exit(1)
   }

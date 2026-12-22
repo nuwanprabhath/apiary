@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { hasInstallers, isReleasable, problems } from '../../scripts/release-artifacts.mjs'
+import type { Job } from '../../scripts/mac-share.mjs'
+import { hasInstallers, isReleasable, macVerdict, problems } from '../../scripts/release-artifacts.mjs'
 
 const SHA = '334387d5c0ffee00000000000000000000000000'
 const REPO = 'owner/apiary'
@@ -28,11 +29,49 @@ describe('the CI run a release takes its installers from', () => {
     expect(isReleasable({ ...passed, ...change }, SHA, REPO)).toBe(false)
   })
 
-  it('still holds the installers of both systems', () => {
-    const both = [{ name: 'installers-linux', expired: false }, { name: 'installers-macos', expired: false }, { name: 'coverage', expired: false }]
-    expect(hasInstallers(both)).toBe(true)
-    expect(hasInstallers(both.slice(1))).toBe(false)
-    expect(hasInstallers(both.map((a) => ({ ...a, expired: true })))).toBe(false)
+  it('still holds the installers of its system', () => {
+    const linux = [{ name: 'installers-linux', expired: false }, { name: 'coverage', expired: false }]
+    expect(hasInstallers(linux, 'linux')).toBe(true)
+    expect(hasInstallers(linux, 'macos')).toBe(false)
+    expect(hasInstallers(linux.map((a) => ({ ...a, expired: true })), 'linux')).toBe(false)
+  })
+})
+
+describe('the macOS half of a commit', () => {
+  const mac = (conclusion: string | null, steps: Record<string, string>): Job => ({
+    name: 'share / mac', status: conclusion === null ? 'in_progress' : 'completed', conclusion,
+    steps: [{ name: 'Set up job', status: 'completed', conclusion: 'success' }, ...Object.entries(steps).map(([name, c]) => ({ name, status: 'completed', conclusion: c }))],
+  })
+  const E2E = 'The e2e specs in parallel'
+  const run = (id: number, job: Job, status = 'completed'): { id: number; status: string; jobs: Job[] } => ({ id, status, jobs: [{ name: 'share / gate', status: 'completed', conclusion: 'success' }, job] })
+  const waits: Job = { name: 'share / mac', status: 'queued', conclusion: null, steps: [] }
+  const never: Job = { name: 'share / mac', status: 'completed', conclusion: 'cancelled', steps: [] }
+
+  it('passes with one part on each Mac, naming the run with the installers', () => {
+    const verdict = macVerdict([run(1, mac('success', { Package: 'skipped', [E2E]: 'success' })), run(2, mac('success', { Package: 'success', [E2E]: 'skipped' }))])
+    expect(verdict).toEqual({ state: 'passed', run: 2 })
+  })
+
+  it('passes with both parts on one Mac, while the other still waits or was cancelled', () => {
+    const all = run(1, mac('success', { Package: 'success', [E2E]: 'success' }))
+    expect(macVerdict([all, run(2, waits, 'queued')])).toEqual({ state: 'passed', run: 1 })
+    expect(macVerdict([all, run(2, never)])).toEqual({ state: 'passed', run: 1 })
+  })
+
+  it('never passes with a part missing, and waits while a Mac can still do it', () => {
+    const built = run(1, mac('success', { Package: 'success', [E2E]: 'skipped' }))
+    expect(macVerdict([])).toEqual({ state: 'waiting' })
+    expect(macVerdict([built])).toEqual({ state: 'waiting' })
+    expect(macVerdict([built, run(2, waits, 'queued')])).toEqual({ state: 'waiting' })
+    expect(macVerdict([built, run(2, never)])).toEqual({ state: 'failed', run: 2 })
+    expect(macVerdict([run(1, never), run(2, waits, 'queued')])).toEqual({ state: 'waiting' })
+    expect(macVerdict([run(1, never), run(2, never)])).toEqual({ state: 'failed', run: 1 })
+  })
+
+  it('a failure on either Mac refuses the commit, even when the other did everything', () => {
+    const all = run(1, mac('success', { Package: 'success', [E2E]: 'success' }))
+    expect(macVerdict([all, run(2, mac('failure', { Package: 'skipped', [E2E]: 'failure' }))])).toEqual({ state: 'failed', run: 2 })
+    expect(macVerdict([all, run(2, mac(null, {}), 'in_progress')])).toEqual({ state: 'waiting' })
   })
 })
 

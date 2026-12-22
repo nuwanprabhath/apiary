@@ -1,0 +1,159 @@
+# The macOS half of CI, in two parts: the installers with the tests that need the machine to
+# themselves, and the other e2e specs. mac-a.yml and mac-b.yml each start this in a run of its own, so
+# a release never waits for more than one Mac: GitHub can go hours without a free one.
+#
+# - The first Mac to start builds, the second takes the other specs (scripts/mac-share.mjs).
+# - A Mac done building goes on to the other specs when the second has not come, and the run still
+#   waiting is cancelled. A Mac that comes late finds nothing to do and ends in seconds.
+#
+# scripts/release-artifacts.mjs lets a commit out only when both parts passed, on either Mac. They use
+# macos-15: macos-26 jobs that arrive together wait 5 to 15 minutes. The nightly e2e covers macOS 26.
+#
+# No macOS x64: GitHub's Intel runners are being wound down and one sat queued for 10+ minutes.
+# Intel users build from source (README, `npm run dist:mac:x64`).
+name: Mac
+
+on:
+  workflow_call:
+    inputs:
+      slot:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  # A release moves `main` to the commit its candidate branch passed on: that run stands for it.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      passed: ${{ steps.look.outputs.passed }}
+    steps:
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - id: look
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if node scripts/release-artifacts.mjs find "$GITHUB_SHA"; then echo "passed=true" >> "$GITHUB_OUTPUT"; fi
+
+  mac:
+    name: mac
+    needs: gate
+    if: needs.gate.outputs.passed != 'true'
+    # Apple Silicon, native arm64.
+    runs-on: macos-15
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+    env:
+      SHELL: /bin/bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: claim
+        name: Which part is this Mac's
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/mac-share.mjs claim ${{ inputs.slot }}
+
+      - if: steps.claim.outputs.part != 'none'
+        uses: ./.github/actions/setup
+        with:
+          cache: ${{ steps.claim.outputs.part == 'installers' && 'false' || 'true' }}
+
+      - name: Package
+        if: steps.claim.outputs.part == 'installers'
+        run: bash scripts/package-installers.sh dist:mac:arm64
+
+      - if: steps.claim.outputs.part == 'installers'
+        run: bash scripts/not-a-test-build.sh
+
+      - id: installers
+        if: steps.claim.outputs.part == 'installers'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers-macos
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/latest-mac.yml
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      # The tests follow the upload on the machine that built. Each runs even when one before it failed:
+      # one run then shows everything that is wrong. None runs without installers: a build stopped by a
+      # download error is run again only when no test failed after it (neverReachedTests in
+      # scripts/release.mjs).
+      #
+      # The `@serial` e2e specs (clipboard, focus, timing), on the build just made.
+      - if: "!cancelled() && steps.installers.outcome == 'success'"
+        env:
+          CI: '1'
+        run: npx playwright test --no-deps --fail-on-flaky-tests --project=serial
+
+      # Real pty, codesign, `/private/var` realpath and zsh behaviour only run here.
+      - if: "!cancelled() && steps.installers.outcome == 'success'"
+        run: npm run lint:residents
+
+      - if: "!cancelled() && steps.installers.outcome == 'success'"
+        env:
+          CI: '1'
+        run: npm test
+
+      - id: rest
+        name: Whether the other Mac came
+        if: "!cancelled() && steps.installers.outcome == 'success'"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/mac-share.mjs rest ${{ inputs.slot }}
+
+      - if: steps.claim.outputs.part == 'e2e'
+        run: npm run build
+
+      - name: The e2e specs in parallel
+        if: "!cancelled() && (steps.rest.outputs.part == 'e2e' || (steps.claim.outputs.part == 'e2e' && success()))"
+        env:
+          CI: '1'
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-parallel
+        run: npx playwright test --no-deps --fail-on-flaky-tests --project=parallel --output=test-results-parallel
+
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-macos
+          path: |
+            test-results*/
+            playwright-report*/
+          if-no-files-found: ignore
+
+  # Off the Mac, and with no npm package near it, because its token can write.
+  spare:
+    needs: mac
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Stop the other run when it still waits for a Mac
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/mac-share.mjs spare ${{ inputs.slot }}

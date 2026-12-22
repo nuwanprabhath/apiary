@@ -1,0 +1,23 @@
+# One of the two Macs that share the macOS work of a push to `main` or a `release/` branch: mac.yml says how.
+name: Mac A
+
+on:
+  push:
+    branches: [main, 'release/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-a-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  share:
+    # The most mac.yml's jobs may ask for; the one on the Mac asks to read only.
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/mac.yml
+    with:
+      slot: a

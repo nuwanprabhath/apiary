@@ -94,8 +94,10 @@ CI (`ci.yml`) runs every check at once, each on its own runner: `lint` (`npm run
 `lint`), `test` (unit and integration with coverage), `component` in five shards whose coverage
 `component-coverage` adds up, and the whole e2e suite on Linux on a virtual display, with stand-in
 `claude`/`glab`/`code` binaries and an isolated git identity. A push to `main` or `release/**` adds
-the macOS checks and the installers, on two Macs: `package` builds, then runs the unit, integration and
-serial e2e tests, and `e2e-macos` runs the rest. GitHub can be short of Macs, so do not add a third.
+the macOS checks and the installers (`mac.yml`), shared by two Macs, each in a run of its own (Mac A, Mac B).
+The first to start builds, then runs the unit, integration and serial e2e tests; the second runs the other
+e2e specs. When the second has not come by then, the first runs those too and the waiting run is cancelled
+(`scripts/mac-share.mjs`). GitHub can be short of Macs, so do not add a third.
 
 A disable comment (ESLint, Stylelint) is fine when it says why (`-- <reason>`);
 `reportUnusedDisableDirectives` fails the lint once the reason stops applying.
@@ -105,7 +107,7 @@ A disable comment (ESLint, Stylelint) is fine when it says why (`-- <reason>`);
 1. `npm run release -- --check` lists what is still to fold in; fix those first.
 2. `npm run release`. It pushes the commit to `release/<version>`, where CI runs every check on Linux
    and macOS and builds the installers beside them, then pushes `main` and the tag together.
-   `.github/workflows/release.yml` signs and publishes the installers that run built
+   `.github/workflows/release.yml` signs and publishes the installers those runs built
    (see [`docs/packaging.md`](docs/packaging.md)). `--candidate` stops after CI, so that a later
    `npm run release` only publishes.
 3. It fails closed. A failed check leaves `main`, the tag and the version unused: commit the fix and

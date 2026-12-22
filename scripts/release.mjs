@@ -16,7 +16,7 @@ import { createInterface } from 'node:readline/promises'
 import { ciVerdict } from './release-ci-gate.mjs'
 import { dueNow } from './quality-cadence.mjs'
 import { compatGapNow } from './claude-compat.mjs'
-import { findRun } from './release-artifacts.mjs'
+import { findRuns, macState } from './release-artifacts.mjs'
 
 const EXPECTED_ASSETS = [/\.dmg$/, /\.zip$/, /^latest-mac\.yml$/, /\.AppImage$/, /\.deb$/, /^latest-linux\.yml$/, /^latest-mac\.yml\.sig$/, /^latest-linux\.yml\.sig$/]
 const MAX_RERUNS = 2
@@ -191,7 +191,7 @@ export async function awaitRun(list, wait, tries) {
 }
 
 /** Steps that download, install or package: a failure in any other (a test, a check) is never re-run. */
-const FETCHES = /^(Set up job|Run (actions\/|\.\/\.github\/actions\/setup|npm ci|bash scripts\/apt-install\.sh|npx playwright install)|Playwright browser|Package$)/
+const FETCHES = /^(Set up job|Run (actions\/|\.\/\.github\/actions\/setup|npm ci|bash scripts\/apt-install\.sh|npx playwright install)|Playwright browser|Package$|Which part is this Mac's$|Whether the other Mac came$)/
 
 /**
  * Whether a failed run is worth running again: none of its failed jobs got as far as a test or a
@@ -249,17 +249,29 @@ async function watchRelease(tag) {
   }
 }
 
+/** Waits until both macOS parts passed, on one Mac or two, and starts a run again that ended before any test. */
+async function waitForMacs(sha, branch) {
+  step('mac', 'wait for the macOS half: one Mac is enough, a second makes it faster')
+  for (let attempt = 0; ;) {
+    const mac = macState(sha, branch)
+    if (mac.state === 'passed') return
+    if (mac.state === 'failed' && !(await rerunIfNothingTested(String(mac.run), attempt++))) fail(`the macOS checks failed (gh run view ${String(mac.run)} --log-failed)`)
+    for (let i = 0; i < 4; i++) await fiveSeconds()
+  }
+}
+
 async function passCandidate(sha, branch) {
-  if (findRun(sha) !== null) return
+  if (findRuns(sha) !== null) return
   const refused = push([`${sha}:refs/heads/${branch}`])
   if (refused !== null) fail(refused)
   step(4, PLAN[3])
   const ciRuns = () => JSON.parse(gh('run', 'list', '--workflow', 'ci.yml', '--commit', sha, '--branch', branch, '--limit', '5', '--json', 'databaseId,status,conclusion'))
   for (let attempt = 0; ; attempt++) {
     const why = await waitForCi(sha, ciRuns, watchRun)
-    if (why === null) return
+    if (why === null) break
     if (!(await rerunIfNothingTested(String(ciRuns()[0]?.databaseId), attempt))) fail(why)
   }
+  await waitForMacs(sha, branch)
 }
 
 async function main() {

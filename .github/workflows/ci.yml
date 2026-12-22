@@ -1,14 +1,11 @@
 # Everything a commit must pass, each check once per system and all of them at the same time.
 #
 # - A pull request, and a branch dependabot-bump.yml started this on, run the Linux checks.
-# - A push to `main` or to a `release/**` branch also runs the macOS checks and builds the
-#   installers beside them. They stay as artifacts of this run: release.yml signs and publishes
-#   them, and only when every job here passed on the commit its tag names.
+# - A push to `main` or to a `release/**` branch also runs the macOS checks (mac.yml) and builds the
+#   installers beside them. They stay as artifacts of the runs: release.yml signs and publishes
+#   them, and only when every job passed on the commit its tag names.
 #
-# macOS work is kept to two machines, because a release waits for every one it asks for and GitHub can
-# go hours without a free one: `package (macos)` builds, then runs the unit tests and the serial e2e
-# specs; `e2e-macos` runs the other specs. They use macos-15: macos-26 jobs that arrive together wait
-# 5 to 15 minutes for a machine. The nightly e2e run covers macOS 26.
+# The macOS half is mac.yml, in runs of its own: GitHub can go hours without a free Mac.
 name: CI
 
 on:
@@ -245,60 +242,12 @@ jobs:
             test-results/
             playwright-report/
 
-  e2e-macos:
+  # The Linux installers release.yml publishes; mac.yml builds the macOS ones. No secret and no write
+  # token exists anywhere in this workflow.
+  package-linux:
     needs: gate
     if: github.event_name == 'push' && needs.gate.outputs.passed != 'true'
-    runs-on: macos-15
-    timeout-minutes: 25
-    env:
-      SHELL: /bin/bash
-      CI: '1'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: ./.github/actions/setup
-
-      - run: npm run build
-
-      - run: npx playwright test --no-deps --fail-on-flaky-tests --project=parallel
-
-      - if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-macos
-          path: |
-            test-results/
-            playwright-report/
-
-  # The installers release.yml publishes, each built natively on its own system. No
-  # secret and no write token exists anywhere in this workflow.
-  #
-  # No macOS x64: GitHub's Intel runners are being wound down and one sat queued for 10+ minutes.
-  # Intel users build from source (README, `npm run dist:mac:x64`).
-  package:
-    name: package (${{ matrix.system }})
-    needs: gate
-    if: github.event_name == 'push' && needs.gate.outputs.passed != 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Apple Silicon, native arm64. GitHub retired macos-14 in November 2026.
-          - system: macos
-            os: macos-15
-            script: dist:mac:arm64
-            artifacts: |
-              release/*.dmg
-              release/*.zip
-              release/latest-mac.yml
-          - system: linux
-            os: ubuntu-24.04
-            script: dist:linux
-            artifacts: |
-              release/*.AppImage
-              release/*.deb
-              release/latest-linux.yml
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -309,75 +258,18 @@ jobs:
         with:
           cache: 'false'
 
-      # Retry once, and only when the log shows a 5xx from a binary download.
       - name: Package
-        shell: bash
-        env:
-          SCRIPT: ${{ matrix.script }}
-        run: |
-          set -o pipefail
-          log="$(mktemp)"
-          if npm run "$SCRIPT" 2>&1 | tee "$log"; then exit 0; fi
-          if grep -q 'Response code 5' "$log"; then
-            echo "A download failed with a 5xx; retrying once in 20 s"
-            sleep 20
-            npm run "$SCRIPT"
-          else
-            exit 1
-          fi
+        run: bash scripts/package-installers.sh dist:linux
 
-      # A packaged test build reads APIARY_* hooks (src/main/app/env.ts, isTestBuild); a release must
-      # never be one. An asar stores package.json uncompressed, so the marker's key is greppable.
-      - name: The built app is not a test build
-        shell: bash
-        run: |
-          set -euo pipefail
-          check() {
-            [ -f "$1" ] || { echo "::error::no app.asar in $2"; exit 1; }
-            if grep -qa '"apiaryTestBuild"' "$1"; then echo "::error::$2 is a test build"; exit 1; fi
-            echo "$2: not a test build"
-          }
-          if [ "$RUNNER_OS" = Linux ]; then
-            for deb in release/*.deb; do d=$(mktemp -d); dpkg-deb -x "$deb" "$d"; check "$(find "$d" -name app.asar | head -n 1)" "$deb"; done
-          else
-            for zip in release/*.zip; do d=$(mktemp -d); unzip -q "$zip" -d "$d"; check "$(find "$d" -name app.asar | head -n 1)" "$zip"; done
-          fi
+      - run: bash scripts/not-a-test-build.sh
 
-      - id: installers
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: installers-${{ matrix.system }}
-          path: ${{ matrix.artifacts }}
+          name: installers-linux
+          path: |
+            release/*.AppImage
+            release/*.deb
+            release/latest-linux.yml
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
-
-      # The rest needs a Mac, not one of its own, so it follows the upload on the machine that built.
-      # Each part runs even when one before it failed: one run then shows everything that is wrong.
-      # None runs without installers: a build stopped by a download error is run again only when no
-      # test failed after it (neverReachedTests in scripts/release.mjs).
-      #
-      # The `@serial` e2e specs (clipboard, focus, timing), on the build just made.
-      - if: runner.os == 'macOS' && !cancelled() && steps.installers.outcome == 'success'
-        env:
-          SHELL: /bin/bash
-          CI: '1'
-        run: npx playwright test --no-deps --fail-on-flaky-tests --project=serial
-
-      # Real pty, codesign, `/private/var` realpath and zsh behaviour only run here.
-      - if: runner.os == 'macOS' && !cancelled() && steps.installers.outcome == 'success'
-        run: npm run lint:residents
-
-      - if: runner.os == 'macOS' && !cancelled() && steps.installers.outcome == 'success'
-        env:
-          CI: '1'
-        run: npm test
-
-      - if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-${{ matrix.system }}-serial
-          path: |
-            test-results/
-            playwright-report/
-          if-no-files-found: ignore

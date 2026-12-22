@@ -6,10 +6,10 @@ into, and [`src/main/update/CLAUDE.md`](../src/main/update/CLAUDE.md) for why th
 here (`latest-*.yml`, the macOS `zip` target) matter to the in-app updater.
 
 Prebuilt artifacts for macOS (arm64) and Linux (x64) are attached to each
-[GitHub release](https://github.com/nuwanprabhath/apiary/releases), built by the
-`package` job of `.github/workflows/ci.yml`, each on its own system's runner, at the same time as
+[GitHub release](https://github.com/nuwanprabhath/apiary/releases), built by
+`.github/workflows/ci.yml` (Linux) and `.github/workflows/mac.yml` (macOS), at the same time as
 the checks on the same commit. A `v*` tag starts `.github/workflows/release.yml`, which takes those
-files from the run that passed on the tagged commit, checks each against its update feed, signs the
+files from the runs that passed on the tagged commit, checks each against its update feed, signs the
 feeds and publishes. There is no automated x64 macOS build: GitHub's Intel Mac runners have become
 too unreliable to carry. To build locally instead:
 

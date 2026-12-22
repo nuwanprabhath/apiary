@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The installers a release publishes are the ones CI built on the tagged commit.
 //
-//   node scripts/release-artifacts.mjs find <commit-sha>     prints the CI run holding them
+//   node scripts/release-artifacts.mjs find <commit-sha>     prints the CI runs holding them
 //   node scripts/release-artifacts.mjs check <dir> <tag>     refuses files that are not that release
 //
 // Node's own modules only: release.yml runs this beside the signing key, with nothing installed.
@@ -9,32 +9,57 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { didPart, gotMac, macJob } from './mac-share.mjs'
 
-const INSTALLERS = ['installers-linux', 'installers-macos']
+const MAC_RUNS = ['mac-a.yml', 'mac-b.yml']
+
+/** Whether a run is of `workflow`, started by a push of exactly this commit to `main` or a `release/` branch of this repository (never a pull request, whose run anyone can start). */
+function isOurs(run, workflow, sha, repository) {
+  return run.path === `.github/workflows/${workflow}` && run.event === 'push' && run.head_sha === sha
+    && (run.head_branch === 'main' || run.head_branch.startsWith('release/'))
+    && run.head_repository?.full_name === repository
+}
 
 /**
- * Whether a workflow run is one a release may take its files from: ci.yml, started by a push to
- * `main` or a `release/` branch of this repository (never a pull request, whose run anyone can
- * start), on exactly this commit, with every job passed.
+ * Whether a run of ci.yml is one a release may stand on: ours, with every job passed.
  * @param {{ path: string, event: string, head_sha: string, head_branch: string, status: string, conclusion: string | null, head_repository: { full_name: string } | null }} run
  * @param {string} sha
  * @param {string} repository
  * @returns {boolean}
  */
 export function isReleasable(run, sha, repository) {
-  return run.path === '.github/workflows/ci.yml' && run.event === 'push' && run.head_sha === sha
-    && (run.head_branch === 'main' || run.head_branch.startsWith('release/'))
-    && run.head_repository?.full_name === repository && run.status === 'completed' && run.conclusion === 'success'
+  return isOurs(run, 'ci.yml', sha, repository) && run.status === 'completed' && run.conclusion === 'success'
 }
 
 /**
- * Whether a run still holds both systems' installers. The run on `main` that a candidate's run stood
- * in for passes with none.
+ * Whether a run still holds a system's installers. The run on `main` that a candidate's run stood in
+ * for passes with none.
  * @param {{ name: string, expired: boolean }[]} artifacts
+ * @param {'linux' | 'macos'} system
  * @returns {boolean}
  */
-export function hasInstallers(artifacts) {
-  return INSTALLERS.every((name) => artifacts.some((a) => a.name === name && !a.expired))
+export function hasInstallers(artifacts, system) {
+  return artifacts.some((a) => a.name === `installers-${system}` && !a.expired)
+}
+
+/**
+ * What a branch's two Mac runs come to: `passed` with the run holding the installers once both parts
+ * passed, `failed` with the run to look at, or `waiting`. A run whose Mac never came counts as nothing
+ * done; one that failed on a Mac refuses the commit whatever the other did, and one still working is
+ * waited for.
+ * @param {{ id: number, status: string, jobs: import('./mac-share.mjs').Job[] }[]} runs
+ * @returns {{ state: 'passed' | 'failed', run: number } | { state: 'waiting' }}
+ */
+export function macVerdict(runs) {
+  const macs = runs.map((r) => ({ ...r, job: macJob(r.jobs) }))
+  const bad = macs.find(({ job }) => gotMac(job) && job.status === 'completed' && job.conclusion !== 'success')
+  if (bad !== undefined) return { state: 'failed', run: bad.id }
+  if (macs.some(({ job }) => job?.status === 'in_progress')) return { state: 'waiting' }
+  const built = macs.find(({ job }) => didPart(job, 'installers'))
+  if (built !== undefined && macs.some(({ job }) => didPart(job, 'e2e'))) return { state: 'passed', run: built.id }
+  const left = macs.find((r) => r.status === 'completed' && !gotMac(r.job))
+  if (left === undefined || macs.length < MAC_RUNS.length || macs.some((r) => r.status !== 'completed')) return { state: 'waiting' }
+  return { state: 'failed', run: left.id }
 }
 
 /**
@@ -68,28 +93,44 @@ export function problems(files, version) {
 }
 
 const api = (path) => JSON.parse(execFileSync('gh', ['api', path], { encoding: 'utf8' }))
+const repositoryName = () => process.env.GITHUB_REPOSITORY ?? execFileSync('gh', ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'], { encoding: 'utf8' }).trim()
+
+/** What the two Mac runs of `sha` on `branch` come to. @param {string} sha @param {string} branch @param {string} repository */
+export function macState(sha, branch, repository = repositoryName()) {
+  const runs = MAC_RUNS.flatMap((workflow) => {
+    const { workflow_runs: found } = api(`repos/${repository}/actions/workflows/${workflow}/runs?head_sha=${sha}&branch=${encodeURIComponent(branch)}&event=push&per_page=1`)
+    return found.filter((r) => isOurs(r, workflow, sha, repository))
+  })
+  return macVerdict(runs.map((r) => ({ id: r.id, status: r.status, jobs: api(`repos/${repository}/actions/runs/${String(r.id)}/jobs?filter=latest&per_page=100`).jobs })))
+}
 
 /**
- * The newest CI run a release of `sha` can take its installers from, or null.
+ * The runs a release of `sha` takes its installers from, both on one branch, or null while a check has
+ * not passed or the installers have expired.
  * @param {string} sha
- * @returns {number | null}
+ * @returns {{ linux: number, macos: number } | null}
  */
-export function findRun(sha) {
-  const repository = process.env.GITHUB_REPOSITORY ?? execFileSync('gh', ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'], { encoding: 'utf8' }).trim()
+export function findRuns(sha) {
+  const repository = repositoryName()
+  const holds = (id, system) => hasInstallers(api(`repos/${repository}/actions/runs/${String(id)}/artifacts?per_page=100`).artifacts, system)
   const { workflow_runs: runs } = api(`repos/${repository}/actions/workflows/ci.yml/runs?head_sha=${sha}&event=push&status=success&per_page=50`)
-  const run = runs.find((r) => isReleasable(r, sha, repository) && hasInstallers(api(`repos/${repository}/actions/runs/${String(r.id)}/artifacts?per_page=100`).artifacts))
-  return run === undefined ? null : run.id
+  for (const run of runs) {
+    if (!isReleasable(run, sha, repository) || !holds(run.id, 'linux')) continue
+    const mac = macState(sha, run.head_branch, repository)
+    if (mac.state === 'passed' && holds(mac.run, 'macos')) return { linux: run.id, macos: mac.run }
+  }
+  return null
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [command, target, tag] = process.argv.slice(2)
   if (command === 'find' && target) {
-    const run = findRun(target)
-    if (run === null) {
-      console.error(`no CI run passed on ${target.slice(0, 8)} and still holds its installers`)
+    const runs = findRuns(target)
+    if (runs === null) {
+      console.error(`CI has not passed on ${target.slice(0, 8)} on Linux and macOS, or its installers have expired`)
       process.exit(1)
     }
-    console.log(String(run))
+    console.log(`linux=${String(runs.linux)}\nmacos=${String(runs.macos)}`)
   } else if (command === 'check' && target && tag) {
     const found = problems(new Map(readdirSync(target).map((name) => [name, readFileSync(join(target, name))])), tag.replace(/^v/, ''))
     for (const line of found) console.error(`::error::${line}`)

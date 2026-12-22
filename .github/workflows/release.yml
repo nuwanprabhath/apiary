@@ -1,6 +1,6 @@
 # Publishes the installers CI already built, whenever a `v*` tag is pushed. It builds and tests
-# nothing: ci.yml ran every check on the tagged commit and packaged it at the same time, and
-# scripts/release-artifacts.mjs finds that run. No run that passed on exactly this commit, or a
+# nothing: ci.yml and mac.yml ran every check on the tagged commit and packaged it at the same time,
+# and scripts/release-artifacts.mjs finds those runs. No runs that passed on exactly this commit, or a
 # file that does not match its feed, means nothing is signed and nothing is published.
 #
 # The signing key and the `contents: write` token exist only here, in a job that installs no npm
@@ -38,6 +38,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             package.json
+            scripts/mac-share.mjs
             scripts/release-artifacts.mjs
             scripts/sign-release.mjs
             src/main/update/releaseSignature.ts
@@ -45,20 +46,26 @@ jobs:
           path: tagged
 
       - id: ci
-        name: The CI run that passed on this commit
+        name: The CI runs that passed on this commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run=$(node tagged/scripts/release-artifacts.mjs find "$(git -C tagged rev-parse HEAD)")
-          echo "run=$run" >> "$GITHUB_OUTPUT"
+          runs=$(node tagged/scripts/release-artifacts.mjs find "$(git -C tagged rev-parse HEAD)")
+          echo "$runs" >> "$GITHUB_OUTPUT"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          run-id: ${{ steps.ci.outputs.run }}
+          run-id: ${{ steps.ci.outputs.linux }}
           github-token: ${{ github.token }}
-          pattern: installers-*
+          name: installers-linux
           path: release
-          merge-multiple: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          run-id: ${{ steps.ci.outputs.macos }}
+          github-token: ${{ github.token }}
+          name: installers-macos
+          path: release
 
       - name: The files are this version's and match their feeds
         run: node tagged/scripts/release-artifacts.mjs check release "$GITHUB_REF_NAME"

@@ -108,7 +108,7 @@ architecture tests. A test goes in the cheapest one that can prove what it claim
     that only drive the renderer.
   - `@smoke` marks a one-minute run through the main paths (`npm run test:e2e:smoke`), for a
     quick local look. CI runs the whole suite: on Linux for every push and pull request, on macOS
-    too for `main` and `release/**` (`ci.yml`), and on both nightly (`nightly-e2e.yml`).
+    too for `main` and `release/**` (`mac.yml`), and on both nightly (`nightly-e2e.yml`).
   - `Harness.close()` closes the *current* app (a relaunch replaces `h.app`) and makes sure the
     process has exited, killing and reporting it by test name if not. Closing the first app
     instead once left every relaunched instance running — 26 at once in a full run.
