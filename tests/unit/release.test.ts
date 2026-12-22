@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { compatGap, parseVersion } from '../../scripts/claude-compat.mjs'
-import { push, versionsToAnnotate, isTransientDownloadFailure, tagsWithoutRelease, missingAssets, outstanding, neverReachedTests, awaitRun, waitForCi } from '../../scripts/release.mjs'
+import { push, versionsToAnnotate, isTransientDownloadFailure, tagsWithoutRelease, missingAssets, outstanding, neverReachedTests, rerunLimit, awaitRun, waitForCi } from '../../scripts/release.mjs'
 
 const CHANGELOG = `# Changelog
 
@@ -51,6 +51,12 @@ describe('release script', () => {
       const hung = job('Run npx playwright install --with-deps --only-shell chromium', 'cancelled')
       expect(neverReachedTests(run(noMachine, noMachine, hung, { conclusion: 'skipped', steps: [] }), '')).toBe(true)
       expect(neverReachedTests(run(noMachine, job('Run npm test')), '')).toBe(false)
+    })
+
+    it('keeps asking for a machine longer than it retries a download', () => {
+      const noMachine: Job = { conclusion: 'cancelled', steps: [] }
+      expect(rerunLimit(run(noMachine).jobs)).toBe(8)
+      expect(rerunLimit(run(noMachine, job('Package')).jobs)).toBe(2)
     })
 
     it('leaves a test that ran out of time, and a run someone cancelled', () => {

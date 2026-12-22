@@ -20,6 +20,8 @@ import { findRun } from './release-artifacts.mjs'
 
 const EXPECTED_ASSETS = [/\.dmg$/, /\.zip$/, /^latest-mac\.yml$/, /\.AppImage$/, /\.deb$/, /^latest-linux\.yml$/, /^latest-mac\.yml\.sig$/, /^latest-linux\.yml\.sig$/]
 const MAX_RERUNS = 2
+/** A job waits about 15 minutes for a machine before GitHub gives up, so this is two hours of a shortage. */
+const MAX_RERUNS_NO_MACHINE = 8
 
 const compare = (a, b) => {
   const x = a.split('.').map(Number)
@@ -107,9 +109,9 @@ const PLAN = [
   'refuse unless on main, clean tree, package.json version = newest changelog heading',
   'list tags without a release (stop unless --allow-gap)',
   'confirm (unless --yes), then push the commit to release/<version>',
-  'wait for CI there: every check and both installers; re-run failed jobs that never reached a test: no machine, or a download error (at most twice)',
+  'wait for CI there: every check and both installers; re-run failed jobs that never reached a test: no machine, or a download error',
   'create the tag, and push it with main in one push',
-  'watch the release run; re-run failed jobs that never reached a test: no machine, or a download error (at most twice)',
+  'watch the release run; re-run failed jobs that never reached a test: no machine, or a download error',
   'check the release is published with its eight assets, and delete the candidate branch',
 ]
 
@@ -211,12 +213,23 @@ export function neverReachedTests(run, log) {
   return jobs.length > 0 && (!stopped.some((s) => s.conclusion === 'failure') || isTransientDownloadFailure(log))
 }
 
+/**
+ * How often a failed run may be re-run: longer when all that failed is jobs that never got a machine.
+ * @param {{ conclusion: string, steps: unknown[] }[]} jobs
+ * @returns {number}
+ */
+export function rerunLimit(jobs) {
+  const failed = jobs.filter((j) => j.conclusion === 'failure' || j.conclusion === 'cancelled')
+  return failed.every((j) => j.steps.length === 0) ? MAX_RERUNS_NO_MACHINE : MAX_RERUNS
+}
+
 /** Re-runs the failed jobs of a run that ended before any test (no machine, a download); false when it failed for real, or too often. */
 async function rerunIfNothingTested(id, attempt) {
   const log = spawnSync('gh', ['run', 'view', id, '--log-failed'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).stdout ?? ''
   const run = JSON.parse(gh('run', 'view', id, '--json', 'conclusion,jobs'))
-  if (!neverReachedTests(run, log) || attempt >= MAX_RERUNS) return false
-  step('retry', `GitHub gave no machine or a download failed; re-running failed jobs (${attempt + 1} of ${MAX_RERUNS})`)
+  const limit = rerunLimit(run.jobs)
+  if (!neverReachedTests(run, log) || attempt >= limit) return false
+  step('retry', `GitHub gave no machine or a download failed; re-running failed jobs (${attempt + 1} of ${limit})`)
   gh('run', 'rerun', id, '--failed')
   // Until GitHub has queued it, the run still reads as failed, which would spend the next attempt too.
   await awaitRun(() => [JSON.parse(gh('run', 'view', id, '--json', 'status'))].filter((r) => r.status !== 'completed'), fiveSeconds, 24)

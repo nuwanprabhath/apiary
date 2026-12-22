@@ -9,3 +9,4 @@ export function waitForCi(sha: string, list: () => { databaseId: number; status:
 export function outstanding(o: { issues: { number: number; title: string }[]; prs: { number: number; title: string }[]; due: string[]; compat?: string[] }): string[]
 export function push(refs: string[], run?: (cmd: string, args: string[], opts: { stdio: 'inherit' }) => { status: number | null }): string | null
 export function neverReachedTests(run: { conclusion: string; jobs: { conclusion: string; steps: { name: string; conclusion: string }[] }[] }, log: string): boolean
+export function rerunLimit(jobs: { conclusion: string; steps: unknown[] }[]): number
