@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { launchApiary, importAll, sidebarSession, expectStays, type Harness } from './helpers'
+import { openedOutside } from './openNothingOutside'
 
 /**
  * The diagnostic log, as the user meets it.
@@ -67,6 +68,9 @@ test('switching it on starts a log, and the folder is shown and can be emptied',
   await openDiagnostics()
   await expect(h.page.getByTestId('log-folder-path')).toHaveText(logDir())
   await expect(h.page.getByTestId('log-folder-size')).toContainText('file')
+  await h.page.getByTestId('log-open-folder').click()
+  // Caught by the harness: the folder never opens on the screen of whoever runs this.
+  await expect.poll(() => openedOutside(h.app)).toEqual([logDir()])
 
   const clearedAt = new Date().toISOString()
   await h.page.getByTestId('log-clear').click()

@@ -1,6 +1,7 @@
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { openNothingOutside } from '../e2e/openNothingOutside'
 
 const REPO = resolve(import.meta.dirname, '../..')
 
@@ -38,6 +39,7 @@ export async function launchHome(root: string, sshConfig: string, opts: { headed
       ...opts.env,
     },
   })
+  await openNothingOutside(app)
   const page = await app.firstWindow()
   await page.waitForLoadState('domcontentloaded')
   await page.locator('html[data-ready="true"]').waitFor({ state: 'attached' })

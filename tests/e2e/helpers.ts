@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { makeSession, type FixtureOptions } from '../fixtures/makeSession'
 import { git, makeRepoWithWorktree } from '../fixtures/gitRepo'
 import { STANDARD_SESSIONS as STD } from '../fixtures/standard'
+import { openNothingOutside } from './openNothingOutside'
 import type { PrivacyConsents, PrivacyFeature } from '@shared/domain/privacy'
 
 export interface Harness {
@@ -469,6 +470,7 @@ export async function launchApiary(
     ...launchTarget(userDataDir, electronArgs),
     env,
   })
+  await openNothingOutside(app)
   const page = await app.firstWindow()
   await page.waitForLoadState('domcontentloaded')
   await startTracing(app)
@@ -642,6 +644,7 @@ async function launchAgainst(h: Harness, extraEnv: Record<string, string> = {}):
     ...launchTarget(join(h.home, 'userdata'), h.electronArgs),
     env,
   })
+  await openNothingOutside(app)
   const page = await app.firstWindow()
   await page.waitForLoadState('domcontentloaded')
   await startTracing(app)
