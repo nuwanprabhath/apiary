@@ -277,6 +277,6 @@ export function createServices(options: ServicesOptions): Services {
   const service = new AppService({
     pty, store, git, vscode, images, search, terminals, catalog, actions, transcripts, chat, plugins, disposed,
   })
-  const knowledge = createKnowledge({ ...options.knowledge, dataDir, store, search, accounts, claudeBin: () => terminals.getClaudeBin(), privacyGate: options.privacyGate, backgroundTasks: (id) => transcripts.backgroundTaskList(id) })
+  const knowledge = createKnowledge({ ...options.knowledge, dataDir, store, search, accounts, claudeBin: () => terminals.getClaudeBin(), privacyGate: options.privacyGate, backgroundTasks: (id) => transcripts.backgroundTaskList(id), project: (path) => worktrees.resolveProject(path) })
   return { service, source, activeTabs, vscode, store, accounts, knowledge, git, catalog, terminals, backgroundTasks: (id: string) => transcripts.backgroundTaskList(id) }
 }

@@ -1,4 +1,5 @@
 import { homedir } from 'node:os'
+import type { ChatService } from '../chat/chatService'
 import { dirname, join } from 'node:path'
 import type { ProcessIsolation } from '../exec/processIsolation'
 import { BrowserWindow, webContents, type WebContents } from 'electron'
@@ -62,7 +63,7 @@ export function createResidents(o: {
   accounts: AccountService
   knowledge: Pick<KnowledgeParts, 'service' | 'digester'>
   tabRegistry: TabRegistry
-  service: { claudeBin: string | null; plugins: { usage: UsageFeed } }
+  service: { claudeBin: string | null; plugins: { usage: UsageFeed }; chat: Pick<ChatService, 'state' | 'terminalsOf'> }
   ipcState: { tabMover: { recentFirst(): readonly number[] } }
   windowManager: { windowNumberFor(webContentsId: number): number | null }
   /** The remote windows showing this machine at a home machine: where a resident's "open this session" goes first. */
@@ -132,6 +133,10 @@ export function createResidents(o: {
       ...(o.ciJobs !== undefined ? { ciJobs: o.ciJobs } : {}),
       ...(o.escalations !== undefined ? { escalations: () => o.escalations?.control ?? null } : {}),
       session: scoped.session,
+      isRunning: (id) => {
+        const state = o.service.chat.state(id)
+        return (state !== null && state.status !== 'exited') || o.service.chat.terminalsOf(id).length > 0
+      },
       openSession: (id) => { sendOpenSession(o.virtualContents.list(), front(), id) },
       openTabs: () => o.tabRegistry.list(),
       focusedWindow: () => {
@@ -176,6 +181,7 @@ export function scopeToAccount(
       topics: async (id) => (sees(id) ? knowledge.topics(id) : []),
       read: async (id, options) => (sees(id) ? knowledge.read(id, options) : null),
       jobs: async (id) => (sees(id) ? (await knowledge.jobs?.(id)) ?? null : null),
+      resumeFacts: async (id) => (sees(id) ? (await knowledge.resumeFacts?.(id)) ?? null : null),
     },
   }
 }

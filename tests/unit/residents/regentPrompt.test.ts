@@ -33,6 +33,13 @@ describe("Regent's prompt", () => {
     expect(named.filter((n) => !regents.has(n))).toEqual([])
   })
   for (const r of RULES) it(`says: ${r}`, () => { expect(regentPrompt()).toContain(r) })
+  it('says when to resume a session and when to start a new one', () => {
+    const p = regentPrompt()
+    expect(p).toContain('work in progress on this same task, or is recent')
+    expect(p).toContain('older than about a week AND large, or its branch is gone or merged')
+    expect(p).toContain('name the old session')
+    expect(p).toContain('When the owner names a session, use that one.')
+  })
   it('puts the proactive block before Memory', () => {
     const p = regentPrompt()
     expect(p.indexOf('Proactive work.')).toBeGreaterThan(p.indexOf('Slack tasks.'))

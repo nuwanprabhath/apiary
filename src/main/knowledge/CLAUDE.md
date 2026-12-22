@@ -49,3 +49,7 @@ whole across calls, and a proactive turn's output stays under what the owner's h
 **`jobs`** lists what a session runs besides its turns: the CronCreate jobs its transcript made and no
 CronDelete removed (`scheduledJobs.ts`, the id from the result's `toolUseResult`, decoded by `decodeEntry`),
 and its running background tasks (`TranscriptService.backgroundTaskList`). Regent reads it with `session_jobs`.
+
+**`resumeFacts`** (`resumeFacts.ts`) is what a resident is told before it resumes a session: age, size and
+branch. It reads only the transcript's last 256 KB, because a search asks for it per hit; the size falls
+back to the store's message count or file size. The folder's branch comes from the cached `WorktreeResolver`.

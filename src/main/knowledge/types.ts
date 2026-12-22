@@ -37,8 +37,21 @@ export interface SessionKnowledge {
   topics(sessionId: SessionId): Promise<SessionTopic[]>
   /** User and assistant text around a topic or the query's hits, else the tail; null for an unknown session. */
   read(sessionId: SessionId, options: ReadOptions): Promise<string | null>
+  /** What resuming the session would bring back; null for an unknown session. */
+  resumeFacts?(sessionId: SessionId): Promise<ResumeFacts | null>
   /** What the session runs besides its turns: jobs it scheduled (CronCreate) and background tasks still running; null for an unknown session. */
   jobs?(sessionId: SessionId): Promise<SessionJobs | null>
+}
+
+export interface ResumeFacts {
+  /** Epoch ms. */
+  lastActive: number
+  /** The context Claude last reported in tokens, else what the store holds; null when unknown. */
+  size: { unit: 'tokens' | 'messages' | 'bytes'; count: number } | null
+  /** The branch the session was last on. */
+  branch: string | null
+  /** How its folder differs from that now; null when it does not, or nothing can tell. */
+  folder: { state: 'gone' } | { state: 'moved'; branch: string } | null
 }
 
 export interface SessionJobs {

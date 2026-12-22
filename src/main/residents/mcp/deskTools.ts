@@ -3,6 +3,7 @@ import { asSessionId, type SessionId } from '@shared/domain/ids'
 import { titleShown } from '@shared/text'
 import { notProactive, withDesk, withWrite } from './deskGuard'
 import { ANSWER_PROMPT_DESCRIPTION, ANSWER_PROMPT_PROPERTIES, answerAsMessage, driveAnswer, parseAnswerPrompt, type AnswerArgs } from './answerPromptInput'
+import { resumedNote } from './resumeLine'
 import { sendAnswer } from './sendAnswer'
 import { folderLine, NAME_MAX, optionalWorktree, parseWorktree } from './worktreeInput'
 import { fail, ok, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
@@ -80,8 +81,9 @@ export const DESK_TOOLS: Tool[] = [
     run: (a, call, deps) => withWrite(deps, call.residentId, { kind: 'sendToSession', sessionId: a.sessionId, message: a.text }, a.offerId, async (d) => {
       const s = known(a.sessionId, deps)
       if (typeof s === 'string') return fail(s)
+      const resumed = await resumedNote(deps, s.id)
       const how = await d.drive.send(s.id, a.text, a.taskId)
-      return ok(sendAnswer(how, s.title))
+      return ok(sendAnswer(how, s.title, resumed))
     }),
   }),
   tool<AnswerArgs>({

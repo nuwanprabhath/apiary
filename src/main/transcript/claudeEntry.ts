@@ -53,7 +53,8 @@ export type ClaudeEntry = Common & (
     /** What a tool call's result recorded beside its text (`toolUseResult`): the job a CronCreate made. */
     toolUseResult: { id: string | undefined; humanSchedule: string | undefined; durable: boolean } | undefined
   }
-  | { type: 'assistant' }
+  /** `contextTokens`: what the model read to write this, so the context's size then; absent when unreported. */
+  | { type: 'assistant'; contextTokens?: number }
   | {
     type: 'attachment'
     attachment: { type: string | undefined; prompt: MessageContent; sourceUuid: string | undefined; origin: Origin | undefined } | undefined
@@ -96,6 +97,15 @@ function message(v: unknown): Message | undefined {
   return isRecord(v) ? { content: content(v.content) } : undefined
 }
 
+/** The context a message's `usage` reports: its input, cached or not; null when it reports none. */
+export function contextTokensOf(message: unknown): number | null {
+  const usage = isRecord(message) && isRecord(message.usage) ? message.usage : null
+  if (usage === null) return null
+  const n = (key: string): number => { const v = usage[key]; return typeof v === 'number' ? v : 0 }
+  const total = n('input_tokens') + n('cache_read_input_tokens') + n('cache_creation_input_tokens')
+  return total > 0 ? total : null
+}
+
 /** An entry already parsed from JSON (stream-json carries the same entries), or null for a non-object. */
 export function entryOf(value: unknown): ClaudeEntry | null {
   if (!isRecord(value)) return null
@@ -122,7 +132,10 @@ export function entryOf(value: unknown): ClaudeEntry | null {
           ? { id: stringField(e.toolUseResult.id), humanSchedule: stringField(e.toolUseResult.humanSchedule), durable: e.toolUseResult.durable === true }
           : undefined,
       }
-    case 'assistant': return { ...common, type: 'assistant' }
+    case 'assistant': {
+      const tokens = contextTokensOf(e.message)
+      return { ...common, type: 'assistant', ...(tokens !== null ? { contextTokens: tokens } : {}) }
+    }
     case 'attachment': {
       const a = e.attachment
       return {
