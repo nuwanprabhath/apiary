@@ -168,6 +168,15 @@ describe('Install and restart', () => {
     expect(backend.calls).toEqual(['needsPassword'])
   })
 
+  it('a check after Cancel keeps the file ready, and does not say it is installing', async () => {
+    const { service, backend } = await offered()
+    backend.sudoPassword = 'hunter2'
+    await service.prepareInstall()
+    service.dismiss()
+    await service.check({ manual: false })
+    expect(service.current()).toMatchObject({ phase: 'downloaded', installRequested: false, installError: null })
+  })
+
   it('the password never appears in any status it emits', async () => {
     const { service, backend, statuses } = await offered()
     backend.sudoPassword = 'correct-horse-7'

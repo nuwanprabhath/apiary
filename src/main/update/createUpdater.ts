@@ -3,6 +3,7 @@ import { UpdateService, type UpdateServiceOptions, type UpdateSettings } from '.
 import { decideCapability } from './capability'
 import { createUpdateBackend } from './electronUpdaterBackend'
 import { createFakeUpdateBackend } from './fakeBackend'
+import { createInstallerShelf, type InstallerShelf } from './downloadedInstallers'
 import { createPlatformInstaller, INSTALL_RESULT_FILE } from './platformInstaller'
 import { join } from 'node:path'
 import { IPC } from '@shared/api'
@@ -33,6 +34,17 @@ export function currentInstalledVersion(): Promise<string | null> {
     execPath: process.execPath,
     exec: installedExec,
     readFile: readTextFile,
+  })
+}
+
+/** The installers this Apiary downloaded, in the folder the backend downloads to. */
+function installerShelf(): InstallerShelf {
+  const userData = app.getPath('userData')
+  return createInstallerShelf({
+    platform: process.platform,
+    dir: app.getPath('downloads'),
+    recordFile: join(userData, 'downloaded-installers.json'),
+    quarantineOf: (path) => installedExec('xattr', ['-p', 'com.apple.quarantine', path], '/'),
   })
 }
 
@@ -102,12 +114,15 @@ export function createUpdater(
     ? undefined
     : { path: env.fakeUpdateFile, downloadDir: app.getPath('downloads'), installer }
 
+  // Never with a fake update: the shelf is the person's real download folder.
+  const installers = faking ? undefined : installerShelf()
   const service = new UpdateService({
+    ...(installers === undefined ? {} : { installers }),
     currentVersion: app.getVersion(),
     capabilityInput,
     backend: faking
       ? createFakeUpdateBackend({ fake, fakeMode, fakeFile })
-      : createUpdateBackend({ repo, platform: process.platform, arch: process.arch }, installer),
+      : createUpdateBackend({ repo, platform: process.platform, arch: process.arch, ...(installers === undefined ? {} : { recordDownload: installers.record }) }, installer),
     settings: readUpdateSettings,
     saveSettings: (patch) => {
       if (patch.skippedVersion !== undefined) {
@@ -165,7 +180,7 @@ export async function runCommandLineUpdate(
     : { path: env.fakeUpdateFile, downloadDir: app.getPath('downloads'), installer }
   const backend = faking
     ? createFakeUpdateBackend({ fake, fakeMode: env.fakeUpdateMode, fakeFile })
-    : createUpdateBackend({ repo: 'nuwanprabhath/apiary', platform: process.platform, arch: process.arch }, installer)
+    : createUpdateBackend({ repo: 'nuwanprabhath/apiary', platform: process.platform, arch: process.arch, recordDownload: installerShelf().record }, installer)
   const userData = app.getPath('userData')
   const settings = createSettingsStore(join(userData, 'settings.json')).load()
   return cliUpdate({

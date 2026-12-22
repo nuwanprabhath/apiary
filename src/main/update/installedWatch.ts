@@ -1,6 +1,5 @@
 import { errorMessage } from '@shared/errors'
 import { log } from '../log/logger'
-import type { UpdateServiceOptions } from './updateService'
 import { isNewer } from './versions'
 
 /** First look at the installed version after launch, then every `INSTALLED_CHECK_INTERVAL_MS`. */
@@ -9,11 +8,18 @@ export const INSTALLED_CHECK_INTERVAL_MS = 10 * 60_000
 /** A window gaining focus checks at most this often. */
 export const INSTALLED_FOCUS_THROTTLE_MS = 60_000
 
-export interface InstalledWatchOptions {
+/** The clock the updater runs on, injected so tests can drive time. */
+export interface UpdateTimers {
+  setTimeout: (fn: () => void, ms: number) => NodeJS.Timeout | number
+  clearTimeout: (handle: NodeJS.Timeout | number) => void
+  now: () => number
+}
+
+interface InstalledWatchOptions {
   currentVersion: string
   /** Undefined where nothing on disk can be compared: then the watch never finds anything. */
-  read: UpdateServiceOptions['installedVersion']
-  timers: NonNullable<UpdateServiceOptions['timers']>
+  read: (() => Promise<string | null>) | undefined
+  timers: UpdateTimers
   /** After every read, and when the notice is dismissed. */
   onChange: () => void
 }

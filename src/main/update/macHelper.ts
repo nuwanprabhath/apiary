@@ -11,7 +11,7 @@ import { HELPER_GO_FILE, HELPER_STATUS_FILE, macInstallScript, sudoWithStdin, ty
 
 /** The copy is hundreds of MB, and took over 30 s on a busy Mac. */
 const COPY_TIMEOUT_MS = 10 * 60_000
-const POLL_MS = 200
+const HELPER_POLL_MS = 200
 
 /** `go` lets the helper swap the new version in once Apiary has quit; without it nothing is replaced. */
 export type CopyOutcome = { ok: true; go: () => void } | Extract<InstallOutcome, { ok: false }>
@@ -54,6 +54,6 @@ async function helperStatus(dir: string, exited: () => boolean, timeoutMs: numbe
     if (text?.startsWith('failed ') === true) return text.slice('failed '.length)
     if (gone) return 'The install helper stopped before the new version was copied.'
     if (Date.now() >= until) return 'Copying the new version took too long, so it was not installed.'
-    await new Promise((resolve) => { setTimeout(resolve, POLL_MS) })
+    await new Promise((resolve) => { setTimeout(resolve, HELPER_POLL_MS) })
   }
 }

@@ -81,7 +81,7 @@ export const DEFAULT_SETTINGS = DEFAULT_SETTINGS_PAYLOAD
 
 const DEFAULT_UPDATE: FakeState['update'] = {
   phase: 'idle',
-  capability: { kind: 'assisted', reason: 'Unsigned build — macOS will not let an app replace itself, so Install and restart replaces it with a helper once Apiary has quit.' },
+  capability: { kind: 'assisted', reason: 'Unsigned build — macOS will not let an app replace itself, so Install and restart replaces it with a helper while Apiary restarts.' },
   currentVersion: '1.24.1',
   availableVersion: null,
   releaseNotes: null,

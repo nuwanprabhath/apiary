@@ -94,11 +94,11 @@ it runs is a pure function in `installCommands.ts`.
 - **An old Apiary opened during the swap** (from the Dock, in the moment after the quit) would hold
   the single-instance lock while its bundle is replaced under it. So before anything is restored,
   `replacedAtStart` compares this process with the bundle on disk and starts that one when it is
-  newer. When the disk still holds this version but `restart-reason.json` says an update is under way
-  (under 2 minutes old), it waits up to 30 s for the swap or for the helper's failure. The one it starts carries
+  newer. When the disk still holds this version but the restart reason
+  (`peekRestartReason`, under 2 minutes old) says an update is under way, it waits up to 30 s for the swap or for the helper's failure. The one it starts carries
   `HANDED_OVER_SWITCH` and never hands over, so it cannot loop. It is never asked later: once windows
   are open the banner offers the restart.
-- **Where the password goes.** Only to sudo's stdin (`runWithInput`, `launchDetachedWithInput` in
+- **Where the password goes.** Only to sudo's stdin (`runWithInput`, `launchHelper` in
   `main/exec`). Never into argv, a file, a log line or `UpdateStatusPayload`;
   `tests/unit/platformInstaller.test.ts` runs an install with a known password and checks the log
   and every status. The renderer clears it from React state as soon as it is sent.
@@ -106,6 +106,17 @@ it runs is a pure function in `installCommands.ts`.
   its password goes to the work machine's sudo over the paired connection.
 - `APIARY_FAKE_UPDATE_FILE` makes the fake backend "download" a real installer, so the real install
   path can run in a test.
+
+## Old installers are deleted
+
+`installerCleanup.ts` says which downloads are no use any more: older than a release that took over the
+offer, skipped, already installed, and at start all that is not newer than this Apiary and all but the
+newest of the rest. The file on offer or kept for a retry stays. `downloadedInstallers.ts` is the only
+way one is deleted, and only with proof that Apiary downloaded it: a plain file, a release installer's
+exact name, in the download folder, and on a Mac the quarantine value `setQuarantine` wrote (its third
+field is `Apiary`; a browser's names the browser), on Linux a record of that very file, kept
+under userData (a .deb downloaded before the record existed has no proof, so it stays).
+A fake update gets no shelf: the folder would be the person's own Downloads.
 
 ## The command-line update (`apiary --update`)
 

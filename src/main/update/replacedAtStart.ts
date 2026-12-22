@@ -6,7 +6,7 @@ import { isNewer } from './versions'
 export const SWAP_WAIT_MS = 30_000
 /** An update restart marked longer ago than this is not one in progress. */
 export const SWAP_FRESH_MS = 2 * 60_000
-const POLL_MS = 250
+const SWAP_POLL_MS = 250
 
 const realSleep = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms) })
 
@@ -51,6 +51,6 @@ export async function replacedAtStart(deps: ReplacedAtStartDeps): Promise<boolea
     const swapping = last === null && pending !== null && isNewer(currentVersion, pending.to)
       && Math.abs(now() - pending.at) < SWAP_FRESH_MS
     if (!swapping || now() >= until) return false
-    await sleep(POLL_MS)
+    await sleep(SWAP_POLL_MS)
   }
 }

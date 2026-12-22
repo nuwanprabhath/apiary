@@ -129,6 +129,19 @@ function writeHashed(
   })
 }
 
+/**
+ * The file name to save a feed's `url` under. It is remote data: a name of `..%2F..%2FLibrary%2Fx.dmg`
+ * would escape the download folder. A name that `basename` had to strip is refused, not corrected.
+ */
+function plainFileName(url: string, version: string): string {
+  const decoded = decodeURIComponent(url.split('/').pop() ?? `Apiary-${version}`)
+  const name = basename(decoded)
+  if (name === '' || name !== decoded || name.startsWith('.')) {
+    throw new Error('The release metadata named an installer file that is not a plain filename')
+  }
+  return name
+}
+
 /** `installer` does the installing for Install and restart; this backend finds and verifies what it installs. */
 export function createUpdateBackend(opts: BackendOptions, installer: PlatformInstaller): UpdateBackend {
   // Never install on quit: it would behave differently per platform.
@@ -183,13 +196,7 @@ export function createUpdateBackend(opts: BackendOptions, installer: PlatformIns
 
       const dir = opts.downloadDir ?? app.getPath('downloads')
       await mkdir(dir, { recursive: true })
-      // The feed's `url` is remote data: a name of `..%2F..%2FLibrary%2Fx.dmg` would escape `dir`.
-      // A name that `basename` had to strip is refused, not corrected.
-      const decoded = decodeURIComponent(file.url.split('/').pop() ?? `Apiary-${latest.version}`)
-      const name = basename(decoded)
-      if (name === '' || name !== decoded || name.startsWith('.')) {
-        throw new Error('The release metadata named an installer file that is not a plain filename')
-      }
+      const name = plainFileName(file.url, latest.version)
       const target = join(dir, name)
 
       // Downloaded into a private temporary directory and moved into `dir` only once verified, so
@@ -223,6 +230,7 @@ export function createUpdateBackend(opts: BackendOptions, installer: PlatformIns
         })
       }
 
+      await opts.recordDownload?.(target)
       verifiedSha512ByPath.set(target, file.sha512)
       installer.recordVerified(target, file.sha512)
       return target
