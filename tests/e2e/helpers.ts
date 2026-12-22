@@ -1,6 +1,6 @@
 import { _electron as electron, expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import type { ChildProcess } from 'node:child_process'
-import { mkdtempSync, mkdirSync, rmSync, realpathSync, writeFileSync, chmodSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -97,6 +97,8 @@ function launchEnv(home: string, extra: Record<string, string>): Record<string, 
 
 /** The repository root, which holds the built app's `package.json` and `out/`. */
 const APP_DIR = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..')
+/** The stand-in login shell and the default stand-in `claude`. */
+const SHELL_FIXTURES = join(APP_DIR, 'tests', 'fixtures', 'shell')
 
 /**
  * What to launch: the built app in `out/` through Electron, or — when `APIARY_E2E_EXECUTABLE` is
@@ -415,23 +417,15 @@ export async function launchApiary(
   } else if (opts.claudeBin !== undefined) {
     claudeBin = opts.claudeBin
   } else {
-    claudeBin = join(home, 'fake-claude.sh')
-    // Takes the alternate screen first, as claude does as it starts: `sendPrompt` waits for that
-    // (`whenQuiet`), and a shell that never took it made every prompt wait out the 20 s cap.
-    writeFileSync(claudeBin, '#!/bin/sh\nprintf \'\\033[?1049h\'\nexec "${SHELL:-/bin/bash}" -l\n')
-    chmodSync(claudeBin, 0o755)
+    claudeBin = join(SHELL_FIXTURES, 'fake-claude-shell.sh')
   }
   // Every terminal and chat starts through `$SHELL -l`, which read the developer's own profile (nvm
   // and the rest): 0.4 s a start on an idle Mac, up to 39 s on a loaded one, and specs timed out
   // waiting for a claude to start. A stand-in named `bash` runs bash with the throwaway home, so only
   // the shells change, never Electron's `HOME` (the macOS keychain is found through it). A real
-  // `claude` (`claudeBin: null`) keeps the real shell, which is what puts it on PATH.
-  const shell = join(home, 'bin', 'bash')
-  if (claudeBin !== null) {
-    mkdirSync(join(home, 'bin'), { recursive: true })
-    writeFileSync(shell, `#!/bin/sh\nHOME=${JSON.stringify(home)} exec /bin/bash "$@"\n`)
-    chmodSync(shell, 0o755)
-  }
+  // `claude` (`claudeBin: null`) keeps the real shell, which is what puts it on PATH. One committed
+  // file, never one written per launch: a virus scanner checks each new script the first time it runs
+  // (291 ms against 27 ms for a known one, 877 ms against 78 ms with 24 starting at once).
   // The Claude usage plugin asks for consent in a dialog on first launch (ADR-0019); left on, that
   // dialog would sit over every spec's window. Only statusBar.spec turns it on, to test the question.
   mkdirSync(userDataDir, { recursive: true })
@@ -464,7 +458,7 @@ export async function launchApiary(
     ...(opts.sshConfig !== undefined ? { APIARY_SSH_CONFIG: opts.sshConfig } : {}),
     ...(opts.windowChrome !== undefined ? { APIARY_WINDOW_CHROME: opts.windowChrome } : {}),
     APIARY_FAKE_CODE_LOG: vsCodeLog,
-    ...(claudeBin !== null ? { SHELL: shell } : {}),
+    ...(claudeBin !== null ? { SHELL: join(SHELL_FIXTURES, 'bash'), APIARY_E2E_HOME: home } : {}),
     ...packagedIsolationEnv(home, opts.configRoot ?? home),
     ...opts.extraEnv,
   })
@@ -798,9 +792,9 @@ export async function pinRow(row: Locator): Promise<void> {
  *  happen; the one implementation is `fixtures/stays.ts`. */
 /**
  * How long a spec waits for a `claude` stand-in it wrote itself to start. macOS and a virus scanner check
- * each new script the first time it runs: 0.3 s when idle, over 15 s with four apps launching at once.
+ * each new script the first time it runs: 0.3 s when idle, over 30 s with four apps launching at once.
  */
-export const FIRST_START_MS = 30_000
+export const FIRST_START_MS = 60_000
 
 export { stays as expectStays } from '../fixtures/stays'
 

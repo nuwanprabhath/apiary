@@ -19,7 +19,7 @@ import { join } from 'node:path'
 const args = process.argv.slice(2)
 // Run in a terminal (no stream-json), it takes the screen as claude's TUI does; until a `tui` pty
 // shows that, `sendPrompt` waits out its whole 20 s cap before writing.
-if (process.stdout.isTTY && !args.includes('--input-format')) process.stdout.write('\u001b[?1049h')
+if (process.stdout.isTTY && !args.includes('--input-format')) process.stdout.write('\u001b[?1049hfake claude is up\r\n')
 // `--session-id <id>` starts a new session under that id and writes its file from the first message, as claude does.
 const fresh = args.includes('--session-id')
 let sessionId = args.includes('--resume') ? args[args.indexOf('--resume') + 1] : fresh ? args[args.indexOf('--session-id') + 1] : randomUUID()

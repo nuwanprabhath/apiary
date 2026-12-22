@@ -1,0 +1,3 @@
+#!/bin/sh
+# The login shell of an e2e run: bash with the throwaway home, never the developer's own profile.
+HOME="$APIARY_E2E_HOME" exec /bin/bash "$@"

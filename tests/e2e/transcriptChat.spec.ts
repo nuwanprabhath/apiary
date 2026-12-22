@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
-import { launchApiary, importAll, sidebarSession, clickCancelledLink, type Harness } from './helpers'
+import { FIRST_START_MS, launchApiary, importAll, sidebarSession, clickCancelledLink, type Harness } from './helpers'
 import { STANDARD_SESSIONS } from '../fixtures/standard'
 
 /**
@@ -27,7 +27,7 @@ test('a message sent from the transcript is answered there, tools, a permission 
 
   await h.page.getByTestId('composer-input').fill('hello from the chat')
   await h.page.getByTestId('composer-input').press('Enter')
-  await expect(h.page.getByTestId('chat-text').last()).toContainText('You said: hello from the chat')
+  await expect(h.page.getByTestId('chat-text').last()).toContainText('You said: hello from the chat', { timeout: FIRST_START_MS })
   await expect(h.page.getByTestId('chat-user').last()).toContainText('hello from the chat')
   // Nothing picked and no Claude settings choosing a mode: it started in Auto, not Manual.
   await expect(h.page.getByTestId('composer-mode')).toHaveAttribute('data-mode', 'auto')
@@ -82,10 +82,13 @@ test('the model button shows what claude says it is running, and changes its eff
 })
 
 test('a session moves from its terminal to the chat and back again', async () => {
+  test.setTimeout(120_000) // room for its first-start waits
   await sidebarSession(h.page, 'Fix CSV export bug').click()
   await h.page.getByTestId('resume-button').click()
   await expect(h.page.getByTestId('view-terminal')).toHaveAttribute('data-active', 'true')
 
+  // A terminal whose claude has not started yet is quiet too, and turns busy as claude draws its screen.
+  await expect(h.page.getByTestId('terminal-session')).toContainText('fake claude is up', { timeout: FIRST_START_MS })
   // Sending from the transcript moves it to the chat once the terminal's claude is idle (a busy
   // one keeps the session, and gets the message typed into it): the terminal's claude is stopped.
   await expect.poll(() => h.page.evaluate(
@@ -95,7 +98,7 @@ test('a session moves from its terminal to the chat and back again', async () =>
   await h.page.getByTestId('view-transcript').click()
   await h.page.getByTestId('composer-input').fill('over to the chat')
   await h.page.getByTestId('composer-input').press('Enter')
-  await expect(h.page.getByTestId('chat-text').last()).toContainText('You said: over to the chat')
+  await expect(h.page.getByTestId('chat-text').last()).toContainText('You said: over to the chat', { timeout: FIRST_START_MS })
   await expect(h.page.getByTestId('view-terminal')).toHaveCount(0)
 
   // And back: the button resumes it in the terminal, which stops the chat.
