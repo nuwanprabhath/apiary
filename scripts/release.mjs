@@ -212,12 +212,14 @@ export function neverReachedTests(run, log) {
 }
 
 /** Re-runs the failed jobs of a run that ended before any test (no machine, a download); false when it failed for real, or too often. */
-function rerunIfNothingTested(id, attempt) {
+async function rerunIfNothingTested(id, attempt) {
   const log = spawnSync('gh', ['run', 'view', id, '--log-failed'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).stdout ?? ''
   const run = JSON.parse(gh('run', 'view', id, '--json', 'conclusion,jobs'))
   if (!neverReachedTests(run, log) || attempt >= MAX_RERUNS) return false
   step('retry', `GitHub gave no machine or a download failed; re-running failed jobs (${attempt + 1} of ${MAX_RERUNS})`)
   gh('run', 'rerun', id, '--failed')
+  // Until GitHub has queued it, the run still reads as failed, which would spend the next attempt too.
+  await awaitRun(() => [JSON.parse(gh('run', 'view', id, '--json', 'status'))].filter((r) => r.status !== 'completed'), fiveSeconds, 24)
   return true
 }
 
@@ -230,7 +232,7 @@ async function watchRelease(tag) {
     if (run === null) fail(`no release run started for ${tag} within 3 minutes`)
     const id = String(run.databaseId)
     if (watchRun(id) === 0) return
-    if (!rerunIfNothingTested(id, attempt)) fail(`the release run failed (gh run view ${id} --log-failed)`)
+    if (!(await rerunIfNothingTested(id, attempt))) fail(`the release run failed (gh run view ${id} --log-failed)`)
   }
 }
 
@@ -243,7 +245,7 @@ async function passCandidate(sha, branch) {
   for (let attempt = 0; ; attempt++) {
     const why = await waitForCi(sha, ciRuns, watchRun)
     if (why === null) return
-    if (!rerunIfNothingTested(String(ciRuns()[0]?.databaseId), attempt)) fail(why)
+    if (!(await rerunIfNothingTested(String(ciRuns()[0]?.databaseId), attempt))) fail(why)
   }
 }
 
