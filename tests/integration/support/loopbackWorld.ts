@@ -273,7 +273,7 @@ export async function buildLoopbackWorld(
     // The node the test runs on: the loopback never asks the machine's login shell.
     node: new NodeProbe(() => Promise.resolve(process.execPath), '/bin/sh', () => Promise.resolve(null)),
     settingsService: settings, paths: { residentsDir: join(home, 'residents') }, store: built.store, accounts, knowledge: built.knowledge, tabRegistry,
-    service: { claudeBin: FAKE_CLAUDE, plugins: service.plugins }, ipcState, windowManager: { windowNumberFor: (id) => (id === fakeContents.id ? THIS_WINDOW.number : null) }, version: '0.0.0',
+    service: { claudeBin: FAKE_CLAUDE, plugins: service.plugins, chat: service.chat }, ipcState, windowManager: { windowNumberFor: (id) => (id === fakeContents.id ? THIS_WINDOW.number : null) }, version: '0.0.0',
     virtualContents: extras.virtualContents ?? { list: () => [] },
     resourcesDir: resolveResourcesDir({ packaged: false, resourcesPath: '', appPath: process.cwd() }),
   })

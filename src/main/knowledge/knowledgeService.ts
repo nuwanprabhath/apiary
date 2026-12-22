@@ -7,7 +7,8 @@ import type { SessionStore, StoredSession } from '../store/sessionStore'
 import { renderLine } from './digester'
 import type { KnowledgeStore } from './knowledgeStore'
 import { BestWindows, countNewlines, forwardLines, readTranscriptTail, withSource } from './readWindow'
-import type { ReadOptions, SessionJobs, SessionKnowledge, SessionTopic } from './types'
+import type { ReadOptions, ResumeFacts, SessionJobs, SessionKnowledge, SessionTopic } from './types'
+import { resumeFacts, type ProjectLookup } from './resumeFacts'
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import { scheduledJobs } from './scheduledJobs'
 import { readLastAnswer } from './lastAnswer'
@@ -36,7 +37,14 @@ export class KnowledgeService implements SessionKnowledge {
     residentsDir?: string
     /** The session's running background tasks (`TranscriptService.backgroundTaskList`); absent lists none. */
     backgroundTasks?: (sessionId: SessionId) => Promise<BackgroundTask[]>
+    /** How a session's folder is now; absent says nothing about it. */
+    project?: ProjectLookup
   }) {}
+
+  async resumeFacts(sessionId: SessionId): Promise<ResumeFacts | null> {
+    const session = this.deps.store.getSession(sessionId)
+    return session === null ? null : resumeFacts(session, this.deps.project)
+  }
 
   async jobs(sessionId: SessionId): Promise<SessionJobs | null> {
     const session = this.deps.store.getSession(sessionId)

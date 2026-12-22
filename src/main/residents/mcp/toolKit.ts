@@ -25,6 +25,8 @@ export interface ToolDeps {
   knowledge: SessionKnowledge | null
   /** A session Apiary knows (in the session store, not deleted), by id; null for any other id. */
   session(id: string): { title: string } | null
+  /** Whether the session has a chat or a terminal running; absent where nothing can tell. */
+  isRunning?(id: SessionId): boolean
   /** Asks the windows to show the session (`openSessionRequested`). */
   openSession(id: SessionId): void
   /** Every open tab, as the windows last reported them, and the window in front. */

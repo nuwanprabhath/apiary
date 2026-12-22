@@ -4,6 +4,7 @@ import { ClaudeOneShot } from '../claude/claudeOneShot'
 import { Digester } from '../knowledge/digester'
 import { KnowledgeService } from '../knowledge/knowledgeService'
 import { KnowledgeStore } from '../knowledge/knowledgeStore'
+import type { ProjectLookup } from '../knowledge/resumeFacts'
 import type { SearchService } from '../search/searchService'
 import type { SessionStore } from '../store/sessionStore'
 import type { PrivacyGate } from '../privacy/privacyGate'
@@ -32,6 +33,8 @@ export interface KnowledgeInputs extends KnowledgePaths {
   privacyGate?: PrivacyGate
   /** The session's running background tasks, for `read`'s neighbour `jobs`. */
   backgroundTasks?: (sessionId: SessionId) => Promise<BackgroundTask[]>
+  /** `WorktreeResolver.resolveProject`, for how a session's folder is now. */
+  project?: ProjectLookup
 }
 
 /**
@@ -42,7 +45,7 @@ export function createKnowledge(inputs: KnowledgeInputs): KnowledgeParts {
   const store = new KnowledgeStore(inputs.knowledgeDbPath ?? join(inputs.dataDir, 'knowledge.db'))
   return {
     store,
-    service: new KnowledgeService({ store: inputs.store, search: inputs.search, knowledge: store, residentsDir: inputs.residentsDir ?? join(inputs.dataDir, 'residents'), ...(inputs.backgroundTasks !== undefined ? { backgroundTasks: inputs.backgroundTasks } : {}) }),
+    service: new KnowledgeService({ store: inputs.store, search: inputs.search, knowledge: store, residentsDir: inputs.residentsDir ?? join(inputs.dataDir, 'residents'), ...(inputs.backgroundTasks !== undefined ? { backgroundTasks: inputs.backgroundTasks } : {}), ...(inputs.project !== undefined ? { project: inputs.project } : {}) }),
     digester: new Digester({
       store,
       sessions: () => inputs.store.visibleSessions().map((s) => ({

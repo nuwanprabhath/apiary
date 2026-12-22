@@ -1,7 +1,7 @@
 import { errorMessage } from '@shared/errors'
 import { agentTime } from '@shared/time'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
-import type { ResidentAttention, SessionHit } from '@shared/domain/residents'
+import type { ResidentAttention } from '@shared/domain/residents'
 import { fenceLine } from '@shared/text'
 import type { SessionJobs } from '../../knowledge/types'
 import type { ResidentCapability } from '../kinds'
@@ -11,6 +11,7 @@ import { NOTIFY_TOOLS } from './notifyTools'
 import { ESCALATION_TOOLS } from './escalationTools'
 import { GITLAB_TOOLS } from './gitlabTools'
 import { PROACTIVE_TOOLS } from './proactiveTools'
+import { hitLines, readHeading } from './resumeLine'
 import { fail, intIn, ok, text, tool, type Tool, type ToolDeps } from './toolKit'
 
 const NO_INDEX = 'The session index is not available.'
@@ -31,13 +32,6 @@ function knownSession(args: Record<string, unknown>, deps: ToolDeps): { id: Sess
 
 const sessionIdSchema = { sessionId: { type: 'string', description: 'A session id from find_sessions.' } }
 
-function hitLine(hit: SessionHit): string {
-  const where = [hit.folder, hit.branch].filter((s) => s !== null && s !== '').join(' · ')
-  const why = hit.topic !== null ? `${hit.reason}: ${hit.topic}` : hit.reason
-  const snippet = hit.snippet !== null ? ` — ${hit.snippet}` : ''
-  return `- ${hit.title} (id: ${hit.sessionId}) · ${where} · last active ${agentTime(hit.lastActive)} · ${why}${snippet}`
-}
-
 /** A session's jobs and tasks, one line each; what the session wrote is fenced. */
 function jobsText(j: SessionJobs): string {
   const scheduled = j.scheduled.map((c) => `- ${c.id} · ${c.schedule}${c.recurring ? ', repeats' : ', once'}${c.durable ? '' : ', ends with that claude'}: ${fenceLine(c.prompt, 160)}`)
@@ -52,7 +46,7 @@ const SESSION_TOOLS: Tool[] = [
   tool<{ query: string; limit: number }>({
     name: 'find_sessions',
     capability: 'sessions.read',
-    description: 'Find the user\'s Claude Code sessions by a reference (!123, #45, ABC-12, an MR or issue URL), a topic, words in the conversation, or a title, branch or folder. Ranked, best first.',
+    description: 'Find the user\'s Claude Code sessions by a reference (!123, #45, ABC-12, an MR or issue URL), a topic, words in the conversation, or a title, branch or folder. Ranked, best first, each with its age, size and branch.',
     inputSchema: {
       type: 'object',
       properties: { query: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: FIND_LIMIT } },
@@ -67,7 +61,7 @@ const SESSION_TOOLS: Tool[] = [
     run: async ({ query, limit }, _call, deps) => {
       if (deps.knowledge === null) return fail(NO_INDEX)
       const hits = await deps.knowledge.find(query, limit)
-      return ok(hits.length === 0 ? 'No sessions matched.' : hits.map(hitLine).join('\n'))
+      return ok(hits.length === 0 ? 'No sessions matched.' : await hitLines(hits, deps))
     },
   }),
   tool<{ id: SessionId }>({
@@ -133,7 +127,7 @@ const SESSION_TOOLS: Tool[] = [
       if (body === null) return fail(`Could not read ${session.title}.`)
       const waiting = deps.desk?.()?.drive.waitingOn?.(session.id) ?? null
       const head = waiting === null ? '' : `Waiting on: ${waiting}\n`
-      return ok(`${head}${body.slice(0, options.maxChars)}`)
+      return ok(`${await readHeading(deps, session.id, session.title)}${head}${body.slice(0, options.maxChars)}`)
     },
   }),
   tool<{ id: SessionId }>({

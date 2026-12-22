@@ -1,6 +1,7 @@
 import {
   isChatEffort, type ChatCommand, type ChatDecision, type ChatEffort, type ChatElicitation, type ChatElicitationField, type ChatModelInfo, type ChatPermissionRequest, type ChatState,
 } from '@shared/domain/chat'
+import { contextTokensOf } from '../transcript/claudeEntry'
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import { answersProblem, ASK_USER_QUESTION } from '@shared/askQuestion'
 import { toMessage } from '../transcript/transcriptReader'
@@ -217,14 +218,6 @@ export function appliedOf(response: unknown): { model: string | null; effort: Ch
   return { model, effort }
 }
 
-function contextOf(message: Line | undefined): number | null {
-  const usage = message?.usage as Record<string, unknown> | undefined
-  if (usage === undefined) return null
-  const n = (k: string): number => (typeof usage[k] === 'number' ? usage[k] : 0)
-  const total = n('input_tokens') + n('cache_read_input_tokens') + n('cache_creation_input_tokens')
-  return total > 0 ? total : null
-}
-
 function windowOf(result: Line): number | null {
   const usage = result.modelUsage as Record<string, { contextWindow?: unknown }> | undefined
   if (usage === undefined) return null
@@ -364,7 +357,7 @@ export function reduce(state: ChatState, event: Line, now: number = Date.now()):
       }
       // A whole block has arrived, so what was being streamed for it is now in `live`. A thinking
       // block keeps how long it took, which the session file never records.
-      const used = contextOf(event.message as Line | undefined)
+      const used = contextTokensOf(event.message)
       const since = state.streaming?.thinkingSince ?? null
       const thoughts = message.blocks.some((b) => b.type === 'thinking') && since !== null
         ? { ...state.thoughts, [message.uuid]: { seconds: Math.max(1, Math.round((now - since) / 1000)), tokens: state.streaming?.thinkingTokens ?? null } }
