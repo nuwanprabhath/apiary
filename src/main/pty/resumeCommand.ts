@@ -85,10 +85,10 @@ export function buildNewSessionCommand(opts: { claudeBin?: string } = {}, extra?
  */
 export function buildChatCommand(
   sessionId: string,
-  opts: { claudeBin?: string; model?: string; permissionMode?: string; effort?: string; fresh?: true; policy?: LaunchPolicy } = {},
+  opts: { claudeBin?: string; model?: string; permissionMode?: string; effort?: string; fresh?: true; forkOf?: string; policy?: LaunchPolicy } = {},
   extra?: LaunchExtra,
 ): string {
-  if (!UUID_RE.test(sessionId)) throw new Error(`Invalid session id: ${sessionId}`)
+  for (const id of [sessionId, opts.forkOf]) if (id !== undefined && !UUID_RE.test(id)) throw new Error(`Invalid session id: ${id}`)
   const SAFE = /^[a-zA-Z][a-zA-Z0-9.-]{0,63}$/
   const bin = opts.claudeBin ? shellQuote(opts.claudeBin) : 'claude'
   const flags = [
@@ -111,6 +111,7 @@ export function buildChatCommand(
     flags.push(`--permission-mode ${mode}`)
   }
   if (opts.policy !== undefined) flags.push(...policyFlags(opts.policy))
-  // `fresh` starts a session that does not exist yet under this id.
-  return `exec ${bin} ${flags.join(' ')}${playbookFlags(extra)} ${opts.fresh === true ? '--session-id' : '--resume'} ${sessionId}`
+  // `fresh` starts a session that does not exist yet under this id; `forkOf` copies that session into it.
+  const session = opts.forkOf !== undefined ? `--resume ${opts.forkOf} --fork-session --session-id` : opts.fresh === true ? '--session-id' : '--resume'
+  return `exec ${bin} ${flags.join(' ')}${playbookFlags(extra)} ${session} ${sessionId}`
 }

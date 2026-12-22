@@ -7,6 +7,9 @@ export interface DriveControl {
   folders(): { id: string; name: string; branch: string | null; isRepo: boolean; worktreeOf: string | null }[]
   /** `task` makes the session watched for that task. */
   send(sessionId: SessionId, text: string, task: string | null): Promise<SendResult>
+  /** Sends to a chat on a new fork of the session, which stays untouched; the fork's id. `task` tracks the fork. */
+  sendToFork(sessionId: SessionId, text: string, task: string | null): Promise<SessionId>
+  isWatched(sessionId: SessionId): boolean
   /** `title`: the session's name in the sidebar and in tool answers, instead of its first message. */
   start(folderId: string, text: string, worktree: WorktreeCreateRequest | null, task: string | null, title?: string | null): Promise<{ sessionId: SessionId; folderName: string }>
   interrupt(sessionId: SessionId): void

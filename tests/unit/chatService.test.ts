@@ -11,6 +11,8 @@ import { WindowAttachments, type SendTarget } from '../../src/main/windows/windo
 import type { ChatLifecycle, ChatPush, ChatState } from '@shared/domain/chat'
 import { asAccountId, asPtyId, asSessionId } from '@shared/domain/ids'
 import { stubAccounts, WORK } from '../fixtures/launchAccounts'
+import type { LiveClaude } from '../../src/main/claude/live/liveSessionDetector'
+import { SessionOpenElsewhereError } from '../../src/main/chat/openElsewhere'
 import type { ClaudeOneShot, OneShotRequest } from '../../src/main/claude/claudeOneShot'
 
 const A = asSessionId('11111111-1111-4111-8111-111111111111')
@@ -73,7 +75,8 @@ function setup(overrides: Partial<ChatServiceDeps> = {}) {
   }
   const resume = vi.fn(async () => {})
   const respawn = vi.fn(async () => {})
-  const checkConflict = vi.fn(async () => null)
+  const elsewhere = vi.fn(async (_id: string): Promise<LiveClaude | null> => null)
+  const continues = vi.fn()
   const activityChanged = vi.fn()
   const prepare = vi.fn((_cwd: string, _key: string): Promise<{ mcpConfigPath: string; playbooks: boolean } | null> => Promise.resolve(null))
   const deps = {
@@ -82,14 +85,14 @@ function setup(overrides: Partial<ChatServiceDeps> = {}) {
     chats, pty, resolver, store, attachments, configRoot: dir, activityChanged, accounts, sessionAccountsChanged,
     announce: (c: ChatLifecycle) => { announced.push(c) },
     terminals: { resume, respawn },
-    catalog: { checkConflict },
+    elsewhere, continues,
     transcripts: { runningBackgroundTasks: async () => 0 },
     terminalsOn: () => [],
     ...overrides,
   } as unknown as ChatServiceDeps
   const service = new ChatService(deps)
   return {
-    service, chats, open, attachments, announced, child, pty, store, resolver, resume, respawn, checkConflict, activityChanged,
+    service, chats, open, attachments, announced, child, pty, store, resolver, resume, respawn, elsewhere, continues, activityChanged,
     accounts, sessionAccountsChanged, prepare,
   }
 }
@@ -374,12 +377,76 @@ describe('ChatService.start', () => {
   })
 })
 
+describe('ChatService and a session open in a program Apiary does not own', () => {
+  const vsCode = (pid = 900): LiveClaude => ({ sessionId: A, pid, entrypoint: 'claude-vscode', status: 'idle', own: false })
+
+  it('refuses to start a chat, saying where it runs, and stops nothing', async () => {
+    const { service, elsewhere, pty, child } = setup({ terminalsOn: () => ['t1'] })
+    elsewhere.mockResolvedValue(vsCode())
+    const refusal = await service.start(A, { takeOver: true }).catch((e: unknown) => e)
+    expect(refusal).toBeInstanceOf(SessionOpenElsewhereError)
+    expect(refusal).toMatchObject({ where: 'VS Code', status: 'idle' })
+    expect(pty.killAndWait).not.toHaveBeenCalled()
+    expect(child.argv).toEqual([])
+  })
+
+  it('refuses to resume it in a terminal too, unless told to open it anyway', async () => {
+    const { service, elsewhere, resume } = setup()
+    elsewhere.mockResolvedValue(vsCode())
+    await expect(service.resumeInTerminal(A)).rejects.toThrow('already running in VS Code')
+    expect(resume).not.toHaveBeenCalled()
+    await service.resumeInTerminal(A, null, true)
+    expect(resume).toHaveBeenCalledWith(A, null)
+  })
+
+  it('once the person opened it anyway their messages go through, but not another\'s, and not beside a new outside claude', async () => {
+    const { service, elsewhere } = setup()
+    elsewhere.mockResolvedValue(vsCode())
+    await service.resumeInTerminal(A, null, true)
+    await expect(service.start(A, { takeOver: true })).rejects.toThrow(SessionOpenElsewhereError)
+    elsewhere.mockResolvedValue(vsCode(901))
+    await expect(service.start(A, { takeOver: true, person: true })).rejects.toThrow(SessionOpenElsewhereError)
+    elsewhere.mockResolvedValue(vsCode())
+    expect((await service.start(A, { takeOver: true, person: true })).status).toBe('idle')
+  })
+
+  it('names it as the conflict', async () => {
+    const { service, elsewhere } = setup()
+    elsewhere.mockResolvedValue(vsCode())
+    expect(await service.checkConflict(A)).toEqual({ sessionId: A, pid: 900 })
+  })
+
+  it('moving Apiary\'s own process from chat to terminal adds none, so it is not refused', async () => {
+    const { service, elsewhere, chats, resume } = setup()
+    await service.start(A, { takeOver: false })
+    elsewhere.mockResolvedValue(vsCode())
+    vi.spyOn(chats, 'stop').mockResolvedValue()
+    await service.resumeInTerminal(A)
+    expect(resume).toHaveBeenCalledWith(A, null)
+  })
+
+  it('starts a chat on a fork whatever has the original open, under its account and restrictions', async () => {
+    const policy = { disallowedTools: ['Edit'], env: {}, settingsFile: '/s.json' }
+    const { service, elsewhere, child, accounts, continues } = setup({ launchPolicy: async (id) => (id === A ? policy : null) })
+    elsewhere.mockResolvedValue(vsCode())
+    accounts.setAccountOf(A, WORK)
+    const { sessionId } = await service.startFork(A)
+    expect(sessionId).not.toBe(A)
+    const command = child.argv[0]?.join(' ') ?? ''
+    expect(command).toContain(`--resume ${A} --fork-session --session-id ${sessionId}`)
+    expect(command).toContain('--settings')
+    expect(accounts.accountOf(sessionId)).toBe(WORK)
+    expect(continues).toHaveBeenCalledWith(A, sessionId)
+  })
+})
+
 describe('ChatService and the terminal', () => {
   it('stops a running chat before the session opens in a terminal, and is no conflict', async () => {
-    const { service, chats, resume, checkConflict } = setup()
+    const { service, chats, resume, elsewhere } = setup()
     await service.start(A, { takeOver: false })
+    elsewhere.mockClear()
     expect(await service.checkConflict(A)).toBeNull()
-    expect(checkConflict).not.toHaveBeenCalled()
+    expect(elsewhere).not.toHaveBeenCalled()
     const stop = vi.spyOn(chats, 'stop').mockResolvedValue()
     await service.resumeInTerminal(A)
     expect(stop).toHaveBeenCalledWith(A)
@@ -527,7 +594,7 @@ describe('ChatService side questions (/btw)', () => {
   it('is asked in the session as a fork, under the session\'s account, and answers with Claude\'s words', async () => {
     const { service, run, accounts } = withAside(answered('  BLUE-HERON  '))
     accounts.setAccountOf(A, WORK)
-    expect(await service.askAside(A, ' what is the codename? ')).toBe('BLUE-HERON')
+    expect(await service.answerAside(A, ' what is the codename? ')).toBe('BLUE-HERON')
     const req = must(run.mock.calls[0])[0]
     expect(req.resume).toBe(A)
     expect(req.env).toEqual(accounts.launchEnv(WORK))
@@ -537,7 +604,7 @@ describe('ChatService side questions (/btw)', () => {
   it('a follow-up carries the thread\'s newest exchanges, which the session does not hold', async () => {
     const { service, run } = withAside(answered('ok'))
     const earlier = Array.from({ length: 8 }, (_, i) => ({ question: `q${String(i)}`, answer: `a${String(i)}` }))
-    await service.askAside(A, 'and the other one?', earlier)
+    await service.answerAside(A, 'and the other one?', earlier)
     const prompt = must(run.mock.calls[0])[0].prompt
     expect(prompt).toContain('Earlier in this side thread')
     expect(prompt).not.toContain('Side question: q1\n')
@@ -546,12 +613,12 @@ describe('ChatService side questions (/btw)', () => {
 
   it('uses the model the session\'s chat is running, and claude\'s default with no chat', async () => {
     const { service, run, chats } = withAside(answered('ok'))
-    await service.askAside(A, 'q')
+    await service.answerAside(A, 'q')
     expect(must(run.mock.calls[0])[0].model).toBeUndefined()
     await service.start(A, { takeOver: false })
     chats.setModel(A, 'opus')
     vi.spyOn(chats, 'state').mockReturnValue({ ...chats.state(A)!, model: 'claude-opus-5-5' })
-    await service.askAside(A, 'q')
+    await service.answerAside(A, 'q')
     expect(must(run.mock.calls[1])[0].model).toBe('claude-opus-5-5')
   })
 
@@ -559,17 +626,17 @@ describe('ChatService side questions (/btw)', () => {
     const { service, chats } = withAside(answered('ok'))
     await service.start(A, { takeOver: false })
     const before = chats.state(A)
-    await service.askAside(A, 'a side thing')
+    await service.answerAside(A, 'a side thing')
     expect(chats.state(A)?.queued).toEqual(before?.queued)
     expect(chats.state(A)?.status).toBe(before?.status)
   })
 
   it('refuses an empty or oversized question, and says so when Claude gives no answer', async () => {
     const { service, run } = withAside(answered('boom', true))
-    await expect(service.askAside(A, '   ')).rejects.toThrow(/question/)
-    await expect(service.askAside(A, 'x'.repeat(4001))).rejects.toThrow(/at most/)
+    await expect(service.answerAside(A, '   ')).rejects.toThrow(/question/)
+    await expect(service.answerAside(A, 'x'.repeat(4001))).rejects.toThrow(/at most/)
     expect(run).not.toHaveBeenCalled()
-    await expect(service.askAside(A, 'q')).rejects.toThrow(/did not answer/)
+    await expect(service.answerAside(A, 'q')).rejects.toThrow(/did not answer/)
   })
 })
 

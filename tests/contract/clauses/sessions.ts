@@ -84,6 +84,15 @@ export function defineSessionClauses(ctx: Ctx): void {
       expect(typeof conflict?.pid).toBe('number')
       expect(await ctx.api.checkConflict(STD.switcher.id)).toBeNull()
     })
+
+    it('a session some other process is running starts neither as a chat nor in a terminal, until the person opens it anyway', async () => {
+      await ctx.restart({ liveSession: STD.csv.id })
+      await expect(ctx.api.chatStart(STD.csv.id, { takeOver: true })).rejects.toThrow('already running')
+      await expect(ctx.api.resume(STD.csv.id, null)).rejects.toThrow('already running')
+      expect(await ctx.api.chatState(STD.csv.id)).toBeNull()
+      await ctx.api.resume(STD.csv.id, null, true)
+      expect(await ctx.api.chatStart(STD.csv.id, { takeOver: true })).toMatchObject({ sessionId: STD.csv.id, status: 'idle' })
+    })
   })
 
   describe('session notes', () => {

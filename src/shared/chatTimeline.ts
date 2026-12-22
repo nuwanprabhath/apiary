@@ -39,7 +39,8 @@ export type ChatItem =
   /** A playbook being followed (`following` and its result). */
   | ({ kind: 'following'; key: string } & FollowingCall)
 
-const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/
+/** What Claude Code writes as your message when you stop its turn. */
+export const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/
 
 /** The text inside `<name>…</name>`, for the fixed tag names below (never user input). */
 function tag(name: string, text: string): string | null {

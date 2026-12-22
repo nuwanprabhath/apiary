@@ -25,7 +25,7 @@ describe('the From Regent label', () => {
   it('the chat input path neutralises what a person types', async () => {
     const send = vi.fn()
     const chat = {
-      answerElicitation: vi.fn(), askAside: vi.fn(), attach: vi.fn(), detach: vi.fn(), detachWindow: vi.fn(), interrupt: vi.fn(),
+      answerElicitation: vi.fn(), answerAside: vi.fn(), attach: vi.fn(), detach: vi.fn(), detachWindow: vi.fn(), interrupt: vi.fn(),
       mcp: vi.fn(), reload: vi.fn(), respond: vi.fn(), send, sendNow: vi.fn(), setEffort: vi.fn(), setModel: vi.fn(),
       setPermissionMode: vi.fn(), start: vi.fn(), state: vi.fn(), stop: vi.fn(), stopTask: vi.fn(), terminalBusy: vi.fn(),
     } satisfies ChatHandlerService

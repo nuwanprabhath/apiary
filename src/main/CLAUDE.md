@@ -144,8 +144,8 @@ changing anything. Four rules:
 
 - **One process per session.** Two `claude`s on one session both append to its JSONL.
   `ChatService.start` stops a terminal's claude first (`takeOver`, `PtyManager.killAndWait`);
-  `resumeInTerminal` stops a chat first; `checkConflict` does not report Apiary's own chat as a
-  conflict.
+  `resumeInTerminal` stops a chat first. Both refuse a session that a claude Apiary did not start has
+  open; `checkConflict` reports only those.
 - **The JSONL stays the record.** Streamed messages carry the same uuids the file gets;
   `ChatState.live` only covers the gap until the transcript has read them (`mergeLive`).
 - **A message sent mid-turn joins that turn.** Claude takes it in at the next tool result and

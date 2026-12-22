@@ -2,12 +2,20 @@ import type { SessionId } from './ids'
 import type { TranscriptMessage } from './transcript'
 import type { BackgroundTask } from '../backgroundTasks'
 
+/** Where a session runs that Apiary did not start. */
+export type SessionPlace = 'VS Code' | 'another terminal' | 'another program'
+/** What its claude is doing there; `waiting` is a question or permission prompt, null is not known. */
+export type ElsewhereStatus = 'idle' | 'busy' | 'waiting' | null
+export interface OpenElsewhere { where: SessionPlace; status: ElsewhereStatus }
+
 /**
  * What sending to a driven session did: `sent` reached an idle session; `queued` waits behind the
  * chat's running turn; `typed` was pasted into a terminal mid-turn; `blocked` is held behind the
- * named prompt (a terminal's text is not typed into it).
+ * named prompt (a terminal's text is not typed into it); `elsewhere` sent nothing, because the
+ * session is open in a program Apiary does not own.
  */
-export type SendResult = 'sent' | 'queued' | 'typed' | { blocked: string }
+export type SendResult = DeliveredResult | { elsewhere: OpenElsewhere }
+export type DeliveredResult = 'sent' | 'queued' | 'typed' | { blocked: string }
 
 /**
  * Chat mode: a session driven the way the VS Code extension drives Claude — `claude` reading and

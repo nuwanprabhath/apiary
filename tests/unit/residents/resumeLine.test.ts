@@ -41,7 +41,7 @@ function deps(over: Partial<ToolDeps> = {}, how: SendResult = 'sent', known: Res
     knowledge: { find: async () => [HIT], topics: async () => [], read: async () => 'the text', resumeFacts: async () => known },
     session: () => ({ title: 'Login fix' }),
     residents: { currentOrigin: () => 'user', kindOf: () => 'regent' },
-    desk: () => ({ drive: { send: async () => how }, slack: {} }),
+    desk: () => ({ drive: { send: async () => how, isWatched: () => false }, slack: {} }),
     ...over,
   } as unknown as ToolDeps
 }

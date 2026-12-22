@@ -23,6 +23,8 @@ type SessionsApi = Pick<ApiaryApi,
   | 'logStatus' | 'logReveal' | 'logClear' | 'heapSnapshotSave' | 'logWrite' | 'appMenu' | 'appMenuInvoke' | 'setTitleBarColors' | 'requireWindowWidth' | 'windowCloseConfirm'>
 
 const DAY = 24 * 60 * 60 * 1000
+/** `SessionOpenElsewhereError`'s message in main. */
+export const OPEN_ELSEWHERE = 'This session is already running in another program, so Apiary did not open it a second time. Close it there first.'
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
 
 export function message(
@@ -154,8 +156,11 @@ export function sessionsApi(env: Env): SessionsApi {
 
     // Terminals: nothing is ever running here, so a session or terminal is only "known" to main when
     // the app has it, and what is sent to one that is not running is ignored.
-    resume: async (id, ptyId) => {
+    // As in main, a session some other process runs is opened beside it only when asked to.
+    resume: async (id, ptyId, anyway) => {
       requireSession(id)
+      if (find(id)?.isLive === true && anyway !== true) throw new Error(OPEN_ELSEWHERE)
+      if (anyway === true) state.openedBeside.add(id)
       if (ptyId !== null && !/^new:[0-9a-f-]{36}$/i.test(ptyId)) throw new Error(`Not a new-session pty id: ${ptyId}`)
     },
     openShell: async (id) => { requireSession(id) },

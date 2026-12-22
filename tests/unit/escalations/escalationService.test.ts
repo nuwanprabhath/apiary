@@ -2,6 +2,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import type { SendResult } from '@shared/domain/chat'
 import { parseEscalationInput, type EscalationInput } from '@shared/domain/escalation'
 import { UNTRUSTED_CLOSE, UNTRUSTED_OPEN } from '@shared/text'
 import { EscalationService, NO_REGENT } from '../../../src/main/escalations/escalationService'
@@ -13,14 +14,14 @@ const input = (over: Record<string, unknown> = {}): EscalationInput => {
   return parsed
 }
 
-function setup(o: { regent?: boolean } = {}) {
+function setup(o: { regent?: boolean; how?: () => SendResult } = {}) {
   const file = join(mkdtempSync(join(tmpdir(), 'esc-')), 'escalations.json')
   const notes: { label: string; text: string }[] = []
   const sent: { sessionId: string; text: string }[] = []
   const build = () => new EscalationService({
     store: createEscalationStore(file),
     toRegent: () => (o.regent === false ? null : (label, text) => { notes.push({ label, text }); return true }),
-    toSession: () => (sessionId, text) => { sent.push({ sessionId, text }); return Promise.resolve('sent' as const) },
+    toSession: () => (sessionId, text) => { sent.push({ sessionId, text }); return Promise.resolve(o.how?.() ?? 'sent') },
     now: () => Date.parse('2026-12-16T01:00:00Z'),
   })
   return { service: build(), build, notes, sent }
@@ -69,6 +70,17 @@ describe('escalate_to_regent', () => {
     const said = service.escalate({ sessionId: 's', title: 't' }, input())
     const [only] = service.list('open')
     expect(said).toBe(NO_REGENT(only?.id ?? ''))
+  })
+
+  it('an answer the session could not get, being open elsewhere, leaves the escalation open and says why', async () => {
+    let how: SendResult = { elsewhere: { where: 'VS Code', status: 'idle' } }
+    const { service } = setup({ how: () => how })
+    service.escalate({ sessionId: 's', title: 't' }, input())
+    const id = service.list('open')[0]?.id ?? ''
+    expect(await service.answer(id, 'ship')).toEqual({ ok: false, why: expect.stringContaining('open in VS Code') as string })
+    expect(service.list('open')).toMatchObject([{ id, answer: null, answeredAt: null }])
+    how = 'sent'
+    expect(await service.answer(id, 'ship')).toMatchObject({ ok: true })
   })
 
   it('the store keeps open escalations across a restart', () => {

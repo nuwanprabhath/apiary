@@ -7,6 +7,7 @@ import type { ToolDeps } from '../../../src/main/residents/mcp/toolKit'
 
 const TASK = '1700000000.123456'
 const SID = '11111111-1111-4111-8111-111111111111'
+const FORK = '22222222-2222-4222-8222-222222222222'
 
 function controls() {
   const drive = {
@@ -16,6 +17,7 @@ function controls() {
     ]),
     send: vi.fn(async () => 'sent' as const),
     start: vi.fn(async () => ({ sessionId: asSessionId(SID), folderName: 'paratoo' })),
+    sendToFork: vi.fn(async () => asSessionId(FORK)), isWatched: vi.fn(() => false),
     answerPrompt: vi.fn(async () => 'Chose option 2 in Spec failures; the prompt is gone.'),
     interrupt: vi.fn(), watch: vi.fn(), unwatch: vi.fn(), watching: vi.fn(() => ['one']),
   }
@@ -93,7 +95,30 @@ describe('desk tools', () => {
     c.drive.send.mockResolvedValueOnce({ blocked: 'Do you want to proceed?' } as never)
     expect(await say()).toBe('Queued behind a waiting prompt: Do you want to proceed?. Answer it with answer_prompt first.')
     c.drive.send.mockResolvedValueOnce('typed' as never)
-    expect(await say()).toContain("Typed into Spec failures's terminal")
+    const typed = await say()
+    expect(typed).toContain("Typed into Spec failures's terminal")
+    expect(typed).toContain('Call watch_session')
+    c.drive.isWatched.mockReturnValue(true)
+    c.drive.send.mockResolvedValueOnce('typed' as never)
+    expect(await say()).toContain('You will hear when its turn ends.')
+  })
+
+  it('send_to_session to a session open elsewhere is an error saying nothing was sent, where it is, and what can be done', async () => {
+    const c = controls()
+    c.drive.send.mockResolvedValueOnce({ elsewhere: { where: 'VS Code', status: 'busy' } } as never)
+    const r = await call('send_to_session', { sessionId: SID, text: 'go' }, deps(c.desk))
+    expect(r.isError).toBe(true)
+    expect(r.text).toMatch(/^Not sent: Spec failures is open in VS Code \(busy there\)/)
+    expect(r.text).toContain('fork: true')
+    expect(c.drive.sendToFork).not.toHaveBeenCalled()
+  })
+
+  it('send_to_session with fork sends to a new session and names it, leaving the original alone', async () => {
+    const c = controls()
+    const r = await call('send_to_session', { sessionId: SID, text: 'go', fork: true, taskId: TASK }, deps(c.desk))
+    expect(c.drive.sendToFork).toHaveBeenCalledWith(SID, 'go', TASK)
+    expect(c.drive.send).not.toHaveBeenCalled()
+    expect(r).toEqual({ text: expect.stringContaining(FORK) as string, isError: false })
   })
 
   it('read_session starts with what the session waits on, and says nothing when it waits on nothing', async () => {

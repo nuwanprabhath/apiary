@@ -322,6 +322,27 @@ describe('transcript chat', () => {
     expect(fake.callsTo('chatStart')).toEqual([[sessionId, { takeOver: true }]])
   })
 
+  it('a message to a session open in another program asks how to open it and keeps the message; Open anyway lets it through', async () => {
+    const { fake, sessionId } = await openChat()
+    // Opened there after the page was drawn: only starting it finds out.
+    must(fake.state.sessions.find((s) => s.sessionId === sessionId)).isLive = true
+    await userEvent.fill(page.getByTestId('composer-input'), 'add a test')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(page.getByTestId('conflict-dialog')).toBeVisible()
+    expect(fake.callsTo('chatSend')).toEqual([])
+    expect(fake.callsTo('resume')).toEqual([])
+    await expect.element(page.getByTestId('composer-input')).toHaveValue('add a test')
+
+    await userEvent.click(page.getByTestId('conflict-open'))
+    await until(() => fake.callsTo('resume').length === 1)
+    expect(fake.callsTo('resume')).toEqual([[sessionId, null, true]])
+    await userEvent.click(page.getByTestId('view-transcript'))
+    await userEvent.click(page.getByTestId('composer-input'))
+    await userEvent.keyboard('{Enter}')
+    await until(() => fake.callsTo('chatSend').length === 1)
+    expect(fake.callsTo('chatSend')).toEqual([[sessionId, 'add a test']])
+  })
+
   it('Continue in terminal waits for the chat to finish what it is doing, unless asked to switch now', async () => {
     const { fake, sessionId } = await openChat()
     play(fake, sessionId, { status: 'busy', turnStartedAt: Date.now(), backgroundTasks: [] })

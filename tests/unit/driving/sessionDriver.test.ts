@@ -2,7 +2,9 @@ import { describe, it, expect, vi } from 'vitest'
 import { emptyChatState, type ChatPermissionRequest, type ChatState } from '@shared/domain/chat'
 import type { WorktreeCreateRequest } from '@shared/domain/git'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
+import { SessionOpenElsewhereError } from '../../../src/main/chat/openElsewhere'
 import { SessionDriver, type FolderSource, type SessionEvent } from '../../../src/main/driving/sessionDriver'
+import { TURN_POLL_MS, type TurnStatus } from '../../../src/main/driving/terminalTurns'
 
 const S = asSessionId('11111111-1111-4111-8111-111111111111')
 const NEW = asSessionId('33333333-3333-4333-8333-333333333333')
@@ -24,6 +26,7 @@ function setup(opts: { known?: SessionId[]; terminalBusy?: () => boolean } = {})
     state: vi.fn((id: SessionId) => states.get(id) ?? null),
     start: vi.fn(async (id: SessionId) => { const state = { ...emptyChatState(id), status: 'idle' as const }; states.set(id, state); return state }),
     startNew: vi.fn(async () => { known.add(NEW); const state = { ...emptyChatState(NEW), status: 'idle' as const }; states.set(NEW, state); return state }),
+    startFork: vi.fn(async (_parent: SessionId) => { known.add(NEW); const state = { ...emptyChatState(NEW), status: 'idle' as const }; states.set(NEW, state); return state }),
     send: vi.fn(), interrupt: vi.fn(), respond: vi.fn(),
     terminalBusy: vi.fn(async () => ({ busy: opts.terminalBusy?.() ?? false, backgroundTasks: 0 })),
     onState: vi.fn((l: (s: ChatState) => void) => { listeners.add(l); return () => { listeners.delete(l) } }),
@@ -39,7 +42,14 @@ function setup(opts: { known?: SessionId[]; terminalBusy?: () => boolean } = {})
     now: () => now,
     sleep: (ms: number) => new Promise<void>((resolve) => { sleepers.push({ at: now + ms, resolve }) }),
   }
-  const driver = new SessionDriver(deps)
+  const status = new Map<SessionId, TurnStatus>()
+  const ticks: (() => void)[] = []
+  const driver = new SessionDriver({
+    ...deps, every: (fn) => { ticks.push(fn); return () => {} },
+    terminalTurns: { statuses: async () => status, endedTurn: async () => ({ text: 'y'.repeat(7000), backgroundTasks: 2, interrupted: false }) },
+  })
+  /** A look at the terminals with the session's claude in this state. */
+  const looks = async (id: SessionId, s: TurnStatus): Promise<void> => { status.set(id, s); for (const t of ticks) t(); await advance(TURN_POLL_MS) }
   const events: SessionEvent[] = []
   driver.onEvent((e) => events.push(e))
   const flush = async (): Promise<void> => { for (let i = 0; i < 20; i++) await Promise.resolve() }
@@ -53,7 +63,7 @@ function setup(opts: { known?: SessionId[]; terminalBusy?: () => boolean } = {})
     states.set(id, next)
     for (const l of [...listeners]) l(next)
   }
-  return { driver, chat, deps, typeIntoTerminal, events, push, advance, flush, known, states }
+  return { driver, chat, deps, typeIntoTerminal, events, push, advance, flush, known, states, looks }
 }
 
 describe('SessionDriver', () => {
@@ -106,6 +116,51 @@ describe('SessionDriver', () => {
     expect(chat.send).not.toHaveBeenCalled()
     expect(deps.openSession).toHaveBeenCalledWith(S)
     expect(events).toEqual([])
+  })
+
+  it('sends nothing to a session open elsewhere, and says where and what it is doing', async () => {
+    const { driver, chat, deps, typeIntoTerminal } = setup()
+    chat.start.mockRejectedValueOnce(new SessionOpenElsewhereError({ entrypoint: 'claude-vscode', status: 'shell' }))
+    expect(await driver.send(S, 'hello')).toEqual({ elsewhere: { where: 'VS Code', status: 'busy' } })
+    expect(chat.send).not.toHaveBeenCalled()
+    expect(typeIntoTerminal).not.toHaveBeenCalled()
+    expect(deps.nudged).not.toHaveBeenCalled()
+    expect(deps.openSession).not.toHaveBeenCalled()
+  })
+
+  it('sends to a fork: a new session, labelled, named after the original, watched and opened', async () => {
+    const { driver, chat, deps } = setup()
+    expect(await driver.sendToFork(S, 'hello')).toBe(NEW)
+    expect(chat.startFork).toHaveBeenCalledWith(S)
+    expect(chat.send).toHaveBeenCalledExactlyOnceWith(NEW, '[From Regent] hello')
+    expect(deps.setTitle).toHaveBeenCalledWith(NEW, expect.stringContaining('title 11'))
+    expect(deps.openSession).toHaveBeenCalledWith(NEW)
+    expect(driver.watched()).toEqual([NEW])
+  })
+
+  it('a watched session in a terminal reports its turn end like a chat\'s, and says it is working until then', async () => {
+    const { driver, events, looks } = setup()
+    driver.watch(S)
+    await looks(S, 'busy')
+    expect(driver.stateOf(S).status).toBe('working')
+    await looks(S, 'idle')
+    await looks(S, 'idle')
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({ kind: 'turn-ended', sessionId: S, title: 'title 11', backgroundTasks: 2, interrupted: false })
+    expect(events[0]?.kind === 'turn-ended' && events[0].text.length).toBe(6000)
+    expect(driver.stateOf(S).status).toBe('idle')
+  })
+
+  it('a chat that takes the session over reports its own turns only', async () => {
+    const { driver, events, looks, push } = setup()
+    driver.watch(S)
+    await looks(S, 'busy')
+    push(S, { status: 'busy' })
+    await looks(S, 'idle')
+    await looks(S, 'idle')
+    expect(events).toEqual([])
+    push(S, { status: 'idle', live: [assistantSaying('done')] })
+    expect(events).toMatchObject([{ kind: 'turn-ended', text: 'done' }])
   })
 
   it('a message the terminal refuses is an error, not a message dropped later', async () => {
@@ -174,6 +229,17 @@ describe('SessionDriver', () => {
     push(S, { status: 'exited', error: 'fell over' })
     expect(events).toEqual([{ kind: 'stopped', sessionId: S, title: 'title 11', reason: 'fell over' }])
     expect(driver.stateOf(S).status).toBe('stopped')
+  })
+
+  it('a watched session whose chat stopped is heard again once its chat starts', () => {
+    const { driver, events, push } = setup()
+    driver.watch(S)
+    push(S, { status: 'busy' })
+    push(S, { status: 'exited' })
+    push(S, { status: 'idle' })
+    push(S, { status: 'busy' })
+    push(S, { status: 'idle', live: [assistantSaying('back')] })
+    expect(events.map((e) => e.kind)).toEqual(['stopped', 'turn-ended'])
   })
 
   it('a chat that moves to a new session stays watched under the new id', () => {

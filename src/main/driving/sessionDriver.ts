@@ -4,9 +4,12 @@ import type { WorktreeCreateRequest } from '@shared/domain/git'
 import type { SessionId } from '@shared/domain/ids'
 import { classifyActivity } from '@shared/activity'
 import { errorMessage } from '@shared/errors'
-import { ESC } from '@shared/pasteSafe'
+import { forkLabel } from '@shared/forkLabel'
 import type { ChatService } from '../chat/chatService'
+import { SessionOpenElsewhereError } from '../chat/openElsewhere'
 import { log } from '../log/logger'
+import { checkText, cutEventText, finalText, pendingQuestion, promptLines } from './driverText'
+import { TerminalTurns, TURN_POLL_MS, type TerminalTurnsDeps } from './terminalTurns'
 
 export interface DriveFolder {
   id: string
@@ -41,7 +44,7 @@ export interface FolderSource {
 }
 
 export interface SessionDriverDeps {
-  chat: Pick<ChatService, 'start' | 'startNew' | 'send' | 'interrupt' | 'respond' | 'state' | 'terminalBusy' | 'onState'>
+  chat: Pick<ChatService, 'start' | 'startNew' | 'startFork' | 'send' | 'interrupt' | 'respond' | 'state' | 'terminalBusy' | 'onState'>
   /** Pastes the text into the session's terminal and sends it (`TerminalService.sendPrompt`), as the chat box does for a terminal tab. */
   typeIntoTerminal: (sessionId: SessionId, text: string) => Promise<void>
   /** The session the store knows (not archived), with the title the sidebar shows; null otherwise. */
@@ -64,26 +67,15 @@ export interface SessionDriverDeps {
   terminalScreen?: (sessionId: SessionId) => string | null
   /** Writes keys to the session's terminal as typed (no Enter), for a menu's digit. */
   typeKey?: (sessionId: SessionId, keys: string) => void
+  /** What tells a watched session's turn ends where no chat runs it; without it only chats report them. */
+  terminalTurns?: Pick<TerminalTurnsDeps, 'statuses' | 'endedTurn'>
   every?: (fn: () => void, ms: number) => () => void
   now: () => number
   sleep: (ms: number) => Promise<void>
 }
 
-const MAX_DRIVEN_MESSAGE_CHARS = 20_000
-const MAX_EVENT_TEXT = 6000
 const KNOWN_WAIT_MS = 60_000
 const PROMPT_POLL_MS = 20_000
-const MAX_PROMPT_LINES = 40
-const MAX_PROMPT_SCREEN_CHARS = 3000
-const ANSI = new RegExp(`${ESC}\\[[0-9;?]*[ -/]*[@-~]`, 'g')
-
-/** The bottom of a rendered screen: its non-blank lines, ANSI stripped, within the event's limits. */
-function promptLines(screen: string): string {
-  const lines = screen.replace(ANSI, '').split('\n').map((l) => l.trimEnd()).filter((l) => l.trim() !== '').slice(-MAX_PROMPT_LINES)
-  const text = lines.join('\n')
-  return text.length > MAX_PROMPT_SCREEN_CHARS ? text.slice(text.length - MAX_PROMPT_SCREEN_CHARS) : text
-}
-
 interface Watch {
   busy: boolean
   /** The driver's `interrupt` was sent during the turn in progress. */
@@ -99,27 +91,6 @@ interface Watch {
 
 const folderId = (path: string): string => createHash('sha256').update(path).digest('hex').slice(0, 12)
 
-function finalText(state: ChatState): string {
-  for (let i = state.live.length - 1; i >= 0; i--) {
-    const message = state.live[i]
-    if (message === undefined || message.isSidechain) continue
-    if (message.role === 'user') return ''
-    const text = message.blocks.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n').trim()
-    if (text !== '') return text
-  }
-  return ''
-}
-
-const cutEventText = (text: string): string => (text.length > MAX_EVENT_TEXT ? `${text.slice(0, MAX_EVENT_TEXT - 1)}…` : text)
-
-/** What an open permission request or form in a chat asks, or null. */
-function pendingQuestion(state: ChatState): string | null {
-  const p = state.permissions[0]
-  if (p !== undefined) return `permission to use ${p.toolName}${p.description === '' ? '' : ` (${p.description})`}`
-  const e = state.elicitations[0]
-  return e === undefined ? null : `${e.message} (form from ${e.serverName})`
-}
-
 /**
  * Acts on sessions for something that is not at the keyboard (Regent): sends a message, starts a
  * session, interrupts, answers a permission request, and says what watched sessions do. A driven
@@ -130,11 +101,19 @@ export class SessionDriver {
   private readonly listeners = new Set<(event: SessionEvent) => void>()
   private readonly unsubscribe: () => void
   private disposed = false
-  /** Stops the screen-reading timer; set while any session is watched. */
-  private stopTimer: (() => void) | null = null
+  /** Stops the timers that read terminals; set while any session is watched. */
+  private stopTimers: (() => void) | null = null
+  private readonly turns: TerminalTurns | null
 
   constructor(private readonly deps: SessionDriverDeps) {
     this.unsubscribe = deps.chat.onState((state) => { this.heard(state) })
+    this.turns = deps.terminalTurns === undefined ? null : new TerminalTurns({
+      ...deps.terminalTurns, now: deps.now,
+      following: () => this.watched().filter((id) => this.liveChat(id) === null),
+      ended: (sessionId, turn) => {
+        this.emit({ kind: 'turn-ended', sessionId, title: this.titleOf(sessionId), ...turn, text: cutEventText(turn.text) })
+      },
+    })
   }
 
   folders(): DriveFolder[] {
@@ -144,15 +123,16 @@ export class SessionDriver {
   /**
    * Everything the driver sends is Regent's: it goes out as `[From Regent] …` and counts as a nudge.
    * A terminal mid-turn gets it pasted in, as the person's chat box does, and claude takes it in
-   * when the turn ends ('queued'); taking the terminal over would stop that turn.
+   * when the turn ends ('typed'); taking the terminal over would stop that turn. A session open in
+   * a program Apiary does not own gets nothing (`elsewhere`): it would take a second claude on it.
    */
   async send(sessionId: SessionId, raw: string): Promise<SendResult> {
     checkText(raw)
     const text = sentByRegent(raw)
     this.requireSession(sessionId)
-    this.deps.nudged?.(sessionId)
-    const live = this.deps.chat.state(sessionId)
-    if (live !== null && live.status !== 'exited') {
+    const live = this.liveChat(sessionId)
+    if (live !== null) {
+      this.deps.nudged?.(sessionId)
       this.deps.chat.send(sessionId, text)
       this.open(sessionId)
       const waitingOn = pendingQuestion(live)
@@ -162,9 +142,18 @@ export class SessionDriver {
     const onScreen = this.promptOn(sessionId)
     if (onScreen !== null) return { blocked: onScreen }
     if (!(await this.deps.chat.terminalBusy(sessionId)).busy) {
-      await this.deliver(sessionId, text)
+      try {
+        await this.deps.chat.start(sessionId, { takeOver: true })
+      } catch (e) {
+        if (e instanceof SessionOpenElsewhereError) return { elsewhere: { where: e.where, status: e.status } }
+        throw e
+      }
+      this.deps.nudged?.(sessionId)
+      this.deps.chat.send(sessionId, text)
+      this.open(sessionId)
       return 'sent'
     }
+    this.deps.nudged?.(sessionId)
     await this.deps.typeIntoTerminal(sessionId, text)
     this.open(sessionId)
     return 'typed'
@@ -190,6 +179,22 @@ export class SessionDriver {
     this.open(sessionId)
     log.info('driving', 'session started', { sessionId, worktree: worktree !== undefined })
     return { sessionId, folder: this.toDrive(target) }
+  }
+
+  /** Sends to a chat on a fork of the session, which stays as it is wherever it runs; the fork is watched and its tab opened. */
+  async sendToFork(parent: SessionId, raw: string): Promise<SessionId> {
+    checkText(raw)
+    this.requireSession(parent)
+    const title = this.titleOf(parent)
+    const { sessionId } = await this.deps.chat.startFork(parent)
+    this.track(sessionId)
+    this.deps.nudged?.(sessionId)
+    this.deps.chat.send(sessionId, sentByRegent(raw))
+    await this.untilKnown(sessionId)
+    this.deps.setTitle?.(sessionId, forkLabel(title))
+    this.open(sessionId)
+    log.info('driving', 'sent to a fork', { sessionId, parent })
+    return sessionId
   }
 
   interrupt(sessionId: SessionId): void {
@@ -226,30 +231,40 @@ export class SessionDriver {
 
   /** What the session waits on the owner for now: a chat's open permission request or form, or a terminal's prompt; null when nothing. */
   waitingOn(sessionId: SessionId): string | null {
-    const live = this.deps.chat.state(sessionId)
-    if (live !== null && live.status !== 'exited') return pendingQuestion(live)
-    return this.promptOn(sessionId)
+    const live = this.liveChat(sessionId)
+    return live !== null ? pendingQuestion(live) : this.promptOn(sessionId)
+  }
+
+  private liveChat(sessionId: SessionId): ChatState | null {
+    const state = this.deps.chat.state(sessionId)
+    return state === null || state.status === 'exited' ? null : state
   }
 
   /** The text of the prompt a terminal session shows now, or null (no terminal, or no prompt). */
   private promptOn(sessionId: SessionId): string | null {
-    const live = this.deps.chat.state(sessionId)
-    if (live !== null && live.status !== 'exited') return null
+    if (this.liveChat(sessionId) !== null) return null
     const screen = this.deps.terminalScreen?.(sessionId) ?? null
     if (screen === null || classifyActivity(screen, 0, this.deps.now(), true) !== 'waiting') return null
     return promptLines(screen)
   }
 
   private startPolling(): void {
-    if (this.stopTimer !== null || this.deps.terminalScreen === undefined) return
+    if (this.stopTimers !== null) return
     const every = this.deps.every ?? ((fn, ms) => { const t = setInterval(fn, ms); return () => { clearInterval(t) } })
-    this.stopTimer = every(() => { this.checkPrompts() }, PROMPT_POLL_MS)
+    const { turns } = this
+    const stops = [
+      ...(this.deps.terminalScreen === undefined ? [] : [every(() => { this.checkPrompts() }, PROMPT_POLL_MS)]),
+      ...(turns === null ? [] : [every(() => { void turns.look() }, TURN_POLL_MS)]),
+    ]
+    this.stopTimers = () => { for (const stop of stops) stop() }
+    // The first look now, so a turn under way is seen before it can end.
+    void turns?.look()
   }
 
   private stopPollingIfIdle(): void {
-    if (this.watches.size > 0 || this.stopTimer === null) return
-    this.stopTimer()
-    this.stopTimer = null
+    if (this.watches.size > 0 || this.stopTimers === null) return
+    this.stopTimers()
+    this.stopTimers = null
   }
 
   /** Reports each watched terminal whose screen turned to a prompt, once per distinct prompt. */
@@ -273,8 +288,7 @@ export class SessionDriver {
   async answerPrompt(sessionId: SessionId, a: { choice?: number; text?: string; requestId?: string; allow?: boolean }): Promise<string> {
     this.requireSession(sessionId)
     const title = this.titleOf(sessionId)
-    const live = this.deps.chat.state(sessionId)
-    if (live !== null && live.status !== 'exited') {
+    if (this.liveChat(sessionId) !== null) {
       if (a.requestId === undefined || a.allow === undefined) throw new Error('This session is a chat: give requestId and allow.')
       this.answer(sessionId, a.requestId, a.allow ? { behavior: 'allow' } : { behavior: 'deny' })
       return `${a.allow ? 'Allowed' : 'Denied'} request ${a.requestId} in ${title}.`
@@ -300,6 +314,8 @@ export class SessionDriver {
     const w = this.watches.get(sessionId)
     const title = this.titleOf(sessionId)
     if (w === undefined) return { title, status: 'unknown', since: null }
+    const inTerminal = this.liveChat(sessionId) === null ? this.turns?.busy(sessionId) ?? null : null
+    if (inTerminal !== null) return { title, status: inTerminal ? 'working' : 'idle', since: null }
     if (w.stopped) return { title, status: 'stopped', since: w.since }
     if (w.open.size > 0) return { title, status: 'waiting', since: w.since }
     return { title, status: w.busy ? 'working' : 'idle', since: w.since }
@@ -342,12 +358,6 @@ export class SessionDriver {
     try { this.deps.openSession(id) } catch (e) { log.warn('driving', 'could not open the session tab', { sessionId: id, error: errorMessage(e) }) }
   }
 
-  private async deliver(sessionId: SessionId, text: string): Promise<void> {
-    await this.deps.chat.start(sessionId, { takeOver: true })
-    this.deps.chat.send(sessionId, text)
-    this.open(sessionId)
-  }
-
   /** A new session is unknown to the store until its file is scanned: wait, asking for a scan now and then. */
   private async untilKnown(sessionId: SessionId): Promise<void> {
     const startedAt = this.deps.now()
@@ -370,7 +380,12 @@ export class SessionDriver {
       }
     }
     const w = this.watches.get(state.sessionId)
-    if (w === undefined || w.stopped) return
+    if (w === undefined) return
+    if (w.stopped) {
+      if (state.status === 'exited') return
+      // Its chat was started again.
+      Object.assign(w, { stopped: false, busy: false, interrupting: false })
+    }
     const title = this.titleOf(state.sessionId)
     const now = new Set(state.permissions.map((p) => p.requestId))
     for (const request of state.permissions) {
@@ -398,8 +413,4 @@ export class SessionDriver {
     }
     w.busy = busy
   }
-}
-
-function checkText(text: string): void {
-  if (text.length < 1 || text.length > MAX_DRIVEN_MESSAGE_CHARS) throw new Error(`A message is 1 to ${String(MAX_DRIVEN_MESSAGE_CHARS)} characters.`)
 }

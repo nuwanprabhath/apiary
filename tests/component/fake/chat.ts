@@ -13,6 +13,7 @@ import { chatActivity, type ActivityStatus } from '@shared/activity'
 import { chatPush } from '@shared/chatPush'
 import { emptyChatState, type ChatElicitation, type ChatState } from '@shared/domain/chat'
 import type { McpAnswer, McpServer } from '@shared/domain/mcp'
+import { OPEN_ELSEWHERE } from './sessions'
 import type { Env } from './state'
 
 type ChatApi = Pick<ApiaryApi,
@@ -111,6 +112,7 @@ export function chatApi(env: Env): ChatApi {
       const session = env.find(id)
       if (session === undefined) throw new Error('Unknown session.')
       if (session.cwdExists === false) throw new Error(`The folder for this session no longer exists: ${session.projectPath}`)
+      if (session.isLive === true && !state.openedBeside.has(id)) throw new Error(OPEN_ELSEWHERE)
       const started: ChatState = { ...emptyChatState(id), status: 'idle' }
       setChat(started)
       return started

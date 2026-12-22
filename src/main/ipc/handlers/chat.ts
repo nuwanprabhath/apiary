@@ -5,7 +5,7 @@ import type { Handlers, Listeners } from '../registrar'
 
 /** What the chat handlers call of `ChatService`, so a test hands them a typed fake. */
 export type ChatHandlerService = Pick<ChatService,
-  'answerElicitation' | 'askAside' | 'attach' | 'detach' | 'detachWindow' | 'interrupt' | 'mcp' | 'reload' | 'respond' | 'send' | 'sendNow'
+  'answerElicitation' | 'answerAside' | 'attach' | 'detach' | 'detachWindow' | 'interrupt' | 'mcp' | 'reload' | 'respond' | 'send' | 'sendNow'
   | 'setEffort' | 'setModel' | 'setPermissionMode' | 'start' | 'state' | 'stop' | 'stopTask' | 'terminalBusy'>
 
 export interface ChatDeps {
@@ -27,9 +27,9 @@ export function chatHandlers(deps: ChatDeps): {
   return {
     handlers: {
       chatState: (_e, sessionId) => chat.state(sessionId),
-      chatStart: (_e, sessionId, opts) => chat.start(sessionId, opts),
+      chatStart: (_e, sessionId, opts) => chat.start(sessionId, { ...opts, person: true }),
       chatSend: (_e, sessionId, text) => { chat.send(sessionId, neutraliseFromRegent(text)) },
-      chatAside: (_e, sessionId, question, earlier) => chat.askAside(sessionId, question, earlier),
+      chatAside: (_e, sessionId, question, earlier) => chat.answerAside(sessionId, question, earlier),
       chatInterrupt: (_e, sessionId) => { chat.interrupt(sessionId) },
       chatSendNow: (_e, sessionId, queuedId) => { chat.sendNow(sessionId, queuedId) },
       chatRespond: (_e, sessionId, requestId, decision) => { chat.respond(sessionId, requestId, decision) },

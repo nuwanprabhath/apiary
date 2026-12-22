@@ -21,7 +21,7 @@ const SETTLED_BY_STOP = { type: 'result', subtype: 'error_during_execution', is_
 export interface ChatLaunch {
   cwd: string
   /** `extra`: the playbook flags it was started with (`PlaybookLaunch.prepare`). */
-  opts: { model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort; fresh?: true; extra?: LaunchExtra; policy?: LaunchPolicy }
+  opts: { model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort; fresh?: true; forkOf?: SessionId; extra?: LaunchExtra; policy?: LaunchPolicy }
   account: AccountId
 }
 

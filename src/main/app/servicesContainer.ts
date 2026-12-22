@@ -36,6 +36,7 @@ import type { ChatLifecycle } from '@shared/domain/chat'
 import type { SessionId } from '@shared/domain/ids'
 import type { PluginSettingValues } from '@shared/domain/plugins'
 import { ptysOnSession } from '../claude/trackerAccounts'
+import { detectLiveClaudes, type LiveClaude } from '../claude/live/liveSessionDetector'
 import { type TabRegistry } from '../windows/tabRegistry'
 import { WindowAttachments } from '../windows/windowAttachments'
 import type { RemoteClientsFeed } from '../statusBar/remoteClients'
@@ -60,6 +61,8 @@ export interface ServicesOptions {
   playbooks?: SessionPlaybooks
   /** What a session always launches with (an investigation's restrictions); none when left out. */
   launchPolicy?: ChatServiceDeps['launchPolicy']
+  /** A chat started on a fork of a restricted session (`ChatService.startFork`). */
+  continues?: ChatServiceDeps['continues']
   /** A fork of a restricted session started under this pty id (`TerminalService`). */
   forked?: (ptyId: string, parent: SessionId) => void
   dbPath: string
@@ -76,6 +79,7 @@ export interface ServicesOptions {
   onAccountsChanged?: () => void
   /** A live session's account changed (`sessionAccountsChanged`). */
   onSessionAccountsChanged?: () => void
+  /** Test-only: the sessions some other process runs, by pid, in place of the process and session file scan. */
   detectLive?: () => Promise<Map<string, number>>
   /** A scan outside a refresh pass changed who is live (the throttled follow-up): re-send the tree. */
   onLiveChanged?: () => void
@@ -150,6 +154,8 @@ export interface Services {
   /** The Claude accounts; the terminals, the chats and the one-shot calls launch under them. */
   accounts: AccountService
   knowledge: KnowledgeParts
+  /** Every account's config root: where the running claudes' session files are. */
+  configRoots: () => string[]
   /** What the session driver creates worktrees and asks for scans through. */
   git: GitService
   catalog: SessionCatalog
@@ -157,6 +163,11 @@ export interface Services {
   terminals: TerminalService
   /** A session's running background tasks, read from its file. */
   backgroundTasks: (sessionId: string) => Promise<BackgroundTask[]>
+}
+
+function liveSource(fake: ServicesOptions['detectLive'], configRoots: () => string[]): () => Promise<LiveClaude[]> {
+  if (fake === undefined) return () => detectLiveClaudes({ configRoots })
+  return async () => [...await fake()].map(([sessionId, pid]) => ({ sessionId, pid, entrypoint: null, status: null, own: false }))
 }
 
 /**
@@ -192,6 +203,8 @@ export function createServices(options: ServicesOptions): Services {
     signIn: new SignInTokens(options.accountsCipher ?? null),
   })
   accounts.onChanged(() => { options.onAccountsChanged?.() })
+  const configRoots = (): string[] => [options.configRoot, ...accounts.list().accounts.map((a) => accounts.configRootFor(a.id))]
+  const liveClaudes = liveSource(options.detectLive, configRoots)
   const playbooks = options.playbooks ?? NO_PLAYBOOKS
   // A terminal's token goes when its process does; a respawned id was prepared again before it started.
   pty.onExit((id) => { playbooks.release(id) })
@@ -205,7 +218,7 @@ export function createServices(options: ServicesOptions): Services {
   })
   const catalog = new SessionCatalog({
     store, source, worktrees,
-    detectLive: options.detectLive,
+    detectLive: async () => new Map((await liveClaudes()).map((l) => [l.sessionId, l.pid])),
     onLiveChanged: options.onLiveChanged,
     autoImportAll: options.autoImportAll,
     isDisposed: () => disposed.disposed,
@@ -234,14 +247,15 @@ export function createServices(options: ServicesOptions): Services {
     ...(options.isolation !== undefined ? { isolation: options.isolation } : {}),
   })
   const chat: ChatService = new ChatService({
-    chats, pty, resolver, store, terminals, catalog, transcripts, accounts, aside: () => new ClaudeOneShot({ claudeBin: () => terminals.getClaudeBin() }),
+    chats, pty, resolver, store, terminals, transcripts, accounts, aside: () => new ClaudeOneShot({ claudeBin: () => terminals.getClaudeBin() }),
     sessionAccountsChanged: () => { options.onSessionAccountsChanged?.() },
     configRoot: options.configRoot, terminalsOn: (sessionId) => ptysOnSession(pty, options.configRoot, accounts, sessionId),
     attachments: options.chat?.attachments ?? new WindowAttachments(() => null),
     announce: options.chat?.announce ?? (() => {}),
     activityChanged: options.chat?.activityChanged ?? (() => {}),
     playbooks,
-    launchPolicy: options.launchPolicy ?? (() => Promise.resolve(null)),
+    elsewhere: async (sessionId) => (await liveClaudes()).find((l) => l.sessionId === sessionId && !l.own) ?? null,
+    launchPolicy: options.launchPolicy ?? (() => Promise.resolve(null)), continues: options.continues ?? (() => {}),
   })
   chat.onState((state) => {
     if (state.previousSessionId !== null) playbooks.rekey(state.previousSessionId, state.sessionId)
@@ -278,5 +292,5 @@ export function createServices(options: ServicesOptions): Services {
     pty, store, git, vscode, images, search, terminals, catalog, actions, transcripts, chat, plugins, disposed,
   })
   const knowledge = createKnowledge({ ...options.knowledge, dataDir, store, search, accounts, claudeBin: () => terminals.getClaudeBin(), privacyGate: options.privacyGate, backgroundTasks: (id) => transcripts.backgroundTaskList(id), project: (path) => worktrees.resolveProject(path) })
-  return { service, source, activeTabs, vscode, store, accounts, knowledge, git, catalog, terminals, backgroundTasks: (id: string) => transcripts.backgroundTaskList(id) }
+  return { service, source, activeTabs, vscode, store, accounts, configRoots, knowledge, git, catalog, terminals, backgroundTasks: (id: string) => transcripts.backgroundTaskList(id) }
 }

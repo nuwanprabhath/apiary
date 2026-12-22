@@ -276,6 +276,8 @@ export interface FakeState {
   chatAttached: Set<string>
   /** What `terminalBusy` answers, by session id; not busy when absent. */
   terminalBusy: Map<string, TerminalBusy>
+  /** Sessions the person opened beside the other process that has them ("Open anyway"). */
+  openedBeside: Set<string>
   statusBarPanel: StatusBarPanel | null
   /** Pets: what `petsState` answers; the pet calls change it and emit `petsChanged`. */
   pets: PetsState

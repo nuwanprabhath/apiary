@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -78,6 +78,35 @@ describe('the scheduled-message script', () => {
     expect(existsSync(record)).toBe(false)
     expect(jobs.result(ID)?.code).toBe(1)
     expect(jobs.result(ID)?.logTail).toContain('folder is gone')
+  })
+
+  describe('with a session file for a process', () => {
+    const fileOf = (pid: number): string => join(launch.env.CLAUDE_CONFIG_DIR ?? '', 'sessions', `${String(pid)}.json`)
+    const openIn = (pid: number): void => {
+      mkdirSync(join(launch.env.CLAUDE_CONFIG_DIR ?? '', 'sessions'), { recursive: true })
+      writeFileSync(fileOf(pid), JSON.stringify({ pid, sessionId: launch.sessionId, entrypoint: 'claude-vscode', status: 'idle' }))
+      jobs.install(process.pid)
+      jobs.uninstall()
+      jobs.write(ID, launch)
+    }
+
+    it('sends nothing while a running claude has the session open, and says so', () => {
+      const bin = join(launch.cwd, 'claude')
+      writeFileSync(bin, 'setTimeout(() => {}, 60_000)\n')
+      const other = spawn(process.execPath, [bin], { stdio: 'ignore' })
+      try {
+        openIn(other.pid ?? 0)
+        run()
+      } finally { other.kill('SIGKILL') }
+      expect(existsSync(record)).toBe(false)
+      expect(jobs.result(ID)).toMatchObject({ code: 1, logTail: expect.stringContaining('already running in another program') as string })
+    })
+
+    it('sends when the process that had it open is gone', () => {
+      openIn(999_999)
+      run()
+      expect(jobs.result(ID)).toMatchObject({ code: 0, logTail: 'replied' })
+    })
   })
 
   it('a job whose schedule was cancelled does nothing', () => {

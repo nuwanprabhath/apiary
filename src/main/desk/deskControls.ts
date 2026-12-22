@@ -31,6 +31,20 @@ export function createDeskControls({ bridge, driver }: { bridge: SlackBridge; dr
     if (tasks.get(task)?.state !== 'open') throw new Error('That Slack task is unknown or already finished.')
   }
 
+  /** Starts a session for `task` (or none) and puts it on the task before its held-back events go out. */
+  const startFor = async <T>(task: string | null, start: () => Promise<T>, idOf: (started: T) => SessionId): Promise<T> => {
+    if (task === null) return start()
+    openTask(task)
+    hooks.startBegan()
+    try {
+      const started = await start()
+      tasks.addSession(task, idOf(started))
+      return started
+    } finally {
+      hooks.startEnded()
+    }
+  }
+
   return {
     drive: {
       folders: () => driver.folders(),
@@ -38,16 +52,11 @@ export function createDeskControls({ bridge, driver }: { bridge: SlackBridge; dr
         if (task !== null) { openTask(task); driver.watch(sessionId); tasks.addSession(task, sessionId) }
         return driver.send(sessionId, text)
       },
+      sendToFork: (sessionId, text, task) => startFor(task, () => driver.sendToFork(sessionId, text), (id) => id),
+      isWatched: (sessionId) => driver.watched().includes(sessionId),
       start: async (folderId, text, worktree, task, title = null) => {
-        if (task !== null) openTask(task)
-        if (task !== null) hooks.startBegan()
-        try {
-          const started = await driver.startSession(folderId, text, worktree ?? undefined, title === null ? undefined : { title })
-          if (task !== null) tasks.addSession(task, started.sessionId)
-          return { sessionId: started.sessionId, folderName: started.folder.name }
-        } finally {
-          if (task !== null) hooks.startEnded()
-        }
+        const started = await startFor(task, () => driver.startSession(folderId, text, worktree ?? undefined, title === null ? undefined : { title }), (s) => s.sessionId)
+        return { sessionId: started.sessionId, folderName: started.folder.name }
       },
       interrupt: (sessionId) => { driver.interrupt(sessionId) },
       answerPrompt: (sessionId, answer) => driver.answerPrompt(sessionId, answer),

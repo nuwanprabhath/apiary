@@ -17,7 +17,9 @@ export const forkSession = (sessionId: SessionId): Promise<NewSessionInfo> => wi
  *  settings and MCP servers; `ptyId` as for `resumeSession`. Says what it reloaded. */
 export const reloadSession = (sessionId: SessionId, ptyId: PtyId | null): Promise<'chat' | 'terminal' | 'none'> =>
   window.apiary.sessionReload(sessionId, ptyId)
-export const resumeSession = (sessionId: SessionId, ptyId: PtyId | null = null): Promise<void> => window.apiary.resume(sessionId, ptyId)
+/** `anyway`: the person chose to open it beside the program that already has it (`findResumeConflict`). */
+export const resumeSession = (sessionId: SessionId, ptyId: PtyId | null = null, anyway = false): Promise<void> =>
+  anyway ? window.apiary.resume(sessionId, ptyId, true) : window.apiary.resume(sessionId, ptyId)
 /** Where else the session already runs, or null. */
 export const findResumeConflict = (sessionId: SessionId): Promise<ResumeConflict | null> => window.apiary.checkConflict(sessionId)
 export const removeSession = (sessionId: SessionId): Promise<void> => window.apiary.removeSession(sessionId)

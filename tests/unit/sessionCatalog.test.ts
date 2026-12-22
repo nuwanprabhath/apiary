@@ -1,5 +1,4 @@
 import { must } from './support/must'
-import { asSessionId } from '@shared/domain/ids'
 import { describe, it, expect, vi } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -135,17 +134,17 @@ describe('SessionCatalog refresh state machine', () => {
 })
 
 describe('SessionCatalog live map', () => {
-  it('is replaced wholesale at the end of a pass and read through isLive/checkConflict', async () => {
+  it('is replaced wholesale at the end of a pass and read through isLive', async () => {
     const h = harness()
     expect(h.catalog.isLive('s1')).toBe(false)
-    expect(await h.catalog.checkConflict(asSessionId('s1'))).toBeNull()
     h.live.set('s1', 4242)
     const p = h.catalog.refresh()
     await tick()
     must(h.scans[0])()
     await p
     expect(h.catalog.isLive('s1')).toBe(true)
-    expect(await h.catalog.checkConflict(asSessionId('s1'))).toEqual({ sessionId: asSessionId('s1'), pid: 4242 })
+    h.live.clear()
+    expect(h.catalog.isLive('s1')).toBe(true)
   })
 })
 
