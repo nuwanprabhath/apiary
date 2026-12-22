@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.118.9] - 2026-12-22
+
+### Changed
+
+- Regent's check-backs and its regular situation review now share one wake when they fall due within 30
+  seconds of each other. They were separate turns, seconds apart, over the same picture. Routines still
+  get a turn of their own.
+
 ## [1.118.8] - 2026-12-22
 
 ### Changed

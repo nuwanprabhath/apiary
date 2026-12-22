@@ -9,6 +9,8 @@ import { dueRoutines, lastSlot, nextRun } from '../routineDue'
 const MAX_SLEEP_MS = 5 * 60_000
 const SETTLE_MS = 30_000
 const RETRY_MS = 60_000
+/** Check-backs and the review this close together share one wake: apart they are two turns over the same snapshot. */
+const JOIN_MS = 30_000
 const DEFAULT_REVIEW_MINUTES = 30
 const STALE_CHECK_BACK_MS = 12 * 3_600_000
 const REVIEW_ID = 'situation-review'
@@ -153,10 +155,16 @@ export class ProactiveClock implements CheckBacks {
         emit: () => { this.signal('routineDue', { type: 'routine', id: r.id }, 'important', { builtin: r.builtin ?? '', deliverBy: r.deliverBy ?? '' }) },
       })
     }
-    for (const c of stored) {
-      if (c.at > now || this.fired.has(c.id)) continue
+    const waiting = stored.filter((c) => {
       const failedAt = this.failed.get(c.id)
-      if (failedAt !== undefined && now < failedAt + RETRY_MS) continue
+      return !this.fired.has(c.id) && (failedAt === undefined || now >= failedAt + RETRY_MS)
+    })
+    const reviewAt = this.lastReview + this.reviewMs()
+    const reviewable = this.deps.inWorkHours(date)
+    // Only something already due pulls the near ones in; a routine never does.
+    const joinUntil = waiting.some((c) => c.at <= now) || (reviewable && reviewAt <= now) ? now + JOIN_MS : now
+    for (const c of waiting) {
+      if (c.at > joinUntil) continue
       items.push({
         at: c.at,
         emit: () => {
@@ -171,7 +179,7 @@ export class ProactiveClock implements CheckBacks {
     }
     items.sort((a, b) => a.at - b.at)
     for (const i of items) this.isolated('signal', i.emit)
-    if (now - this.lastReview >= this.reviewMs() && this.deps.inWorkHours(date)) {
+    if (reviewable && reviewAt <= joinUntil) {
       this.lastReview = now
       this.isolated('review signal', () => { this.signal('reviewDue', { type: 'routine', id: REVIEW_ID }, 'minor', {}) })
     }

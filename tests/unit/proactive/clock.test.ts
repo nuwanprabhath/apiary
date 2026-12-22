@@ -174,6 +174,76 @@ describe('ProactiveClock', () => {
     })
   })
 
+  describe('joining what falls due together', () => {
+    const REVIEW_AT = NOON + 30 * 60_000
+    const ids = (): string[] => signals.map((s) => (s.subject as { id: string }).id)
+
+    it('a review due now takes the check-backs due within 30 s with it, check-backs first', () => {
+      inHours = true
+      const c = make()
+      c.start()
+      const near = c.add(REVIEW_AT + 3000, 'near')
+      const edge = c.add(REVIEW_AT + 30_000, 'edge')
+      const far = c.add(REVIEW_AT + 30_001, 'far')
+      vi.advanceTimersByTime(30 * 60_000)
+      expect(kinds()).toEqual(['checkBackDue', 'checkBackDue', 'reviewDue'])
+      expect(ids()).toEqual([near.id, edge.id, 'situation-review'])
+      expect(c.list().map((x) => x.id)).toEqual([far.id])
+      vi.advanceTimersByTime(30_001)
+      expect(ids().slice(3)).toEqual([far.id])
+      c.stop()
+    })
+
+    it('a check-back due now pulls in the next one and the review due within 30 s, each once', () => {
+      inHours = true
+      const c = make()
+      c.start()
+      const first = c.add(REVIEW_AT - 20_000, 'first')
+      const second = c.add(REVIEW_AT - 5000, 'second')
+      vi.advanceTimersByTime(30 * 60_000 - 20_000)
+      expect(ids()).toEqual([first.id, second.id, 'situation-review'])
+      vi.advanceTimersByTime(60_000)
+      expect(signals).toHaveLength(3)
+      c.stop()
+    })
+
+    it('a review outside work hours is not pulled in', () => {
+      const c = make()
+      c.start()
+      c.add(REVIEW_AT, 'x')
+      vi.advanceTimersByTime(31 * 60_000)
+      expect(kinds()).toEqual(['checkBackDue'])
+      c.stop()
+    })
+
+    it('a routine falling due pulls nothing in early', () => {
+      routines = [routine('r1', '12:00')]
+      const c = make()
+      c.add(NOON + 10_000, 'soon')
+      c.start()
+      vi.advanceTimersByTime(9000)
+      expect(kinds()).toEqual(['routineDue'])
+      vi.advanceTimersByTime(1000)
+      expect(kinds()).toEqual(['routineDue', 'checkBackDue'])
+      c.stop()
+    })
+
+    it('a check-back whose signal threw is not pulled in before its retry time', () => {
+      let failing = true
+      const c = make({ sink: (s) => { if (failing) throw new Error('boom'); signals.push(s) } })
+      const failed = c.add(NOON, 'a')
+      c.start()
+      vi.advanceTimersByTime(0)
+      failing = false
+      const other = c.add(NOON + 50_000, 'b')
+      vi.advanceTimersByTime(50_000)
+      expect(ids()).toEqual([other.id])
+      vi.advanceTimersByTime(10_000)
+      expect(ids()).toEqual([other.id, failed.id])
+      c.stop()
+    })
+  })
+
   it('a sink that throws for the first item still gets the later ones', () => {
     let calls = 0
     const c = make({ sink: (s) => { calls += 1; if (calls === 1) throw new Error('boom'); signals.push(s) } })

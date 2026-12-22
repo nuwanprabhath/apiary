@@ -18,6 +18,7 @@ memory, so a restart ends it.
 ## The flow
 
 1. Watchers and probes produce signals; the `Engine` batches them into one wake per 30 s.
+   Check-backs and the situation review due within 30 s of each other share one wake; a routine keeps its own.
 2. `decide` (`policy.ts`) picks drop, wait, or a reach (in Apiary, Slack); `ReachLimiter` allows one
    non-urgent Slack post per 30 minutes and batches the rest.
 3. Regent writes an offer. You answer yes, no, a choice or an edit, in Apiary or in the offer's Slack thread.

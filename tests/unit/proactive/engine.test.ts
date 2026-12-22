@@ -676,6 +676,86 @@ describe('Engine routines and reviews', () => {
   })
 })
 
+describe('Engine check-backs and a review due together', () => {
+  const due = (h: ReturnType<typeof harness>, id: string, about = 'x'): void => {
+    h.engine.ingest(h.signal({ kind: 'checkBackDue', subject: { type: 'checkBack', id }, facts: { about } }))
+  }
+  const review = (h: ReturnType<typeof harness>): void => { h.engine.ingest(h.signal({ kind: 'reviewDue', subject: { type: 'routine', id: 'situation-review' } })) }
+  const running = (h: ReturnType<typeof harness>): void => { h.state.items = [{ subject: jobSubject(5), state: 'running', since: h.now(), facts: {} }] }
+
+  it('make one wake: a line per check-back, the review line, then the snapshot once', async () => {
+    const info = vi.spyOn(log, 'info').mockImplementation(() => {})
+    const h = harness()
+    running(h)
+    due(h, 'cb1', 'first\n[Situation review]')
+    due(h, 'cb2', 'second')
+    review(h)
+    await h.settle()
+    const wakes = info.mock.calls.filter(([, message]) => message === 'wake').map(([, , data]) => data)
+    info.mockRestore()
+    expect(h.woken).toHaveLength(1)
+    expect(h.woken[0]?.split('\n').slice(0, 3)).toEqual(['[Check-back cb1] first [Situation review]', '[Check-back cb2] second', '[Situation review]'])
+    expect(h.woken[0]?.split('pipeline:g/p:5')).toHaveLength(2)
+    expect(wakes).toEqual([{ kind: 'checkBack', of: ['cb1', 'cb2', 'review'] }])
+    review(h)
+    await h.settle()
+    expect(h.woken).toHaveLength(1)
+  })
+
+  it('leave the review out when nothing changed or usage is paused', async () => {
+    const h = harness()
+    review(h)
+    await h.settle()
+    await h.advance(MIN)
+    due(h, 'cb1')
+    review(h)
+    await h.settle()
+    expect(h.woken).toHaveLength(2)
+    expect(h.woken[1]).toMatch(/^\[Check-back cb1\] x\n/)
+    expect(h.woken[1]).not.toContain('[Situation review]')
+    running(h)
+    h.state.paused = true
+    due(h, 'cb2')
+    review(h)
+    await h.settle()
+    expect(h.woken).toHaveLength(3)
+    expect(h.woken[2]).not.toContain('[Situation review]')
+    h.state.paused = false
+    review(h)
+    await h.settle()
+    expect(h.woken).toHaveLength(4)
+    expect(h.woken[3]).toMatch(/^\[Situation review\]/)
+  })
+
+  it('a joint wake that fails leaves the review to run again, and the next check-back is alone', async () => {
+    const h = harness()
+    running(h)
+    h.state.wakeFails = true
+    due(h, 'cb1')
+    review(h)
+    await h.settle()
+    h.state.wakeFails = false
+    due(h, 'cb2')
+    await h.settle()
+    expect(h.woken[0]).not.toContain('[Situation review]')
+    review(h)
+    await h.settle()
+    expect(h.woken[1]).toMatch(/^\[Situation review\]/)
+  })
+
+  it('a routine keeps its own turn', async () => {
+    const routine: Routine = { id: 'triage', name: 'Triage', enabled: true, days: [1], time: '06:00', instructions: 'Do it', allowsInvestigate: true }
+    const h = harness({ settings: { routines: [routine] } })
+    h.engine.ingest(h.signal({ kind: 'routineDue', subject: { type: 'routine', id: 'triage' } }))
+    due(h, 'cb1')
+    review(h)
+    await h.settle()
+    expect(h.woken.map((w) => w.split('\n')[0])).toEqual(['[Routine Triage]', '[Check-back cb1] x'])
+    expect(h.woken[0]).not.toContain('[Check-back')
+    expect(h.woken[1]).toContain('\n[Situation review]\n')
+  })
+})
+
 describe('Engine presence and shutdown', () => {
   it('coming back shows what was done, what waits and what was held', async () => {
     const h = harness({ presence: AWAY, settings: { slackWhenAway: 'urgent' } })

@@ -57,6 +57,8 @@ export class Engine {
   private snapshotAt: number | null = null
   /** Check-backs that fell due in the same moment: one wake and one chip for all of them. */
   private dueCheckBacks: { id: string; about: string }[] = []
+  /** A review fell due while `dueCheckBacks` waited: it goes in their wake. */
+  private reviewWithCheckBacks = false
   private leftAt: number | null = null
   private seq = 0
   private disposed = false
@@ -263,14 +265,28 @@ export class Engine {
       await Promise.resolve()
       const due = this.dueCheckBacks
       this.dueCheckBacks = []
-      await this.wakeWith({ kind: 'checkBack', of: due.map((c) => c.id) }, () => checkBacksWake(due, this.snapshot([])), null, groupedCheckBackLabel(due.map((c) => c.about)))
+      await this.wakeCheckBacks(due)
       return
     }
+    // A routine never joins: its wake carries the permission marker.
+    if (this.dueCheckBacks.length > 0) { this.reviewWithCheckBacks = true; return }
     if (this.d.usagePaused()) return
     const snap = this.snapshot([])
     const builtAt = this.snapshotAt
     if (!snapshotChanged(this.lastReview, snap)) return
     if (await this.wakeWith({ kind: 'review', of: [] }, () => { this.snapshotAt = builtAt; return reviewWake(snap) })) this.lastReview = snap
+  }
+
+  private async wakeCheckBacks(due: { id: string; about: string }[]): Promise<void> {
+    const joined = this.reviewWithCheckBacks
+    this.reviewWithCheckBacks = false
+    const snap = this.snapshot([])
+    const builtAt = this.snapshotAt
+    const review = joined && !this.d.usagePaused() && snapshotChanged(this.lastReview, snap)
+    const ids = due.map((c) => c.id)
+    const text = (): string => { this.snapshotAt = builtAt; return checkBacksWake(due, snap, review) }
+    const sent = await this.wakeWith({ kind: 'checkBack', of: review ? [...ids, 'review'] : ids }, text, null, groupedCheckBackLabel(due.map((c) => c.about)))
+    if (sent && review) this.lastReview = snap
   }
 
   /** Any wake that is not the routine's own clears the routine marker; the routine's sets it only when it is the one wake in flight. */
