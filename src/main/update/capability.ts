@@ -86,7 +86,7 @@ export function decideCapability(input: CapabilityInput): Capability {
         kind: 'assisted',
         // Said in terms of what the user will see happen, not in terms of Squirrel.
         reason: 'Unsigned build — macOS will not let an app replace itself, so Install and restart '
-          + 'replaces it with a helper once Apiary has quit.',
+          + 'replaces it with a helper while Apiary restarts.',
       }
   }
 

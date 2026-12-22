@@ -58,15 +58,23 @@ export function runWithInput(file: string, args: string[], opts: RunWithInputOpt
 }
 
 /**
- * `launchDetached` for a helper that must read secret input on stdin first (a macOS install helper
- * under `sudo -S`): detached, no shell, output ignored, unref'd, and the input written then closed.
+ * `launchDetached` for a helper that Apiary waits on while it runs but that must outlive it (the macOS
+ * install helper): detached, no shell, output ignored, unref'd. `input` (a secret sudo reads) is
+ * written to stdin, then closed; null gives it no stdin. Resolves once it has exited or could not start.
  */
-export function launchDetachedWithInput(file: string, args: string[], input: string, scope: LogScope, spawn: LaunchSpawn = nodeSpawn): void {
-  const child = spawn(file, args, { detached: true, stdio: ['pipe', 'ignore', 'ignore'], shell: false })
-  child.on?.('error', (error: Error) => {
-    log.warn(scope, 'launch failed', { command: file, error: error.message })
+export function launchHelper(file: string, args: string[], input: string | null, scope: LogScope, spawn: LaunchSpawn = nodeSpawn): Promise<void> {
+  const child = spawn(file, args, { detached: true, stdio: [input === null ? 'ignore' : 'pipe', 'ignore', 'ignore'], shell: false })
+  const exited = new Promise<void>((resolve) => {
+    child.on('error', (error: Error) => {
+      log.warn(scope, 'launch failed', { command: file, error: error.message })
+      resolve()
+    })
+    child.on('close', () => { resolve() })
   })
-  child.stdin?.on('error', () => { /* The helper reports through its result file. */ })
-  child.stdin?.end(input)
-  child.unref?.()
+  if (input !== null) {
+    child.stdin?.on('error', () => { /* The helper reports through its status file. */ })
+    child.stdin?.end(input)
+  }
+  child.unref()
+  return exited
 }

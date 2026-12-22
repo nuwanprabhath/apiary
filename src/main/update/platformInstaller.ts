@@ -1,9 +1,8 @@
 import { createReadStream } from 'node:fs'
-import { access, mkdtemp, rm, stat, constants } from 'node:fs/promises'
+import { access, rm, stat, constants } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { pipeline } from 'node:stream/promises'
-import { dirname, join } from 'node:path'
-import { tmpdir } from 'node:os'
+import { dirname } from 'node:path'
 import { isRecord } from '@shared/guards'
 import { errorMessage } from '@shared/errors'
 import { ignoreErrors, ignoreErrorsAsync } from '@shared/ignoreErrors'
@@ -12,12 +11,12 @@ import { log } from '../log/logger'
 import { fireAndForget } from '../log/fireAndForget'
 import { createExec } from '../exec/run'
 import { launchDetached } from '../exec/launchDetached'
-import { launchDetachedWithInput, runWithInput } from '../exec/runWithInput'
+import { runWithInput } from '../exec/runWithInput'
 import { readTextFile } from '../fs/textFile'
-import { writeExecutableText } from '../fs/atomicWrite'
+import { copyWithMacHelper } from './macHelper'
 import {
-  SUDO_PROBE, SUDO_VALIDATE, bundleFromExecPath, debInstallCommand, isPasswordRefusal, macInstallScript,
-  relaunchArgs, relaunchCommand, relaunchEnv, SERVICE_UNIT, sudoWithStdin, systemdUserUnit,
+  SUDO_PROBE, SUDO_VALIDATE, bundleFromExecPath, debInstallCommand, isPasswordRefusal,
+  relaunchArgs, relaunchCommand, relaunchEnv, SERVICE_UNIT, systemdUserUnit,
 } from './installCommands'
 import { NO_DISPLAY_SWITCH } from '@shared/launchFlags'
 import type { PreviousInstall, UpdateBackend } from './updateService'
@@ -47,6 +46,9 @@ export interface PlatformInstallerOptions {
   execPath?: string
 }
 
+/** The macOS helper's last word on an install, under userData. */
+export const INSTALL_RESULT_FILE = 'update-result.json'
+
 /** macOS runs a quarantined app from a read-only copy here; the helper's `mv` could never replace it. */
 const TRANSLOCATED = 'Apiary is running from a quarantined copy macOS made read-only. Move Apiary.app to Applications, run `xattr -cr` on it, open it, then try again.'
 
@@ -66,15 +68,23 @@ function parsePrevious(text: string): Omit<PreviousInstall, 'path'> & { path: un
   return { version: value.version, ok: value.ok, message: value.message, path: value.path }
 }
 
+/** What the macOS helper said of the last install, left in place for `takePreviousInstall`; null when nothing. */
+export function peekLastInstall(resultFile: string): { version: string; ok: boolean } | null {
+  const text = ignoreErrors(() => readTextFile(resultFile), 'no helper ran since the last start')
+  return text === undefined ? null : ignoreErrors(() => parsePrevious(text), 'a torn result file is treated as none') ?? null
+}
+
 /**
  * Installs a verified installer and restarts into it, on Ubuntu (.deb, installed while Apiary runs)
- * and macOS (.dmg, installed by a helper after Apiary quits). The password goes to sudo's stdin and
+ * and macOS (.dmg, copied by a helper while Apiary runs and swapped in once it has quit). The password goes to sudo's stdin and
  * nowhere else: not to argv, a file, a log line or the status.
  */
 export function createPlatformInstaller(opts: PlatformInstallerOptions): PlatformInstaller {
   /** Invalidated by a successful install, which deletes the file. */
   const verifiedSha512ByPath = new Map<string, string>()
   const execPath = opts.execPath ?? process.execPath
+  /** Set once the macOS helper has the new version copied; called right before quitting. */
+  let letHelperSwap: () => void = () => {}
 
   const sudoPassword = async (password: string | null): Promise<InstallOutcome | null> => {
     if (password === null) return null
@@ -113,17 +123,11 @@ export function createPlatformInstaller(opts: PlatformInstallerOptions): Platfor
     if (bundle === null) return { ok: false, reason: 'install', message: 'Apiary is not running from an app bundle.' }
     const refused = await sudoPassword(password)
     if (refused !== null) return refused
-    const dir = await mkdtemp(join(tmpdir(), 'apiary-install-'))
-    const script = join(dir, 'install.sh')
-    writeExecutableText(script, macInstallScript({
+    const copied = await copyWithMacHelper({
       pid: process.pid, dmg: path, bundle, resultFile: opts.resultFile, version, uid: process.getuid?.() ?? 501,
-    }))
-    if (password === null) launchDetached('/bin/sh', [script], 'update')
-    else {
-      const cmd = sudoWithStdin(['/bin/sh', script])
-      launchDetachedWithInput(cmd.file, cmd.args, `${password}\n`, 'update')
-    }
-    log.info('update', 'install helper started; it installs once Apiary has quit', { bundle, withPassword: password !== null })
+    }, password)
+    if (!copied.ok) return copied
+    letHelperSwap = copied.go
     return { ok: true }
   }
 
@@ -179,7 +183,7 @@ export function createPlatformInstaller(opts: PlatformInstallerOptions): Platfor
     },
 
     restart() {
-      if (opts.platform !== 'linux') { opts.quit(); return }
+      if (opts.platform !== 'linux') { letHelperSwap(); opts.quit(); return }
       // Quits even when the relaunch could not be started: the old binary's files are already replaced.
       fireAndForget(relaunchLinux().finally(opts.quit), 'update')
     },

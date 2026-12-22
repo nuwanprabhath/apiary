@@ -3,9 +3,11 @@ import { UpdateService, type UpdateServiceOptions, type UpdateSettings } from '.
 import { decideCapability } from './capability'
 import { createUpdateBackend } from './electronUpdaterBackend'
 import { createFakeUpdateBackend } from './fakeBackend'
-import { createPlatformInstaller } from './platformInstaller'
+import { createInstallerShelf, type InstallerShelf } from './downloadedInstallers'
+import { createPlatformInstaller, INSTALL_RESULT_FILE } from './platformInstaller'
 import { join } from 'node:path'
 import { IPC } from '@shared/api'
+import { HANDED_OVER_SWITCH } from '@shared/launchFlags'
 import { broadcast } from '../windows/broadcast'
 import { isAlive } from '../exec/processAlive'
 import type { SettingsService } from '../settings/settingsService'
@@ -22,6 +24,34 @@ import { createExec } from '../exec/run'
 import { readInstalledVersion } from './installedVersion'
 
 const installedExec = createExec({ timeoutMs: 5000, scope: 'update' })
+
+/** The version of the Apiary on disk that this process was started from (`readInstalledVersion`). */
+export function currentInstalledVersion(): Promise<string | null> {
+  return readInstalledVersion({
+    platform: process.platform,
+    packaged: app.isPackaged,
+    appImagePath: process.env.APPIMAGE,
+    execPath: process.execPath,
+    exec: installedExec,
+    readFile: readTextFile,
+  })
+}
+
+/** The installers this Apiary downloaded, in the folder the backend downloads to. */
+function installerShelf(): InstallerShelf {
+  const userData = app.getPath('userData')
+  return createInstallerShelf({
+    platform: process.platform,
+    dir: app.getPath('downloads'),
+    recordFile: join(userData, 'downloaded-installers.json'),
+    quarantineOf: (path) => installedExec('xattr', ['-p', 'com.apple.quarantine', path], '/'),
+  })
+}
+
+/** Starts this app again once it has quit, as it was started; the new one may hand over again if it must. */
+function relaunchApp(): void {
+  app.relaunch({ args: process.argv.slice(1).filter((a) => a !== HANDED_OVER_SWITCH) })
+}
 
 /** The two test hooks (`APIARY_FAKE_UPDATE*`, parsed in `app/env.ts`) the updater reads. */
 interface UpdaterEnv {
@@ -76,20 +106,23 @@ export function createUpdater(
 
   const installer = createPlatformInstaller({
     platform: process.platform,
-    resultFile: join(app.getPath('userData'), 'update-result.json'),
+    resultFile: join(app.getPath('userData'), INSTALL_RESULT_FILE),
     quit: () => { app.quit() },
-    relaunch: () => { app.relaunch() },
+    relaunch: relaunchApp,
   })
   const fakeFile = env.fakeUpdateFile === undefined || env.fakeUpdateFile === ''
     ? undefined
     : { path: env.fakeUpdateFile, downloadDir: app.getPath('downloads'), installer }
 
+  // Never with a fake update: the shelf is the person's real download folder.
+  const installers = faking ? undefined : installerShelf()
   const service = new UpdateService({
+    ...(installers === undefined ? {} : { installers }),
     currentVersion: app.getVersion(),
     capabilityInput,
     backend: faking
       ? createFakeUpdateBackend({ fake, fakeMode, fakeFile })
-      : createUpdateBackend({ repo, platform: process.platform, arch: process.arch }, installer),
+      : createUpdateBackend({ repo, platform: process.platform, arch: process.arch, ...(installers === undefined ? {} : { recordDownload: installers.record }) }, installer),
     settings: readUpdateSettings,
     saveSettings: (patch) => {
       if (patch.skippedVersion !== undefined) {
@@ -101,14 +134,7 @@ export function createUpdater(
     installedVersion: faking
       // `installed` pretends the package on disk is the fake version, newer than the running app.
       ? (fakeMode === 'installed' ? async () => fake : undefined)
-      : () => readInstalledVersion({
-        platform: process.platform,
-        packaged: app.isPackaged,
-        appImagePath: process.env.APPIMAGE,
-        execPath: process.execPath,
-        exec: installedExec,
-        readFile: readTextFile,
-      }),
+      : currentInstalledVersion,
   })
   app.on('browser-window-focus', () => { service.windowFocused() })
   return service
@@ -145,16 +171,16 @@ export async function runCommandLineUpdate(
     : { platform: process.platform, packaged: app.isPackaged, appImagePath: process.env.APPIMAGE, macSigned: false })
   const installer = createPlatformInstaller({
     platform: process.platform,
-    resultFile: join(app.getPath('userData'), 'update-result.json'),
+    resultFile: join(app.getPath('userData'), INSTALL_RESULT_FILE),
     quit: () => { app.quit() },
-    relaunch: () => { app.relaunch() },
+    relaunch: relaunchApp,
   })
   const fakeFile = env.fakeUpdateFile === undefined || env.fakeUpdateFile === ''
     ? undefined
     : { path: env.fakeUpdateFile, downloadDir: app.getPath('downloads'), installer }
   const backend = faking
     ? createFakeUpdateBackend({ fake, fakeMode: env.fakeUpdateMode, fakeFile })
-    : createUpdateBackend({ repo: 'nuwanprabhath/apiary', platform: process.platform, arch: process.arch }, installer)
+    : createUpdateBackend({ repo: 'nuwanprabhath/apiary', platform: process.platform, arch: process.arch, recordDownload: installerShelf().record }, installer)
   const userData = app.getPath('userData')
   const settings = createSettingsStore(join(userData, 'settings.json')).load()
   return cliUpdate({

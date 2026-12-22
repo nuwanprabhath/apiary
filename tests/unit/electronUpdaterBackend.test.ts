@@ -2,7 +2,7 @@ import { must } from './support/must'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { PassThrough } from 'node:stream'
 import { createHash } from 'node:crypto'
-import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type * as ReleaseSignature from '../../src/main/update/releaseSignature'
@@ -15,8 +15,10 @@ const quitAndInstall = vi.fn<(...args: unknown[]) => unknown>()
 const httpGet = vi.fn<(url: string, opts: unknown, cb: (r: unknown) => void) => { on: () => void }>()
 const execFileMock = vi.fn((_file: string, _args: string[], cb: (e: Error | null, stdout: string, stderr: string) => void) => { cb(null, '', '') })
 
+/** Where the backend puts a download in progress. */
+let tempDir = tmpdir()
 vi.mock('electron', () => ({
-  app: { getPath: () => tmpdir() },
+  app: { getPath: () => tempDir },
   shell: { openPath: (p: string) => openPath(p), showItemInFolder: (p: string) => showItemInFolder(p) },
 }))
 vi.mock('electron-updater', () => ({
@@ -204,6 +206,34 @@ describe('downloadInstaller', () => {
     await backend.check({ allowPrerelease: false })
     const path = await backend.downloadInstaller(() => {})
     expect((await stat(path)).size).toBe(bytes.length)
+  })
+
+  it('a download that fails part way, or does not match its checksum, leaves nothing behind and records nothing', async () => {
+    const temp = await mkdtemp(join(tmpdir(), 'apiary-partial-'))
+    tempDir = temp
+    const recordDownload = vi.fn(async () => {})
+    checkForUpdates.mockResolvedValue({
+      updateInfo: { version: '1.18.2', releaseNotes: 'notes', files: [{ url: 'Apiary-1.18.2-arm64.dmg', sha512: 'not the hash', size: 1000 }] },
+    })
+    const backend = createUpdateBackend({ repo: 'nuwan/apiary', platform: 'darwin', arch: 'arm64', downloadDir: join(temp, 'Downloads'), recordDownload }, stubInstaller)
+    await backend.check({ allowPrerelease: false })
+    httpGet.mockImplementation((_url: string, _opts: unknown, cb: (r: unknown) => void) => { cb(fakeResponse(Buffer.from('half'))); return { on: () => {} } })
+    await expect(backend.downloadInstaller(() => {})).rejects.toThrow(/checksum/)
+    httpGet.mockImplementation((_url: string, _opts: unknown, cb: (r: unknown) => void) => {
+      const stream = Object.assign(new PassThrough(), { statusCode: 200, headers: {} })
+      stream.write('half')
+      setImmediate(() => { stream.destroy(new Error('aborted')) })
+      cb(stream)
+      return { on: () => {} }
+    })
+    await expect(backend.downloadInstaller(() => {})).rejects.toThrow(/aborted/)
+    expect(await readdir(temp)).toEqual(['Downloads'])
+    expect(await readdir(join(temp, 'Downloads'))).toEqual([])
+    expect(recordDownload).not.toHaveBeenCalled()
+    // As the other tests here leave it: each `check()` fetches the feed's signature through it.
+    httpGet.mockImplementation((_url: string, _opts: unknown, cb: (r: unknown) => void) => { cb(fakeResponse(Buffer.from('x'))); return { on: () => {} } })
+    tempDir = tmpdir()
+    await rm(temp, { recursive: true, force: true })
   })
 
   it('refuses a feed filename that is not a plain filename (SEC-7)', async () => {
