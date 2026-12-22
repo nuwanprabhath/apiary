@@ -20,6 +20,10 @@ while it is closed (`src/main/schedule/CLAUDE.md`).
   clock (`session-schedule-mark`), hidden while the row is hovered or focused. Notices for messages sent while closed or failed (`schedule-notice`,
   `schedule-notice-dismiss`).
 
+- The OS job that sends while Apiary is closed sends nothing to a session another program has open,
+  and leaves that as the notice (`src/main/schedule/scheduledJobs.ts`;
+  `tests/integration/scheduledScript.test.ts`).
+
 ## How to get to it (user POV)
 
 Right-click a sidebar row or a tab → "Schedule a message…" (disabled until the session has started),

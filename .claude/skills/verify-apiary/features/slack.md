@@ -32,6 +32,11 @@ starts sessions, watches them and posts the milestones back to the message's thr
   posts once (at most every 6 h); a `login` reply runs `claude auth login` on the machine, posts the
   sign-in link, takes the code from the next reply (`cancel` stops it, it gives up after 10 min) and
   restarts the residents (`src/main/desk/loginDesk.ts`).
+- Sign Anthropic's `ant` command line in from Slack: `login ant` in any thread or on its own posts
+  the Console sign-in page and takes the code from the next reply; Apiary checks it with `ant models
+  list` and tells Regent. Regent offers it when a session says its `ant` login ran out. Neither the
+  link nor the code reaches Regent or the log (`src/main/desk/signIns.ts`). Needs a real `ant`:
+  `tests/unit/desk/` only.
 - Regent can start a thread of its own (`slack_new_thread`, `src/main/residents/mcp/notifyTools.ts`);
   the owner's replies there come back to Regent as a task. In the owner's own turn it always posts;
   otherwise only what the Proactive Slack reach allows for the current presence (only urgent with

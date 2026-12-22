@@ -56,6 +56,8 @@ test('a session title links its MR and issue; a heads-up from the terminal shows
 
     const links = p.getByTestId('session-title').locator('a.ref-link')
     await expect(links).toHaveCount(2)
+    // The state is read through glab after the links are drawn.
+    await expect(links.first()).toHaveText('!1776 (merged)')
     const hrefs = await links.evaluateAll((as) => as.map((a) => [a.textContent, a.getAttribute('href')]))
     note('title-links', hrefs)
     expect(hrefs).toEqual([
@@ -69,6 +71,8 @@ test('a session title links its MR and issue; a heads-up from the terminal shows
 
     // Resume runs the stand-in in a real pty; main reads the note off that screen.
     await p.getByTestId('resume-button').click()
+    // The resume shows the terminal when main answers, so wait for it before switching back.
+    await expect(p.getByTestId('view-terminal')).toBeVisible()
     await p.getByTestId('view-transcript').click()
     const card = p.getByTestId('chat-terminal-notice')
     await expect(card).toBeVisible({ timeout: 15_000 })

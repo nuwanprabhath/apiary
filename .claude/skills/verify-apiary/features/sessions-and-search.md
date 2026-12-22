@@ -21,6 +21,8 @@ under their repo. The search box filters by title and, through the FTS5 index, b
   and starts Claude there (`src/renderer/features/git/`; `newWorktree.spec.ts`).
 - Hide and show the sidebar (`sidebar-hide`, `sidebar-show`); hidden leaves a rail (`sidebar-rail`).
 - Pinned (`pinned-section`), Recent, Active, folder groups and drag-to-reorder.
+- A row's hover buttons include `split-session-button`; resting on it opens `layout-picker` ("Open
+  “<title>” here"), which opens the session in the chosen pane.
 - A row's right-click menu (`sidebar-menu`): Fork session, Schedule a message…, Arrange…, Pin or
   Unpin (`context-menu-pin` / `context-menu-unpin`), and Move up/down in Pinned for a pinned row.
 - A row (and an Active row, a tab and the pane heading) shows the state of an MR its title or note

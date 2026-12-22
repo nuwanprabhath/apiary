@@ -14,6 +14,9 @@ transcripts, chats and terminals. Remote windows have a coloured title bar and a
 - Each known host has `remote-host-forget-<name>` ("Remove from this list"): it leaves recent
   connections and is hidden from ssh config and Tailscale (`hidden` in `remote-hosts.json`) until
   it is connected to again.
+- A connect still running after a moment shows a notification "Connecting to <host>…" in every
+  window until it ends (`src/main/remote/connectingNotice.ts`). A version mismatch says which side
+  to update.
 - The work machine's side, in Settings → General of a local window (a remote window shows
   `remote-access-readonly` instead): `setting-remote-access`, `setting-remote-pairing`
   and its code (`remote-pairing-code`, `remote-pairing-new`, `remote-pairing-copy`), the connected
@@ -34,6 +37,10 @@ File → Open Remote Session → a known host (listed with its status), or Other
 Launch with `sshConfig` pointing at a throwaway config (`Host work-box` / `HostName
 work-box.invalid`), then send `apiary:open-remote-dialog` to the window; proof: a `remote-host-row`
 for work-box whose status turns to "unreachable". See `drives/features.verify.ts`.
+
+For the slow connect, give the host `ProxyCommand sleep 25` (no packet leaves the machine),
+double-click its `remote-host-row`, and expect the notification, then its removal and
+`remote-error` (`drives/features-1-121.verify.ts`).
 
 ## Gotchas
 
