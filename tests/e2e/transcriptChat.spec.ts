@@ -11,6 +11,9 @@ import { STANDARD_SESSIONS } from '../fixtures/standard'
  */
 const FAKE_CLAUDE = fileURLToPath(new URL('../fixtures/fake-claude-chat.mjs', import.meta.url))
 
+// Room for each test's first wait on claude (`FIRST_START_MS`).
+test.describe.configure({ timeout: 120_000 })
+
 let h: Harness
 
 test.beforeEach(async () => {
@@ -62,7 +65,7 @@ test('Stop interrupts a reply that is still being written', async () => {
   await h.page.getByTestId('composer-input').fill('go slow please')
   await h.page.getByTestId('composer-input').press('Enter')
   await expect(h.page.getByTestId('chat-working')).toBeVisible()
-  await expect(h.page.getByTestId('chat-streaming')).toContainText('word1')
+  await expect(h.page.getByTestId('chat-streaming')).toContainText('word1', { timeout: FIRST_START_MS })
   await h.page.getByTestId('composer-stop').click()
   await expect(h.page.getByTestId('chat-interrupted')).toBeVisible()
   await expect(h.page.getByTestId('composer-send')).toBeVisible()
@@ -72,17 +75,18 @@ test('the model button shows what claude says it is running, and changes its eff
   await sidebarSession(h.page, 'Fix CSV export bug').click()
   await h.page.getByTestId('composer-input').fill('hi')
   await h.page.getByTestId('composer-input').press('Enter')
-  await expect(h.page.getByTestId('composer-model-pill')).toHaveText(/Fake 1\s*Medium/)
+  await expect(h.page.getByTestId('composer-model-pill')).toHaveText(/Fake 1\s*Medium/, { timeout: FIRST_START_MS })
   await h.page.getByTestId('composer-model-pill').click()
   await h.page.getByTestId('composer-effort-high').click()
   await expect(h.page.getByTestId('composer-model-pill')).toHaveText(/Fake 1\s*High/)
   await h.page.getByTestId('composer-model-option').filter({ hasText: 'Fast 2' }).click()
   await expect(h.page.getByTestId('composer-model-pill')).toHaveText('Fast 2')
+  await expect(h.page.getByTestId('chat-timeline')).toContainText('Set model to')
+  await expect(h.page.getByTestId('chat-working')).toHaveCount(0)
   await expect(h.page.getByTestId('composer-context')).toBeVisible()
 })
 
 test('a session moves from its terminal to the chat and back again', async () => {
-  test.setTimeout(120_000) // room for its first-start waits
   await sidebarSession(h.page, 'Fix CSV export bug').click()
   await h.page.getByTestId('resume-button').click()
   await expect(h.page.getByTestId('view-terminal')).toHaveAttribute('data-active', 'true')
@@ -116,7 +120,7 @@ test('the / menu runs Claude\'s commands, and /clear takes the tab on to the new
   await sidebarSession(h.page, 'Fix CSV export bug').click()
   await h.page.getByTestId('composer-input').fill('hi')
   await h.page.getByTestId('composer-input').press('Enter')
-  await expect(h.page.getByTestId('chat-text').last()).toContainText('You said: hi')
+  await expect(h.page.getByTestId('chat-text').last()).toContainText('You said: hi', { timeout: FIRST_START_MS })
 
   await h.page.getByTestId('composer-commands').click()
   await h.page.getByTestId('composer-command-search').fill('context')
@@ -139,7 +143,7 @@ test('a message sent mid-turn waits as queued and is answered in that turn; a ba
 
   await h.page.getByTestId('composer-input').fill('a slow answer please')
   await h.page.getByTestId('composer-input').press('Enter')
-  await expect(h.page.getByTestId('chat-streaming')).toContainText('word1')
+  await expect(h.page.getByTestId('chat-streaming')).toContainText('word1', { timeout: FIRST_START_MS })
   await h.page.getByTestId('composer-input').fill('and one more thing')
   await h.page.getByTestId('composer-input').press('Enter')
   await expect(h.page.getByTestId('chat-queued')).toContainText('and one more thing')
@@ -169,7 +173,7 @@ test('a link clicked in a reply opens in the browser, and the next send still sh
   await h.page.getByTestId('composer-input').fill(`[the ticket](${ticket})`)
   await h.page.getByTestId('composer-input').press('Enter')
   const link = h.page.getByTestId('chat-text').last().getByRole('link', { name: 'the ticket' })
-  await expect(link).toBeVisible()
+  await expect(link).toBeVisible({ timeout: FIRST_START_MS })
   await clickCancelledLink(h.page, link)
   await expect.poll(() => h.app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)).toEqual([ticket])
 
@@ -182,7 +186,7 @@ test('Send now on a queued message interrupts the reply being written, and that 
   await sidebarSession(h.page, 'Fix CSV export bug').click()
   await h.page.getByTestId('composer-input').fill('go slow please')
   await h.page.getByTestId('composer-input').press('Enter')
-  await expect(h.page.getByTestId('chat-streaming')).toContainText('word1')
+  await expect(h.page.getByTestId('chat-streaming')).toContainText('word1', { timeout: FIRST_START_MS })
   await h.page.getByTestId('composer-input').fill('answer this first')
   await h.page.getByTestId('composer-input').press('Enter')
   await expect(h.page.getByTestId('chat-queued')).toContainText('answer this first')
@@ -197,7 +201,7 @@ test('Reload session in the tab menu starts the chat\'s claude again, and the co
   await sidebarSession(h.page, 'Fix CSV export bug').click()
   await h.page.getByTestId('composer-input').fill('before the reload')
   await h.page.getByTestId('composer-input').press('Enter')
-  await expect(h.page.getByTestId('chat-text').last()).toContainText('You said: before the reload')
+  await expect(h.page.getByTestId('chat-text').last()).toContainText('You said: before the reload', { timeout: FIRST_START_MS })
 
   await h.page.getByTestId('session-tab').first().click({ button: 'right' })
   await h.page.getByTestId('context-menu-reload').click()
@@ -209,5 +213,5 @@ test('Reload session in the tab menu starts the chat\'s claude again, and the co
 
   await h.page.getByTestId('composer-input').fill('after the reload')
   await h.page.getByTestId('composer-input').press('Enter')
-  await expect(h.page.getByTestId('chat-text').last()).toContainText('You said: after the reload')
+  await expect(h.page.getByTestId('chat-text').last()).toContainText('You said: after the reload', { timeout: FIRST_START_MS })
 })
