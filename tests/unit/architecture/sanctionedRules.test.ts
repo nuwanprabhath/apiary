@@ -227,6 +227,11 @@ const CASES: Record<string, Case> = {
     allowed: { file: 'tests/fixtures/timing.ts', code: 'const started = performance.now()' },
     outside: { file: 'tests/e2e/bench/loadPerf.spec.ts', code: 'const started = performance.now()' },
   },
+  'electron-via-launch-helper': {
+    bad: { file: 'tests/remote/homeApp.ts', code: "import { _electron as electron } from '@playwright/test'\nvoid electron.launch({})" },
+    allowed: { file: 'tests/e2e/launchElectron.ts', code: "import { _electron } from '@playwright/test'\nvoid _electron.launch({})" },
+    outside: { file: 'tests/e2e/sidebar.spec.ts', code: "import { test } from '@playwright/test'\nvoid test" },
+  },
   'shared-alias-in-tests': {
     bad: { file: 'tests/unit/chatProtocol.test.ts', code: "import { x } from '../../src/shared/chatTimeline'\nx()" },
     outside: { file: 'tests/unit/chatProtocol.test.ts', code: "import { x } from '@shared/chatTimeline'\nx()" },

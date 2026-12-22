@@ -1,4 +1,4 @@
-import { _electron as electron, expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import type { ChildProcess } from 'node:child_process'
 import { mkdtempSync, mkdirSync, rmSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { makeSession, type FixtureOptions } from '../fixtures/makeSession'
 import { git, makeRepoWithWorktree } from '../fixtures/gitRepo'
 import { STANDARD_SESSIONS as STD } from '../fixtures/standard'
-import { openNothingOutside } from './openNothingOutside'
+import { launchElectron } from './launchElectron'
 import type { PrivacyConsents, PrivacyFeature } from '@shared/domain/privacy'
 
 export interface Harness {
@@ -463,14 +463,13 @@ export async function launchApiary(
     ...packagedIsolationEnv(home, opts.configRoot ?? home),
     ...opts.extraEnv,
   })
-  const app = await electron.launch({
+  const app = await launchElectron({
     // Every launch gets its own Chromium profile dir under the throwaway `home` this call
     // already created, instead of sharing Electron's OS-default userData directory (and thus
     // the developer's real Apiary profile) across every test run and relaunch.
     ...launchTarget(userDataDir, electronArgs),
     env,
   })
-  await openNothingOutside(app)
   const page = await app.firstWindow()
   await page.waitForLoadState('domcontentloaded')
   await startTracing(app)
@@ -640,11 +639,10 @@ export async function relaunchApiaryClosingEachWindow(h: Harness, gapMs = 0): Pr
  */
 async function launchAgainst(h: Harness, extraEnv: Record<string, string> = {}): Promise<void> {
   const env = { ...h.env, ...extraEnv }
-  const app = await electron.launch({
+  const app = await launchElectron({
     ...launchTarget(join(h.home, 'userdata'), h.electronArgs),
     env,
   })
-  await openNothingOutside(app)
   const page = await app.firstWindow()
   await page.waitForLoadState('domcontentloaded')
   await startTracing(app)

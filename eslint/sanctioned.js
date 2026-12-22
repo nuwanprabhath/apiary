@@ -529,6 +529,17 @@ export const SANCTIONED = [
       'One timed run fails whenever the machine is busy: the frame-decoder timing failed under load twice before it counted bytes.',
   },
   {
+    name: 'electron-via-launch-helper',
+    kind: 'syntax',
+    files: TESTS,
+    selectors: ["ImportSpecifier[imported.name='_electron']"],
+    allow: ['tests/e2e/launchElectron.ts'],
+    description: 'A test starts Electron only through launchElectron.',
+    message:
+      'Use `launchApiary` (tests/e2e/helpers.ts), or `launchElectron` from tests/e2e/launchElectron.ts. ' +
+      'It keeps the app from opening Finder, a browser or another app on the screen of whoever runs the test: a drive that saved a heap snapshot put a Finder window in front of the maintainer. `openedOutside(app)` says what was asked for.',
+  },
+  {
     name: 'shared-alias-in-tests',
     kind: 'import',
     files: TESTS,

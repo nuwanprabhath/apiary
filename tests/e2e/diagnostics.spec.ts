@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { launchApiary, importAll, sidebarSession, expectStays, type Harness } from './helpers'
-import { openedOutside } from './openNothingOutside'
+import { openedOutside } from './launchElectron'
 
 /**
  * The diagnostic log, as the user meets it.
