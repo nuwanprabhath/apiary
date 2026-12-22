@@ -16,7 +16,6 @@ export function joinBackground(client: RemoteClientService): void {
   fireAndForget(joined, 'remote')
 }
 
-/** The hosts chosen in the menu whose connect has not finished. */
 const asked = new Set<string>()
 
 /** File → Open Remote Session → a host: the same path as the dialog's Connect; a failure shows over the focused window. */

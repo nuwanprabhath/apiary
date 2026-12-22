@@ -65,7 +65,6 @@ export class ResidentSpace {
   private readonly history: JsonStore<History>
   private readonly state: JsonStore<ChatState>
   private readonly notesStore: JsonStore<Notes>
-  /** What Apiary told it and its claude has not taken in yet. */
   readonly waitingNotes: KeptNotes
 
   constructor(root: string, id: string) {

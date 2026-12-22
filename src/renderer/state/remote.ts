@@ -18,7 +18,6 @@ export function remoteFailureText(thrown: unknown): string {
 export function surfaceLateRemoteFailure(host: string, thrown: unknown): void {
   surface(Promise.reject(new Error(remoteFailureText(thrown))), `Could not connect to ${host}`)
 }
-/** The hosts main is still connecting to after a moment, each time that changes. */
 export const onRemoteConnecting = (cb: (hosts: string[]) => void): (() => void) => window.apiary.onRemoteConnecting(cb)
 /** File → Open Remote Session → Other Host… */
 export const onOpenRemoteDialog = (cb: () => void): (() => void) => window.apiary.onOpenRemoteDialog(cb)

@@ -61,7 +61,6 @@ export interface ServicesOptions {
   playbooks?: SessionPlaybooks
   /** What a session always launches with (an investigation's restrictions); none when left out. */
   launchPolicy?: ChatServiceDeps['launchPolicy']
-  /** A chat started on a fork of a restricted session (`ChatService.startFork`). */
   continues?: ChatServiceDeps['continues']
   /** A fork of a restricted session started under this pty id (`TerminalService`). */
   forked?: (ptyId: string, parent: SessionId) => void
@@ -154,7 +153,6 @@ export interface Services {
   /** The Claude accounts; the terminals, the chats and the one-shot calls launch under them. */
   accounts: AccountService
   knowledge: KnowledgeParts
-  /** Every account's config root: where the running claudes' session files are. */
   configRoots: () => string[]
   /** What the session driver creates worktrees and asks for scans through. */
   git: GitService

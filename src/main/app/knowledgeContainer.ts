@@ -34,7 +34,6 @@ export interface KnowledgeInputs extends KnowledgePaths {
   privacyGate?: PrivacyGate
   /** The session's running background tasks, for `read`'s neighbour `jobs`. */
   backgroundTasks?: (sessionId: SessionId) => Promise<BackgroundTask[]>
-  /** `WorktreeResolver.resolveProject`, for how a session's folder is now. */
   project?: ProjectLookup
 }
 

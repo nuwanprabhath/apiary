@@ -99,7 +99,6 @@ export class TurnOrigins<L = never> {
     this.unanswered = this.unanswered.filter((w) => !w.replayed)
   }
 
-  /** The messages claude has been given and not taken in. */
   untaken(): readonly Untaken<L>[] { return this.unanswered.filter((w) => !w.replayed && !w.starting) }
 
   /** claude dropped those of `asked` it has still not taken in; which they were. */

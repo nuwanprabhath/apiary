@@ -37,7 +37,6 @@ export interface HeldLine {
   settle: (given: boolean) => void
 }
 
-/** The line for a message just sent, which the history shows as `sent`. */
 export function heldLine(sent: ResidentMessage, text: string, doing: string | null, shape: SendShape, settle: (given: boolean) => void): HeldLine {
   const origin = shape.origin ?? 'user'
   const note = shape.note === true

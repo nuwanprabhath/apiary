@@ -22,7 +22,6 @@ const INTERRUPT_SETTLE_MS = 2000
 /** The error of a request made once the process is stopping or gone. */
 export const CHAT_STOPPED = 'This chat has stopped'
 
-/** What to start. */
 export interface ClaudeRun {
   command: LoginShellCommand
   cwd: string

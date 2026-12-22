@@ -72,7 +72,6 @@ export function createDriving(o: {
   sendPrompt: (ptyId: string, text: string) => Promise<void>
   /** `PtyManager.screen` and `PtyManager.write`: a terminal's rendered screen, and keys typed into it. */
   pty?: { screen: (ptyId: string) => string; write: (ptyId: string, data: string) => boolean }
-  /** What tells the turn ends of a watched session no chat runs (`terminalTurnsOf`). */
   turns?: TerminalTurnSources
 }): SessionDriver {
   const nameOf = (path: string): string => basename(path)

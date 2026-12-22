@@ -10,7 +10,6 @@ import { sessionFilesIn, type ClaudeFileStatus } from '../claudeSessionFile'
  *  passed through unconditionally. */
 const psExec: ExecFn = createExec({ timeoutMs: 5000, maxBuffer: 8 * 1024 * 1024, scope: 'live-sessions' })
 
-/** A running claude and the session it is on. */
 export interface LiveClaude {
   sessionId: string
   pid: number
@@ -53,7 +52,6 @@ function parseProcesses(psOutput: string): Map<number, ProcessRow> {
   return rows
 }
 
-/** Whether `pid` is `self` or below it. */
 function isBelow(rows: ReadonlyMap<number, ProcessRow>, pid: number, self: number): boolean {
   const seen = new Set<number>()
   for (let at: number | undefined = pid; at !== undefined && !seen.has(at); at = rows.get(at)?.ppid) {

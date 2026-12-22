@@ -92,7 +92,6 @@ export class TurnLines {
     return { origin, text }
   }
 
-  /** claude has been written `batch`. */
   given(batch: HeldLine[], text: string): void {
     this.origins.given(text)
     for (const l of batch) l.settle(true)

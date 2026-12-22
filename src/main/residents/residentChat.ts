@@ -164,7 +164,6 @@ export class ResidentChat {
     return new Promise((resolve) => { this.lines.add(heldLine(sent, text, doing, shape, resolve)) })
   }
 
-  /** Opens or joins a turn with these lines, and writes them to claude as one message. */
   private give(batch: HeldLine[]): void {
     const { origin, text } = this.lines.written(batch)
     const starting = this.openTurn(origin, batch[0]?.trigger ?? null)

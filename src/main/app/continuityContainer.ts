@@ -74,7 +74,7 @@ export function createContinuity(o: {
         await o.terminals.sendPrompt(sessionId, note)
       },
       chat: async (sessionId, note) => {
-        // As `SessionDriver.send`: start the chat (taking over a terminal), then send.
+        // Starting it takes over a terminal on the session, as `SessionDriver.send` does.
         const id = asSessionId(sessionId)
         await chat.start(id, { takeOver: true })
         chat.send(id, note)
