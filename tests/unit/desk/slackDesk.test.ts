@@ -53,11 +53,14 @@ async function world(o: { regent?: boolean; sendThrows?: string } = {}) {
     onTurnEnded: (l: TurnListener) => { turnListeners.add(l); return () => { turnListeners.delete(l) } },
     setDesk: vi.fn((d: DeskControls | null) => { desk = d }),
   }
-  const stop = slackDesk({ bridge, driver, residents } as unknown as DeskParts)
+  /** The sessions that escalated and have not ended a turn since, as `takeRecent` holds them. */
+  const escalations = new Set<string>()
+  const escalated = (id: string): boolean => escalations.delete(id)
+  const stop = slackDesk({ bridge, driver, residents, escalated } as unknown as DeskParts)
   const stopBridge = bridge.start()
   await vi.advanceTimersByTimeAsync(1)
   return {
-    slack, bridge, driver, residents, holds, stop, stopBridge,
+    slack, bridge, driver, residents, escalations, holds, stop, stopBridge,
     desk: () => desk as unknown as DeskControls,
     emit: (e: SessionEvent) => { for (const l of driverListeners) l(e) },
     turn: (e: { residentId: string; text: string; origin: string }) => { for (const l of turnListeners) l(e) },
@@ -251,7 +254,7 @@ describe('slackDesk', () => {
     const quietTurn = (sessionId: SessionId): void => { w.emit({ kind: 'turn-ended', sessionId, title: 'Relay', text: 'Relay check: all quiet', backgroundTasks: 0, interrupted: false }) }
     w.desk().drive.watch(S1, ts, 'Relay check: all quiet')
     w.stop()
-    slackDesk({ bridge: w.bridge, driver: w.driver, residents: w.residents } as unknown as DeskParts)
+    slackDesk({ bridge: w.bridge, driver: w.driver, residents: w.residents, escalated: () => false } as unknown as DeskParts)
     quietTurn(S1)
     await w.desk().drive.send(S1, 'carry on', ts)
     quietTurn(S1)
@@ -316,7 +319,7 @@ describe('slackDesk', () => {
     w.bridge.tasks.addSession(ts, S1)
     w.bridge.tasks.addSession(ts, 'unknown')
     w.driver.watch.mockClear()
-    const stop2 = slackDesk({ bridge: w.bridge, driver: w.driver, residents: w.residents } as unknown as DeskParts)
+    const stop2 = slackDesk({ bridge: w.bridge, driver: w.driver, residents: w.residents, escalated: () => false } as unknown as DeskParts)
     expect(w.driver.watch).toHaveBeenCalledWith(S1)
     expect(w.bridge.tasks.get(ts)?.sessions).toEqual([S1])
     stop2()
@@ -331,5 +334,28 @@ describe('slackDesk', () => {
     expect(w.slack.posts().some((p) => p.thread === ts && p.text === 'All done.')).toBe(true)
     expect(w.driver.unwatch).toHaveBeenCalledWith(S1)
     expect(w.bridge.tasks.get(ts)?.state).not.toBe('open')
+  })
+
+  it('a watched session that just escalated ends its turn without a second note; its next turn end is heard', async () => {
+    const w = await boot()
+    w.desk().drive.watch(S1, null)
+    w.escalations.add(S1)
+    const ended: SessionEvent = { kind: 'turn-ended', sessionId: S1, title: 'x', text: 'I asked Regent.', interrupted: false, backgroundTasks: 0 }
+    w.emit(ended)
+    expect(w.residents.note).not.toHaveBeenCalled()
+    w.emit(ended)
+    expect(w.residents.note).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['an interrupted turn', { interrupted: true, backgroundTasks: 0 }],
+    ['a turn with background tasks running', { interrupted: false, backgroundTasks: 2 }],
+  ])('%s is heard after an escalation, and uses it up', async (_name, end) => {
+    const w = await boot()
+    w.desk().drive.watch(S1, null)
+    w.escalations.add(S1)
+    w.emit({ kind: 'turn-ended', sessionId: S1, title: 'x', text: 'working', ...end })
+    expect(w.residents.note).toHaveBeenCalledTimes(1)
+    expect(w.escalations.has(S1)).toBe(false)
   })
 })

@@ -20,6 +20,8 @@ export interface EscalationOutside {
 export interface EscalationsParts {
   /** What the per-session server's `escalate_to_regent` calls. */
   escalate: Escalate
+  /** Whether a session's turn end repeats an escalation Regent just took; true once (`EscalationService.takeRecent`). */
+  takeRecent: (sessionId: string) => boolean
   /** Regent's `list_escalations` and `answer_escalation`. */
   control: EscalationControl
   /** Every resident status push: Regent's first non-asleep one makes it hear what is still open. */
@@ -59,6 +61,7 @@ export function createEscalations(o: {
   return {
     privacy: service,
     escalate:({ sessionId }, input) => service.escalate({ sessionId, title: o.titleOf(sessionId) ?? sessionId }, input),
+    takeRecent: (sessionId) => service.takeRecent(sessionId),
     control: { list: (status) => service.list(status), answer: (id, text) => service.answer(id, text) },
     statuses(list) {
       const now = list.some((r) => r.kind === REGENT_KIND && r.state !== 'asleep')

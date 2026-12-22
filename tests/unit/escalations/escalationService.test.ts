@@ -148,3 +148,51 @@ describe('parseEscalationInput', () => {
     expect(parseEscalationInput({ kind: 'fyi', summary: 's', deadline: 'soon' })).toMatch(/deadline/)
   })
 })
+
+describe('takeRecent', () => {
+  function clocked(o: { regent?: boolean } = {}) {
+    let file: EscalationFile = { escalations: [] }
+    const clock = { at: Date.parse('2026-12-16T01:00:00Z') }
+    const notes: string[] = []
+    const service = new EscalationService({
+      store: { load: () => file, save: (next) => { file = next } },
+      toRegent: () => (o.regent === false ? null : (_label, text) => { notes.push(text); return true }),
+      toSession: () => () => Promise.resolve('sent' as const),
+      now: () => clock.at,
+    })
+    const escalate = (sessionId = 's'): void => { service.escalate({ sessionId, title: 't' }, input()) }
+    return { service, clock, notes, escalate }
+  }
+
+  it('is true once after an escalation Regent took, for that session only', () => {
+    const { service, escalate, notes } = clocked()
+    escalate()
+    expect(notes[0]).toContain('If its turn ends within a minute, that is not reported separately: read_session with lastAnswer has its final answer.')
+    expect(service.takeRecent('other')).toBe(false)
+    expect(service.takeRecent('s')).toBe(true)
+    expect(service.takeRecent('s')).toBe(false)
+  })
+
+  it('holds for 60 seconds and no longer', () => {
+    const { service, clock, escalate } = clocked()
+    escalate('a')
+    escalate('b')
+    clock.at += 60_000
+    expect(service.takeRecent('a')).toBe(true)
+    clock.at += 1
+    expect(service.takeRecent('b')).toBe(false)
+  })
+
+  it('is false when no Regent took the escalation', () => {
+    const { service, escalate } = clocked({ regent: false })
+    escalate()
+    expect(service.takeRecent('s')).toBe(false)
+  })
+
+  it('is false once the escalation was answered', async () => {
+    const { service, escalate } = clocked()
+    escalate()
+    await service.answer(service.list('open')[0]?.id ?? '', 'go')
+    expect(service.takeRecent('s')).toBe(false)
+  })
+})

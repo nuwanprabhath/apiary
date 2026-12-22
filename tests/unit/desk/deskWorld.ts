@@ -61,7 +61,7 @@ export async function deskWorld() {
     names: () => [{ ...regent }],
   }
   const proactive = { onHoliday: () => away.holiday }
-  const parts = { bridge, driver, residents, memory, proactive } as unknown as DeskParts
+  const parts = { bridge, driver, residents, memory, proactive, escalated: () => false } as unknown as DeskParts
   const handlers: { order: number; fn: (m: SlackInbound) => boolean | Promise<boolean> }[] = []
   const realHandle = bridge.handle.bind(bridge)
   vi.spyOn(bridge, 'handle').mockImplementation((order, fn) => { handlers.push({ order, fn }); return realHandle(order, fn) })

@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.118.8] - 2026-12-22
+
+### Changed
+
+- A session that escalates to Regent and then ends its turn wakes Regent once, not twice. The end of
+  that turn is no longer reported when it comes within a minute of the escalation, which now says where
+  to read the final answer. An interrupted turn, or one with background tasks still running, is still
+  reported.
+
 ## [1.118.7] - 2026-12-22
 
 ### Fixed

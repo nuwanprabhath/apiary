@@ -8,6 +8,8 @@ import type { EscalationFile } from './escalationStore'
 
 const KEEP_NEWEST = 200
 const ANSWERED_DAYS = 30
+/** How long after an escalation the asking session's next turn end counts as the same news. */
+const TURN_END_COVERED_MS = 60_000
 export const NO_REGENT = (id: string): string => `Stored as ${id}, but no Regent is running: the owner will see it when Regent starts.`
 
 export interface EscalationDeps {
@@ -39,6 +41,7 @@ function escalationNote(e: Escalation): string {
     isReport(e)
       ? `No answer needed (${e.kind}): answer_escalation only if you have something to tell the session. A newer escalation from the same session closes this one.`
       : 'Answer with answer_escalation (id above); list_escalations shows what is still open.',
+    'If its turn ends within a minute, that is not reported separately: read_session with lastAnswer has its final answer.',
   ]
   return lines.join('\n')
 }
@@ -46,6 +49,8 @@ function escalationNote(e: Escalation): string {
 /** Escalations from worker sessions to Regent: stored first, then delivered, answered through the asking session only. */
 export class EscalationService {
   private readonly now: () => number
+  /** When each session's escalation reached Regent, until its next turn end or answer. */
+  private readonly taken = new Map<string, number>()
   constructor(private readonly deps: EscalationDeps) { this.now = deps.now ?? Date.now }
 
   private load(): Escalation[] {
@@ -83,7 +88,22 @@ export class EscalationService {
     const regent = this.deps.toRegent()
     const delivered = regent !== null && regent(`Escalation: ${e.summary}`.slice(0, 120), escalationNote(e))
     if (!delivered) return NO_REGENT(e.id)
+    this.remember(e.sessionId)
     return `Sent to Regent as ${e.id}. ${e.blocked ? 'Wait for the answer' : 'Carry on; the answer'} arrives as a message from Regent.`
+  }
+
+  private isRecent(at: number): boolean { return this.now() - at <= TURN_END_COVERED_MS }
+
+  private remember(sessionId: string): void {
+    for (const [id, at] of this.taken) if (!this.isRecent(at)) this.taken.delete(id)
+    this.taken.set(sessionId, this.now())
+  }
+
+  /** Whether Regent just heard from this session through an escalation; true at most once for each. */
+  takeRecent(sessionId: string): boolean {
+    const at = this.taken.get(sessionId)
+    this.taken.delete(sessionId)
+    return at !== undefined && this.isRecent(at)
   }
 
   list(status: EscalationStatus | 'all' = 'open'): Escalation[] {
@@ -108,7 +128,10 @@ export class EscalationService {
     // Marked before the send, so two answers racing cannot both go out; put back when the send fails.
     this.patch(id, { status: 'answered', answer: text, answeredAt: new Date(this.now()).toISOString() })
     try {
-      return { ok: true, how: await send(e.sessionId, `[Regent, re escalation ${e.id}] ${text}`), title: e.sessionTitle }
+      const how = await send(e.sessionId, `[Regent, re escalation ${e.id}] ${text}`)
+      // What the session does with the answer is news again.
+      this.taken.delete(e.sessionId)
+      return { ok: true, how, title: e.sessionTitle }
     } catch (err) {
       this.patch(id, { status: 'open', answer: null, answeredAt: null })
       throw err

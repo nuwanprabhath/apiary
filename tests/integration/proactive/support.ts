@@ -176,6 +176,7 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
   const stopDesk = startDesk({
     bridge, driver, residents,
     repos: { ofSession: () => Promise.resolve(null), mrDesk: () => null },
+    escalated: (id) => escalations.takeRecent(id),
     proactive: runtime.desk,
     login: null,
     memory: { onKilled: () => () => {}, onPressure: () => () => {}, previousRun: () => Promise.resolve(null) },

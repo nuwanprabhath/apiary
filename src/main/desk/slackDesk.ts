@@ -74,7 +74,7 @@ export function slackDesk(parts: DeskParts): () => void {
   let starting = 0
   /** Sessions Regent watches with no Slack task (`watch_session` without `taskId`). */
   const watchedAlone = new Set<string>()
-  const hearing = new TurnHearing(tasks)
+  const hearing = new TurnHearing(tasks, parts.escalated)
   let buffered: SessionEvent[] = []
   let release: (() => void) | null = null
 

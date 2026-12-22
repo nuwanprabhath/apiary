@@ -69,6 +69,8 @@ export interface DeskParts {
   residents: ResidentService
   repos: DeskRepos
   memory: DeskMemory
+  /** Whether a session just escalated to Regent; asked once at its turn end, which uses the answer up. */
+  escalated: (sessionId: string) => boolean
   /** Null where nothing proactive is wired (a test); whether the mode is on is `enabled()`. */
   proactive: ProactiveDeskControl | null
   /** Null where nothing can sign in (a test). */

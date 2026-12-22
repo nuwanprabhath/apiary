@@ -11,7 +11,7 @@ describe('the desk', () => {
     const bridge = { start: vi.fn(() => stopBridge), handle: vi.fn(() => () => {}), linkReferences: vi.fn(() => () => {}) }
     const driver = { onEvent: () => () => {} }
     const residents = { onPermissions: () => () => {} }
-    const parts = { bridge, driver, residents, repos: { ofSession: async () => null, mrDesk: () => null }, login: null } as unknown as DeskParts
+    const parts = { bridge, driver, residents, repos: { ofSession: async () => null, mrDesk: () => null }, login: null, escalated: () => false } as unknown as DeskParts
     const stop = startDesk(parts)
     expect(bridge.start).toHaveBeenCalledOnce()
     await stop()

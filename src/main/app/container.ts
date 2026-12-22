@@ -148,6 +148,8 @@ export interface Container {
   continuity: ReturnType<typeof createContinuity>
   /** Playbooks (`playbooksContainer.ts`). */
   playbooks: PlaybooksParts
+  /** What worker sessions escalate to Regent (`escalationsContainer.ts`). */
+  escalations: ReturnType<typeof createEscalations>
   slack: ReturnType<typeof createAppSlack>
   /** Proactive Regent's offers, goals and activity (`proactiveContainer.ts`). */
   proactive: ProactiveParts

@@ -104,6 +104,7 @@ beforeEach(async () => {
   stopDesk = startDesk({
     bridge, driver, residents,
     repos: { ofSession: (id) => built.service.repoWebLocation({ kind: 'session', id }), mrDesk: () => mrDeskRepo(list) },
+    escalated: () => false,
     proactive: null,
     login: null,
     memory: { onKilled: () => () => {}, onPressure: () => () => {}, previousRun: () => Promise.resolve(null) },

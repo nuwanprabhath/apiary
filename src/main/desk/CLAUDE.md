@@ -15,7 +15,7 @@ back to the task's thread.
   a Slack turn that ended without `slack_post` has its text posted. Hands `residents.setDesk` the controls.
   A watched session with no task reaches Regent as `[Session event, session <id>]`. An empty final answer is
   said in words, a task's turn end with nothing left running says the task is open and that `finish_task` closes it,
-  and a turn whose answer starts with the session's `quietWhen` (`watch_session`; kept on the Slack task, so a restart keeps it; `turnHearing.ts`) is not passed on unless it was interrupted. `slack_new_thread` (`residents/mcp/notifyTools.ts`)
+  and a turn whose answer starts with the session's `quietWhen` (`watch_session`; kept on the Slack task, so a restart keeps it; `turnHearing.ts`) is not passed on unless it was interrupted. The first turn end within a minute of an escalation is not passed on either (`EscalationService.takeRecent`), unless interrupted or with background tasks running. `slack_new_thread` (`residents/mcp/notifyTools.ts`)
   posts top-level through `SlackControl.newThread`, which opens the ts as a task Regent owns; outside a person's turn it needs
   `ProactiveControl.reach` to say `slack` (only `urgent` with proactive mode off), 15 minutes between posts (urgent exempt) and 12 a day, in memory.
 - `deskControls.ts`: the `DriveControl` / `SlackControl` adapters over the driver and the bridge.
