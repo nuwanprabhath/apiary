@@ -3,8 +3,8 @@ import type { DeskLogin, DeskLoginRun } from '../../../src/main/desk/deskPiece'
 import { LOGIN_LIMIT_MS, loginDesk } from '../../../src/main/desk/loginDesk'
 import { deskWorld } from './deskWorld'
 
-/** What a resident's turn ends with when Claude Code's login has run out (2.1.341's words). */
-const EXPIRED = 'API Error: 401 · Login expired. Please run /login'
+/** A turn Claude Code refused for its login. */
+const EXPIRED = { text: 'Failed to authenticate: OAuth session expired and could not be refreshed', loginRefused: true }
 const URL = 'https://claude.ai/oauth/authorize?code=true&state=s1'
 
 function fakeLogin(o: { token?: boolean; outcome?: { ok: boolean; detail: string } } = {}) {
@@ -29,7 +29,7 @@ async function world(o: Parameters<typeof fakeLogin>[0] = {}) {
   const f = fakeLogin(o)
   const stop = loginDesk({ ...w.parts, login: f.login })
   const offered = async (): Promise<string> => {
-    w.turnEnded({ residentId: 'r1', text: EXPIRED, origin: 'slack' })
+    w.turnEnded({ residentId: 'r1', ...EXPIRED, origin: 'slack' })
     await vi.waitFor(() => { if (w.slack.posts().length === 0) throw new Error('no offer yet') })
     return w.slack.posts()[0]?.ts ?? ''
   }
@@ -39,15 +39,23 @@ async function world(o: Parameters<typeof fakeLogin>[0] = {}) {
 afterEach(() => { vi.useRealTimers() })
 
 describe('loginDesk', () => {
-  it('offers a sign-in once for a reply that is Claude refusing its login, not for a resident talking about logins', async () => {
+  it('offers a sign-in once when Claude Code refused its login, whatever other residents then report', async () => {
     const w = await world()
-    w.turnEnded({ residentId: 'r1', text: 'I fixed the login page; the tests pass now.', origin: 'user' })
-    w.turnEnded({ residentId: 'r1', text: `${'A long review of the auth code. '.repeat(60)} Please run /login`, origin: 'user' })
     await w.offered()
-    w.turnEnded({ residentId: 'r2', text: 'Not logged in · Please run /login', origin: 'cycle' })
+    w.turnEnded({ residentId: 'r2', text: 'Not logged in · Please run /login', origin: 'cycle', loginRefused: true })
     await Promise.resolve()
     expect(w.slack.posts().map((p) => p.text)).toEqual([expect.stringContaining('Reply `login` in this thread')])
     expect(w.slack.posts()[0]?.thread).toBeNull()
+  })
+
+  it.each([
+    "The `ant` login expired on 11 Nov, so the session can't push the change. Run `ant auth login` there and I will carry on.",
+    'The CI job says: not logged in. Please run /login',
+  ])('offers nothing for a resident\'s own words about a login: %s', async (text) => {
+    const w = await world({ token: true })
+    w.turnEnded({ residentId: 'r1', text, origin: 'slack' })
+    await new Promise((resolve) => { setImmediate(resolve) })
+    expect(w.slack.posts()).toEqual([])
   })
 
   it('`login` in the offer thread posts the sign-in page, takes the code, signs in and restarts the residents', async () => {

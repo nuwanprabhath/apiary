@@ -29,7 +29,7 @@ export interface ResidentHost {
   writeTurnOrigin: (spaceDir: string, origin: ResidentTurnOrigin) => void
   onMessage: (r: Resident, message: ResidentMessage) => void
   onActivity: (r: Resident) => void
-  onTurnEnded: (r: Resident, origin: ResidentTurnOrigin, text: string, quiet: string | null) => void
+  onTurnEnded: (r: Resident, origin: ResidentTurnOrigin, text: string, quiet: string | null, loginRefused: boolean) => void
   /** A resident's claude reported the default account's limits. */
   onLimits: (limits: ReportedLimits) => void
   onToolError: (r: Resident, e: { tool: string; text: string; novel: boolean }) => void
@@ -61,7 +61,7 @@ export function createResident(config: ResidentConfig, host: ResidentHost): Resi
     },
     onMessage: (message) => { host.onMessage(created, message) },
     onActivity: () => { host.onActivity(created) },
-    onTurnEnded: (origin, text, quiet) => { host.onTurnEnded(created, origin, text, quiet) },
+    onTurnEnded: (origin, text, quiet, loginRefused) => { host.onTurnEnded(created, origin, text, quiet, loginRefused) },
     onTurnStarting: (origin) => { if (kind.turnGuard === true) host.writeTurnOrigin(space.dir, origin) },
     onKilled: (cause) => { host.onKilled(created, cause) },
     onLimits: host.onLimits,

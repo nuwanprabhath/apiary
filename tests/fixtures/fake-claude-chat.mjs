@@ -171,6 +171,15 @@ async function turn(text) {
   if (text === '/silent') return
   // `/limit [minutes]`: the turn stops at a usage limit that resets that many minutes ahead (1).
   if (text === '/limit' || text.startsWith('/limit ')) { limitHit(Number(text.slice('/limit'.length).trim() || '1')); return }
+  // `/signed-out`: Claude Code refusing its login, in the shape its transcripts have (`error` beside a `<synthetic>` message, 2.1.346).
+  if (text === '/signed-out') {
+    out({
+      type: 'assistant', uuid: randomUUID(), session_id: sessionId, parent_tool_use_id: null, error: 'authentication_failed',
+      message: { id: randomUUID(), model: '<synthetic>', role: 'assistant', content: [{ type: 'text', text: 'Failed to authenticate: OAuth session expired and could not be refreshed' }] },
+    })
+    out({ type: 'result', subtype: 'success', is_error: true, session_id: sessionId, modelUsage: {} })
+    return
+  }
   // Finishes every "held" background task, each with the turn of its own that ends the chat's busy.
   if (text === '/report-back') { for (const finish of held.splice(0)) finish(); return }
   if (text === '/context') {

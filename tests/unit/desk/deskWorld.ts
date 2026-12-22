@@ -36,7 +36,7 @@ export async function deskWorld() {
   }
   const notes: { id: string; label: string; text: string; origin?: 'note' | 'slack' }[] = []
   const recoveredListeners = new Set<(e: ResidentRecovered) => void>()
-  const turnListeners = new Set<(e: { residentId: string; text: string; origin: string }) => void>()
+  const turnListeners = new Set<(e: { residentId: string; text: string; origin: string; loginRefused?: boolean }) => void>()
   const refusalListeners = new Set<(e: ResidentRefused) => void>()
   const regent = { id: 'r1', name: 'Regent', kindId: 'regent', state: 'idle', onDuty: true, setupNeeded: null as string | null }
   const away = { holiday: false }
@@ -56,7 +56,7 @@ export async function deskWorld() {
     answerPermission: (id: string, requestId: string, allow: boolean) => { residentAnswers.push({ id, requestId, allow }) },
     stop: (id: string) => { stopped.push(id) },
     restart: (id: string) => { restarted.push(id); return Promise.resolve() },
-    onTurnEnded: (l: (e: { residentId: string; text: string; origin: string }) => void) => { turnListeners.add(l); return () => { turnListeners.delete(l) } },
+    onTurnEnded: (l: (e: { residentId: string; text: string; origin: string; loginRefused?: boolean }) => void) => { turnListeners.add(l); return () => { turnListeners.delete(l) } },
     onRefusal: (l: (e: ResidentRefused) => void) => { refusalListeners.add(l); return () => { refusalListeners.delete(l) } },
     names: () => [{ ...regent }],
   }
@@ -67,7 +67,7 @@ export async function deskWorld() {
   vi.spyOn(bridge, 'handle').mockImplementation((order, fn) => { handlers.push({ order, fn }); return realHandle(order, fn) })
   return {
     slack, bridge, parts, regent, away, answers, residentAnswers, interrupted, stopped, restarted, states, notes, memoryState,
-    turnEnded: (e: { residentId: string; text: string; origin: string }) => { for (const l of [...turnListeners]) l(e) },
+    turnEnded: (e: { residentId: string; text: string; origin: string; loginRefused?: boolean }) => { for (const l of [...turnListeners]) l(e) },
     refused: (e: ResidentRefused) => { for (const l of [...refusalListeners]) l(e) },
     kill: (k: DeskMemoryKill) => { for (const l of [...killListeners]) l(k) },
     pressure: (s: DeskMemorySample) => { for (const l of [...pressureListeners]) l(s) },

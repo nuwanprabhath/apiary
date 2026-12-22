@@ -20,7 +20,7 @@ back to the task's thread.
   `ProactiveControl.reach` to say `slack` (only `urgent` with proactive mode off), 15 minutes between posts (urgent exempt) and 12 a day, in memory.
 - `deskControls.ts`: the `DriveControl` / `SlackControl` adapters over the driver and the bridge.
 - `commands.ts` (order 10): a top-level `status` and a `stop` reply in a task's thread, with no model.
-- `loginDesk.ts` (order 15): a resident's turn that is Claude refusing its login (`SIGNED_OUT`, short text only)
+- `loginDesk.ts` (order 15): a resident's turn Claude Code ended by refusing its login (`ResidentTurn.loginRefused`, never the resident's words)
   gets one top-level offer per 6 hours; `login` in its thread, or top-level, runs `parts.login` (`ClaudeLogin` over
   `pty/loginPty.ts`, the default account without its token), posts the sign-in page, takes the owner's next reply
   there as the code (never forwarded to Regent), and restarts the residents when claude exits 0. `cancel`, or 10

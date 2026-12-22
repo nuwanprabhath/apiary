@@ -5,10 +5,6 @@ import type { DeskLoginRun, DeskParts, DeskPiece } from './deskPiece'
 
 /** After the commands (10), before approvals (20): `login` and the code it asks for never reach Regent. */
 const LOGIN_ORDER = 15
-/** Claude Code's words for a login that no longer works (2.1.341), as a resident's reply carries them. */
-const SIGNED_OUT = /please run \/login|run `?claude auth login|oauth token (?:has expired|revoked)|login expired|not logged in|sign-in was not accepted|failed to authenticate|authentication_error|invalid api key/i
-/** A reply longer than this is a resident talking about logins, not Claude refusing one. */
-const SIGNED_OUT_TEXT_MAX = 1500
 /** One offer per this long, so every resident failing at once posts once. */
 const OFFER_EVERY_MS = 6 * 60 * 60_000
 /** The whole sign-in, from `login` to the code: then claude is stopped. */
@@ -25,7 +21,7 @@ const slackLink = (url: string, label: string): string => `<${url.replace(/&/g, 
 interface Running { thread: string; run: DeskLoginRun; phase: 'starting' | 'code' | 'checking'; timer: ReturnType<typeof setTimeout> }
 
 /**
- * Signing in again from Slack. A resident's reply that is Claude refusing its login gets one top-level
+ * Signing in again from Slack. A resident's turn that Claude Code ended by refusing its login gets one top-level
  * offer; `login` in its thread (or as a message of its own) runs `claude auth login` for the residents'
  * account, posts the sign-in page, takes the code from the owner's next reply in that thread, and
  * restarts the residents once claude is signed in. Only the owner's messages reach a handler.
@@ -55,9 +51,8 @@ export const loginDesk: DeskPiece = ({ bridge, residents, login }: DeskParts) =>
     return r
   }
 
-  const onTurn = (e: { text: string }): void => {
-    const text = e.text.trim()
-    if (text.length > SIGNED_OUT_TEXT_MAX || !SIGNED_OUT.test(text) || running !== null) return
+  const onTurn = (e: { loginRefused?: boolean }): void => {
+    if (e.loginRefused !== true || running !== null) return
     if (Date.now() - lastOffer < OFFER_EVERY_MS) return
     lastOffer = Date.now()
     const { label, token } = login.account()

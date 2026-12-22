@@ -39,6 +39,16 @@ export function parseLine(line: string): Line | null {
   }
 }
 
+/**
+ * Whether an `assistant` line is Claude Code itself refusing its login (expired, revoked, never signed in).
+ * It answers a failed request with a `<synthetic>` message whose line names the kind of failure in `error`
+ * (session files of 2.1.295 to 2.1.346: `authentication_failed`, `rate_limit`, `server_error`; the Agent SDK declares the
+ * same field on the stream's line). A model's own words never carry it.
+ */
+export function isLoginRefusal(line: Line): boolean {
+  return line.type === 'assistant' && line.error === 'authentication_failed'
+}
+
 export function userLine(text: string): Line {
   return {
     type: 'user',

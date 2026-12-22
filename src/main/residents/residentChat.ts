@@ -13,7 +13,7 @@ import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { DeathCause, ProcessIsolation } from '../exec/processIsolation'
 import { spawnLoginShell, type LoginShellSpawn, type PipedLoginShell } from '../exec/spawnLoginShell'
 import { rateLimitsOf, type ReportedLimits } from '../chat/rateLimits'
-import { backgroundTasksOf, controlLine, parseLine, permissionReply, permissionRequestOf, replayedTextsOf, userLine, type Line } from '../chat/protocol'
+import { backgroundTasksOf, controlLine, isLoginRefusal, parseLine, permissionReply, permissionRequestOf, replayedTextsOf, userLine, type Line } from '../chat/protocol'
 import { EMIT_EVERY_MS, INTERRUPT_SETTLE_MS, STDERR_TAIL, STOP_GRACE_MS } from '../chat/chatSession'
 import { log } from '../log/logger'
 import { activityForTool, backgroundActivity, clipActivity, permissionSummary, THINKING, WRITING } from './activity'
@@ -34,8 +34,8 @@ export interface ResidentChatDeps {
   onMessage: (message: ResidentMessage) => void
   /** The turn started or ended, or what it is doing changed. */
   onActivity: () => void
-  /** A turn ended: what started it and its final assistant text ('' for none). */
-  onTurnEnded?: (origin: ResidentTurnOrigin, text: string, quiet: string | null) => void
+  /** A turn ended: what started it, its final assistant text ('' for none), and whether Claude Code ended it by refusing its login. */
+  onTurnEnded?: (origin: ResidentTurnOrigin, text: string, quiet: string | null, loginRefused: boolean) => void
   /** A turn is about to start with `origin`: called before its first message is written to claude, never for a turn claude opens itself. */
   onTurnStarting?: (origin: ResidentTurnOrigin) => void
   spawn?: LoginShellSpawn
@@ -50,7 +50,7 @@ export interface ResidentChatDeps {
 }
 
 function newTurn(ownStartAttentionWrites: number | null, origin: ResidentTurnOrigin, trigger: Turn['trigger'] = null): Turn {
-  return { message: { id: randomUUID(), role: 'assistant', text: '', at: Date.now(), streaming: true }, streamed: false, ownStartAttentionWrites, origin, trigger }
+  return { message: { id: randomUUID(), role: 'assistant', text: '', at: Date.now(), streaming: true }, streamed: false, ownStartAttentionWrites, origin, trigger, loginRefused: false }
 }
 
 interface Turn {
@@ -63,6 +63,8 @@ interface Turn {
   origin: ResidentTurnOrigin
   /** The note that opened this turn, when one did: hidden with the answer if the turn found nothing to do. */
   trigger: { id: string; label: string } | null
+  /** Its latest message is Claude Code refusing its login (`isLoginRefusal`). */
+  loginRefused: boolean
 }
 
 /**
@@ -340,7 +342,7 @@ export class ResidentChat {
     // A subagent's messages carry the tool use they belong to; only the resident's own are its answer.
     const own = line.parent_tool_use_id === null || line.parent_tool_use_id === undefined
     if (line.type === 'stream_event' && own) { this.openOwnTurn(); this.streamed(line.event); return }
-    if (line.type === 'assistant' && own) { this.openOwnTurn(); this.assistant(line.message); return }
+    if (line.type === 'assistant' && own) { this.openOwnTurn(); this.assistant(line); return }
     if (line.type === 'user' && own) for (const e of this.refused.results(line.message, Date.now())) this.deps.onToolError?.(e)
     const replayed = replayedTextsOf(line)
     if (replayed !== null) { for (const text of replayed) this.origins.replayed(text); return }
@@ -369,8 +371,10 @@ export class ResidentChat {
     }
   }
 
-  private assistant(message: unknown): void {
+  private assistant(line: Line): void {
+    const { message } = line
     const turn = this.turn
+    if (turn !== null) turn.loginRefused = isLoginRefusal(line)
     if (turn === null || !isRecord(message) || !Array.isArray(message.content)) return
     for (const block of message.content) {
       if (!isRecord(block)) continue
@@ -442,6 +446,6 @@ export class ResidentChat {
       if (turn.ownStartAttentionWrites === this.deps.space.attentionWrites) this.deps.space.setAttention(updateAttention(this.deps.space.attention(), done.id))
     }
     this.deps.onActivity()
-    this.deps.onTurnEnded?.(turn.origin, text, quiet?.label ?? null)
+    this.deps.onTurnEnded?.(turn.origin, text, quiet?.label ?? null, turn.loginRefused)
   }
 }

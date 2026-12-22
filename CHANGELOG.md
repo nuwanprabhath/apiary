@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.119.2] - 2026-12-22
+
+### Fixed
+
+- Apiary no longer says in Slack that Claude refused its login when a resident only wrote about some other
+  login that ran out. It now goes by the authentication error Claude Code itself reports.
+
 ## [1.119.1] - 2026-12-22
 
 ### Changed

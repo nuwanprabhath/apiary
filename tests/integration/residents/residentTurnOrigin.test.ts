@@ -49,17 +49,18 @@ function build() {
   const starting = vi.fn<(origin: ResidentTurnOrigin) => void>()
   const ended: ResidentTurnOrigin[] = []
   const limits = vi.fn<(l: ReportedLimits) => void>()
+  const refused: boolean[] = []
   const c = new ResidentChat({
     space, name: () => 'Regent', claudeBin: () => FAKE, env: () => ({}), spawn: direct,
     launch: async () => ({ mcpConfig: space.writeMcpConfig('http://127.0.0.1:1/mcp', 'token'), model: 'sonnet', systemPrompt: 'x', permissionMode: 'manual' }),
     titleOf: () => null, onMessage: () => undefined, onActivity: () => undefined,
     onTurnStarting: (origin) => { starting(origin); writeTurnOrigin(dir, origin) },
-    onTurnEnded: (origin) => { ended.push(origin) },
+    onTurnEnded: (origin, _text, _quiet, loginRefused) => { ended.push(origin); refused.push(loginRefused) },
     onLimits: limits,
   })
   chats.push(c)
   const onDisk = (): unknown => (JSON.parse(readFileSync(join(dir, 'turn.json'), 'utf8')) as { origin: unknown }).origin
-  return { c, starting, ended, onDisk, dir, limits }
+  return { c, starting, ended, onDisk, dir, limits, refused }
 }
 
 describe('a resident turn\'s origin', () => {
@@ -70,6 +71,16 @@ describe('a resident turn\'s origin', () => {
     await c.send('hello', null, { origin: 'user' })
     // The first is the new claude starting closed; the second opens the user's turn, before its line is written.
     expect(events.filter((e) => e.startsWith('starting') || e === 'write:user')).toEqual(['starting:proactive', 'starting:user', 'write:user'])
+  })
+
+  it('says a turn Claude Code refused for its login ended that way, and not one that only talks about a login', async () => {
+    const { c, refused } = build()
+    await c.send('Not logged in, please run /login')
+    await vi.waitFor(() => { expect(refused).toEqual([false]) }, CLAUDE_ANSWERS_MS)
+    await c.send('/signed-out')
+    await vi.waitFor(() => { expect(refused).toEqual([false, true]) }, CLAUDE_ANSWERS_MS)
+    await c.send('/limit')
+    await vi.waitFor(() => { expect(refused).toEqual([false, true, false]) }, CLAUDE_ANSWERS_MS)
   })
 
   it('a fresh claude starts closed, whatever the previous run left in turn.json', async () => {

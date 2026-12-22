@@ -237,6 +237,8 @@ export interface ResidentTurn {
   origin: ResidentTurnOrigin
   /** What the Activity tab says when the turn found nothing to do and its chat entries were hidden. */
   quiet?: string
+  /** Claude Code ended the turn by refusing its login: its own report, never read from the resident's words. */
+  loginRefused?: boolean
 }
 
 /** A message added or updated (matched by `message.id`). */

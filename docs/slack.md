@@ -58,8 +58,8 @@ records that as a `migrated` consent, once. Messages waiting for your `yes` are 
 
 ## Signing Claude in again from Slack
 
-When Claude's login on the machine stops working, a resident's answer is Claude's error ("Please run
-/login"). Apiary then posts once, at the top of the channel, that the sign-in has stopped working.
+When Claude's login on the machine stops working, Claude Code ends a resident's turn with an
+authentication error. Apiary then posts once, at the top of the channel, that the sign-in has stopped working.
 
 1. Reply `login` in that post's thread (or send `login` as a message of its own).
 2. Apiary runs `claude auth login` for the account the residents run under and posts a link to the
