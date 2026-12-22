@@ -284,6 +284,10 @@ export function contextUsageOf(response: unknown): { used: number; window: numbe
   return { used: r.totalTokens, window: r.maxTokens }
 }
 
+/** What a local command printed (`set_model` answers "Set model to …" this way, 2.1.353), which is nobody's message. */
+const isLocalOutput = (texts: readonly string[]): boolean =>
+  texts.length > 0 && texts.every((t) => /^<local-command-(?:stdout|stderr)>/.test(t.trim()))
+
 /** The next state after one line of `claude`'s output. Unknown lines leave it as it was. */
 export function reduce(state: ChatState, event: Line, now: number = Date.now()): ChatState {
   switch (event.type) {
@@ -352,7 +356,8 @@ export function reduce(state: ChatState, event: Line, now: number = Date.now()):
           const at = state.queued.findIndex((q, i) => !taken.has(i) && q.text.trim() === t)
           if (at >= 0) taken.add(at)
         }
-        if (event.isReplay !== true && taken.size === 0) return { ...state, live }
+        // A model change comes back as a replay too, with no turn behind it and so no `result` to end one.
+        if (taken.size === 0 && (event.isReplay !== true || isLocalOutput(texts))) return { ...state, live }
         return { ...working(state, now), live, queued: state.queued.filter((_, i) => !taken.has(i)) }
       }
       // A whole block has arrived, so what was being streamed for it is now in `live`. A thinking

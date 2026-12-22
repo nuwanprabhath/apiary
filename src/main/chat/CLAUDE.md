@@ -89,3 +89,11 @@ message sent mid-turn, subagent messages) are in [`src/main/CLAUDE.md`](../CLAUD
 - **An exited chat nobody shows is forgotten**, so its error text is gone when a tab opens later.
 - **The default mode is `auto`** unless Claude Code's own settings pick one
   ([ADR-0017](../../../docs/adr/0017-chat-defaults-to-auto-permission-mode.md)).
+
+## What makes a chat busy
+
+`reduce` marks a chat busy from claude's lines, so a line that only looks like a turn leaves the working
+animation running with no `result` to end it. `set_model` does this: claude replays "Set model to …" (`isReplay`,
+wrapped in `<local-command-stdout>`) with no turn behind it. `tests/claude-compat/idleChat.compat.test.ts` changes
+everything the window can change in an idle chat on the installed claude and expects it to stay idle: add a new
+control there, and make `tests/fixtures/fake-claude-chat.mjs` print what claude printed.

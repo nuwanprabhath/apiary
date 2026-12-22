@@ -163,6 +163,23 @@ describe('chat protocol', () => {
     expect(replayed).toMatchObject({ status: 'busy', turnStartedAt: 9000, queued: [] })
   })
 
+  // As claude 2.1.353 printed it on `set_model` with no turn running; no `result` ever follows.
+  const MODEL_CHANGED: Line = {
+    type: 'user', uuid: 'm1', parent_tool_use_id: null, isReplay: true, local_command_run: { command: 'model', args: 'opus' },
+    message: { role: 'user', content: '<local-command-stdout>Set model to `opus (claude-opus-5-5)`</local-command-stdout>' },
+  }
+
+  it('a model change is shown in an idle chat without making it busy', () => {
+    const after = reduce({ ...emptyChatState(asSessionId('s')), status: 'idle' }, MODEL_CHANGED, 9000)
+    expect(after).toMatchObject({ status: 'idle', turnStartedAt: null })
+    expect(after.live).toHaveLength(1)
+  })
+
+  it('a model change during a turn leaves the turn running and its queue alone', () => {
+    const busy = { ...run(TURN.slice(0, 3)), queued: [{ id: 'q1', text: 'next', sentAt: 0 }] }
+    expect(reduce(busy, MODEL_CHANGED)).toMatchObject({ status: 'busy', turnStartedAt: busy.turnStartedAt, queued: busy.queued })
+  })
+
   it.each([
     ['the sent text has trailing whitespace', 'and lint too  ', 'and lint too'],
     ['the replayed text has trailing whitespace', 'and lint too', 'and lint too  '],

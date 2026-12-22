@@ -262,6 +262,15 @@ describe('ChatManager: model and effort', () => {
     const switched = await until((s) => s.model === 'claude-fast-2')
     expect(switched.effort).toBe('high')
   }, 20000)
+
+  it('stays idle when the model is changed with no turn running', async () => {
+    const { until } = start()
+    await until((s) => s.models !== null)
+    manager!.setModel(SESSION, 'fast')
+    const switched = await until((s) => s.model === 'claude-fast-2')
+    expect(switched.live, 'claude said the model changed').toHaveLength(1)
+    expect(switched.status).toBe('idle')
+  }, 20000)
 })
 
 describe('ChatManager: commands and /clear', () => {

@@ -332,7 +332,15 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     let response = {}
     if (req.subtype === 'interrupt') interrupted = true
     if (req.subtype === 'set_permission_mode') mode = req.mode
-    if (req.subtype === 'set_model') model = MODELS.find((m) => m.value === req.model)?.resolvedModel ?? req.model
+    if (req.subtype === 'set_model') {
+      model = MODELS.find((m) => m.value === req.model)?.resolvedModel ?? req.model
+      // As claude 2.1.353 does it: a replayed line before the answer, with no turn and no `result`.
+      out({
+        type: 'user', uuid: randomUUID(), session_id: sessionId, parent_tool_use_id: null, timestamp: new Date().toISOString(), isReplay: true,
+        message: { role: 'user', content: `<local-command-stdout>Set model to \`${req.model} (${model})\`</local-command-stdout>` },
+        local_command_run: { command: 'model', args: req.model },
+      })
+    }
     if (req.subtype === 'apply_flag_settings' && req.settings?.effortLevel) effort = req.settings.effortLevel
     if (req.subtype === 'initialize') {
       response = {
