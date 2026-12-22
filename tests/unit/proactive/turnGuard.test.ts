@@ -9,6 +9,13 @@ import { peerSenderOf } from '@shared/turnGuard'
 
 const SCRIPT = resolve(__dirname, '../../../resources/residents/regent/turn-guard.mjs')
 
+/** What runs a command or writes a file. */
+const SHELL_AND_FILES = ['Bash', 'PowerShell', 'Monitor', 'Edit', 'MultiEdit', 'Write', 'NotebookEdit']
+const OTHER_TOOLS = [
+  'mcp__apiary__run_status_command', 'mcp__apiary__gitlab_read', 'mcp__apiary__read_session', 'mcp__apiary__start_session', 'mcp__apiary__offer',
+  'Read', 'Grep', 'Glob', 'ToolSearch', 'Agent', 'WebFetch', 'SendMessage', 'mcp__claude_ai_Gitlab__create_note',
+]
+
 describe('the proactive turn guard', () => {
   it.each(['mcp__apiary__offer', 'mcp__apiary__gitlab_read', 'Read', 'Grep', 'Glob', 'ToolSearch'])('allows %s in a proactive turn', (t) => {
     expect(hookDecision('proactive', t)).toBe('allow')
@@ -20,9 +27,13 @@ describe('the proactive turn guard', () => {
     expect(hookDecision(null, 'Bash')).toBe('deny')
     expect(hookDecision(null, 'Read')).toBe('deny')
   })
-  it.each(['user', 'slack', 'note', 'cycle', 'own', 'investigation'])('allows Bash when the origin is %s', (o) => {
+  it.each(['user', 'slack', 'investigation'])('allows Bash when the origin is %s', (o) => {
     expect(hookDecision(o, 'Bash')).toBe('allow')
   })
+  for (const o of ['note', 'cycle', 'own']) {
+    it.each(SHELL_AND_FILES)(`denies %s in a ${o} turn`, (t) => { expect(hookDecision(o, t)).toBe('deny') })
+    it.each(OTHER_TOOLS)(`allows %s in a ${o} turn`, (t) => { expect(hookDecision(o, t)).toBe('allow') })
+  }
   it('an unreadable origin file counts as proactive (fails closed)', () => {
     expect(hookDecision('garbage', 'Bash')).toBe('deny')
   })
@@ -63,6 +74,11 @@ describe('the proactive turn guard', () => {
     it('prints nothing at all when it allows, so no tool is pre-approved', async () => {
       expect(await run(JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'ls' } }), fileOf('user'))).toMatchObject({ stdout: '', status: 0 })
     })
+    it.each(['note', 'cycle', 'own'])('a refusal in a %s turn names the tool and says what to use instead', async (origin) => {
+      const { stdout } = await run(JSON.stringify({ tool_name: 'Monitor', tool_input: {} }), fileOf(origin))
+      const reason = (JSON.parse(stdout) as { hookSpecificOutput: { permissionDecisionReason: string } }).hookSpecificOutput.permissionDecisionReason
+      for (const said of ['Monitor', 'gitlab_read', 'run_status_command', 'read_session', 'investigation', 'worker session', 'ask the user']) expect(reason).toContain(said)
+    })
     it('garbage on stdin denies instead of crashing open', async () => {
       const out = await run('not json at all', fileOf('user'))
       expect(out.status).toBe(0)
@@ -102,7 +118,7 @@ describe('the proactive turn guard', () => {
       expect(await ask('Bash', fileOf('user'), command)).toBe('allow')
     })
     const origins: (string | null)[] = ['proactive', 'user', 'slack', 'note', 'cycle', 'own', 'investigation', 'garbage', null]
-    const tools = ['Bash', 'Write', 'Read', 'Grep', 'Glob', 'Agent', 'mcp__apiary__offer', 'mcp__claude_ai_Gitlab__create_note']
+    const tools = [...SHELL_AND_FILES, ...OTHER_TOOLS]
     for (const origin of origins) {
       it(`origin ${String(origin)}`, async () => {
         const path = origin === null ? join(dir, 'absent.json') : fileOf(origin)

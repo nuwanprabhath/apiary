@@ -1,4 +1,8 @@
 const KNOWN = new Set(['user', 'slack', 'note', 'cycle', 'own', 'proactive', 'investigation'])
+/** Turns Apiary or Regent itself started, in which text from a session may be the prompt. */
+const UNASKED = new Set(['note', 'cycle', 'own'])
+/** Every tool that runs a command or writes a file. */
+const SHELL_AND_FILES = new Set(['Bash', 'PowerShell', 'Monitor', 'Edit', 'MultiEdit', 'Write', 'NotebookEdit'])
 const proactiveAllowed = (tool: string): boolean => tool.startsWith('mcp__apiary__') || tool === 'Read' || tool === 'Grep' || tool === 'Glob' || tool === 'ToolSearch'
 
 const PEER_TAG_RE = /^\s*(?:Another Claude session sent a message:\s*)?<cross-session-message\s+from="([^"]+)"(?:\s+from-name="([^"]*)")?/
@@ -22,16 +26,17 @@ function repliesToPeer(sender: PeerSender | null, to: unknown): boolean {
 /**
  * Whether a tool may run, given the origin text in a resident's `turn.json` (null when the file is
  * missing). A proactive turn, or an origin nobody knows, acts only through Apiary's own tools and
- * reads. The hook is installed only where the file is always written, so a missing file denies.
+ * reads. A turn of a note, a cycle or claude's own has every tool but the shell and the file writes.
+ * The hook is installed only where the file is always written, so a missing file denies.
  * `investigation` is what an investigation session's guard writes: every tool, with the Bash write
  * check. The hook (`resources/residents/regent/turn-guard.mjs`) repeats this logic, a test runs
- * both, and it adds that check for every origin but the person's own (`user`, `slack`). A proactive
- * turn that another session's message opened (`peer`, read from the transcript) may SendMessage
+ * both, and it adds that check. A proactive turn that another session's message opened (`peer`, read from the transcript) may SendMessage
  * back to that session alone, so Regent can acknowledge it.
  */
 export function hookDecision(origin: string | null, toolName: string, peer?: { sender: PeerSender | null; to: unknown }): 'allow' | 'deny' {
   if (origin === null) return 'deny'
   const effective = KNOWN.has(origin) ? origin : 'proactive'
+  if (UNASKED.has(effective)) return SHELL_AND_FILES.has(toolName) ? 'deny' : 'allow'
   const reply = toolName === 'SendMessage' && peer !== undefined && repliesToPeer(peer.sender, peer.to)
   return effective !== 'proactive' || proactiveAllowed(toolName) || reply ? 'allow' : 'deny'
 }

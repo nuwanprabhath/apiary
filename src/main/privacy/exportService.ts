@@ -11,7 +11,7 @@ export interface ExportServiceDeps {
   /** Every digest topic; null when this build has no digests. */
   digests: (() => { sessionId: string; topic: unknown }[]) | null
   residents: () => {
-    id: string; history: () => ResidentMessage[]; notes: () => Record<string, string>
+    id: string; history: () => ResidentMessage[]; notes: () => Record<string, string>; waitingNotes: () => object[]
     /** What its kind's own program keeps (Scout's `tka.json`), or null for a kind with none. */
     programData: () => Promise<{ file: string; text: string } | null>
   }[]
@@ -29,7 +29,8 @@ const README = `This folder is a copy of what Apiary keeps about you on this com
 
 digests.json        Topic summaries Apiary wrote of your Claude Code sessions (session id, title,
                     summary, keywords, references, line range).
-residents/<id>/     For each resident agent: history.json (its chat) and notes.json (what it noted);
+residents/<id>/     For each resident agent: history.json (its chat), notes.json (what it noted) and
+                    waiting-notes.json (what Apiary has still to tell it);
                     for Scout also tka.json (the tickets, comments and judgments it keeps, and your
                     notes and backlog).
 proactive/          What proactive mode keeps: offers, goals and activity (proactive.json), what you did
@@ -62,6 +63,7 @@ export function createExportService(deps: ExportServiceDeps): { export(): Promis
         ensurePrivateDir(space)
         writePrivateText(join(space, 'history.json'), asJsonText(r.history()))
         writePrivateText(join(space, 'notes.json'), asJsonText(r.notes()))
+        writePrivateText(join(space, 'waiting-notes.json'), asJsonText(r.waitingNotes()))
         const program = await r.programData().catch((e: unknown) => {
           log.warn('privacy', 'a resident program could not export its data', { resident: r.id, error: errorMessage(e) })
           return null

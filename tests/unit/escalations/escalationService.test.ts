@@ -16,11 +16,11 @@ const input = (over: Record<string, unknown> = {}): EscalationInput => {
 
 function setup(o: { regent?: boolean; how?: () => SendResult } = {}) {
   const file = join(mkdtempSync(join(tmpdir(), 'esc-')), 'escalations.json')
-  const notes: { label: string; text: string }[] = []
+  const notes: { label: string; text: string; relisted: boolean }[] = []
   const sent: { sessionId: string; text: string }[] = []
   const build = () => new EscalationService({
     store: createEscalationStore(file),
-    toRegent: () => (o.regent === false ? null : (label, text) => { notes.push({ label, text }); return true }),
+    toRegent: () => (o.regent === false ? null : (label, text, relisted) => { notes.push({ label, text, relisted }); return true }),
     toSession: () => (sessionId, text) => { sent.push({ sessionId, text }); return Promise.resolve(o.how?.() ?? 'sent') },
     now: () => Date.parse('2026-12-16T01:00:00Z'),
   })
@@ -88,9 +88,19 @@ describe('escalate_to_regent', () => {
     service.escalate({ sessionId: 's', title: 't' }, input())
     const again = build()
     expect(again.list('open').map((e) => e.summary)).toEqual(['Ship or wait?'])
-    const hear = vi.fn((_label: string, _text: string) => true)
+    const hear = vi.fn((_label: string, _text: string, _relisted: boolean) => true)
     expect(again.noteOpenTo(hear)).toBe(true)
     expect(hear.mock.calls[0]?.[1]).toContain('Session escalations waiting on an answer: 1')
+  })
+
+  it('says which notes it tells again at every start: an open question, not a report', () => {
+    const { service, notes, build } = setup()
+    service.escalate({ sessionId: 's', title: 't' }, input())
+    service.escalate({ sessionId: 's', title: 't' }, input({ kind: 'fyi', blocked: false, options: [] }))
+    expect(notes.map((n) => n.relisted)).toEqual([true, false])
+    const hear = vi.fn((_label: string, _text: string, _relisted: boolean) => true)
+    build().noteOpenTo(hear)
+    expect(hear.mock.calls[0]?.[2]).toBe(true)
   })
 
   it('a report (fyi, done) says no answer is needed and is not in the open list Regent hears at start', () => {

@@ -283,7 +283,8 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
   const timers = o.engineTimers ?? { setTimer: (fn: () => void, ms: number) => setTimeout(fn, ms), clearTimer: (h: unknown) => { clearTimeout(h as ReturnType<typeof setTimeout>) } }
   const engine = new Engine({
     service, executor, goals: board, actions: actionLog, presence, seenAt: (id) => probeHost.probes?.seenAt(id) ?? null, settings,
-    wake: (text, shown) => wakes.wake(() => o.residents.outside.sendProactive(regent(), text, shown)),
+    // One held behind another turn is dropped if the consent or the mode has gone when that turn ends.
+    wake: (text, shown) => wakes.wake(() => o.residents.outside.sendProactive(regent(), text, shown, () => regentAllowed('proactiveRegent'))),
     deliver, itemStates: () => [], sessions: () => [],
     allows: regentAllowed, usagePaused, now, ...(o.tickMs === undefined ? {} : { batchMs: o.tickMs }), ...timers,
   })

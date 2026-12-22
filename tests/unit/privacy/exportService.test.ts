@@ -11,7 +11,7 @@ const deps = (over: Partial<ExportServiceDeps> = {}): ExportServiceDeps => ({
   pickFolder: async () => root,
   now: () => NOW,
   digests: () => [{ sessionId: 's1', topic: { title: 'Auth' } }],
-  residents: () => [{ id: 'regent', history: () => [{ id: '1', role: 'user', text: 'hi', at: 1, streaming: false }], notes: () => ({ k: 'v' }), programData: async () => null }],
+  residents: () => [{ id: 'regent', history: () => [{ id: '1', role: 'user', text: 'hi', at: 1, streaming: false }], notes: () => ({ k: 'v' }), waitingNotes: () => [{ id: 'n1', text: 'news', label: 'News', at: 1 }], programData: async () => null }],
   settings: () => ({ theme: 'x', gdprStrictMode: true }),
   escalations: () => [{ id: 'e1', summary: 'Ship?' }],
   regentSessions: () => ({ watches: [], messages: [{ id: 'm1' }] }),
@@ -33,10 +33,11 @@ describe('the export', () => {
     expect(JSON.parse(readFileSync(join(dir, 'regent-sessions.json'), 'utf8'))).toEqual({ watches: [], messages: [{ id: 'm1' }] })
     expect(JSON.parse(readFileSync(join(dir, 'digests.json'), 'utf8'))).toEqual([{ sessionId: 's1', topic: { title: 'Auth' } }])
     expect(JSON.parse(readFileSync(join(dir, 'residents', 'regent', 'notes.json'), 'utf8'))).toEqual({ k: 'v' })
+    expect(JSON.parse(readFileSync(join(dir, 'residents', 'regent', 'waiting-notes.json'), 'utf8'))).toEqual([{ id: 'n1', text: 'news', label: 'News', at: 1 }])
     expect(JSON.parse(readFileSync(join(dir, 'residents', 'regent', 'history.json'), 'utf8'))).toHaveLength(1)
     expect(mode(dir)).toBe(0o700)
     expect(mode(join(dir, 'residents', 'regent'))).toBe(0o700)
-    for (const f of ['README.txt', 'digests.json', 'settings.json', 'residents/regent/history.json']) expect(mode(join(dir, f))).toBe(0o600)
+    for (const f of ['README.txt', 'digests.json', 'settings.json', 'residents/regent/history.json', 'residents/regent/waiting-notes.json']) expect(mode(join(dir, f))).toBe(0o600)
   })
 
   it('writes no token', async () => {
@@ -49,14 +50,14 @@ describe('the export', () => {
   it('adds what a resident\'s program keeps, private, under its own file name only; a program that fails leaves the rest', async () => {
     const dir = await createExportService(deps({
       residents: () => [
-        { id: 'scout', history: () => [], notes: () => ({}), programData: async () => ({ file: '../../tka.json', text: '{"tickets":[{"iid":7}]}' }) },
-        { id: 'broken', history: () => [], notes: () => ({}), programData: async () => { throw new Error('python3: not found') } },
+        { id: 'scout', history: () => [], notes: () => ({}), waitingNotes: () => [], programData: async () => ({ file: '../../tka.json', text: '{"tickets":[{"iid":7}]}' }) },
+        { id: 'broken', history: () => [], notes: () => ({}), waitingNotes: () => [], programData: async () => { throw new Error('python3: not found') } },
       ],
     })).export()
     if (dir === null) throw new Error('no export')
     expect(JSON.parse(readFileSync(join(dir, 'residents', 'scout', 'tka.json'), 'utf8'))).toEqual({ tickets: [{ iid: 7 }] })
     expect(mode(join(dir, 'residents', 'scout', 'tka.json'))).toBe(0o600)
-    expect(readdirSync(join(dir, 'residents', 'broken')).sort()).toEqual(['history.json', 'notes.json'])
+    expect(readdirSync(join(dir, 'residents', 'broken')).sort()).toEqual(['history.json', 'notes.json', 'waiting-notes.json'])
   })
 
   it('does nothing when the person cancels the dialog', async () => {

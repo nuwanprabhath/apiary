@@ -8,6 +8,8 @@ const SAT = (hh: number): Date => new Date(2026, 10, 1, hh)
 const desk = (over: Partial<ResidentConfig> = {}): ResidentConfig => regent({ id: 'desk', name: 'MR desk', ...over })
 const written = (i: number): string[] => (children[i]?.written ?? []).map((l) => JSON.stringify(JSON.parse(l)))
 const say = (i: number, line: unknown): void => { children[i]?.stdout.write(`${JSON.stringify(line)}\n`) }
+/** claude took a message in, as it says of every one it is given. */
+const takes = (i: number, text: string): void => { say(i, { type: 'user', isReplay: true, message: { role: 'user', content: [{ type: 'text', text }] } }) }
 const answer = (i: number, text: string): void => {
   say(i, { type: 'assistant', message: { content: [{ type: 'text', text }] } })
   say(i, { type: 'result', result: text })
@@ -109,13 +111,17 @@ describe('listeners', () => {
     service.start()
     await service.send('regent', 'hello')
     await vi.waitFor(() => { expect(written(0)).toHaveLength(1) })
+    takes(0, 'hello')
     say(0, { type: 'assistant', message: { content: [{ type: 'text', text: 'first' }] } })
     service.sendFrom('regent', { text: 'joins', shown: 'joins', via: 'slack' })
+    await vi.waitFor(() => { expect(written(0)).toHaveLength(2) })
+    takes(0, 'joins')
     say(0, { type: 'result', result: 'first' })
     await vi.waitFor(() => { expect(heard).toHaveLength(1) })
     expect(heard[0]).toEqual({ residentId: 'regent', text: 'first', origin: 'user' })
     service.note('regent', { text: 'n', label: 'n' })
     await vi.waitFor(() => { expect(written(0)).toHaveLength(3) })
+    takes(0, 'n')
     answer(0, 'noted')
     await vi.waitFor(() => { expect(heard).toHaveLength(2) })
     expect(heard[1]).toMatchObject({ text: 'noted', origin: 'note' })
