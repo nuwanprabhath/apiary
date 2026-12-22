@@ -45,6 +45,11 @@ A new userData store that holds personal data joins both:
 - Withdrawing (or strict mode taking away) any proactive consent withdraws every live offer and `Engine.quiet()`
   stops its timers (`watchProactiveConsent`, wired in `privacyTargetsContainer.ts`).
 
+## Regent's watches and messages
+
+Their one file (`desk/regentRecordStore.ts`) is pruned by the sweeper's `regentSessions` step, purged with the
+resident chats, and exported as it is.
+
 ## Known gaps
 
 - Slack `awaiting` lives in `slack/slackStore.ts`; the sweeper's step is `skipped` (the bridge

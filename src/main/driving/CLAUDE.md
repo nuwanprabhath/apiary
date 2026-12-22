@@ -34,6 +34,8 @@ interrupt, answer a permission request, and report what watched sessions do (`Se
   its disappearance is not `permission-gone`.
   `startSession` watches the new session itself, before its first message goes: its first turn
   can end before the store knows the session, when `watch` would refuse the id.
+- **`sent` hears how each message went** (`SendResult`, or `{ failed }`), with Regent's own text and no label, for `send`,
+  `startSession` and `sendToFork`. `desk/sentMessages.ts` keeps the record; the driver keeps none.
 - **Event text is data.** `turn-ended.text` is a session's words cut to 6000 characters; whoever
   forwards it treats it as untrusted. The log gets ids and counts, never text.
 

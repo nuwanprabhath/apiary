@@ -15,9 +15,18 @@ back to the task's thread.
   a Slack turn that ended without `slack_post` has its text posted. Hands `residents.setDesk` the controls.
   A watched session with no task reaches Regent as `[Session event, session <id>]`. An empty final answer is
   said in words, a task's turn end with nothing left running says the task is open and that `finish_task` closes it,
-  and a turn whose answer starts with the session's `quietWhen` (`watch_session`; kept on the Slack task, so a restart keeps it; `turnHearing.ts`) is not passed on unless it was interrupted. The first turn end within a minute of an escalation is not passed on either (`EscalationService.takeRecent`), unless interrupted or with background tasks running. `slack_new_thread` (`residents/mcp/notifyTools.ts`)
+  and a turn whose answer starts with the session's `quietWhen` (`watch_session`; kept with the Slack task or the watch, so a restart keeps it; `turnHearing.ts`) is not passed on unless it was interrupted. The first turn end within a minute of an escalation is not passed on either (`EscalationService.takeRecent`), unless interrupted or with background tasks running. `slack_new_thread` (`residents/mcp/notifyTools.ts`)
   posts top-level through `SlackControl.newThread`, which opens the ts as a task Regent owns; outside a person's turn it needs
   `ProactiveControl.reach` to say `slack` (only `urgent` with proactive mode off), 15 minutes between posts (urgent exempt) and 12 a day, in memory.
+- **What outlives a restart** is one userData file (`regentRecordStore.ts`), built in `app/regentRecordContainer.ts`:
+  - `aloneWatches.ts`: the watches with no Slack task and their `quietWhen`. `slackDesk` watches them again at start
+    (a session Apiary no longer knows is skipped), moves them on `/clear`, and drops them on `unwatch_session`,
+    `finish_task`, or 30 days without an event; at most 100.
+  - `sentMessages.ts`: what became of each message the driver sent (`SessionDriverDeps.sent`): `sent`, then `received`, then
+    `answered`, or `notReceived` (its claude ended first), or `refused` (nothing went). A chat says so through its queue; a terminal
+    holding a message is looked at every 10 s. What the last run left `sent` is judged at start from the transcript (`takenIn.ts`).
+    Regent is told of a `notReceived` message once (`notReceived.ts`: in the "stopped" event when that goes to it, else a
+    `[Messages not received]` note), and **nothing here ever sends a message again**. A note Regent accepted counts as told: `residents/keptNotes.ts` carries it over a restart. The log gets ids and states only.
 - `deskControls.ts`: the `DriveControl` / `SlackControl` adapters over the driver and the bridge.
 - `commands.ts` (order 10): a top-level `status` and a `stop` reply in a task's thread, with no model.
 - `loginDesk.ts` (order 15): the sign-ins from Slack, one at a time: it posts the program's page, takes the owner's next
@@ -54,7 +63,7 @@ back to the task's thread.
 - `deskPiece.ts`: the `DeskParts` (with `repos`, wired in `app/backgroundWork.ts`) and `DeskPiece` types. `DESK_PIECES` runs references, commands, the sign-in, approvals, proactive,
   then Regent's piece, so the cheaper handlers see a message first.
 
-The folder imports `driving`, `log`, `residents` and `slack`; nothing imports it but `app`.
+The folder imports `driving`, `fs`, `log`, `residents` and `slack`; nothing imports it but `app`.
 
 ## Add a piece
 

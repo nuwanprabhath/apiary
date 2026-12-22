@@ -63,6 +63,7 @@ describe('containerPaths', () => {
       playbooksFile: '/u/playbooks.json',
       playbookSessionsDir: '/u/playbooks/sessions',
       escalationsFile: '/u/escalations.json',
+      regentSessionsFile: '/u/regent-sessions.json',
       heapSnapshotsDir: '/u/heap-snapshots',
       workLogFile: '/u/interrupted-work.json',
       restartReasonFile: '/u/restart-reason.json',

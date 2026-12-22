@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import type { ActivityEntry, Goal, Offer, ProactiveState } from '@shared/domain/proactive'
+import { asSessionId } from '@shared/domain/ids'
+import type { RegentMessage } from '@shared/domain/regentMessages'
 import { formatMessageTime } from '@shared/time'
 import { renderApp } from './renderApp'
 import { until } from './helpers'
@@ -148,6 +150,39 @@ describe("Regent's popup tabs", () => {
     await until(() => document.querySelector('[data-testid="activity-tab"]') !== null)
     expect(document.querySelector('[data-testid="activity-refusals"]')).toBeNull()
     expect(document.querySelector('[data-testid="activity-tab"]')!.textContent).toContain('Nothing yet.')
+  })
+
+  it('Activity lists the messages Regent sent to sessions with what became of each, and a title opens its session', async () => {
+    const title = 'Fix CSV export bug'
+    await open({}, (f) => {
+      withRegent(f)
+      const { sessionId } = f.state.sessions.find((s) => s.title === title)!
+      const sent = (over: Partial<RegentMessage>): RegentMessage => ({ id: 'm1', sessionId: asSessionId(sessionId), title, at: 1000, line: 'Run the tests again', state: 'sent', why: null, ...over })
+      f.state.proactive = {
+        ...f.state.proactive, messages: [
+          sent({ id: 'waits' }), sent({ id: 'taken', state: 'received' }), sent({ id: 'done', state: 'answered' }), sent({ id: 'lost', state: 'notReceived' }),
+          sent({ id: 'refused', state: 'refused', why: 'open in VS Code' }), sent({ id: 'gone', title: null, state: 'answered' }),
+        ],
+      }
+    })
+    await userEvent.click(tab('activity'))
+    await until(() => document.querySelector('[data-testid="sent-messages"]') !== null)
+    const row = (id: string): HTMLElement => document.querySelector<HTMLElement>(`[data-testid="sent-message-${id}"]`)!
+    const states = ['waits', 'taken', 'done', 'lost', 'refused'].map((id) => row(id).querySelector('.proactive-offer-state')!.textContent)
+    expect(states).toEqual(['Sent', 'Received', 'Answered', 'Not received', 'Not sent: open in VS Code'])
+    expect(row('waits').querySelector('.proactive-entry-text')!.textContent).toBe('Run the tests again')
+    expect(row('waits').querySelector('time')!.textContent).toBe(formatMessageTime(1000))
+    expect(row('gone').querySelector('button')).toBeNull()
+    expect(row('gone').textContent).toContain('A session no longer in Apiary')
+    await userEvent.click(row('waits').querySelector('button')!)
+    await until(() => document.querySelector('[data-testid="session-tab"]')?.textContent.includes(title) === true)
+  })
+
+  it('Activity with no messages to sessions shows no such section', async () => {
+    await open({ activity: [entry()] })
+    await userEvent.click(tab('activity'))
+    await until(() => document.querySelector('[data-testid="activity-tab"]') !== null)
+    expect(document.querySelector('[data-testid="sent-messages"]')).toBeNull()
   })
 
   it('a suggestion accepts or rejects', async () => {

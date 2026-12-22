@@ -90,8 +90,23 @@
 .proactive-entry-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); color: var(--muted); }
 .proactive-entry-kind { min-width: 0; overflow-wrap: anywhere; }
 .proactive-entry-time { flex-shrink: 0; }
+.proactive-entry-session {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.proactive-entry-session:hover { text-decoration: underline; }
+.proactive-entry-session:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .proactive-entry[data-kind="shadow"] { border-style: dashed; }
-.proactive-entry[data-kind="refused"] { border-left-color: var(--warning); }
+.proactive-entry[data-kind="refused"], .proactive-entry[data-state="notReceived"], .proactive-entry[data-state="refused"] { border-left-color: var(--warning); }
 .proactive-section-head { margin: 0; color: var(--muted); font-size: inherit; font-weight: 600; }
 .proactive-goal[data-status="confirmed"] { border-left-color: var(--accent); }
 .proactive-goal[data-status="inferred"] { border-left-color: var(--muted); }

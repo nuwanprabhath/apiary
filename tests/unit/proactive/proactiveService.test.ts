@@ -1,3 +1,4 @@
+import { asSessionId } from '@shared/domain/ids'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -121,5 +122,15 @@ describe('ProactiveService', () => {
     expect(service.state().agentTokenSet).toBe(true)
     await service.setAgentToken(null)
     expect(service.state().agentTokenSet).toBe(false)
+  })
+
+  it('its state carries the messages Regent sent to sessions, read afresh each time, and none before they are wired', () => {
+    const { service } = build()
+    expect(service.state().messages).toEqual([])
+    let line = 'one'
+    service.setSentMessages(() => [{ id: 'm1', sessionId: asSessionId('11111111-1111-4111-8111-111111111111'), title: 'Spec failures', at: 5, line, state: 'sent', why: null }])
+    expect(service.state().messages.map((m) => m.line)).toEqual(['one'])
+    line = 'two'
+    expect(service.state().messages.map((m) => m.line)).toEqual(['two'])
   })
 })

@@ -4,6 +4,7 @@ import { apiaryToolName, type ResidentRefusal } from '@shared/domain/residents'
 import { formatMessageTime } from '@shared/time'
 import { undoActivity } from '../../../state/proactiveCommands'
 import { describeError } from '../../../ui/errors'
+import { SentMessages } from './SentMessages'
 
 const KIND_LABEL: Record<ActivityEntry['kind'], string> = {
   autonomous: 'Did on its own', shadow: 'Would have done', superseded: 'Superseded', report: 'Report', missedRoutine: 'Missed routine',
@@ -47,7 +48,8 @@ function Refusal({ refusal }: { refusal: ResidentRefusal }): JSX.Element {
 
 /**
  * What Regent did, newest first, under the calls it made since Apiary started that came back refused
- * or failed: a Regent stuck on one shows here before anyone wonders why nothing happened.
+ * or failed (a Regent stuck on one shows here before anyone wonders why nothing happened) and the
+ * messages it sent to sessions.
  */
 export function ActivityTab({ state, refusals }: { state: ProactiveState | null; refusals: readonly ResidentRefusal[] }): JSX.Element {
   if (state === null) return <p className="proactive-empty">Loading…</p>
@@ -60,6 +62,7 @@ export function ActivityTab({ state, refusals }: { state: ProactiveState | null;
           {refusals.map((r) => <Refusal key={`${r.tool}\n${r.reason}`} refusal={r} />)}
         </section>
       )}
+      <SentMessages messages={state.messages} />
       {entries.length === 0
         ? <p className="proactive-empty">Nothing yet. What Regent does on its own shows up here.</p>
         : entries.map((e) => <Entry key={e.id} entry={e} />)}

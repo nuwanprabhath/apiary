@@ -1,6 +1,8 @@
 import { describe, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import type { ActivityEntry, Goal, Offer, ProactiveState } from '@shared/domain/proactive'
+import type { RegentMessage } from '@shared/domain/regentMessages'
+import { asSessionId } from '@shared/domain/ids'
 import { renderApp } from '../renderApp'
 import { until } from '../helpers'
 import { message, withRegent } from '../residentFixtures'
@@ -14,6 +16,9 @@ const offer = (over: Partial<Offer>): Offer => ({
 })
 const goal = (over: Partial<Goal>): Goal => ({ id: 'g1', title: 'Get the nightly pipeline green before Friday', status: 'inferred', createdAt: NOW, sources: [], watching: [], ...over })
 const entry = (over: Partial<ActivityEntry>): ActivityEntry => ({ id: 'a1', at: NOW, kind: 'autonomous', text: 'Retried job 7 on g/p', undoable: true, ...over })
+const sent = (over: Partial<RegentMessage>): RegentMessage => ({
+  id: 'm1', sessionId: asSessionId('11111111-1111-4111-8111-111111111111'), title: 'Fix the login form', at: NOW, line: 'Run the login tests again and push when they pass', state: 'sent', why: null, ...over,
+})
 
 const STATE: Partial<ProactiveState> = {
   enabled: true,
@@ -27,8 +32,8 @@ const STATE: Partial<ProactiveState> = {
   activity: [entry({}), entry({ id: 'a2', at: NOW - 6e4, kind: 'shadow', text: 'Would have retried job 12 (shadow mode)', undoable: false })],
 }
 
-async function open(tab: string): Promise<void> {
-  await renderApp({ proactive: STATE }, (f) => { withRegent(f) })
+async function open(tab: string, state: Partial<ProactiveState> = STATE): Promise<void> {
+  await renderApp({ proactive: state }, (f) => { withRegent(f) })
   await until(() => document.querySelector('[data-testid="resident-badge-regent"]') !== null)
   await userEvent.click(document.querySelector('[data-testid="resident-badge-regent"]')!)
   await until(() => document.querySelector('[data-testid="resident-popup"]') !== null)
@@ -103,5 +108,28 @@ describe("Regent's popup tabs", () => {
     await open('activity')
     await until(() => document.querySelector('[data-testid="activity-tab"]') !== null)
     await reviewUi('regent activity tab', { widths: [620, 1000], within: popup })
+  })
+
+  it('Activity: messages to sessions, sent, received, answered under a long title, and not received', async () => {
+    await open('activity', {
+      ...STATE, messages: [
+        sent({}), sent({ id: 'm2', at: NOW - 6e4, state: 'received', line: 'What is left before the release?' }),
+        sent({ id: 'm3', at: NOW - 12e4, state: 'answered', title: 'Move the nightly end-to-end suite to the new runners and keep the old ones until every flaky spec is fixed' }),
+        sent({ id: 'm4', at: NOW - 18e4, state: 'notReceived', line: 'Stop after this step. '.repeat(9).trim() }),
+      ],
+    })
+    await until(() => document.querySelector('[data-testid="sent-messages"]') !== null)
+    await reviewUi('regent activity tab with messages to sessions', { widths: [620, 1000], within: popup })
+  })
+
+  it('Activity: a message not sent and one whose session is gone, above the entries', async () => {
+    await open('activity', {
+      ...STATE, messages: [
+        sent({ state: 'refused', why: 'open in VS Code' }),
+        sent({ id: 'm2', at: NOW - 864e5, state: 'answered', title: null, line: 'https://gitlab.example.com/group/project/-/pipelines/4012/with/a/very/long/path/that/cannot/wrap' }),
+      ],
+    })
+    await until(() => document.querySelector('[data-testid="sent-messages"]') !== null)
+    await reviewUi('regent activity tab with a message not sent', { widths: [620, 1000], within: popup })
   })
 })

@@ -1,4 +1,5 @@
 import { isOneOf, isRecord } from '../guards'
+import type { RegentMessage } from './regentMessages'
 
 export type Importance = 'minor' | 'important' | 'urgent'
 /** The most subjects one goal watches. */
@@ -227,6 +228,8 @@ export interface ProactiveState {
   targets: Record<string, ChoiceTarget[]>
   goals: Goal[]
   activity: ActivityEntry[]
+  /** The newest messages Regent sent to sessions, newest first, and what became of each. */
+  messages: RegentMessage[]
   /** The suggestions waiting for a yes ("stop asking about X?"). */
   suggestions: RuleSuggestion[]
   /** Whether the agents' read-only GitLab token is set. Never the token. */

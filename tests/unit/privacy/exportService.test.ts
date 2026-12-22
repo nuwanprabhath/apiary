@@ -14,6 +14,7 @@ const deps = (over: Partial<ExportServiceDeps> = {}): ExportServiceDeps => ({
   residents: () => [{ id: 'regent', history: () => [{ id: '1', role: 'user', text: 'hi', at: 1, streaming: false }], notes: () => ({ k: 'v' }), waitingNotes: () => [{ id: 'n1', text: 'news', label: 'News', at: 1 }], programData: async () => null }],
   settings: () => ({ theme: 'x', gdprStrictMode: true }),
   escalations: () => [{ id: 'e1', summary: 'Ship?' }],
+  regentSessions: () => ({ watches: [], messages: [{ id: 'm1' }] }),
   ...over,
 })
 
@@ -27,8 +28,9 @@ describe('the export', () => {
     const dir = await createExportService(deps()).export()
     expect(dir).toBe(join(root, 'apiary-export-2026-11-25'))
     if (dir === null) return
-    expect(readdirSync(dir).sort()).toEqual(['README.txt', 'digests.json', 'escalations.json', 'residents', 'settings.json'])
+    expect(readdirSync(dir).sort()).toEqual(['README.txt', 'digests.json', 'escalations.json', 'regent-sessions.json', 'residents', 'settings.json'])
     expect(JSON.parse(readFileSync(join(dir, 'escalations.json'), 'utf8'))).toEqual([{ id: 'e1', summary: 'Ship?' }])
+    expect(JSON.parse(readFileSync(join(dir, 'regent-sessions.json'), 'utf8'))).toEqual({ watches: [], messages: [{ id: 'm1' }] })
     expect(JSON.parse(readFileSync(join(dir, 'digests.json'), 'utf8'))).toEqual([{ sessionId: 's1', topic: { title: 'Auth' } }])
     expect(JSON.parse(readFileSync(join(dir, 'residents', 'regent', 'notes.json'), 'utf8'))).toEqual({ k: 'v' })
     expect(JSON.parse(readFileSync(join(dir, 'residents', 'regent', 'waiting-notes.json'), 'utf8'))).toEqual([{ id: 'n1', text: 'news', label: 'News', at: 1 }])

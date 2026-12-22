@@ -4,6 +4,8 @@ import type { RepoWebLocation } from '@shared/mentions/repoWebLocation'
 import type { SessionDriver } from '../driving/sessionDriver'
 import type { ResidentService } from '../residents/residentService'
 import type { SlackBridge } from '../slack/slackBridge'
+import type { AloneWatches } from './aloneWatches'
+import type { SentMessages } from './sentMessages'
 
 /** Where the desk's `#12` and `!34` can point. */
 export interface DeskRepos {
@@ -72,12 +74,16 @@ export interface DeskAntLogin {
   check(bin: string): Promise<{ ok: boolean; detail: string; overriddenBy: string[] }>
 }
 
+/** What the desk keeps across a restart (`app/regentRecordContainer.ts`). */
+export interface RegentRecord { watches: AloneWatches; messages: SentMessages }
+
 export interface DeskParts {
   bridge: SlackBridge
   driver: SessionDriver
   residents: ResidentService
   repos: DeskRepos
   memory: DeskMemory
+  record: RegentRecord
   /** Whether a session just escalated to Regent; asked once at its turn end, which uses the answer up. */
   escalated: (sessionId: string) => boolean
   /** Null where nothing proactive is wired (a test); whether the mode is on is `enabled()`. */

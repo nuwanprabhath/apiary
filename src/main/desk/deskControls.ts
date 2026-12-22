@@ -3,6 +3,7 @@ import { agentTime } from '@shared/time'
 import type { DeskControls } from '../residents/mcp/deskControl'
 import type { SessionDriver } from '../driving/sessionDriver'
 import type { SlackBridge } from '../slack/slackBridge'
+import type { RegentRecord } from './deskPiece'
 import { ANT_OFFER } from './signIns'
 
 const TASK_TEXT_SHOWN = 80
@@ -22,7 +23,7 @@ export interface DeskControlHooks {
 }
 
 /** The tools' view of the session driver and Slack: what `ResidentService.setDesk` is handed. */
-export function createDeskControls({ bridge, driver }: { bridge: SlackBridge; driver: SessionDriver }, hooks: DeskControlHooks): DeskControls {
+export function createDeskControls({ bridge, driver, record }: { bridge: SlackBridge; driver: SessionDriver; record: RegentRecord }, hooks: DeskControlHooks): DeskControls {
   const tasks = bridge.tasks
   /** When each task's thread last got the ant offer; in memory, so a restart may offer again. */
   const antOffered = new Map<string, number>()
@@ -43,6 +44,15 @@ export function createDeskControls({ bridge, driver }: { bridge: SlackBridge; dr
     } finally {
       hooks.startEnded()
     }
+  }
+
+  /** How a watched session reports back: for its task, or on its own with the words it leaves out. */
+  const watchedFor = (id: SessionId): string => {
+    const task = tasks.taskOfSession(id)
+    if (task !== null) return ` · task ${task.thread}`
+    if (!record.watches.has(id)) return ''
+    const opening = record.watches.openingOf(id)
+    return ` · watched with no task${opening === null ? '' : `, not told of answers starting "${opening}"`}`
   }
 
   return {
@@ -77,9 +87,9 @@ export function createDeskControls({ bridge, driver }: { bridge: SlackBridge; dr
       waitingOn: (sessionId) => driver.waitingOn(sessionId),
       watching: () => driver.watched().map((id: SessionId) => {
         const s = driver.stateOf(id)
-        const task = tasks.taskOfSession(id)
-        return `${s.title} (id: ${id}) · ${s.status}${s.since === null ? '' : ` since ${agentTime(s.since)}`}${task === null ? '' : ` · task ${task.thread}`}`
+        return `${s.title} (id: ${id}) · ${s.status}${s.since === null ? '' : ` since ${agentTime(s.since)}`}${watchedFor(id)}`
       }),
+      unreceived: () => record.messages.unreceived(),
     },
     slack: {
       post: async (task, text) => {
@@ -106,7 +116,10 @@ export function createDeskControls({ bridge, driver }: { bridge: SlackBridge; dr
         openTask(task)
         await bridge.post(task, summary)
         hooks.posted(task)
-        for (const id of t?.sessions ?? []) driver.unwatch(id as SessionId)
+        for (const id of (t?.sessions ?? []) as SessionId[]) {
+          driver.unwatch(id)
+          hooks.watchedAlone(id, false)
+        }
         await bridge.finish(task)
       },
       openTasks: () => tasks.list().filter((t) => t.state === 'open')

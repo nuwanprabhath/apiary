@@ -251,15 +251,17 @@ export const DESK_TOOLS: Tool[] = [
   }),
   tool<Record<string, never>>({
     name: 'list_tasks', capability: SLACK,
-    description: 'The open Slack tasks and the sessions being watched.',
+    description: 'The open Slack tasks, the sessions being watched, and your messages no session has taken in yet.',
     inputSchema: { type: 'object', properties: {} },
     parse: () => ({}),
     run: (_a, _c, deps) => withDesk(deps, (d) => {
       const tasks = d.slack.openTasks()
       const watching = d.drive.watching()
+      const unreceived = d.drive.unreceived()
       return ok([
         tasks.length === 0 ? 'No open tasks.' : `Open tasks:\n${tasks.join('\n')}`,
         watching.length === 0 ? 'No watched sessions.' : `Watched sessions:\n${watching.join('\n')}`,
+        ...(unreceived.length === 0 ? [] : [`Messages not received:\n${unreceived.join('\n')}`]),
       ].join('\n\n'))
     }),
   }),

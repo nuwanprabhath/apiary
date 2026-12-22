@@ -13,6 +13,7 @@ import { SlackFiles } from '../../../src/main/slack/slackFiles'
 import { SlackStore } from '../../../src/main/slack/slackStore'
 import { fakeSlack } from '../../fixtures/fakeSlack'
 import { memoryCipher } from '../../fixtures/memoryCipher'
+import { recordWorld } from '../../fixtures/regentRecord'
 
 const NOTHING = "Nothing on this machine is set up to act on Slack messages. Turn on Regent in Apiary's settings."
 const S1 = asSessionId('11111111-1111-4111-8111-111111111111')
@@ -23,7 +24,7 @@ const PICK_UP = 60_000
 
 type TurnListener =(e: { residentId: string; text: string; origin: string }) => void
 
-async function world(o: { regent?: boolean; sendThrows?: string } = {}) {
+async function world(o: { regent?: boolean; sendThrows?: string; recordFile?: string } = {}) {
   const slack = fakeSlack({ now: Date.now })
   const home = mkdtempSync(join(tmpdir(), 'apiary-desk-'))
   const store = new SlackStore(join(home, 'slack.json'), memoryCipher())
@@ -37,6 +38,7 @@ async function world(o: { regent?: boolean; sendThrows?: string } = {}) {
     unwatch: vi.fn(),
     send: vi.fn(() => Promise.resolve('sent' as const)),
     watched: vi.fn((): string[] => []),
+    stateOf: () => ({ title: 'Work', status: 'idle', since: null }),
     onEvent: (l: (e: SessionEvent) => void) => { driverListeners.add(l); return () => { driverListeners.delete(l) } },
   }
   const holds: string[] = []
@@ -56,11 +58,13 @@ async function world(o: { regent?: boolean; sendThrows?: string } = {}) {
   /** The sessions that escalated and have not ended a turn since, as `takeRecent` holds them. */
   const escalations = new Set<string>()
   const escalated = (id: string): boolean => escalations.delete(id)
-  const stop = slackDesk({ bridge, driver, residents, escalated } as unknown as DeskParts)
+  const kept = recordWorld({ file: o.recordFile ?? join(home, 'regent-sessions.json'), now: Date.now })
+  const { record } = kept
+  const stop = slackDesk({ bridge, driver, residents, escalated, record } as unknown as DeskParts)
   const stopBridge = bridge.start()
   await vi.advanceTimersByTimeAsync(1)
   return {
-    slack, bridge, driver, residents, escalations, holds, stop, stopBridge,
+    slack, bridge, driver, residents, escalations, holds, stop, stopBridge, kept,
     desk: () => desk as unknown as DeskControls,
     emit: (e: SessionEvent) => { for (const l of driverListeners) l(e) },
     turn: (e: { residentId: string; text: string; origin: string }) => { for (const l of turnListeners) l(e) },
@@ -254,7 +258,7 @@ describe('slackDesk', () => {
     const quietTurn = (sessionId: SessionId): void => { w.emit({ kind: 'turn-ended', sessionId, title: 'Relay', text: 'Relay check: all quiet', backgroundTasks: 0, interrupted: false }) }
     w.desk().drive.watch(S1, ts, 'Relay check: all quiet')
     w.stop()
-    slackDesk({ bridge: w.bridge, driver: w.driver, residents: w.residents, escalated: () => false } as unknown as DeskParts)
+    slackDesk({ bridge: w.bridge, driver: w.driver, residents: w.residents, escalated: () => false, record: w.kept.record } as unknown as DeskParts)
     quietTurn(S1)
     await w.desk().drive.send(S1, 'carry on', ts)
     quietTurn(S1)
@@ -264,6 +268,66 @@ describe('slackDesk', () => {
     w.desk().drive.watch(S2, ts)
     quietTurn(S2)
     expect(w.residents.note).toHaveBeenCalledTimes(1)
+  })
+
+  it('a watch with no task and its quietWhen outlive a restart, follow /clear, and a session Apiary no longer has is dropped', async () => {
+    const w = await boot()
+    const quiet = (sessionId: SessionId, text = 'Relay check: all quiet'): void => { w.emit({ kind: 'turn-ended', sessionId, title: 'Relay', text, backgroundTasks: 0, interrupted: false }) }
+    w.desk().drive.watch(S1, null, 'Relay check: all quiet')
+    w.kept.record.watches.add(asSessionId('unknown'))
+    w.stop()
+    w.driver.watch.mockClear()
+    const { record } = recordWorld({ file: w.kept.file, now: Date.now })
+    const stop = slackDesk({ bridge: w.bridge, driver: w.driver, residents: w.residents, escalated: () => false, record } as unknown as DeskParts)
+    expect(w.driver.watch.mock.calls.map(([id]) => id)).toEqual([S1, 'unknown'])
+    expect(record.watches.list().map((x) => x.sessionId)).toEqual([S1])
+    quiet(S1)
+    w.emit({ kind: 'moved', sessionId: S2, from: S1 })
+    quiet(S2)
+    expect(w.residents.note).not.toHaveBeenCalled()
+    quiet(S2, 'A failure')
+    expect(w.residents.note).toHaveBeenCalledTimes(1)
+    stop()
+  })
+
+  it("list_tasks says which sessions are watched with no task, and a finished task's session is watched no more", async () => {
+    const w = await boot()
+    const ts = w.slack.ownerSays('x')
+    await w.tick(PICK_UP)
+    w.driver.watched.mockReturnValue([S1, S2])
+    w.desk().drive.watch(S1, null, 'All quiet')
+    w.desk().drive.watch(S2, ts)
+    expect(w.desk().drive.watching()).toEqual([
+      `Work (id: ${S1}) · idle · watched with no task, not told of answers starting "all quiet"`,
+      `Work (id: ${S2}) · idle · task ${ts}`,
+    ])
+    w.desk().drive.watch(S2, null)
+    await w.desk().slack.finish(ts, 'Done.')
+    expect(w.kept.record.watches.list().map((x) => x.sessionId)).toEqual([S1])
+  })
+
+  it('a chat that stops before taking a message in says so in the one note about the stop', async () => {
+    const w = await boot()
+    w.desk().drive.watch(S1, null)
+    w.kept.send(S1, 'Rebase onto main')
+    w.kept.chatIs(S1, { status: 'exited' })
+    w.emit({ kind: 'stopped', sessionId: S1, title: 'Specs', reason: null })
+    await w.tick(10)
+    expect(w.residents.note).toHaveBeenCalledTimes(1)
+    const [, note] = w.residents.note.mock.calls[0] as unknown as [string, { text: string }]
+    expect(note.text).toContain('Its chat stopped.\nIt stopped before it took in this message of yours:')
+    expect(note.text).toContain('<<<UNTRUSTED\nRebase onto main\n>>>')
+  })
+
+  it('a chat nobody watches that stops before taking a message in gets a note of its own', async () => {
+    const w = await boot()
+    w.kept.send(S1, 'Rebase onto main')
+    w.kept.chatIs(S1, { status: 'exited' })
+    w.emit({ kind: 'stopped', sessionId: S1, title: 'Specs', reason: null })
+    await w.tick(10)
+    expect(w.residents.note).toHaveBeenCalledTimes(1)
+    const [, note] = w.residents.note.mock.calls[0] as unknown as [string, { text: string }]
+    expect(note.text).toContain('[Messages not received]')
   })
 
   it('a session the driver only has open, with no task and no watch, tells Regent nothing', async () => {
@@ -319,7 +383,7 @@ describe('slackDesk', () => {
     w.bridge.tasks.addSession(ts, S1)
     w.bridge.tasks.addSession(ts, 'unknown')
     w.driver.watch.mockClear()
-    const stop2 = slackDesk({ bridge: w.bridge, driver: w.driver, residents: w.residents, escalated: () => false } as unknown as DeskParts)
+    const stop2 = slackDesk({ bridge: w.bridge, driver: w.driver, residents: w.residents, escalated: () => false, record: w.kept.record } as unknown as DeskParts)
     expect(w.driver.watch).toHaveBeenCalledWith(S1)
     expect(w.bridge.tasks.get(ts)?.sessions).toEqual([S1])
     stop2()

@@ -63,6 +63,8 @@ export interface SessionDriverDeps {
   refresh: () => Promise<void>
   /** Told when Regent sends into a session (existing or new), for the "Regent nudged" marker. */
   nudged?: (sessionId: SessionId) => void
+  /** Told how each message went, with Regent's own text (no label): to a known session, whether it went or not. */
+  sent?: (sessionId: SessionId, text: string, how: SendResult | { failed: string }) => void
   /** The rendered screen of the session's terminal; null when it has none. Without it terminals are not read. */
   terminalScreen?: (sessionId: SessionId) => string | null
   /** Writes keys to the session's terminal as typed (no Enter), for a menu's digit. */
@@ -128,8 +130,18 @@ export class SessionDriver {
    */
   async send(sessionId: SessionId, raw: string): Promise<SendResult> {
     checkText(raw)
-    const text = sentByRegent(raw)
     this.requireSession(sessionId)
+    try {
+      const how = await this.deliver(sessionId, sentByRegent(raw))
+      this.deps.sent?.(sessionId, raw, how)
+      return how
+    } catch (e) {
+      this.deps.sent?.(sessionId, raw, { failed: errorMessage(e) })
+      throw e
+    }
+  }
+
+  private async deliver(sessionId: SessionId, text: string): Promise<SendResult> {
     const live = this.liveChat(sessionId)
     if (live !== null) {
       this.deps.nudged?.(sessionId)
@@ -174,6 +186,7 @@ export class SessionDriver {
     this.track(sessionId)
     this.deps.nudged?.(sessionId)
     this.deps.chat.send(sessionId, text)
+    this.deps.sent?.(sessionId, raw, 'sent')
     await this.untilKnown(sessionId)
     if (opts?.title !== undefined) this.deps.setTitle?.(sessionId, opts.title)
     this.open(sessionId)
@@ -190,6 +203,7 @@ export class SessionDriver {
     this.track(sessionId)
     this.deps.nudged?.(sessionId)
     this.deps.chat.send(sessionId, sentByRegent(raw))
+    this.deps.sent?.(sessionId, raw, 'sent')
     await this.untilKnown(sessionId)
     this.deps.setTitle?.(sessionId, forkLabel(title))
     this.open(sessionId)

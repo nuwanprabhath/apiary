@@ -37,6 +37,8 @@ export interface ContainerPaths {
   playbookSessionsDir: string
   /** What worker sessions escalated to Regent (`main/escalations/escalationStore.ts`). */
   escalationsFile: string
+  /** Regent's watches with no Slack task, and what became of the messages it sent (`main/desk/regentRecordStore.ts`). */
+  regentSessionsFile: string
   /** The last heap snapshots saved from Settings → Diagnostics (`main/exec/heapSnapshots.ts`); each save replaces them. */
   heapSnapshotsDir: string
   /** The sessions mid-work when last looked (`main/continuity/`), resumed after an update. */
@@ -73,6 +75,7 @@ export function containerPaths(
     playbooksFile: join(userData, 'playbooks.json'),
     playbookSessionsDir: join(userData, 'playbooks', 'sessions'),
     escalationsFile: join(userData, 'escalations.json'),
+    regentSessionsFile: join(userData, 'regent-sessions.json'),
     heapSnapshotsDir: join(userData, 'heap-snapshots'),
     workLogFile: join(userData, 'interrupted-work.json'),
     restartReasonFile: join(userData, 'restart-reason.json'),

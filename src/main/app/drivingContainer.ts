@@ -66,6 +66,8 @@ export function createDriving(o: {
   /** The remote windows showing this machine: where "open this session" goes first. */
   virtualContents: Pick<VirtualContentsRegistry, 'list'>
   nudged?: (sessionId: SessionId) => void
+  /** Hears how each message went (`SentMessages.record`). */
+  sent?: SessionDriverDeps['sent']
   /** `TerminalService.sendPrompt`: what the chat box of a terminal tab sends through. */
   sendPrompt: (ptyId: string, text: string) => Promise<void>
   /** `PtyManager.screen` and `PtyManager.write`: a terminal's rendered screen, and keys typed into it. */
@@ -104,6 +106,7 @@ export function createDriving(o: {
     setTitle: (id, title) => { o.store.setCustomTitle(id, title) },
     refresh: () => o.catalog.refresh({ paths: [] }),
     ...(o.nudged !== undefined ? { nudged: o.nudged } : {}),
+    ...(o.sent !== undefined ? { sent: o.sent } : {}),
     ...(o.turns !== undefined ? { terminalTurns: terminalTurnsOf(o.store, o.turns) } : {}),
     now: () => Date.now(),
     sleep: (ms) => new Promise((resolve) => { setTimeout(resolve, ms) }),

@@ -7,6 +7,7 @@ import { PRIVACY_FEATURES, type PrivacyFeature } from '@shared/domain/privacy'
 import { REGENT_KIND } from '@shared/domain/residents'
 import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
 import { createDriving } from '../../../src/main/app/drivingContainer'
+import { createRegentRecord } from '../../../src/main/app/regentRecordContainer'
 import { createEscalations, type EscalationsParts } from '../../../src/main/app/escalationsContainer'
 import { parseLibraryState } from '@shared/libraryState'
 import { createProactive, createProactiveRuntime, wireInvestigations, type ProactiveRuntime } from '../../../src/main/app/proactiveContainer'
@@ -176,6 +177,10 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
   const stopDesk = startDesk({
     bridge, driver, residents,
     repos: { ofSession: () => Promise.resolve(null), mrDesk: () => null },
+    record: createRegentRecord({
+      paths: { regentSessionsFile: join(home, 'regent-sessions.json') }, store: built.store, chat: built.service.chat,
+      transcript: (id) => built.service.transcript(id), proactive: null,
+    }),
     escalated: (id) => escalations.takeRecent(id),
     proactive: runtime.desk,
     login: null, antLogin: null,

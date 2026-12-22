@@ -35,7 +35,7 @@ import type { RemoteWindows } from '../remote/remoteWindows'
 import type { RemoteClientService } from '../remote/remoteClientService'
 import type { HostDirectory } from '../remote/hostDirectory'
 import { createRemoteConnecting, createRemoteServing, realConnectingOutside } from './remoteContainer'
-import { createDriving } from './drivingContainer'
+import { createRecordedDriving, type RecordedDriving } from './regentRecordContainer'
 import { createNodeProbe, createResidents } from './residentsContainer'
 import { createAppPrivacy,  type PrivacyParts } from './privacyContainer'
 import { withPrivacyTargets } from './privacyTargetsContainer'
@@ -143,7 +143,9 @@ export interface Container {
   residents: ReturnType<typeof createResidents>
   /** Scheduled messages, session driving and Slack: `index.ts` starts them once windows can hear them. */
   schedules: ScheduleParts
-  driving: ReturnType<typeof createDriving>
+  driving: RecordedDriving['driving']
+  /** Regent's watches and sent messages, kept across a restart (`regentRecordContainer.ts`). */
+  regentRecord: RecordedDriving['regentRecord']
   /** The work log kept across an update, and the start-time resume (`continuityContainer.ts`). */
   continuity: ReturnType<typeof createContinuity>
   /** Playbooks (`playbooksContainer.ts`). */
@@ -261,7 +263,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   later.set(proactive)
   proactiveSlot.agentEnv = () => proactive.agentToken.env()
   const { nudged } = wireInvestigations({ investigations: proactive.investigations, chat: service.chat, tracker: ipcState.sessionTracker, store, library })
-  const driving = createDriving({ store, chat: service.chat, git, catalog, tabMover: ipcState.tabMover, virtualContents, nudged, sendPrompt: (ptyId, text) => service.sendPrompt(ptyId, text), pty: service.pty, turns: { tracker: ipcState.sessionTracker, configRoots, backgroundTasks, transcript: (id) => service.transcript(id) } })
+  const { driving, regentRecord } = createRecordedDriving({ paths, proactive: proactive.service, service, store, git, catalog, tabMover: ipcState.tabMover, virtualContents, nudged, turns: { tracker: ipcState.sessionTracker, configRoots, backgroundTasks } })
   const schedules = createSchedules({
     paths, os: osJobsWanted(env) ? { homeDir: inputs.homeDir } : null, store, accounts, chat: service.chat, service,
     model: env.scheduleModel, isRestricted: (id) => proactive.investigations.isInvestigation(id),
@@ -282,7 +284,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     chat: service.chat, plugins: service.plugins, spelling, folderBrowser, ipcState, sessionWatcher, updater,
     themeStore, themeGenerator, petStore, petService, petPlacement, activeTabs, remoteServer, remotePairing,
     virtualContents, remoteWindows, remoteClient, hostDirectory, library, accounts, knowledge, privacy,
-    residents, driving, schedules, slack, proactive, proactiveRuntime, memory, playbooks, escalations, continuity,
+    residents, driving, regentRecord, schedules, slack, proactive, proactiveRuntime, memory, playbooks, escalations, continuity,
     sessionTitle: sessionTitleFrom(store),
   }, store)
 }

@@ -19,7 +19,7 @@ function controls() {
     start: vi.fn(async () => ({ sessionId: asSessionId(SID), folderName: 'paratoo' })),
     sendToFork: vi.fn(async () => asSessionId(FORK)), isWatched: vi.fn(() => false),
     answerPrompt: vi.fn(async () => 'Chose option 2 in Spec failures; the prompt is gone.'),
-    interrupt: vi.fn(), watch: vi.fn(), unwatch: vi.fn(), watching: vi.fn(() => ['one']),
+    interrupt: vi.fn(), watch: vi.fn(), unwatch: vi.fn(), watching: vi.fn(() => ['one']), unreceived: vi.fn((): string[] => []),
   }
   const slack = { post: vi.fn(async () => {}), newThread: vi.fn(async () => '1700000001.000001'), offerAntLogin: vi.fn(async () => true), finish: vi.fn(async () => {}), openTasks: vi.fn(() => ['t']), addResident: vi.fn(), servesOpenTask: vi.fn(() => true), servesTask: vi.fn(() => true), servesSession: vi.fn(() => false) }
   return { drive, slack, desk: { drive, slack } satisfies DeskControls }
@@ -234,5 +234,12 @@ describe('desk tools', () => {
   it('list_folders never prints a path', async () => {
     const r = await call('list_folders', {}, deps(controls().desk))
     expect(r.text).toBe('- paratoo (id: abc123abc123) · main\n- fix-login (id: def456def456) · fix/login · worktree of paratoo')
+  })
+
+  it('list_tasks lists the messages no session has taken in under their own heading, and leaves it out when there are none', async () => {
+    const c = controls()
+    expect((await call('list_tasks', {}, deps(c.desk))).text).toBe('Open tasks:\nt\n\nWatched sessions:\none')
+    c.drive.unreceived.mockReturnValue(['12:00 to Spec failures'])
+    expect((await call('list_tasks', {}, deps(c.desk))).text).toBe('Open tasks:\nt\n\nWatched sessions:\none\n\nMessages not received:\n12:00 to Spec failures')
   })
 })
