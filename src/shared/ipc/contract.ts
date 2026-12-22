@@ -95,7 +95,8 @@ export const IPC = {
    *  transcript beside the session's file; the renderer names only the session and the task. */
   backgroundTaskModel: invoke<[sessionId: SessionId, taskId: string], BackgroundTaskModel>('apiary:background-task-model', tuple(sessionIdArg, str)),
   checkConflict: invoke<[sessionId: SessionId], ResumeConflict | null>('apiary:check-conflict', tuple(sessionIdArg)),
-  resume: invoke<[sessionId: SessionId, ptyId: PtyId | null], void>('apiary:resume', tuple(sessionIdArg, nullable(ptyIdArg))),
+  /** Refused while a program Apiary does not own has the session open, unless `anyway` (the conflict dialog's Open anyway). */
+  resume: invoke<[sessionId: SessionId, ptyId: PtyId | null, anyway?: boolean], void>('apiary:resume', tuple(sessionIdArg, nullable(ptyIdArg), opt(bool))),
   renameSession: invoke<[sessionId: SessionId, title: string], void>('apiary:rename-session', tuple(sessionIdArg, str)),
   renameTerminalInClaude: send<[ptyId: PtyId, title: string]>(
     'apiary:rename-terminal-in-claude', tuple(ptyIdArg, str),

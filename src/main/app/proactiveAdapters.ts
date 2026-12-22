@@ -15,6 +15,7 @@ import type { ActionRunner, SessionReads } from '../proactive/ports'
 import { postBrief, postOffer, postReport } from '../desk/proactiveDesk'
 import type { ProactiveDeskControl } from '../desk/deskPiece'
 import type { SlackBridge } from '../slack/slackBridge'
+import { notSentElsewhere } from '../residents/mcp/sendAnswer'
 
 const GLAB_TIMEOUT_MS = 30_000
 const BASELINE_JOBS_PER_PAGE = 100
@@ -91,6 +92,10 @@ export function actionRunner(d: RunnerDeps): ActionRunner {
     switch (action.kind) {
       case 'sendToSession': {
         const how = await d.driver.send(asSessionId(action.sessionId), action.message)
+        if (typeof how === 'object') {
+          if ('elsewhere' in how) throw new Error(notSentElsewhere('the session', how.elsewhere))
+          return `Queued behind a waiting prompt: ${how.blocked}.`
+        }
         return how === 'sent' ? 'Sent to the session.' : 'Typed into the session\'s terminal; Claude takes it in when its current turn ends.'
       }
       case 'startSession': {

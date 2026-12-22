@@ -189,10 +189,10 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   // Built below, once the history scan's inputs exist; the services only ask it when a claude starts.
   const later = lateProactive()
   const autoSlot = autoContinueSlot()
-  const { service, source, activeTabs, vscode, accounts, knowledge, store, git, catalog, terminals, backgroundTasks } = createServices({
+  const { service, source, activeTabs, vscode, accounts, configRoots, knowledge, store, git, catalog, terminals, backgroundTasks } = createServices({
     onSessionRemoved: autoSlot.sessionRemoved,
     remoteClients: remoteServer, configRoot: paths.configRoot, playbooks: playbooks.launch,
-    launchPolicy: (sessionId) => later.investigations().launchPolicy(sessionId), forked: (pty, parent) => later.investigations().noteFork(pty, parent), dbPath: paths.dbPath, claudeBin: settings.claudeBin ?? undefined,
+    launchPolicy: (sessionId) => later.investigations().launchPolicy(sessionId), continues: (parent, child) => { later.investigations().follow(parent, child) }, forked: (pty, parent) => later.investigations().noteFork(pty, parent), dbPath: paths.dbPath, claudeBin: settings.claudeBin ?? undefined,
     accountsFile: paths.accountsFile, accountsDir: paths.accountsDir, accountsCipher: inputs.cipher, homeDir: inputs.homeDir, knowledge: paths,
     onAccountsChanged: () => { broadcast(IPC.accountsChanged, accounts.list()) },
     onSessionAccountsChanged: () => { broadcast(IPC.sessionAccountsChanged, service.chat.liveSessionAccounts()) },
@@ -261,7 +261,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   later.set(proactive)
   proactiveSlot.agentEnv = () => proactive.agentToken.env()
   const { nudged } = wireInvestigations({ investigations: proactive.investigations, chat: service.chat, tracker: ipcState.sessionTracker, store, library })
-  const driving = createDriving({ store, chat: service.chat, git, catalog, tabMover: ipcState.tabMover, virtualContents, nudged, sendPrompt: (ptyId, text) => service.sendPrompt(ptyId, text), pty: service.pty })
+  const driving = createDriving({ store, chat: service.chat, git, catalog, tabMover: ipcState.tabMover, virtualContents, nudged, sendPrompt: (ptyId, text) => service.sendPrompt(ptyId, text), pty: service.pty, turns: { tracker: ipcState.sessionTracker, configRoots, backgroundTasks, transcript: (id) => service.transcript(id) } })
   const schedules = createSchedules({
     paths, os: osJobsWanted(env) ? { homeDir: inputs.homeDir } : null, store, accounts, chat: service.chat, service,
     model: env.scheduleModel, isRestricted: (id) => proactive.investigations.isInvestigation(id),

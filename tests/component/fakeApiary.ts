@@ -195,7 +195,7 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     windowCloseConfirms: 0,
     windowsClosedAtOnce: 0,
     chatAttached: new Set(),
-    terminalBusy: new Map(),
+    terminalBusy: new Map(), openedBeside: new Set(),
     statusBarPanel: opts.statusBarPanel ?? null,
     pets: { enabled: false, pets: [], generating: false, arrival: null },
     petReply: 'Hehe, hi!',

@@ -21,9 +21,9 @@ interface Deps {
 export function useResumeCommands({ dispatch, notifyError, openDialog, unpin }: Deps) {
   const store = useWorkspaceStore()
 
-  const startResume = useCallback(async (session: SessionNode) => {
+  const startResume = useCallback(async (session: SessionNode, anyway = false) => {
     try {
-      await resumeSession(session.sessionId, store.getState().ptyOverrides.get(session.sessionId) ?? null)
+      await resumeSession(session.sessionId, store.getState().ptyOverrides.get(session.sessionId) ?? null, anyway)
       dispatch({ type: 'resumed/add', key: session.sessionId })
       dispatch({ type: 'tab/showView', key: session.sessionId, view: 'terminal' })
     } catch (e) {

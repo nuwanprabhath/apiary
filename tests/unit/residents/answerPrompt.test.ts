@@ -21,7 +21,7 @@ function world(gateOk: boolean) {
   const typeKey = vi.fn((_id: string, _keys: string) => {})
   const driver = new SessionDriver({
     chat: {
-      state: () => null, start: vi.fn(), startNew: vi.fn(), send: vi.fn(), interrupt: vi.fn(), respond: vi.fn(),
+      state: () => null, start: vi.fn(), startNew: vi.fn(), startFork: vi.fn(), send: vi.fn(), interrupt: vi.fn(), respond: vi.fn(),
       terminalBusy: vi.fn(async () => ({ busy: false, backgroundTasks: 0 })), onState: () => () => {},
     },
     typeIntoTerminal: vi.fn(async () => {}), typeKey, terminalScreen: () => screen,

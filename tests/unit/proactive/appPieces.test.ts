@@ -38,6 +38,15 @@ describe('the action runner', () => {
     await expect(runner.run(action, offer)).rejects.toThrow(NO_INVESTIGATIONS)
     expect(driver.startSession).not.toHaveBeenCalled()
   })
+
+  it('an approved send to a session open elsewhere fails with that reason, and one held behind a prompt says so', async () => {
+    const send = vi.fn().mockResolvedValueOnce({ elsewhere: { where: 'VS Code', status: null } }).mockResolvedValueOnce({ blocked: 'Proceed?' })
+    const runner = actionRunner({ driver: { send, startSession: vi.fn() }, residents: { note: vi.fn() }, queue: { ciJob: vi.fn() }, investigations: null })
+    const action = { kind: 'sendToSession', sessionId: '11111111-1111-4111-8111-111111111111', message: 'go' } as const
+    const offer = anOffer({ choices: [action], chosen: 0, state: 'approved' })
+    await expect(runner.run(action, offer)).rejects.toThrow('open in VS Code')
+    expect(await runner.run(action, offer)).toBe('Queued behind a waiting prompt: Proceed?.')
+  })
 })
 
 describe('the turns the engine woke Regent for', () => {

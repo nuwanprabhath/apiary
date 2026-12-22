@@ -7,6 +7,7 @@ import type { NewSessionInfo, SessionNode } from '@shared/types'
 import { isLoginCommand, startSessionLogin } from '../../state/accountsStore'
 import { useNotifications } from '../../ui/notifications'
 import { sendChat, startChat, terminalBusy } from '../../state/chatStore'
+import { findResumeConflict } from '../../state/sessions'
 import { sendPrompt } from '../../state/terminals'
 import { queueInTerminal } from '../../state/terminalQueue'
 import type { Attachment } from './composerAttachments'
@@ -115,7 +116,13 @@ export function useComposerSend(d: SendDeps): { sending: boolean, send: (command
           }
         }
         if (!chatRunning) {
-          await startChat(sessionId, startOptions(choices))
+          try {
+            await startChat(sessionId, startOptions(choices))
+          } catch (e) {
+            // Open in a program Apiary does not own: resuming asks how to open it, and throws until that is chosen.
+            if (await findResumeConflict(session.sessionId) !== null) await onResume()
+            throw e
+          }
         }
         await sendChat(sessionId, lines.join('\n'))
         if (command === undefined) onSent()

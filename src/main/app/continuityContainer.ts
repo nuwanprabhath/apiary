@@ -30,7 +30,7 @@ export function createContinuity(o: {
   settings: SettingsService
   service: { pty: PtyManager; chat: ChatService }
   store: SessionStore
-  terminals: Pick<TerminalService, 'resume' | 'sendPrompt'>
+  terminals: Pick<TerminalService, 'sendPrompt'>
   backgroundTasks: (sessionId: string) => Promise<BackgroundTask[]>
   /** Built after this; read only once the app runs. */
   residents: () => ResidentService
@@ -61,12 +61,12 @@ export function createContinuity(o: {
     },
     resume: {
       terminal: async (sessionId, note) => {
-        await o.terminals.resume(sessionId)
+        await chat.resumeInTerminal(asSessionId(sessionId))
         // A resumed session's pty id is its session id (`claudePtyId` with no override).
         await o.terminals.sendPrompt(sessionId, note)
       },
       chat: async (sessionId, note) => {
-        // As `SessionDriver.deliver`: start the chat (taking over a terminal), then send.
+        // As `SessionDriver.send`: start the chat (taking over a terminal), then send.
         const id = asSessionId(sessionId)
         await chat.start(id, { takeOver: true })
         chat.send(id, note)

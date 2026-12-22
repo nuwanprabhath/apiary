@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { IPC } from '@shared/api'
 import type { McpAnswer, McpRequest } from '@shared/domain/mcp'
 import { errorMessage } from '@shared/errors'
+import { log } from '../log/logger'
 import {
   emptyChatState, isChatPermissionMode,
   type AsideTurn, type ChatDecision, type ChatElicitationAnswer, type ChatEffort, type ChatLifecycle, type ChatModel, type ChatPermissionMode, type ChatPush, type ChatState, type TerminalBusy,
@@ -10,39 +11,21 @@ import {
 import type { ResumeConflict } from '@shared/types'
 import { chatPush } from '@shared/chatPush'
 import { chatActivity, classifyActivity, type ActivityStatus } from '@shared/activity'
-import { extractText, type ClaudeOneShot } from '../claude/claudeOneShot'
+import type { LiveClaude } from '../claude/live/liveSessionDetector'
+import type { ClaudeOneShot } from '../claude/claudeOneShot'
 import { asSessionId, UUID_RE, type AccountId, type PtyId, type SessionId } from '@shared/domain/ids'
 import type { LaunchAccounts } from '../accounts/accountService'
 import type { PtyManager } from '../pty/ptyManager'
 import type { LaunchPlaybooks, LaunchPolicy } from '../pty/resumeCommand'
 import type { SessionResolver } from '../sessions/sessionResolver'
-import type { SessionCatalog } from '../sessions/sessionCatalog'
 import type { SessionStore } from '../store/sessionStore'
 import type { TerminalService } from '../terminals/terminalService'
 import type { WindowAttachments } from '../windows/windowAttachments'
 import type { TranscriptService } from '../sessions/transcriptService'
 import type { ChatManager } from './chatManager'
+import { answerAside } from './aside'
+import { SessionOpenElsewhereError } from './openElsewhere'
 import { chatStartMode } from './startMode'
-
-const MAX_ASIDE_CHARS = 4000
-const ASIDE_TIMEOUT_MS = 3 * 60_000
-
-/** How much of a side thread goes back with a follow-up: its newest exchanges, each answer capped. */
-const ASIDE_EARLIER_TURNS = 6
-const ASIDE_EARLIER_ANSWER_CHARS = 4000
-
-/**
- * The side question as asked: about the conversation above, which goes on without it. A follow-up
- * carries the thread's earlier exchanges, which are not in the session (nothing of a side question is
- * saved), so "and the other one?" can be answered.
- */
-function asidePrompt(question: string, earlier: readonly AsideTurn[]): string {
-  const thread = earlier.slice(-ASIDE_EARLIER_TURNS).map((t) => `Side question: ${t.question}\nYour answer: ${t.answer.slice(0, ASIDE_EARLIER_ANSWER_CHARS)}`)
-  return 'This is a side question (/btw) about the conversation above, asked while it carries on. '
-    + 'Answer it briefly from what is above. You have no tools here; do not continue, repeat or redo the main task.\n\n'
-    + (thread.length > 0 ? `Earlier in this side thread:\n\n${thread.join('\n\n')}\n\n` : '')
-    + `Side question: ${question}`
-}
 
 export interface ChatServiceDeps {
   /** Built in the container with `onChange` pointing back at `ChatService.onChanged`. */
@@ -51,7 +34,6 @@ export interface ChatServiceDeps {
   resolver: SessionResolver
   store: SessionStore
   terminals: TerminalService
-  catalog: SessionCatalog
   /** What a terminal's claude has in flight, read from the session file. */
   transcripts: TranscriptService
   /** Claude Code's config root, for its settings (`chatStartMode`). */
@@ -63,14 +45,18 @@ export interface ChatServiceDeps {
   /** Asks the windows for the Active section again: a chat's activity has moved (`activeTabsChanged`). */
   activityChanged: () => void
   accounts: LaunchAccounts
-  /** A fresh one-shot `claude` for a side question (`askAside`); one per question, so two can run. */
+  /** A fresh one-shot `claude` for a side question (`answerAside`); one per question, so two can run. */
   aside: () => ClaudeOneShot
   /** The account of a live session changed (`sessionAccountsChanged`). */
   sessionAccountsChanged: () => void
+  /** A claude on the session that neither Apiary nor anything it runs started, looked for now; null when there is none. */
+  elsewhere: (sessionId: SessionId) => Promise<LiveClaude | null>
   /** The live terminals whose claude is on a session, by pty id (`ptysOnSession`), including a new session's `new:…` one. */
   terminalsOn: (sessionId: SessionId) => string[]
   /** Asked before every chat starts: the playbook flags, if the session's project has any. */
   playbooks: LaunchPlaybooks
+  /** A fork of a restricted session: `child` is restricted as `parent` is, from its next launch on. */
+  continues: (parent: SessionId, child: SessionId) => void
   /** Asked on every start, fresh or resumed: the restrictions and env a session always launches with (investigations), or null. */
   launchPolicy: (sessionId: SessionId) => Promise<LaunchPolicy | null>
 }
@@ -118,6 +104,8 @@ export class ChatService {
 
   private readonly stateListeners = new Set<(state: ChatState) => void>()
   private readonly restarting = new Set<SessionId>()
+  /** The outside claude the person chose to open each session beside ("Open anyway"), by pid: it does not refuse them again. */
+  private readonly openedBeside = new Map<SessionId, number>()
 
   constructor(private readonly deps: ChatServiceDeps) {}
 
@@ -131,18 +119,21 @@ export class ChatService {
   /**
    * Starts `sessionId` in chat mode, or returns the chat already running. A session running in a
    * terminal is refused unless `takeOver` — then that terminal's `claude` is stopped first, and
-   * the chat resumes the same conversation.
+   * the chat resumes the same conversation. One open in a program Apiary does not own is refused
+   * with `SessionOpenElsewhereError` before anything is stopped; `person` (the window's own start)
+   * lets through the one the person already chose to open it beside.
    */
   async start(
     sessionId: SessionId,
-    opts: { takeOver: boolean; model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort },
+    opts: { takeOver: boolean; model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort; person?: true },
   ): Promise<ChatState> {
     const { chats, pty, resolver, configRoot } = this.deps
     const existing = chats.state(sessionId)
     if (existing !== null && existing.status !== 'exited') return existing
+    if (this.terminalsOf(sessionId).length > 0 && !opts.takeOver) throw new Error('This session is running in its terminal')
+    await this.refuseElsewhere(sessionId, opts.person === true)
     const terminals = this.terminalsOf(sessionId)
     if (terminals.length > 0) {
-      if (!opts.takeOver) throw new Error('This session is running in its terminal')
       const results = await Promise.all(terminals.map((id) => pty.killAndWait(id)))
       if (results.includes('alive')) throw new Error("The session's terminal did not stop")
     }
@@ -184,6 +175,35 @@ export class ChatService {
     const policy = await this.deps.launchPolicy(sessionId)
     return chats.start(sessionId, cwd, {
       model: opts.model, permissionMode, effort: opts.effort, fresh: true, ...(extra !== null ? { extra } : {}), ...(policy !== null ? { policy } : {}),
+    }, account)
+  }
+
+  /** Throws when a claude Apiary does not own has the session open. */
+  private async refuseElsewhere(sessionId: SessionId, person: boolean): Promise<void> {
+    const other = await this.deps.elsewhere(sessionId)
+    if (other === null || (person && this.openedBeside.get(sessionId) === other.pid)) return
+    log.info('chat', 'not started: the session is open elsewhere', { sessionId, pid: other.pid, entrypoint: other.entrypoint, status: other.status })
+    throw new SessionOpenElsewhereError(other)
+  }
+
+  /**
+   * A chat on a fork of `parent`: `claude --resume <parent> --fork-session --session-id <new>`, which
+   * replays the conversation into a new session and leaves the original, wherever it runs, untouched.
+   * It runs under the parent's account and restrictions.
+   */
+  async startFork(parent: SessionId): Promise<ChatState> {
+    const { chats, resolver, accounts, configRoot } = this.deps
+    const cwd = resolver.requireSession(parent).cwd
+    if (!cwd || !existsSync(cwd)) throw new Error(`The folder for this session no longer exists: ${cwd ?? 'unknown'}`)
+    const sessionId = asSessionId(randomUUID())
+    const account = accounts.accountOf(parent)
+    accounts.setAccountOf(sessionId, account)
+    this.adoptions.add(sessionId)
+    const policy = await this.deps.launchPolicy(parent)
+    if (policy !== null) this.deps.continues(parent, sessionId)
+    const extra = await this.deps.playbooks.prepare(cwd, sessionId)
+    return chats.start(sessionId, cwd, {
+      permissionMode: chatStartMode(configRoot, cwd), forkOf: parent, ...(extra !== null ? { extra } : {}), ...(policy !== null ? { policy } : {}),
     }, account)
   }
 
@@ -306,9 +326,15 @@ export class ChatService {
 
   /**
    * Opens the session in its terminal. One process per session: two `claude`s on one session
-   * would both append to its JSONL, so a running chat is stopped first.
+   * would both append to its JSONL, so a running chat is stopped first, and one open in a program
+   * Apiary does not own is refused unless `anyway` (the person's "Open anyway"). Where Apiary
+   * already has a process on it, none is added, so there is nothing to refuse.
    */
-  async resumeInTerminal(sessionId: SessionId, ptyId: PtyId | null = null): Promise<void> {
+  async resumeInTerminal(sessionId: SessionId, ptyId: PtyId | null = null, anyway = false): Promise<void> {
+    if (anyway) {
+      const other = await this.deps.elsewhere(sessionId)
+      if (other !== null) this.openedBeside.set(sessionId, other.pid)
+    } else if (!this.deps.chats.has(sessionId) && !this.deps.pty.has(ptyId ?? sessionId)) await this.refuseElsewhere(sessionId, false)
     // The session goes on in a terminal, so the exit of its chat is not its end.
     this.restarting.add(sessionId)
     try {
@@ -321,7 +347,8 @@ export class ChatService {
     // A chat this app is running is not "someone else's" process: opening the session in a
     // terminal stops it (see `resumeInTerminal`), so it must not raise the conflict dialog.
     if (this.deps.chats.has(sessionId)) return null
-    return this.deps.catalog.checkConflict(sessionId)
+    const other = await this.deps.elsewhere(sessionId)
+    return other === null ? null : { sessionId, pid: other.pid }
   }
 
   /**
@@ -429,29 +456,8 @@ export class ChatService {
     }
   }
 
-  /**
-   * A side question (`/btw`): answered from the session's conversation so far, by a `claude` of its
-   * own that resumes the session as a fork and writes nothing back, with no tools. The session,
-   * its file and a chat running in it are untouched, so it can be asked mid-turn. Claude Code's own
-   * `/btw` is not available in stream-json mode ("isn't available in this environment", 2.1.302).
-   */
-  async askAside(sessionId: SessionId, question: string, earlier: readonly AsideTurn[] = []): Promise<string> {
-    const text = question.trim()
-    if (text === '') throw new Error('Write a question after /btw.')
-    if (text.length > MAX_ASIDE_CHARS) throw new Error(`A side question is at most ${String(MAX_ASIDE_CHARS)} characters.`)
-    const model = this.deps.chats.state(sessionId)?.model ?? undefined
-    const stdout = await this.deps.aside().run({
-      prompt: asidePrompt(text, earlier),
-      model: model === null ? undefined : model,
-      resume: sessionId,
-      env: this.deps.accounts.launchEnv(this.deps.accounts.accountOf(sessionId)),
-      timeoutMs: ASIDE_TIMEOUT_MS,
-      maxStdout: 256 * 1024,
-      what: 'an answer',
-      tag: 'btw',
-    })
-    const answer = extractText(stdout)
-    if (answer === null) throw new Error('Claude did not answer the side question.')
-    return answer
+  /** A side question (`/btw`), answered apart from the session (`answerAside`), so it can be asked mid-turn. */
+  answerAside(sessionId: SessionId, question: string, earlier: readonly AsideTurn[] = []): Promise<string> {
+    return answerAside(this.deps, sessionId, question, earlier)
   }
 }

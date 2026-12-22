@@ -1,8 +1,6 @@
-import { readFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import type { PtySessionInfo } from '@shared/api'
 import { log } from '../log/logger'
+import { ptyInfoOf, readSessionFile, readSessionFileSync } from './claudeSessionFile'
 
 /**
  * Which Claude session each running terminal is on *now*, read from Claude's own bookkeeping.
@@ -20,57 +18,14 @@ import { log } from '../log/logger'
  * renderer keeps its folder-matching fallback for that case.
  */
 export function readClaudeSession(sessionsDir: string, pid: number): PtySessionInfo | null {
-  let raw: string
-  try { raw = readFileSync(sessionFile(sessionsDir, pid), 'utf8') } catch { return null }
-  const info = parseSession(raw, pid)
-  return typeof info === 'string' ? null : info
+  const file = readSessionFileSync(sessionsDir, pid)
+  return file === null ? null : ptyInfoOf(file)
 }
 
-/**
- * The same read without blocking the main thread. `'missing'` is `ENOENT` only (or a file that
- * names another process); `'unreadable'` is a half-written file or any other read error, which the
- * tracker rides out rather than reporting "no session".
- */
+/** The same read without blocking the main thread; `'unreadable'` is ridden out by the tracker (`readSessionFile`). */
 export async function readClaudeSessionState(sessionsDir: string, pid: number): Promise<PtySessionInfo | 'missing' | 'unreadable'> {
-  let raw: string
-  try {
-    raw = await readFile(sessionFile(sessionsDir, pid), 'utf8')
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'unreadable'
-  }
-  return parseSession(raw, pid)
-}
-
-function sessionFile(sessionsDir: string, pid: number): string {
-  return join(sessionsDir, `${String(pid)}.json`)
-}
-
-function parseSession(raw: string, pid: number): PtySessionInfo | 'missing' | 'unreadable' {
-  let data: unknown
-  try { data = JSON.parse(raw) } catch { return 'unreadable' }
-  if (typeof data !== 'object' || data === null) return 'missing'
-  const d = data as Record<string, unknown>
-  // A file left behind by an earlier process that had the same pid would name the wrong session.
-  if (typeof d.pid === 'number' && d.pid !== pid) return 'missing'
-  if (typeof d.sessionId !== 'string' || d.sessionId === '') return 'missing'
-  return {
-    sessionId: d.sessionId,
-    name: typeof d.name === 'string' && d.name !== '' ? d.name : null,
-    // Only a name the user gave (`/rename`, `--name`) is a title. A derived one ("reri-37") is a
-    // label Claude made up, and would replace a perfectly good title with a worse one.
-    nameIsUser: d.nameSource === 'user',
-    status: statusOf(d.status),
-  }
-}
-
-/**
- * Claude 2.1.319 writes four statuses, and its own session list reads `busy` and `shell` (running a
- * command) both as working, `waiting` (a permission prompt) as blocked. Blocked is neither: as idle it
- * would let a rename type into the prompt, so it is unknown here.
- */
-function statusOf(status: unknown): PtySessionInfo['status'] {
-  if (status === 'busy' || status === 'shell') return 'busy'
-  return status === 'idle' ? 'idle' : null
+  const file = await readSessionFile(sessionsDir, pid)
+  return typeof file === 'string' ? file : ptyInfoOf(file)
 }
 
 /** A stable string for change detection — key order is fixed by construction above. */

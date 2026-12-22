@@ -3,7 +3,7 @@ import { asSessionId, type SessionId } from '@shared/domain/ids'
 import { titleShown } from '@shared/text'
 import { notProactive, withDesk, withWrite } from './deskGuard'
 import { ANSWER_PROMPT_DESCRIPTION, ANSWER_PROMPT_PROPERTIES, answerAsMessage, driveAnswer, parseAnswerPrompt, type AnswerArgs } from './answerPromptInput'
-import { sendAnswer } from './sendAnswer'
+import { sendToSession } from './sendAnswer'
 import { folderLine, NAME_MAX, optionalWorktree, parseWorktree } from './worktreeInput'
 import { fail, ok, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
 import type { OfferAction } from '@shared/domain/proactive'
@@ -66,22 +66,21 @@ export const DESK_TOOLS: Tool[] = [
       return ok(folders.length === 0 ? 'No folders.' : folders.map(folderLine).join('\n'))
     }),
   }),
-  tool<SessionArgs & { text: string; offerId: string | null }>({
+  tool<SessionArgs & { text: string; fork: boolean; offerId: string | null }>({
     name: 'send_to_session', capability: DRIVE,
     description: 'Send a message to an existing session as the user would. With taskId, Apiary watches the session for that Slack task and tells you what it does.',
-    inputSchema: { type: 'object', properties: { ...sessionIdSchema, text: { type: 'string' }, ...taskIdSchema, ...offerIdSchema }, required: ['sessionId', 'text'] },
+    inputSchema: { type: 'object', properties: { ...sessionIdSchema, text: { type: 'string' }, fork: { type: 'boolean', description: 'Send to a new copy of the session, leaving it as it is.' }, ...taskIdSchema, ...offerIdSchema }, required: ['sessionId', 'text'] },
     parse: (a) => {
       const base = parseSessionTask(a)
       // An offer's choice calls it `message`, so Regent sometimes does here too.
       const body = text(a.text ?? a.message, DESK_TEXT_MAX)
       if (typeof base === 'string') return base
-      return body === null ? `text is 1 to ${String(DESK_TEXT_MAX)} characters.` : { ...base, text: body, offerId: offerIdOf(a) }
+      return body === null ? `text is 1 to ${String(DESK_TEXT_MAX)} characters.` : { ...base, text: body, fork: a.fork === true, offerId: offerIdOf(a) }
     },
     run: (a, call, deps) => withWrite(deps, call.residentId, { kind: 'sendToSession', sessionId: a.sessionId, message: a.text }, a.offerId, async (d) => {
       const s = known(a.sessionId, deps)
       if (typeof s === 'string') return fail(s)
-      const how = await d.drive.send(s.id, a.text, a.taskId)
-      return ok(sendAnswer(how, s.title))
+      return sendToSession(d.drive, s, a)
     }),
   }),
   tool<AnswerArgs>({

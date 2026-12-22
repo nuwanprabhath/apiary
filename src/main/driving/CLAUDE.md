@@ -15,9 +15,17 @@ interrupt, answer a permission request, and report what watched sessions do (`Se
   returns a path; an unknown id is an error naming it.
 - **A terminal mid-turn gets the message pasted in at once** (`typeIntoTerminal`, which is
   `TerminalService.sendPrompt`, the chat box's path), and claude takes it in when the turn ends;
-  `send` resolves `'queued'`. Taking it over would kill the turn, and waiting for it to end dropped
-  messages to sessions busy for long stretches. Apiary does not watch a terminal's turns, so no
-  event follows.
+  `send` resolves `'typed'`. Taking it over would kill the turn, and waiting for it to end dropped
+  messages to sessions busy for long stretches.
+- **A session open in a claude Apiary did not start gets nothing.** `ChatService.start` throws
+  `SessionOpenElsewhereError` and `send` resolves `{ elsewhere: { where, status } }`; every caller says
+  so and never reports it as sent. `sendToFork` is the way to go on: a new session that starts from a
+  copy of it, with the original untouched.
+- **A terminal's turn end is a `turn-ended` event too**, for a watched session in one of Apiary's
+  terminals or open in another program. `terminalTurns.ts` looks at Claude Code's session files every
+  2 s while something is watched and reports busy to idle once it has stayed idle for 1.5 s, with the last
+  answer from the transcript. While a chat runs the session, only the chat reports. A turn already
+  over when the watch began is not reported, and one shorter than a look can be missed.
 - **A new session is `claude --session-id <uuid>`** (`ChatService.startNew`); a restart of it resumes.
   The store learns of it only when its file is scanned, so `startSession` waits (60 s) and asks the
   catalog to refresh.
@@ -41,5 +49,6 @@ answers the open request. `slackDesk.ts` turns a `prompt` (and a task-less chat 
 
 ## Tests
 
-`tests/unit/driving/sessionDriver.test.ts` (fake chat, fake clock);
+`tests/unit/driving/sessionDriver.test.ts` (fake chat, fake clock); `tests/unit/driving/terminalTurns.test.ts`;
+`tests/integration/driving/openElsewhere.test.ts` (a real process named `claude` outside Apiary);
 `tests/integration/driving/startSession.test.ts` (real services and ptys, `tests/fixtures/fake-claude-chat.mjs`).

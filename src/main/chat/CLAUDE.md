@@ -16,6 +16,8 @@ message sent mid-turn, subagent messages) are in [`src/main/CLAUDE.md`](../CLAUD
 - `rateLimits.ts`: `rateLimitsOf`, the account's limits from the `rate_limit_event` claude prints each turn;
   `ChatManager` and `ResidentChat` hand them on (`onLimits`) to the Claude usage item's `UsageFeed.reported`.
 - `mcpProtocol.ts`: the MCP control requests behind the `/mcp` card (`ChatSession.mcp`), pure.
+- `openElsewhere.ts`: `SessionOpenElsewhereError`, thrown when a claude Apiary did not start has the session.
+- `aside.ts`: a `/btw` question, answered by a one-shot claude apart from the session.
 - `startMode.ts`: `chatStartMode`, the permission mode a chat starts in.
 
 ## The sanctioned way
@@ -59,7 +61,11 @@ message sent mid-turn, subagent messages) are in [`src/main/CLAUDE.md`](../CLAUD
 - **A failed start must still end the chat.** `proc.exited` settles on spawn errors too; without
   that, `stopAll` hangs and the app cannot quit. A stdin write after exit is swallowed by a listener.
 - **Two `claude`s on one session corrupt the file.** Stop the terminal before a chat starts and the
-  chat before a terminal resumes; `checkConflict` must not count our own chat.
+  chat before a terminal resumes. `start` and `resumeInTerminal` refuse a session a claude outside
+  Apiary has open (`deps.elsewhere`, from `claude/live/liveSessionDetector.ts`), before anything of
+  Apiary's own is stopped. Only a person's "Open anyway" passes it (`anyway`), and then only that
+  person's own sends (`person`) keep passing. A failed look refuses nothing. A new start path on an
+  existing session goes through one of these two.
 - **A `/clear` changes the session id mid-chat.** The manager re-files the chat; both keys receive
   the state until the tab follows. Mint the new id once, after the UUID check, with `asSessionId`.
 - **A turn can start with nothing sent** (a background task finished), so busy starts at the first

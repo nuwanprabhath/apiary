@@ -53,7 +53,7 @@ export const ESCALATION_TOOLS: Tool[] = [
       const r = await c.answer(a.id, a.text)
       if (!r.ok) return fail(r.why)
       const title = titleShown(r.title)
-      if (typeof r.how === 'object') return ok(`Answered; queued behind a waiting prompt in "${title}": ${r.how.blocked}. Answer it with answer_prompt first.`)
+      if (typeof r.how === 'object' && 'blocked' in r.how) return ok(`Answered; queued behind a waiting prompt in "${title}": ${r.how.blocked}. Answer it with answer_prompt first.`)
       if (r.how === 'queued') return ok(`Answered; "${title}" is busy and takes it after the current turn.`)
       return ok(r.how === 'sent'
         ? `Answered; sent to "${title}".`

@@ -80,7 +80,9 @@ JSONL.
   that when `terminalBusy` says the terminal is idle with no background tasks. A busy terminal gets
   the message typed into it instead.
 - Terminal over a chat: `ChatService.resumeInTerminal` stops the chat first.
-- `checkConflict` does not report Apiary's own chat as a conflict.
+- A session open in a claude Apiary did not start (VS Code, another terminal) is refused by both, with
+  `SessionOpenElsewhereError`. The window shows the conflict dialog, whose "Open anyway" passes `anyway`;
+  Regent, schedules and the resume after an update are refused and say why.
 - `useChatTakeover` reacts to `chatLifecycle`: a session that starts as a chat loses its dead terminal
   tab (the Resume button comes back).
 - A session started from "+" keeps its `new:…` pty id in the windows (`ptyOverrides`), so resuming

@@ -60,7 +60,7 @@ export function sessionsHandlers(deps: SessionsDeps): Pick<Handlers, HandledKeys
     backgroundTaskOutput: (_e, id, taskId) => service.backgroundTaskOutput(id, taskId),
     backgroundTaskModel: (_e, id, taskId) => service.backgroundTaskModel(id, taskId),
     checkConflict: (_e, id) => service.checkConflict(id),
-    resume: (_e, id, ptyId) => service.resume(id, ptyId),
+    resume: (_e, id, ptyId, anyway) => service.resume(id, ptyId, anyway === true),
     renameSession: async (_e, id, title) => {
       await service.renameSession(id, title)
       // And in Claude's own record, where the VS Code extension and /resume read the name — only

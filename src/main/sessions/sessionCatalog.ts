@@ -1,15 +1,15 @@
 /*
  * SessionCatalog - design note.
  *
- * What it owns: the `live` map (session id -> pid of an external claude process, from
+ * What it owns: the `live` map (session id -> pid of a running claude process, from
  * `detectLive`), the refresh state machine, and the sidebar read model (tree, discovered, import*).
  *
  * `live` ownership. Written in exactly one place: `scanLive` (the end of `runRefresh`, or the
  * throttled follow-up), as a whole-map replacement after the store sync (never mutated in place, so a reader sees either the old or the
- * new snapshot). Everyone else reads through `isLive`/`checkConflict`/`tree()`: SessionActions
+ * new snapshot). Everyone else reads through `isLive`/`tree()`: SessionActions
  * (remove/move guards) and the tree. It reflects only the last *refresh*, which is why
  * `moveSession` also consults the pty manager (a process this app spawned is live before the next
- * scan notices it).
+ * scan notices it), and why whether a session may start here is asked afresh (`ChatService`'s `elsewhere`).
  *
  * Refresh states (`refreshPromise` x `pendingRefresh`):
  *   idle          promise null, pending null -> refresh() starts a loop, state = running
@@ -37,13 +37,11 @@ import type { SessionSource } from '../sources/claudeProjects'
 import type { WorktreeResolver } from '../git/worktreeResolver'
 import type { SessionStore, StoredSession } from '../store/sessionStore'
 import { buildTree } from '../tree/buildTree'
-import { detectLiveSessions } from '../claude/live/liveSessionDetector'
 import { log } from '../log/logger'
 import { errorMessage } from '@shared/errors'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
 import { memoize } from '../util/memoize'
-import type { ProjectNode, ResumeConflict, SessionMeta, ProjectInfo } from '@shared/types'
-import type { SessionId } from '@shared/domain/ids'
+import type { ProjectNode, SessionMeta, ProjectInfo } from '@shared/types'
 
 interface RefreshRequest {
   /** Every transcript is stat'd (unchanged ones skipped) and every known cwd re-resolved. */
@@ -64,8 +62,8 @@ export interface SessionCatalogOptions {
   store: SessionStore
   source: SessionSource
   worktrees: WorktreeResolver
-  /** Defaults to the real process scan. */
-  detectLive?: () => Promise<Map<string, number>>
+  /** Every session a running claude is on, Apiary's own included, with its pid. */
+  detectLive: () => Promise<Map<string, number>>
   /** Scoped passes scan at most this often (default `LIVE_MIN_INTERVAL_MS`); full passes always scan. */
   liveMinIntervalMs?: number
   /** Called when a scan that ran outside a pass (the trailing one) changed who is live. */
@@ -300,7 +298,7 @@ export class SessionCatalog {
   /** The one place `live` is replaced (see the note at the top). */
   private async scanLive(): Promise<void> {
     this.liveScannedAt = Date.now()
-    this.live = await (this.opts.detectLive ?? detectLiveSessions)()
+    this.live = await this.opts.detectLive()
   }
 
   /** Arms a single scan for when the throttle window ends; further passes in it add nothing. */
@@ -378,11 +376,6 @@ export class SessionCatalog {
       const info = await this.opts.worktrees.resolveProject(path)
       this.store.setAutoImport(info.path, true)
     }
-  }
-
-  async checkConflict(sessionId: SessionId): Promise<ResumeConflict | null> {
-    const pid = this.live.get(sessionId)
-    return pid === undefined ? null : { sessionId, pid }
   }
 
   /**

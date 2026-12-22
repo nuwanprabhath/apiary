@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { agentTime, DAY_MS } from '@shared/time'
 import { fenceBlock, fenceLine } from '@shared/text'
-import type { SendResult } from '@shared/domain/chat'
+import type { DeliveredResult, SendResult } from '@shared/domain/chat'
 import type { Escalation, EscalationInput, EscalationKind, EscalationStatus } from '@shared/domain/escalation'
 import type { JsonStore } from '../fs/jsonStore'
 import type { EscalationFile } from './escalationStore'
@@ -119,21 +119,26 @@ export class EscalationService {
   }
 
   /** Delivers the answer to the session that asked, and marks it answered. Refused for an unknown id or one not open. */
-  async answer(id: string, text: string): Promise<{ ok: true; how: SendResult; title: string } | { ok: false; why: string }> {
+  async answer(id: string, text: string): Promise<{ ok: true; how: DeliveredResult; title: string } | { ok: false; why: string }> {
     const e = this.load().find((x) => x.id === id)
     if (e === undefined) return { ok: false, why: `No escalation ${id.slice(0, 40)}.` }
     if (e.status !== 'open') return { ok: false, why: `Escalation ${id} is already ${e.status}; it cannot be answered again.` }
     const send = this.deps.toSession()
     if (send === null) return { ok: false, why: 'Sessions cannot be reached right now.' }
-    // Marked before the send, so two answers racing cannot both go out; put back when the send fails.
+    // Marked before the send, so two answers racing cannot both go out; put back when nothing was sent.
+    const reopen = (): void => { this.patch(id, { status: 'open', answer: null, answeredAt: null }) }
     this.patch(id, { status: 'answered', answer: text, answeredAt: new Date(this.now()).toISOString() })
     try {
       const how = await send(e.sessionId, `[Regent, re escalation ${e.id}] ${text}`)
+      if (typeof how === 'object' && 'elsewhere' in how) {
+        reopen()
+        return { ok: false, why: `Not answered: the session is open in ${how.elsewhere.where}, where Apiary cannot reach it, so escalation ${e.id} stays open. Answer it again once the session is closed there, or ask the owner to pass it on.` }
+      }
       // What the session does with the answer is news again.
       this.taken.delete(e.sessionId)
       return { ok: true, how, title: e.sessionTitle }
     } catch (err) {
-      this.patch(id, { status: 'open', answer: null, answeredAt: null })
+      reopen()
       throw err
     }
   }

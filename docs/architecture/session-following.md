@@ -7,7 +7,8 @@ Read with root CLAUDE.md; this covers how Apiary tracks a live pty's Claude sess
 **Ask Claude, don't guess.** Claude Code keeps `<config>/sessions/<pid>.json` for every interactive
 process — `sessionId`, `name`, `nameSource` (`user` or `derived`), `status` — and a session's pty
 pid *is* Claude's pid (sessions run under `exec`). `ClaudeSessionTracker` polls those files for live
-TUI ptys; `features/workspace/useSessionFollowing.ts` rekeys any tab whose pty is on another session
+TUI ptys (`claude/claudeSessionFile.ts` is the only parser, shared with the look for sessions open
+outside Apiary); `features/workspace/useSessionFollowing.ts` rekeys any tab whose pty is on another session
 the tree knows. Measured on real
 Haiku sessions (Claude 2.1.281):
 

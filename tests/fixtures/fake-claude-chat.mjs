@@ -22,7 +22,8 @@ const args = process.argv.slice(2)
 if (process.stdout.isTTY && !args.includes('--input-format')) process.stdout.write('\u001b[?1049hfake claude is up\r\n')
 // `--session-id <id>` starts a new session under that id and writes its file from the first message, as claude does.
 const fresh = args.includes('--session-id')
-let sessionId = args.includes('--resume') ? args[args.indexOf('--resume') + 1] : fresh ? args[args.indexOf('--session-id') + 1] : randomUUID()
+// With `--resume <parent> --fork-session` too, that id is the new session's and the parent is only read.
+let sessionId = fresh ? args[args.indexOf('--session-id') + 1] : args.includes('--resume') ? args[args.indexOf('--resume') + 1] : randomUUID()
 // After /clear the new session is written to its own JSONL, as claude writes it, so Apiary can
 // index it and a tab can follow the chat there (sessions before it are the fixture's, not ours).
 let cleared = fresh

@@ -213,8 +213,8 @@ export class AppService {
 
   // `resume` goes through the chat first, which stops a chat running on the session.
 
-  async resume(sessionId: SessionId, ptyId: PtyId | null = null): Promise<void> {
-    return this.chat.resumeInTerminal(sessionId, ptyId)
+  async resume(sessionId: SessionId, ptyId: PtyId | null = null, anyway = false): Promise<void> {
+    return this.chat.resumeInTerminal(sessionId, ptyId, anyway)
   }
 
   async openShell(sessionId: SessionId, tabId: string): Promise<void> {
