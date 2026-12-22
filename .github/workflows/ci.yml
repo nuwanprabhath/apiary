@@ -5,9 +5,10 @@
 #   installers beside them. They stay as artifacts of this run: release.yml signs and publishes
 #   them, and only when every job here passed on the commit its tag names.
 #
-# macOS jobs are kept to five, the most a free account runs at once; a sixth would wait for a slot.
-# They use macos-15: macos-26 jobs that arrive together wait 5 to 15 minutes for a machine. The nightly
-# e2e run covers macOS 26.
+# macOS work is kept to two machines, because a release waits for every one it asks for and GitHub can
+# go hours without a free one: `package (macos)` builds, then runs the unit tests and the serial e2e
+# specs; `e2e-macos` runs the other specs. They use macos-15: macos-26 jobs that arrive together wait
+# 5 to 15 minutes for a machine. The nightly e2e run covers macOS 26.
 name: CI
 
 on:
@@ -242,15 +243,10 @@ jobs:
             playwright-report/
 
   e2e-macos:
-    name: e2e-macos (${{ matrix.shard }} of 3)
     needs: gate
     if: github.event_name == 'push' && needs.gate.outputs.passed != 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       SHELL: /bin/bash
       CI: '1'
@@ -261,32 +257,15 @@ jobs:
 
       - run: npm run build
 
-      - run: npx playwright test --no-deps --fail-on-flaky-tests --project=parallel --shard=${{ matrix.shard }}/3
+      - run: npx playwright test --no-deps --fail-on-flaky-tests --project=parallel
 
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-macos-${{ matrix.shard }}
+          name: e2e-macos
           path: |
             test-results/
             playwright-report/
-
-  # Real pty, codesign, `/private/var` realpath and zsh behaviour only run here.
-  test-macos:
-    needs: gate
-    if: github.event_name == 'push' && needs.gate.outputs.passed != 'true'
-    runs-on: macos-15
-    timeout-minutes: 20
-    env:
-      CI: '1'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: ./.github/actions/setup
-
-      - run: npm run lint:residents
-
-      - run: npm test
 
   # The installers release.yml publishes, each built natively on its own system. No
   # secret and no write token exists anywhere in this workflow.
@@ -361,7 +340,8 @@ jobs:
             for zip in release/*.zip; do d=$(mktemp -d); unzip -q "$zip" -d "$d"; check "$(find "$d" -name app.asar | head -n 1)" "$zip"; done
           fi
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - id: installers
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installers-${{ matrix.system }}
           path: ${{ matrix.artifacts }}
@@ -369,13 +349,26 @@ jobs:
           compression-level: 0
           retention-days: 14
 
-      # The `@serial` e2e specs (clipboard, focus, timing) need a machine to themselves, and a job
-      # of their own would be a sixth on macOS. After the upload, on the build just made.
-      - if: runner.os == 'macOS'
+      # The rest needs a Mac, not one of its own, so it follows the upload on the machine that built.
+      # Each part runs even when one before it failed: one run then shows everything that is wrong.
+      # None runs without installers: a build stopped by a download error is run again only when no
+      # test failed after it (neverReachedTests in scripts/release.mjs).
+      #
+      # The `@serial` e2e specs (clipboard, focus, timing), on the build just made.
+      - if: runner.os == 'macOS' && !cancelled() && steps.installers.outcome == 'success'
         env:
           SHELL: /bin/bash
           CI: '1'
         run: npx playwright test --no-deps --fail-on-flaky-tests --project=serial
+
+      # Real pty, codesign, `/private/var` realpath and zsh behaviour only run here.
+      - if: runner.os == 'macOS' && !cancelled() && steps.installers.outcome == 'success'
+        run: npm run lint:residents
+
+      - if: runner.os == 'macOS' && !cancelled() && steps.installers.outcome == 'success'
+        env:
+          CI: '1'
+        run: npm test
 
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -94,7 +94,8 @@ CI (`ci.yml`) runs every check at once, each on its own runner: `lint` (`npm run
 `lint`), `test` (unit and integration with coverage), `component` in five shards whose coverage
 `component-coverage` adds up, and the whole e2e suite on Linux on a virtual display, with stand-in
 `claude`/`glab`/`code` binaries and an isolated git identity. A push to `main` or `release/**` adds
-the unit, integration and e2e suites on macOS and builds the installers (`package`).
+the macOS checks and the installers, on two Macs: `package` builds, then runs the unit, integration and
+serial e2e tests, and `e2e-macos` runs the rest. GitHub can be short of Macs, so do not add a third.
 
 A disable comment (ESLint, Stylelint) is fine when it says why (`-- <reason>`);
 `reportUnusedDisableDirectives` fails the lint once the reason stops applying.
