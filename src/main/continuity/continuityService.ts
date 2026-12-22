@@ -4,7 +4,7 @@ import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import { readWorkLog, takeRestartReason, workLogStore, writeRestartReason } from './continuityFiles'
 import {
-  classifyChat, classifyResident, classifyTerminal, decideStart,
+  classifyChat, classifyResident, classifyTerminal, decideStart, onePerSession,
   type InterruptedEntry, type ResidentReading, type StartDecision, type StoppedJob, type WorkLog,
 } from './interruptedWork'
 import { resumeNote } from './resumeNote'
@@ -26,7 +26,12 @@ export interface ContinuityDeps {
     screen: (id: string) => string
     lastOutputAt: (id: string) => number
   }
-  /** Whether an id is a session in the store (a shell or `new:` pty is not). */
+  /**
+   * The session a pty's claude is on, as last known (the session tracker); null when claude has not
+   * said. A session started from "+" keeps its `new:` pty id, and `/clear` or `/resume` move any pty on.
+   */
+  sessionOf: (ptyId: string) => string | null
+  /** Whether an id is a session in the store (a shell is not, nor a session claude has not written yet). */
   isSession: (id: string) => boolean
   /** Whether a logged session is still in the store and its folder on disk; a resident always is. */
   stillThere: (entry: InterruptedEntry) => boolean
@@ -89,15 +94,17 @@ export class ContinuityService {
   }
 
   private async collect(jobsOf: (sessionId: string) => Promise<readonly StoppedJob[]>): Promise<InterruptedEntry[]> {
-    const { pty, isSession, backgroundTasks } = this.deps
+    const { pty, sessionOf, isSession, backgroundTasks } = this.deps
     const at = this.now()
-    const terminals = await Promise.all([...pty.ids()].filter((id) => isSession(id)).map((id) => classifyTerminal({
-      id, screen: pty.screen(id), lastOutputAt: pty.lastOutputAt(id), now: at, alive: pty.has(id),
+    const live = [...pty.ids()].map((ptyId) => ({ ptyId, id: sessionOf(ptyId) ?? ptyId })).filter(({ id }) => isSession(id))
+    const terminals = await Promise.all(live.map(({ ptyId, id }) => classifyTerminal({
+      id, screen: pty.screen(ptyId), lastOutputAt: pty.lastOutputAt(ptyId), now: at, alive: pty.has(ptyId),
       tasks: () => backgroundTasks(id), jobs: () => jobsOf(id),
     })))
     const chats = await Promise.all(this.deps.chats().map(async (chat) => classifyChat(chat, await jobsOf(chat.sessionId))))
     const residents = this.deps.residents().map(classifyResident)
-    return [...terminals, ...chats, ...residents].filter((e): e is InterruptedEntry => e !== null)
+    const logged = (e: InterruptedEntry | null): e is InterruptedEntry => e !== null
+    return [...onePerSession(terminals.filter(logged)), ...[...chats, ...residents].filter(logged)]
   }
 
   private async readJobs(sessionId: string): Promise<readonly StoppedJob[]> {

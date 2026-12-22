@@ -53,6 +53,7 @@ function entryOrNull(entry: InterruptedEntry): InterruptedEntry | null {
 }
 
 export interface TerminalReading {
+  /** The session's id, which the pty's may not be. */
   id: string
   screen: string
   lastOutputAt: number
@@ -74,6 +75,17 @@ export async function classifyTerminal(r: TerminalReading): Promise<InterruptedE
     question: status === 'waiting' ? readTerminalPrompt(r.screen)?.question ?? '' : null,
     jobs: held(await r.jobs()),
   })
+}
+
+/** Two terminals on one session make one entry: whatever either was doing stopped, and it is resumed once. */
+export function onePerSession(terminals: readonly InterruptedEntry[]): InterruptedEntry[] {
+  const byId = new Map<string, InterruptedEntry>()
+  for (const entry of terminals) {
+    const seen = byId.get(entry.id)
+    // Tasks and jobs come from the session's transcript, so both terminals read the same ones.
+    byId.set(entry.id, seen === undefined ? entry : { ...seen, midTurn: seen.midTurn || entry.midTurn, question: seen.question ?? entry.question })
+  }
+  return [...byId.values()]
 }
 
 type ChatReading = Pick<ChatState, 'sessionId' | 'status' | 'permissions' | 'backgroundTasks'>
