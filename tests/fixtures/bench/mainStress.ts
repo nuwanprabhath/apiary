@@ -257,6 +257,7 @@ const scenarios: Record<string, () => Promise<unknown>> = {
       store: { getSession: () => ({ filePath: e.file }) as never, visibleSessions: () => [] },
       search: { search: () => Promise.resolve([]), sessionsWithRefs: () => [] },
       knowledge: { topic: () => null } as never,
+      scheduled: {} as never,
     })
     const base = heapNow()
     const tail = await measure(() => ks.read(e.sessionId as never, { maxChars: 20_000 }))

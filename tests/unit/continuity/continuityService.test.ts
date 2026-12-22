@@ -1,10 +1,10 @@
-import { mkdtempSync, readFileSync, statSync } from 'node:fs'
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { asSessionId } from '@shared/domain/ids'
-import { ContinuityService, RESUME_STAGGER_MS, SNAPSHOT_INTERVAL_MS, type ContinuityDeps } from '../../../src/main/continuity/continuityService'
-import { workLogStore, writeRestartReason } from '../../../src/main/continuity/continuityFiles'
+import { ContinuityService, REFRESH_MS, RESUME_STAGGER_MS, SNAPSHOT_INTERVAL_MS, type ContinuityDeps } from '../../../src/main/continuity/continuityService'
+import { cliContinuity, readWorkLog, workLogStore, writeRestartReason } from '../../../src/main/continuity/continuityFiles'
 import type { InterruptedEntry } from '../../../src/main/continuity/interruptedWork'
 import { log } from '../../../src/main/log/logger'
 
@@ -24,6 +24,7 @@ function world(over: Partial<ContinuityDeps> = {}) {
     isSession: (id) => id === 's1',
     stillThere: () => true,
     backgroundTasks: async () => [],
+    scheduledJobs: { read: async () => [], lastKnown: () => [] },
     chats: () => [],
     residents: () => [],
     settings: () => ({ resumeInterrupted: true, resumeAfterCrash: false }),
@@ -49,7 +50,7 @@ function world(over: Partial<ContinuityDeps> = {}) {
   }
 }
 
-const entry = (over: Partial<InterruptedEntry>): InterruptedEntry => ({ id: 's1', kind: 'terminal', residentId: null, midTurn: true, tasks: [], question: null, ...over })
+const entry = (over: Partial<InterruptedEntry>): InterruptedEntry => ({ id: 's1', kind: 'terminal', residentId: null, midTurn: true, tasks: [], question: null, jobs: [], ...over })
 
 afterEach(() => { vi.restoreAllMocks() })
 
@@ -71,12 +72,11 @@ describe('ContinuityService', () => {
     expect(JSON.parse(readFileSync(w.files.workLog, 'utf8'))).toMatchObject({ log: { entries: [] } })
   })
 
-  it('snapshotNow after stop is the last write', async () => {
+  it('the take at quit stops the timer and is the last write', async () => {
     const w = world()
     w.service.startTimer()
-    w.service.stop()
+    await w.service.lastSnapshot()
     expect(w.tick()).toBeNull()
-    await w.service.snapshotNow()
     const saved = JSON.parse(readFileSync(w.files.workLog, 'utf8')) as { log: { entries: InterruptedEntry[] } }
     expect(saved.log.entries.map((e) => e.id)).toEqual(['s1'])
   })
@@ -114,13 +114,67 @@ describe('ContinuityService', () => {
       chats: () => [{ sessionId: asSessionId('c1'), status: 'busy', permissions: [], backgroundTasks: [] }],
     })
     workLogStore(w.files.workLog).save({ log: { takenAt: NOW, entries: [
-      entry({ id: 's1', tasks: [{ kind: 'shell', description: 'SECRET-DESC', command: 'SECRET-CMD' }], question: 'SECRET-Q' }),
+      entry({ id: 's1', tasks: [{ kind: 'shell', description: 'SECRET-DESC', command: 'SECRET-CMD' }], question: 'SECRET-Q', jobs: [{ id: 'j1', schedule: 'hourly', prompt: 'SECRET-PROMPT' }] }),
     ] } })
     writeRestartReason(w.files.restartReason, { reason: 'update', from: '1', to: '2', at: NOW })
     await w.service.resumeInterrupted({ crashed: false })
     const decision = info.mock.calls.find((c) => c[1] === 'start decision')
     expect(decision?.[0]).toBe('continuity')
-    expect(decision?.[2]).toMatchObject({ cause: 'update', resumeOn: true, kept: 1, midTurn: 1, tasks: 1, waiting: 1 })
+    expect(decision?.[2]).toMatchObject({ cause: 'update', resumeOn: true, kept: 1, midTurn: 1, tasks: 1, waiting: 1, jobs: 1 })
     expect(JSON.stringify(info.mock.calls)).not.toMatch(/SECRET/)
+  })
+
+  const JOB = { id: 'j1', schedule: 'Every hour at :17', prompt: 'check' }
+
+  it('an idle session with a scheduled job is logged, then resumed once after an update', async () => {
+    const w = world({ scheduledJobs: { read: async () => [JOB], lastKnown: () => [] } })
+    w.setBusy(false)
+    await w.service.snapshotNow()
+    expect(readWorkLog(w.files.workLog)?.entries).toEqual([entry({ midTurn: false, jobs: [JOB] })])
+    writeRestartReason(w.files.restartReason, { reason: 'update', from: '1', to: '2', at: NOW })
+    const next = world({ files: w.files })
+    expect((await next.service.resumeInterrupted({ crashed: false })).counts.jobs).toBe(1)
+    expect(next.calls).toHaveLength(1)
+  })
+
+  it('the take at quit uses the last known jobs and does not wait for a read still running, whose late answer is not written', async () => {
+    let finish: (jobs: typeof JOB[]) => void = () => {}
+    const read = vi.fn(() => new Promise<typeof JOB[]>((resolve) => { finish = resolve }))
+    const w = world({ scheduledJobs: { read, lastKnown: () => [JOB] } })
+    w.setBusy(false)
+    const running = w.service.snapshotNow()
+    await vi.waitFor(() => { expect(read).toHaveBeenCalledTimes(1) })
+    await w.service.lastSnapshot()
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(readWorkLog(w.files.workLog)?.entries.map((e) => e.jobs)).toEqual([[JOB]])
+    finish([])
+    await running
+    expect(readWorkLog(w.files.workLog)?.entries).toHaveLength(1)
+  })
+
+  it('a session whose transcript cannot be read keeps its last known jobs and does not stop the others being logged', async () => {
+    const w = world({ scheduledJobs: { read: async () => { throw new Error('ENOENT') }, lastKnown: () => [JOB] } })
+    await w.service.snapshotNow()
+    expect(readWorkLog(w.files.workLog)?.entries).toEqual([entry({ jobs: [JOB] })])
+  })
+
+  it('an unchanged log stays fresh: stamped again now and then, and always at quit, so an idle session with jobs is not dropped as stale', async () => {
+    const w = world({ scheduledJobs: { read: async () => [JOB], lastKnown: () => [JOB] } })
+    w.setBusy(false)
+    await w.service.snapshotNow()
+    w.advance(REFRESH_MS)
+    await w.service.snapshotNow()
+    expect(readWorkLog(w.files.workLog)?.takenAt).toBe(NOW + REFRESH_MS)
+    w.advance(1000)
+    await w.service.lastSnapshot()
+    expect(readWorkLog(w.files.workLog)?.takenAt).toBe(NOW + REFRESH_MS + 1000)
+  })
+
+  it('a log written without jobs still reads, and the command-line update does not count an idle session with jobs as working', () => {
+    const w = world()
+    const old = { id: 's1', kind: 'terminal', residentId: null, midTurn: true, tasks: [], question: null }
+    writeFileSync(w.files.workLog, JSON.stringify({ version: 1, log: { takenAt: NOW, entries: [old, { ...old, id: 's2', midTurn: false, jobs: [JOB] }] } }))
+    expect(readWorkLog(w.files.workLog)?.entries).toEqual([entry({}), entry({ id: 's2', midTurn: false, jobs: [JOB] })])
+    expect(cliContinuity(join(w.files.workLog, '..')).interruptedCount()).toBe(1)
   })
 })

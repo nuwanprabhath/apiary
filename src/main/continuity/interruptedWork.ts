@@ -3,12 +3,13 @@ import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { ChatState } from '@shared/domain/chat'
 import type { ResidentPermissionRequest } from '@shared/domain/residents'
 import { readTerminalPrompt } from '@shared/terminalPrompt'
-import { fenceLine } from '@shared/text'
-import { agentTime } from '@shared/time'
 
 export type WorkKind = 'terminal' | 'chat' | 'resident'
 
 export interface StoppedTask { kind: 'shell' | 'agent'; description: string; command: string | null }
+
+/** A job the session scheduled for itself with Claude Code's CronCreate; it fires only while that claude runs. */
+export interface StoppedJob { id: string; schedule: string; prompt: string }
 
 export interface InterruptedEntry {
   id: string
@@ -18,8 +19,11 @@ export interface InterruptedEntry {
   tasks: StoppedTask[]
   /** The question it was waiting on: its text, `''` when it could not be read, null when not waiting. */
   question: string | null
+  /** Its live scheduled jobs. An entry with nothing else is an idle session, not interrupted work. */
+  jobs: StoppedJob[]
 }
 
+/** `takenAt` is when the sessions were last seen like this, within `REFRESH_MS` of the end of a run that did not quit. */
 export interface WorkLog { takenAt: number; entries: InterruptedEntry[] }
 
 export interface RestartReason { reason: 'update'; from: string; to: string; at: number }
@@ -31,14 +35,21 @@ const REASON_MAX_AGE_MS = 30 * 60_000
 /** A log older than this describes work too stale to carry on. */
 const LOG_MAX_AGE_MS = 2 * 60 * 60_000
 
-const FENCED_MAX = 300
-
 function stopped(tasks: readonly BackgroundTask[]): StoppedTask[] {
   return tasks.map((t) => ({ kind: t.kind, description: t.description, command: t.command }))
 }
 
+function held(jobs: readonly StoppedJob[]): StoppedJob[] {
+  return jobs.map((j) => ({ id: j.id, schedule: j.schedule, prompt: j.prompt }))
+}
+
+/** Whether a turn, a task or a question was cut off, rather than only scheduled jobs. */
+export function wasInterrupted(entry: InterruptedEntry): boolean {
+  return entry.midTurn || entry.tasks.length > 0 || entry.question !== null
+}
+
 function entryOrNull(entry: InterruptedEntry): InterruptedEntry | null {
-  return entry.midTurn || entry.tasks.length > 0 || entry.question !== null ? entry : null
+  return wasInterrupted(entry) || entry.jobs.length > 0 ? entry : null
 }
 
 export interface TerminalReading {
@@ -49,9 +60,10 @@ export interface TerminalReading {
   alive: boolean
   /** Asked for every live terminal: a turn or a prompt on screen does not mean no task runs behind it. */
   tasks: () => Promise<BackgroundTask[]>
+  jobs: () => Promise<readonly StoppedJob[]>
 }
 
-/** A terminal session's pty: mid-turn, waiting on a prompt, or idle, with the background tasks it runs. */
+/** A terminal session's pty: mid-turn, waiting on a prompt, or idle, with the background tasks it runs and the jobs it scheduled. */
 export async function classifyTerminal(r: TerminalReading): Promise<InterruptedEntry | null> {
   const { status } = explainActivity(r.screen, r.lastOutputAt, r.now, r.alive)
   if (status !== 'running' && status !== 'waiting' && status !== 'idle') return null
@@ -60,13 +72,14 @@ export async function classifyTerminal(r: TerminalReading): Promise<InterruptedE
     midTurn: status === 'running',
     tasks: stopped(await r.tasks()),
     question: status === 'waiting' ? readTerminalPrompt(r.screen)?.question ?? '' : null,
+    jobs: held(await r.jobs()),
   })
 }
 
 type ChatReading = Pick<ChatState, 'sessionId' | 'status' | 'permissions' | 'backgroundTasks'>
 
-/** A live chat: a turn, pending permissions or background tasks. */
-export function classifyChat(chat: ChatReading): InterruptedEntry | null {
+/** A live chat: a turn, pending permissions, background tasks or scheduled jobs. */
+export function classifyChat(chat: ChatReading, jobs: readonly StoppedJob[]): InterruptedEntry | null {
   if (chat.status === 'exited') return null
   const asked = chat.permissions[0]
   return entryOrNull({
@@ -74,6 +87,7 @@ export function classifyChat(chat: ChatReading): InterruptedEntry | null {
     midTurn: chat.status === 'busy',
     tasks: stopped(chat.backgroundTasks ?? []),
     question: asked === undefined ? null : (asked.description !== '' ? asked.description : `permission to use ${asked.toolName}`),
+    jobs: held(jobs),
   })
 }
 
@@ -91,6 +105,7 @@ export function classifyResident(r: ResidentReading): InterruptedEntry | null {
     midTurn: r.busy,
     tasks: r.backgroundTasks.map((description) => ({ kind: 'shell', description, command: null })),
     question: asked === undefined ? null : asked.summary,
+    jobs: [],
   })
 }
 
@@ -116,7 +131,7 @@ export interface StartDecision {
   resume: InterruptedEntry[]
   kept: number
   dropped: number
-  counts: { midTurn: number; tasks: number; waiting: number }
+  counts: { midTurn: number; tasks: number; waiting: number; jobs: number }
 }
 
 export function decideStart(input: StartInput): StartDecision {
@@ -135,34 +150,7 @@ export function decideStart(input: StartInput): StartDecision {
       midTurn: kept.filter((e) => e.midTurn).length,
       tasks: kept.filter((e) => e.tasks.length > 0).length,
       waiting: kept.filter((e) => e.question !== null).length,
+      jobs: kept.filter((e) => e.jobs.length > 0).length,
     },
   }
-}
-
-export interface NoteContext { cause: 'update' | 'crash'; at: number; from: string | null; to: string | null }
-
-function bullet(task: StoppedTask): string {
-  if (task.kind === 'agent') return `- background subagent: ${fenceLine(task.description, FENCED_MAX)}`
-  const command = task.command === null ? '' : ` (${fenceLine(task.command, FENCED_MAX)})`
-  return `- background shell task: ${fenceLine(task.description, FENCED_MAX)}${command}`
-}
-
-export function resumeNote(ctx: NoteContext, entry: InterruptedEntry): string {
-  const when = agentTime(ctx.at)
-  const head = ctx.cause === 'update'
-    ? `[Apiary update] Apiary was updated${ctx.from !== null && ctx.to !== null ? ` from ${ctx.from} to ${ctx.to}` : ''} and restarted at ${when}, which stopped:`
-    : `[Apiary restart] Apiary stopped unexpectedly and started again at ${when}, which stopped:`
-  const lines = [head]
-  if (entry.midTurn) lines.push('- the turn you were in the middle of')
-  for (const task of entry.tasks) lines.push(bullet(task))
-  if (entry.question !== null) {
-    lines.push(`- you were waiting on the person: ${entry.question === '' ? 'a question on your screen (its text could not be read)' : fenceLine(entry.question, FENCED_MAX)}`)
-  }
-  lines.push(`Check what each left behind, rerun what still needs doing, and carry on where you left off.${entry.question !== null ? ' You were waiting on the person: ask again.' : ''}`)
-  // Without it, a session read the note as text of unknown origin and asked before rerunning anything.
-  lines.push('Apiary sent this for the person, who turned on carrying on interrupted sessions (Settings → Updates).')
-  if (ctx.cause === 'crash') {
-    lines.push('If what you were running may have caused this (a heavy build, many agents at once), do not rerun it as it was: run it smaller, or ask the person first.')
-  }
-  return lines.join('\n')
 }

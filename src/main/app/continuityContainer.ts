@@ -6,6 +6,7 @@ import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { ChatService } from '../chat/chatService'
 import { ContinuityService } from '../continuity/continuityService'
 export { cliContinuity } from '../continuity/continuityFiles'
+import type { KnowledgeService } from '../knowledge/knowledgeService'
 import type { PtyManager } from '../pty/ptyManager'
 import type { ResidentService } from '../residents/residentService'
 import type { SettingsService } from '../settings/settingsService'
@@ -13,11 +14,10 @@ import type { SessionStore } from '../store/sessionStore'
 import type { TerminalService } from '../terminals/terminalService'
 import type { ContainerPaths } from './containerPaths'
 
-/** At the top of quit: stops the timer, so no later tick empties the log, and takes it a last time. Never throws. */
+/** At the top of quit: takes the work log a last time, with the timer stopped so no later tick empties it. Never throws. */
 export async function snapshotAtQuit(continuity: ContinuityService | null): Promise<void> {
   try {
-    continuity?.stop()
-    await continuity?.snapshotNow()
+    await continuity?.lastSnapshot()
   } catch (err) {
     log.warn('continuity', 'could not take the work log at quit', { error: errorMessage(err) })
   }
@@ -32,6 +32,7 @@ export function createContinuity(o: {
   store: SessionStore
   terminals: Pick<TerminalService, 'resume' | 'sendPrompt'>
   backgroundTasks: (sessionId: string) => Promise<BackgroundTask[]>
+  knowledge: Pick<KnowledgeService, 'liveJobs' | 'lastKnownJobs'>
   /** Built after this; read only once the app runs. */
   residents: () => ResidentService
 }): ContinuityService {
@@ -53,6 +54,10 @@ export function createContinuity(o: {
       return folder !== null && existsSync(folder)
     },
     backgroundTasks: o.backgroundTasks,
+    scheduledJobs: {
+      read: (id, now) => o.knowledge.liveJobs(id, now),
+      lastKnown: (id, now) => o.knowledge.lastKnownJobs(id, now),
+    },
     chats: () => chat.runningStates(),
     residents: () => o.residents().inFlight(),
     settings: () => {

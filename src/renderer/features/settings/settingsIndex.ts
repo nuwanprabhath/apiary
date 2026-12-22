@@ -161,8 +161,8 @@ export const SEARCH_ENTRIES: readonly SettingEntry[] = [
   },
   {
     id: 'update-resume-interrupted', section: 'updates', label: 'Carry on interrupted sessions after an update',
-    description: 'When an update restarts Apiary, sessions that were working, running background tasks or waiting on you are resumed and told what stopped. Idle sessions are left alone.',
-    keywords: ['resume', 'continue', 'restart', 'background', 'interrupted'],
+    description: 'When an update restarts Apiary, sessions that were working, running background tasks, holding scheduled jobs or waiting on you are resumed and told what stopped. Other idle sessions are left alone.',
+    keywords: ['resume', 'continue', 'restart', 'background', 'interrupted', 'scheduled jobs'],
     testIds: ['setting-update-resume-interrupted'], keys: ['updateResumeInterrupted'],
   },
   {

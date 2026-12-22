@@ -146,6 +146,30 @@ describe('desk tools', () => {
     expect((await tool?.call({ sessionId: SID }, { residentId: 'regent', space: {} as ResidentSpace }, d))?.text).toBe('Scheduled jobs: none.\nBackground tasks running: none.')
   })
 
+  it('session_jobs says first that a stopped claude fires no job and runs no task, and only when there is one', async () => {
+    const one = {
+      scheduled: [{ id: 'bd3e8adc', schedule: 'Every hour at :17', recurring: true, durable: false, prompt: 'check' }],
+      background: [{ taskId: 'b1', description: 'e2e', kind: 'shell' as const, command: 'npm test', startedAtMs: null }],
+    }
+    const jobs = vi.fn(async () => one)
+    const d = (running: boolean): ToolDeps => ({ ...deps(null), isRunning: () => running, knowledge: { jobs } as unknown as ToolDeps['knowledge'] })
+    const tool = toolsFor(['sessions.read']).find((t) => t.name === 'session_jobs')
+    const textWhen = async (running: boolean): Promise<string> =>
+      (await tool?.call({ sessionId: SID }, { residentId: 'regent', space: {} as ResidentSpace }, d(running)))?.text ?? ''
+    const stopped = (await textWhen(false)).split('\n')
+    expect(stopped.slice(0, 2)).toEqual([
+      "This session's claude is not running, so none of these jobs can fire until it is resumed (send it a message).",
+      'Scheduled jobs (1):',
+    ])
+    expect(stopped.slice(3, 5)).toEqual([
+      "This session's claude is not running, so none of these tasks is running either.",
+      'Background tasks not finished when it stopped (1):',
+    ])
+    expect(await textWhen(true)).not.toContain('not running')
+    jobs.mockResolvedValueOnce({ scheduled: [], background: [] })
+    expect(await textWhen(false)).toBe('Scheduled jobs: none.\nBackground tasks running: none.')
+  })
+
   it('start_session maps newBranch to a new branch request', async () => {
     const c = controls()
     const w = { name: 'fix-login-spec', branch: 'fix/login-spec', newBranch: true, from: 'main' }
