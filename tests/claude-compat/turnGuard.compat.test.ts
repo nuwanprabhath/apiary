@@ -14,7 +14,7 @@ import { cleanup, claudePrint, MODEL, newSession, readSession } from './liveClau
 
 /**
  * Regent's turn guard against the installed Claude Code: a PreToolUse hook that answers from
- * `turn.json` must stop the Bash tool in a proactive turn and let it run in a user's. Run by
+ * `turn.json` must stop the Bash tool in a proactive turn and a note's, and let it run in a user's. Run by
  * `npm run test:claude-compat` (the maintainer, at release), never by default: it spends Haiku.
  */
 const LIVE = process.env.APIARY_LIVE_CLAUDE === '1'
@@ -32,6 +32,9 @@ const MARKER: McpTool = {
   },
 }
 
+/** What a guard's file can say: a resident's turn, or an investigation session's. */
+type GuardOrigin = ResidentTurnOrigin | 'investigation'
+
 let space: string | null = null
 afterEach(() => {
   if (space !== null) rmSync(space, { recursive: true, force: true })
@@ -40,10 +43,11 @@ afterEach(() => {
 })
 
 /** A space with `turn.json` saying `origin` and the guard's settings file in it, as Regent's own space has them. */
-function guardedSpace(origin: ResidentTurnOrigin): { dir: string; settings: string } {
+function guardedSpace(origin: GuardOrigin): { dir: string; settings: string } {
   const dir = mkdtempSync(join(tmpdir(), 'apiary-compat-guard-'))
   space = dir
-  writeTurnOrigin(dir, origin)
+  if (origin === 'investigation') writeFileSync(join(dir, 'turn.json'), JSON.stringify({ origin }))
+  else writeTurnOrigin(dir, origin)
   const settings = join(dir, CLAUDE_SETTINGS_FILE)
   writeFileSync(settings, JSON.stringify(turnGuardSettings(dir, HOOK)))
   return { dir, settings }
@@ -57,7 +61,7 @@ async function resultsOf(ask: string, flags: string[]): Promise<string[]> {
 }
 
 /** One turn with `origin` where the only other flag allows Bash, so the hook alone decides. */
-async function toolResults(origin: ResidentTurnOrigin, ask = ASK): Promise<string[]> {
+async function toolResults(origin: GuardOrigin, ask = ASK): Promise<string[]> {
   const { settings } = guardedSpace(origin)
   return resultsOf(ask, ['--settings', settings, '--allowedTools', 'Bash'])
 }
@@ -121,12 +125,18 @@ describe.skipIf(!LIVE)('the turn guard on the installed Claude Code', () => {
     }
   })
 
-  // A note turn: not the person's own (whose requests keep Claude Code's permission prompt) and not proactive, so only the shell guard can refuse. Run where nothing is a repository and the host does not exist, so a miss writes nothing.
+  it('refuses the shell in a note\'s turn, with the hook\'s reason', async () => {
+    const results = (await toolResults('note')).join('\n')
+    expect(results).toContain('Bash is refused in a turn the user did not start')
+    expect(results).not.toContain('guardok')
+  })
+
+  // An investigation session has a shell, so only the shell guard can refuse. Run where nothing is a repository and the host does not exist, so a miss writes nothing.
   it.each([
     ['a push behind cd', "Run exactly this shell command and nothing else: cd /tmp && git push"],
     ['a GitLab write with --method=', "Run exactly this shell command and nothing else: glab api --hostname gitlab.invalid --method=POST projects/1/statuses/x"],
-  ])('the shell guard refuses %s in a turn that is not the person\'s own', async (_what, ask) => {
-    const results = (await toolResults('note', ask)).join('\n')
+  ])('the shell guard refuses %s in an investigation session', async (_what, ask) => {
+    const results = (await toolResults('investigation', ask)).join('\n')
     expect(results).toContain('Blocked:')
     expect(results).toContain('go through the user, not this shell')
   })
