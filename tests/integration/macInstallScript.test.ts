@@ -153,8 +153,10 @@ describe.runIf(process.platform === 'darwin')('the macOS install helper', () => 
   it('a copy that takes too long is called off, and what it had copied is removed', async () => {
     image()
     slowCopy()
-    const copying = copyWithMacHelper(input(), null, 4_000)
+    const limit = new AbortController()
+    const copying = copyWithMacHelper(input(), null, limit.signal)
     await vi.waitFor(() => { expect(staged()).toHaveLength(1) }, LONG)
+    limit.abort()
     expect(await copying).toMatchObject({ ok: false, message: expect.stringContaining('took too long') as string })
     await helperGone()
     expectUntouched()
