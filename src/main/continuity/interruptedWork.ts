@@ -23,7 +23,7 @@ export interface InterruptedEntry {
   jobs: StoppedJob[]
 }
 
-/** `takenAt` is when the sessions were last seen like this, within `REFRESH_MS` of the end of a run that did not quit. */
+/** `takenAt` is when the sessions were last seen like this, within `LOG_REFRESH_MS` of the end of a run that did not quit. */
 export interface WorkLog { takenAt: number; entries: InterruptedEntry[] }
 
 export interface RestartReason { reason: 'update'; from: string; to: string; at: number }

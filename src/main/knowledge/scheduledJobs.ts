@@ -42,15 +42,15 @@ function endOf(call: CronCall, durable: boolean, timestamp: string | undefined):
  * yet is not listed.
  */
 class JobTally {
-  private readonly asked = new Map<string, CronCall>()
-  private readonly deletes = new Map<string, string>()
+  /** The Cron calls still waiting for their result, by tool use id. */
+  private readonly pending = new Map<string, { create: CronCall } | { deleteId: string }>()
   private readonly jobs = new Map<string, ScheduledJob>()
 
   list(): ScheduledJob[] { return [...this.jobs.values()] }
 
   add(line: string): void {
     // Only a Cron call, or a result while one waits for its result, is decoded: the rest of a long transcript is skipped.
-    const waiting = this.asked.size + this.deletes.size > 0 && line.includes('"tool_result"')
+    const waiting = this.pending.size > 0 && line.includes('"tool_result"')
     if (line.length > MAX_LINE_LENGTH || !(line.includes('"Cron') || waiting)) return
     const entry = decodeEntry(line)
     const content = entry?.message?.content
@@ -59,19 +59,18 @@ class JobTally {
       if (block.type === 'tool_use' && block.id !== undefined && isRecord(block.input)) {
         const input = block.input
         if (block.name === 'CronCreate' && typeof input.cron === 'string') {
-          this.asked.set(block.id, { cron: input.cron, recurring: input.recurring !== false, prompt: typeof input.prompt === 'string' ? input.prompt : '' })
+          this.pending.set(block.id, { create: { cron: input.cron, recurring: input.recurring !== false, prompt: typeof input.prompt === 'string' ? input.prompt : '' } })
         }
-        if (block.name === 'CronDelete' && typeof input.id === 'string') this.deletes.set(block.id, input.id)
+        if (block.name === 'CronDelete' && typeof input.id === 'string') this.pending.set(block.id, { deleteId: input.id })
       }
       if (block.type === 'tool_result' && block.toolUseId !== undefined) {
-        const deleted = this.deletes.get(block.toolUseId)
-        const call = this.asked.get(block.toolUseId)
-        this.deletes.delete(block.toolUseId)
-        this.asked.delete(block.toolUseId)
-        if (block.isError) continue
-        if (deleted !== undefined) { this.jobs.delete(deleted); continue }
+        const asked = this.pending.get(block.toolUseId)
+        this.pending.delete(block.toolUseId)
+        if (asked === undefined || block.isError) continue
+        if ('deleteId' in asked) { this.jobs.delete(asked.deleteId); continue }
+        const call = asked.create
         const result = entry.type === 'user' ? entry.toolUseResult : undefined
-        if (call === undefined || result?.id === undefined) continue
+        if (result?.id === undefined) continue
         this.jobs.set(result.id, {
           id: result.id, schedule: result.humanSchedule ?? call.cron, recurring: call.recurring, durable: result.durable,
           prompt: call.prompt.replace(/\s+/g, ' ').slice(0, PROMPT_SHOWN),

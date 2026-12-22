@@ -14,7 +14,7 @@ import type { ChatState } from '@shared/domain/chat'
 export const SNAPSHOT_INTERVAL_MS = 10_000
 export const RESUME_STAGGER_MS = 3_000
 /** An unchanged log is stamped again this often, so `takenAt` shows it still held when a run ends without quitting. */
-export const REFRESH_MS = 5 * 60_000
+export const LOG_REFRESH_MS = 5 * 60_000
 
 export interface ContinuityDeps {
   files: { workLog: string; restartReason: string }
@@ -107,14 +107,14 @@ export class ContinuityService {
     ) ?? scheduledJobs.lastKnown(sessionId, this.now())
   }
 
-  /** Takes the log now and writes it when its content changed, or was last stamped `REFRESH_MS` ago. */
+  /** Takes the log now and writes it when its content changed, or was last stamped `LOG_REFRESH_MS` ago. */
   snapshotNow(): Promise<void> {
     const run = (this.taking ?? Promise.resolve()).then(async () => {
       const entries = await this.collect((id) => this.readJobs(id))
       if (this.closed) return
       const content = JSON.stringify(entries)
       const last = this.lastWritten
-      if (last?.content === content && (entries.length === 0 || this.now() - last.at < REFRESH_MS)) return
+      if (last?.content === content && (entries.length === 0 || this.now() - last.at < LOG_REFRESH_MS)) return
       this.write(entries, content)
     })
     this.taking = ignoreErrorsAsync(() => run, 'the caller of this run hears its failure; the next run only waits for it to end').then(() => undefined)

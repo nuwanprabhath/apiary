@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { asSessionId } from '@shared/domain/ids'
-import { ContinuityService, REFRESH_MS, RESUME_STAGGER_MS, SNAPSHOT_INTERVAL_MS, type ContinuityDeps } from '../../../src/main/continuity/continuityService'
+import { ContinuityService, LOG_REFRESH_MS, RESUME_STAGGER_MS, SNAPSHOT_INTERVAL_MS, type ContinuityDeps } from '../../../src/main/continuity/continuityService'
 import { cliContinuity, readWorkLog, workLogStore, writeRestartReason } from '../../../src/main/continuity/continuityFiles'
 import type { InterruptedEntry } from '../../../src/main/continuity/interruptedWork'
 import { log } from '../../../src/main/log/logger'
@@ -162,12 +162,12 @@ describe('ContinuityService', () => {
     const w = world({ scheduledJobs: { read: async () => [JOB], lastKnown: () => [JOB] } })
     w.setBusy(false)
     await w.service.snapshotNow()
-    w.advance(REFRESH_MS)
+    w.advance(LOG_REFRESH_MS)
     await w.service.snapshotNow()
-    expect(readWorkLog(w.files.workLog)?.takenAt).toBe(NOW + REFRESH_MS)
+    expect(readWorkLog(w.files.workLog)?.takenAt).toBe(NOW + LOG_REFRESH_MS)
     w.advance(1000)
     await w.service.lastSnapshot()
-    expect(readWorkLog(w.files.workLog)?.takenAt).toBe(NOW + REFRESH_MS + 1000)
+    expect(readWorkLog(w.files.workLog)?.takenAt).toBe(NOW + LOG_REFRESH_MS + 1000)
   })
 
   it('a log written without jobs still reads, and the command-line update does not count an idle session with jobs as working', () => {
