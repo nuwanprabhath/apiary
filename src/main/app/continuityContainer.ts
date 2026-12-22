@@ -4,6 +4,7 @@ import { errorMessage } from '@shared/errors'
 import { log } from '../log/logger'
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { ChatService } from '../chat/chatService'
+import type { ClaudeSessionTracker } from '../claude/claudeSessionTracker'
 import { ContinuityService } from '../continuity/continuityService'
 export { cliContinuity } from '../continuity/continuityFiles'
 import type { KnowledgeService } from '../knowledge/knowledgeService'
@@ -30,6 +31,7 @@ export function createContinuity(o: {
   settings: SettingsService
   service: { pty: PtyManager; chat: ChatService }
   store: SessionStore
+  tracker: Pick<ClaudeSessionTracker, 'current'>
   terminals: Pick<TerminalService, 'sendPrompt'>
   backgroundTasks: (sessionId: string) => Promise<BackgroundTask[]>
   knowledge: Pick<KnowledgeService, 'liveJobs' | 'lastKnownJobs'>
@@ -47,6 +49,7 @@ export function createContinuity(o: {
       screen: (id) => pty.screen(id),
       lastOutputAt: (id) => pty.lastOutputAt(id),
     },
+    sessionOf: (ptyId) => o.tracker.current()[ptyId]?.sessionId ?? null,
     isSession: (id) => o.store.getSession(id) !== null,
     stillThere: (entry) => {
       if (entry.kind === 'resident') return true

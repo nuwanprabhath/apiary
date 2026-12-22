@@ -22,8 +22,13 @@ sessions were mid-work, or idle with live scheduled jobs (CronCreate jobs fire o
 Rules:
 
 - **Only main's own state.** The ptys come from `PtyManager`, never the renderer's tabs: a
-  headless `--background` Apiary has no windows and its sessions still carry on. A pty counts only
-  when its id is a session in the store.
+  headless `--background` Apiary has no windows and its sessions still carry on. A pty counts
+  when the session its claude is on (`sessionOf`, the session tracker's last answer; its own id when the
+  tracker has none) is in the store. The entry carries the session id, while screen, output and liveness are
+  read by pty id: a session started from "+" keeps its `new:` pty id, and `/clear` moves a pty to another
+  session. Two ptys on one session make one entry. A session claude has not written yet is skipped.
+- **A resumed terminal runs under its session id.** The saved layout keys the tab by session id too
+  (`ptyOverrides` is not saved), so the window's own resume attaches to it instead of starting a second claude.
 - **The log is read before the timer starts**, and never again: the first tick would replace it.
 - **Scheduled jobs are injected** (`scheduledJobs`, from `KnowledgeService`): `read` costs one `stat`
   per session per take plus the bytes its transcript gained. `lastSnapshot` uses `lastKnown`, which

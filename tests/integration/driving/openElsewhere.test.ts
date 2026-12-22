@@ -138,7 +138,8 @@ describe('a session open in a program Apiary does not own', () => {
     const sendPrompt = vi.fn(async () => {})
     const continuity = createContinuity({
       paths: paths as never, version: '2', settings: { get: () => ({ updateResumeInterrupted: true, updateResumeAfterCrash: true }) } as never,
-      service: built.service, store: built.store, terminals: { sendPrompt }, backgroundTasks: async () => [], knowledge: { liveJobs: async () => [], lastKnownJobs: () => [] }, residents: () => ({ inFlight: () => [] }) as never,
+      service: built.service, store: built.store, terminals: { sendPrompt }, backgroundTasks: async () => [], tracker: { current: () => ({}) },
+      knowledge: { liveJobs: async () => [], lastKnownJobs: () => [] }, residents: () => ({ inFlight: () => [] }) as never,
     })
     const decision = await continuity.resumeInterrupted({ crashed: false })
     continuity.stop()

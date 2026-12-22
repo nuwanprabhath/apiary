@@ -21,6 +21,7 @@ function world(over: Partial<ContinuityDeps> = {}) {
   const deps: ContinuityDeps = {
     files, currentVersion: '1.118.0',
     pty: { ids: () => ['s1', 'shell-1'], has: () => true, screen: () => 'working', lastOutputAt: () => (busy ? clock : clock - 60_000) },
+    sessionOf: () => null,
     isSession: (id) => id === 's1',
     stillThere: () => true,
     backgroundTasks: async () => [],
@@ -176,5 +177,50 @@ describe('ContinuityService', () => {
     writeFileSync(w.files.workLog, JSON.stringify({ version: 1, log: { takenAt: NOW, entries: [old, { ...old, id: 's2', midTurn: false, jobs: [JOB] }] } }))
     expect(readWorkLog(w.files.workLog)?.entries).toEqual([entry({}), entry({ id: 's2', midTurn: false, jobs: [JOB] })])
     expect(cliContinuity(join(w.files.workLog, '..')).interruptedCount()).toBe(1)
+  })
+
+  describe('a terminal whose pty id is not its session', () => {
+    const NEW = 'new:7d1f6a52-0000-4000-8000-000000000001'
+    const ptys = (sessions: Record<string, string>, screens: Record<string, string> = {}): Partial<ContinuityDeps> => ({
+      pty: {
+        ids: () => Object.keys(sessions), has: (id) => id in sessions,
+        screen: (id) => screens[id] ?? '', lastOutputAt: (id) => (screens[id] === 'working' ? NOW : NOW - 60_000),
+      },
+      sessionOf: (id) => sessions[id] ?? null,
+    })
+    const logged = async (over: Partial<ContinuityDeps>): Promise<InterruptedEntry[] | undefined> => {
+      const w = world(over)
+      await w.service.lastSnapshot()
+      return readWorkLog(w.files.workLog)?.entries
+    }
+
+    it('one started from "+" is logged under its session id, read from its own pty, and resumed by that id', async () => {
+      const w = world({ ...ptys({ [NEW]: 's1' }, { [NEW]: 'working' }) })
+      await w.service.lastSnapshot()
+      expect(readWorkLog(w.files.workLog)?.entries).toEqual([entry({ id: 's1' })])
+      writeRestartReason(w.files.restartReason, { reason: 'update', from: '1', to: '2', at: NOW })
+      const next = world({ files: w.files })
+      await next.service.resumeInterrupted({ crashed: false })
+      expect(next.calls).toEqual([expect.stringMatching(/^terminal s1 /)])
+    })
+
+    it('its tasks and jobs are asked for by session id', async () => {
+      const asked: string[] = []
+      await logged({
+        ...ptys({ [NEW]: 's1' }),
+        backgroundTasks: async (id) => { asked.push(id); return [] },
+        scheduledJobs: { read: async () => [], lastKnown: (id) => { asked.push(id); return [] } },
+      })
+      expect(asked).toEqual(['s1', 's1'])
+    })
+
+    it('two ptys on one session make one entry, with what either was doing', async () => {
+      const both = await logged({ ...ptys({ s1: 's1', [NEW]: 's1' }, { [NEW]: 'working' }), scheduledJobs: { read: async () => [], lastKnown: () => [JOB] } })
+      expect(both).toEqual([entry({ id: 's1', midTurn: true, jobs: [JOB] })])
+    })
+
+    it('a session claude has not written yet is skipped, also when /clear moved a known session\'s terminal to it', async () => {
+      expect(await logged(ptys({ [NEW]: 'unwritten', s1: 'unwritten' }, { [NEW]: 'working', s1: 'working' }))).toEqual([])
+    })
   })
 })
