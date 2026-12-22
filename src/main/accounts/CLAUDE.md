@@ -24,10 +24,13 @@ Added accounts live in the `accounts` folder of userData, one folder per id.
   environment synchronously. The renderer sees only when it was given and when it stops working (a
   year later, `signInInfo`); `signInWarnings.ts` notifies in its last two weeks. Every process the
   `claude` starts (its Bash tool, a hook) inherits the variable, as with any `CLAUDE_CODE_OAUTH_TOKEN`.
-- `claudeLogin.ts`: `ClaudeLogin`, `claude auth login` driven over an injected terminal for the Slack sign-in
-  (`desk/loginDesk.ts`): the sign-in address once it waits at "Paste code here if prompted >", then the
-  code typed in; signed in when it exits 0. `loginTarget` is the default account's name and environment
-  without its token. The prompts are checked against the installed Claude Code by
-  `tests/claude-compat/authLogin.compat.test.ts`.
+- `terminalLogin.ts`: `TerminalLogin`, a command-line sign-in driven over an injected terminal for Slack
+  (`desk/loginDesk.ts`): the sign-in address once the program asks for the code, then the code typed in; signed in
+  when it exits 0. `CLAUDE_LOGIN` is `claude auth login` (prompts checked against the installed Claude Code by
+  `tests/claude-compat/authLogin.compat.test.ts`; `loginTarget` is the default account's name and environment
+  without its token). `ANT_LOGIN` is Anthropic's `ant auth login --no-browser`, from the source of ant 1.42.0.
+- `antCli.ts`: `AntCli`, Anthropic's `ant`: `find` (the login shell's PATH, then the usual folders, never Apache Ant,
+  told apart by `--version`) and `check` (`ant models list` without `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN`,
+  which it uses before the sign-in; it names the ones the shell sets). Nothing here reads ant's credentials file.
 
 Nothing here launches `claude`: the launchers ask `envFor` and call `prepareLaunch` first.

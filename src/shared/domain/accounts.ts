@@ -71,7 +71,12 @@ export function signInDaysLeft(info: SignInInfo, now: number): number | null {
   return left > SIGN_IN_WARN_MS ? null : Math.max(0, Math.ceil(left / DAY_MS))
 }
 
-/** What a person copies from Claude's sign-in page for `claude auth login`: one word of letters, digits and `#_-.~`. */
+/** What a person copies from the sign-in page of `claude auth login` or `ant auth login`: one word of letters, digits and `#_-.~`. */
 export function isLoginCode(text: string): boolean {
   return /^[A-Za-z0-9#_.~-]{8,512}$/.test(text)
+}
+
+/** A whole message that can only be a sign-in page's `<code>#<state>`, both long: one sent when no sign-in waits for it. */
+export function isStraySignInCode(text: string): boolean {
+  return /^[A-Za-z0-9_.~-]{16,}#[A-Za-z0-9_.~-]{16,}$/.test(text)
 }

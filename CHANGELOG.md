@@ -4,6 +4,19 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.120.0] - 2026-12-22
+
+### Added
+
+- Sign in to Anthropic's `ant` command line from Slack. When a session says its `ant` login ran out, Regent
+  offers it in the thread. Reply `login ant`, open the link and reply with the code: no ssh tunnel is needed.
+  Apiary checks that the sign-in works, tells you when an exported API key overrides it, and tells Regent so the
+  waiting session can go on. The link and the code never reach Regent or the diagnostic log.
+
+### Fixed
+
+- A sign-in code sent to a Slack thread after the sign-in timed out is no longer passed to Regent.
+
 ## [1.119.2] - 2026-12-22
 
 ### Fixed

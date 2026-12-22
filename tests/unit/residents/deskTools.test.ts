@@ -19,7 +19,7 @@ function controls() {
     answerPrompt: vi.fn(async () => 'Chose option 2 in Spec failures; the prompt is gone.'),
     interrupt: vi.fn(), watch: vi.fn(), unwatch: vi.fn(), watching: vi.fn(() => ['one']),
   }
-  const slack = { post: vi.fn(async () => {}), newThread: vi.fn(async () => '1700000001.000001'), finish: vi.fn(async () => {}), openTasks: vi.fn(() => ['t']), addResident: vi.fn(), servesOpenTask: vi.fn(() => true), servesTask: vi.fn(() => true), servesSession: vi.fn(() => false) }
+  const slack = { post: vi.fn(async () => {}), newThread: vi.fn(async () => '1700000001.000001'), offerAntLogin: vi.fn(async () => true), finish: vi.fn(async () => {}), openTasks: vi.fn(() => ['t']), addResident: vi.fn(), servesOpenTask: vi.fn(() => true), servesTask: vi.fn(() => true), servesSession: vi.fn(() => false) }
   return { drive, slack, desk: { drive, slack } satisfies DeskControls }
 }
 
@@ -46,11 +46,33 @@ async function call(name: string, args: unknown, d: ToolDeps) {
 
 describe('desk tools', () => {
   it('with no desk set every desk tool answers that Slack is not connected', async () => {
-    expect(ALL.length).toBe(14)
+    expect(ALL.length).toBe(15)
     for (const t of ALL) {
       const r = await t.call({ sessionId: SID, text: 'x', taskId: TASK, folderId: 'f', name: 'MR desk', summary: 's', importance: 'minor' }, { residentId: 'r', space: {} as ResidentSpace }, deps(null))
       expect(r).toEqual({ text: 'Slack is not connected on this machine.', isError: true })
     }
+  })
+
+  it('offer_ant_login only posts the offer in the task\'s thread, says when it was already there, and needs a task', async () => {
+    const c = controls()
+    const r = await call('offer_ant_login', { taskId: TASK }, deps(c.desk))
+    expect(c.slack.offerAntLogin).toHaveBeenCalledExactlyOnceWith(TASK)
+    expect(r).toEqual({ text: expect.stringContaining('when the owner replies') as string, isError: false })
+    c.slack.offerAntLogin.mockResolvedValueOnce(false)
+    expect((await call('offer_ant_login', { taskId: TASK }, deps(c.desk))).text).toContain('Already offered')
+    expect((await call('offer_ant_login', {}, deps(c.desk))).isError).toBe(true)
+  })
+
+  it.each([
+    { serves: false, posts: 0 },
+    { serves: true, posts: 1 },
+  ])('offer_ant_login in a proactive turn posts only in a task Regent serves, as slack_post does ($serves)', async ({ serves, posts }) => {
+    const c = controls()
+    c.slack.servesTask.mockReturnValue(serves)
+    const d = deps(c.desk)
+    d.residents = { ...d.residents, kindOf: () => 'regent', currentOrigin: () => 'proactive' }
+    expect((await call('offer_ant_login', { taskId: TASK }, d)).isError).toBe(!serves)
+    expect(c.slack.offerAntLogin).toHaveBeenCalledTimes(posts)
   })
 
   it('send_to_session refuses an unknown session and an empty text', async () => {

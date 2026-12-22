@@ -20,11 +20,16 @@ back to the task's thread.
   `ProactiveControl.reach` to say `slack` (only `urgent` with proactive mode off), 15 minutes between posts (urgent exempt) and 12 a day, in memory.
 - `deskControls.ts`: the `DriveControl` / `SlackControl` adapters over the driver and the bridge.
 - `commands.ts` (order 10): a top-level `status` and a `stop` reply in a task's thread, with no model.
-- `loginDesk.ts` (order 15): a resident's turn Claude Code ended by refusing its login (`ResidentTurn.loginRefused`, never the resident's words)
-  gets one top-level offer per 6 hours; `login` in its thread, or top-level, runs `parts.login` (`ClaudeLogin` over
-  `pty/loginPty.ts`, the default account without its token), posts the sign-in page, takes the owner's next reply
-  there as the code (never forwarded to Regent), and restarts the residents when claude exits 0. `cancel`, or 10
-  minutes, stops it. An account with a sign-in token is told to make a new token instead.
+- `loginDesk.ts` (order 15): the sign-ins from Slack, one at a time: it posts the program's page, takes the owner's next
+  reply in that thread as the code, and stops on `cancel` or at the limit. The address and the code never reach Regent or the
+  log; a `<code>#<state>` that comes when no sign-in waits is taken here too. A thread a resident works in stays its task after.
+  What differs is in `signIns.ts` (`SignIn`):
+  - `login` (10 minutes): Claude Code, `parts.login`, the default account without its token. A resident's turn Claude Code ended
+    by refusing its login (`ResidentTurn.loginRefused`, never the resident's words) gets one top-level offer per 6 hours; `login`
+    in its thread, or top-level, starts it, and the residents restart after. An account with a sign-in token is told to make a new token instead.
+  - `login ant` (5 minutes, in any thread or top-level): Anthropic's `ant`, `parts.antLogin`. No resident restarts; after
+    `ant models list` works Regent gets an `[Apiary sign-in]` note. Regent offers it with `offer_ant_login`
+    (`SlackControl.offerAntLogin`: main's words, once an hour per thread, gated as `slack_post`), which starts nothing.
 - `approvals.ts` (order 20): a watched session's permission prompts and questions, and a task's
   residents' approval cards, posted to the thread in main's words; `allow`, `deny`, `allow all` and
   question answers typed back. `allow all` never covers a question or a resident's card.

@@ -48,7 +48,7 @@ function deps(c: ProactiveControl | null, driveOver: Partial<DeskControls['drive
         folders: () => [], send: async () => 'sent' as const, start: async () => ({ sessionId: asSessionId(SID), folderName: 'f' }),
         interrupt: () => {}, watch: () => {}, unwatch: () => {}, watching: () => [], answerPrompt: async () => '', ...driveOver,
       },
-      slack: { post: async () => {}, newThread: async () => '1700000001.000001', finish: async () => {}, openTasks: () => [], addResident: () => {}, servesOpenTask: () => false, servesTask: () => false, servesSession: () => false, ...slackOver },
+      slack: { post: async () => {}, newThread: async () => '1700000001.000001', offerAntLogin: async () => true, finish: async () => {}, openTasks: () => [], addResident: () => {}, servesOpenTask: () => false, servesTask: () => false, servesSession: () => false, ...slackOver },
     }),
   }
 }

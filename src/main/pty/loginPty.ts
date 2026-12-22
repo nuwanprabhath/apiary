@@ -1,9 +1,10 @@
 import { homedir } from 'node:os'
+import { basename } from 'node:path'
 import * as pty from 'node-pty'
 import { loginShellInvocation } from '../exec/loginShell'
 import { log } from '../log/logger'
 
-/** A terminal that is no screen: `claude auth login`, run for a person who is away, read and typed into by Apiary. */
+/** A terminal that is no screen: a sign-in run for a person who is away, read and typed into by Apiary. */
 export interface HeadlessTerminal {
   write(data: string): void
   onData(listener: (data: string) => void): void
@@ -11,22 +12,30 @@ export interface HeadlessTerminal {
   kill(): void
 }
 
+interface LoginCommand { bin: string; flags: readonly string[] }
+
+export const claudeLoginCommand = (claudeBin: string | null): LoginCommand => ({ bin: claudeBin ?? 'claude', flags: ['auth', 'login', '--claudeai'] })
+
+/** A plain login: with no `--profile`, `--scope` or `--admin`, it keeps the organisation and workspace the profile has. */
+export const antLoginCommand = (antBin: string): LoginCommand => ({ bin: antBin, flags: ['auth', 'login', '--no-browser'] })
+
 /**
- * Starts `claude auth login --claudeai` through the login shell in a pseudo-terminal of its own,
- * under `env` (the account's, without a sign-in token). Wide, so the sign-in address is on one line.
+ * Starts a sign-in command through the login shell in a pseudo-terminal of its own, with `env` added
+ * (for claude the account's, without a sign-in token). Wide, so the sign-in address is on one line.
  * `BROWSER` is a no-op: the person is away, the address goes to them in Slack, and a browser opening on
- * this machine's screen would only be left there.
+ * this machine's screen would only be left there. Only the start and the exit are logged, never the output.
  */
-export function startLoginPty(claudeBin: string | null, env: Record<string, string>): HeadlessTerminal {
-  const shell = loginShellInvocation({ bin: claudeBin ?? 'claude', flags: ['auth', 'login', '--claudeai'] }, { extraEnv: { ...env, BROWSER: 'true' } })
+export function startLoginPty(command: LoginCommand, env: Record<string, string>): HeadlessTerminal {
+  const shell = loginShellInvocation(command, { extraEnv: { ...env, BROWSER: 'true' } })
   const child = pty.spawn(shell.file, shell.args, { name: 'xterm-256color', cwd: homedir(), cols: 400, rows: 24, env: shell.env })
-  log.info('pty', 'claude auth login started', { pid: child.pid })
+  const program = basename(command.bin)
+  log.info('pty', 'a sign-in started', { program, pid: child.pid })
   return {
     write: (data) => { child.write(data) },
     onData: (listener) => { child.onData(listener) },
     onExit: (listener) => {
       child.onExit(({ exitCode }) => {
-        log.info('pty', 'claude auth login exited', { exitCode })
+        log.info('pty', 'a sign-in exited', { program, exitCode })
         listener(exitCode)
       })
     },

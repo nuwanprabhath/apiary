@@ -2,8 +2,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { ClaudeLogin, plainTerminalText } from '../../src/main/accounts/claudeLogin'
-import { startLoginPty } from '../../src/main/pty/loginPty'
+import { CLAUDE_LOGIN, plainTerminalText, TerminalLogin } from '../../src/main/accounts/terminalLogin'
+import { claudeLoginCommand, startLoginPty } from '../../src/main/pty/loginPty'
 
 /**
  * The Slack sign-in (`desk/loginDesk.ts`) against the installed Claude Code: `claude auth login` in a
@@ -24,10 +24,10 @@ afterEach(() => {
 describe.runIf(LIVE)('claude auth login, as the Slack sign-in drives it', () => {
   it('shows a claude.ai sign-in address and waits for the code', async () => {
     config = mkdtempSync(join(tmpdir(), 'apiary-compat-login-'))
-    const term = startLoginPty(null, { CLAUDE_CONFIG_DIR: config })
+    const term = startLoginPty(claudeLoginCommand(null), { CLAUDE_CONFIG_DIR: config })
     let output = ''
     term.onData((d) => { output += d })
-    const login = new ClaudeLogin(term)
+    const login = new TerminalLogin(term, CLAUDE_LOGIN)
     try {
       const url = await login.url(30_000)
       expect(url).toMatch(/^https:\/\/claude\.ai\/oauth\/authorize\?\S+$/)

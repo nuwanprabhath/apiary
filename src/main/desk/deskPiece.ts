@@ -47,11 +47,11 @@ export interface ProactiveDeskControl {
   onHoliday(): boolean
 }
 
-/** One `claude auth login` run (`accounts/claudeLogin.ts`'s `ClaudeLogin`). */
+/** One command-line sign-in (`accounts/terminalLogin.ts`'s `TerminalLogin`). */
 export interface DeskLoginRun {
-  /** The sign-in page's address once claude waits for the code; rejects with what went wrong. */
+  /** The sign-in page's address once the program waits for the code; rejects with what went wrong. */
   url(timeoutMs: number): Promise<string>
-  /** Types the code in; `ok` when claude says it is signed in. */
+  /** Types the code in; `ok` when the program says it is signed in. */
   submit(code: string, timeoutMs: number): Promise<{ ok: boolean; detail: string }>
   cancel(): void
 }
@@ -61,6 +61,15 @@ export interface DeskLogin {
   /** The account the residents run under, and whether a sign-in token stands in for its login. */
   account(): { label: string; token: boolean }
   start(): DeskLoginRun
+}
+
+/** Signing in Anthropic's `ant` command line from Slack (`accounts/antCli.ts`'s `AntCli`). */
+export interface DeskAntLogin {
+  /** Where Anthropic's `ant` is, never Apache Ant; null when this machine has none. */
+  find(): Promise<string | null>
+  start(bin: string): DeskLoginRun
+  /** Whether the sign-in works, and which exported variables `ant` uses instead of it. */
+  check(bin: string): Promise<{ ok: boolean; detail: string; overriddenBy: string[] }>
 }
 
 export interface DeskParts {
@@ -75,6 +84,8 @@ export interface DeskParts {
   proactive: ProactiveDeskControl | null
   /** Null where nothing can sign in (a test). */
   login: DeskLogin | null
+  /** Null where nothing can sign in (a test). */
+  antLogin: DeskAntLogin | null
 }
 
 /** One piece of the desk: it hangs its handlers and listeners on the parts and returns how to remove them. */

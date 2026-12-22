@@ -27,6 +27,8 @@ export interface SlackControl {
   post(task: string, text: string): Promise<void>
   /** Posts a new top-level message in the channel and opens it as a task the resident owns; resolves with the task id. */
   newThread(text: string, residentId: string): Promise<string>
+  /** Posts Apiary's own offer to sign in to Anthropic's `ant` in the task's thread; false when it did within the last hour. Starts nothing. */
+  offerAntLogin(task: string): Promise<boolean>
   /** Posts the summary, then marks the task done: its sessions are unwatched and its `allow all` ends. */
   finish(task: string, summary: string): Promise<void>
   /** One line per open task: id, first 80 characters of its text, its sessions. */

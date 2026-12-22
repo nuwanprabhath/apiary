@@ -227,6 +227,16 @@ export const DESK_TOOLS: Tool[] = [
     },
     run: (a, call, deps) => notProactive(deps, call.residentId, a.taskId) ?? withDesk(deps, async (d) => { await d.slack.post(a.taskId, a.text); return ok('Posted.') }),
   }),
+  tool<{ taskId: string }>({
+    name: 'offer_ant_login', capability: SLACK,
+    description: 'Offer the owner, in the Slack task\'s thread, to sign in to Anthropic\'s `ant` CLI on this machine: for a session whose `ant` login ran out or that asks for `ant auth login`. '
+      + 'Apiary words the offer and starts nothing until the owner replies `login ant` there; you never see the link or the code. When it worked you get an "[Apiary sign-in]" message.',
+    inputSchema: { type: 'object', properties: taskIdSchema, required: ['taskId'] },
+    parse: (a) => { const task = optionalTask(a.taskId); return typeof task === 'string' ? { taskId: task } : TASK_HELP },
+    run: (a, call, deps) => notProactive(deps, call.residentId, a.taskId) ?? withDesk(deps, async (d) => ok(await d.slack.offerAntLogin(a.taskId)
+      ? 'Offered in the thread. Apiary runs the sign-in when the owner replies, and tells you when it worked.'
+      : 'Already offered in this thread within the last hour; nothing was posted. Wait for the owner\'s reply.')),
+  }),
   tool<{ taskId: string; summary: string }>({
     name: 'finish_task', capability: SLACK,
     description: 'Post the summary in the thread and close the Slack task: its sessions are no longer watched.',

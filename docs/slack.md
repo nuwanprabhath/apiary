@@ -73,6 +73,25 @@ sign-in Apiary started. Only your replies count, as everywhere else.
 An account with a sign-in token (Settings → Accounts) does not use the login, so for it the post says
 to run `claude setup-token` and paste a new token there instead. A token is never sent over Slack.
 
+## Signing in to Anthropic's `ant` from Slack
+
+Sessions that push managed agents use Anthropic's `ant` command line, which has its own login to the Claude Console.
+When a session says that login ran out, Regent posts an offer in the task's thread. You can also start it yourself.
+
+1. Reply `login ant` in any thread, or send it as a message of its own.
+2. Open the link Apiary posts, sign in to the Console, and copy the code the page shows.
+3. Reply in the thread with only the code, within 5 minutes. Apiary types it into `ant auth login`, checks the sign-in
+   with `ant models list` (free) and tells Regent, so the waiting session can go on.
+
+`cancel` stops it. Only one sign-in, `login` or `login ant`, runs at a time. The organisation and workspace stay the
+ones your `ant` profile already has.
+
+- Apiary looks for Anthropic's `ant` on your login shell's PATH, then in `~/go/bin`, `~/.local/bin` and Homebrew's folder. It
+  passes over Apache Ant, which has the same name. It never installs `ant`; when there is none it posts the install page.
+- `ant` uses an exported `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` instead of the sign-in. Apiary tells you when your
+  login shell sets one.
+- If Claude Code's own login ends, it can switch to this sign-in and bill the Console organisation.
+
 ## Proactive messages
 
 With proactive Regent on (Settings → Proactive, and "Proactive Slack messages" allowed in Privacy), Regent posts

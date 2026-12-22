@@ -3,8 +3,10 @@ import { agentTime } from '@shared/time'
 import type { DeskControls } from '../residents/mcp/deskControl'
 import type { SessionDriver } from '../driving/sessionDriver'
 import type { SlackBridge } from '../slack/slackBridge'
+import { ANT_OFFER } from './signIns'
 
 const TASK_TEXT_SHOWN = 80
+const ANT_OFFER_EVERY_MS = 60 * 60_000
 
 /** What the adapters tell the desk piece, which owns the listeners. */
 export interface DeskControlHooks {
@@ -22,6 +24,8 @@ export interface DeskControlHooks {
 /** The tools' view of the session driver and Slack: what `ResidentService.setDesk` is handed. */
 export function createDeskControls({ bridge, driver }: { bridge: SlackBridge; driver: SessionDriver }, hooks: DeskControlHooks): DeskControls {
   const tasks = bridge.tasks
+  /** When each task's thread last got the ant offer; in memory, so a restart may offer again. */
+  const antOffered = new Map<string, number>()
 
   const openTask = (task: string): void => {
     if (tasks.get(task)?.state !== 'open') throw new Error('That Slack task is unknown or already finished.')
@@ -79,6 +83,14 @@ export function createDeskControls({ bridge, driver }: { bridge: SlackBridge; dr
         tasks.open(ts, text)
         tasks.addResident(ts, residentId)
         return ts
+      },
+      offerAntLogin: async (task) => {
+        openTask(task)
+        if (Date.now() - (antOffered.get(task) ?? -Infinity) < ANT_OFFER_EVERY_MS) return false
+        await bridge.post(task, ANT_OFFER, { answers: false, plain: true })
+        antOffered.set(task, Date.now())
+        hooks.posted(task)
+        return true
       },
       finish: async (task, summary) => {
         const t = tasks.get(task)

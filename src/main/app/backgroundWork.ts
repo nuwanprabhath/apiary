@@ -1,12 +1,15 @@
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app, BrowserWindow, Notification, powerMonitor } from 'electron'
 import { createExec } from '../exec/run'
-import { startDesk } from '../desk/desk'
-import { ClaudeLogin } from '../accounts/claudeLogin'
+import { loginShell } from '../exec/loginShell'
+import { startDesk, type DeskParts } from '../desk/desk'
+import { AntCli } from '../accounts/antCli'
+import { ANT_LOGIN, CLAUDE_LOGIN, TerminalLogin } from '../accounts/terminalLogin'
 import { startSignInWarnings } from '../accounts/signInWarnings'
 import { mrDeskRepo } from '../desk/references'
 import { fireAndForget } from '../log/fireAndForget'
-import { startLoginPty } from '../pty/loginPty'
+import { antLoginCommand, claudeLoginCommand, startLoginPty } from '../pty/loginPty'
 import type { Container } from './container'
 import { previousRun, stalePid } from './previousRun'
 import { stopInOrder } from './stopOrder'
@@ -34,8 +37,9 @@ export function startBackgroundWork(container: Container): () => Promise<void> {
     proactive: container.proactiveRuntime.desk,
     login: {
       account: () => container.accounts.loginTarget(),
-      start: () => new ClaudeLogin(startLoginPty(container.service.claudeBin, container.accounts.loginTarget().env)),
+      start: () => new TerminalLogin(startLoginPty(claudeLoginCommand(container.service.claudeBin), container.accounts.loginTarget().env), CLAUDE_LOGIN),
     },
+    antLogin: antLogin(),
     memory: {
       onKilled: (listener) => isolation.onKilled(listener),
       onPressure: (listener) => watch.onPressure(listener),
@@ -66,6 +70,16 @@ export function startBackgroundWork(container: Container): () => Promise<void> {
       await disposeSlack()
     },
   })
+}
+
+/** Anthropic's `ant`, as the user's login shell sees it. Its output is never logged. */
+function antLogin(): DeskParts['antLogin'] {
+  const cli = new AntCli({ exec: createExec({ scope: 'accounts', timeoutMs: 15_000, logAs: 'ant' }), shell: loginShell(), home: homedir() })
+  return {
+    find: () => cli.find(),
+    start: (bin) => new TerminalLogin(startLoginPty(antLoginCommand(bin), {}), ANT_LOGIN),
+    check: (bin) => cli.check(bin),
+  }
 }
 
 /**

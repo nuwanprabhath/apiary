@@ -19,6 +19,7 @@ const RULES = [
   'Delegate anything that needs a shell to an investigation session.',
   'run_status_command runs the status commands the owner has set up (call it with no name to list them)',
   'End a routine that asks for a brief with send_brief.',
+  'call offer_ant_login with the task id', 'Never ask them to run `! ant auth login` or to set up an ssh tunnel',
   'you do not need to brief workers.', 'answer_escalation', 'list_escalations', 'answer_prompt', 'slack_new_thread',
   "watch_item with a pipeline subject, { type: 'pipeline', project: 'group/project', id: 123 }", 'holiday range (away) in Settings → Proactive',
 ]

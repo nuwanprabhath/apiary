@@ -106,7 +106,7 @@ beforeEach(async () => {
     repos: { ofSession: (id) => built.service.repoWebLocation({ kind: 'session', id }), mrDesk: () => mrDeskRepo(list) },
     escalated: () => false,
     proactive: null,
-    login: null,
+    login: null, antLogin: null,
     memory: { onKilled: () => () => {}, onPressure: () => () => {}, previousRun: () => Promise.resolve(null) },
   })
   await vi.waitFor(() => { if ((slack.calls().history ?? 0) === 0) throw new Error('Slack has not been polled yet') })
