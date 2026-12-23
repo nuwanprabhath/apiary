@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from '
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { launchApiary, relaunchApiary, importAll, sidebarSession, type Harness } from '../../tests/e2e/helpers'
+import { holdDaylight } from './daylight'
 import { invoiceStory, syncStory, themeStory } from './stories'
 
 const FAKE_CLAUDE = join(process.cwd(), 'scripts', 'screenshot', 'fake-claude-regent.mjs')
@@ -75,7 +76,6 @@ const ALWAYS = { days: [0, 1, 2, 3, 4, 5, 6], start: '00:00', end: '00:00' }
  */
 test('capture the Regent README screenshot', async () => {
   test.setTimeout(300000)
-  process.env.APIARY_HEADED = '1'
   const tools = toolsDir()
   const h: Harness = await launchApiary({
     fakeLiveSessionId: '33333333-3333-3333-3333-333333333333',
@@ -108,6 +108,7 @@ test('capture the Regent README screenshot', async () => {
   desk.options.repoPath = clone
   writeFileSync(settingsFile, JSON.stringify(saved))
 
+  holdDaylight(userData)
   await relaunchApiary(h, { PATH: `${tools}:${process.env.PATH ?? ''}` })
   await importAll(h.page)
   await h.page.getByTestId('sidebar-refresh').click()
@@ -117,8 +118,6 @@ test('capture the Regent README screenshot', async () => {
   // The MR desk's cycle, started from its right-click menu: its claude raises the badge over MCP.
   await h.page.getByTestId('resident-badge-mr-desk').click({ button: 'right' })
   await h.page.getByTestId('resident-menu').getByRole('menuitem', { name: 'Check my MRs now' }).click()
-  // The action opens the desk's chat, and an open chat counts as seen: close it before the flag is raised.
-  await h.page.getByTestId('resident-popup-close').click()
   await expect(h.page.getByTestId('resident-popup')).toHaveCount(0)
   await expect(h.page.getByTestId('resident-badge-mr-desk').getByTestId('resident-count')).toHaveText('2', { timeout: 30000 })
 

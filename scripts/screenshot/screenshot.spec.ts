@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { launchApiary, relaunchApiary, importAll, clickRowAction, sidebarSession, type Harness } from '../../tests/e2e/helpers'
+import { launchApiary, relaunchApiary, importAll, clickRowAction, pinRow, sidebarSession, type Harness } from '../../tests/e2e/helpers'
 import { STARTER_PET } from '../../src/shared/pets/builtins'
+import { holdDaylight } from './daylight'
 import { invoiceStory, syncStory, themeStory } from './stories'
 
 /** Three pets, made by hand rather than by Claude so the picture is the same every time. */
@@ -48,9 +49,6 @@ function standInUsage(): string {
  * The pets and the meter need the app relaunched to read them, so the fixture is written first.
  */
 async function launchShowcase(): Promise<Harness> {
-  // The test suite runs the app off-screen so it doesn't take the machine over for minutes at a
-  // time; this one is the exception, because a picture of the app is the entire output.
-  process.env.APIARY_HEADED = '1'
   const h: Harness = await launchApiary({
     fakeLiveSessionId: '33333333-3333-3333-3333-333333333333', // "Repo root session": the Active dot
     // What a new install looks like: the default theme (Liquid Glass), not the test suite's original look.
@@ -69,6 +67,7 @@ async function launchShowcase(): Promise<Harness> {
     version: 1, enabled: true,
     pets: PETS.map((spec, i) => ({ id: `pet-${String(i)}`, spec, model: 'haiku', size: 92, active: true, place: { region: 'bar', at: 0.04 + i * 0.07 }, createdAt: 0, voicedAt: Date.now() })),
   }))
+  holdDaylight(userData)
   await relaunchApiary(h, { APIARY_FAKE_USAGE: standInUsage() })
   await importAll(h.page)
   await h.page.getByTestId('sidebar-refresh').click()
@@ -103,7 +102,7 @@ async function send(column: ReturnType<Harness['page']['getByTestId']>, text: st
 test('capture the README screenshot', async () => {
   test.setTimeout(300000)
   const h = await launchShowcase()
-  await clickRowAction(h.page.locator('.session-row-wrap').filter({ hasText: SESSIONS.invoices.title }), 'pin-session-button')
+  await pinRow(h.page.locator('.session-row-wrap').filter({ hasText: SESSIONS.invoices.title }))
   await openLayout(h, [SESSIONS.invoices.title, SESSIONS.sync.title, SESSIONS.theme.title])
   const columns = h.page.getByTestId('session-column')
   const [chat, terminal, question] = [columns.nth(0), columns.nth(1), columns.nth(2)]
@@ -121,11 +120,16 @@ test('capture the README screenshot', async () => {
   // Bottom right: Claude asks one question, then the message box is folded away to leave it room.
   await send(question, 'Make it follow the system setting by default, with a manual override.')
   await expect(question.getByTestId('chat-question')).toBeVisible({ timeout: 30000 })
-  // On a short screen the window is smaller than asked for and the card is cut off at the top, under
-  // the person's last message, which sticks there: the divider between the two stacked panes moves
-  // up by what is missing.
-  const stickyMessage = 52
-  const cut = (await question.getByTestId('chat-timeline').boundingBox())!.y + stickyMessage - (await question.getByTestId('chat-question-card').boundingBox())!.y
+  await question.getByTestId('composer-collapse').click()
+  // The card must clear the person's last message, which sticks to the top of the pane, and Claude's
+  // two lines between them, or those lines are cut in half: the divider between the two stacked
+  // panes moves up by what is missing.
+  const roomAbove = 120
+  const cut = await question.getByTestId('chat-question-card').evaluate((card, room) => {
+    let view = card.parentElement!
+    while (!/auto|scroll/.test(getComputedStyle(view).overflowY)) view = view.parentElement!
+    return view.getBoundingClientRect().top + room - card.getBoundingClientRect().top
+  }, roomAbove)
   if (cut > 0) {
     const divider = (await h.page.getByTestId('row-resizer').boundingBox())!
     await h.page.mouse.move(divider.x + divider.width / 2, divider.y + divider.height / 2)
@@ -133,17 +137,9 @@ test('capture the README screenshot', async () => {
     await h.page.mouse.move(divider.x + divider.width / 2, divider.y - cut - 12, { steps: 8 })
     await h.page.mouse.up()
   }
-  await question.getByTestId('composer-collapse').click()
 
-  // The pets in 3D, not the moment before they are drawn...
+  // The pets in 3D, not the moment before they are drawn.
   await expect(h.page.locator('.pet-sprite[data-render="3d"]')).toHaveCount(PETS.length, { timeout: 30000 })
-  // ...and caught standing apart, not mid-stroll past one another.
-  await expect.poll(() => h.page.evaluate(() => {
-    const pets = [...document.querySelectorAll('[data-testid="pet"]')]
-    if (pets.some((p) => /walk|run/.test(p.querySelector('.pet-sprite')?.getAttribute('data-activity') ?? ''))) return false
-    const boxes = pets.map((p) => p.getBoundingClientRect()).sort((a, b) => a.left - b.left)
-    return boxes.every((b, i) => i === 0 || b.left >= boxes[i - 1].left + boxes[i - 1].width * 0.9)
-  }), { timeout: 90000 }).toBe(true)
   await expect(h.page.getByTestId('status-item-claude-usage-usage')).toContainText('5h 42%')
   // The working line has been counting since the message was sent: wait until it reads over a minute.
   await expect(chat.getByTestId('chat-working')).toContainText(/\d+m \d+s/, { timeout: 120000 })
@@ -154,6 +150,14 @@ test('capture the README screenshot', async () => {
   for (const close of await h.page.getByTestId('notification-close').all()) await close.click()
   await expect(h.page.getByTestId('notification')).toHaveCount(0)
 
+  // Last, since they wander: the pets caught standing apart and quiet, not mid-stroll past one another.
+  await expect.poll(() => h.page.evaluate(() => {
+    if (document.querySelector('[data-testid="pet-bubble"]') !== null) return false
+    const pets = [...document.querySelectorAll('[data-testid="pet"]')]
+    if (pets.some((p) => /walk|run/.test(p.querySelector('.pet-sprite')?.getAttribute('data-activity') ?? ''))) return false
+    const boxes = pets.map((p) => p.getBoundingClientRect()).sort((a, b) => a.left - b.left)
+    return boxes.every((b, i) => i === 0 || b.left >= boxes[i - 1].left + boxes[i - 1].width * 0.9)
+  }), { timeout: 90000 }).toBe(true)
   await h.page.screenshot({ path: join(process.cwd(), 'docs', 'screenshot.png') })
   await h.close()
 })
