@@ -27,7 +27,7 @@ async function openSettings(fake: FakeApiary, section: string): Promise<void> {
   fake.emit('openSettingsDialog')
   await until(() => document.querySelector('[data-testid="settings-dialog"]') !== null)
   await userEvent.click(page.getByTestId(`settings-nav-${section}`))
-  await until(() => document.querySelector('[data-testid="settings-pane"] .settings-blurb') !== null)
+  await until(() => document.querySelector('.settings-blurb') !== null)
 }
 
 afterEach(() => { history.replaceState(null, '', location.pathname) })

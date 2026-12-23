@@ -1,5 +1,6 @@
 import { type JSX, useState } from 'react'
 import { awayDay, isAwayRange, type AwayRange } from '@shared/settings/proactiveSettings'
+import { SettingRow } from '../../../../ui/SettingRows'
 import { saveProactive } from '../../../../state/proactiveCommands'
 
 /** "Away from … to …": a holiday every day and hour of which Regent treats as away. */
@@ -26,24 +27,24 @@ export function HolidayRange({ away }: { away: AwayRange | null }): JSX.Element 
   }
 
   return (
-    <div className="resident-field" data-testid="proactive-holiday">
-      <strong>Holiday</strong>
-      <div className="resident-hours">
+    <SettingRow
+      testId="proactive-holiday" label="Holiday" help="Every day and hour in the range counts as away, weekends too."
+    >
+      <div className="settings-inline">
         <label className="resident-hour">
-          <span className="muted">Away from</span>
+          <span className="settings-unit">Away from</span>
           <input className="theme-model" type="date" data-testid="proactive-away-from" value={from} onChange={(e) => { change(e.target.value, to) }} />
         </label>
         <label className="resident-hour">
-          <span className="muted">to</span>
+          <span className="settings-unit">to</span>
           <input className="theme-model" type="date" data-testid="proactive-away-to" value={to} onChange={(e) => { change(from, e.target.value) }} />
         </label>
-        <button type="button" className="btn" data-testid="proactive-away-clear" disabled={from === '' && to === '' && away === null} onClick={clear}>Clear</button>
+        <button type="button" className="btn small" data-testid="proactive-away-clear" disabled={from === '' && to === '' && away === null} onClick={clear}>Clear</button>
       </div>
       {error !== null && <span className="settings-help remote-pairing-error" role="alert" data-testid="proactive-away-error">{error}</span>}
       {error === null && away !== null && (
         <span className="settings-help" data-testid="proactive-away-summary">{`Away ${awayDay(away.from)} – ${awayDay(away.to)}`}</span>
       )}
-      <span className="settings-help">Every day and hour in the range counts as away, weekends too.</span>
-    </div>
+    </SettingRow>
   )
 }

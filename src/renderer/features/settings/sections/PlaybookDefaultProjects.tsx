@@ -1,6 +1,7 @@
 import { type JSX, useState } from 'react'
 import { errorMessage } from '@shared/errors'
 import { setPlaybookDefaults, useKnownGitlabProjects, usePlaybookDefaults } from '../../../state/playbooksStore'
+import { SettingGroup } from '../../../ui/SettingRows'
 import { useHeldText } from '../openEdits'
 import { PlaybookProjectsField, withTypedProject } from './PlaybookProjectsField'
 
@@ -23,7 +24,7 @@ export function DefaultProjects({ suggestions }: { suggestions: readonly string[
     setPlaybookDefaults(projects).catch((e: unknown) => { setError(errorMessage(e)) })
   }
   return (
-    <div className="playbook-defaults" data-testid="playbook-defaults">
+    <SettingGroup testId="playbook-defaults">
       <PlaybookProjectsField
         label="Default projects" ids={IDS}
         help="A playbook with no projects of its own applies in these."
@@ -31,6 +32,6 @@ export function DefaultProjects({ suggestions }: { suggestions: readonly string[
         typed={typed.text} onTyped={typed.setText} onChange={set}
       />
       {(error ?? typed.error) !== null && <span className="settings-help remote-pairing-error" role="alert">{error ?? typed.error}</span>}
-    </div>
+    </SettingGroup>
   )
 }

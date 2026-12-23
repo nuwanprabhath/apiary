@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
 import type { AppSettingsPayload } from '@shared/api'
+import { SettingGroup, SettingRow } from '../../../ui/SettingRows'
 import { CheckboxSetting } from '../fields/CheckboxSetting'
 
 /**
@@ -21,58 +22,49 @@ export function SearchSection(
 ): JSX.Element {
   return (
     <>
-      <CheckboxSetting
-        testId="setting-search-chat-content"
-        checked={draft.searchChatContent}
-        onChange={(checked) => { patch({ searchChatContent: checked }) }}
-        label="Search inside conversations"
-        help={(
-          <>
-            Matches what was actually said in a session — ticket and merge-request
-            numbers, branch names, pipeline ids, any phrase you remember — not just the
-            session title. Turning this off falls back to titles alone and stops Apiary
-            keeping the index up to date.
-          </>
-        )}
-      />
-
-      <CheckboxSetting
-        testId="setting-search-session-notes"
-        checked={draft.searchSessionNotes}
-        onChange={(checked) => { patch({ searchSessionNotes: checked }) }}
-        label="Search session notes"
-        help={(
-          <>
-            Notes you write on a session — the ticket you were on, the MR you had open —
-            are matched by the search box too. Turning this off empties the note index;
-            the notes themselves are kept and still show when you hover a session.
-          </>
-        )}
-      />
-
-      <div className="settings-row settings-row-indent">
-        <span className="settings-help" data-testid="search-note-status">
-          {`${String(notesIndexed)} ${notesIndexed === 1 ? 'note' : 'notes'} indexed.`}
-        </span>
-      </div>
-
-      <div className="settings-row settings-row-indent">
-        <span className="settings-help" data-testid="search-index-status">
-          {indexed === null
-            ? 'The index is not available.'
-            : `${String(indexed)} ${indexed === 1 ? 'session' : 'sessions'} indexed.`}
-          {' '}Apiary keeps this up to date on its own, reading only what has changed.
-          Rebuild it if results ever look stale.
-        </span>
-        <button
-          className="btn"
-          data-testid="search-rebuild"
-          disabled={rebuilding || (!draft.searchChatContent && !draft.searchSessionNotes)}
-          onClick={onRebuild}
-        >
-          {rebuilding ? 'Rebuilding…' : 'Rebuild index'}
-        </button>
-      </div>
+      <SettingGroup>
+        <CheckboxSetting
+          testId="setting-search-chat-content"
+          checked={draft.searchChatContent}
+          onChange={(checked) => { patch({ searchChatContent: checked }) }}
+          label="Search inside conversations"
+          help="Matches what was said in a session (ticket numbers, branch names, pipeline ids, any phrase), not just its title. Off searches titles alone and stops updating the index."
+        />
+        <CheckboxSetting
+          testId="setting-search-session-notes"
+          checked={draft.searchSessionNotes}
+          onChange={(checked) => { patch({ searchSessionNotes: checked }) }}
+          label="Search session notes"
+          help="Matches the notes you write on sessions too. Off empties the note index; the notes are kept and still show when you hover a session."
+        />
+      </SettingGroup>
+      <SettingGroup title="Index">
+        <SettingRow
+          label={(
+            <span data-testid="search-index-status">
+              {indexed === null
+                ? 'The index is not available.'
+                : `${String(indexed)} ${indexed === 1 ? 'session' : 'sessions'} indexed.`}
+            </span>
+          )}
+          help={(
+            <>
+              <span data-testid="search-note-status">{`${String(notesIndexed)} ${notesIndexed === 1 ? 'note' : 'notes'} indexed.`}</span>
+              {' '}Apiary keeps this up to date on its own, reading only what has changed. Rebuild it if results look stale.
+            </>
+          )}
+          control={(
+            <button
+              className="btn"
+              data-testid="search-rebuild"
+              disabled={rebuilding || (!draft.searchChatContent && !draft.searchSessionNotes)}
+              onClick={onRebuild}
+            >
+              {rebuilding ? 'Rebuilding…' : 'Rebuild index'}
+            </button>
+          )}
+        />
+      </SettingGroup>
     </>
   )
 }

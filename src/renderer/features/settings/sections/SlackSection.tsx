@@ -4,6 +4,7 @@ import { errorMessage } from '@shared/errors'
 import { configureSlack, testSlack, useSlack } from '../../../state/slackStore'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { usePrivacy } from '../../../state/privacyStore'
+import { SettingGroup, SettingRow } from '../../../ui/SettingRows'
 import { Switch } from '../../../ui/Switch'
 import { useHeldText } from '../openEdits'
 
@@ -22,10 +23,10 @@ function connectionSentence(s: SlackStatus): string {
 
 function StatusLine({ status }: { status: SlackStatus }): JSX.Element {
   return (
-    <div className="settings-row slack-status" data-testid="slack-status" data-connection={status.connection} role="status">
+    <span className="slack-status" data-testid="slack-status" data-connection={status.connection} role="status">
       <span className="slack-dot" data-connection={status.connection} aria-hidden="true" />
       <span className="slack-status-text">{connectionSentence(status)}</span>
-    </div>
+    </span>
   )
 }
 
@@ -56,20 +57,22 @@ function SavedField({ id, label, value, placeholder, hint, error, onSave }: {
     onSave(next)
   }
   return (
-    <div className="settings-row settings-row-stacked">
-      <label className="settings-field-label" htmlFor={`slack-${id}`}>{label}</label>
-      <input
-        id={`slack-${id}`} className="search" data-testid={`slack-${id}`}
-        value={text} placeholder={placeholder} spellCheck={false} autoComplete="off"
-        onChange={(e) => { setText(e.target.value) }}
-        onBlur={save}
-        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save() } }}
-      />
-      <span className="settings-help">{hint}</span>
+    <SettingRow
+      label={<label htmlFor={`slack-${id}`}>{label}</label>} help={hint}
+      control={(
+        <input
+          id={`slack-${id}`} className="search settings-short" data-testid={`slack-${id}`}
+          value={text} placeholder={placeholder} spellCheck={false} autoComplete="off"
+          onChange={(e) => { setText(e.target.value) }}
+          onBlur={save}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save() } }}
+        />
+      )}
+    >
       {(error ?? held.error) !== null && (error ?? held.error) !== undefined && (
         <span className="settings-help remote-pairing-error" role="alert" data-testid={`slack-${id}-error`}>{error ?? held.error}</span>
       )}
-    </div>
+    </SettingRow>
   )
 }
 
@@ -87,9 +90,12 @@ function TokenRow({ status, error, onSave }: { status: SlackStatus; error: strin
     onSave(t)
   }
   return (
-    <div className="settings-row settings-row-stacked">
-      <label className="settings-field-label" htmlFor="slack-token">Bot token</label>
-      {showField ? (
+    <SettingRow
+      label={<label htmlFor="slack-token">Bot token</label>}
+      help={showField ? 'Kept in the system keychain and never shown again.' : <span data-testid="slack-token-saved">A token is saved.</span>}
+      control={!showField && <button className="btn" data-testid="slack-token-replace" onClick={() => { setReplacing(true) }}>Replace</button>}
+    >
+      {showField && (
         <div className="account-add-line">
           <input
             id="slack-token" className="search account-add-input" data-testid="slack-token"
@@ -99,19 +105,14 @@ function TokenRow({ status, error, onSave }: { status: SlackStatus; error: strin
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save() } }}
           />
           <button className="btn primary" data-testid="slack-token-save" disabled={!status.canStoreToken || token.trim() === ''} onClick={save}>Save token</button>
-          {replacing && <button className="btn" onClick={() => { setReplacing(false); setToken('') }}>Cancel</button>}
-        </div>
-      ) : (
-        <div className="account-add-line">
-          <span data-testid="slack-token-saved">A token is saved.</span>
-          <button className="btn small" data-testid="slack-token-replace" onClick={() => { setReplacing(true) }}>Replace</button>
+          {replacing && <button className="btn quiet" onClick={() => { setReplacing(false); setToken('') }}>Cancel</button>}
         </div>
       )}
       {!status.canStoreToken && (
         <span className="settings-help" data-testid="slack-no-keychain">This machine has no keychain, or its keyring is locked, so Apiary cannot keep the token safely. If it is locked, run <code>apiary --background</code> in a terminal there to unlock it.</span>
       )}
       {(error ?? held.error ?? null) !== null && <span className="settings-help remote-pairing-error" role="alert" data-testid="slack-token-error">{error ?? held.error}</span>}
-    </div>
+    </SettingRow>
   )
 }
 
@@ -133,47 +134,49 @@ export function SlackSection({ onOpenSection }: { onOpenSection: (id: string) =>
 
   return (
     <ErrorBoundary compact label="Slack settings">
-      <div data-testid="slack-section">
-        <StatusLine status={status} />
-        {privacy.strict && privacy.consents.slackBridge === undefined && (
-          <div className="settings-row settings-row-indent" data-testid="slack-needs-consent">
-            <span className="settings-help">Waiting for your OK in Settings → Privacy</span>
-            <button className="btn small" data-testid="slack-open-privacy" onClick={() => { onOpenSection('privacy') }}>Open Privacy</button>
-          </div>
-        )}
-        <div className="settings-row settings-row-indent">
-          <span className="settings-help" data-testid="slack-disclosure">Apiary posts session progress to the channel.</span>
-        </div>
-        <div className="settings-row settings-row-stacked">
-          <div className="resident-field resident-enabled">
-            <strong>Take instructions from Slack</strong>
-            <Switch checked={status.enabled} label="Take instructions from Slack" onChange={(enabled) => { change('enabled', { enabled }) }} />
-          </div>
-          <span className="settings-help">
-            Regent carries out messages you post in this machine&apos;s channel, even when it is off duty. Apiary must be open.
-          </span>
-          {errors.enabled !== undefined && <span className="settings-help remote-pairing-error" role="alert">{errors.enabled}</span>}
-        </div>
-        <TokenRow status={status} error={errors.token} onSave={(token) => { change('token', { token }) }} />
-        <SavedField
-          id="channel" label="Channel" value={status.channel === null ? '' : `#${status.channel.name}`} placeholder="#work"
-          hint="One channel per machine. Invite the bot there with /invite @regent."
-          error={errors.channel} onSave={(channel) => { change('channel', { channel }) }}
-        />
-        <SavedField
-          id="owner" label="Your Slack member id" value={status.ownerId ?? ''} placeholder="U0123ABCD"
-          hint="Only your messages are carried out. In Slack: your profile, the ⋯ menu, Copy member ID."
-          error={errors.ownerId} onSave={(ownerId) => { change('ownerId', { ownerId }) }}
-        />
-        <div className="settings-row settings-row-stacked">
-          <div className="account-add-line">
-            <button className="btn" data-testid="slack-test" onClick={() => { run('test', testSlack()) }}>Test connection</button>
+      <div className="settings-groups" data-testid="slack-section">
+        <SettingGroup>
+          <SettingRow
+            label={<StatusLine status={status} />}
+            help={<span data-testid="slack-disclosure">Apiary posts session progress to the channel.</span>}
+            control={<button className="btn" data-testid="slack-test" onClick={() => { run('test', testSlack()) }}>Test connection</button>}
+          >
+            {errors.test !== undefined && <span className="settings-help remote-pairing-error" role="alert">{errors.test}</span>}
+          </SettingRow>
+          {privacy.strict && privacy.consents.slackBridge === undefined && (
+            <SettingRow
+              testId="slack-needs-consent" label={<span className="settings-needs-you">Waiting for your OK in Settings → Privacy</span>}
+              control={<button className="btn" data-testid="slack-open-privacy" onClick={() => { onOpenSection('privacy') }}>Open Privacy</button>}
+            />
+          )}
+          <SettingRow
+            label="Take instructions from Slack"
+            help="Regent carries out messages you post in this machine&apos;s channel, even when it is off duty. Apiary must be open."
+            control={<Switch checked={status.enabled} label="Take instructions from Slack" onChange={(enabled) => { change('enabled', { enabled }) }} />}
+          >
+            {errors.enabled !== undefined && <span className="settings-help remote-pairing-error" role="alert">{errors.enabled}</span>}
+          </SettingRow>
+        </SettingGroup>
+        <SettingGroup
+          title="The Slack app"
+          action={(
             <button className="btn quiet small" data-testid="slack-setup-link" onClick={() => { window.open(SETUP_DOC, '_blank', 'noopener') }}>
               How to set up the Slack app
             </button>
-          </div>
-          {errors.test !== undefined && <span className="settings-help remote-pairing-error" role="alert">{errors.test}</span>}
-        </div>
+          )}
+        >
+          <TokenRow status={status} error={errors.token} onSave={(token) => { change('token', { token }) }} />
+          <SavedField
+            id="channel" label="Channel" value={status.channel === null ? '' : `#${status.channel.name}`} placeholder="#work"
+            hint="One channel per machine. Invite the bot there with /invite @regent."
+            error={errors.channel} onSave={(channel) => { change('channel', { channel }) }}
+          />
+          <SavedField
+            id="owner" label="Your Slack member id" value={status.ownerId ?? ''} placeholder="U0123ABCD"
+            hint="Only your messages are carried out. In Slack: your profile, the ⋯ menu, Copy member ID."
+            error={errors.ownerId} onSave={(ownerId) => { change('ownerId', { ownerId }) }}
+          />
+        </SettingGroup>
       </div>
     </ErrorBoundary>
   )

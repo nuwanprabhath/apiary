@@ -6,7 +6,7 @@ import { describeError } from '../../../../ui/errors'
 import { ErrorBoundary } from '../../../../ui/ErrorBoundary'
 import { Modal } from '../../../../ui/Modal'
 import { focusAskedFor } from '../../../../ui/focusUnlessTyping'
-import { CheckboxSetting } from '../../fields/CheckboxSetting'
+import { TickOption } from '../../fields/CheckboxSetting'
 
 /**
  * Turning proactive mode on: one box per kind of processing, each saying who receives what and when.
@@ -61,7 +61,7 @@ export function ProactiveConsentDialog({ features, onDone }: { features: readonl
             const d = disclosures[f]
             if (d === undefined) return null
             return (
-              <CheckboxSetting
+              <TickOption
                 key={f}
                 testId={`proactive-consent-${f}`}
                 label={d.label}
@@ -80,7 +80,7 @@ export function ProactiveConsentDialog({ features, onDone }: { features: readonl
         </div>
         {error !== null && <span className="settings-help remote-pairing-error" role="alert">{error}</span>}
         <div className="modal-actions">
-          <button className="btn" data-testid="proactive-consent-cancel" ref={focusAskedFor} onClick={onDone}>Cancel</button>
+          <button className="btn quiet" data-testid="proactive-consent-cancel" ref={focusAskedFor} onClick={onDone}>Cancel</button>
           <button
             className="btn primary" data-testid="proactive-consent-continue" disabled={unavailable || busy}
             onClick={() => { void proceed() }}

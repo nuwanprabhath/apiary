@@ -1,8 +1,10 @@
 import type { JSX } from 'react'
 import type { PluginSettingFieldPayload } from '@shared/api'
+import { SettingRow } from '../../../ui/SettingRows'
+import { CheckboxSetting } from './CheckboxSetting'
 
 /**
- * One plugin setting, drawn from what the plugin declared.
+ * One plugin setting, drawn from what the plugin declared, inside the plugin's own row.
  *
  * Everything about the Plugins section is generic: a plugin that adds a field gets a working,
  * consistent control here without the dialog knowing what the field means. Adding a new *kind* of
@@ -20,43 +22,36 @@ export function PluginField(
 
   if (field.kind === 'boolean') {
     return (
-      <label className="settings-row settings-row-indent">
-        <input
-          type="checkbox"
-          data-testid={testId}
-          checked={typeof value === 'boolean' ? value : field.default}
-          onChange={(e) => { onChange(e.target.checked) }}
-        />
-        <span>
-          <strong>{field.label}</strong>
-          {field.help !== undefined && <span className="settings-help">{field.help}</span>}
-        </span>
-      </label>
+      <CheckboxSetting
+        testId={testId} label={field.label} help={field.help}
+        checked={typeof value === 'boolean' ? value : field.default} onChange={onChange}
+      />
+    )
+  }
+
+  if (field.kind === 'number') {
+    return (
+      <SettingRow
+        as="label" label={field.label} help={field.help}
+        control={(
+          <input
+            className="search settings-number" data-testid={testId} type="number" min={field.min} max={field.max} value={String(value)}
+            onChange={(e) => {
+              const n = Number(e.target.value)
+              onChange(Number.isFinite(n) ? n : field.default)
+            }}
+          />
+        )}
+      />
     )
   }
 
   return (
-    <div className="settings-row settings-row-indent settings-plugin-field">
-      <label className="settings-field-label" htmlFor={testId}>{field.label}</label>
+    <SettingRow label={<label htmlFor={testId}>{field.label}</label>} help={field.help}>
       <input
-        id={testId}
-        className="search"
-        data-testid={testId}
-        type={field.kind === 'number' ? 'number' : 'text'}
-        min={field.kind === 'number' ? field.min : undefined}
-        max={field.kind === 'number' ? field.max : undefined}
-        placeholder={field.kind === 'string' ? field.placeholder : undefined}
-        value={String(value)}
-        onChange={(e) => {
-          if (field.kind === 'number') {
-            const n = Number(e.target.value)
-            onChange(Number.isFinite(n) ? n : field.default)
-          } else {
-            onChange(e.target.value)
-          }
-        }}
+        id={testId} className="search" data-testid={testId} type="text" placeholder={field.placeholder}
+        value={String(value)} onChange={(e) => { onChange(e.target.value) }}
       />
-      {field.help !== undefined && <span className="settings-help">{field.help}</span>}
-    </div>
+    </SettingRow>
   )
 }

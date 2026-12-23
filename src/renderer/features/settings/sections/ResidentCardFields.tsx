@@ -12,6 +12,8 @@ import { ChooseFolderDialog } from '../../folderBrowser'
 import { useAppSettings } from '../../../state/settingsStore'
 import { BusyGlyph } from '../../../ui/BusyGlyph'
 import { describeError } from '../../../ui/errors'
+import { SettingRow } from '../../../ui/SettingRows'
+import { CheckboxSetting } from '../fields/CheckboxSetting'
 
 type Save = (patch: Partial<ResidentConfig>) => void
 
@@ -55,7 +57,7 @@ export function PermissionModeSelect({ config, save }: { config: ResidentConfig;
  * How often a kind with a cycle runs it (5 to 60 minutes; the kind's own interval until chosen),
  * when the next one is, and Check now, which runs one through the quick-action path.
  */
-export function CycleField({ config, defaultMinutes, cycle, save, onOpenSection }: {
+export function CycleRow({ config, defaultMinutes, cycle, save, onOpenSection }: {
   config: ResidentConfig
   defaultMinutes: number
   cycle: ResidentCycle | null
@@ -73,36 +75,45 @@ export function CycleField({ config, defaultMinutes, cycle, save, onOpenSection 
     const when = clockText(at, now)
     next = when === dayClock(at) ? `Next check ${when}` : `Next check at ${when}`
   }
+  const running = cycle?.running === true
+  const state = running ? 'Checking now' : next
   return (
-    <div className="resident-cycle">
-      <div className="resident-cycle-row">
-        <select
-          className="theme-model"
-          data-testid={`resident-cycle-${config.id}`}
-          aria-label="Check every"
-          value={config.cycleEveryMinutes ?? defaultMinutes}
-          onChange={(e) => {
-            const minutes = CYCLE_MINUTES.find((m) => String(m) === e.target.value)
-            if (minutes !== undefined) save({ cycleEveryMinutes: minutes })
-          }}
-        >
-          {CYCLE_MINUTES.map((m) => <option key={m} value={m}>{`${String(m)} minutes`}</option>)}
-        </select>
-        <button className="btn small resident-check-now" data-testid={`resident-check-now-${config.id}`} disabled={!config.enabled} onClick={() => { runQuickAction(config.id, CYCLE_ACTION_ID) }}>
-          {cycle?.running === true && <BusyGlyph animation={busyAnimation} color={busyAnimationColor} />}
-          {cycle?.running === true ? 'Checking…' : 'Check now'}
-        </button>
-      </div>
-      {cycle?.running === true
-        ? <span className="muted" data-testid={`resident-next-check-${config.id}`}>Checking now</span>
-        : next !== null && <span className="muted" data-testid={`resident-next-check-${config.id}`}>{next}</span>}
+    <SettingRow
+      label="Check every"
+      help={(
+        <>
+          Apiary runs a check this often during its hours.
+          {state !== null && <>{' '}<span data-testid={`resident-next-check-${config.id}`}>{state}</span></>}
+        </>
+      )}
+      control={(
+        <>
+          <button className="btn small resident-check-now" data-testid={`resident-check-now-${config.id}`} disabled={!config.enabled} onClick={() => { runQuickAction(config.id, CYCLE_ACTION_ID) }}>
+            {running && <BusyGlyph animation={busyAnimation} color={busyAnimationColor} />}
+            {running ? 'Checking…' : 'Check now'}
+          </button>
+          <select
+            className="theme-model"
+            data-testid={`resident-cycle-${config.id}`}
+            aria-label="Check every"
+            value={config.cycleEveryMinutes ?? defaultMinutes}
+            onChange={(e) => {
+              const minutes = CYCLE_MINUTES.find((m) => String(m) === e.target.value)
+              if (minutes !== undefined) save({ cycleEveryMinutes: minutes })
+            }}
+          >
+            {CYCLE_MINUTES.map((m) => <option key={m} value={m}>{`${String(m)} minutes`}</option>)}
+          </select>
+        </>
+      )}
+    >
       {cycle?.paused === 'consent' && (
-        <span className="muted" data-testid={`resident-cycle-paused-${config.id}`}>
-          Paused: needs your OK in Settings → Privacy{' '}
-          <button className="btn quiet small" onClick={() => { onOpenSection('privacy') }}>Open Privacy</button>
+        <span className="settings-inline" data-testid={`resident-cycle-paused-${config.id}`}>
+          <span className="settings-needs-you">Paused: needs your OK in Settings → Privacy</span>
+          <button className="btn small" onClick={() => { onOpenSection('privacy') }}>Open Privacy</button>
         </span>
       )}
-    </div>
+    </SettingRow>
   )
 }
 
@@ -114,10 +125,11 @@ export function DigestPausedLine({ config, paused, onOpenSection }: {
 }): JSX.Element | null {
   if (paused !== 'consent') return null
   return (
-    <div className="resident-cycle-row" data-testid={`resident-digest-paused-${config.id}`}>
-      <span className="muted">Digest paused: needs your OK</span>
-      <button className="btn small" data-testid={`resident-digest-paused-open-${config.id}`} onClick={() => { onOpenSection('privacy') }}>Open Privacy</button>
-    </div>
+    <SettingRow
+      testId={`resident-digest-paused-${config.id}`}
+      label={<span className="settings-needs-you">Digest paused: needs your OK</span>}
+      control={<button className="btn small" data-testid={`resident-digest-paused-open-${config.id}`} onClick={() => { onOpenSection('privacy') }}>Open Privacy</button>}
+    />
   )
 }
 
@@ -140,7 +152,7 @@ export function LookbackField({ config, save }: { config: ResidentConfig; save: 
     if (next !== null && (stored === null || next !== stored.amount)) save({ digestLookback: { amount: next, unit: current.unit } })
   }
   return (
-    <div className="resident-lookback">
+    <div className="settings-inline">
       <select
         className="theme-model"
         data-testid={`resident-lookback-${config.id}`}
@@ -160,7 +172,7 @@ export function LookbackField({ config, save }: { config: ResidentConfig; save: 
       {custom && (
         <>
           <input
-            className="search resident-lookback-amount"
+            className="search settings-number"
             data-testid={`resident-lookback-amount-${config.id}`}
             aria-label="Amount"
             inputMode="numeric"
@@ -196,7 +208,7 @@ function TextOption({ config, field, save }: { config: ResidentConfig; field: Re
   })
   return (
     <input
-      className="search"
+      className="search settings-short"
       data-testid={`resident-option-${config.id}-${field.key}`}
       aria-label={field.label}
       value={text}
@@ -207,8 +219,10 @@ function TextOption({ config, field, save }: { config: ResidentConfig; field: Re
   )
 }
 
-/** A folder option: the chosen path, read only, and Choose…, which asks main's folder dialog. */
-/** In a remote window the native dialog would open on the work machine's screen, so Choose… opens the in-app browser of that machine. */
+/**
+ * A folder option: the chosen path, read only, and Choose…, which asks main's folder dialog.
+ * In a remote window the native dialog would open on the work machine's screen, so Choose… opens the in-app browser of that machine.
+ */
 function FolderOption({ config, field }: { config: ResidentConfig; field: ResidentOptionField }): JSX.Element {
   const [error, setError] = useState<string | null>(null)
   const [browsing, setBrowsing] = useState(false)
@@ -248,18 +262,11 @@ function FolderOption({ config, field }: { config: ResidentConfig; field: Reside
 /** A toggle option, saved as `'on'` or `''` as it changes; its label and help sit beside the box. */
 function ToggleOption({ config, field, save }: { config: ResidentConfig; field: ResidentOptionField; save: Save }): JSX.Element {
   return (
-    <label className="settings-row">
-      <input
-        type="checkbox"
-        data-testid={`resident-option-${config.id}-${field.key}`}
-        checked={config.options[field.key] === 'on'}
-        onChange={(e) => { save({ options: { ...config.options, [field.key]: e.target.checked ? 'on' : '' } }) }}
-      />
-      <span>
-        <strong>{field.label}</strong>
-        {field.help !== '' && <span className="settings-help">{field.help}</span>}
-      </span>
-    </label>
+    <CheckboxSetting
+      testId={`resident-option-${config.id}-${field.key}`} label={field.label} help={field.help === '' ? null : field.help}
+      checked={config.options[field.key] === 'on'}
+      onChange={(on) => { save({ options: { ...config.options, [field.key]: on ? 'on' : '' } }) }}
+    />
   )
 }
 
@@ -292,14 +299,16 @@ export function OptionFields({ config, fields, save }: { config: ResidentConfig;
   return (
     <>
       {fields.map((f) => f.input === 'toggle' ? <ToggleOption key={f.key} config={config} field={f} save={save} /> : (
-        <div key={f.key} className="resident-field">
-          <strong>
-            {f.label}
-            {f.required && (config.options[f.key] ?? '') === '' && <span className="resident-required" data-testid={`resident-required-${config.id}-${f.key}`}> Required</span>}
-          </strong>
-          <OptionInput config={config} field={f} save={save} />
-          {f.help !== '' && <span className="settings-help">{f.help}</span>}
-        </div>
+        <SettingRow
+          key={f.key} help={f.help === '' ? null : f.help}
+          label={(
+            <>
+              {f.label}
+              {f.required && (config.options[f.key] ?? '') === '' && <span className="resident-required" data-testid={`resident-required-${config.id}-${f.key}`}> Required</span>}
+            </>
+          )}
+          control={<OptionInput config={config} field={f} save={save} />}
+        />
       ))}
     </>
   )

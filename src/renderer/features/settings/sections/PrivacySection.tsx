@@ -6,7 +6,8 @@ import { formatDay } from '@shared/time'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Switch } from '../../../ui/Switch'
 import { focusAskedFor } from '../../../ui/focusUnlessTyping'
-import { clampInt } from '../fields/NumberSetting'
+import { SettingGroup, SettingRow } from '../../../ui/SettingRows'
+import { NumberRow } from '../fields/NumberSetting'
 import { saveInstantSetting } from '../../../state/settingsStore'
 import { exportPrivacyData, grantPrivacy, revokePrivacy, setStrictMode, usePrivacy } from '../../../state/privacyStore'
 import { Modal } from '../../../ui/Modal'
@@ -74,20 +75,13 @@ function WithdrawDialog({ feature, onCancel }: { feature: PrivacyFeature; onCanc
   )
 }
 
-function Row({ testId, title, text, state, children }: {
-  testId: string; title: string; text: string; state?: string; children?: JSX.Element | null
-}): JSX.Element {
-  return (
-    <div className="settings-row privacy-row" data-testid={testId}>
-      <span>
-        <strong>{title}</strong>
-        <span className="settings-help">{text}</span>
-        {state !== undefined && <span className="settings-help privacy-state">{state}</span>}
-      </span>
-      {children}
-    </div>
-  )
+/** Whether a row's data may leave, beside the button that changes it. */
+function State({ on, children }: { on: boolean; children: string }): JSX.Element {
+  return <span className="privacy-state" data-on={on}>{children}</span>
 }
+
+/** "Goes to Anthropic, in the background …"; a recipient that is nobody reads on as a sentence too. */
+const goesTo = (recipient: string, when: string): string => `Goes to ${recipient.replace(/^Nobody/, 'nobody')}, ${when}.`
 
 /**
  * Settings → Privacy. Like Slack it saves at once through main (`privacyStore`), not through the
@@ -109,77 +103,80 @@ export function PrivacySection(
 
   return (
     <ErrorBoundary compact label="Privacy settings">
-      <div data-testid="privacy-section">
+      <div className="settings-groups" data-testid="privacy-section">
         {machineHost !== null && (
-          <p className="settings-help" data-testid="privacy-machine-hint">These are {machineHost}&apos;s privacy settings.</p>
+          <p className="settings-help settings-note" data-testid="privacy-machine-hint">These are {machineHost}&apos;s privacy settings.</p>
         )}
-        <div className="settings-row settings-row-stacked">
-          <div className="resident-field resident-enabled">
-            <strong>Privacy mode (recommended)</strong>
-            <Switch
-              checked={status.strict} label="Privacy mode (recommended)" testId="privacy-strict"
-              onChange={(on) => { if (on) setStrictMode(true); else setDialog({ kind: 'all' }) }}
-            />
-          </div>
-          <span className="settings-help">Nothing leaves this computer in the background until you allow it below.</span>
-        </div>
+        <SettingGroup>
+          <SettingRow
+            label="Privacy mode (recommended)" help="Nothing leaves this computer in the background until you allow it below."
+            control={(
+              <Switch
+                checked={status.strict} label="Privacy mode (recommended)" testId="privacy-strict"
+                onChange={(on) => { if (on) setStrictMode(true); else setDialog({ kind: 'all' }) }}
+              />
+            )}
+          />
+        </SettingGroup>
 
-        <h3 className="privacy-heading">What leaves this machine</h3>
-        <div data-testid="privacy-recipients">
+        <SettingGroup title="What leaves this machine" testId="privacy-recipients">
           {PRIVACY_FEATURES.map((f) => {
             const d = status.disclosures[f]
             const allowed = status.consents[f] !== undefined
             return (
-              <Row key={f} testId={`privacy-row-${f}`} title={d.label} text={`Sends ${d.sends} to ${d.recipient}, ${d.when}.`} state={stateLine(status, f)}>
-                {!status.strict ? null : allowed ? (
-                  <button className="btn small" data-testid={`privacy-withdraw-${f}`} onClick={() => { setDialog({ kind: 'withdraw', feature: f }) }}>Withdraw</button>
-                ) : (
-                  <button className="btn small" data-testid={`privacy-allow-${f}`} onClick={() => { setDialog({ kind: 'one', feature: f }) }}>Allow…</button>
-                )}
-              </Row>
+              <SettingRow
+                key={f} testId={`privacy-row-${f}`} label={d.label}
+                help={<><span className="settings-line">Sends {d.sends}.</span><span className="settings-line">{goesTo(d.recipient, d.when)}</span></>}
+                control={<><State on={!status.strict || allowed}>{stateLine(status, f)}</State>{status.strict && (allowed
+                  ? <button className="btn small quiet" data-testid={`privacy-withdraw-${f}`} onClick={() => { setDialog({ kind: 'withdraw', feature: f }) }}>Withdraw</button>
+                  : <button className="btn small" data-testid={`privacy-allow-${f}`} onClick={() => { setDialog({ kind: 'one', feature: f }) }}>Allow…</button>)}</>}
+              />
             )
           })}
-          <Row testId="privacy-row-usage" title="Claude usage meter" text="Reads Claude Code's sign-in to ask Anthropic for your usage limits." state={usage}>
-            <button className="btn quiet small" data-testid="privacy-open-plugins" onClick={() => { onOpenSection('plugins') }}>Plugins</button>
-          </Row>
-          <Row
-            testId="privacy-row-updates" title="Update checks"
-            text={`GitHub sees your IP address and Apiary version every ${String(draft.updateCheckIntervalHours)} hours.`}
-            state={draft.updateAutomaticChecks ? 'On' : 'Off'}
-          >
-            <button className="btn quiet small" data-testid="privacy-open-updates" onClick={() => { onOpenSection('updates') }}>Updates</button>
-          </Row>
-          <Row testId="privacy-row-sessions" title="Your own Claude sessions" text="Sent to Anthropic when you send a message." />
-        </div>
+          <SettingRow
+            testId="privacy-row-usage" label="Claude usage meter"
+            help="Reads Claude Code's sign-in to ask Anthropic for your usage limits."
+            control={<><State on={status.usageConsent === 'allowed'}>{usage}</State><button className="btn quiet small" data-testid="privacy-open-plugins" onClick={() => { onOpenSection('plugins') }}>Plugins</button></>}
+          />
+          <SettingRow
+            testId="privacy-row-updates" label="Update checks"
+            help={`GitHub sees your IP address and Apiary version every ${String(draft.updateCheckIntervalHours)} hours.`}
+            control={<><State on={draft.updateAutomaticChecks}>{draft.updateAutomaticChecks ? 'On' : 'Off'}</State><button className="btn quiet small" data-testid="privacy-open-updates" onClick={() => { onOpenSection('updates') }}>Updates</button></>}
+          />
+          <SettingRow testId="privacy-row-sessions" label="Your own Claude sessions" help="Sent to Anthropic when you send a message." />
+        </SettingGroup>
 
-        <h3 className="privacy-heading">Keep Apiary&apos;s own data for</h3>
-        <div className="settings-row settings-row-stacked">
-          <label className="settings-inline">
-            <input
-              className="search settings-number" type="number" min={1} max={3650}
-              data-testid="privacy-retention" value={status.retentionDays}
-              onChange={(e) => { void saveInstantSetting({ dataRetentionDays: clampInt(e.target.value, 1, 3650) }) }}
-            />
-            <span>days</span>
-          </label>
-          <span className="settings-help">
-            Digests, pasted images, scheduled-message logs, resident chats. Your Claude Code transcripts in ~/.claude follow Claude Code&apos;s own setting.
-          </span>
-        </div>
-
-        <h3 className="privacy-heading">Your data</h3>
-        <div className="settings-row settings-row-stacked">
-          <div className="settings-inline">
-            <button className="btn danger" data-testid="privacy-purge" onClick={() => { setDialog({ kind: 'purge' }) }}>Purge Apiary indexes, digests and logs…</button>
-            <button
-              className="btn" data-testid="privacy-export"
-              onClick={() => { void exportPrivacyData().then(setExported) }}
-            >
-              Export my Apiary data…
-            </button>
-          </div>
-          {exported !== null && <span className="settings-help settings-path" data-testid="privacy-export-path">Written to {exported}</span>}
-        </div>
+        <SettingGroup title="Your data">
+          <NumberRow
+            testId="privacy-retention" label="Keep Apiary's own data for" unit="days" min={1} max={3650}
+            help="Digests, pasted images, scheduled-message logs, resident chats. Your Claude Code transcripts in ~/.claude follow Claude Code's own setting."
+            value={status.retentionDays}
+            onChange={(dataRetentionDays) => { void saveInstantSetting({ dataRetentionDays }) }}
+          />
+          <SettingRow
+            label="Export my Apiary data"
+            help={exported === null ? 'Saves a copy of it to a folder.' : <span data-testid="privacy-export-path">Written to {exported}</span>}
+            control={(
+              <button
+                className="btn" data-testid="privacy-export" aria-label="Export my Apiary data…"
+                onClick={() => { void exportPrivacyData().then(setExported) }}
+              >
+                Export…
+              </button>
+            )}
+          />
+          <SettingRow
+            label="Purge Apiary indexes, digests and logs" help="You choose what goes, and confirm it."
+            control={(
+              <button
+                className="btn settings-destructive" data-testid="privacy-purge" aria-label="Purge Apiary indexes, digests and logs…"
+                onClick={() => { setDialog({ kind: 'purge' }) }}
+              >
+                Purge…
+              </button>
+            )}
+          />
+        </SettingGroup>
 
         {dialog?.kind === 'all' && (
           <PrivacyConsentDialog mode="all" features={notAllowed} onCancel={close} onConfirm={() => { setStrictMode(false); close() }} />

@@ -5,7 +5,7 @@ const FOUND_MS = 1800
 /** Frames to wait for a section that draws its controls after it loads (pets). */
 const MAX_FRAMES = 40
 
-const ROW = '.settings-row, .settings-inline, .busy-settings, .resident-field, .theme-describe, .settings-plugin'
+const ROW = '.settings-row, .settings-field'
 
 const selectorFor = (testId: string): string =>
   (testId.endsWith('*') ? `[data-testid^="${testId.slice(0, -1)}"]` : `[data-testid="${testId}"]`)

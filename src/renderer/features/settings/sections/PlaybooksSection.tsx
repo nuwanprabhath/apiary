@@ -8,6 +8,7 @@ import {
 import { treeStore } from '../../../state/treeStore'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Modal } from '../../../ui/Modal'
+import { SettingGroup } from '../../../ui/SettingRows'
 import { Switch } from '../../../ui/Switch'
 import { GripIcon } from '../../../ui/icons'
 import { usePlaybookReorder, type ReorderProps } from './usePlaybookReorder'
@@ -108,11 +109,11 @@ function PlaybookCard(
   }
   const id = playbook.id
   return (
-    <section className="playbook-card" data-testid={`playbook-card-${id}`} data-enabled={playbook.enabled} {...reorder?.card}>
+    <section className="settings-card playbook-card" data-testid={`playbook-card-${id}`} data-enabled={playbook.enabled} {...reorder?.card}>
       <div className="playbook-card-head">
         {reorder !== null && (
           <button
-            type="button" className="icon-button playbook-drag-handle" data-testid={`playbook-move-${id}`}
+            type="button" className="icon-button quiet playbook-drag-handle" data-testid={`playbook-move-${id}`}
             aria-label={`Move ${playbook.name}: drag it, or press Alt and the up or down arrow`}
             title="Drag to reorder, or Alt+↑ / Alt+↓"
             {...reorder.handle}
@@ -122,21 +123,19 @@ function PlaybookCard(
         )}
         <span className="playbook-card-title">
           <strong className="playbook-card-name">{playbook.name}</strong>
-          <span className="settings-help playbook-card-when">{playbook.when}</span>
+          <span className="playbook-card-when">{playbook.when}</span>
+          <span className="settings-help">
+            {[PLAYBOOK_MODE_LABELS[playbook.mode], ...playbook.projects].join(' · ')}
+            {playbook.projects.length === 0 && ' · '}
+            {playbook.projects.length === 0 && (defaults.length > 0
+              ? <span data-testid={`playbook-uses-defaults-${id}`}>The default projects</span>
+              : <span className="account-sign-in-warning" data-testid={`playbook-no-project-${id}`}>Applies to no project yet</span>)}
+          </span>
         </span>
         <Switch
           checked={playbook.enabled} label={`Use ${playbook.name}`} testId={`playbook-enabled-${id}`}
           onChange={(enabled) => { run({ ...toDraft(playbook), enabled }) }}
         />
-      </div>
-      <div className="playbook-chips">
-        <span className="playbook-mode-tag">{PLAYBOOK_MODE_LABELS[playbook.mode]}</span>
-        {playbook.projects.map((p) => (
-          <span key={p} className="playbook-chip"><span className="playbook-chip-text" title={p}>{p}</span></span>
-        ))}
-        {playbook.projects.length === 0 && (defaults.length > 0
-          ? <span className="settings-help" data-testid={`playbook-uses-defaults-${id}`}>The default projects</span>
-          : <span className="settings-help remote-pairing-error" data-testid={`playbook-no-project-${id}`}>Applies to no project yet</span>)}
       </div>
       <div className="playbook-card-foot">
         <FollowsLine playbook={playbook} open={followsOpen} onToggle={() => { setFollowsOpen((o) => !o) }} />
@@ -148,7 +147,7 @@ function PlaybookCard(
           >
             Duplicate
           </button>
-          <button className="btn quiet small danger" data-testid={`playbook-delete-${id}`} onClick={onDelete}>Delete…</button>
+          <button className="btn quiet small settings-destructive" data-testid={`playbook-delete-${id}`} onClick={onDelete}>Delete…</button>
         </span>
       </div>
       {followsOpen && playbook.follows.count > 0 && <FollowsList playbook={playbook} />}
@@ -193,7 +192,7 @@ export function PlaybooksSection({ openPlaybook = null }: { openPlaybook?: strin
   const projectsUsed = playbooks.flatMap((p) => p.projects)
   if (editing !== null) {
     return (
-      <div className="playbooks-section" data-testid="playbooks-section">
+      <div className="settings-groups" data-testid="playbooks-section">
         <DefaultProjects suggestions={projectsUsed} />
         <PlaybookEditor
           state={editing} error={editor.error} playbooks={playbooks}
@@ -208,28 +207,27 @@ export function PlaybooksSection({ openPlaybook = null }: { openPlaybook?: strin
     deletePlaybook(p.id).catch((e: unknown) => { setError(errorMessage(e)) })
   }
   const newButton = (
-    <button className="btn primary small" data-testid="playbook-new" onClick={() => { editor.hold(opened(EMPTY_DRAFT), false) }}>New playbook…</button>
+    <button className="btn small" data-testid="playbook-new" onClick={() => { editor.hold(opened(EMPTY_DRAFT), false) }}>New playbook…</button>
   )
   return (
-    <div className="playbooks-section" data-testid="playbooks-section">
+    <div className="settings-groups" data-testid="playbooks-section">
       <DefaultProjects suggestions={projectsUsed} />
       {playbooks.length === 0 ? (
-        <div className="playbooks-empty" data-testid="playbooks-empty">
-          <p className="settings-help">
-            No playbooks yet. Make one from the instructions you keep pasting into sessions.
-          </p>
-          {newButton}
-        </div>
+        <SettingGroup title="Your playbooks">
+          <div className="settings-row playbooks-empty" data-testid="playbooks-empty">
+            <p className="settings-help">No playbooks yet. Make one from the instructions you keep pasting into sessions.</p>
+            {newButton}
+          </div>
+        </SettingGroup>
       ) : (
-        <>
-          <div className="playbooks-toolbar">{newButton}</div>
+        <SettingGroup title="Your playbooks" action={newButton} plain>
           {playbooks.map((p) => (
             <PlaybookCard
               key={p.id} playbook={p} all={playbooks} reorder={playbooks.length > 1 ? reorderOf(p.id) : null}
               onEdit={() => { editor.hold(opened(toDraft(p)), false) }} onDelete={() => { setDeleting(p) }}
             />
           ))}
-        </>
+        </SettingGroup>
       )}
       {error !== null && <span className="settings-help remote-pairing-error" role="alert">{error}</span>}
       {deleting !== null && <DeleteDialog name={deleting.name} onCancel={() => { setDeleting(null) }} onConfirm={() => { remove(deleting) }} />}

@@ -3,6 +3,7 @@ import type { ThemeSpec } from '@shared/theme/spec'
 import { Swatches, effectsLabel } from './ThemeSwatches'
 import { activateTheme } from '../state/theme'
 import { surface } from '../state/policy'
+import { SettingRow } from '../ui/SettingRows'
 import { focusAskedFor } from '../ui/focusUnlessTyping'
 
 export type Naming = null | 'save' | 'rename' | 'save-preview'
@@ -24,37 +25,12 @@ export function ThemeCurrent(
   { current, activeId, naming, name, onName, onSubmitName, onStartNaming, onCancelNaming }: Props,
 ): JSX.Element {
   return (
-    <div className="theme-current" data-testid="theme-current">
-      <div className="theme-current-head">
-        <strong data-testid="theme-current-name">{current.spec.name}</strong>
-        <Swatches spec={current.spec} />
-      </div>
-      <span className="settings-help">{effectsLabel(current.spec)}</span>
-      {naming !== null ? (
-        <form className="theme-name-form" onSubmit={(e) => { e.preventDefault(); onSubmitName() }}>
-          <input
-            ref={focusAskedFor}
-            className="search"
-            data-testid="theme-save-name"
-            value={name}
-            maxLength={60}
-            placeholder="Theme name"
-            onChange={(e) => { onName(e.target.value) }}
-            onKeyDown={(e) => {
-              if (e.key !== 'Escape') return
-              // Without this, Escape bubbles to SettingsDialog's own document-level listener and
-              // closes the whole dialog (reverting any preview) instead of just this input.
-              e.stopPropagation()
-              onCancelNaming()
-            }}
-          />
-          <button type="submit" className="btn primary small" data-testid="theme-save-confirm">
-            {naming === 'rename' ? 'Rename' : 'Save'}
-          </button>
-          <button type="button" className="btn small" onClick={onCancelNaming}>Cancel</button>
-        </form>
-      ) : (
-        <div className="theme-actions">
+    <SettingRow
+      testId="theme-current"
+      label={<span className="theme-current-head"><span data-testid="theme-current-name">{current.spec.name}</span><Swatches spec={current.spec} /></span>}
+      help={effectsLabel(current.spec)}
+      control={naming === null && (
+        <>
           <button
             className="btn small"
             data-testid="theme-reset"
@@ -77,8 +53,33 @@ export function ThemeCurrent(
               Rename
             </button>
           )}
-        </div>
+        </>
       )}
-    </div>
+    >
+      {naming !== null && (
+        <form className="theme-name-form" onSubmit={(e) => { e.preventDefault(); onSubmitName() }}>
+          <input
+            ref={focusAskedFor}
+            className="search"
+            data-testid="theme-save-name"
+            value={name}
+            maxLength={60}
+            placeholder="Theme name"
+            onChange={(e) => { onName(e.target.value) }}
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape') return
+              // Without this, Escape bubbles to SettingsDialog's own document-level listener and
+              // closes the whole dialog (reverting any preview) instead of just this input.
+              e.stopPropagation()
+              onCancelNaming()
+            }}
+          />
+          <button type="submit" className="btn primary small" data-testid="theme-save-confirm">
+            {naming === 'rename' ? 'Rename' : 'Save'}
+          </button>
+          <button type="button" className="btn quiet small" onClick={onCancelNaming}>Cancel</button>
+        </form>
+      )}
+    </SettingRow>
   )
 }

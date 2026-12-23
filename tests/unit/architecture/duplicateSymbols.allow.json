@@ -44,10 +44,6 @@
     "reason": "Unrelated: the pet spec limits and the theme spec limits, each exported from its own spec module"
   },
   {
-    "key": "MODELS",
-    "reason": "Unrelated lists: the chat composer model ids and the theme generator choices"
-  },
-  {
     "key": "TAIL_LINES",
     "reason": "Different window sizes (4 for suspend detection, 15 for activity) for different detectors"
   },

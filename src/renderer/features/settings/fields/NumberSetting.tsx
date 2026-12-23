@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { SettingRow } from '../../../ui/SettingRows'
 
 /**
  * The number-with-clamp pattern: a typed value
@@ -16,56 +17,64 @@ export interface NumberPreset {
   label: string
 }
 
-/**
- * One "Every N units" row, with optional preset buttons. Deliberately renders only the
- * `<label className="settings-inline">` plus an optional presets row — not the surrounding
- * `settings-row settings-row-indent` div — since some callers (the terminal path preview) put
- * another sibling inside that same wrapping div, and it stays owned by the section.
- */
-export function NumberSetting(
-  { testId, label, unit, min, max, value, onChange, presets, help }: {
-    testId: string
-    label: string
-    unit: string
-    min: number
-    max: number
-    value: number
-    onChange: (value: number) => void
-    presets?: NumberPreset[]
-    help?: string
-  },
-): JSX.Element {
+interface NumberProps {
+  testId: string
+  label: string
+  unit: string
+  min: number
+  max: number
+  value: number
+  onChange: (value: number) => void
+}
+
+function NumberInput({ testId, min, max, value, onChange }: Pick<NumberProps, 'testId' | 'min' | 'max' | 'value' | 'onChange'>): JSX.Element {
   return (
-    <>
+    <input
+      className="search settings-number"
+      type="number"
+      min={min}
+      max={max}
+      data-testid={testId}
+      value={value}
+      onChange={(e) => { onChange(clampInt(e.target.value, min, max)) }}
+    />
+  )
+}
+
+/** "Every N units" with optional presets, on one line: the dependent part of the switch it belongs to. */
+export function NumberSetting({ label, unit, presets, ...input }: NumberProps & { presets?: NumberPreset[] }): JSX.Element {
+  return (
+    <div className="settings-inline">
       <label className="settings-inline">
         <span>{label}</span>
-        <input
-          className="search settings-number"
-          type="number"
-          min={min}
-          max={max}
-          data-testid={testId}
-          value={value}
-          onChange={(e) => { onChange(clampInt(e.target.value, min, max)) }}
-        />
+        <NumberInput {...input} />
         <span>{unit}</span>
       </label>
-      {help !== undefined && <span className="settings-help">{help}</span>}
       {presets !== undefined && (
         <div className="settings-presets">
           {presets.map((p) => (
             <button
               key={p.value}
-              className="btn small settings-preset"
+              className="btn small quiet settings-preset"
               data-testid={p.testId}
-              data-active={value === p.value}
-              onClick={() => { onChange(p.value) }}
+              data-active={input.value === p.value}
+              onClick={() => { input.onChange(p.value) }}
             >
               {p.label}
             </button>
           ))}
         </div>
       )}
-    </>
+    </div>
+  )
+}
+
+/** A number that is a setting of its own: label and help on the left, the field and its unit on the right. */
+export function NumberRow({ label, unit, help, ...input }: NumberProps & { help: string }): JSX.Element {
+  return (
+    <SettingRow
+      as="label" label={label} help={help}
+      control={<><NumberInput {...input} /><span className="settings-unit">{unit}</span></>}
+    />
   )
 }

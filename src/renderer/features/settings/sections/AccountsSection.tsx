@@ -9,6 +9,7 @@ import {
 import { thisComputerName } from '../../../state/settingsStore'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Modal } from '../../../ui/Modal'
+import { SettingGroup, SettingRow } from '../../../ui/SettingRows'
 import { focusAskedFor } from '../../../ui/focusUnlessTyping'
 import { useOpenEdit } from '../openEdits'
 import { SignInStatus, SignInTokenEditor } from './SignInToken'
@@ -69,7 +70,7 @@ function RenameLine({ account, label, setLabel, onSave, onCancel }: {
         }}
       />
       <button className="btn primary small" data-testid={`account-rename-save-${account.id}`} disabled={label.trim() === ''} onClick={save}>Rename</button>
-      <button className="btn small" onClick={onCancel}>Cancel</button>
+      <button className="btn quiet small" onClick={onCancel}>Cancel</button>
     </span>
   )
 }
@@ -92,40 +93,48 @@ function AddAccountRow({ onLoginStarted }: { onLoginStarted: (info: NewSessionIn
     } catch (e) { setAddError(errorMessage(e)) }
   }
   const cancelAdd = (): void => { addEdit.drop(); setAddError(null) }
+  const failure = addError ?? addEdit.error
   return (
-    <div className="settings-row settings-row-stacked">
-      {adding ? (
-        <div className="account-add" data-testid="account-add-row">
-          <label className="settings-field-label" htmlFor="account-name">Account name</label>
-          <div className="account-add-line">
-            <input
-              id="account-name" className="search account-add-input"
-                data-testid="account-name"
-                value={name}
-                maxLength={MAX_LABEL}
-                placeholder="e.g. Work"
-                ref={focusAskedFor}
-                onChange={(e) => { setName(e.target.value) }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') { e.preventDefault(); void add() }
-                  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelAdd() }
-                }}
-              />
-            <button className="btn primary" data-testid="account-add-confirm" disabled={name.trim() === ''} onClick={() => { void add() }}>Add</button>
-            <button className="btn" data-testid="account-add-cancel" onClick={cancelAdd}>Cancel</button>
-          </div>
-        </div>
-      ) : (
-        <div>
-          <div className="settings-help">Run sessions as another Claude account without signing out of this one. Each account keeps its own config folder.</div>
-          <button className="btn small" data-testid="account-add" onClick={() => { addEdit.hold('', false) }}>Add account…</button>
+    <SettingRow
+      label={adding ? <label htmlFor="account-name">Account name</label> : 'Another account'}
+      help="Each account keeps its own config folder. Adding one opens its sign-in as a tab."
+      control={!adding && <button className="btn" data-testid="account-add" onClick={() => { addEdit.hold('', false) }}>Add account…</button>}
+    >
+      {adding && (
+        <div className="account-add-line" data-testid="account-add-row">
+          <input
+            id="account-name" className="search account-add-input"
+            data-testid="account-name"
+            value={name}
+            maxLength={MAX_LABEL}
+            placeholder="e.g. Work"
+            ref={focusAskedFor}
+            onChange={(e) => { setName(e.target.value) }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') { e.preventDefault(); void add() }
+              if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelAdd() }
+            }}
+          />
+          <button className="btn primary" data-testid="account-add-confirm" disabled={name.trim() === ''} onClick={() => { void add() }}>Add</button>
+          <button className="btn quiet" data-testid="account-add-cancel" onClick={cancelAdd}>Cancel</button>
         </div>
       )}
-      {(addError ?? addEdit.error) !== null && (
-        <span className="settings-help remote-pairing-error" role="alert" data-testid="account-add-error">{addError ?? addEdit.error}</span>
-      )}
-    </div>
+      {failure !== null && <span className="settings-help remote-pairing-error" role="alert" data-testid="account-add-error">{failure}</span>}
+    </SettingRow>
+  )
+}
 
+/** Under an account while there is something to show: the token editor, and what went wrong. */
+function AccountMore({ account, editingToken, onTokenDone, errors }: {
+  account: AccountInfo; editingToken: boolean; onTokenDone: () => void; errors: string[]
+}): JSX.Element {
+  return (
+    <>
+      {editingToken && <SignInTokenEditor account={account} onDone={onTokenDone} />}
+      {errors.filter((e) => e !== '').map((e) => (
+        <span key={e} className="settings-help remote-pairing-error" role="alert" data-testid={`account-error-${account.id}`}>{e}</span>
+      ))}
+    </>
   )
 }
 
@@ -168,65 +177,66 @@ export function AccountsSection({ onLoginStarted }: { onLoginStarted: (info: New
   }
 
   return (
-    <div data-testid="accounts-section">
-      {accounts.map((a) => (
-        <div className="settings-row settings-row-stacked account-row" key={a.id} data-testid={`account-${a.id}`}>
-          <div className="account-line">
-            <span className="account-who">
-              {renaming === a.id
-                ? <RenameLine
-                    account={a} label={renameEdit.value?.label ?? a.label}
-                    setLabel={(label) => { renameEdit.hold({ id: a.id, label }, label.trim() !== '' && label.trim() !== a.label) }}
-                    onSave={(label) => { void rename(a.id, label) }} onCancel={() => { setRenaming(null) }} />
-                : <strong className="account-label">{a.label}</strong>}
-              <span className="settings-help account-detail">{detail(a)}</span>
-              <SignInStatus account={a} now={now} />
-              {renaming !== a.id && tokenFor !== a.id && (
-                <button className="btn quiet small account-token-open" data-testid={`account-token-${a.id}`} onClick={() => { setTokenFor(a.id) }}>
-                  {a.signIn === null ? 'Add sign-in token…' : 'Change sign-in token…'}
-                </button>
-              )}
-            </span>
-            {renaming !== a.id && <span className="account-actions">
-              <button className="btn quiet small" data-testid={`account-rename-${a.id}`} onClick={() => { setRenaming(a.id) }}>Rename</button>
-              <button className="btn quiet small" data-testid={`account-login-${a.id}`} onClick={() => { void login(a.id) }}>Log in</button>
-              {!a.isMain && (
-                <button className="btn quiet small danger" data-testid={`account-remove-${a.id}`} onClick={() => { setRemoving(a) }}>Remove…</button>
-              )}
-            </span>}
-          </div>
-          {tokenFor === a.id && <SignInTokenEditor account={a} onDone={() => { setTokenFor(null) }} />}
-          {(errors[a.id] ?? '') !== '' && (
-            <span className="settings-help remote-pairing-error" role="alert" data-testid={`account-error-${a.id}`}>{errors[a.id]}</span>
-          )}
-          {renaming === a.id && renameEdit.error !== null && (
-            <span className="settings-help remote-pairing-error" role="alert" data-testid={`account-error-${a.id}`}>{renameEdit.error}</span>
-          )}
-        </div>
-      ))}
+    <div className="settings-groups" data-testid="accounts-section">
+      <SettingGroup title="Your accounts">
+        {accounts.map((a) => (
+          <SettingRow
+            key={a.id} testId={`account-${a.id}`}
+            label={renaming === a.id
+              ? <RenameLine
+                  account={a} label={renameEdit.value?.label ?? a.label}
+                  setLabel={(label) => { renameEdit.hold({ id: a.id, label }, label.trim() !== '' && label.trim() !== a.label) }}
+                  onSave={(label) => { void rename(a.id, label) }} onCancel={() => { setRenaming(null) }} />
+              : <span className="account-label">{a.label}</span>}
+            help={<>{detail(a)}<SignInStatus account={a} now={now} /></>}
+            control={renaming !== a.id && (
+              <span className="account-actions">
+                {tokenFor !== a.id && (
+                  <button className="btn quiet small" data-testid={`account-token-${a.id}`} onClick={() => { setTokenFor(a.id) }}>
+                    {a.signIn === null ? 'Add sign-in token…' : 'Change sign-in token…'}
+                  </button>
+                )}
+                <button className="btn quiet small" data-testid={`account-rename-${a.id}`} onClick={() => { setRenaming(a.id) }}>Rename</button>
+                <button className="btn quiet small" data-testid={`account-login-${a.id}`} onClick={() => { void login(a.id) }}>Log in</button>
+                {!a.isMain && (
+                  <button className="btn quiet small settings-destructive" data-testid={`account-remove-${a.id}`} onClick={() => { setRemoving(a) }}>Remove…</button>
+                )}
+              </span>
+            )}
+          >
+            <AccountMore
+              account={a} editingToken={tokenFor === a.id} onTokenDone={() => { setTokenFor(null) }}
+              errors={[errors[a.id] ?? '', renaming === a.id ? renameEdit.error ?? '' : '']}
+            />
+          </SettingRow>
+        ))}
+        <AddAccountRow onLoginStarted={onLoginStarted} />
+      </SettingGroup>
 
-      <label className="settings-row settings-row-stacked">
-        <strong>Default account</strong>
-        <span className="settings-help">New sessions start in this account. Open sessions keep the account they started in.</span>
-        <select
-          className="search"
-          data-testid="account-default-select"
-          value={defaultId}
-          onChange={(e) => {
-            clear('default')
-            const picked = accounts.find((a) => a.id === e.target.value)
-            if (picked === undefined) return
-            setDefaultAccount(picked.id).catch((err: unknown) => { fail('default', err) })
-          }}
+      <SettingGroup title="New sessions">
+        <SettingRow
+          as="label" label="Default account" help="New sessions start in this account. Open sessions keep the account they started in."
+          control={(
+            <select
+              className="theme-model"
+              data-testid="account-default-select"
+              value={defaultId}
+              onChange={(e) => {
+                clear('default')
+                const picked = accounts.find((a) => a.id === e.target.value)
+                if (picked === undefined) return
+                setDefaultAccount(picked.id).catch((err: unknown) => { fail('default', err) })
+              }}
+            >
+              {accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+            </select>
+          )}
         >
-          {accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-        </select>
-        {(errors.default ?? '') !== '' && (
-          <span className="settings-help remote-pairing-error" role="alert">{errors.default}</span>
-        )}
-      </label>
-
-      <AddAccountRow onLoginStarted={onLoginStarted} />
+          {(errors.default ?? '') !== '' && (
+            <span className="settings-help remote-pairing-error" role="alert">{errors.default}</span>
+          )}
+        </SettingRow>
+      </SettingGroup>
 
       {removing !== null && (
         <RemoveDialog label={removing.label} onCancel={() => { setRemoving(null) }} onConfirm={() => { void remove(removing) }} />

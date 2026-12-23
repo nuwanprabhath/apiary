@@ -90,7 +90,7 @@ describe('the updater', () => {
 
     await expect.element(page.getByTestId('settings-dialog')).toBeVisible()
     await expect.element(page.getByTestId('settings-nav-updates')).toHaveAttribute('data-active', 'true')
-    await expect.element(page.getByTestId('settings-pane')).toMatchTextContent('How Apiary keeps itself up to date')
+    await expect.element(page.getByTestId('settings-dialog')).toMatchTextContent('How Apiary keeps itself up to date')
   })
 
   it('an unsigned build offers to download, and says why it cannot install by itself', async () => {

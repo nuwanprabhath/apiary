@@ -16,14 +16,15 @@ async function openResidents(): Promise<Awaited<ReturnType<typeof renderApp>>['f
 }
 
 describe('erasing what a resident keeps', () => {
-  it('Scout\'s card has a danger button that asks first; Cancel does nothing', async () => {
+  it('Scout\'s card has a button that asks first, in red; Cancel does nothing', async () => {
     const fake = await openResidents()
     expect(eraseButton()!.textContent).toBe('Erase stored data')
-    expect(eraseButton()!.classList.contains('danger')).toBe(true)
+    expect(eraseButton()!.classList.contains('settings-destructive')).toBe(true)
     await userEvent.click(eraseButton()!)
     await until(() => document.querySelector('[data-testid="resident-confirm-dialog"]') !== null)
     const dialog = document.querySelector('[data-testid="resident-confirm-dialog"]')!
     expect(dialog.textContent).toContain('Erase stored data for Scout?')
+    expect(dialog.querySelector('[data-testid="resident-confirm-ok"]')!.classList.contains('danger')).toBe(true)
     expect(dialog.textContent).toContain('Nothing in GitLab changes')
     await userEvent.click(document.querySelector<HTMLElement>('[data-testid="resident-confirm-cancel"]')!)
     await until(() => document.querySelector('[data-testid="resident-confirm-dialog"]') === null)

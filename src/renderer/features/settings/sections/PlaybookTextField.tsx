@@ -32,7 +32,7 @@ export function PlaybookTextField({ text, onChange }: { text: string; onChange: 
   const layer = useRef<HTMLDivElement>(null)
   const fillIns = parseFillIns(text)
   return (
-    <div className="playbook-field">
+    <div className="settings-row playbook-field">
       <label className="settings-field-label" htmlFor="playbook-text">Instructions</label>
       <div className="playbook-text-wrap">
         {/* A trailing newline keeps the layer as tall as the textarea when the text ends in one. */}

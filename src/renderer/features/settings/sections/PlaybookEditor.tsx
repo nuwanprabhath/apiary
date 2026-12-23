@@ -17,7 +17,7 @@ export const EMPTY_DRAFT: PlaybookDraft = { id: null, name: '', when: '', text: 
 
 function ModeCards({ mode, onChange }: { mode: PlaybookMode; onChange: (mode: PlaybookMode) => void }): JSX.Element {
   return (
-    <div className="playbook-field">
+    <div className="settings-row playbook-field">
       <span className="settings-field-label" id="playbook-mode-label">Mode</span>
       <div className="playbook-modes" role="radiogroup" aria-labelledby="playbook-mode-label">
         {PLAYBOOK_MODES.map((m) => (
@@ -57,7 +57,7 @@ function EditorProjects({ state, defaults, suggestions, onChange }: {
   const { draft, choosing } = state
   if (defaults.length > 0 && draft.projects.length === 0 && !choosing) {
     return (
-      <div className="playbook-field" data-testid="playbook-projects-default">
+      <div className="settings-row playbook-field" data-testid="playbook-projects-default">
         <span className="settings-field-label">Projects</span>
         <span className="playbook-projects-default-line">
           <span className="settings-help playbook-projects-default-text" title={defaults.join(', ')}>Uses the default projects ({defaults.join(', ')})</span>
@@ -131,7 +131,7 @@ export function PlaybookEditor(
       <div className="playbook-editor-head">
         <h3 className="playbook-editor-title">{isNew ? 'New playbook' : `Edit ${initial.name}`}</h3>
         <div className="playbook-editor-actions">
-          <button type="button" className="btn" data-testid="playbook-cancel" onClick={onDone}>Cancel</button>
+          <button type="button" className="btn quiet" data-testid="playbook-cancel" onClick={onDone}>Cancel</button>
           <button
             type="button" className="btn primary" data-testid="playbook-save"
             disabled={errors.length > 0 || saving} onClick={() => { void save() }}
@@ -145,43 +145,45 @@ export function PlaybookEditor(
           {shown.map((e) => <span key={e} className="settings-help remote-pairing-error">{e}</span>)}
         </div>
       )}
-      {isNew && playbooks.length > 0 && (
-        <label className="playbook-field">
-          <span className="settings-field-label">Copy from…</span>
-          <select
-            className="theme-model playbook-input"
-            data-testid="playbook-copy-from"
-            value=""
-            onChange={(e) => {
-              const from = playbooks.find((p) => p.id === e.target.value)
-              if (from !== undefined) change({ when: from.when, text: from.text, mode: from.mode, projects: [...from.projects] })
-            }}
-          >
-            <option value="">Start from nothing</option>
-            {playbooks.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+      <div className="settings-card">
+        {isNew && playbooks.length > 0 && (
+          <label className="settings-row playbook-field">
+            <span className="settings-field-label">Copy from…</span>
+            <select
+              className="theme-model playbook-input"
+              data-testid="playbook-copy-from"
+              value=""
+              onChange={(e) => {
+                const from = playbooks.find((p) => p.id === e.target.value)
+                if (from !== undefined) change({ when: from.when, text: from.text, mode: from.mode, projects: [...from.projects] })
+              }}
+            >
+              <option value="">Start from nothing</option>
+              {playbooks.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
+        )}
+        <label className="settings-row playbook-field">
+          <span className="settings-field-label">Name</span>
+          <input
+            className="search playbook-input" data-testid="playbook-name" maxLength={PLAYBOOK_LIMITS.name} value={draft.name}
+            placeholder="e.g. Review my MR" ref={isNew ? focusAskedFor : undefined}
+            onChange={(e) => { change({ name: e.target.value }) }}
+          />
         </label>
-      )}
-      <label className="playbook-field">
-        <span className="settings-field-label">Name</span>
-        <input
-          className="search playbook-input" data-testid="playbook-name" maxLength={PLAYBOOK_LIMITS.name} value={draft.name}
-          placeholder="e.g. Review my MR" ref={isNew ? focusAskedFor : undefined}
-          onChange={(e) => { change({ name: e.target.value }) }}
-        />
-      </label>
-      <label className="playbook-field">
-        <span className="settings-field-label">When</span>
-        <input
-          className="search playbook-input" data-testid="playbook-when" maxLength={PLAYBOOK_LIMITS.when} value={draft.when}
-          placeholder="e.g. Right after creating an MR"
-          onChange={(e) => { change({ when: e.target.value }) }}
-        />
-        <span className="settings-help">The moment it is for, in your words. The session matches its work against it.</span>
-      </label>
-      <ModeCards mode={draft.mode} onChange={(mode) => { change({ mode }) }} />
-      <EditorProjects state={state} defaults={defaults} suggestions={suggestions} onChange={changeState} />
-      <PlaybookTextField text={draft.text} onChange={(text) => { change({ text }) }} />
+        <label className="settings-row playbook-field">
+          <span className="settings-field-label">When</span>
+          <span className="settings-help">The moment it is for, in your words. The session matches its work against it.</span>
+          <input
+            className="search playbook-input" data-testid="playbook-when" maxLength={PLAYBOOK_LIMITS.when} value={draft.when}
+            placeholder="e.g. Right after creating an MR"
+            onChange={(e) => { change({ when: e.target.value }) }}
+          />
+        </label>
+        <ModeCards mode={draft.mode} onChange={(mode) => { change({ mode }) }} />
+        <EditorProjects state={state} defaults={defaults} suggestions={suggestions} onChange={changeState} />
+        <PlaybookTextField text={draft.text} onChange={(text) => { change({ text }) }} />
+      </div>
     </div>
   )
 }

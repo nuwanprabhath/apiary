@@ -166,8 +166,11 @@ button:not([class]) {
   cursor: pointer;
 }
 
-/* A pill switch (ui/Switch.tsx): the knob slides, and holds still under reduced motion. */
-.ui-switch {
+/*
+ * A pill switch (ui/Switch.tsx), or a native checkbox drawn as one (ui/SettingRows.tsx): the knob
+ * slides, and holds still under reduced motion.
+ */
+.ui-switch, input[type="checkbox"].ui-switch {
   position: relative;
   display: inline-block;
   flex: none;
@@ -192,6 +195,7 @@ button:not([class]) {
   background: var(--muted);
   transition: transform 120ms ease, background-color 120ms ease;
 }
-.ui-switch[data-checked="true"] { border-color: var(--accent); background: var(--accent); }
+.ui-switch[data-checked="true"], input[type="checkbox"].ui-switch:checked { border-color: var(--accent); background: var(--accent); }
+input[type="checkbox"].ui-switch::before { content: none; }
 .ui-switch[data-checked="true"]::after { background: var(--accent-contrast); transform: translateX(var(--switch-knob)); }
 @media (prefers-reduced-motion: reduce) { .ui-switch::after { transition: none; } }

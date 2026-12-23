@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
 import type { AppSettingsPayload, PluginInfoPayload } from '@shared/api'
+import { SettingGroup, SettingRow, SwitchBox } from '../../../ui/SettingRows'
 import { PluginField } from '../fields/PluginField'
 
 /**
@@ -15,8 +16,9 @@ export function PluginsSection(
     plugins: PluginInfoPayload[]
   },
 ): JSX.Element {
+  if (plugins.length === 0) return <p className="empty">No plugins are installed.</p>
   return (
-    <>
+    <SettingGroup>
       {plugins.map((plugin) => {
         const enabled = draft.plugins[plugin.id] ?? plugin.enabled
         const values = { ...plugin.values, ...draft.pluginSettings[plugin.id] }
@@ -29,27 +31,17 @@ export function PluginsSection(
           })
         }
         return (
-          <div className="settings-plugin" key={plugin.id} data-testid={`plugin-${plugin.id}`}>
-            <label className="settings-row">
-              <input
-                type="checkbox"
-                data-testid={`setting-plugin-${plugin.id}`}
-                checked={enabled}
-                onChange={(e) => { patch({
-                  plugins: { ...draft.plugins, [plugin.id]: e.target.checked },
-                }) }}
+          <SettingRow
+            key={plugin.id} testId={`plugin-${plugin.id}`} as="label"
+            label={plugin.name} help={plugin.description}
+            control={(
+              <SwitchBox
+                testId={`setting-plugin-${plugin.id}`} checked={enabled}
+                onChange={(on) => { patch({ plugins: { ...draft.plugins, [plugin.id]: on } }) }}
               />
-              <span>
-                <strong>{plugin.name}</strong>
-                {plugin.description !== null && (
-                  <span className="settings-help">{plugin.description}</span>
-                )}
-              </span>
-            </label>
-
-            {/* A plugin's own settings sit under it, indented, and only while it is on:
-                configuring something switched off is a question nobody asked. */}
-            {enabled && plugin.fields.map((field) => (
+            )}
+            // Only while it is on: configuring something switched off is a question nobody asked.
+            dependent={enabled && plugin.fields.length > 0 && plugin.fields.map((field) => (
               <PluginField
                 key={field.key}
                 pluginId={plugin.id}
@@ -58,11 +50,9 @@ export function PluginsSection(
                 onChange={(value) => { setValue(field.key, value) }}
               />
             ))}
-          </div>
+          />
         )
       })}
-
-      {plugins.length === 0 && <p className="empty">No plugins are installed.</p>}
-    </>
+    </SettingGroup>
   )
 }

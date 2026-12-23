@@ -1,34 +1,32 @@
 import type { JSX, ReactNode } from 'react'
+import { SettingRow, SwitchBox } from '../../../ui/SettingRows'
 
-/**
- * The checkbox-row markup: a checkbox, a bold label
- * and a help sentence underneath. `dataDisabled` is separate from `disabled` because exactly one
- * caller (the terminal section's "shorten the path" row) puts a `data-disabled` attribute on the
- * row itself for CSS to dim it, and every other row has no such attribute at all — passing
- * `undefined` here (the default) omits it exactly as the rows that never set it always have.
- */
-export function CheckboxSetting(
-  { testId, label, help, checked, onChange, disabled, dataDisabled }: {
-    testId: string
-    label: ReactNode
-    help: ReactNode
-    checked: boolean
-    onChange: (checked: boolean) => void
-    disabled?: boolean
-    dataDisabled?: boolean
-  },
-): JSX.Element {
+interface Props {
+  testId: string
+  label: ReactNode
+  help: ReactNode
+  checked: boolean
+  onChange: (checked: boolean) => void
+  disabled?: boolean
+}
+
+/** An on/off setting: its row is the checkbox's label. `dependent` are the settings that need it, inside its row. */
+export function CheckboxSetting({ testId, label, help, checked, onChange, disabled, dependent }: Props & { dependent?: ReactNode }): JSX.Element {
   return (
-    <label className="settings-row" data-disabled={dataDisabled}>
-      <input
-        type="checkbox"
-        data-testid={testId}
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => { onChange(e.target.checked) }}
-      />
-      <span>
-        <strong>{label}</strong>
+    <SettingRow
+      as="label" label={label} help={help} disabled={disabled} dependent={dependent}
+      control={<SwitchBox testId={testId} checked={checked} disabled={disabled} onChange={onChange} />}
+    />
+  )
+}
+
+/** One of a list to tick in a dialog (a consent, a suggestion): a box before its words, not a switch. */
+export function TickOption({ testId, label, help, checked, onChange }: Props): JSX.Element {
+  return (
+    <label className="settings-tick">
+      <input type="checkbox" data-testid={testId} checked={checked} onChange={(e) => { onChange(e.target.checked) }} />
+      <span className="settings-row-text">
+        <strong className="settings-label">{label}</strong>
         <span className="settings-help">{help}</span>
       </span>
     </label>

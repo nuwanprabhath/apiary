@@ -16,30 +16,27 @@ type Patch = (fields: Partial<AppSettingsPayload>) => void
  */
 export function RemoteAccessSetting({ draft, patch }: { draft: AppSettingsPayload; patch: Patch }): JSX.Element {
   return (
-    <>
-      <CheckboxSetting
-        testId="setting-remote-access"
-        checked={draft.remoteAccess}
-        onChange={(checked) => { patch({ remoteAccess: checked }) }}
-        label="Allow remote access over SSH"
-        help={(
-          <>
-            Your other Mac or PC connects with File → Open Remote Session, over SSH. Apiary opens
-            no network port.
-          </>
-        )}
-      />
-      <CheckboxSetting
-        testId="setting-remote-pairing"
-        checked={draft.remoteAccessPairing}
-        onChange={(checked) => { patch({ remoteAccessPairing: checked }) }}
-        label="Also require a pairing code"
-        help="SSH stays the sign-in. The code is an extra the other machine has to know."
-      />
-      <ServerFailure />
-      {draft.remoteAccessPairing && <PairingCode />}
-      <ConnectedClients patch={patch} />
-    </>
+    <CheckboxSetting
+      testId="setting-remote-access"
+      checked={draft.remoteAccess}
+      onChange={(checked) => { patch({ remoteAccess: checked }) }}
+      label="Allow remote access over SSH"
+      help="Your other Mac or PC connects with File → Open Remote Session, over SSH. Apiary opens no network port."
+      dependent={(
+        <>
+          <ServerFailure />
+          <ConnectedClients patch={patch} />
+          <CheckboxSetting
+            testId="setting-remote-pairing"
+            checked={draft.remoteAccessPairing}
+            onChange={(checked) => { patch({ remoteAccessPairing: checked }) }}
+            label="Also require a pairing code"
+            help="SSH stays the sign-in. The code is an extra the other machine has to know."
+            dependent={draft.remoteAccessPairing && <PairingCode />}
+          />
+        </>
+      )}
+    />
   )
 }
 
@@ -48,9 +45,7 @@ function ServerFailure(): JSX.Element | null {
   const server = useRemoteServerState()
   if (server.state !== 'failed') return null
   return (
-    <div className="settings-row settings-row-indent" data-testid="remote-server-failure">
-      <span className="settings-help remote-pairing-error" role="alert">{server.message}</span>
-    </div>
+    <span className="settings-help remote-pairing-error" role="alert" data-testid="remote-server-failure">{server.message}</span>
   )
 }
 
@@ -70,7 +65,7 @@ function PairingCode(): JSX.Element {
     newPairingCode().then((c) => { setCode(c); setLoadFailed(false); setCopied(false) }, (thrown: unknown) => { setError(remoteFailureText(thrown)) })
   }
   return (
-    <div className="settings-row settings-row-indent" data-testid="remote-pairing">
+    <div className="settings-field" data-testid="remote-pairing">
       <div className="remote-pairing-line">
         <code className="remote-pairing-code" data-testid="remote-pairing-code">{code ?? (loadFailed ? '—' : '…')}</code>
         <button
@@ -113,7 +108,7 @@ function ConnectedClients({ patch }: { patch: Patch }): JSX.Element | null {
     )
   }
   return (
-    <div className="settings-row settings-row-indent" data-testid="remote-clients">
+    <div className="settings-field" data-testid="remote-clients">
       {clients.map((c) => (
         <span className="remote-client" key={c.id} data-testid="remote-client">
           Connected now: {c.client} (since {clockTime(c.connectedAt)})

@@ -1,44 +1,36 @@
 /* Settings → Themes. */
-.themes-section { display: flex; flex-direction: column; gap: var(--space-lg); }
-.theme-current {
-  display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-ml) var(--space-lg);
-  border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--bg);
-}
-.theme-current-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-ml); }
+.theme-current-head { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-ml); }
 .theme-actions, .theme-name-form { display: flex; gap: var(--space-sm); flex-wrap: wrap; align-items: center; }
-.theme-name-form .search { flex: 1; min-width: 160px; }
+.settings-dialog .theme-name-form .search { flex: 1; width: auto; min-width: 160px; }
 .theme-swatches { display: inline-flex; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border); flex: none; }
 /* stylelint-disable-next-line declaration-property-value-disallowed-list -- a colour swatch, not a control */
 .theme-swatch { width: 14px; height: 14px; }
 .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-md); }
 .theme-card-wrap { position: relative; }
 .theme-card {
-  width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-sm);
-  padding: var(--space-ml); border: 1px solid var(--border); border-radius: var(--radius-panel);
-  background: var(--control-bg); color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  width: 100%; height: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-xs);
+  padding: var(--space-ml) var(--space-lg); border: 0; border-radius: var(--radius-panel);
+  background: var(--settings-card-bg); color: var(--text); font: inherit; text-align: left; cursor: pointer;
 }
-.theme-card:hover { background: var(--control-bg-hover); }
-.theme-card[data-active="true"] { border-color: var(--accent); box-shadow: var(--focus-ring); }
+.theme-card:hover { background: var(--settings-fill); }
+.theme-card:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.theme-card[data-active="true"] { background: var(--settings-fill); box-shadow: var(--settings-chosen); }
 .theme-card-name { font-weight: 600; }
 .theme-card-effects { color: var(--muted); font-size: 11px; }
 .theme-card-actions { position: absolute; top: 6px; right: 6px; display: none; gap: 2px; }
 .theme-card-action { min-height: var(--control-height-sm); padding: 0 var(--space-xs); }
 .theme-card-action svg { width: var(--icon-size-sm); height: var(--icon-size-sm); }
 .theme-card-wrap:hover .theme-card-actions, .theme-card-wrap:focus-within .theme-card-actions { display: flex; }
-.theme-intensity { align-items: center; justify-content: space-between; }
-.theme-intensity input[type="range"] { accent-color: var(--accent); width: 160px; }
 
 /* The working animation (BusyAnimationRows): cards like the theme grid, each animating live, and
  * colour chips. The radios are hidden; the card or chip around one is what shows it is chosen. */
-.busy-settings { gap: var(--space-md); }
-.busy-choices { align-self: stretch; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--space-md); }
+.busy-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--space-md); }
 .busy-choice {
   display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-xs);
-  padding: var(--space-ml); border: 1px solid var(--border); border-radius: var(--radius-panel);
-  background: var(--control-bg); cursor: pointer;
+  padding: var(--space-ml); border-radius: var(--radius-panel); background: var(--settings-card-bg); cursor: pointer;
 }
-.busy-choice:hover { background: var(--control-bg-hover); }
-.busy-choice[data-active="true"] { border-color: var(--accent); box-shadow: var(--focus-ring); }
+.busy-choice:hover { background: var(--settings-fill); }
+.busy-choice[data-active="true"] { background: var(--settings-fill); box-shadow: var(--settings-chosen); }
 /* The stage is sized from the glyph's own font, so a larger preview stays in proportion. */
 .busy-choice-preview { display: grid; place-items: center; width: 100%; height: 1.4em; font-size: 40px; }
 .busy-choice-name { font-weight: 600; }
@@ -47,11 +39,10 @@
 .busy-color {
   display: inline-flex; align-items: center; gap: var(--space-sm);
   min-height: var(--control-height-sm); padding: 0 var(--space-ml);
-  border: 1px solid var(--border); border-radius: var(--radius-pill);
-  background: var(--control-bg); cursor: pointer;
+  border-radius: var(--radius-control); cursor: pointer;
 }
-.busy-color:hover { background: var(--control-bg-hover); }
-.busy-color[data-active="true"] { border-color: var(--accent); }
+.busy-color:hover { background: var(--settings-card-bg); }
+.busy-color[data-active="true"] { background: var(--settings-fill); }
 .busy-choice:has(input:focus-visible), .busy-color:has(input:focus-visible) { outline: none; box-shadow: var(--focus-ring); }
 .busy-swatch { display: inline-flex; gap: 2px; }
 .busy-swatch-dot { width: var(--dot-size); height: var(--dot-size); border-radius: 50%; background: var(--busy-color); }
@@ -65,8 +56,6 @@
 .modal, .context-menu, .git-menu, .hover-card, .info-card, .notification, .layout-picker, .branch-switcher, .ref-copy {
   background: linear-gradient(var(--bg-panel), var(--bg-panel)), var(--bg);
 }
-.theme-describe { display: flex; flex-direction: column; gap: var(--space-sm); }
-.theme-describe-label { display: flex; flex-direction: column; gap: 2px; }
 .theme-describe-input {
   /* stylelint-disable-next-line declaration-property-value-disallowed-list -- the theme description box's minimum height: a few lines of text */
   width: 100%; resize: vertical; min-height: 44px; padding: var(--space-md) var(--control-padding-x); font: inherit;
@@ -79,7 +68,7 @@
 .theme-error { color: var(--danger); margin: 0; }
 .theme-preview-bar {
   display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-ml) var(--space-lg);
-  border: 1px solid var(--accent); border-radius: var(--radius-panel); background: var(--bg);
+  border-radius: var(--radius-panel); background: var(--settings-card-bg); box-shadow: var(--settings-chosen);
 }
 .theme-note { color: var(--warning); }
 .theme-actions-spacer { flex: 1; }

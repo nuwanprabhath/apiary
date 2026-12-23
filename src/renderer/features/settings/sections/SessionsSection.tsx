@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 import type { AppSettingsPayload } from '@shared/api'
 import { SETTINGS } from '@shared/settings/schema'
+import { SettingGroup } from '../../../ui/SettingRows'
 import { CheckboxSetting } from '../fields/CheckboxSetting'
 import { NumberSetting } from '../fields/NumberSetting'
 
@@ -13,37 +14,21 @@ export function SessionsSection(
   const intervalEnabled = draft.autoImportIntervalMinutes !== null
 
   return (
-    <>
+    <SettingGroup>
       <CheckboxSetting
         testId="setting-auto-import-all"
         checked={draft.autoImportAll}
         onChange={(checked) => { patch({ autoImportAll: checked }) }}
         label="Automatically import all sessions"
-        help={(
-          <>
-            Every session Apiary discovers is imported without being picked by hand —
-            on startup, and whenever it rescans. The import dialog stays available, but
-            there will be nothing left in it to choose.
-          </>
-        )}
+        help="Every session Apiary finds is added without you picking it, on startup and at each rescan. The import dialog stays, with nothing left in it to choose."
       />
-
       <CheckboxSetting
         testId="setting-auto-import-interval-enabled"
         checked={intervalEnabled}
         onChange={(checked) => { patch({ autoImportIntervalMinutes: checked ? 5 : null }) }}
         label="Check for new sessions periodically"
-        help={(
-          <>
-            Apiary already notices session files as they change. This is for the rest:
-            a session you start in a terminal outside the app shows up on its own,
-            rather than only when you press Refresh.
-          </>
-        )}
-      />
-
-      {intervalEnabled && (
-        <div className="settings-row settings-row-indent">
+        help="Apiary already notices session files as they change. This also finds sessions you start in a terminal outside the app, without pressing Refresh."
+        dependent={intervalEnabled && (
           <NumberSetting
             testId="setting-auto-import-interval"
             label="Every"
@@ -56,8 +41,8 @@ export function SessionsSection(
               value: m, testId: `setting-interval-preset-${String(m)}`, label: `${String(m)}m`,
             }))}
           />
-        </div>
-      )}
-    </>
+        )}
+      />
+    </SettingGroup>
   )
 }

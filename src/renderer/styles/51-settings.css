@@ -1,0 +1,142 @@
+/*
+ * The settings page: a full-height column of sections beside one pane that scrolls. The header, the
+ * column and the footer hold still, and the dialog is one size whatever section is open. SECTIONS in
+ * features/settings/registry.tsx drives both halves, so a new section needs no layout of its own.
+ */
+.settings-dialog {
+  display: flex;
+  width: min(var(--settings-width), calc(100vw - 2 * var(--settings-margin)));
+  height: min(var(--settings-height), calc(100vh - 2 * var(--settings-margin)));
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+}
+.settings-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: var(--settings-nav-width);
+  min-height: 0;
+  background: var(--settings-nav-bg);
+}
+.settings-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.settings-dialog .settings-dialog-title { flex: none; margin: 0; padding: var(--space-xl) var(--space-xl) var(--space-ml); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+
+/* The sections. The search field holds still above them and they scroll when the window is short. */
+.settings-nav { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.settings-search { flex: none; display: flex; align-items: center; gap: var(--space-xs); padding: 0 var(--space-ml) var(--space-md); }
+.settings-search-clear {
+  flex: none; display: flex; align-items: center; justify-content: center;
+  width: var(--icon-button-size-sm); height: var(--icon-button-size-sm); padding: 0;
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer;
+}
+.settings-search-clear:hover, .settings-search-clear:focus-visible { background: var(--hover); color: var(--text); }
+.settings-search-clear svg { width: var(--icon-size-sm); height: var(--icon-size-sm); display: block; }
+.settings-nav-list { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-xs) var(--space-ml) var(--space-ml); }
+.settings-nav-group { display: flex; flex-direction: column; gap: 1px; }
+.settings-nav-group + .settings-nav-group { margin-top: var(--space-ml); }
+.settings-nav-heading { padding: 0 var(--space-sm) 2px; color: var(--muted); font-size: 11px; }
+.settings-nav-item {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm);
+  width: 100%; min-height: var(--control-height-sm); padding: 0 var(--space-sm);
+  border: 0; border-radius: var(--radius-control); background: transparent;
+  color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.settings-nav-item:hover { background: var(--settings-card-bg); }
+.settings-nav-item[data-active="true"] { background: var(--settings-fill); font-weight: 600; }
+.settings-nav-item:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* Opening the dialog puts focus on the open section. Its ring waits for a key that moves through the sections. */
+.settings-nav[data-keyed="false"] .settings-nav-item[data-active="true"]:focus-visible { box-shadow: none; }
+.settings-nav-count { color: var(--muted); font-weight: 400; font-size: 12px; }
+
+.settings-head { flex: none; padding: var(--space-xl) var(--space-2xl) var(--space-ml); }
+.settings-title { margin: 0; font-size: 15px; font-weight: 600; }
+.settings-dialog .settings-blurb { margin: 2px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.settings-pane { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; padding: var(--space-xs) var(--space-2xl) var(--space-2xl); }
+.settings-foot { flex: none; margin: 0; padding: var(--space-ml) var(--space-2xl); border-top: 1px solid var(--border); }
+/* Whose settings, in a remote window: the Chat | Terminal pill above the section's title. */
+.settings-machine-switch { align-self: flex-start; width: max-content; max-width: 100%; margin: var(--space-xl) var(--space-2xl) 0; }
+.settings-screen-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); margin: var(--space-xl) 0 0; }
+
+/* Groups of rows. A group is a soft filled card; the only lines are the hairlines between its rows. */
+.settings-groups, .settings-pane { display: flex; flex-direction: column; gap: var(--space-xl); }
+.settings-pane > * { flex: none; }
+.settings-group { display: flex; flex-direction: column; gap: var(--space-sm); min-width: 0; }
+.settings-group-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-xl); padding: 0 var(--space-lg); }
+.settings-group-head > .btn { flex: none; }
+.settings-group-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.settings-group-title { margin: 0; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.settings-card { min-width: 0; border-radius: var(--radius-panel); background: var(--settings-card-bg); }
+
+.settings-row { min-width: 0; padding: var(--space-md) var(--space-lg); }
+ul + .settings-row, .settings-row + .settings-row { border-top: 1px solid var(--settings-hairline); }
+.settings-row-main { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-xs) var(--space-xl); }
+label.settings-row-main { cursor: pointer; }
+/* The label's line is as tall as a control, so the control beside it is centred on that line whatever the help below runs to. */
+.settings-row-text { flex: 1 1 160px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.settings-label { padding: calc((var(--control-height) - 1lh) / 2) 0; font-size: 13px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.settings-label:has(+ .settings-help) { padding-bottom: 0; }
+.settings-help { max-width: 60ch; color: var(--muted); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.settings-row-control { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-xs) var(--space-md); min-width: 0; max-width: 100%; min-height: var(--control-height); }
+.settings-row-wide { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-sm); margin-top: var(--space-sm); }
+.settings-row-wide:empty { display: none; }
+.settings-row-wide > .btn { align-self: flex-start; }
+.settings-row-dependent { display: flex; flex-direction: column; gap: var(--space-xs); margin-top: var(--space-xs); padding-left: var(--space-xl); }
+.settings-row-dependent .settings-row { padding: var(--space-xs) 0 0; }
+.settings-row-dependent .settings-row + .settings-row { border-top: 0; }
+.settings-dependents { display: flex; flex-direction: column; gap: var(--space-xs); }
+.settings-row[data-disabled] .settings-label, .settings-dependents[data-disabled="true"] { color: var(--muted); }
+.settings-row[data-disabled] label { cursor: default; }
+.settings-note { margin: 0; padding: 0 var(--space-lg); }
+.settings-needs-you { color: var(--warning); }
+
+/* A box to tick in a dialog, before its words. */
+.settings-tick { display: flex; align-items: flex-start; gap: var(--space-ml); padding: var(--space-md) 0; cursor: pointer; }
+.settings-tick + .settings-tick { border-top: 1px solid var(--settings-hairline); }
+.settings-tick input { margin-top: calc((var(--control-height) - 15px) / 2); }
+
+/* Controls. A choice or a button is a soft fill; only a field to type in has a border. */
+.settings-dialog .theme-model { max-width: 100%; }
+.settings-dialog .theme-model:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.settings-dialog .settings-main .theme-model:not([type="date"]),
+.settings-dialog .settings-pane .btn:not(.primary, .quiet, .danger) { border-color: transparent; background-color: var(--settings-fill); }
+.settings-dialog .settings-pane .btn:not(.primary, .quiet, .danger):hover:not(:disabled) { background-color: var(--settings-fill-hover); }
+.settings-dialog .search { width: 100%; min-width: 0; margin: 0; }
+.settings-dialog .settings-search .search { font-size: 12px; }
+.settings-dialog .settings-number { flex: none; width: 72px; }
+.settings-dialog .settings-short { flex: 0 1 auto; width: 220px; }
+.settings-dialog code { color: inherit; }
+.settings-dialog .settings-pane .btn.settings-destructive:hover:not(:disabled) { color: var(--danger); }
+/* The off track is a fill, so an off switch is as easy to find as an on one. */
+.settings-dialog .ui-switch:not([data-checked="true"]) { border-color: transparent; background: var(--settings-fill-hover); }
+.settings-range { width: 160px; accent-color: var(--accent); }
+.settings-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); }
+.settings-unit { color: var(--muted); }
+.settings-line { display: block; }
+.settings-presets { display: flex; flex-wrap: wrap; gap: 2px; }
+.settings-dialog .settings-pane .settings-preset[data-active="true"] { background: var(--settings-fill); color: var(--text); }
+.settings-field { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
+.settings-field-label { font-size: 13px; font-weight: 500; }
+
+/* The worked example under "keep the last N folders", and a path to copy: values, not prose. */
+.settings-preview code, .settings-path { font-family: var(--font-mono); font-size: 12px; color: var(--text); }
+.settings-path { display: block; user-select: text; word-break: break-all; }
+
+.settings-result-heading { margin: 0; padding: 0 var(--space-lg); font-size: 12px; font-weight: 600; }
+/* Search results: the rows a section has, each a button that goes there. */
+.settings-result { display: flex; flex-direction: column; gap: 1px; width: 100%; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.settings-result .settings-row-text { flex: none; }
+.settings-result:hover { background: var(--settings-card-bg); }
+.settings-result:focus-visible { outline: none; box-shadow: inset var(--focus-ring); border-radius: var(--radius-panel); }
+.settings-mark { border-radius: var(--radius-xs); background: color-mix(in sRGB, var(--accent) 30%, transparent); color: var(--text); }
+.settings-dialog .settings-no-results { margin: 0; }
+.settings-pane [data-found] { transition: background-color 0.3s; }
+.settings-pane [data-found="true"] { border-radius: var(--radius-panel); background: var(--settings-fill); }
+
+@media (width <= 640px) {
+  .settings-dialog { --settings-nav-width: 148px; }
+  .settings-head { padding-inline: var(--space-lg); }
+  .settings-pane { padding-inline: var(--space-lg); }
+  .settings-foot { padding-inline: var(--space-lg); }
+  .settings-machine-switch { margin-inline: var(--space-lg); }
+}

@@ -9,6 +9,7 @@ import type { ApiaryApi, SavedTheme, ThemeOptions, ThemeState } from '@shared/ap
 import { clamp, isFiniteNumber, isOneOf } from '@shared/guards'
 import { BUILTIN_THEMES } from '@shared/theme/builtins'
 import { THEME_MODELS } from '@shared/theme/models'
+import { DAYLIGHT_MODES } from '@shared/theme/state'
 import { validateTheme } from '@shared/theme/validate'
 import type { Env } from './state'
 import { must } from '../must'
@@ -73,6 +74,7 @@ export function themesApi(env: Env): ThemesApi {
       if (typeof o.animated === 'boolean') options.animated = o.animated
       if (isFiniteNumber(o.intensity)) options.intensity = clamp(o.intensity, 0, 1)
       if (isOneOf(THEME_MODELS, o.model)) options.model = o.model
+      if (isOneOf(DAYLIGHT_MODES, o.daylight)) options.daylight = o.daylight
       set({ ...state.theme, options })
     },
     themeGenerate: async (request) => {
