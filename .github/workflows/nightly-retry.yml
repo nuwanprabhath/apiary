@@ -1,0 +1,29 @@
+# Runs a nightly again when its Mac never came: GitHub gave up looking for one on five nights in
+# December 2026, and each was reported as a failure with nothing wrong in Apiary.
+name: Nightly retry
+
+on:
+  workflow_run:
+    workflows: [Nightly e2e]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.event == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: node scripts/nightly-retry.mjs "$RUN_ID"
