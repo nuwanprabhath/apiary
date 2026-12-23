@@ -33,7 +33,7 @@
 .settings-search-clear:hover, .settings-search-clear:focus-visible { background: var(--hover); color: var(--text); }
 .settings-search-clear svg { width: var(--icon-size-sm); height: var(--icon-size-sm); display: block; }
 .settings-nav-list { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-xs) var(--space-ml) var(--space-ml); }
-.settings-nav-group { display: flex; flex-direction: column; gap: 1px; }
+.settings-nav-group { display: flex; flex-direction: column; gap: var(--row-gap); }
 .settings-nav-group + .settings-nav-group { margin-top: var(--space-ml); }
 .settings-nav-heading { padding: 0 var(--space-sm) 2px; color: var(--muted); font-size: 11px; }
 .settings-nav-item {
@@ -44,9 +44,9 @@
 }
 .settings-nav-item:hover { background: var(--settings-card-bg); }
 .settings-nav-item[data-active="true"] { background: var(--settings-fill); font-weight: 600; }
-.settings-nav-item:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* Opening the dialog puts focus on the open section. Its ring waits for a key that moves through the sections. */
-.settings-nav[data-keyed="false"] .settings-nav-item[data-active="true"]:focus-visible { box-shadow: none; }
+.settings-nav[data-keyed="false"] .settings-nav-item[data-active="true"]:focus-visible { outline: none; }
+.settings-nav-list > .settings-nav-item + .settings-nav-item { margin-top: var(--row-gap); }
 .settings-nav-count { color: var(--muted); font-weight: 400; font-size: 12px; }
 
 .settings-head { flex: none; padding: var(--space-xl) var(--space-2xl) var(--space-ml); }
@@ -97,7 +97,6 @@ label.settings-row-main { cursor: pointer; }
 
 /* Controls. A choice or a button is a soft fill; only a field to type in has a border. */
 .settings-dialog .theme-model { max-width: 100%; }
-.settings-dialog .theme-model:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .settings-dialog .settings-main .theme-model:not([type="date"]),
 .settings-dialog .settings-pane .btn:not(.primary, .quiet, .danger) { border-color: transparent; background-color: var(--settings-fill); }
 .settings-dialog .settings-pane .btn:not(.primary, .quiet, .danger):hover:not(:disabled) { background-color: var(--settings-fill-hover); }
@@ -127,7 +126,7 @@ label.settings-row-main { cursor: pointer; }
 .settings-result { display: flex; flex-direction: column; gap: 1px; width: 100%; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .settings-result .settings-row-text { flex: none; }
 .settings-result:hover { background: var(--settings-card-bg); }
-.settings-result:focus-visible { outline: none; box-shadow: inset var(--focus-ring); border-radius: var(--radius-panel); }
+.settings-result:focus-visible { border-radius: var(--radius-panel); }
 .settings-mark { border-radius: var(--radius-xs); background: color-mix(in sRGB, var(--accent) 30%, transparent); color: var(--text); }
 .settings-dialog .settings-no-results { margin: 0; }
 .settings-pane [data-found] { transition: background-color 0.3s; }

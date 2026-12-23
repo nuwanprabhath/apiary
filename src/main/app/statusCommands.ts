@@ -23,17 +23,19 @@ function withOutput(said: string, output: string, stopped = false): string {
     ? ` It wrote ${stopped ? 'more than ' : ''}${grouped(output.length)} characters; only the last ${grouped(OUTPUT_MAX)} are shown.`
     : ''
   const hint = output.length > HINT_FROM && !stopped
-    ? ` ${cut === '' ? `It wrote ${grouped(output.length)} characters. ` : ''}To read part of it, call again with this name and search (lines holding some words), fields (only some keys of JSON) or fromLine.`
+    ? ` ${cut === '' ? `It wrote ${grouped(output.length)} characters. ` : ''}To read part of it, call again with this name and search (lines holding some words), fields (only some keys of JSON), or maxChars and fromLine (page by page).`
     : ''
   return `${said}${cut}${hint} It wrote:\n${fenceBlock(output.slice(-OUTPUT_MAX), OUTPUT_MAX)}`
 }
 
 /** What a finished command wrote: whole, or the part asked for, as `gitlab_read` gives a part of an answer. Throws when there is no such part. */
 function partWritten(said: string, stdout: string, all: string, part: AnswerPart): string {
-  if (all.trim() === '' || (part.fromLine === null && part.search === null && part.fields === null)) return withOutput(said, all)
+  if (all.trim() === '' || Object.values(part).every((v) => v === null)) return withOutput(said, all)
   const json = parsedJson(stdout)
   const read = typeof json === 'object' && json !== null ? json : all
-  return `${said} The part asked for of what it wrote:\n${fenceBlock(partOfAnswer(read, part, { keepEnd: false, alsoTry: '' }), OUTPUT_MAX)}`
+  const given = partOfAnswer(read, part, { keepEnd: false, alsoTry: '' })
+  const hint = given.length > HINT_FROM && part.maxChars === null ? ` It is ${grouped(given.length)} characters: add maxChars to read it page by page.` : ''
+  return `${said}${hint} The part asked for of what it wrote:\n${fenceBlock(given, OUTPUT_MAX)}`
 }
 
 /** What came of a run that did not end well. Never the error's own message: that repeats the command text. */

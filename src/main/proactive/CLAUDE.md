@@ -52,7 +52,7 @@ default; shadow mode (offers recorded, nothing sent or run) on by default.
   records "Would have run: …" (`app/proactiveControl.ts`, `gate`). A write a proactive turn is allowed to make still takes
   `Executor.reserve` and the pre-flight first (`ProactiveControl.guard`), so the caps and own-retry check apply.
 - Regent's shells get the optional GitLab token (its scope is never checked) as `GITLAB_TOKEN` (the kind's `env`, unsealed per launch); `gitlab_read` reads under it.
-- `answerPart.ts` gives the part of a long answer that was asked for (`fromLine`, `search`, `fields`), for `gitlab_read` and
+- `answerPart.ts` gives the part of a long answer that was asked for (`fromLine`, `search`, `fields`, `maxChars`), for `gitlab_read` and
   `run_status_command` alike (their arguments: `residents/mcp/answerPartInput.ts`); `gitlabAnswer.ts` is GitLab's use of it and
   hides the values of CI variables. `GlabQueue.agentGet` adds `error_messages` to a failed pipeline: only GraphQL says
   why GitLab made no jobs for it.

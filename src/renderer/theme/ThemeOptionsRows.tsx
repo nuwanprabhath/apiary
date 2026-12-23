@@ -14,7 +14,6 @@ const DAYLIGHT_LABELS: Record<DaylightMode, string> = {
 
 const change = (patch: Partial<ThemeOptions>): void => { surface(setThemeOptions(patch), 'Could not change the setting') }
 
-/** The model that designs themes. */
 export function ThemeModelRow({ model }: { model: ThemeModel }): JSX.Element {
   return (
     <SettingRow

@@ -53,7 +53,6 @@
   cursor: pointer;
 }
 .chat-sticky-prompt:hover { border-color: var(--control-border); }
-.chat-sticky-prompt:focus-visible { box-shadow: var(--focus-ring); }
 
 .chat-user {
   /* Room for the pinned prompt, so going back to a message never lands it underneath. */
@@ -196,7 +195,6 @@
   cursor: pointer;
 }
 .chat-queued-send-btn:hover { background: var(--control-bg-hover); }
-.chat-queued-send-btn:focus-visible { box-shadow: var(--focus-ring); }
 
 /* Claude Code speaking for itself: a background task reporting back, a command's output. */
 .chat-notice .chat-row-body { color: var(--muted); font-size: 12px; white-space: pre-wrap; }
@@ -217,7 +215,6 @@
   cursor: pointer;
 }
 .chat-notice-toggle:hover { color: var(--text); }
-.chat-notice-toggle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .chat-notice-first { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-notice-chevron { display: inline-flex; flex: none; }
 .chat-notice-rest { margin-top: var(--space-xs); }
@@ -347,7 +344,6 @@
   cursor: pointer;
 }
 .chat-model-pill:hover { background: var(--control-bg-hover); }
-.chat-model-pill:focus-visible { box-shadow: var(--focus-ring); }
 .chat-model-effort { color: var(--muted); }
 
 .chat-model-menu {
@@ -413,9 +409,9 @@
   background: var(--muted);
   cursor: pointer;
 }
+.chat-effort-dot:focus-visible { outline-offset: 1px; }
 /* stylelint-disable-next-line declaration-property-value-disallowed-list -- the active ring of a dot indicator, a drawn mark not a control height */
 .chat-effort-dot[data-on="true"] { width: 16px; height: 16px; background: var(--text); }
-.chat-effort-dot:focus-visible { box-shadow: var(--focus-ring); }
 
 /* How full the context is: a ring with the percentage inside. */
 .chat-context { display: inline-flex; width: var(--control-height); height: var(--control-height); }
@@ -453,7 +449,6 @@
   border-color: var(--control-border);
   background: var(--control-bg-hover);
 }
-.chat-mode-button:focus-visible, .chat-icon-button:focus-visible { box-shadow: var(--focus-ring); }
 .chat-mode-button svg, .chat-menu-icon svg { width: var(--icon-size); height: var(--icon-size); }
 
 .chat-menu {
@@ -497,6 +492,7 @@
   text-align: left;
   cursor: pointer;
 }
+.chat-menu-option + .chat-menu-option, .chat-model-option + .chat-model-option { margin-top: var(--row-gap); }
 .chat-menu-option:hover, .chat-menu-option:focus-visible { background: var(--hover); outline: none; }
 .chat-menu-option[aria-checked="true"] { background: var(--selected); }
 .chat-menu-option .spinner { animation: spin 0.6s linear infinite; }
@@ -521,13 +517,12 @@
   color: var(--text);
   font: inherit;
 }
-.chat-command-search:focus-visible { box-shadow: var(--focus-ring); }
 .chat-command-list { flex: 1; min-height: 0; overflow-y: auto; background: var(--bg-popover, var(--bg-panel)); }
 .chat-command-option { height: var(--control-height); padding: 0 var(--control-padding-x); }
 .chat-command-option:hover { background: var(--hover); }
 .chat-command-option[aria-selected="true"] { background: var(--selected); }
 /* One column of names per section, so the descriptions (or values) line up. */
-.chat-command-group { display: grid; grid-template-columns: auto 1fr; }
+.chat-command-group { display: grid; row-gap: var(--row-gap); grid-template-columns: auto 1fr; }
 .chat-command-group > .chat-command-option {
   display: grid;
   grid-template-columns: subgrid;
@@ -640,7 +635,7 @@
 .chat-tasks-header { display: flex; flex: none; gap: var(--space-sm); align-items: baseline; padding-bottom: var(--space-xs); }
 .chat-tasks-header .chat-menu-heading { padding-right: 0; }
 .chat-tasks-count { color: var(--muted); font-size: 11px; }
-.chat-tasks-list { display: flex; flex-direction: column; min-height: 0; margin: 0; padding: 0; overflow-y: auto; background: var(--bg-popover, var(--bg-panel)); list-style: none; outline: none; }
+.chat-tasks-list { display: flex; flex-direction: column; gap: var(--row-gap); min-height: 0; margin: 0; padding: 0; overflow-y: auto; background: var(--bg-popover, var(--bg-panel)); list-style: none; outline: none; }
 .chat-task { min-width: 0; border-radius: var(--radius-sm); }
 .chat-task[aria-selected="true"] { background: var(--hover); }
 .chat-tasks-list:focus-visible .chat-task[aria-selected="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
@@ -750,7 +745,6 @@
 }
 button.folded-message-head { cursor: pointer; }
 button.folded-message-head:hover { background: var(--hover); }
-button.folded-message-head:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .folded-message-chevron { display: inline-flex; grid-column: 1; }
 .folded-message-chevron svg { width: var(--icon-size-sm); height: var(--icon-size-sm); }
 .folded-message-label { grid-column: 2; font-size: 12px; font-weight: 600; }
@@ -811,7 +805,6 @@ button.folded-message-head:focus-visible { outline: none; box-shadow: var(--focu
 }
 .chat-aside-button svg { width: var(--icon-size-sm); height: var(--icon-size-sm); }
 .chat-aside-button:disabled { opacity: 0.4; cursor: default; }
-.chat-aside-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .chat-aside-button:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .chat-aside-thread { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-sm) var(--space-md); }
 .chat-aside-turn + .chat-aside-turn { margin-top: var(--space-md); padding-top: var(--space-md); border-top: 1px dashed var(--border); }
@@ -881,7 +874,6 @@ button.folded-message-head:focus-visible { outline: none; box-shadow: var(--focu
   font-size: 11px;
   cursor: pointer;
 }
-.chat-mcp-tools-toggle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .chat-mcp-tools-toggle:hover { text-decoration: underline; }
 .chat-mcp-actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-left: auto; }
 .chat-mcp-error { margin-top: var(--space-xs); color: var(--danger); font-size: 12px; overflow-wrap: anywhere; }
@@ -965,7 +957,6 @@ button.folded-message-head:focus-visible { outline: none; box-shadow: var(--focu
   cursor: pointer;
 }
 .chat-following-toggle:hover { text-decoration: underline; }
-.chat-following-toggle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .chat-following-text { margin-top: var(--space-xs); color: var(--text); white-space: pre-wrap; }
 
 /* The playbooks chip beside the model button, and its menu (PlaybooksChip). */

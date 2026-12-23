@@ -1,6 +1,5 @@
 /* What single sections of the settings page add to the rows of 51-settings.css. */
 
-/* General: pairing code and who is connected. */
 .remote-pairing-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--control-gap); }
 .remote-pairing-code { font-family: var(--font-mono); font-size: 15px; letter-spacing: 0.12em; user-select: all; }
 .remote-pairing-error { color: var(--danger); }
@@ -8,7 +7,6 @@
 .remote-confirm { display: flex; flex-direction: column; gap: var(--control-gap); }
 .remote-confirm-actions { display: flex; flex-wrap: wrap; gap: var(--control-gap); }
 
-/* Accounts. */
 .account-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; }
 .account-add-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
 .account-rename { flex-wrap: nowrap; }
@@ -17,7 +15,6 @@
 .account-label { overflow-wrap: anywhere; }
 .account-sign-in-warning { color: var(--warning); }
 
-/* Residents. */
 .resident-card { min-width: 0; border-radius: var(--radius-panel); }
 .resident-card + .resident-card { margin-top: var(--space-xl); }
 .resident-card[data-revealed="true"] { animation: resident-card-flash 1.6s ease-out; }
@@ -33,7 +30,6 @@
 .resident-folder-path { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); direction: rtl; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .resident-required { color: var(--danger); font-size: 11px; font-weight: 400; }
 
-/* Proactive Regent. */
 .settings-groups.proactive-section { gap: var(--space-xl); margin-top: var(--space-xl); }
 .settings-dialog .proactive-instructions { padding: var(--space-sm) var(--space-md); }
 .proactive-status-form { display: flex; flex-direction: column; gap: var(--space-xs); }
@@ -44,14 +40,12 @@
 
 .proactive-consents .settings-help { gap: 1px; }
 
-/* Slack. */
 .slack-status { display: inline-flex; align-items: baseline; gap: var(--space-md); }
 .slack-status-text { min-width: 0; overflow-wrap: anywhere; }
 .slack-dot { flex: none; width: var(--dot-size); height: var(--dot-size); border-radius: 50%; background: var(--muted); }
 .slack-dot[data-connection="connected"] { background: var(--success); }
 .slack-dot[data-connection="error"] { background: var(--danger); }
 
-/* Privacy. */
 .privacy-state { color: var(--muted); }
 .privacy-state[data-on="true"] { color: var(--text); }
 .privacy-check { display: flex; align-items: center; gap: var(--space-md); padding: var(--space-xs) 0; }
@@ -109,11 +103,10 @@
 .playbook-chip-remove:hover, .playbook-chip-remove:focus-visible { color: var(--text); background: var(--hover); outline: none; }
 .playbook-suggestion { cursor: pointer; color: var(--muted); }
 .playbook-suggestion:hover { background: var(--settings-fill-hover); color: var(--text); }
-.playbook-suggestion:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .playbook-follows-count {
   padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline;
 }
-.playbook-follows-count:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-xs); }
+.playbook-follows-count:focus-visible { border-radius: var(--radius-xs); }
 .playbook-follows-item { overflow-wrap: anywhere; }
 
 .playbook-editor-title { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
@@ -121,7 +114,7 @@
 .playbook-projects-add { display: flex; gap: var(--space-sm); align-items: center; }
 .playbook-projects-add .playbook-input.search { flex: 1; min-width: 0; width: auto; }
 .playbook-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-md); }
-.playbook-mode:has(input:focus-visible) { box-shadow: var(--focus-ring); }
+.playbook-mode:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: var(--focus-ring-offset); }
 .playbook-mode-name { font-weight: 600; }
 .playbook-mode-help { color: var(--muted); font-size: 12px; line-height: 1.4; }
 
@@ -141,7 +134,7 @@
   position: relative; display: block; resize: vertical; overflow-y: auto;
   border-color: var(--border); background: transparent; color: var(--text); caret-color: var(--text);
 }
-.playbook-text:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+.playbook-text:focus { border-color: var(--accent); }
 .playbook-mark { color: transparent; border-radius: var(--radius-xs); background: color-mix(in sRGB, var(--accent) 30%, transparent); }
 .playbook-mark[data-bad="true"] { background: color-mix(in sRGB, var(--danger) 35%, transparent); }
 .playbook-fill-ins { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }

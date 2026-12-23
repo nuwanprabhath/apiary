@@ -85,7 +85,7 @@ describe('ThemeGenerator', () => {
     const first = g.generate({ request: 'x', current: null, model: 'sonnet' })
     await expect(g.generate({ request: 'y', current: null, model: 'sonnet' })).rejects.toThrow(/Already/)
     // The stand-in has started (it lists its directory just before running its body).
-    await vi.waitFor(() => { expect(existsSync(join(dir, 'ls.txt'))).toBe(true) })
+    await vi.waitFor(() => { expect(existsSync(join(dir, 'ls.txt'))).toBe(true) }, { timeout: 20_000 })
     const cancelledAt = Date.now()
     g.cancel()
     await expect(first).rejects.toThrow(/Cancelled/)
@@ -97,12 +97,16 @@ describe('ThemeGenerator', () => {
   it('leaves nothing it started running after a cancel', async () => {
     const g = gen(standIn(`sleep 30 & echo $! > "${dir}/child.pid"; wait`))
     const run = g.generate({ request: 'x', current: null, model: 'sonnet' })
-    await vi.waitFor(() => { expect(existsSync(join(dir, 'child.pid'))).toBe(true) })
+    // The shell makes the file before it writes the pid, and a busy machine can take seconds to start it.
+    const pid = await vi.waitFor(() => {
+      const written = Number(readFileSync(join(dir, 'child.pid'), 'utf8'))
+      expect(written).toBeGreaterThan(0)
+      return written
+    }, { timeout: 20_000 })
     g.cancel()
     await expect(run).rejects.toThrow(/Cancelled/)
-    const pid = Number(readFileSync(join(dir, 'child.pid'), 'utf8'))
-    await vi.waitFor(() => { expect(() => process.kill(pid, 0)).toThrow() })
-  })
+    await vi.waitFor(() => { expect(() => process.kill(pid, 0)).toThrow() }, { timeout: 10_000 })
+  }, 40_000)
 
   it('sends the current theme along for a refinement', async () => {
     const g = gen(standIn(reply(at(BUILTIN_THEMES, 1).spec)))

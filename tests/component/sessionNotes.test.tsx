@@ -117,6 +117,7 @@ describe('session notes', () => {
     await renderApp()
     await hoverCard('Fix CSV export bug')
     const card = page.getByTestId('session-hover-card')
+    await Promise.all(card.element().getAnimations().map((a) => a.finished))
 
     const cardBox = box(card)
     const sidebarBox = box(page.getByTestId('sidebar'))

@@ -209,9 +209,9 @@ describe('gitlab_read normalises the path', () => {
   it('hands on the part of the answer asked for, and says what is wrong with one it cannot read', async () => {
     asked.length = 0
     const path = `${P}/jobs/8/trace`
-    await call(readTool, { path, fromLine: 40, search: 'FAIL', fields: ['name', 'bug_likelihood'] })
-    expect(asked).toEqual([{ path, fromLine: 40, search: 'FAIL', fields: ['name', 'bug_likelihood'] }])
-    for (const [bad, says] of [[{ fromLine: 0 }, 'fromLine is'], [{ search: ' ' }, 'search is'], [{ fields: 'name' }, 'fields is'], [{ fields: ['user.name'] }, 'not paths'], [{ method: 'DELETE' }, 'never sends a method']] as const) {
+    await call(readTool, { path, fromLine: 40, search: 'FAIL', fields: ['name', 'bug_likelihood'], maxChars: 7000 })
+    expect(asked).toEqual([{ path, fromLine: 40, search: 'FAIL', fields: ['name', 'bug_likelihood'], maxChars: 7000 }])
+    for (const [bad, says] of [[{ fromLine: 0 }, 'fromLine is'], [{ search: ' ' }, 'search is'], [{ maxChars: 499 }, '500 to 20000'], [{ maxChars: 20_001 }, 'maxChars is'], [{ fields: 'name' }, 'fields is'], [{ fields: ['user.name'] }, 'not paths'], [{ method: 'DELETE' }, 'never sends a method']] as const) {
       const r = await call(readTool, { path, ...bad })
       expect(r.isError).toBe(true)
       expect(r.text).toContain(says)

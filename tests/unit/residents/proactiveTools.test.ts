@@ -118,7 +118,7 @@ describe('proactive tools', () => {
     const c = control({ gitlabRead: read })
     await call('gitlab_read', { path: '/projects/12/runners' }, deps(c))
     await call('gitlab_read', { path: '/projects/12/runners' }, deps(c, {}, 'user'))
-    const ask = { path: '/projects/12/runners', fromLine: null, search: null, fields: null }
+    const ask = { path: '/projects/12/runners', fromLine: null, search: null, fields: null, maxChars: null }
     expect(read.mock.calls).toEqual([[ask, 'proactive'], [ask, 'user']])
   })
 

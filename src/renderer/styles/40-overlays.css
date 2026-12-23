@@ -144,6 +144,7 @@
 .branch-switcher-row[data-active="true"] { background: var(--selected); }
 .branch-switcher-row-meta { color: var(--muted); font-size: 11px; }
 .branch-switcher-item { position: relative; }
+.branch-switcher-item + .branch-switcher-item { margin-top: var(--row-gap); }
 /* Room on the right for the copy button, so a long name or subject never runs under it. */
 /* stylelint-disable-next-line declaration-property-value-disallowed-list -- room reserved for the absolutely positioned row buttons */
 .branch-switcher-item .branch-switcher-row { padding-right: 36px; }
@@ -236,14 +237,14 @@
   /* Anchors the rename/close buttons that float over its end (.terminal-tab-actions). */
   position: relative;
 }
-.terminal-tab-row + .terminal-tab-row { margin-top: 2px; }
+.terminal-tab-row + .terminal-tab-row { margin-top: var(--row-gap); }
 /* Highlighted as a session row in the sidebar is (.session-row-wrap): one fill for the row under
  * the pointer and the one in front, so the two lists read as the same kind of list. */
 .terminal-tab-row:hover,
 .terminal-tab-row[data-active="true"] { background: var(--selected); }
 /* Keyboard focus on a row that is not in front: a quiet ring. The list owns focus (roving focus),
  * so a label that ends up focused must not also draw Chromium's default ring in the OS accent. */
-.terminal-tab-row[data-keyboard-focused="true"]:not([data-active="true"]) { box-shadow: 0 0 0 1px var(--muted); }
+.terminal-tab-row[data-keyboard-focused="true"]:not([data-active="true"]) { box-shadow: inset 0 0 0 1px var(--muted); }
 .terminal-tab-label {
   flex: 1;
   min-width: 0;
@@ -274,14 +275,6 @@
   background: var(--field-bg);
   color: var(--text);
   font: inherit;
-}
-/* Same doubled-border problem `.search:focus` above documents, and the same fix: this input is
- * autofocused the moment it appears, so without owning the focus style it renders its own accent
- * border *plus* Chromium's default focus ring, which follows the OS accent colour and reads as a
- * stray white/orange outline around the field. */
-.terminal-tab-rename-input:focus {
-  outline: none;
-  box-shadow: var(--focus-ring);
 }
 /* The row's buttons float over its end on hover (see TerminalListPanel). The name's tail fades out
  * under them rather than being covered by a backing: a backing on a glass theme is translucent, so
@@ -359,7 +352,6 @@
 .active-row-wrap:focus-within .active-window-number { display: none; }
 .active-row-wrap .note-session-button { margin-right: var(--space-sm); }
 /* The header is hoverable and focusable rather than decorative, because it carries the legend. */
-.active-header:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .active-collapsed-working { flex: none; }
 /*
  * A row waiting on an answer is marked on the row, not only on its dot. An 8px dot is easy to miss
@@ -400,12 +392,14 @@
   display: flex;
   align-items: center;
   gap: var(--control-gap);
-  width: 100%;
+  width: calc(100% - 2 * var(--space-sm));
+  margin: 0 var(--space-sm) var(--row-gap);
   background: none;
   border: 0;
+  border-radius: var(--radius-control);
   color: var(--muted);
   text-align: left;
-  padding: var(--row-padding-y) var(--control-padding-x);
+  padding: var(--row-padding-y) calc(var(--control-padding-x) - var(--space-sm));
   cursor: pointer;
   font: inherit;
   font-size: 12px;
@@ -580,6 +574,7 @@ body:has(.status-bar[data-size="tall"]) .notification-stack { bottom: calc(16px 
   box-shadow: var(--shadow-overlay);
 }
 .git-menu-item-wrap { position: relative; }
+.git-menu-item-wrap + .git-menu-item-wrap { margin-top: var(--row-gap); }
 .git-menu-item-wrap[data-separator="true"] {
   margin-top: var(--space-xs);
   padding-top: var(--space-xs);
@@ -600,7 +595,7 @@ body:has(.status-bar[data-size="tall"]) .notification-stack { bottom: calc(16px 
   font: inherit;
 }
 .git-menu-item:disabled { color: var(--muted); cursor: default; }
-.git-menu-item:focus-visible { background: var(--selected); box-shadow: none; }
+.git-menu-item:focus-visible { background: var(--selected); outline: none; }
 .git-menu-item:hover:not(:disabled) { background: var(--selected); }
 .git-menu-label { flex: 1; }
 .git-menu-arrow { width: var(--icon-size); height: var(--icon-size); flex: none; color: var(--muted); }

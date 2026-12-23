@@ -13,7 +13,6 @@
   background: var(--settings-card-bg); color: var(--text); font: inherit; text-align: left; cursor: pointer;
 }
 .theme-card:hover { background: var(--settings-fill); }
-.theme-card:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .theme-card[data-active="true"] { background: var(--settings-fill); box-shadow: var(--settings-chosen); }
 .theme-card-name { font-weight: 600; }
 .theme-card-effects { color: var(--muted); font-size: 11px; }
@@ -43,7 +42,7 @@
 }
 .busy-color:hover { background: var(--settings-card-bg); }
 .busy-color[data-active="true"] { background: var(--settings-fill); }
-.busy-choice:has(input:focus-visible), .busy-color:has(input:focus-visible) { outline: none; box-shadow: var(--focus-ring); }
+.busy-choice:has(input:focus-visible), .busy-color:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: var(--focus-ring-offset); }
 .busy-swatch { display: inline-flex; gap: 2px; }
 .busy-swatch-dot { width: var(--dot-size); height: var(--dot-size); border-radius: 50%; background: var(--busy-color); }
 

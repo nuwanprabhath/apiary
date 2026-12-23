@@ -141,12 +141,10 @@
   cursor: pointer;
   transition: max-width 220ms ease-out, background-color 100ms ease-out;
 }
-.resident-badge:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .resident-badge:is([data-state="working"], [data-needs], [data-pending]) {
   max-width: round(down, calc(var(--orb) + var(--resident-words) + var(--resident-gap) + var(--space-sm) + var(--space-xs) + 2px), 1px);
   padding-right: var(--space-sm);
 }
-/* Shaded on hover like every status item, so it reads as something to click. */
 .resident-badge:hover { background: var(--hover); }
 
 .resident-badge-orb { position: relative; display: inline-flex; flex: none; }
@@ -421,7 +419,6 @@
 }
 .resident-icon-btn svg { width: var(--icon-size); height: var(--icon-size); }
 .resident-icon-btn:disabled { opacity: 0.4; cursor: default; }
-.resident-icon-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .resident-icon-btn:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .resident-confirm { display: inline-flex; flex: none; gap: var(--space-xs); align-items: center; color: var(--muted); }
 /* The longer question gives way to the buttons in a narrow popup. */
@@ -490,9 +487,8 @@
   cursor: pointer;
 }
 .resident-session-chip:hover { background: var(--control-bg-hover); text-decoration: underline; }
-.resident-session-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
-.resident-hits { display: flex; flex-direction: column; align-self: stretch; }
+.resident-hits { display: flex; flex-direction: column; gap: var(--row-gap); align-self: stretch; }
 .resident-hits-label { padding-bottom: var(--space-xs); color: var(--muted); font-size: 12px; }
 .resident-hit {
   display: grid;
@@ -510,7 +506,6 @@
   cursor: pointer;
 }
 .resident-hit:hover { background: var(--hover); }
-.resident-hit:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .resident-hit-title,
 .resident-hit-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .resident-hit-where { grid-column: 1; color: var(--muted); font-size: 12px; }
@@ -534,7 +529,6 @@
   cursor: pointer;
 }
 .resident-example:hover { background: var(--hover); }
-.resident-example:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .resident-replies { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-sm); }
 .resident-reply { max-width: 100%; text-align: left; white-space: normal; }
 .reply-picker { display: flex; flex-direction: column; gap: var(--space-xs); margin-top: var(--space-sm); min-width: 0; }
@@ -554,7 +548,6 @@
   cursor: pointer;
 }
 .reply-chip:disabled { opacity: 0.5; cursor: default; }
-.reply-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .reply-chip[aria-pressed="true"] { background: color-mix(in sRGB, var(--accent) 26%, transparent); }
 .reply-chip:hover:not(:disabled, [aria-pressed="true"]) { background: var(--control-bg-hover); }
 .reply-group { display: flex; flex-direction: column; gap: var(--space-xs); }
@@ -673,12 +666,9 @@
 }
 .tickets-backlog:hover { background: var(--hover); color: var(--text); }
 .tickets-backlog[aria-pressed="true"] { background: var(--selected); color: var(--text); }
-.tickets-backlog:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .ticket-section { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
 .ticket-section-title { display: flex; align-items: center; gap: var(--space-sm); min-width: 0; margin: 0; font-size: inherit; font-weight: 600; }
-.ticket-section-toggle { display: inline-flex; align-items: center; gap: var(--space-xs); min-width: 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; overflow-wrap: anywhere; text-align: left; cursor: pointer; }
-.ticket-section-toggle .chevron { margin-left: calc(-1 * var(--space-xs)); }
-.ticket-section-toggle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.ticket-section-toggle { margin-left: calc(-1 * var(--space-xs)); display: inline-flex; align-items: center; gap: var(--space-xs); min-width: 0; padding: 0 var(--space-xs) 0 0; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; overflow-wrap: anywhere; text-align: left; cursor: pointer; }
 .ticket-section-count { color: var(--muted); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .ticket-rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 /* The number has a column of its own; everything else about the ticket lines up with its title. */
@@ -704,8 +694,6 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.ticket-link:focus-visible,
-.ticket-title:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .ticket-row[data-open="true"] .ticket-title { overflow-wrap: anywhere; white-space: normal; }
 .ticket-row[data-backlog="true"] .ticket-title { color: var(--muted); }
 .ticket-row-meta { display: flex; align-items: center; gap: var(--space-md); min-width: 0; min-height: var(--icon-button-size-lg); padding-left: var(--ticket-ref); }

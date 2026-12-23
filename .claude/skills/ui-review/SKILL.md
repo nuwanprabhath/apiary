@@ -29,7 +29,9 @@ first.
   - `list-marker`: bullets in app chrome;
   - `misaligned-row`: a `role="toolbar"` child off the row's line;
   - `low-contrast`: text under 3:1 against its background;
-  - `unnamed-control`: an icon-only control with no name.
+  - `unnamed-control`: an icon-only control with no name;
+  - `touching-rows`: two rounded rows of a list with under 2px between them, whose fills run together;
+  - `ring-on-words`: a words-only button whose focus ring would run through its words.
 - **`classesDefined`** (architecture test): every class a component uses exists in a stylesheet.
 - **The Stop hook:**
   - a branch that changes `src/renderer/**/*.{tsx,css}` must add or change a UI scenario;

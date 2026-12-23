@@ -116,7 +116,6 @@
   cursor: pointer;
 }
 .proactive-disclosure-toggle:hover { color: var(--text); }
-.proactive-disclosure-toggle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .proactive-actions > .proactive-disclosure-toggle { align-self: center; margin-left: auto; }
 .proactive-entry-title { display: flex; min-width: 0; }
 .proactive-entry-kind { min-width: 0; overflow-wrap: anywhere; }
@@ -137,7 +136,6 @@ header.proactive-entry-kind { font-weight: 500; }
   cursor: pointer;
 }
 .proactive-entry-session:hover { text-decoration: underline; }
-.proactive-entry-session:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .proactive-offer[data-kind="shadow"] .proactive-entry-text { color: var(--muted); }
 .proactive-section-head { margin: 0; font-size: inherit; font-weight: 600; }
 

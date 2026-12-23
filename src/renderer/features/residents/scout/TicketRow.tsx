@@ -78,11 +78,8 @@ function RowActions({ row, onAction, onEdit }: Props & { onEdit: () => void }): 
 }
 
 /**
- * One ticket, its number in a column of its own (`#iid`, a link when tka knows the page; never the
- * list number, since tka resolves one from its last markdown listing, not this list). Beside it: the
- * title on one line, then its facts and reasons as one line of text with the row's actions at the
- * end, then the person's note or its editor. The title opens the ticket: all of the title, each
- * reason on its own line, the whole note.
+ * One ticket. Its number is `#iid`, never the list number, since tka resolves a list number from its
+ * last markdown listing, not this list.
  */
 export function TicketRow({ row, onAction }: Props): JSX.Element {
   const [editing, setEditing] = useState(false)

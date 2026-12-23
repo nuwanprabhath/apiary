@@ -179,7 +179,7 @@ describe('Regent\'s writes go through the executor', () => {
 })
 
 describe('the read-only token', () => {
-  const ASK = { path: '/projects/g%2Fp/jobs/7', fromLine: null, search: null, fields: null }
+  const ASK = { path: '/projects/g%2Fp/jobs/7', fromLine: null, search: null, fields: null, maxChars: null }
 
   it('is the environment of a gitlab_read once one is set, and nothing changes without one', async () => {
     world = await buildWorld()

@@ -38,11 +38,11 @@ describe('run_status_command', () => {
 
   it('hands on the part of the output asked for, and says what is wrong with one it cannot read as gitlab_read does', async () => {
     const { call, statusCommand } = setup()
-    await call({ name: 'disk', fromLine: 4, search: 'needs', fields: ['needs_owner'] })
-    expect(statusCommand.mock.calls).toEqual([['disk', { fromLine: 4, search: 'needs', fields: ['needs_owner'] }, 'proactive']])
+    await call({ name: 'disk', fromLine: 4, search: 'needs', fields: ['needs_owner'], maxChars: 7000 })
+    expect(statusCommand.mock.calls).toEqual([['disk', { fromLine: 4, search: 'needs', fields: ['needs_owner'], maxChars: 7000 }, 'proactive']])
     const gitlab = toolsFor(['gitlab.read']).find((t) => t.name === 'gitlab_read')
     const deps = { residents: { currentOrigin: () => 'user', kindOf: () => 'regent' }, proactive: () => null } as unknown as ToolDeps
-    for (const bad of [{ fromLine: 0 }, { search: ' ' }, { fields: 'name' }, { fields: ['user.name'] }, { fields: [] }]) {
+    for (const bad of [{ fromLine: 0 }, { search: ' ' }, { fields: 'name' }, { fields: ['user.name'] }, { fields: [] }, { maxChars: 20 }]) {
       const said = await call({ name: 'disk', ...bad })
       expect(said).toMatchObject({ isError: true })
       expect(said).toEqual(await gitlab?.call({ path: '/projects/a%2Fb/jobs/1', ...bad }, { residentId: 'regent', space: {} as ResidentSpace }, deps))
@@ -54,7 +54,7 @@ describe('run_status_command', () => {
   it('its schema has the name and what reads part of the output, nothing that reaches the command', () => {
     const { found } = setup()
     expect(found.inputSchema).toMatchObject({ properties: { name: { type: 'string' } }, additionalProperties: false })
-    expect(Object.keys(found.inputSchema.properties as object)).toEqual(['name', 'fromLine', 'search', 'fields'])
+    expect(Object.keys(found.inputSchema.properties as object)).toEqual(['name', 'fromLine', 'search', 'fields', 'maxChars'])
   })
 
   it('says the mode is off when it is', async () => {

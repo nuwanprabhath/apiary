@@ -4,6 +4,11 @@ export interface AnswerPart {
   search: string | null
   /** Keep only these keys of a JSON answer, wherever they are in it. */
   fields: string[] | null
+  /** The most characters to give at once. */
+  maxChars: number | null
 }
 
-export const WHOLE_ANSWER: Readonly<AnswerPart> = { fromLine: null, search: null, fields: null }
+/** The most characters of an answer any call gives. */
+export const ANSWER_PART_MAX = 20_000
+
+export const WHOLE_ANSWER: Readonly<AnswerPart> = { fromLine: null, search: null, fields: null, maxChars: null }

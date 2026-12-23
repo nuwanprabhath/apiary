@@ -25,6 +25,8 @@ export type UiRule =
   | 'low-contrast'
   | 'unnamed-control'
   | 'popup-over-modal'
+  | 'touching-rows'
+  | 'ring-on-words'
 
 export interface UiViolation {
   rule: UiRule
@@ -307,6 +309,37 @@ export function auditUi(root: Element = document.body): UiViolation[] {
       const off = Math.abs((ra.top + ra.height / 2) - (rb.top + rb.height / 2))
       if (off > 2) add('misaligned-row', b, `${String(Math.round(off))}px off the centre line of ${describe(a)} beside it`)
     }
+  }
+
+  // Rounded rows stacked with no gap: the selected one and the one under the pointer run into each
+  // other and read as one broken shape. Every row can carry a fill, so every pair needs the gap.
+  const rounded = (el: Element): boolean => {
+    const s = getComputedStyle(el)
+    return Math.min(parseFloat(s.borderTopLeftRadius), parseFloat(s.borderBottomLeftRadius)) >= 3
+  }
+  const rows = all.filter((el) => (el.matches(INTERACTIVE) || el.matches('[role="treeitem"], [class*="row-wrap"], [class*="header-wrap"]')) && el.closest(PROSE) === null && rounded(el))
+  for (const a of rows) {
+    const ra = a.getBoundingClientRect()
+    if (ra.width < 80 || ra.height > 72) continue
+    for (const b of rows) {
+      if (a === b || a.contains(b) || b.contains(a) || a.closest(POPUP) !== b.closest(POPUP)) continue
+      const rb = b.getBoundingClientRect()
+      const shared = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left)
+      if (rb.width < 80 || rb.height > 72 || shared < Math.min(ra.width, rb.width) * 0.8) continue
+      const gap = rb.top - ra.bottom
+      if (gap > -2 && gap < 1.5) add('touching-rows', b, `${gap.toFixed(1)}px below ${describe(a)}; two rounded rows need a gap of 2px`)
+    }
+  }
+
+
+  // The focus ring is drawn just inside a control, so a button that is only words needs one that stands off.
+  for (const el of all) {
+    if (!el.matches('button, a[href]') || el.closest(PROSE) !== null || (el.textContent ?? '').trim() === '') continue
+    const label = document.createRange()
+    label.selectNodeContents(el)
+    const room = label.getBoundingClientRect().left - el.getBoundingClientRect().left
+    const offset = parseFloat(getComputedStyle(el).getPropertyValue('--focus-ring-offset'))
+    if (label.getBoundingClientRect().width > 0 && room + offset < 1) add('ring-on-words', el, `its focus ring runs through its words (${room.toFixed(1)}px of padding): add it to the text buttons in 01-base.css`)
   }
 
   // Two controls, or two pieces of text, drawn over each other in the same layer.

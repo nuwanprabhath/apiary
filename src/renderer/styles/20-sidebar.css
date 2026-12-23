@@ -305,7 +305,8 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
   border: 0;
   color: inherit;
   text-align: left;
-  padding: var(--row-padding-y) var(--control-padding-x);
+  /* A pixel less at each side than other rows: --row-gap stands between two of them. */
+  padding: calc(var(--row-padding-y) - var(--row-gap) / 2) var(--control-padding-x);
   cursor: pointer;
   font: inherit;
 }
@@ -316,7 +317,7 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
 .session-row { padding-left: var(--row-indent); }
 .session-row:hover { background: var(--selected); }
 
-.project-row-wrap { display: flex; align-items: center; margin: 0 var(--space-sm); border-radius: var(--radius-control); }
+.project-row-wrap { display: flex; align-items: center; margin: 0 var(--space-sm) var(--row-gap); border-radius: var(--radius-control); }
 /*
  * Same wrapper pattern as .project-row-wrap above, and for the same reason: a <button> (the
  * session row itself) cannot contain another interactive element, so the delete button is a
@@ -324,22 +325,10 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
  * claim the full row width itself — the wrapper does that — so it gets `flex: 1` here rather
  * than the `width: 100%` the (still-standalone) pending-session-list rows keep using.
  */
-.session-row-wrap { display: flex; align-items: center; margin: 0 var(--space-sm); border-radius: var(--radius-control); }
+.session-row-wrap { display: flex; align-items: center; margin: 0 var(--space-sm) var(--row-gap); border-radius: var(--radius-control); }
 .project-row-wrap:hover,
 .project-row-wrap:focus-within {
   background: var(--selected);
-}
-/*
- * UI-27: the row is itself a WAI-ARIA treeitem now (roving tabindex, one Tab stop per tree), so it
- * can be focused directly rather than only ever via a descendant — `:focus-within` above already
- * covers that case (it matches an element that is itself focused, not only a focused descendant),
- * but a keyboard user still needs a visible ring, the same one every other control uses.
- */
-.project-row-wrap:focus-visible,
-.session-row-wrap:focus-visible,
-.folder-group-header-wrap:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
 }
 /* The folder a "+" menu was opened from stays marked while the pointer is on the menu. */
 .project-row-wrap:has(> .new-session-button[aria-expanded="true"]) { background: var(--selected); }
@@ -397,7 +386,7 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
   background: var(--selected);
 }
 .session-row-wrap .session-row { width: auto; flex: 1; min-width: 0; padding-right: var(--space-sm); padding-left: calc(var(--row-indent) - var(--space-sm)); border-radius: inherit; }
-.project-row-wrap .project-row { padding-right: var(--space-sm); padding-left: calc(var(--control-padding-x) - var(--space-sm)); }
+.project-row-wrap .project-row { padding-right: var(--space-sm); padding-left: calc(var(--control-padding-x) - var(--space-sm)); border-radius: inherit; }
 .session-time { color: var(--muted); font-size: 11px; }
 /* The age gives up its place to the row's buttons the moment the row is hovered — see .row-action. */
 .session-row-wrap:hover .session-time,
@@ -406,8 +395,8 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
 .session-row-wrap .session-row:hover,
 .session-row-wrap .session-row[data-selected="true"] { background: none; }
 /* The title is a button inside the row; the ring goes round the row, buttons and all. */
-.session-row-wrap .session-row:focus-visible { outline: none; box-shadow: none; }
-.session-row-wrap:has(> .session-row:focus-visible) { box-shadow: var(--focus-ring); }
+.session-row-wrap .session-row:focus-visible, .project-row-wrap .project-row:focus-visible, .folder-group-header:focus-visible { outline: none; }
+:is(.session-row-wrap:has(> .session-row:focus-visible), .project-row-wrap:has(> .project-row:focus-visible), .folder-group-header-wrap:has(> .folder-group-header:focus-visible)) { outline: var(--focus-ring); outline-offset: var(--focus-ring-offset); }
 
 /*
  * The three row buttons (pin, split, remove) share one shape and one reveal rule; only the

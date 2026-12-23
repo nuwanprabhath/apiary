@@ -448,7 +448,6 @@
   font: inherit;
   font-size: 12px;
 }
-.find-input:focus { outline: none; box-shadow: var(--focus-ring); }
 .find-input.no-results { border-color: var(--danger); }
 .find-count {
   min-width: 64px;
@@ -548,7 +547,6 @@
   background: var(--accent);
   cursor: ns-resize;
 }
-.status-bar-resize:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .status-bar-resize::after {
   content: "";
   position: absolute;
@@ -590,7 +588,6 @@
   white-space: nowrap;
 }
 button.activity-indicator { cursor: pointer; }
-button.activity-indicator:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .activity-indicator svg, .activity-row svg { width: var(--icon-size); height: var(--icon-size); flex: none; }
 .activity-indicator .spinner, .activity-row .spinner { animation: spin 0.8s linear infinite; }
 .activity-ok { color: var(--success); }
@@ -621,7 +618,6 @@ button.activity-indicator:focus-visible { outline: none; box-shadow: var(--focus
 .status-item:has(.status-item-text) { min-width: 0; }
 .status-item-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .status-item:disabled { cursor: default; }
-.status-item:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .status-item:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .status-item svg { width: var(--icon-size); height: var(--icon-size); flex: none; }
 .status-item .spinner { animation: spin 0.8s linear infinite; }
@@ -656,7 +652,6 @@ button.activity-indicator:focus-visible { outline: none; box-shadow: var(--focus
   cursor: pointer;
 }
 .window-button:hover { background: var(--hover); color: var(--text); }
-.window-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .window-button[aria-pressed="true"] { background: var(--selected); color: var(--text); }
 .window-button-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .window-button[data-minimized="true"] .window-button-label { font-style: italic; opacity: 0.7; }
@@ -773,7 +768,7 @@ button.activity-indicator:focus-visible { outline: none; box-shadow: var(--focus
   outline: none;
 }
 .tab-list-filter { flex: none; margin-bottom: var(--space-xs); }
-.tab-list-rows { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; outline: none; }
+.tab-list-rows { display: flex; flex-direction: column; gap: var(--row-gap); min-height: 0; overflow-y: auto; outline: none; }
 .tab-list-item { display: flex; flex: none; align-items: center; min-width: 0; border-radius: var(--radius-row); }
 .tab-list-item[data-highlighted="true"] { background: var(--hover); }
 .tab-list-row {

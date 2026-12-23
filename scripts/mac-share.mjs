@@ -63,7 +63,6 @@ export const isSpare = (mine, other) => didPart(mine, 'installers') && didPart(m
 
 const api = (...args) => execFileSync('gh', ['api', ...args], { encoding: 'utf8' })
 
-/** The newest run of a slot for this commit and branch, with its jobs. */
 function slotRun(slot) {
   const { GITHUB_REPOSITORY: repo, GITHUB_SHA: sha, GITHUB_REF_NAME: branch } = process.env
   const { workflow_runs: runs } = JSON.parse(api(`repos/${repo}/actions/workflows/mac-${slot}.yml/runs?head_sha=${sha}&branch=${encodeURIComponent(branch ?? '')}&event=push&per_page=1`))

@@ -8,20 +8,19 @@ import { ChevronIcon } from '../../ui/icons/ChevronIcon'
  * pointer/focus handlers Active uses to open its legend.
  */
 export function SectionHeader(
-  { testId, label, count, expanded, onToggle, badge, className, hover }: {
+  { testId, label, count, expanded, onToggle, badge, hover }: {
     testId: string
     label: string
     count: number
     expanded: boolean
     onToggle: () => void
     badge?: ReactNode
-    className?: string
     hover?: Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'onPointerEnter' | 'onPointerLeave' | 'onFocus' | 'onBlur'>
   },
 ): JSX.Element {
   return (
     <button
-      className={className === undefined ? 'pinned-header' : `pinned-header ${className}`}
+      className="pinned-header"
       data-testid={testId}
       aria-expanded={expanded}
       onClick={onToggle}

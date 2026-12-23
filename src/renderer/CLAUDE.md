@@ -53,6 +53,13 @@ The theme data model, validation and effects live in `src/shared/theme/` — see
   scrollbar arrow data-URI SVGs are the one documented exception), and no literal control heights,
   paddings, corner radii or focus rings either — they are tokens in `styles/00-tokens.css` for the
   same reason: a theme is not only a palette.
+- **One focus ring, drawn by `styles/01-base.css`, just inside the control**: a ring outside it was
+  cut by whatever clips it (a toolbar, a list). A stylesheet never draws its own; a control with no
+  room inside (a words-only button, a tick box) sets `--focus-ring-offset` to stand it off, and a
+  row whose button fills only part of it moves the ring to the row with `:has`. Rows of a list that
+  can fill (hover, selected) are `--row-gap` apart, or two filled neighbours read as one shape.
+  Checked by `tests/component/focusRing.test.tsx` and the UI audit's `touching-rows` and
+  `ring-on-words`.
 - **Focus is never taken from a text field, and a live region never ticks.** Something that
   appears on its own (a permission prompt) moves focus with `focusUnlessTyping`
   (`ui/focusUnlessTyping.ts`; `focus-unless-typing` flags `autoFocus` and a mount-time

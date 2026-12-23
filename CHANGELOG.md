@@ -4,6 +4,24 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.125.0] - 2026-12-23
+
+### Added
+
+- **Regent can read a long answer page by page.** `run_status_command` and `gitlab_read` take `maxChars` (500 to 20,000):
+  the answer comes in whole lines up to that size, and says which `fromLine` gives the next page. A long part that was
+  read without it now says so.
+
+### Fixed
+
+- **Two highlighted rows next to each other no longer run together.** Rows in the sidebar, menus, pickers, the terminal
+  list, the host list and Settings now have a gap between them.
+- **The focus ring is whole on every control.** It was drawn outside the control, so a toolbar or list cut its top and
+  bottom off (the Shell and branch buttons, folder rows). It is now drawn inside, follows the row's rounded shape, and
+  keeps clear of the words on text-only buttons.
+- Section headings in the sidebar line up with the rows under them, and a menu item below a divider keeps its rounded
+  corners.
+
 ## [1.124.0] - 2026-12-23
 
 ### Added

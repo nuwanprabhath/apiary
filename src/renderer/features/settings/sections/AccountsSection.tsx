@@ -124,7 +124,6 @@ function AddAccountRow({ onLoginStarted }: { onLoginStarted: (info: NewSessionIn
   )
 }
 
-/** Under an account while there is something to show: the token editor, and what went wrong. */
 function AccountMore({ account, editingToken, onTokenDone, errors }: {
   account: AccountInfo; editingToken: boolean; onTokenDone: () => void; errors: string[]
 }): JSX.Element {

@@ -52,7 +52,7 @@ describe('the settings page', () => {
 
   it('moves through the sections with the arrow keys, and shows a focus ring only from then on', async () => {
     await openSettings()
-    const ring = (): string => getComputedStyle(must(document.activeElement)).boxShadow
+    const ring = (): string => getComputedStyle(must(document.activeElement)).outlineStyle
     expect((document.activeElement as HTMLElement).dataset.testid).toBe('settings-nav-sessions')
     expect(ring()).toBe('none')
     await userEvent.keyboard('{ArrowDown}')

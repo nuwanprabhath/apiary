@@ -240,6 +240,8 @@
   --space-2xl: calc(24px * var(--density));
   /* The vertical padding of a list row (a sidebar row, a menu item) and of a roomier one (a dialog's
    * section list), so every list keeps one rhythm and follows the density. */
+  /* Between two rounded rows of a list, so the selected one and the one under the pointer never touch. */
+  --row-gap: 2px;
   --row-padding-y: calc(5px * var(--density));
   --row-padding-y-lg: calc(7px * var(--density));
   /* A dialog's inner edge: sides, and top and bottom. */
@@ -313,9 +315,10 @@
   --control-border: var(--border);
   --field-bg: var(--bg);
 
-  /* One focus style for the whole app — see the note on .search:focus for why it is not an
-   * outline. Controls and fields share it so focus looks the same wherever it lands. */
-  --focus-ring: 0 0 0 1px var(--accent);
+  /* One focus style for the whole app (01-base.css), as an outline drawn just inside the control:
+   * a ring outside it is cut wherever a container clips, which is most bars and lists. */
+  --focus-ring: 1px solid var(--accent);
+  --focus-ring-offset: -1px;
   /* A text field being typed in: its border takes the accent, with a soft halo outside it. */
   --field-focus: 0 0 0 3px color-mix(in sRGB, var(--accent) 20%, transparent);
 

@@ -3,7 +3,7 @@ import type { GitlabReadRequest } from '@shared/gitlabReads'
 import { gitlabAnswer } from '../../../src/main/proactive/gitlabAnswer'
 
 const read = (answer: unknown, part: Partial<GitlabReadRequest>): string =>
-  gitlabAnswer(answer, { path: '/x', fromLine: null, search: null, fields: null, ...part }, false)
+  gitlabAnswer(answer, { path: '/x', fromLine: null, search: null, fields: null, maxChars: null, ...part }, false)
 const FILE = Array.from({ length: 5000 }, (_, i) => (i === 2999 ? '  CLAUDE_MODEL: opus' : `line ${String(i + 1)} of the file`)).join('\n')
 
 describe('reading part of a long GitLab answer', () => {
@@ -18,6 +18,35 @@ describe('reading part of a long GitLab answer', () => {
     }
     expect(seen.join('\n')).toBe(FILE)
     expect(() => read('one\ntwo\n', { fromLine: 3 })).toThrow('has 2 lines')
+  })
+
+  it('pages a long list of a JSON answer by size: every page fits, whole lines, and together they are all of it', () => {
+    const list = Array.from({ length: 60 }, (_, i) => ({ id: `t${String(i)}`, ask: `question ${String(i)} ${'w'.repeat(150)}` }))
+    const answer = { needs_owner: list, tasks: 'x'.repeat(9000) }
+    const seen: string[] = []
+    let from: number | null = null
+    let pages = 0
+    do {
+      const page: string = read(answer, { fields: ['needs_owner'], maxChars: 4000, fromLine: from })
+      expect(page.length).toBeLessThan(4100)
+      expect(page).toMatch(/^\[lines \d+ to \d+ of \d+/)
+      seen.push(...page.split('\n').slice(1))
+      from = Number(/read on with fromLine: (\d+)\]/.exec(page)?.[1] ?? 0) || null
+      pages += 1
+    } while (from !== null)
+    expect(pages).toBeGreaterThan(2)
+    expect(JSON.parse(seen.join('\n'))).toEqual({ needs_owner: list })
+  })
+
+  it('keeps a search to the size asked for, and says how much of a line longer than the size is left', () => {
+    expect(read(FILE, { search: 'of the file', maxChars: 1000 }).length).toBeLessThan(1200)
+    expect(read(`${'y'.repeat(3000)}\nend`, { maxChars: 500 })).toBe(`[lines 1 to 1 of 2; read on with fromLine: 2]\n${'y'.repeat(500)}… [2500 more characters of this line]`)
+  })
+
+  it('of an answer that keeps its end, a size alone gives that much of the end', () => {
+    const log = gitlabAnswer(FILE, { fromLine: null, search: null, fields: null, maxChars: 600 }, true)
+    expect(log).toContain('[cut: the last 600 of')
+    expect(log.endsWith('line 5000 of the file')).toBe(true)
   })
 
   it('finds words past the cut, any case, with the lines around them numbered', () => {

@@ -59,7 +59,6 @@ interface Props {
    * fraction of the window's resolution and scaled up, which is the blur.
    */
   glass?: { blur: number; saturation: number } | null
-  /** The moment the daylight effect shows. */
   daylight?: DaylightMode
   /** True when Chromium composites in software (see LOW_POWER_FPS). */
   lowPower?: boolean

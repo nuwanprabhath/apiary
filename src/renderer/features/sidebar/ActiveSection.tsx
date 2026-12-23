@@ -66,7 +66,6 @@ export function ActiveSection({ activeTabs, sessionsById, collapsed, onCollapsed
     <section className="active-section" data-testid="active-section" aria-label="Active sessions">
       <SectionHeader
         testId="active-header"
-        className="active-header"
         label="Active"
         count={rows.length}
         expanded={!collapsed}

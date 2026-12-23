@@ -129,13 +129,20 @@ describe('reading part of what a status command wrote', () => {
 
   it('says a long output can be narrowed, outside the fence; a short one and a narrowed one do not', async () => {
     const long = (await runner([swarm])('swarm')).text
-    expect(long.slice(0, long.indexOf(UNTRUSTED_OPEN))).toMatch(/It wrote 17,1\d\d characters\. To read part of it, call again with this name and search .*fields .*fromLine/)
+    expect(long.slice(0, long.indexOf(UNTRUSTED_OPEN))).toMatch(/It wrote 17,1\d\d characters\. To read part of it, call again with this name and search .*fields .*maxChars and fromLine/)
     expect((await runner([js('short', 'console.log("ok")')])('short')).text).not.toContain('read part')
     expect((await runner([swarm])('swarm', part({ fields: ['budget'] }))).text).not.toContain('read part')
   })
 
+  it('says to page a part that is itself long, and not one already paged', async () => {
+    const big = js('big', 'console.log(JSON.stringify({ asks: Array.from({ length: 90 }, (_, i) => ({ id: i, ask: "w".repeat(100) })), rest: "x".repeat(9000) }))')
+    const outside = async (over: object): Promise<string> => { const t = (await runner([big])('big', part(over))).text; return t.slice(0, t.indexOf(UNTRUSTED_OPEN)) }
+    expect(await outside({ fields: ['asks'] })).toMatch(/It is [\d,]+ characters: add maxChars to read it page by page/)
+    expect(await outside({ fields: ['asks'], maxChars: 7000 })).not.toContain('add maxChars')
+  })
+
   it('gives the same part gitlab_read gives of the same JSON, fenced', async () => {
-    for (const ask of [part({ fields: ['needs_owner'] }), part({ search: 'which port' }), part({ fields: ['ask'], search: 'merge' }), part({ fromLine: 3, fields: ['id'] }), part({ search: 'nothing like it' })]) {
+    for (const ask of [part({ fields: ['needs_owner'] }), part({ search: 'which port' }), part({ fields: ['ask'], search: 'merge' }), part({ fromLine: 3, fields: ['id'] }), part({ maxChars: 500 }), part({ maxChars: 500, fromLine: 4 }), part({ search: 'nothing like it' })]) {
       const r = await runner([swarm])('swarm', ask)
       expect(r.isError).toBe(false)
       expect(fenced(r.text).trimEnd()).toBe(gitlabAnswer(SWARM, ask, false).trimEnd())

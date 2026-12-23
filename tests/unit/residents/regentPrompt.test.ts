@@ -18,7 +18,7 @@ const RULES = [
   'When something is still running, use remind_me_at instead of waiting.',
   'A turn Apiary starts (a session event, an escalation, a check-back, a [Proactive signals] wake) has none of them',
   'Delegate anything that needs a shell to an investigation session', 'A message that begins [Raised <time>, delivered late]',
-  'run_status_command runs the status commands the owner has set up (call it with no name to list them)', 'read part with its fields, search and fromLine',
+  'run_status_command runs the status commands the owner has set up (call it with no name to list them)', 'read part with its fields, search, fromLine and maxChars',
   'End a routine that asks for a brief with send_brief.',
   'call offer_ant_login with the task id', 'Never ask them to run `! ant auth login` or to set up an ssh tunnel',
   'you do not need to brief workers.', 'answer_escalation', 'list_escalations', 'answer_prompt', 'slack_new_thread',

@@ -15,7 +15,7 @@ import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
 import { anOffer } from './offerFixture'
 
 let gitlabAnswer: unknown = null
-const ask = (path: string, part: Partial<GitlabReadRequest> = {}): GitlabReadRequest => ({ path, fromLine: null, search: null, fields: null, ...part })
+const ask = (path: string, part: Partial<GitlabReadRequest> = {}): GitlabReadRequest => ({ path, fromLine: null, search: null, fields: null, maxChars: null, ...part })
 const RETRY: OfferAction = { kind: 'ciJob', op: 'retry', project: 'g/p', jobId: 7 }
 
 function build(settings: Partial<ProactiveSettings>, stale: string | null | Error = null, consent = { given: true }, routineAllowsInvestigate = false, watching = { given: true }) {

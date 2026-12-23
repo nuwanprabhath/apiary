@@ -11,6 +11,5 @@ export function hideVariableValues(value: unknown): unknown {
     : hideVariableValues(v)]))
 }
 
-/** The part of a GitLab answer (text, or JSON already read) that was asked for. */
 export const gitlabAnswer = (read: unknown, ask: AnswerPart, keepEnd: boolean): string =>
   partOfAnswer(read, ask, { keepEnd, alsoTry: ', or ask for less with per_page and page' })

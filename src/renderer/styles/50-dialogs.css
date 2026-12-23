@@ -270,7 +270,8 @@
   white-space: nowrap;
 }
 .context-menu-item:disabled { color: var(--muted); cursor: default; }
-.context-menu-item:focus-visible { background: var(--hover); box-shadow: none; }
+.context-menu-item:focus-visible { background: var(--hover); }
+.context-menu > * + * { margin-top: var(--row-gap); }
 .context-menu-item:hover:not(:disabled) { background: var(--hover); }
 /* A toggle's tick. Always takes its space, so a menu mixing toggles and actions keeps its labels
    lined up whether the toggle is on or off. */
@@ -284,11 +285,14 @@
 }
 /* A worktree listed by "Show all worktrees" that no session has been started in yet. */
 .project-row-wrap[data-no-sessions="true"] .project-label { color: var(--muted); }
-.context-menu-item[data-separator="true"] {
-  margin-top: 4px;
-  padding-top: var(--row-padding-y-lg);
-  border-top: 1px solid var(--border);
-  border-radius: 0 0 var(--radius-row) var(--radius-row);
+/* The line sits in the gap above the item, so the item's own fill keeps all four corners. */
+.context-menu-item[data-separator="true"] { position: relative; margin-top: calc(2 * var(--space-xs) + 1px); }
+.context-menu-item[data-separator="true"]::before {
+  position: absolute;
+  inset: calc(-1 * var(--space-xs) - 1px) 0 auto;
+  height: 1px;
+  background: var(--border);
+  content: '';
 }
 /* A submenu's parent: its arrow sits at the right edge, and its panel opens beside it. */
 .context-menu-parent { display: flex; align-items: center; }
@@ -330,7 +334,7 @@
 /* The whole group lights up as a folder is dragged over it, since the whole group is the target. */
 .folder-group[data-drop-into="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
 /* A folder row lights up while a session is dragged over it — the drag-to-move-session target. */
-.project-row-wrap[data-drop-target="true"] { box-shadow: inset var(--focus-ring); }
+.project-row-wrap[data-drop-target="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
 .folder-group-header {
   display: flex;
   align-items: center;
@@ -340,7 +344,8 @@
   background: transparent;
   color: var(--muted);
   /* The right padding matches .pinned-header's, so every count ends at the same edge. */
-  padding: var(--space-xs) var(--control-padding-x) var(--space-xs) var(--space-md);
+  padding: var(--space-xs) calc(var(--control-padding-x) - var(--space-sm)) var(--space-xs) calc(var(--control-padding-x) - var(--space-sm));
+  border-radius: inherit;
   cursor: pointer;
   font: inherit;
   font-size: 12px;
@@ -351,7 +356,7 @@
 /* Shown only while a group is empty, since the drop target would otherwise be invisible. */
 .folder-group-empty { margin: 0 0 4px 22px; font-size: 12px; }
 /* A folder being dragged over the heading of the group it would join. */
-.folder-group-header-wrap { border-radius: var(--radius-control); display: flex; align-items: center; position: relative; }
+.folder-group-header-wrap { margin: 0 var(--space-sm) var(--row-gap); border-radius: var(--radius-control); display: flex; align-items: center; position: relative; }
 /* The group's collapse-all, revealed on hover exactly as a folder row's is. */
 /*
  * The collapse-all button takes the count's place on hover, as a session row's buttons take its
@@ -361,7 +366,7 @@
 .folder-group-header-wrap .collapse-all-button {
   position: absolute;
   top: 50%;
-  right: 12px;
+  right: calc(12px - var(--space-sm));
   transform: translateY(-50%);
   margin: 0;
 }
@@ -371,7 +376,7 @@
 .folder-group-header-wrap [data-testid="group-new-session-button"] {
   position: absolute;
   top: 50%;
-  right: calc(12px + 22px + 4px);
+  right: calc(12px + 22px + 4px - var(--space-sm));
   transform: translateY(-50%);
   margin: 0;
 }
@@ -575,7 +580,6 @@ button.layout-thumb:hover .layout-zone, button.layout-thumb:focus-visible .layou
   cursor: pointer;
 }
 .new-worktree-open-same:hover { text-decoration: underline; }
-.new-worktree-open-same:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .modal-actions .new-worktree-open-existing { margin-right: auto; }
 
 /* The conflict dialog's "switch that worktree to…": a searchable branch list with its button. */
@@ -617,7 +621,7 @@ button.layout-thumb:hover .layout-zone, button.layout-thumb:focus-visible .layou
 .remote-hint { margin: 0; font-size: 12px; color: var(--muted); }
 .remote-hosts { display: flex; flex-direction: column; gap: var(--control-gap); }
 /* Six rows show; the rest scroll. */
-.remote-host-list { display: flex; flex-direction: column; max-height: calc(6 * var(--control-height)); overflow-y: auto; }
+.remote-host-list { display: flex; flex-direction: column; gap: var(--row-gap); max-height: calc(6 * (var(--control-height) + var(--row-gap))); overflow-y: auto; }
 .remote-host-item { display: flex; align-items: center; flex: none; gap: var(--control-gap); }
 .remote-host-forget { flex: none; }
 .remote-host-row {
@@ -693,7 +697,7 @@ button.folder-crumb:hover:not(:disabled) { background: var(--selected); color: v
 .folder-crumb-here { font-weight: 600; }
 .folder-up-icon { width: 1em; height: 1em; flex: none; }
 .folder-browser-box { border: 1px solid var(--border); border-radius: var(--radius-control); min-height: calc(3 * var(--control-height)); }
-.folder-browser-list { max-height: calc(12 * var(--control-height)); overflow-y: auto; outline: none; background: var(--bg-popover, var(--bg-panel)); }
+.folder-browser-list { max-height: calc(12 * var(--control-height)); overflow-y: auto; background: var(--bg-popover, var(--bg-panel)); }
 .folder-browser-list:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }
 .folder-row { display: flex; align-items: center; gap: var(--control-gap); height: var(--control-height); padding: 0 var(--control-padding-x); cursor: default; }
 .folder-row:hover { background: var(--selected); }

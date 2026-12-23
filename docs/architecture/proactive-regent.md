@@ -36,7 +36,7 @@ offer's approval once. CI writes go through the `ci_job` tool, in GitLab's own w
 
 A turn the person did not start has no shell. To let it check the state of something there, the owner lists
 commands in Settings → Proactive → Status commands, each a name and one line, at most 20. Regent calls
-`run_status_command` with a name, or with none to list the names. `fields`, `search` and `fromLine` pick the part of
+`run_status_command` with a name, or with none to list the names. `fields`, `search`, `fromLine` and `maxChars` pick the part of
 the output it wants, as in `gitlab_read` (`src/main/proactive/answerPart.ts`), and never reach the command. Any other argument is
 refused, and no tool can add, change or remove a command.
 

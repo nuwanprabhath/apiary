@@ -10,12 +10,19 @@
  * context menu) while new elements kept arriving without it.
  *
  * So the platform ring is off for every element, and keyboard focus (`:focus-visible` — never a
- * mouse click) gets the app's ring instead: one 1px accent line, the one fields and buttons have.
- * `:where()` keeps that at zero specificity, so any element's own focus style still wins.
+ * mouse click) gets the app's ring instead: one 1px accent line just inside the element, where no
+ * container can clip it. `:where()` keeps that at zero specificity, so any element's own focus style
+ * still wins; a control needs a rule of its own only when its fill is the ring's colour.
  * `tests/component/focusRing.test.tsx` focuses every focusable element and checks.
  */
-:focus { outline: none; }
-:where(:focus-visible) { box-shadow: var(--focus-ring); }
+:where(:focus) { outline: none; }
+:where(:focus-visible) { outline: var(--focus-ring); outline-offset: var(--focus-ring-offset); }
+/* A button that is only words has no padding for a ring drawn inside it, so its ring stands off. */
+.ref-link, .reply-link, .reply-group-title,
+.ticket-title, .ticket-link, .ticket-section-toggle,
+.proactive-entry-session, .proactive-disclosure-toggle,
+.chat-following-toggle, .chat-thought-toggle, .chat-notice-toggle, .chat-mcp-tools-toggle, .chat-command-reset,
+.playbook-follows-count, .new-worktree-open-same, .auto-continue-cancel { --focus-ring-offset: 2px; }
 
 body { margin: 0; background: var(--bg-window); color: var(--text); }
 

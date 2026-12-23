@@ -70,16 +70,10 @@
 .icon-button:disabled { cursor: default; opacity: 0.5; }
 
 /*
- * One focus style for everything focusable. Chromium's default ring follows the OS accent
- * colour, which here reads as a second, slightly offset border in a colour the app never uses.
- * See the longer note on `.search:focus`.
+ * On a control filled with the accent (or danger) colour the ring of 01-base.css would not show, so
+ * it is drawn in the fill's ink, a little further in.
  */
-.btn:focus-visible,
-.icon-button:focus-visible,
-.toolbar-button:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
+:is(.btn.primary, .btn.danger, .composer-send):focus-visible { outline-color: var(--accent-contrast); outline-offset: -3px; }
 
 .btn:hover:not(:disabled),
 .icon-button:hover:not(:disabled) { background: var(--control-bg-hover); color: var(--text); }
@@ -109,6 +103,8 @@
  * The tick is a clipped square rather than an SVG or a font glyph, so it inherits the accent's
  * ink colour and stays crisp at any pixel ratio without another asset to keep in step.
  */
+/* A tick box and a switch are all fill and too small for a ring inside: theirs stands just outside. */
+input[type="checkbox"], .ui-switch { --focus-ring-offset: 1px; }
 input[type="checkbox"] {
   appearance: none;
   flex: none;
@@ -145,7 +141,6 @@ input[type="checkbox"]:indeterminate::before {
   background: var(--accent-contrast);
 }
 input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
-input[type="checkbox"]:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 input[type="checkbox"]:hover:not(:disabled) { border-color: var(--accent); }
 input[type="radio"] { accent-color: var(--accent); }
 
