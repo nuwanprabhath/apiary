@@ -4,6 +4,40 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.124.0] - 2026-12-23
+
+### Added
+
+- **Liquid Glass has daylight behind it.** One soft light sits behind the window and follows the time of day: pale at
+  dawn, clear at noon, warm at dusk, deep blue at night. Settings → Themes → Light holds it at one of them.
+- Settings are in four groups (Work, Look, Helpers, This app), and the arrow keys move through them.
+
+### Changed
+
+- **The front tab is part of its page.** Tabs stand in a tray, and the one in front is the page's own surface with no
+  line between. What a session is doing is the dot before its name.
+- Liquid Glass lets light in at the edges (sidebar, tab tray, title bar), and the page you read is one near-solid sheet.
+  Buttons that finish something are near-white; colour is kept for links, focus and status.
+- Every menu, hover card, picker and dialog is solid, has the same shape, and arrives with the same short movement.
+- The chat has fewer boxes: your messages, tool output and questions are soft fills, the message box is one field, and
+  tables have row lines only.
+- The sidebar's rows are inset, headings are in sentence case, and a long branch name shortens instead of wrapping the
+  folder's name.
+- Settings keep one size and place whatever section is open, with every setting as a row in a card, and switches instead
+  of checkboxes.
+- The residents' popup has the same joined tabs, and one info button that explains the tab you are on. Offers, goals and
+  activity are lists. Badges in the status bar are a face and plain words, with an amber count when one needs you.
+- Scout's tickets have the number in its own column and one line of facts; click a title for the reasons and your note.
+  One Backlog switch covers every section.
+- Window buttons in the status bar are plain names with the sidebar's status dot.
+
+### Fixed
+
+- A resident's chat read at its end stays there when its popup is made smaller or the message box grows.
+- A split or a dragged divider no longer pushes the front tab out of sight.
+- Menus and the message box showed two focus rings at once.
+- Without a graphics card, Liquid Glass no longer redraws its whole background on every hover, scroll and key press.
+
 ## [1.123.0] - 2026-12-23
 
 ### Added
