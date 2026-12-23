@@ -64,10 +64,12 @@ function latest(): Promise<LibraryState> {
  */
 export function updateLibraryState(change: (state: LibraryState) => LibraryPatch): void {
   const sent = latest().then(async (state) => (await window.apiary.setLibraryState(change(state))).state)
-  // A failed change must not block the next one: it builds on what main last said instead.
+  // A failed change must not block the next one: it builds on what main last said instead, or, when
+  // that cannot be read either (a remote window with no connection), the next one asks again.
   const settled = sent.catch(async () => (await store.current()).state)
   inFlight = settled
-  void settled.then(() => { if (inFlight === settled) inFlight = null })
+  const done = (): void => { if (inFlight === settled) inFlight = null }
+  void settled.then(done, done)
   background(sent, 'library')
 }
 

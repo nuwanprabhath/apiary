@@ -31,6 +31,11 @@ remote access: the work machine is somewhere else, main runs ssh and opens its w
   that is in no list gets no offer.
 - `RemoteBanner`: in the layout's flow, so it pushes content down. Reconnect asks main for a fresh
   window and closes this one; "Close window" is `window.close()` (no IPC for it).
+  When the refusal names two versions (`versionGap`, `shared/domain/remoteVersions.ts`; any version difference is refused)
+  the banner says which each machine runs and which to update. It offers no update button: every `update*` channel of a
+  remote window is the work machine's (`main/remote/scopes.ts`), so nothing here can start this machine's update.
+- A call that fails only because the connection is gone (`isLostWithConnection`, `state/remote.ts`) gets no "Unexpected error"
+  notification: `ui/notifications.tsx` logs it, for every such call at once. A failed action that names itself (`surface`) still shows.
 - `RemoteBadge`: drawn by `features/titleBar/TitleBar` for every title bar we draw (custom and Mac).
 - Pets are not mounted in a remote window (`App`); they belong to the machine the person sits at.
-- Tests: `tests/component/remote.test.tsx`, scenarios in `tests/component/ui/remote.ui.test.tsx`.
+- Tests: `tests/component/remote.test.tsx`, `tests/component/remoteLost.test.tsx`, scenarios in `tests/component/ui/remote.ui.test.tsx`.

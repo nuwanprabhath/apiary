@@ -401,7 +401,7 @@ describe('RemoteClientService', () => {
       const { statuses, connectFn } = await dropped()
       connectFn.mockRejectedValueOnce(new Error(`${UNREACHABLE_PREFIX} work-box`))
       await vi.advanceTimersByTimeAsync(1000)
-      expect(statuses.at(-1)?.[1].state).toBe('reconnecting')
+      expect(statuses.at(-1)?.[1]).toMatchObject({ state: 'reconnecting', message: 'Apiary on work-box is not answering yet. It may be restarting, or remote access may be off there.' })
       connectFn.mockResolvedValue(second)
       await vi.advanceTimersByTimeAsync(2000)
       expect(statuses.at(-1)).toEqual([8, { state: 'connected', host: 'work-box' }])

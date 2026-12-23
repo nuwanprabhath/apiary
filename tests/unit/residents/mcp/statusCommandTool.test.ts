@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { WHOLE_ANSWER, type AnswerPart } from '@shared/answerPart'
 import type { ResidentTurnOrigin } from '@shared/domain/residents'
 import { builtinKindIds, kindOf } from '../../../../src/main/residents/kinds'
 import type { ResidentSpace } from '../../../../src/main/residents/residentSpace'
@@ -10,7 +11,7 @@ vi.mock('../../../../src/main/log/logger', () => ({ log: { warn: () => {}, info:
 const NAME = 'run_status_command'
 
 function setup(origin: ResidentTurnOrigin = 'proactive', off = false) {
-  const statusCommand = vi.fn(async (name: string | null) => ({ text: name === null ? 'the list' : `ran ${name}`, isError: false }))
+  const statusCommand = vi.fn(async (name: string | null, _part?: AnswerPart, _origin?: string) => ({ text: name === null ? 'the list' : `ran ${name}`, isError: false }))
   const control = { statusCommand } as unknown as ProactiveControl
   const deps = { residents: { currentOrigin: () => origin, kindOf: () => 'regent' }, proactive: () => (off ? null : control) } as unknown as ToolDeps
   const found = toolsFor(['proactive.offer']).find((t) => t.name === NAME)
@@ -23,7 +24,7 @@ describe('run_status_command', () => {
     const { call, statusCommand } = setup('proactive')
     expect((await call({})).text).toBe('the list')
     expect((await call({ name: 'disk' })).text).toBe('ran disk')
-    expect(statusCommand.mock.calls).toEqual([[null, 'proactive'], ['disk', 'proactive']])
+    expect(statusCommand.mock.calls).toEqual([[null, WHOLE_ANSWER, 'proactive'], ['disk', WHOLE_ANSWER, 'proactive']])
   })
 
   it.each([
@@ -35,10 +36,25 @@ describe('run_status_command', () => {
     expect(statusCommand).not.toHaveBeenCalled()
   })
 
-  it('its schema has the name only', () => {
+  it('hands on the part of the output asked for, and says what is wrong with one it cannot read as gitlab_read does', async () => {
+    const { call, statusCommand } = setup()
+    await call({ name: 'disk', fromLine: 4, search: 'needs', fields: ['needs_owner'] })
+    expect(statusCommand.mock.calls).toEqual([['disk', { fromLine: 4, search: 'needs', fields: ['needs_owner'] }, 'proactive']])
+    const gitlab = toolsFor(['gitlab.read']).find((t) => t.name === 'gitlab_read')
+    const deps = { residents: { currentOrigin: () => 'user', kindOf: () => 'regent' }, proactive: () => null } as unknown as ToolDeps
+    for (const bad of [{ fromLine: 0 }, { search: ' ' }, { fields: 'name' }, { fields: ['user.name'] }, { fields: [] }]) {
+      const said = await call({ name: 'disk', ...bad })
+      expect(said).toMatchObject({ isError: true })
+      expect(said).toEqual(await gitlab?.call({ path: '/projects/a%2Fb/jobs/1', ...bad }, { residentId: 'regent', space: {} as ResidentSpace }, deps))
+    }
+    expect((await call({ fields: ['x'] })).text).toContain('give its name too')
+    expect(statusCommand).toHaveBeenCalledTimes(1)
+  })
+
+  it('its schema has the name and what reads part of the output, nothing that reaches the command', () => {
     const { found } = setup()
     expect(found.inputSchema).toMatchObject({ properties: { name: { type: 'string' } }, additionalProperties: false })
-    expect(Object.keys(found.inputSchema.properties as object)).toEqual(['name'])
+    expect(Object.keys(found.inputSchema.properties as object)).toEqual(['name', 'fromLine', 'search', 'fields'])
   })
 
   it('says the mode is off when it is', async () => {

@@ -1,3 +1,4 @@
+import type { AnswerPart } from './answerPart'
 import { GITLAB_PROJECT_SEGMENT } from './domain/proactive'
 
 const SEG = GITLAB_PROJECT_SEGMENT
@@ -7,13 +8,7 @@ const AREAS = '(?:pipelines|jobs|pipeline_schedules|merge_requests|issues|reposi
 const SHUT = '(?:variables|artifacts|archive(?:\\.[a-z0-9.]+)?|terraform|kubernetes|retry|cancel|play|erase|merge|rebase)'
 
 /** One `gitlab_read` call: the path, and which part of a long answer is wanted (null: from its start, or a job log's end). */
-export interface GitlabReadRequest {
-  path: string
-  fromLine: number | null
-  search: string | null
-  /** Keep only these keys of a JSON answer, wherever they are in it. */
-  fields: string[] | null
-}
+export interface GitlabReadRequest extends AnswerPart { path: string }
 
 /** What `gitlab_read` reads (GET only), which the queue that runs it accepts too: one list, so neither offers what the other refuses. */
 export const GITLAB_READ_SHAPES: readonly string[] = [

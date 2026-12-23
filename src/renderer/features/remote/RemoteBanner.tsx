@@ -1,12 +1,14 @@
 import { type JSX, useState } from 'react'
 import type { RemoteStatus } from '@shared/domain/remote'
+import { versionGap } from '@shared/domain/remoteVersions'
 import { AlertIcon, RefreshIcon } from '../../ui/icons'
 import { closeThisWindow, connectRemote, remoteFailureText } from '../../state/remote'
 
 /**
  * The strip a remote window shows once its connection is gone. It sits in the layout's flow, below
  * the title bar, so it pushes the content down rather than covering it. Reconnect opens a fresh
- * window through main, so on success this one has nothing left to show and closes.
+ * window through main, so on success this one has nothing left to show and closes. When the two
+ * machines run different versions it says which, and which one to update, in place of "Disconnected".
  */
 export function RemoteBanner({ status }: { status: RemoteStatus }): JSX.Element {
   const [busy, setBusy] = useState(false)
@@ -40,12 +42,21 @@ export function RemoteBanner({ status }: { status: RemoteStatus }): JSX.Element 
     )
   }
 
+  const message = error ?? status.message
+  const gap = message === undefined ? null : versionGap(message)
+  const said = gap === null
+    ? { head: `Disconnected from ${status.host}.`, detail: message }
+    : {
+        head: `${status.host}${gap.older === gap.host ? '' : ' now'} runs Apiary ${gap.theirs} and this machine runs ${gap.ours}.`,
+        detail: `Update Apiary on ${gap.older === gap.host ? status.host : gap.older} to reconnect.`,
+      }
+
   return (
     <div className="remote-banner" role="alert" data-testid="remote-banner">
       <AlertIcon className="remote-banner-icon" />
       <div className="remote-banner-text">
-        <strong>Disconnected from {status.host}.</strong>
-        {(error ?? status.message) !== undefined && <span data-testid="remote-banner-message">{error ?? status.message}</span>}
+        <strong>{said.head}</strong>
+        {said.detail !== undefined && <span data-testid="remote-banner-message">{said.detail}</span>}
       </div>
       <div className="remote-banner-actions">
         <button className="btn small" data-testid="remote-reconnect" disabled={busy} onClick={reconnect}>

@@ -28,7 +28,7 @@
 
 `run_status_command` runs a command in a proactive turn without an offer or a rule. The boundary holds
 because the owner wrote the command: Regent chooses only which one runs, never what it does. It passes a
-name and nothing else, the stored words run without a shell so nothing in them is expanded, no tool can
+name, and which part of the output it wants to read, which never reaches the command; the stored words run without a shell so nothing in them is expanded, no tool can
 write the list, and the output comes back fenced as untrusted text. Text that steers Regent can at worst
 run a command the owner already chose. Two alternatives were rejected: a shell with an allowlist of
 command patterns, because a pattern leaves the arguments to the model, and arguments passed to a fixed

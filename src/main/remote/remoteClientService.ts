@@ -97,6 +97,8 @@ const BACKOFF_MS = [1000, 2000, 5000, 10_000]
 const BACKOFF_REPEAT_MS = 30_000
 const NOT_ACCEPTING = (host: string): string =>
   `Apiary on ${host} is not accepting remote connections. Turn on Settings → General → Allow remote access over SSH there, and keep Apiary open.`
+/** The same failure while reconnecting: remote access was on a moment ago, so a restart is the likelier cause. */
+const NOT_BACK_YET = (host: string): string => `Apiary on ${host} is not answering yet. It may be restarting, or remote access may be off there.`
 
 /**
  * The home machine's way into a work machine (docs/proposals/2026-10-10-remote-access.md): asks it
@@ -343,7 +345,7 @@ export class RemoteClientService {
         log.info('remote', 'reconnected', { host: session.host })
         return
       } catch (error) {
-        message = errorMessage(error)
+        message = error instanceof ConnectError && error.reason === 'not-accepting' ? NOT_BACK_YET(session.host) : errorMessage(error)
         log.warn('remote', 'reconnect failed', { host: session.host, attempt, message })
         if (error instanceof FinalRefusal) {
           this.sessions.delete(session.host)

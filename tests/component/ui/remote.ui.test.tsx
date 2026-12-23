@@ -258,6 +258,20 @@ describe('UI: a remote window', () => {
     })
   })
 
+  it('remote window refused for its version', async () => {
+    const { fake } = await renderRemote('build-server.corp.example.com')
+    await reviewUi('remote window different versions', {
+      widths: [620, 900, 1400],
+      open: async () => {
+        fake.emit('remoteStatus', {
+          state: 'disconnected', host: 'build-server.corp.example.com',
+          message: 'build-server runs Apiary 1.122.1 and this machine runs 1.121.0. Update Apiary on this machine to connect.',
+        })
+        await until(() => document.querySelector('[data-testid="remote-banner"]')?.textContent?.includes('now runs Apiary 1.122.1') === true)
+      },
+    })
+  })
+
   it('remote window reconnecting', async () => {
     const { fake } = await renderRemote('work-box')
     await reviewUi('remote window reconnecting', {

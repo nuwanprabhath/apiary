@@ -36,7 +36,8 @@ offer's approval once. CI writes go through the `ci_job` tool, in GitLab's own w
 
 A turn the person did not start has no shell. To let it check the state of something there, the owner lists
 commands in Settings → Proactive → Status commands, each a name and one line, at most 20. Regent calls
-`run_status_command` with a name, or with none to list the names, and nothing else: any other argument is
+`run_status_command` with a name, or with none to list the names. `fields`, `search` and `fromLine` pick the part of
+the output it wants, as in `gitlab_read` (`src/main/proactive/answerPart.ts`), and never reach the command. Any other argument is
 refused, and no tool can add, change or remove a command.
 
 `statusCommandRunner` (`src/main/app/statusCommands.ts`) splits the stored line into words
@@ -45,7 +46,8 @@ one run of a name at a time. Pipes, `&&`, variables, `~` and globs therefore do 
 script that the command names. An unquoted shell operator is refused when the command is saved.
 
 Regent gets the last 24,000 characters the command wrote, inside the untrusted fence, since a log line or a
-job name in it can come from anyone; when it wrote more, Apiary says how much outside the fence. The diagnostic log gets the command's name only. The tool needs the
+job name in it can come from anyone; when it wrote more, Apiary says how much outside the fence. Past 8,000
+characters it also says how to read only a part: a hook on the person's machine may shorten a long answer. The diagnostic log gets the command's name only. The tool needs the
 `proactiveRegent` consent in every turn but the person's own, and works in shadow mode, as `gitlab_read`
 does. Investigation sessions do not have it. Apiary cannot check that a command only reads: that is the
 owner's to choose.

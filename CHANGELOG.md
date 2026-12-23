@@ -4,6 +4,27 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.123.0] - 2026-12-23
+
+### Added
+
+- Regent can read part of what a status command writes: only some keys of its JSON, only the lines with some words, or
+  from a line on, as it can with a GitLab answer. A long output says so. The command itself still runs exactly as you
+  wrote it.
+
+### Changed
+
+- When a remote window cannot reconnect because the two machines run different versions, its banner says which version
+  each one runs and which one to update, instead of "Disconnected". The connect dialog uses the same words.
+- While the other machine's Apiary restarts, the banner says it is not answering yet, instead of asking you to turn on
+  remote access there.
+
+### Fixed
+
+- A lost connection to another machine no longer also shows an "Unexpected error" notification. The banner already says it.
+- After a remote window reconnects, the first pin, group or other sidebar change is kept. It was lost when a change
+  had failed while the connection was down.
+
 ## [1.122.1] - 2026-12-23
 
 ### Changed

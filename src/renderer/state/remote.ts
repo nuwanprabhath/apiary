@@ -1,7 +1,8 @@
-import type { RemoteHost } from '@shared/domain/remote'
+import { isLostConnection, type RemoteHost } from '@shared/domain/remote'
 import { remoteStatusStore } from './remoteStatusStore'
 import { errorMessage } from '@shared/errors'
 import { bestEffort, surface } from './policy'
+import { remoteHost } from './windowParams'
 
 /** Connect to a work machine; main opens its window. Policy 3: rejects with main's words (ssh or
  *  Apiary refused), which the dialog and the banner show whole. */
@@ -13,6 +14,8 @@ export const startRemoteAndConnect = (host: string): Promise<void> => window.api
 export function remoteFailureText(thrown: unknown): string {
   return errorMessage(thrown).replace(/^Error invoking remote method '[^']*':\s*(?:Error:\s*)?/, '')
 }
+/** Whether a failure is only this remote window's connection being gone, which its banner says. */
+export const isLostWithConnection = (thrown: unknown): boolean => remoteHost() !== null && isLostConnection(remoteFailureText(thrown))
 /** A connect (or start) that failed after the dialog that asked for it was closed: nothing is left to
  *  show the text in, so it is a notification (policy 2) saying which host it was. */
 export function surfaceLateRemoteFailure(host: string, thrown: unknown): void {

@@ -1,9 +1,11 @@
 import { realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { WHOLE_ANSWER } from '@shared/answerPart'
 import type { StatusCommand } from '@shared/settings/statusCommands'
 import { UNTRUSTED_CLOSE, UNTRUSTED_OPEN } from '@shared/text'
 import { statusCommandRunner } from '../../../src/main/app/statusCommands'
+import { gitlabAnswer } from '../../../src/main/proactive/gitlabAnswer'
 
 const logged = vi.hoisted((): unknown[][] => [])
 vi.mock('../../../src/main/log/logger', () => {
@@ -117,5 +119,40 @@ describe('running a status command', () => {
     expect(JSON.stringify(logged)).toContain('leaky')
     expect(JSON.stringify(logged)).not.toMatch(/hidden|console/)
     expect(JSON.stringify(logged)).not.toContain(process.execPath)
+  })
+})
+
+describe('reading part of what a status command wrote', () => {
+  const SWARM = { budget: { left: 4 }, needs_owner: [{ id: 'a', ask: 'merge it?' }, { id: 'b', ask: 'which port?' }], tasks: 'x'.repeat(17_000) }
+  const swarm = js('swarm', `console.log(JSON.stringify({ budget: { left: 4 }, needs_owner: [{ id: "a", ask: "merge it?" }, { id: "b", ask: "which port?" }], tasks: "x".repeat(17000) }))`)
+  const part = (over: object) => ({ ...WHOLE_ANSWER, ...over })
+
+  it('says a long output can be narrowed, outside the fence; a short one and a narrowed one do not', async () => {
+    const long = (await runner([swarm])('swarm')).text
+    expect(long.slice(0, long.indexOf(UNTRUSTED_OPEN))).toMatch(/It wrote 17,1\d\d characters\. To read part of it, call again with this name and search .*fields .*fromLine/)
+    expect((await runner([js('short', 'console.log("ok")')])('short')).text).not.toContain('read part')
+    expect((await runner([swarm])('swarm', part({ fields: ['budget'] }))).text).not.toContain('read part')
+  })
+
+  it('gives the same part gitlab_read gives of the same JSON, fenced', async () => {
+    for (const ask of [part({ fields: ['needs_owner'] }), part({ search: 'which port' }), part({ fields: ['ask'], search: 'merge' }), part({ fromLine: 3, fields: ['id'] }), part({ search: 'nothing like it' })]) {
+      const r = await runner([swarm])('swarm', ask)
+      expect(r.isError).toBe(false)
+      expect(fenced(r.text).trimEnd()).toBe(gitlabAnswer(SWARM, ask, false).trimEnd())
+    }
+  })
+
+  it('answers a key that is not there, and text that is not JSON, in gitlab_read\'s words', async () => {
+    await expect(runner([swarm])('swarm', part({ fields: ['nope'] }))).rejects.toThrow('No key in the answer is named nope. Its first keys are: budget, needs_owner, tasks.')
+    const plain = runner([js('plain', 'console.log("one\\ntwo down\\nthree")')])
+    await expect(plain('plain', part({ fields: ['id'] }))).rejects.toThrow('this one is plain text. Use search or fromLine.')
+    expect(fenced((await plain('plain', part({ search: 'DOWN' }))).text)).toContain('2: two down')
+    expect((await plain('plain')).isError).toBe(false)
+  })
+
+  it('reads part of the JSON of a command that exits with an error and warns beside it', async () => {
+    const r = await runner([js('check', 'console.error("warned"); console.log(JSON.stringify({ down: ["db"], up: ["web"] })); process.exitCode = 3')])('check', part({ fields: ['down'] }))
+    expect(r.text).toContain('code 3')
+    expect(fenced(r.text).trimEnd()).toBe('{"down":["db"]}')
   })
 })

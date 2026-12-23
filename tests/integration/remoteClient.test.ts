@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { EventEmitter } from 'node:events'
-import type { RemoteStatus } from '@shared/domain/remote'
+import { isLostConnection, type RemoteStatus } from '@shared/domain/remote'
+import { errorMessage } from '@shared/errors'
 import { at, must } from '../contract/must'
 import { RemoteClientService } from '../../src/main/remote/remoteClientService'
 import { RemoteConnection } from '../../src/main/remote/remoteConnection'
@@ -31,6 +32,11 @@ describe('RemoteClientService against a real RemoteServer', () => {
   let windows: RemoteWindows
   let heard: unknown[][]
   let attached: { id: string; sender: Sender }[]
+
+  const newServer = (appVersion: string): RemoteServer => new RemoteServer({
+    homeDir: home, host: 'work-box', appVersion, registry: new VirtualContentsRegistry(), layouts: () => [],
+    pairing: { required: () => false, code: () => '' }, turnOff: () => {},
+  })
 
   function build(appVersion = VERSION): RemoteClientService {
     return new RemoteClientService({
@@ -64,10 +70,7 @@ describe('RemoteClientService against a real RemoteServer', () => {
     heard = []
     attached = []
     windows = new RemoteWindows(() => ({ isDestroyed: () => false, send: (channel: string, ...args: unknown[]) => { heard.push([channel, ...args]) } }))
-    server = new RemoteServer({
-      homeDir: home, host: 'work-box', appVersion: VERSION, registry: new VirtualContentsRegistry(), layouts: () => [],
-      pairing: { required: () => false, code: () => '' }, turnOff: () => {},
-    })
+    server = newServer(VERSION)
     server.attachDispatcher(createDispatcher({}, { ptyAttach: (event, id) => { attached.push({ id, sender: (event as { sender: Sender }).sender }) } }))
     await server.start()
     service = build()
@@ -103,6 +106,25 @@ describe('RemoteClientService against a real RemoteServer', () => {
   })
 
   it('a version mismatch rejects with the server\'s message', async () => {
-    await expect(build('0.0.1').connect('work-box')).rejects.toThrow(`work-box runs Apiary ${VERSION}; this machine runs 0.0.1`)
+    await expect(build('0.0.1').connect('work-box')).rejects.toThrow(`work-box runs Apiary ${VERSION} and this machine runs 0.0.1. Update Apiary on this machine to connect.`)
+  })
+
+  it('a work machine that comes back updated ends the retries, and the window is told both versions', async () => {
+    await service.connect('work-box')
+    await server.stop()
+    await vi.waitFor(() => { expect(statuses).toHaveLength(1) })
+    server = newServer('1.40.0')
+    await server.start()
+    await vi.waitFor(() => { expect(statuses.at(-1)?.state).toBe('disconnected') }, { timeout: 8000 })
+    expect(statuses.at(-1)).toEqual({ state: 'disconnected', host: 'work-box', message: `work-box runs Apiary 1.40.0 and this machine runs ${VERSION}. Update Apiary on this machine to connect.` })
+    await expect(service.connect('work-box')).rejects.toThrow('Update Apiary on this machine to connect.')
+  })
+
+  it('a call after the connection is gone rejects in the words the window knows as a lost connection', async () => {
+    await service.connect('work-box')
+    await server.stop()
+    await vi.waitFor(() => { expect(statuses).toHaveLength(1) })
+    const failed = await must(windows.routeInvoke(42, 'libraryState', []), 'a routed call').then(() => '', errorMessage)
+    expect(isLostConnection(failed)).toBe(true)
   })
 })
