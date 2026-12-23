@@ -195,7 +195,7 @@ function useClaudeFeed(
   useEffect(() => {
     const now = claudeCounts(tabs)
     const before = lastClaude.current
-    const finished = [...now.statuses].filter(([key, status]) => before.statuses.get(key) === 'running' && status === 'idle').map(([key]) => key)
+    const finished = [...now.statuses].filter(([key, status]) => before.statuses.get(key) === 'running' && (status === 'idle' || status === 'background')).map(([key]) => key)
     lastClaude.current = now
     const client = brain.current
     if (client === null) return

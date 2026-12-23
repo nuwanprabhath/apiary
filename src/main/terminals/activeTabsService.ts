@@ -13,13 +13,13 @@ export interface ActiveTabsDeps {
   tabs: Pick<TabRegistry, 'list'>
   pty: Pick<PtyManager, 'has' | 'screen' | 'lastOutputAt'>
   chats: Pick<ChatService, 'state'>
-  transcripts: Pick<TranscriptService, 'runningBackgroundTasks'>
+  transcripts: Pick<TranscriptService, 'backgroundTaskList'>
   now: () => number
 }
 
 /**
  * What each open tab is doing, for the Active section. A terminal's activity is read from its
- * rendered screen and a chat's from its state; background tasks keep a session running with nothing
+ * rendered screen and a chat's from its state; background tasks go on with nothing
  * on the screen, so an idle terminal asks its session file and an idle chat already knows.
  */
 export class ActiveTabsService {
@@ -56,12 +56,12 @@ export class ActiveTabsService {
     const at = now()
     const lastOutputAt = pty.lastOutputAt(tab.ptyId)
     const why = explainActivity(pty.screen(tab.ptyId), lastOutputAt, at, alive)
-    const tasks = why.status === 'idle' ? await transcripts.runningBackgroundTasks(tab.key) : 0
+    const tasks = why.status === 'idle' ? await transcripts.backgroundTaskList(tab.key) : []
     const status = withBackgroundTasks(why.status, tasks)
-    if ((status === 'running' || status === 'waiting') && this.lastStatus.get(tab.key) !== status) {
+    if (status !== 'idle' && status !== 'stopped' && this.lastStatus.get(tab.key) !== status) {
       // Which rule said so, never what the screen says: the log carries no conversation.
       log.info('activity', `terminal tab is ${status}`, {
-        ptyId: tab.ptyId, rule: tasks > 0 ? 'background-tasks' : why.rule, line: why.line, tasks, msSinceOutput: at - lastOutputAt,
+        ptyId: tab.ptyId, rule: tasks.length > 0 ? 'background-tasks' : why.rule, line: why.line, tasks: tasks.length, msSinceOutput: at - lastOutputAt,
       })
     }
     this.lastStatus.set(tab.key, status)

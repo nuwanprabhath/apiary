@@ -118,7 +118,8 @@ export function SessionTab(p: Props): JSX.Element {
       >
         {tab.activity === 'running' && <span className="session-tab-ring" role="img" aria-label="running" />}
         {tab.activity === 'waiting' && <span className="status-dot" data-status="waiting" role="img" aria-label="waiting for you" />}
-        {tab.isPending && tab.activity !== 'running' && <span className="live-dot" aria-label="running" />}
+        {tab.activity === 'background' && <span className="status-dot" data-status="background" role="img" aria-label="background command running" />}
+        {tab.isPending && tab.activity !== 'running' && tab.activity !== 'background' && <span className="live-dot" aria-label="running" />}
         <span className="session-tab-text"><MrRefText text={tab.label} statuses={mrStatuses} /></span>
         {nudgedAt !== undefined && (
           <span className="session-tab-nudge" data-testid="tab-regent-nudged" role="img" aria-label={`Regent nudged · ${nudgedTime}`}>

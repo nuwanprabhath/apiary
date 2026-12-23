@@ -76,5 +76,8 @@ describe('busyOf', () => {
     expect(busyOf(chat('idle'), {}, S)).toBe(false)
     expect(busyOf(null, { p: { sessionId: S, name: null, nameIsUser: false, status: 'busy' } }, S)).toBe(true)
     expect(busyOf(null, { p: { sessionId: 'other', name: null, nameIsUser: false, status: 'busy' } }, S)).toBe(false)
+    // At its prompt with a background command running, which a switch would stop: still asked about.
+    expect(busyOf(null, { p: { sessionId: S, name: null, nameIsUser: false, status: 'shell' } }, S)).toBe(true)
+    expect(busyOf(null, { p: { sessionId: S, name: null, nameIsUser: false, status: 'idle' } }, S)).toBe(false)
   })
 })

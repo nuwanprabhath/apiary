@@ -198,6 +198,21 @@ describe('chat timeline', () => {
     expect(latestTurn([turnEnd('t1', 33000, 1000), msg('u9', 'user', [{ type: 'text', text: 'next' }])]).durationMs).toBeNull()
   })
 
+  it('drops a message typed into the terminal with an image, which the file has under another text', () => {
+    // As Claude Code 2.1.357 writes them: the path becomes `[Image #n]` and an image block.
+    const taken = (uuid: string, text: string, timestampMs: number): TranscriptMessage =>
+      ({ ...msg(uuid, 'user', [{ type: 'text', text }, { type: 'image', dataUrl: 'data:image/png;base64,AA==' }]), timestampMs })
+    const path = '/Users/me/Library/Application Support/apiary/pasted-images/2026-12-23T21-12-36-820Z-b482a111.png'
+    const alone = { id: 'terminal-1', text: path, sentAt: 5000 }
+    const withWords = { id: 'terminal-2', text: `Not sure why it was stuck\n${path}`, sentAt: 6000 }
+    const queued = [alone, withWords]
+    expect(stillQueued(queued, [taken('f1', '[Image #3]', 5200)])).toEqual([withWords])
+    expect(stillQueued(queued, [taken('f2', '[Image #4] Not sure why it was stuck', 6200)])).toEqual([alone])
+    // The same words without an image, or an image with other words, are another message.
+    const others = [{ ...taken('f3', 'Not sure why it was stuck', 6200), blocks: [{ type: 'text' as const, text: 'Not sure why it was stuck' }] }, taken('f4', '[Image #5] and this one', 6300)]
+    expect(stillQueued(queued, others)).toBe(queued)
+  })
+
   it('drops a queued message once the file has it, which it does before claude replays it', () => {
     const at = (uuid: string, text: string, timestampMs: number): TranscriptMessage =>
       ({ ...msg(uuid, 'user', [{ type: 'text', text }]), timestampMs })

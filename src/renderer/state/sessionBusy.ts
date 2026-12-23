@@ -10,9 +10,10 @@ function terminalBusyOf(ptys: Record<string, PtySessionInfo>, sessionId: Session
   return Object.values(ptys).some((p) => p.sessionId === sessionId && p.status === 'busy')
 }
 
-/** Whether Claude is mid-reply in `sessionId`, as a chat turn or in a terminal's pty. */
+/** Whether stopping `sessionId`'s claude would cut something off: a reply, as a chat turn or in a
+ *  terminal's pty, or a background command its terminal left running, which dies with it. */
 export function busyOf(chat: ChatState | null, ptys: Record<string, PtySessionInfo>, sessionId: SessionId): boolean {
-  return chat?.status === 'busy' || terminalBusyOf(ptys, sessionId)
+  return chat?.status === 'busy' || Object.values(ptys).some((p) => p.sessionId === sessionId && (p.status === 'busy' || p.status === 'shell'))
 }
 
 /** The session a tab's key names; null for a key that is not a session id (a new session has none yet). */

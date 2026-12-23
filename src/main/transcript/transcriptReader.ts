@@ -1,4 +1,3 @@
-import { createReadStream } from 'node:fs'
 import { open, stat } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import type { TranscriptBlock, TranscriptMessage, TranscriptPage } from '@shared/types'
@@ -6,6 +5,7 @@ import { TRANSCRIPT_PAGE_SIZE } from '@shared/types'
 import { taskNotificationIds } from '@shared/backgroundTasks'
 import type { TranscriptFindResult } from '@shared/ipc/contract'
 import { forEachLine, MAX_LINE_CHARS, readExact } from './jsonlLines'
+import { scanFrom } from './lineIndex'
 import { compactSummary, loadedContext, scheduledPrompt, ranOn, withoutPasteTagsIn } from './metaEntries'
 import { decodeEntry, entryOf, type ClaudeEntry, type MessageContent, type Origin } from './claudeEntry'
 import { teammateMessage } from '@shared/teammateMessage'
@@ -30,71 +30,6 @@ interface Index {
 
 /** How many transcripts' offset arrays are kept at once; evicting one costs a full rescan on reopen. */
 const MAX_CACHE_ENTRIES = 50
-
-/** Whether a raw line is a message someone wrote — by substring, without parsing. A message sent
- *  mid-turn counts (it is recorded as a `queued_command` attachment); turn ends and recaps, which
- *  `toMessage` also returns, do not: this is the count the session list shows. */
-function countsAsMessage(line: string): boolean {
-  return line.includes('"type":"user"') || line.includes('"type":"assistant"') || line.includes('"queued_command"')
-}
-
-/**
- * Records the byte offset of every non-empty line from `startByte` onward, and counts message
- * lines by substring test. No JSON parsing, so this stays cheap on multi-megabyte files.
- */
-async function scanFrom(
-  filePath: string,
-  startByte: number,
-  startLineStart: number,
-): Promise<{ offsets: number[]; messageCount: number; endsWithNewline: boolean }> {
-  const offsets: number[] = []
-  let messageCount = 0
-  let position = startLineStart
-  let lineStart = startLineStart
-  let pending = ''
-  // True byte length of the current unterminated line: `pending` stops growing at `MAX_LINE_CHARS`,
-  // but later lines' offsets must stay exact.
-  let pendingBytes = 0
-  let endsWithNewline = true
-
-  await new Promise<void>((resolve, reject) => {
-    const stream = createReadStream(filePath, { encoding: 'utf8', start: startByte })
-    stream.on('data', (chunk: string | Buffer) => {
-      const text = typeof chunk === 'string' ? chunk : chunk.toString('utf8')
-      let from = 0
-      for (;;) {
-        const nl = text.indexOf('\n', from)
-        const segment = text.slice(from, nl === -1 ? undefined : nl)
-        pendingBytes += Buffer.byteLength(segment, 'utf8')
-        if (pending.length < MAX_LINE_CHARS) pending += segment.slice(0, MAX_LINE_CHARS - pending.length)
-        if (nl === -1) break
-
-        const line = pending
-        pending = ''
-        if (line.length > 0) {
-          offsets.push(lineStart)
-          if (countsAsMessage(line)) messageCount++
-        }
-        position = lineStart + pendingBytes + 1
-        lineStart = position
-        pendingBytes = 0
-        from = nl + 1
-      }
-      position = lineStart + pendingBytes
-    })
-    stream.on('end', () => {
-      if (pending.length > 0) {
-        offsets.push(lineStart)
-        if (countsAsMessage(pending)) messageCount++
-        endsWithNewline = false
-      }
-      resolve()
-    })
-    stream.on('error', reject)
-  })
-
-  return { offsets, messageCount, endsWithNewline }
-}
 
 function mapBlocks(content: MessageContent): TranscriptBlock[] {
   if (typeof content === 'string') return [{ type: 'text', text: content }]
@@ -385,6 +320,8 @@ async function collectForward(
 export class TranscriptReader {
   /** Invalidated by the file's size and mtime (checked on every read) and by the LRU cap. */
   private readonly cache = new Map<string, Index>()
+  /** The scan under way for each file. Invalidated by that scan ending, when no later one waits on it. */
+  private readonly scans = new Map<string, Promise<unknown>>()
 
   /** Records `entry` as most recently used, evicting past the cap. Re-inserting on every touch keeps `Map` order meaning LRU. */
   private remember(filePath: string, entry: Index): void {
@@ -402,10 +339,22 @@ export class TranscriptReader {
    * **Append-only fast path:** when the file grew and the cached scan ended on a newline, only the
    * new bytes are read. A file that shrank, or whose last cached line had no trailing newline,
    * gets a full rescan.
+   *
+   * One file's scans run one after another: two at once would each add the same new lines, and every
+   * line number after them would be wrong.
    */
-  async indexTranscript(
-    filePath: string,
-  ): Promise<{ offsets: number[]; messageCount: number; size: number }> {
+  async indexTranscript(filePath: string): Promise<{ offsets: number[]; messageCount: number; size: number }> {
+    const before = this.scans.get(filePath) ?? Promise.resolve()
+    const scan = before.then(() => this.scan(filePath), () => this.scan(filePath))
+    this.scans.set(filePath, scan)
+    try {
+      return await scan
+    } finally {
+      if (this.scans.get(filePath) === scan) this.scans.delete(filePath)
+    }
+  }
+
+  private async scan(filePath: string): Promise<{ offsets: number[]; messageCount: number; size: number }> {
     const info = await stat(filePath)
     const hit = this.cache.get(filePath)
     if (hit && hit.mtimeMs === info.mtimeMs && hit.size === info.size) {
@@ -418,13 +367,13 @@ export class TranscriptReader {
     let endsWithNewline: boolean
 
     if (hit && hit.endsWithNewline && info.size > hit.size) {
-      const delta = await scanFrom(filePath, hit.size, hit.size)
+      const delta = await scanFrom(filePath, hit.size, info.size)
       offsets = hit.offsets
       for (const o of delta.offsets) offsets.push(o)
       messageCount = hit.messageCount + delta.messageCount
       endsWithNewline = delta.endsWithNewline
     } else {
-      const full = await scanFrom(filePath, 0, 0)
+      const full = await scanFrom(filePath, 0, info.size)
       offsets = full.offsets
       messageCount = full.messageCount
       endsWithNewline = full.endsWithNewline

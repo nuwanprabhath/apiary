@@ -33,6 +33,23 @@ describe('UI working sessions', () => {
     await reviewUi('working tabs narrow', { widths: [620, 760], themes: ['default'] })
   })
 
+  it('done, with a background command left', async () => {
+    const calm: Record<string, ActivityStatus> = { ...STATUS, '22222222-2222-2222-2222-222222222222': 'background' }
+    await renderApp({}, (f) => {
+      f.override('activeTabs', async () => f.state.tabs.map((t) => ({ ...t, status: calm[t.key] ?? 'idle' })))
+    })
+    for (const title of ['Fix CSV export bug', 'Add worktree switcher', 'Repo root session']) await userEvent.click(sidebarSession(title))
+    await until(() => document.querySelectorAll('[data-testid="session-tab"][data-activity="background"]').length === 1)
+    await reviewUi('background command left', {
+      widths: [620, 1400],
+      open: async () => {
+        await userEvent.hover(document.querySelector('[data-testid="active-header"]') as HTMLElement)
+        await until(() => document.querySelector('[data-testid="activity-legend"]') !== null)
+      },
+      close: async () => { await userEvent.unhover(document.querySelector('[data-testid="active-header"]') as HTMLElement) },
+    })
+  })
+
   it('the running tab in front: its glow and the bar under its name together', async () => {
     await openThree()
     await userEvent.click(sidebarSession('Fix CSV export bug'))

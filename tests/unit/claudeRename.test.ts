@@ -48,9 +48,9 @@ describe('renameInClaude', () => {
   const info = (over: Partial<PtySessionInfo> = {}): PtySessionInfo =>
     ({ sessionId: 's1', name: 'reri-12', nameIsUser: false, status: 'idle', ...over })
 
-  it('waits for Claude to go idle, then types /rename and Enter', async () => {
+  it.each(['idle', 'shell'] as const)('waits for Claude to be at its prompt (%s), then types /rename and Enter', async (atPrompt) => {
     const idleScreen = await fixture('idle-after-answer')
-    let status: 'busy' | 'idle' = 'busy'
+    let status: PtySessionInfo['status'] = 'busy'
     const written: string[] = []
     let polls = 0
     const outcome = await renameInClaude({
@@ -58,7 +58,7 @@ describe('renameInClaude', () => {
       screen: () => idleScreen,
       write: (_id, d) => { written.push(d) },
       isAlive: () => true,
-      sleep: async () => { polls += 1; if (polls === 3) status = 'idle' },
+      sleep: async () => { polls += 1; if (polls === 3) status = atPrompt },
     }, 's1', 'fork: Parent', 10_000, 10)
     expect(outcome).toBe('renamed')
     expect(written).toEqual(['/rename fork: Parent', '\r'])

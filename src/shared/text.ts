@@ -10,6 +10,9 @@ export function flattenText(text: string): string {
   return text.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
+/** Text on one line for comparing: every run of whitespace is one space, the ends trimmed. */
+export const squash = (text: string): string => text.replace(/\s+/g, ' ').trim()
+
 /**
  * One line of safe text to put inside an `<<<UNTRUSTED` … `>>>` fence: control characters and line
  * breaks become spaces, and every `>` becomes `›`, so no run of `>` can appear inside the text and

@@ -37,9 +37,9 @@ describe('readClaudeSession', () => {
     })
   })
 
-  it('reads a command running (shell) as busy, and a permission prompt (waiting) as unknown, as Claude 2.1.319 writes them', () => {
+  it('reads a finished turn that left a background command running (shell) apart from busy, and a permission prompt (waiting) as unknown', () => {
     writeFileSync(join(dir, '8.json'), sessionFile(8, { status: 'shell', version: '2.1.319' }))
-    expect(readClaudeSession(dir, 8)?.status).toBe('busy')
+    expect(readClaudeSession(dir, 8)?.status).toBe('shell')
     writeFileSync(join(dir, '9.json'), sessionFile(9, { status: 'waiting', version: '2.1.319' }))
     expect(readClaudeSession(dir, 9)?.status).toBeNull()
   })
@@ -90,15 +90,16 @@ describe('ClaudeSessionTracker', () => {
     await tracker.poll()
     expect(seen).toHaveLength(2)
     expect(must(must(seen[1])['new:abc']).status).toBe('busy')
-    // Running a command is still working, so busy to shell is no change.
+    // The turn ended with a background command still running: Claude is at its prompt.
     writeFileSync(join(dir, '4242.json'), sessionFile(4242, { status: 'shell' }))
     await tracker.poll()
-    expect(seen).toHaveLength(2)
+    expect(seen).toHaveLength(3)
+    expect(must(must(seen[2])['new:abc']).status).toBe('shell')
 
     writeFileSync(join(dir, '4242.json'), sessionFile(4242, { sessionId: 'd1163941-62f6-4d46-abdf-f787b95ab7e6' }))
     await tracker.poll()
-    expect(seen).toHaveLength(3)
-    expect(must(must(seen[2])['new:abc']).sessionId).toBe('d1163941-62f6-4d46-abdf-f787b95ab7e6')
+    expect(seen).toHaveLength(4)
+    expect(must(must(seen[3])['new:abc']).sessionId).toBe('d1163941-62f6-4d46-abdf-f787b95ab7e6')
   })
 
   it('reports a rename, and forgets a terminal whose process has gone', async () => {

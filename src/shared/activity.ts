@@ -1,6 +1,8 @@
+import type { BackgroundTask } from './backgroundTasks'
 import type { ChatState } from './domain/chat'
 
-export type ActivityStatus = 'running' | 'waiting' | 'idle' | 'stopped'
+/** `background`: Claude is done, and only commands it left running go on. */
+export type ActivityStatus = 'running' | 'waiting' | 'background' | 'idle' | 'stopped'
 
 /** Output within this long is still "in progress" rather than "gone quiet". */
 export const RUNNING_WINDOW_MS = 2000
@@ -57,6 +59,7 @@ export function describeActivityStatus(status: ActivityStatus): string {
   switch (status) {
     case 'running': return 'Running'
     case 'waiting': return 'Waiting for input'
+    case 'background': return 'Background command'
     case 'idle': return 'Idle'
     case 'stopped': return 'Stopped'
   }
@@ -111,20 +114,26 @@ export function explainActivity(
 
 /**
  * The one status that speaks for several (a session open in several windows, the tabs of a pane):
- * running if any is, then waiting (it needs you), then whichever came first; null for none.
+ * running if any is, then waiting (it needs you), then a background command, then whichever came
+ * first; null for none.
  */
 export function strongestActivity(statuses: readonly ActivityStatus[]): ActivityStatus | null {
-  return statuses.find((s) => s === 'running') ?? statuses.find((s) => s === 'waiting') ?? statuses[0] ?? null
+  return statuses.find((s) => s === 'running') ?? statuses.find((s) => s === 'waiting')
+    ?? statuses.find((s) => s === 'background') ?? statuses[0] ?? null
 }
 
-/** A background task runs with nothing on the screen, so an idle claude with tasks going is working. */
-export function withBackgroundTasks(status: ActivityStatus, running: number): ActivityStatus {
-  return status === 'idle' && running > 0 ? 'running' : status
+/**
+ * What an idle claude's background tasks make of it; they run with nothing on the screen. A subagent
+ * is Claude still at work; with only commands left (a server, a watcher) Claude is done.
+ */
+export function withBackgroundTasks(status: ActivityStatus, tasks: readonly Pick<BackgroundTask, 'kind'>[]): ActivityStatus {
+  if (status !== 'idle' || tasks.length === 0) return status
+  return tasks.some((t) => t.kind === 'agent') ? 'running' : 'background'
 }
 
 export function chatActivity(chat: ChatState | null): ActivityStatus {
   if (chat === null || chat.status === 'exited') return 'stopped'
   if (chat.permissions.length > 0 || chat.elicitations.length > 0) return 'waiting'
   if (chat.status === 'busy') return 'running'
-  return withBackgroundTasks('idle', chat.backgroundTasks?.length ?? 0)
+  return withBackgroundTasks('idle', chat.backgroundTasks ?? [])
 }

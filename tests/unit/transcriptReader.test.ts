@@ -342,6 +342,34 @@ describe('indexTranscript incremental fast path (MAIN-24)', () => {
     expect(page.messages.map((m) => m.uuid)).toEqual(['u1', 'u2'])
   })
 
+  it('counts each appended line once when two reads of a growing session overlap', async () => {
+    write([userMsg('u1', 'm1')])
+    await indexTranscript(file())
+    appendFileSync(file(), `${JSON.stringify(userMsg('u2', 'm2'))}\n`)
+    const [a, b] = await Promise.all([indexTranscript(file()), indexTranscript(file())])
+    expect([a.offsets.length, b.offsets.length]).toEqual([2, 2])
+    expect([a.messageCount, b.messageCount]).toEqual([2, 2])
+  })
+
+  it('counts a line once when it is written while the session is being read', async () => {
+    write([userMsg('u1', 'm1')])
+    const spy = vi.mocked(createReadStream)
+    const open = must(spy.getMockImplementation())
+    // The line lands after the size was taken and before the bytes are read.
+    spy.mockImplementationOnce((...args) => {
+      appendFileSync(file(), `${JSON.stringify(userMsg('u2', 'm2'))}\n`)
+      return open(...args)
+    })
+    await indexTranscript(file())
+    appendFileSync(file(), `${JSON.stringify(userMsg('u3', 'm3'))}\n`)
+    const { offsets, messageCount } = await indexTranscript(file())
+    expect(offsets).toHaveLength(3)
+    expect(messageCount).toBe(3)
+    // Line numbers a view holds stay right, so nothing after them is skipped or read twice.
+    const page = await reader.readTranscriptAfter(file(), 0)
+    expect(page.messages.map((m) => [m.uuid, m.index])).toEqual([['u2', 1], ['u3', 2]])
+  })
+
   it('falls back to a full rescan when the file got smaller', async () => {
     write([userMsg('u1', 'm1'), userMsg('u2', 'm2')])
     await indexTranscript(file())

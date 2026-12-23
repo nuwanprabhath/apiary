@@ -3,6 +3,7 @@ import { ASK_USER_QUESTION, summarizeQuestions } from './askQuestion'
 import { teammateMessage } from './teammateMessage'
 import { inputField as field } from './backgroundTasks'
 import { isRecord } from './guards'
+import { squash } from './text'
 import { FOLLOWING_TOOL, followingBody, parseFollowingHeader, type FollowingHeader } from './playbooks/followingHeader'
 
 /** A playbook `following` call as its row draws it; `header` is null while the result has not come back. */
@@ -152,6 +153,22 @@ function byTime(file: TranscriptMessage[], chat: TranscriptMessage[]): Transcrip
   return [...out, ...file.slice(i)]
 }
 
+/** A line that is only an image's path, as a message with a picture is typed into a terminal. */
+const TYPED_IMAGE_PATH = /^(?:\/|[A-Za-z]:\\).*\.(?:png|jpe?g|gif|webp)$/i
+/** What Claude Code writes in that path's place, beside an image block (2.1.357). */
+const IMAGE_MARK = /\[Image #\d+\]/g
+
+/** Whether `m` is the sent `text` as Claude recorded it, whose images' paths became images. */
+function isSent(m: TranscriptMessage, text: string): boolean {
+  const recorded = textOf(m)
+  if (recorded === text.trim()) return true
+  const lines = text.split('\n')
+  const words = lines.filter((l) => !TYPED_IMAGE_PATH.test(l.trim()))
+  const images = m.blocks.filter((b) => b.type === 'image').length
+  return images > 0 && images === lines.length - words.length
+    && squash(recorded.replace(IMAGE_MARK, '')) === squash(words.join('\n'))
+}
+
 /** Both clocks are this machine's; this only covers a timestamp rounded down. */
 const SAME_MACHINE_SLACK_MS = 1000
 
@@ -168,7 +185,7 @@ export function stillQueued<Q extends { text: string; sentAt: number }>(queued: 
   const used = new Set<TranscriptMessage>()
   const left = queued.filter((q) => {
     const match = messages.find((m) => m.role === 'user' && !used.has(m) && m.timestampMs !== null
-      && m.timestampMs >= q.sentAt - SAME_MACHINE_SLACK_MS && textOf(m) === q.text.trim())
+      && m.timestampMs >= q.sentAt - SAME_MACHINE_SLACK_MS && isSent(m, q.text))
     if (match === undefined) return true
     used.add(match)
     return false

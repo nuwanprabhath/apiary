@@ -10,7 +10,7 @@ import type { ChatService } from '../chat/chatService'
 import { ptyInfoOf, sessionFilesIn } from '../claude/claudeSessionFile'
 import { MAX_EVENT_TEXT } from '../driving/driverText'
 import { SessionDriver, type FolderSource, type SessionDriverDeps } from '../driving/sessionDriver'
-import type { TurnStatus } from '../driving/terminalTurns'
+import { turnStatusOf, type TurnStatus } from '../driving/terminalTurns'
 import { isAlive } from '../exec/processAlive'
 import type { GitService } from '../git/gitService'
 import { readLastAnswer } from '../knowledge/lastAnswer'
@@ -33,7 +33,7 @@ function terminalTurnsOf(store: Pick<SessionStore, 'getSession'>, o: TerminalTur
       const out = new Map<SessionId, TurnStatus>()
       const take = (info: PtySessionInfo): void => {
         const id = ids.find((i) => i === info.sessionId)
-        if (id !== undefined && !out.has(id)) out.set(id, info.status)
+        if (id !== undefined && !out.has(id)) out.set(id, turnStatusOf(info.status))
       }
       Object.values(o.tracker.current()).forEach(take)
       if (ids.some((id) => !out.has(id))) (await sessionFilesIn(o.configRoots(), isAlive)).map(ptyInfoOf).forEach(take)

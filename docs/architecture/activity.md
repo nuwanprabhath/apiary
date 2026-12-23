@@ -1,6 +1,6 @@
 # Activity classification
 
-Read with root CLAUDE.md; this covers how a tab's status dot (running / waiting / idle / stopped)
+Read with root CLAUDE.md; this covers how a tab's status dot (running / waiting / background / idle / stopped)
 is computed. See also [windows-and-tabs.md](windows-and-tabs.md) for the registry that surfaces it.
 
 **`classifyActivity` reads a rendered screen, never the raw pty stream.** That distinction is the
@@ -40,15 +40,17 @@ scenario by recording it. Hand-written fixtures are what let this ship broken tw
 assumption wrote the fixture and the pattern, so they agreed with each other and with nothing else.
 
 The dots are colour *and* motion: a slow breath for `running`, a double-knock pulse plus a marked
-row for `waiting`, stillness for `idle` and `stopped`. `ActivityLegend.tsx`, on the Active header,
+row for `waiting`, stillness for `background` (a dot in a
+faint ring), `idle` and `stopped`. `ActivityLegend.tsx`, on the Active header,
 is the only place that vocabulary is explained — it draws real `.status-dot`s so the legend
 animates exactly as the rows do.
 
 ## Background tasks
 
 A background task (`run_in_background`) runs with nothing on the screen. A claude whose turn is over
-but which still has one in flight is `running`, not `idle`: `withBackgroundTasks` in
-`src/shared/activity.ts` makes that call, for both kinds of tab.
+but which still has one in flight is not `idle`: it is `running` while a subagent is among them
+(Claude is still at work) and `background` when only commands are left (Claude is done).
+`withBackgroundTasks` in `src/shared/activity.ts` makes that call, for both kinds of tab.
 
 - **A terminal tab** is classified by `ActiveTabsService` (`src/main/terminals/activeTabsService.ts`).
   The pty decides first, and the transcript is asked only when that status is `idle`. A dead pty is
@@ -56,7 +58,7 @@ but which still has one in flight is `running`, not `idle`: `withBackgroundTasks
   their notifications, so any count would be stale.
 - **A chat tab** uses `chatActivity` alone, from the chat's own `backgroundTasks`. The transcript is
   not read.
-- **The count for a terminal tab** is `TranscriptService.runningBackgroundTasks`
+- **The tasks of a terminal tab** come from `TranscriptService.backgroundTaskList`
   (`src/main/sessions/transcriptService.ts`). It reads the session file from the offset already read
   and feeds each line to a `BackgroundTaskTally` (`src/shared/chatTimeline.ts`): a `run_in_background`
   call stays open until its result reports `running in background with ID`, and a `task_notification`

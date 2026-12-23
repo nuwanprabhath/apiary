@@ -81,7 +81,7 @@ describe('transcript chat', () => {
 
   it('shows the working line while Claude works in the session\'s terminal, with no chat running', async () => {
     const { fake, sessionId } = await openChat()
-    const pty = (status: 'busy' | 'idle'): void => {
+    const pty = (status: 'busy' | 'idle' | 'shell'): void => {
       fake.emit('ptySessionsChanged', { 'pty-1': { sessionId, name: null, nameIsUser: false, status } })
     }
     pty('busy')
@@ -90,6 +90,11 @@ describe('transcript chat', () => {
     await textOf('chat-working', /\([01]s\)/)
     // Esc in the message box stops a chat turn, not a terminal's; the line does not offer it.
     expect(page.getByTestId('chat-working').element().textContent).not.toMatch(/esc to interrupt/)
+    // The turn is over with a background command still running: Claude is at its prompt.
+    pty('shell')
+    await expect.element(page.getByTestId('chat-working')).not.toBeInTheDocument()
+    pty('busy')
+    await expect.element(page.getByTestId('chat-working')).toBeVisible()
     pty('idle')
     await expect.element(page.getByTestId('chat-working')).not.toBeInTheDocument()
   })

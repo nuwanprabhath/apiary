@@ -47,11 +47,11 @@ describe('the Active section', () => {
     const legend = page.getByTestId('activity-legend')
     await expect.element(legend).toBeVisible()
     // Every status the dots can take is named, or the legend is a legend with a hole in it.
-    for (const name of ['Running', 'Waiting for input', 'Idle', 'Stopped']) {
+    for (const name of ['Running', 'Waiting for input', 'Background command', 'Idle', 'Stopped']) {
       await expect.element(legend).toMatchTextContent(name)
     }
     // Drawn with the real dots, so the motion in the legend is the motion on the rows.
-    expect(legend.element().querySelectorAll('.status-dot')).toHaveLength(4)
+    expect(legend.element().querySelectorAll('.status-dot')).toHaveLength(5)
   })
 
   it('an Active row edits the session\'s note, like a row in the tree', async () => {
@@ -91,14 +91,14 @@ describe('the Active section', () => {
     await expect.element(page.getByTestId('hover-card-note')).toMatchTextContent('check with Mark first')
   })
 
-  it('a session whose background task is still running shows running in the Active section, and idle once the task reports back', async () => {
+  it('a session whose background command is still running says so in the Active section, and idle once the task reports back', async () => {
     await renderApp({ settings: { transcriptChat: true } })
     await userEvent.click(sidebarSession('Fix CSV export bug'))
     await expect.element(page.getByTestId('chat-timeline')).toBeVisible()
     await userEvent.fill(page.getByTestId('composer-input'), 'run a background task')
     await userEvent.keyboard('{Enter}')
     // The reply is written and the turn is over, but the task it started is still in flight.
-    await expect.poll(() => activeStatus('Fix CSV export bug'), { timeout: 5000 }).toBe('running')
+    await expect.poll(() => activeStatus('Fix CSV export bug'), { timeout: 5000 }).toBe('background')
     await expect.poll(() => activeStatus('Fix CSV export bug'), { timeout: 5000 }).toBe('idle')
   })
 

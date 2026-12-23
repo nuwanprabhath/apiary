@@ -303,7 +303,7 @@ const scenarios: Record<string, () => Promise<unknown>> = {
     let rawBytes = 0, chunks = 0
     pty.onData((id, data) => { rawBytes += data.length; chunks++; co.push(id, data) })
     const ids = Array.from({ length: N }, (_, i) => `bench-${String(i)}`)
-    const tabs = new ActiveTabsService({ tabs: { list: () => ids.map((id, i) => ({ windowNumber: 1 + (i % 2), key: id, view: 'terminal', label: id, ptyId: id })) as never }, pty, chats: { state: () => null }, transcripts: { runningBackgroundTasks: () => Promise.resolve(0) }, now: Date.now })
+    const tabs = new ActiveTabsService({ tabs: { list: () => ids.map((id, i) => ({ windowNumber: 1 + (i % 2), key: id, view: 'terminal', label: id, ptyId: id })) as never }, pty, chats: { state: () => null }, transcripts: { backgroundTaskList: () => Promise.resolve([]) }, now: Date.now })
     let activityMs = 0, activityCalls = 0
     const activity = setInterval(() => { const t = performance.now(); void tabs.list().then(() => { activityMs += performance.now() - t; activityCalls++ }) }, 500)
     try {

@@ -12,6 +12,7 @@ import { clampLeft, clampTop, fitsHorizontally, POPOVER_GAP } from '../../ui/pop
 const ENTRIES: { status: ActivityStatus; meaning: string }[] = [
   { status: 'running', meaning: 'Claude is working. Nothing needed from you.' },
   { status: 'waiting', meaning: 'Claude asked a question and is waiting on your answer.' },
+  { status: 'background', meaning: 'Claude is done, and a command it started is still running.' },
   { status: 'idle', meaning: 'Open and alive, but nothing is happening.' },
   { status: 'stopped', meaning: 'The terminal has exited. Resume it to carry on.' },
 ]

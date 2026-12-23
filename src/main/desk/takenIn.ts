@@ -1,11 +1,10 @@
 import { sentByRegent } from '@shared/domain/chat'
+import { squash } from '@shared/text'
 import type { TranscriptMessage } from '@shared/domain/transcript'
 import type { SentMessage } from './regentRecordStore'
 
 /** How much earlier than the send a transcript may date the message. */
 const CLOCK_SLACK_MS = 5000
-
-const squash = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
 /**
  * Which of a session's messages its transcript shows claude took in, by their opening characters.

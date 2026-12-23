@@ -84,14 +84,13 @@ export async function sessionFilesIn(configRoots: Iterable<string>, alive: (pid:
 }
 
 /**
- * What a pty's session looks like to the windows. `busy` and `shell` (running a command) are both
- * working, as Claude's own session list has them. `waiting` (a permission prompt) is neither: as idle
- * it would let a rename type into the prompt, so it is unknown here.
+ * What a pty's session looks like to the windows. `waiting` (a permission prompt) is neither busy nor
+ * idle: as idle it would let a rename type into the prompt, so it is unknown here.
  */
 export function ptyInfoOf(file: ClaudeSessionFile): PtySessionInfo {
   const { status } = file
   return {
     sessionId: file.sessionId, name: file.name, nameIsUser: file.nameIsUser,
-    status: status === 'busy' || status === 'shell' ? 'busy' : status === 'idle' ? 'idle' : null,
+    status: status === 'waiting' ? null : status,
   }
 }

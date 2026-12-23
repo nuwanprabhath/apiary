@@ -4,6 +4,25 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.125.1] - 2026-12-24
+
+### Changed
+
+- **A session that is done but left a command running has a still mark.** Its tab and its row in Active show a dot in
+  a faint ring instead of the spinning ring. The ring still turns while Claude or one of its subagents is working.
+
+### Fixed
+
+- **The chat no longer says Claude is working when its terminal has finished.** When a turn left a background command
+  running, the working line kept its animation and clock going, for hours in one case. It now stops when the turn ends;
+  the background command keeps its own line. Regent also hears that such a turn ended, and a rename no longer waits
+  for the command.
+- **A message sent to a busy terminal with an image no longer stays in the chat as queued.** Claude Code records the
+  image's path as `[Image #1]`, so Apiary did not recognise the message once Claude had taken it.
+- **A long, busy session no longer loses or repeats messages in the chat.** Lines written while its file was being read
+  could be counted twice, and later ones were then skipped, so a background task that had ended could stay listed as
+  running.
+
 ## [1.125.0] - 2026-12-23
 
 ### Added

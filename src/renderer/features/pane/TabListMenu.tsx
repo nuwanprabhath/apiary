@@ -23,10 +23,12 @@ interface Props {
   onClose: (key: string) => void
 }
 
+const MARK_LABEL = { waiting: 'waiting for you', background: 'background command running', idle: 'idle' } as const
+
 function StatusMark({ tab }: { tab: SessionTabView }): JSX.Element {
   if (tab.activity === 'running') return <span className="session-tab-ring" role="img" aria-label="running" />
-  const status = tab.activity === 'waiting' ? 'waiting' : 'idle'
-  return <span className="status-dot" data-status={status} role="img" aria-label={status === 'waiting' ? 'waiting for you' : 'idle'} />
+  const status = tab.activity === 'waiting' || tab.activity === 'background' ? tab.activity : 'idle'
+  return <span className="status-dot" data-status={status} role="img" aria-label={MARK_LABEL[status]} />
 }
 
 /** Where the menu's rows would drop a tab dragged from `from` into gap `gap` (0..n), as `onMove` wants it. */

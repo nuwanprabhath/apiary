@@ -28,7 +28,7 @@ export function defineTabClauses(ctx: Ctx): void {
       expect(ctx.heard.count('activeTabsChanged')).toBe(1)
     })
 
-    it('a chat is running in the list while Claude has a background task in flight, though its turn is over, and idle once the task reports back', async (t) => {
+    it('a chat says a background command is left while Claude has one in flight, though its turn is over, and idle once the task reports back', async (t) => {
       skipOnRemote(t, ctx.bridge, "the remote window has no window number on the work machine")
       await ctx.api.chatStart(STD.csv.id, { takeOver: false })
       ctx.api.reportTabs([tab(STD.csv.id)])
@@ -39,7 +39,7 @@ export function defineTabClauses(ctx: Ctx): void {
         const chat = await ctx.api.chatState(STD.csv.id)
         return chat?.status === 'idle' && (chat.backgroundTasks?.length ?? 0) === 1
       }, { timeout: STARTUP_MS }).toBe(true)
-      expect((await ctx.api.activeTabs()).find((t) => t.key === STD.csv.id)?.status).toBe('running')
+      expect((await ctx.api.activeTabs()).find((t) => t.key === STD.csv.id)?.status).toBe('background')
       await ctx.api.chatSend(STD.csv.id, '/report-back')
       await expect.poll(async () => {
         const chat = await ctx.api.chatState(STD.csv.id)

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
-import { TerminalTurns, TURN_POLL_MS, type EndedTurn, type TurnStatus } from '../../../src/main/driving/terminalTurns'
+import { TerminalTurns, TURN_POLL_MS, turnStatusOf, type EndedTurn, type TurnStatus } from '../../../src/main/driving/terminalTurns'
 
 const S = asSessionId('11111111-1111-4111-8111-111111111111')
 const TURN: EndedTurn = { text: 'All done.', backgroundTasks: 1, interrupted: false }
@@ -50,6 +50,12 @@ describe('TerminalTurns', () => {
     const t = setup()
     await t.see('busy', null, null, 'busy', 'idle', 'idle')
     expect(t.ended).toHaveBeenCalledTimes(1)
+  })
+
+  it('a turn that leaves a background command running is over', async () => {
+    const t = setup()
+    await t.see(...(['busy', 'shell', 'shell'] as const).map(turnStatusOf))
+    expect(t.ended).toHaveBeenCalledExactlyOnceWith(S, TURN)
   })
 
   it('lets a session go when a chat takes it over, and starts afresh when it comes back', async () => {

@@ -130,25 +130,33 @@ describe('describeActivityStatus', () => {
   it('gives every status a distinct, human-readable name for the dot\'s aria-label', () => {
     expect(describeActivityStatus('running')).toBe('Running')
     expect(describeActivityStatus('waiting')).toBe('Waiting for input')
+    expect(describeActivityStatus('background')).toBe('Background command')
     expect(describeActivityStatus('idle')).toBe('Idle')
     expect(describeActivityStatus('stopped')).toBe('Stopped')
   })
 })
 
 describe('withBackgroundTasks', () => {
-  it('turns an idle session running while a background task it started is still going', () => {
-    expect(withBackgroundTasks('idle', 1)).toBe('running')
-    expect(withBackgroundTasks('idle', 3)).toBe('running')
+  const shell = { kind: 'shell' as const }
+  const agent = { kind: 'agent' as const }
+  it('an idle session with only commands left running is done, with a background command', () => {
+    expect(withBackgroundTasks('idle', [shell])).toBe('background')
+    expect(withBackgroundTasks('idle', [shell, shell])).toBe('background')
+  })
+
+  it('an idle session with a subagent still going is running', () => {
+    expect(withBackgroundTasks('idle', [agent])).toBe('running')
+    expect(withBackgroundTasks('idle', [shell, agent])).toBe('running')
   })
 
   it('leaves an idle session idle when no background task is running', () => {
-    expect(withBackgroundTasks('idle', 0)).toBe('idle')
+    expect(withBackgroundTasks('idle', [])).toBe('idle')
   })
 
   it('never overrides a status the tasks do not decide: a prompt, a stopped process, a running one', () => {
-    expect(withBackgroundTasks('waiting', 2)).toBe('waiting')
-    expect(withBackgroundTasks('stopped', 2)).toBe('stopped')
-    expect(withBackgroundTasks('running', 0)).toBe('running')
+    expect(withBackgroundTasks('waiting', [shell])).toBe('waiting')
+    expect(withBackgroundTasks('stopped', [agent])).toBe('stopped')
+    expect(withBackgroundTasks('running', [shell])).toBe('running')
   })
 })
 
@@ -176,15 +184,18 @@ describe('chatActivity', () => {
     expect(chatActivity(chat({ backgroundTasks: [] }))).toBe('idle')
   })
 
-  it('is running between turns while a background task it started is still going', () => {
-    expect(chatActivity(chat({ backgroundTasks: [task] }))).toBe('running')
+  it('between turns, a command it left is a background command and a subagent is running', () => {
+    expect(chatActivity(chat({ backgroundTasks: [task] }))).toBe('background')
+    expect(chatActivity(chat({ backgroundTasks: [task, { ...task, kind: 'agent' }] }))).toBe('running')
   })
 })
 
 describe('strongestActivity', () => {
-  it('is running if any is, then waiting, then the first; null with none', () => {
+  it('is running if any is, then waiting, then a background command, then the first; null with none', () => {
     expect(strongestActivity(['idle', 'waiting', 'running'])).toBe('running')
     expect(strongestActivity(['stopped', 'waiting'])).toBe('waiting')
+    expect(strongestActivity(['idle', 'background', 'waiting'])).toBe('waiting')
+    expect(strongestActivity(['idle', 'background'])).toBe('background')
     expect(strongestActivity(['stopped', 'idle'])).toBe('stopped')
     expect(strongestActivity([])).toBeNull()
   })

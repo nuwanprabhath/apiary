@@ -269,6 +269,15 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
   --pulse-color: color-mix(in sRGB, var(--status-waiting) 70%, transparent);
   animation: status-attention var(--status-attention-duration) ease-out infinite;
 }
+/* Claude is done and only a command it left goes on: the running colour, held still. */
+.status-dot[data-status="background"] {
+  box-sizing: border-box;
+  width: var(--status-spinner-size);
+  height: var(--status-spinner-size);
+  border: var(--status-ring-width) solid color-mix(in sRGB, var(--status-running) var(--status-spinner-track), transparent);
+  background: var(--status-running) content-box;
+  padding: 1px;
+}
 /* Idle is the absence of motion, which is the point: stillness is what makes the two animated
    states legible as states rather than as decoration. */
 .status-dot[data-status="idle"] { background: var(--status-idle); }

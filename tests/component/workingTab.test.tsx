@@ -28,7 +28,7 @@ describe('a working session is obvious', () => {
     await expect.poll(() => tab()?.dataset.activity, { timeout: 5000 }).toBe('stopped')
     expect(tab()?.querySelector('.session-tab-ring')).toBeNull()
     await expect.element(page.getByTestId('chat-timeline')).toBeVisible()
-    await userEvent.fill(page.getByTestId('composer-input'), 'run a background task')
+    await userEvent.fill(page.getByTestId('composer-input'), 'hello')
     await userEvent.keyboard('{Enter}')
     await expect.poll(() => tab()?.dataset.activity, { timeout: 5000 }).toBe('running')
     expect(tab()?.querySelector('.session-tab-ring')).not.toBeNull()
@@ -39,6 +39,16 @@ describe('a working session is obvious', () => {
     const [running, waiting] = take([...document.querySelectorAll<HTMLElement>('.status-dot')], 2)
     expect(getComputedStyle(running).animationName).toBe('status-spin')
     expect(getComputedStyle(waiting).animationName).toBe('status-attention')
+  })
+
+  it('a tab whose session only left a command running has a still mark, not the ring', async () => {
+    await renderApp({}, (f) => { f.override('activeTabs', async () => f.state.tabs.map((t) => ({ ...t, status: 'background' as const }))) })
+    await userEvent.click(sidebarSession('Fix CSV export bug'))
+    await expect.poll(() => tab()?.dataset.activity, { timeout: 5000 }).toBe('background')
+    expect(tab()?.querySelector('.session-tab-ring')).toBeNull()
+    const mark = page.getByRole('img', { name: 'background command running' })
+    await expect.element(mark).toBeVisible()
+    expect(getComputedStyle(mark.element()).animationName).toBe('none')
   })
 
   it('a running element\'s border glow travels; a waiting one holds still; both are rings', async () => {
