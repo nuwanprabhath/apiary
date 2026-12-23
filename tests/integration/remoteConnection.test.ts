@@ -61,7 +61,7 @@ describe('RemoteConnection against a real RemoteServer', () => {
   })
 
   it("rejects with the server's message when it refuses the hello", async () => {
-    await expect(open('9.9.9')).rejects.toThrow('work-box runs Apiary 1.36.0; this machine runs 9.9.9')
+    await expect(open('9.9.9')).rejects.toThrow('work-box runs Apiary 1.36.0 and this machine runs 9.9.9. Update Apiary on work-box to connect.')
   })
 
   it('rejects "Could not reach Apiary" when there is no socket', async () => {

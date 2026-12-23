@@ -1,14 +1,18 @@
 import { homedir } from 'node:os'
+import { WHOLE_ANSWER, type AnswerPart } from '@shared/answerPart'
 import { splitCommand } from '@shared/commandLine'
 import { isRecord } from '@shared/guards'
 import type { StatusCommand } from '@shared/settings/statusCommands'
 import { fenceBlock } from '@shared/text'
 import { createExec } from '../exec/run'
+import { parsedJson, partOfAnswer } from '../proactive/answerPart'
 import { fail, ok, type ToolResult } from '../residents/mcp/toolKit'
 
 const TIMEOUT_MS = 30_000
 const MAX_BUFFER = 1024 * 1024
 const OUTPUT_MAX = 24_000
+/** Output longer than this says how to read part of it: a hook on the person's machine may shorten a long answer before the agent sees it. */
+const HINT_FROM = 8_000
 
 const grouped = (n: number): string => n.toLocaleString('en-US')
 
@@ -18,16 +22,27 @@ function withOutput(said: string, output: string, stopped = false): string {
   const cut = output.length > OUTPUT_MAX
     ? ` It wrote ${stopped ? 'more than ' : ''}${grouped(output.length)} characters; only the last ${grouped(OUTPUT_MAX)} are shown.`
     : ''
-  return `${said}${cut} It wrote:\n${fenceBlock(output.slice(-OUTPUT_MAX), OUTPUT_MAX)}`
+  const hint = output.length > HINT_FROM && !stopped
+    ? ` ${cut === '' ? `It wrote ${grouped(output.length)} characters. ` : ''}To read part of it, call again with this name and search (lines holding some words), fields (only some keys of JSON) or fromLine.`
+    : ''
+  return `${said}${cut}${hint} It wrote:\n${fenceBlock(output.slice(-OUTPUT_MAX), OUTPUT_MAX)}`
+}
+
+/** What a finished command wrote: whole, or the part asked for, as `gitlab_read` gives a part of an answer. Throws when there is no such part. */
+function partWritten(said: string, stdout: string, all: string, part: AnswerPart): string {
+  if (all.trim() === '' || (part.fromLine === null && part.search === null && part.fields === null)) return withOutput(said, all)
+  const json = parsedJson(stdout)
+  const read = typeof json === 'object' && json !== null ? json : all
+  return `${said} The part asked for of what it wrote:\n${fenceBlock(partOfAnswer(read, part, { keepEnd: false, alsoTry: '' }), OUTPUT_MAX)}`
 }
 
 /** What came of a run that did not end well. Never the error's own message: that repeats the command text. */
-function failedRun(name: string, e: unknown): ToolResult {
+function failedRun(name: string, e: unknown, part: AnswerPart): ToolResult {
   const cause = e instanceof Error && isRecord(e.cause) ? e.cause : {}
   const written = [cause.stdout, cause.stderr].filter((s): s is string => typeof s === 'string' && s !== '').join('\n')
   const { code } = cause
   // An exit code is the command's answer (a check that found something), not a failed call.
-  if (typeof code === 'number') return ok(withOutput(`${name} exited with an error (code ${String(code)}).`, written))
+  if (typeof code === 'number') return ok(partWritten(`${name} exited with an error (code ${String(code)}).`, typeof cause.stdout === 'string' ? cause.stdout : '', written, part))
   if (code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return fail(withOutput(`${name} wrote too much and was stopped.`, written, true))
   if (cause.killed === true) return fail(withOutput(`${name} took too long and was stopped.`, written))
   if (typeof cause.signal === 'string') return fail(withOutput(`${name} was ended by ${cause.signal}.`, written))
@@ -38,9 +53,9 @@ function failedRun(name: string, e: unknown): ToolResult {
 export function statusCommandRunner(d: {
   settings: () => { statusCommands: readonly StatusCommand[] }
   timeoutMs?: number
-}): (name: string | null) => Promise<ToolResult> {
+}): (name: string | null, part?: AnswerPart) => Promise<ToolResult> {
   const running = new Set<string>()
-  return async (name) => {
+  return async (name, part = WHOLE_ANSWER) => {
     const all = d.settings().statusCommands
     if (all.length === 0) return (name === null ? ok : fail)('The owner has set up no status commands. They can add them in Settings → Proactive → Status commands.')
     const names = `Status commands: ${all.map((c) => c.name).join(', ')}.`
@@ -53,12 +68,14 @@ export function statusCommandRunner(d: {
     running.add(name)
     const [program, ...args] = split.argv
     const exec = createExec({ timeoutMs: d.timeoutMs ?? TIMEOUT_MS, maxBuffer: MAX_BUFFER, killSignal: 'SIGKILL', scope: 'proactive', logAs: name })
+    let out: string
     try {
-      return ok(withOutput(`${name} finished.`, await exec(program, args, homedir())))
+      out = await exec(program, args, homedir())
     } catch (e) {
-      return failedRun(name, e)
+      return failedRun(name, e, part)
     } finally {
       running.delete(name)
     }
+    return ok(partWritten(`${name} finished.`, out, out, part))
   }
 }

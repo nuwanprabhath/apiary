@@ -21,6 +21,14 @@ export interface RemoteStatus {
   attempt?: number
 }
 
+const LOST_PREFIX = 'Disconnected from '
+
+/** What every call of a remote window rejects with once its connection is gone. */
+export const lostConnectionMessage = (host: string): string => `${LOST_PREFIX}${host}`
+
+/** Whether a rejection's message says only that the connection is gone, which the window's banner already shows. */
+export const isLostConnection = (message: string): boolean => message.startsWith(LOST_PREFIX)
+
 export interface RemoteClientInfo {
   id: string
   /** The home machine's name, as it said in `hello`. Informational: never trusted for anything. */

@@ -3,6 +3,7 @@ import { describeError } from './errors'
 import { errorMessage } from '@shared/errors'
 import { logLine } from '../state/log'
 import { setFailureSink } from '../state/policy'
+import { isLostWithConnection } from '../state/remote'
 
 export type NotificationKind = 'error' | 'warning' | 'info' | 'success'
 
@@ -52,7 +53,7 @@ const NotificationItemsContext = createContext<Notification[] | null>(null)
 
 /**
  * The app's single channel for anything the user needs told. Also subscribes to `error` and
- * `unhandledrejection`, so an uncaught rejection surfaces. A crash during render is ErrorBoundary's.
+ * `unhandledrejection`, so an uncaught rejection surfaces (but not a remote window's lost connection). A crash during render is ErrorBoundary's.
  */
 export function NotificationProvider({ children }: { children: React.ReactNode }): JSX.Element {
   const [items, setItems] = useState<Notification[]>([])
@@ -125,6 +126,11 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       notifyError(e.error ?? e.message, 'Unexpected error')
     }
     const onRejection = (e: PromiseRejectionEvent): void => {
+      // Every call of a remote window fails while its connection is gone; the banner says so once.
+      if (isLostWithConnection(e.reason)) {
+        logLine('warn', 'window', 'a call failed with the connection', { reason: errorMessage(e.reason) })
+        return
+      }
       logLine('error', 'window', 'unhandled rejection', {
         reason: errorMessage(e.reason),
       })

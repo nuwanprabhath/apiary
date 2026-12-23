@@ -2,7 +2,7 @@ import { connect, type Socket } from 'node:net'
 import type { CallbackResponse } from './signInCallback'
 import type { IpcKey } from '@shared/ipc/contract'
 import { errorMessage } from '@shared/errors'
-import { pairingErrorMessage } from '@shared/domain/remote'
+import { lostConnectionMessage, pairingErrorMessage } from '@shared/domain/remote'
 import { isRecord } from '@shared/guards'
 import { log } from '../log/logger'
 import { encodeFrame, encodeHandshakeFrame, FrameDecoder } from './frames'
@@ -62,11 +62,11 @@ export class RemoteConnection {
       socket.on('error', (error) => {
         log.warn('remote', 'connection error', { error })
         if (connection === null) fail(unreachable)
-        else connection.shutdown(`Disconnected from ${connection.host}`)
+        else connection.shutdown(lostConnectionMessage(connection.host))
       })
       socket.on('close', () => {
         if (connection === null) fail(unreachable)
-        else connection.shutdown(`Disconnected from ${connection.host}`)
+        else connection.shutdown(lostConnectionMessage(connection.host))
       })
       socket.on('connect', () => {
         const hello: ClientMessage = { t: 'hello', protocol: PROTOCOL_VERSION, contract: contractHash(), appVersion: options.appVersion,
@@ -83,14 +83,14 @@ export class RemoteConnection {
         } catch (error) {
           log.warn('remote', 'bad data from the work machine', { error })
           if (connection === null) fail(unreachable)
-          else connection.shutdown(`Disconnected from ${connection.host}`)
+          else connection.shutdown(lostConnectionMessage(connection.host))
           return
         }
         for (const message of messages) {
           if (!isServerMessage(message)) {
             log.warn('remote', 'unrecognised message from the work machine; closing the connection')
             if (connection === null) fail(unreachable)
-            else connection.shutdown(`Disconnected from ${connection.host}`)
+            else connection.shutdown(lostConnectionMessage(connection.host))
             return
           }
           if (connection !== null) { connection.handle(message); continue }
@@ -113,7 +113,7 @@ export class RemoteConnection {
   closeWindow(w: number): void { this.write({ t: 'close', w }) }
 
   invoke(w: number, key: IpcKey, args: unknown[]): Promise<unknown> {
-    if (this.closed) return Promise.reject(new Error(`Disconnected from ${this.host}`))
+    if (this.closed) return Promise.reject(new Error(lostConnectionMessage(this.host)))
     const id = this.nextId++
     return new Promise<unknown>((resolve, reject) => {
       this.pending.set(id, { resolve, reject })
@@ -154,14 +154,14 @@ export class RemoteConnection {
   }
 
   close(): void {
-    this.shutdown(`Disconnected from ${this.host}`)
+    this.shutdown(lostConnectionMessage(this.host))
     this.socket.destroy()
   }
 
   get isClosed(): boolean { return this.closed }
 
   private invokeFrame(make: (id: number) => ClientMessage): Promise<unknown> {
-    if (this.closed) return Promise.reject(new Error(`Disconnected from ${this.host}`))
+    if (this.closed) return Promise.reject(new Error(lostConnectionMessage(this.host)))
     const id = this.nextId++
     return new Promise<unknown>((resolve, reject) => {
       this.pending.set(id, { resolve, reject })
@@ -170,7 +170,7 @@ export class RemoteConnection {
   }
 
   private write(message: ClientMessage, onError?: (error: Error) => void): void {
-    if (this.closed || this.socket.destroyed) { onError?.(new Error(`Disconnected from ${this.host}`)); return }
+    if (this.closed || this.socket.destroyed) { onError?.(new Error(lostConnectionMessage(this.host))); return }
     try {
       this.socket.write(encodeFrame(message))
     } catch (error) {

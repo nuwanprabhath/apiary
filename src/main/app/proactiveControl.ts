@@ -191,7 +191,7 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
       // Text as it is (JSON would escape every newline): a job trace's end holds the failure, a file reads from its start.
       return gitlabAnswer(typeof read === 'string' ? read : hideVariableValues(localizeTimes(read)), ask, isGitlabTraceRead(ask.path))
     },
-    statusCommand: async (name, origin) => (!isPersonsTurn(origin) && !d.consented() ? fail(NO_CONSENT_SENTENCE) : runStatusCommand(name)),
+    statusCommand: async (name, part, origin) => (!isPersonsTurn(origin) && !d.consented() ? fail(NO_CONSENT_SENTENCE) : runStatusCommand(name, part)),
     goals: d.goals,
     remindAt: (at, about, subject) => d.checkBacks.add(at, about, subject),
     checkBacks: () => d.checkBacks.list(),

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OfferAction } from '@shared/domain/proactive'
+import { WHOLE_ANSWER } from '@shared/answerPart'
 import type { GitlabReadRequest } from '@shared/gitlabReads'
 import { agentTime } from '@shared/time'
 import { PROACTIVE_DEFAULTS, isProactiveSettings, type ProactiveSettings } from '@shared/settings/proactiveSettings'
@@ -220,16 +221,16 @@ describe('status commands', () => {
   it('withdrawn consent holds them back in every turn but the person\'s own', async () => {
     const consent = { given: true }
     const { control } = build({ statusCommands }, null, consent)
-    expect((await control.statusCommand('node-version', 'proactive')).text).toContain(process.version)
+    expect((await control.statusCommand('node-version', WHOLE_ANSWER, 'proactive')).text).toContain(process.version)
     consent.given = false
     for (const origin of ['proactive', 'note', 'cycle', 'own'] as const) {
       for (const name of [null, 'node-version']) {
-        const r = await control.statusCommand(name, origin)
+        const r = await control.statusCommand(name, WHOLE_ANSWER, origin)
         expect(r.isError).toBe(true)
         expect(r.text).toMatch(/consent/)
       }
     }
-    expect((await control.statusCommand('node-version', 'user')).text).toContain(process.version)
+    expect((await control.statusCommand('node-version', WHOLE_ANSWER, 'user')).text).toContain(process.version)
   })
 
   it('a routine written by a tool cannot bring one in, change one or drop one', () => {
