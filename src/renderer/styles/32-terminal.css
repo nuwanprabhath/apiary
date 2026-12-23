@@ -1,19 +1,23 @@
 
-/* Chat | Terminal in the tab bar: a pill track on the control background (so it shows on glass),
-   the segment in front outlined in the accent. It never shrinks or wraps; the tab strip gives way. */
+/* Chat | Terminal in the tab bar: a shallow well with the side in front as a raised block in it. It
+   never shrinks or wraps; the tab strip gives way. */
 .view-toggle {
-  display: flex; flex: none; align-self: center; align-items: center; gap: var(--space-xs);
-  height: var(--control-height-sm); padding: 1px; margin: 0 var(--space-sm);
-  background: var(--control-bg); border: 1px solid var(--border); border-radius: var(--radius-pill);
+  display: flex; flex: none; align-self: center; align-items: center;
+  height: var(--control-height-sm); padding: 2px; margin: 0 var(--space-sm);
+  background: var(--control-bg); border-radius: var(--radius-control);
 }
 .view-toggle-segment {
   display: inline-flex; align-items: center; gap: var(--space-xs); flex: none; white-space: nowrap;
-  height: 100%; padding: 0 var(--control-padding-x); font: inherit; font-size: 12px;
-  color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: var(--radius-pill); cursor: pointer;
+  height: 100%; padding: 0 var(--space-md); font: inherit; font-size: 12px;
+  color: var(--muted); background: transparent; border: 0; border-radius: calc(var(--radius-control) - 2px); cursor: pointer;
 }
 .view-toggle-segment:disabled { cursor: not-allowed; opacity: 0.6; }
 .view-toggle-segment:hover:not(:disabled) { color: var(--text); }
-.view-toggle-segment[data-active="true"] { color: var(--text); border-color: var(--accent); }
+.view-toggle-segment[data-active="true"] {
+  color: var(--text);
+  background: color-mix(in sRGB, var(--text) 16%, transparent);
+  box-shadow: var(--shadow-chip);
+}
 @container (max-width: 240px) { .view-toggle-segment { padding: 0 var(--space-sm); } }
 .regent-nudged { display: block; font-size: 12px; margin: var(--space-xs) 0 0; }
 .resume-handoff { display: flex; gap: var(--space-sm); align-items: center; min-width: 0; font-size: 12px; margin: var(--space-xs) 0 0; }

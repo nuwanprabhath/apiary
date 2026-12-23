@@ -105,7 +105,7 @@ html { overflow: hidden; }
   gap: var(--control-gap);
   max-width: 40%;
   transform: translateX(-50%);
-  color: var(--muted);
+  color: color-mix(in sRGB, var(--text) 82%, transparent);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

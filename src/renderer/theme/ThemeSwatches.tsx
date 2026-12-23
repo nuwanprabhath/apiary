@@ -5,7 +5,7 @@ const SWATCHES: PaletteToken[] = ['bg-window', 'bg-panel', 'bg', 'text', 'accent
 
 const EFFECT_NAMES: Record<string, string> = {
   'digital-rain': 'Digital rain', 'perspective-grid': 'Perspective grid', 'starfield': 'Starfield',
-  'noise': 'Noise', 'gradient-drift': 'Gradient drift', 'aurora': 'Aurora', 'scanlines': 'Scanlines',
+  'noise': 'Noise', 'gradient-drift': 'Gradient drift', 'aurora': 'Aurora', 'daylight': 'Daylight', 'scanlines': 'Scanlines',
   'crt-vignette': 'CRT vignette', 'neon-glow': 'Neon glow', 'glitch-flicker': 'Glitch', 'paper-grain': 'Paper grain',
 }
 

@@ -37,7 +37,7 @@ export const MONO_FONTS = ['system-mono', 'jetbrains-mono', 'ibm-plex-mono', 'fi
 export type MonoFont = typeof MONO_FONTS[number]
 
 export const EFFECT_KINDS = [
-  'digital-rain', 'perspective-grid', 'starfield', 'noise', 'gradient-drift', 'aurora',
+  'digital-rain', 'perspective-grid', 'starfield', 'noise', 'gradient-drift', 'aurora', 'daylight',
   'scanlines', 'crt-vignette', 'neon-glow', 'glitch-flicker', 'paper-grain',
 ] as const
 export type EffectKind = typeof EFFECT_KINDS[number]

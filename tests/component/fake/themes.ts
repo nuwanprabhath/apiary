@@ -18,7 +18,7 @@ type ThemesApi = Pick<ApiaryApi,
   | 'themeGenerate' | 'themeGenerateCancel'>
 
 /** The state a fresh profile starts in: the original look, nothing saved, every built-in on offer. */
-const OPTIONS: ThemeOptions = { animated: true, intensity: 1, model: 'sonnet' }
+const OPTIONS: ThemeOptions = { animated: true, intensity: 1, daylight: 'follow', model: 'sonnet' }
 
 export function initialThemeState(): ThemeState {
   return {

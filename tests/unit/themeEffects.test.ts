@@ -28,20 +28,20 @@ describe('effects catalogue', () => {
       for (const [w, h] of [[0, 0], [1, 1], [1920, 1080]]) {
         for (const t of [0, 0.5, 13.37]) {
           const ctx = recorder()
-          effect.draw(ctx, { t, w: must(w), h: must(h), still: false }, params)
+          effect.draw(ctx, { t, w: must(w), h: must(h), still: false, hour: 12 }, params)
           expect(ctx.maxAlpha).toBeLessThanOrEqual(effect.maxOpacity + 1e-9)
         }
       }
       const half = recorder()
-      effect.draw(half, { t: 2, w: 800, h: 600, still: false }, { ...params, intensity: 0.5 })
+      effect.draw(half, { t: 2, w: 800, h: 600, still: false, hour: 12 }, { ...params, intensity: 0.5 })
       expect(half.maxAlpha).toBeLessThanOrEqual(effect.maxOpacity * 0.5 + 1e-9)
     })
 
     it(`${name} draws the same frame for the same time — the still frame is exact`, () => {
       const a = recorder()
       const b = recorder()
-      effect.draw(a, { t: 0, w: 800, h: 600, still: true }, params)
-      effect.draw(b, { t: 0, w: 800, h: 600, still: true }, params)
+      effect.draw(a, { t: 0, w: 800, h: 600, still: true, hour: 12 }, params)
+      effect.draw(b, { t: 0, w: 800, h: 600, still: true, hour: 12 }, params)
       expect(a.ops).toEqual(b.ops)
     })
   }
@@ -50,12 +50,12 @@ describe('effects catalogue', () => {
     let shown = 0
     for (let frame = 0; frame < 30 * 20; frame += 1) {
       const ctx = recorder()
-      EFFECTS['glitch-flicker'].draw(ctx, { t: frame / 30, w: 800, h: 600, still: false }, params)
+      EFFECTS['glitch-flicker'].draw(ctx, { t: frame / 30, w: 800, h: 600, still: false, hour: 12 }, params)
       if (ctx.painted > 0) shown += 1
     }
     expect(shown).toBeLessThanOrEqual(20)
     const still = recorder()
-    EFFECTS['glitch-flicker'].draw(still, { t: 0, w: 800, h: 600, still: true }, params)
+    EFFECTS['glitch-flicker'].draw(still, { t: 0, w: 800, h: 600, still: true, hour: 12 }, params)
     expect(still.painted).toBe(0)
   })
 

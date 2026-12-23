@@ -4,13 +4,13 @@ import { renderApp } from './renderApp'
 import { sidebarSession, until } from './helpers'
 
 /**
- * The tab in front is marked by a shape no status uses: a bar under its name. A running tab's glow
- * is a lit ring with a halo, which outshone the quiet chip that used to be the only mark, so the
- * glowing tab next to it read as the one in front, and a reply went to the wrong chat.
+ * The tab in front is told by shape: it is the page's own surface, touching the page. No status
+ * uses that shape, because a working or waiting tab that outshone it read as the one in front, and
+ * a reply went to the wrong chat.
  */
 const RUNNING = '11111111-1111-1111-1111-111111111111'
 
-async function twoTabs(status: (key: string) => 'running' | 'idle'): Promise<void> {
+async function twoTabs(status: (key: string) => 'running' | 'waiting' | 'idle'): Promise<void> {
   await renderApp({}, (f) => {
     f.override('activeTabs', async () => f.state.tabs.map((t) => ({ ...t, status: status(t.key) })))
   })
@@ -20,46 +20,27 @@ async function twoTabs(status: (key: string) => 'running' | 'idle'): Promise<voi
 }
 
 const tabs = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[data-testid="session-tab"]')]
-const marker = (tab: HTMLElement): CSSStyleDeclaration => getComputedStyle(tab, '::before')
-const inkOf = (cssColor: string): string => {
-  const probe = document.createElement('span')
-  probe.style.color = cssColor
-  document.body.append(probe)
-  const out = getComputedStyle(probe).color
-  probe.remove()
-  return out
-}
-
-/** `color` as the browser resolves it (a token, or a `color-mix` of tokens). */
-const resolved = (color: string): string => inkOf(color)
+const front = (): HTMLElement => tabs().find((t) => t.dataset.active === 'true')!
+const back = (): HTMLElement => tabs().find((t) => t.dataset.active !== 'true')!
 
 describe('the tab in front', () => {
-  it('lights its bottom edge, clear of the name, in a soft text colour, beside a tab that glows', async () => {
-    await twoTabs((key) => (key === RUNNING ? 'running' : 'idle'))
-    await until(() => tabs().some((t) => t.dataset.glow === 'running'))
-    const front = tabs().find((t) => t.dataset.active === 'true')!
-    const glowing = tabs().find((t) => t.dataset.glow === 'running')!
-    expect(front).not.toBe(glowing)
-
-    const edge = marker(front)
-    expect(edge.content).not.toBe('none')
-    // On the chip's own edge, not an underline under the name.
-    expect(parseFloat(edge.bottom)).toBe(0)
-    expect(parseFloat(edge.height)).toBeLessThanOrEqual(2)
-    expect(parseFloat(edge.width)).toBeGreaterThan(front.getBoundingClientRect().width / 2)
-    expect(edge.backgroundColor).toBe(resolved('color-mix(in sRGB, var(--text) 45%, transparent)'))
-    // The other tab, glowing or not, has none.
-    expect(marker(glowing).content).toBe('none')
+  it('is the page\'s own colour and reaches the page with no gap', async () => {
+    await twoTabs(() => 'idle')
+    const card = document.querySelector<HTMLElement>('[data-testid="session-card"]')!
+    expect(getComputedStyle(front()).backgroundColor).toBe(getComputedStyle(card).backgroundColor)
+    const bar = document.querySelector<HTMLElement>('[data-testid="session-tab-bar"]')!
+    expect(front().getBoundingClientRect().bottom).toBe(bar.getBoundingClientRect().bottom)
+    // The feet where it meets the page, on both sides.
+    expect(getComputedStyle(front(), '::before').backgroundImage).toContain('radial-gradient')
+    expect(getComputedStyle(front(), '::after').backgroundImage).toContain('radial-gradient')
   })
 
-  it('when it is the running one, the glow\'s own bottom edge is brighter instead of a line of its own', async () => {
-    await twoTabs(() => 'running')
-    await until(() => tabs().every((t) => t.dataset.glow === 'running'))
-    const front = tabs().find((t) => t.dataset.active === 'true')!
-    const edge = marker(front)
-    expect(parseFloat(edge.bottom)).toBe(0)
-    expect(edge.height).toBe(getComputedStyle(front).getPropertyValue('--glow-width').trim())
-    expect(edge.backgroundColor).toBe(resolved('color-mix(in sRGB, var(--status-running) 45%, var(--text))'))
-    expect(marker(tabs().find((t) => t !== front)!).content).toBe('none')
+  it.each(['running', 'waiting'] as const)('is the only one with that shape beside a %s tab', async (status) => {
+    await twoTabs((key) => (key === RUNNING ? status : 'idle'))
+    await until(() => back().dataset.activity === status)
+    expect(getComputedStyle(back()).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    expect(getComputedStyle(back(), '::after').backgroundImage).toBe('none')
+    // Its tint stops short of the page.
+    expect(parseFloat(getComputedStyle(back(), '::after').bottom)).toBeGreaterThan(0)
   })
 })

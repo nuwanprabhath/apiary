@@ -11,11 +11,16 @@ export interface SavedTheme {
   spec: ThemeSpec
 }
 
+/** What the daylight effect shows: the time it is, or one moment of the day held still. */
+export const DAYLIGHT_MODES = ['follow', 'dawn', 'day', 'dusk', 'night'] as const
+export type DaylightMode = typeof DAYLIGHT_MODES[number]
+
 export interface ThemeOptions {
   /** Whether effects move. Off draws a still frame — as does the OS asking for reduced motion. */
   animated: boolean
   /** A multiplier on every effect's intensity, 0–1. */
   intensity: number
+  daylight: DaylightMode
   /** Which Claude model designs themes. */
   model: ThemeModel
 }

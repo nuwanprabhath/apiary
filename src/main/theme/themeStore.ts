@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { validateTheme } from '@shared/theme/validate'
 import { BUILTIN_THEMES, BUILTIN_THEME_PREFIX } from '@shared/theme/builtins'
 import type { ThemeSpec } from '@shared/theme/spec'
-import type { SavedTheme, ThemeOptions } from '@shared/theme/state'
+import { DAYLIGHT_MODES, type SavedTheme, type ThemeOptions } from '@shared/theme/state'
 import { clamp, isFiniteNumber, isOneOf, isRecord } from '@shared/guards'
 import { JsonStore } from '../fs/jsonStore'
 import { log } from '../log/logger'
@@ -14,7 +14,7 @@ interface ThemeFile {
   options: ThemeOptions
 }
 
-const DEFAULT_OPTIONS: ThemeOptions = { animated: true, intensity: 1, model: 'sonnet' }
+const DEFAULT_OPTIONS: ThemeOptions = { animated: true, intensity: 1, daylight: 'follow', model: 'sonnet' }
 
 /**
  * The theme someone gets before they have ever chosen one (no themes.json yet). Only then: a
@@ -52,6 +52,7 @@ function parseThemeFile(raw: unknown): ThemeFile {
     options: {
       animated: typeof options.animated === 'boolean' ? options.animated : DEFAULT_OPTIONS.animated,
       intensity: isFiniteNumber(options.intensity) ? clamp(options.intensity, 0, 1) : DEFAULT_OPTIONS.intensity,
+      daylight: isOneOf(DAYLIGHT_MODES, options.daylight) ? options.daylight : DEFAULT_OPTIONS.daylight,
       model: isOneOf(THEME_MODELS, options.model) ? options.model : DEFAULT_OPTIONS.model,
     },
   }
@@ -135,6 +136,7 @@ export class ThemeStore {
   setOptions(o: Partial<ThemeOptions>): void {
     if (typeof o.animated === 'boolean') this.data.options.animated = o.animated
     if (isFiniteNumber(o.intensity)) this.data.options.intensity = clamp(o.intensity, 0, 1)
+    if (isOneOf(DAYLIGHT_MODES, o.daylight)) this.data.options.daylight = o.daylight
     if (isOneOf(THEME_MODELS, o.model)) this.data.options.model = o.model
     this.save()
   }

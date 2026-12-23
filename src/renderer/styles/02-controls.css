@@ -48,9 +48,9 @@
  * rather than the app's text colour. */
 .composer-send,
 .btn.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-contrast);
+  background: var(--primary-bg);
+  border-color: var(--primary-bg);
+  color: var(--primary-ink);
   font-weight: 600;
 }
 
@@ -95,7 +95,7 @@
 .icon-button:active:not(:disabled) { background: var(--control-bg-active); }
 
 .composer-send:hover:not(:disabled),
-.btn.primary:hover:not(:disabled) { background: var(--accent); opacity: 0.9; color: var(--accent-contrast); }
+.btn.primary:hover:not(:disabled) { background: var(--primary-bg); opacity: 0.9; color: var(--primary-ink); }
 .btn.danger:hover:not(:disabled) { background: var(--danger); opacity: 0.9; color: var(--accent-contrast); }
 
 /*
@@ -119,7 +119,8 @@ input[type="checkbox"] {
   display: inline-grid;
   place-content: center;
   border: 1px solid var(--control-border);
-  border-radius: var(--radius-sm);
+  /* Never rounder than this, or a round theme's checkbox reads as a radio button. */
+  border-radius: min(var(--radius-sm), 4px);
   /* A checkbox is a field, not a button: it is filled in, so it belongs at the field's depth. */
   background: var(--field-bg);
   cursor: pointer;

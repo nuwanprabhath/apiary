@@ -25,6 +25,15 @@ export function useTabStripKeys(
     }
   }, [activeKey, tabs.length])
 
+  // A split or a dragged divider narrows the strip under the active tab without changing it.
+  useEffect(() => {
+    const strip = activeRef.current?.parentElement
+    if (strip === null || strip === undefined) return
+    const resized = new ResizeObserver(() => { activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) })
+    resized.observe(strip)
+    return () => { resized.disconnect() }
+  }, [activeKey === null])
+
   const registerButton = (key: string, el: HTMLButtonElement | null): void => {
     if (el !== null) tabButtonRefs.current.set(key, el)
     else tabButtonRefs.current.delete(key)

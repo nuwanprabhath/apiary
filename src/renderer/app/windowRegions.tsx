@@ -42,6 +42,7 @@ export function ThemeEffectsLayer(): JSX.Element {
         animated={theme.options.animated && motion === 'full'}
         intensity={theme.options.intensity}
         glass={applied?.material.kind === 'glass' ? applied.material : null}
+        daylight={theme.options.daylight}
         lowPower={!gpuCompositing}
       />
     </ErrorBoundary>

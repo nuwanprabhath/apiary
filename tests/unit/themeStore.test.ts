@@ -66,7 +66,7 @@ describe('ThemeStore', () => {
     expect(store.activeSpec()?.palette.bg).toBeUndefined()
     expect(store.activeSpec()?.palette.accent).toBe('#ff0000ff')
     expect(store.activeSpec()?.effects).toEqual([])
-    expect(store.options).toEqual({ animated: true, intensity: 1, model: 'sonnet' })
+    expect(store.options).toEqual({ animated: true, intensity: 1, daylight: 'follow', model: 'sonnet' })
   })
 
   it('starts empty from a corrupt file without throwing, and leaves it alone until something changes', () => {

@@ -2,8 +2,8 @@
  * grid row is `--pane-folded-height` (features/layout/foldedGrid.ts): the bar plus the pane's own
  * half-gaps. The body and the shell are hidden, not unmounted, so terminals keep their views. */
 .content {
-  /* The tab bar's fixed height (.session-tab-bar's min-height), which a folded row holds exactly. */
-  --pane-folded-height: calc(34px + var(--panel-gap));
+  /* The tab bar's height, which a folded row holds exactly. */
+  --pane-folded-height: calc(var(--tab-bar-height) + var(--panel-gap));
   /* A pane collapsed sideways (below): the sidebar rail's width, so the two collapsed things match. */
   --pane-rail-width: var(--sidebar-rail-width);
 }
@@ -11,7 +11,7 @@
 .session-column[data-folded="true"] > .session-card { flex: none; position: relative; }
 .session-column[data-folded="true"] > .session-card > :not(.session-tab-bar),
 .session-column[data-folded="true"] > .shell-card { display: none; }
-.session-column[data-folded="true"] .session-tab-bar { position: relative; border-bottom-color: transparent; }
+.session-column[data-folded="true"] .session-tab-bar { position: relative; box-shadow: none; }
 
 .pane-collapse {
   flex: none;

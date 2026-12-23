@@ -10,7 +10,7 @@ export function defineThemeClauses(ctx: Ctx): void {
     it('starts on the original look with nothing saved, every built-in on offer and the default effects options', async () => {
       const state = await ctx.api.themeState()
       expect(state).toMatchObject({ activeId: null, active: null, saved: [], safeMode: false })
-      expect(state.options).toEqual({ animated: true, intensity: 1, model: 'sonnet' })
+      expect(state.options).toEqual({ animated: true, intensity: 1, daylight: 'follow', model: 'sonnet' })
       expect(state.builtins.map((b) => b.id)).toEqual(BUILTIN_THEMES.map((b) => b.id))
     })
 
@@ -63,7 +63,7 @@ export function defineThemeClauses(ctx: Ctx): void {
 
     it('keeps the effects options it can use: intensity is clamped, a field of the wrong kind is ignored', async () => {
       await ctx.api.themeSetOptions({ intensity: 7, animated: false, model: 'opus' })
-      expect((await ctx.api.themeState()).options).toEqual({ animated: false, intensity: 1, model: 'opus' })
+      expect((await ctx.api.themeState()).options).toEqual({ animated: false, intensity: 1, daylight: 'follow', model: 'opus' })
       await ctx.api.themeSetOptions({ intensity: 0.25, animated: 'yes', model: 'gpt' } as never)
       expect((await ctx.api.themeState()).options).toEqual({ animated: false, intensity: 0.25, model: 'opus' })
       expect(ctx.heard.count('themeChanged')).toBe(2)

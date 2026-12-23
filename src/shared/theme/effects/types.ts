@@ -21,7 +21,8 @@ export interface Ctx2D {
   createRadialGradient(x0: number, y0: number, r0: number, x1: number, y1: number, r1: number): { addColorStop(offset: number, color: string): void }
 }
 
-export interface Frame { t: number; w: number; h: number; still: boolean }
+/** `hour` is the time of day the frame is drawn for, 0–24. */
+export interface Frame { t: number; w: number; h: number; still: boolean; hour: number }
 export interface EffectParams { intensity: number; speed: number; density: number; color: string }
 export type DrawFn = (ctx: Ctx2D, f: Frame, p: EffectParams) => void
 export interface Effect {
@@ -29,6 +30,8 @@ export interface Effect {
   layer: 'back' | 'front'
   /** The most opaque this effect may ever paint, at full intensity. */
   maxOpacity: number
+  /** Frames a second it needs to look smooth; absent means as many as the canvas allows. */
+  fps?: number
   draw: DrawFn
 }
 

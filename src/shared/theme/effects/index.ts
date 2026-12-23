@@ -6,6 +6,7 @@ import { starfield } from './starfield'
 import { noise } from './noise'
 import { gradientDrift } from './gradientDrift'
 import { aurora } from './aurora'
+import { daylight } from './daylight'
 import { scanlines } from './scanlines'
 import { crtVignette } from './crtVignette'
 import { glitchFlicker } from './glitchFlicker'
@@ -19,6 +20,7 @@ export const EFFECTS: Record<Exclude<EffectKind, 'neon-glow'>, Effect> = {
   'noise': noise,
   'gradient-drift': gradientDrift,
   'aurora': aurora,
+  'daylight': daylight,
   'scanlines': scanlines,
   'crt-vignette': crtVignette,
   'glitch-flicker': glitchFlicker,

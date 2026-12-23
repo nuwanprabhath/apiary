@@ -2,10 +2,14 @@ import { type JSX, useEffect, useRef } from 'react'
 import type { EffectSpec } from '@shared/theme/spec'
 import { EFFECTS } from '@shared/theme/effects'
 import { parseColor, saturate, toHex8 } from '@shared/theme/color'
+import { DAYLIGHT_HOURS } from '@shared/theme/effects/daylight'
+import type { DaylightMode } from '@shared/theme/state'
 import { THEME_CHANGE_EVENT } from './applyTheme'
 
 const FPS = 30
 const MAX_DPR = 1.5
+/** Below this rate the next frame is waited for on a timer, so the window is not woken 60 times a second for nothing. */
+const TIMER_FPS = 12
 /**
  * Without GPU compositing (Chromium's own choice on some Linux drivers, VMs and remote desktops)
  * every animation frame is composited on the CPU, and an animated theme measurably slowed
@@ -16,6 +20,12 @@ const LOW_POWER_FPS = 15
 const LOW_POWER_DPR = 1
 /** A window left in the background this long stops animating until it is focused again. */
 const BLUR_PAUSE_MS = 30_000
+
+function hourOf(mode: DaylightMode): number {
+  if (mode !== 'follow') return DAYLIGHT_HOURS[mode]
+  const now = new Date()
+  return now.getHours() + now.getMinutes() / 60
+}
 
 interface Props {
   effects: EffectSpec[]
@@ -30,6 +40,8 @@ interface Props {
    * fraction of the window's resolution and scaled up, which is the blur.
    */
   glass?: { blur: number; saturation: number } | null
+  /** The moment the daylight effect shows. */
+  daylight?: DaylightMode
   /** True when Chromium composites in software (see LOW_POWER_FPS). */
   lowPower?: boolean
 }
@@ -39,7 +51,7 @@ interface Props {
  * decides *when*: at most 30 fps, never while the window is hidden, not after 30 s in the
  * background, one still frame when motion is off, and nothing at all with no effects.
  */
-export function ThemeEffects({ effects, animated, intensity, glass = null, lowPower = false }: Props): JSX.Element | null {
+export function ThemeEffects({ effects, animated, intensity, glass = null, daylight = 'follow', lowPower = false }: Props): JSX.Element | null {
   const back = useRef<HTMLCanvasElement | null>(null)
   const front = useRef<HTMLCanvasElement | null>(null)
   const canvasEffects = effects.filter((e) => e.kind !== 'neon-glow')
@@ -73,10 +85,13 @@ export function ThemeEffects({ effects, animated, intensity, glass = null, lowPo
       }
     }
 
+    const wanted = Math.max(...canvasEffects.map((e) => EFFECTS[e.kind as keyof typeof EFFECTS].fps ?? FPS))
+    const fps = Math.min(wanted, lowPower ? LOW_POWER_FPS : FPS)
     let frames = 0
     const drawAt = (t: number, still: boolean): void => {
       const w = window.innerWidth
       const h = window.innerHeight
+      const hour = hourOf(daylight)
       for (const [canvas, layer] of [[back.current, 'back'], [front.current, 'front']] as const) {
         const ctx = canvas?.getContext('2d')
         if (canvas === null || ctx === null || ctx === undefined) continue
@@ -84,7 +99,7 @@ export function ThemeEffects({ effects, animated, intensity, glass = null, lowPo
         for (const e of canvasEffects) {
           const effect = EFFECTS[e.kind as keyof typeof EFFECTS]
           if (effect.layer !== layer) continue
-          effect.draw(ctx, { t, w, h, still }, {
+          effect.draw(ctx, { t, w, h, still, hour }, {
             intensity: e.intensity * intensity, speed: e.speed, density: e.density,
             color: colors.get(e.color ?? 'accent') ?? '#ffffff',
           })
@@ -95,6 +110,7 @@ export function ThemeEffects({ effects, animated, intensity, glass = null, lowPo
     }
 
     let raf: number | null = null
+    let timer: number | null = null
     let last = 0
     let blurredAt: number | null = document.hasFocus() ? null : performance.now()
     const moving = (): boolean => animated
@@ -105,19 +121,29 @@ export function ThemeEffects({ effects, animated, intensity, glass = null, lowPo
       // Held while a divider is dragged: a new effects frame on top of the re-layout made dragging a
       // frame or three late on animated themes.
       const dragging = document.body.classList.contains('resizing-active')
-      if (!dragging && now - last >= 1000 / (lowPower ? LOW_POWER_FPS : FPS)) { last = now; drawAt(now / 1000, false) }
-      raf = requestAnimationFrame(tick)
+      if (!dragging && now - last >= 1000 / fps) { last = now; drawAt(now / 1000, false) }
+      next()
+    }
+    const next = (): void => {
+      if (fps > TIMER_FPS) raf = requestAnimationFrame(tick)
+      else timer = window.setTimeout(() => { timer = null; raf = requestAnimationFrame(tick) }, 1000 / fps)
+    }
+    const idle = (): boolean => raf === null && timer === null
+    const stop = (): void => {
+      if (raf !== null) cancelAnimationFrame(raf)
+      if (timer !== null) window.clearTimeout(timer)
+      raf = null
+      timer = null
     }
     const start = (): void => {
       size()
-      if (raf !== null) cancelAnimationFrame(raf)
-      raf = null
+      stop()
       if (moving()) raf = requestAnimationFrame(tick)
       else drawAt(0, true)
     }
-    const onFocus = (): void => { blurredAt = null; if (raf === null && moving()) raf = requestAnimationFrame(tick) }
+    const onFocus = (): void => { blurredAt = null; if (!moving()) drawAt(0, true); else if (idle()) raf = requestAnimationFrame(tick) }
     const onBlur = (): void => { blurredAt = performance.now() }
-    const onVisibility = (): void => { if (!document.hidden && raf === null && moving()) raf = requestAnimationFrame(tick) }
+    const onVisibility = (): void => { if (!document.hidden && idle() && moving()) raf = requestAnimationFrame(tick) }
     const onTheme = (): void => { readColors(); if (!moving()) drawAt(0, true) }
 
     start()
@@ -127,7 +153,7 @@ export function ThemeEffects({ effects, animated, intensity, glass = null, lowPo
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener(THEME_CHANGE_EVENT, onTheme)
     return () => {
-      if (raf !== null) cancelAnimationFrame(raf)
+      stop()
       window.removeEventListener('resize', start)
       window.removeEventListener('focus', onFocus)
       window.removeEventListener('blur', onBlur)
@@ -135,7 +161,7 @@ export function ThemeEffects({ effects, animated, intensity, glass = null, lowPo
       window.removeEventListener(THEME_CHANGE_EVENT, onTheme)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `signature` stands in for the effects array, a new object every render
-  }, [signature, animated, intensity, glass?.blur, glass?.saturation, lowPower])
+  }, [signature, animated, intensity, glass?.blur, glass?.saturation, daylight, lowPower])
 
   if (canvasEffects.length === 0) return null
   return (

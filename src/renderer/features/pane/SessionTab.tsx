@@ -55,7 +55,6 @@ export function SessionTab(p: Props): JSX.Element {
       data-own-context-menu
       data-active={isActive}
       data-activity={tab.activity}
-      data-glow={tab.activity === 'running' || tab.activity === 'waiting' ? tab.activity : undefined}
       data-dragging={p.isDragging}
       data-drop-before={p.dropBefore}
       data-drop-after={p.dropAfter}

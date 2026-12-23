@@ -1,4 +1,4 @@
-import { parseColor, toHex8 } from './color'
+import { composite, parseColor, toHex8 } from './color'
 import { DEFAULT_PALETTE, PALETTE_TOKENS, TERMINAL_COLORS, type ThemeSpec, type TerminalColor } from './spec'
 
 /**
@@ -42,7 +42,7 @@ const white = (alpha: number): string => `rgba(255, 255, 255, ${alpha.toFixed(3)
 
 /**
  * Glass as CSS: the rim and sheen the highlight asks for, the lens edge the refraction asks for,
- * and a thick tint for popovers — a menu floats over text, which would show through a thin one.
+ * and a solid colour a step lighter than the panes for popovers, which float over text.
  * (The blur and saturation are not CSS: ThemeEffects draws the background already blurred.)
  */
 function glassVars(spec: ThemeSpec): Record<string, string> {
@@ -57,7 +57,7 @@ function glassVars(spec: ThemeSpec): Record<string, string> {
   return {
     '--glass-rim': rim.join(', '),
     '--glass-sheen': `linear-gradient(135deg, ${white(0.14 * h)} 0%, ${white(0)} 36%, ${white(0)} 72%, ${white(0.05 * h)} 100%)`,
-    '--bg-popover': toHex8({ ...panel, a: Math.max(panel.a, 0.94) }),
+    '--bg-popover': toHex8(composite({ r: 255, g: 255, b: 255, a: 0.05 }, { ...panel, a: 1 })),
   }
 }
 

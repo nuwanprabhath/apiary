@@ -103,40 +103,31 @@
 /* stylelint-disable-next-line declaration-property-value-disallowed-list -- the resizer hit target floor is a pointer-reach minimum, not spacing */
 .row-resizer { height: max(var(--panel-gap), 6px); transform: translateY(-50%); cursor: row-resize; }
 
-/* The split action stays pinned to the right while the tabs themselves scroll, so it can't be
- * scrolled out of reach the way it would be as just another item in the scrolling strip. */
+/* The tray the tabs stand in. The split action stays pinned to the right while the tabs themselves
+ * scroll, so it can't be scrolled out of reach the way it would be as just another item in the strip.
+ * The line along the foot is where the page begins; the tab in front is painted over it. */
 .session-tab-bar {
   display: flex;
   flex: none;
-  align-items: stretch;
-  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- the tab bar's height: a tab (an 18px close button plus its padding) and a drag strip; a fixed bar height that must hold both, whatever the control density */
-  min-height: 34px;
-  background: var(--bg-panel);
-  border-bottom: 1px solid var(--border);
+  align-items: center;
+  min-height: var(--tab-bar-height);
+  background: var(--tab-tray);
+  box-shadow: inset 0 -1px 0 var(--border);
   overflow: hidden;
-  padding: 0 0 0 var(--space-sm);
+  padding: 0 var(--space-xs);
 }
 .session-tab-strip {
   display: flex;
-  align-items: stretch;
-  gap: 3px;
-  /* Room for the active chip's hairline and shadow, which a scrolling strip would clip. */
-  padding: 0 3px;
+  align-items: flex-end;
+  /* Room for the front tab's foot, which a scrolling strip would clip. */
+  padding: 0 var(--tab-foot);
   flex: 1;
   min-width: 0;
   overflow: auto hidden;
 }
-/*
- * A hairline scrollbar, overlaid on the bottom edge of the strip rather than given a track of its
- * own: a full-height one across a 32px strip eats most of the tab, but a strip that scrolls with
- * *no* indication at all is worse — it was the reason a tab sliced through by the edge read as a
- * broken tab rather than a scrollable strip. No arrow buttons, for the same reason of height.
- */
-.session-tab-strip::-webkit-scrollbar { height: 3px; }
-.session-tab-strip::-webkit-scrollbar-track { background: transparent; }
-.session-tab-strip::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
-.session-tab-strip:hover::-webkit-scrollbar-thumb { background: var(--muted); }
-.session-tab-strip::-webkit-scrollbar-button { display: none; }
+/* No bar under the tabs: it would cut the front tab off from its page. The arrows, the fade at the
+ * edges and the tab list say there is more. */
+.session-tab-strip::-webkit-scrollbar { display: none; }
 
 /*
  * The tab strip's arrows (SessionTabBar's StripArrow), shown while the tabs overflow: a page of tabs
@@ -145,14 +136,15 @@
  * tab. They sit beside the strip inside its wrapper, so their room comes from the strip, never from
  * the rest of the bar; a wrapper too narrow for them and a tab hides them (the wheel still scrolls).
  */
-.session-tab-strip-wrap { display: flex; flex: 1; min-width: 0; container-type: inline-size; }
+.session-tab-strip-wrap { display: flex; flex: 1; align-self: stretch; align-items: flex-end; min-width: 0; container-type: inline-size; }
 .session-tab-scroll {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
+  align-self: center;
   width: var(--icon-button-size);
-  margin: 3px 0 var(--space-xs);
+  height: var(--icon-button-size);
   padding: 0;
   border: 0;
   border-radius: var(--radius-control);
@@ -177,20 +169,20 @@
 
 .session-tab-split {
   flex: none;
-  width: 30px;
+  width: var(--icon-button-size-lg);
+  height: var(--icon-button-size-lg);
   display: flex;
   align-items: center;
   justify-content: center;
   border: 0;
-  border-left: 1px solid var(--border);
-  background: var(--bg-panel);
+  border-radius: var(--radius-control);
+  background: none;
   color: var(--muted);
   cursor: pointer;
   padding: 0;
 }
-.session-tab-split:hover, .session-tab-split:focus-visible { background: var(--selected); color: var(--text); }
-/* stylelint-disable-next-line declaration-property-value-disallowed-list -- an icon glyph box, not a control size */
-.session-tab-split svg { width: 15px; height: 15px; display: block; }
+.session-tab-split:hover, .session-tab-split:focus-visible { background: var(--hover); color: var(--text); }
+.session-tab-split svg { width: var(--icon-size); height: var(--icon-size); display: block; }
 
 
 .session-tab {
@@ -212,55 +204,58 @@
    * `min-content` was the whole title (a no-wrap title's narrowest is all of it), which beat
    * `max-width`, so long titles neither shrank nor stopped at the cap. */
   min-width: calc(6em + var(--control-padding-x) + var(--status-spinner-size) + 2 * var(--space-sm) + var(--space-xs) + 2 * var(--icon-button-size-sm) + 2px);
-  max-width: 200px;
-  margin: 3px 0 var(--space-xs);
+  max-width: 220px;
+  height: calc(var(--tab-bar-height) - var(--space-xs));
   position: relative;
-  background: transparent;
-  border-radius: var(--radius-control);
-  transition: background-color 0.12s, box-shadow 0.12s;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
 }
-.session-tab:hover { background: var(--hover); }
-/*
- * The active tab is a lifted chip — the content's own surface, a hairline edge and a soft shadow —
- * rather than an accent-coloured bar along its top. The bar is the house style of a thousand
- * generated dashboards and it shouted: the one saturated colour in the chrome, on the thing you
- * are already looking at. A chip says "this one" by shape and depth, and leaves the accent for
- * what needs doing (Resume, Send).
- */
-.session-tab[data-active="true"] {
-  background: var(--bg);
-  box-shadow: 0 0 0 1px var(--border), var(--shadow-chip);
-}
-/*
- * The chip alone was not enough beside a working tab: a running tab's glow (a lit ring and halo) and
- * a waiting tab's ring outshone it, and the glowing tab next to the one in front read as the one in
- * front, so a reply went to the wrong chat. So the tab in front also lights its bottom edge. On a
- * quiet tab that is a soft line along the chip's own edge, clear of the name (an underline under the
- * name crowded it and outshone it). On a glowing tab it is the glow's own bottom edge, brighter, not
- * a line of its own. Never the accent, which in some themes is the waiting colour. `::after` is the
- * glow (`data-glow`, styles/05-ui.css); this sits above it.
- */
-.session-tab[data-active="true"]::before {
+/* A hairline between two quiet tabs; none beside the one in front, whose own edge does it. */
+.session-tab:not([data-active="true"]) + .session-tab:not([data-active="true"])::before {
   content: "";
   position: absolute;
-  right: var(--space-sm);
-  bottom: 0;
-  left: var(--space-sm);
+  left: 0;
+  top: 30%;
+  bottom: 30%;
+  width: 1px;
+  background: var(--border);
+}
+/* A tab under the pointer, or waiting for an answer, wears its tint as a pill inside the tray, clear
+ * of the page: only the tab in front touches it. */
+.session-tab:not([data-active="true"])::after {
+  content: "";
+  position: absolute;
+  inset: 0 2px var(--space-xs);
+  z-index: -1;
+  border-radius: var(--radius-control);
+}
+.session-tab:not([data-active="true"]):hover::after { background: var(--hover); }
+.session-tab[data-activity="waiting"]:not([data-active="true"])::after { background: color-mix(in sRGB, var(--status-waiting) 16%, transparent); }
+/*
+ * The tab in front is the page's own surface, standing up into the tray: same colour, no line
+ * between, and feet that curve out where the two meet. Shape says which tab you are in, so no
+ * status colour can be mistaken for it; what a tab is doing is said by its mark and its tint.
+ */
+.session-tab[data-active="true"] {
   z-index: 1;
-  height: 2px;
-  border-radius: var(--radius-pill);
-  background: color-mix(in sRGB, var(--text) 45%, transparent);
+  background: var(--tab-front);
+  box-shadow: inset 0 1px 0 color-mix(in sRGB, var(--text) 14%, transparent);
+}
+.session-tab[data-active="true"]::before,
+.session-tab[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: var(--tab-foot);
+  height: var(--tab-foot);
   pointer-events: none;
 }
-.session-tab[data-active="true"][data-glow="running"]::before {
-  height: var(--glow-width);
-  background: color-mix(in sRGB, var(--status-running) 45%, var(--text));
-  box-shadow: 0 0 var(--glow-halo-outer) var(--status-running);
+.session-tab[data-active="true"]::before {
+  right: 100%;
+  background: radial-gradient(circle at 0 0, transparent calc(var(--tab-foot) - 0.5px), var(--tab-front) var(--tab-foot));
 }
-.session-tab[data-active="true"][data-glow="waiting"]::before {
-  height: var(--glow-width);
-  background: color-mix(in sRGB, var(--status-waiting) 45%, var(--text));
-  box-shadow: 0 0 var(--glow-halo-outer) var(--status-waiting);
+.session-tab[data-active="true"]::after {
+  left: 100%;
+  background: radial-gradient(circle at 100% 0, transparent calc(var(--tab-foot) - 0.5px), var(--tab-front) var(--tab-foot));
 }
 .session-tab-strip[draggable="true"] .session-tab { cursor: default; }
 /* Keyboard focus, and only keyboard focus: a quiet ring, not the OS accent around the whole tab
@@ -279,11 +274,12 @@
   padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--control-padding-x);
 }
 .session-tab-label:focus-visible { outline: none; }
-.session-tab:has(.session-tab-label:focus-visible) { box-shadow: 0 0 0 1px var(--muted); }
-.session-tab[data-active="true"] .session-tab-label { color: var(--text); }
-/* A working tab: the spinning ring before the label, and the shared border glow (`data-glow`,
-   styles/05-ui.css) around the whole tab, so a row of tabs shows which are busy even when the
-   labels are cut. `data-activity` and `data-glow` are set by SessionTab from the active-tabs store. */
+.session-tab:has(.session-tab-label:focus-visible) { box-shadow: inset 0 0 0 1px var(--muted); }
+.session-tab:hover .session-tab-label { color: var(--text); }
+.session-tab[data-active="true"] .session-tab-label { color: var(--text); font-weight: 500; }
+.session-tab[data-activity="waiting"] .session-tab-label { color: color-mix(in sRGB, var(--status-waiting) 70%, var(--text)); }
+/* A working tab: the spinning ring before the label, so a row of tabs shows which are busy even when
+   the labels are cut. `data-activity` is set by SessionTab from the active-tabs store. */
 .session-tab-ring {
   flex: none;
   width: var(--status-spinner-size);
@@ -292,14 +288,12 @@
   border-radius: 50%;
   border: var(--status-ring-width) solid color-mix(in sRGB, var(--status-running) var(--status-spinner-track), transparent);
   border-top-color: var(--status-running);
-  box-shadow: 0 0 var(--status-spinner-glow) color-mix(in sRGB, var(--status-running) 40%, transparent);
   animation: status-spin var(--status-spinner-duration) linear infinite;
 }
 :root[data-motion="reduced"] .session-tab-ring { animation: none; border-color: var(--status-running); border-top-color: color-mix(in sRGB, var(--status-running) var(--status-spinner-track), transparent); }
 /* Six letters of title at the least: the tab's floor (`.session-tab` above) is built on it. */
 .session-tab-text { min-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-tab-nudge { flex: none; margin-left: var(--space-xs); font-size: 11px; color: var(--accent); white-space: nowrap; }
-.session-tab[data-activity="running"] .session-tab-text { color: var(--status-running); }
 
 
 .session-tab-close {
@@ -350,8 +344,8 @@
 .session-tab[data-active="true"] .session-tab-layout { visibility: visible; }
 .session-tab-layout svg { width: var(--icon-size-sm); height: var(--icon-size-sm); display: block; }
 
-.session-header { padding: var(--space-lg) var(--space-xl); border-bottom: 1px solid var(--border); min-width: 0; }
-.session-header h1 { font-size: 16px; margin: 0; display: flex; align-items: center; gap: var(--space-sm); }
+.session-header { padding: var(--space-lg) var(--space-xl) var(--space-sm); min-width: 0; }
+.session-header h1 { font-size: 15px; margin: 0; display: flex; align-items: center; gap: var(--space-sm); }
 
 .title-edit-button {
   opacity: 0;

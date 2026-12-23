@@ -208,6 +208,8 @@
   /* The themed title bar (TitleBar.tsx). The OS window controls drawn over it are this tall too
    * (main's TITLE_BAR_HEIGHT) — change both together. */
   --title-bar-height: 32px;
+  /* A pane's tab bar, and so what a folded pane keeps: a tab with its close button, sat on the bar's foot. */
+  --tab-bar-height: 36px;
   --control-height-sm: calc(22px * var(--density));
   /* The status bar with a resident in it: room for its pill, working or not. */
   --status-bar-height-working: calc(var(--control-height-sm) + 6px);
@@ -329,6 +331,17 @@
   --term-bright-magenta: #cda6ff;
   --term-bright-cyan: #86e1ec;
   --term-bright-white: #fff;
+
+  /* The tab strip is a tray cut into the top of a pane, darker than what is under it; the tab in
+   * front is a piece of the page itself (--tab-front) standing in the tray. */
+  --tab-tray: color-mix(in sRGB, var(--bg-window) 70%, black 6%);
+  --tab-front: var(--bg);
+  /* How far the front tab's foot curves out into the tray on each side. */
+  --tab-foot: 7px;
+
+  /* The one filled button of a group (Send, Save). */
+  --primary-bg: var(--accent);
+  --primary-ink: var(--accent-contrast);
 
   /* A theme's neon glow on the panels' edges (cssVars.ts); none unless a theme asks for it. */
   --glow-color: transparent;

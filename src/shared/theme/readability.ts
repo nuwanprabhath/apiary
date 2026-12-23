@@ -2,6 +2,7 @@ import { parseColor, toHex8, contrastRatio, nudgeForContrast, composite, saturat
 import { DEFAULT_PALETTE, DEFAULT_TERMINAL, type ThemeSpec, type PaletteToken, type TerminalColor } from './spec'
 import { EFFECTS } from './effects'
 import { auroraColors } from './effects/aurora'
+import { daylightColors } from './effects/daylight'
 
 /**
  * `validateTheme`'s readability pass, kept out of `validate.ts` so that security boundary stays
@@ -59,7 +60,8 @@ function backdrops(spec: ThemeSpec, resolved: (t: PaletteToken) => RGBA): RGBA[]
     // Glass draws its background saturated (ThemeEffects), so that is what shows through.
     const token = resolved(e.color ?? 'accent')
     const base = spec.material.kind === 'glass' ? saturate(token, spec.material.saturation) : token
-    const colours = e.kind === 'aurora' ? auroraColors(toHex8(base)).map((c) => parseColor(c)!) : [base]
+    const colours = e.kind === 'aurora' ? auroraColors(toHex8(base)).map((c) => parseColor(c)!)
+      : e.kind === 'daylight' ? daylightColors().map((c) => parseColor(c)!) : [base]
     for (const c of colours) out.push(composite({ ...c, a: alpha * c.a }, win))
   }
   return out
