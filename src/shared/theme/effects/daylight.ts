@@ -32,7 +32,7 @@ function mixHex(a: string, b: string, k: number): string {
 }
 
 /** The light at an hour of the day (0–24, wrapping). */
-export function skyAt(hour: number): Sky {
+function skyAt(hour: number): Sky {
   const h = ((hour % 24) + 24) % 24
   const next = Math.max(1, SKIES.findIndex((s) => s.hour > h))
   const a = SKIES[next - 1] as Sky

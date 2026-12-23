@@ -163,13 +163,7 @@ header.proactive-entry-kind { font-weight: 500; }
 
 .proactive-section { display: flex; flex-direction: column; gap: var(--space-lg); margin-top: var(--space-lg); }
 .proactive-groups { display: flex; flex-direction: column; }
-.proactive-group-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-sm) 0; border-top: 1px solid var(--border); }
-.proactive-group-row:first-child { border-top: 0; }
-.proactive-group-name { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
 .proactive-rules { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.proactive-rule { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-sm) 0; border-top: 1px solid var(--border); }
-.proactive-rule:first-child { border-top: 0; }
-.proactive-rule-text { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; overflow-wrap: anywhere; }
 .proactive-status-text { font-family: var(--font-mono); }
 .proactive-status-add .proactive-status-name { flex: 1 1 10em; width: auto; min-width: 0; }
 .proactive-status-add .proactive-status-command { flex: 3 1 16em; width: auto; min-width: 0; font-family: var(--font-mono); }
@@ -178,4 +172,3 @@ header.proactive-entry-kind { font-weight: 500; }
 .proactive-token { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-sm); }
 .proactive-consents { display: flex; flex-direction: column; }
 .proactive-consents .settings-help { display: flex; flex-direction: column; gap: var(--space-xs); }
-.settings-row-indent[data-disabled="true"] { opacity: 0.6; }
