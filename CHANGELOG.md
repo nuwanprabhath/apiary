@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.125.2] - 2026-12-24
+
+### Fixed
+
+- **The Orbit, Comet and Atom working animations no longer keep the processor busy.** They made the window work out its
+  styles again on every frame, for as long as Claude worked. They now move without that; Atom looks the same, and the
+  rocking of Orbit and Comet is slightly smoother.
+
 ## [1.125.1] - 2026-12-24
 
 ### Changed

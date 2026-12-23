@@ -8,7 +8,7 @@ function Planets({ tails = 0 }: { tails?: number }): JSX.Element {
   return (
     <>
       {PLANETS.flatMap((planet) => Array.from({ length: tails + 1 }, (_, tail) => (
-        <span key={`${String(planet)}-${String(tail)}`} className="busy-dot" data-planet={planet} data-tail={tail} />
+        <span key={`${String(planet)}-${String(tail)}`} className="busy-planet" data-planet={planet} data-tail={tail}><span className="busy-dot" /></span>
       )))}
     </>
   )

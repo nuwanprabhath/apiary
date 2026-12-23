@@ -54,9 +54,19 @@ describe('working animation', () => {
 
   it('the orbit moves: its planets are somewhere else a moment later', async () => {
     await busyChat({ busyAnimation: 'orbit' })
-    const where = (): string => [...glyph()!.querySelectorAll('.busy-dot')].map((d) => getComputedStyle(d).transform).join('|')
+    const where = (): string => [...glyph()!.querySelectorAll('.busy-dot')].map((d) => { const r = d.getBoundingClientRect(); return `${String(r.x)},${String(r.y)}` }).join('|')
     const first = where()
     await expect.poll(where).not.toBe(first)
+  })
+
+  // Anything else (an angle in a custom property, a z-index) restyles the page on every frame while Claude works.
+  it.each(['orbit', 'comet', 'atom'] as const)('%s moves only by what the compositor can animate by itself', async (busyAnimation) => {
+    await busyChat({ busyAnimation })
+    const moving = glyph()!.getAnimations({ subtree: true })
+    expect(moving.length).toBeGreaterThanOrEqual(3)
+    const animated = new Set(moving.flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k))))
+    for (const about of ['offset', 'computedOffset', 'easing', 'composite']) animated.delete(about)
+    expect([...animated].filter((p) => !['translate', 'transform', 'scale', 'rotate', 'opacity'].includes(p))).toEqual([])
   })
 
   it('choosing one in Settings applies it at once, and saving the dialog later keeps it', async () => {
