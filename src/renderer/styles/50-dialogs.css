@@ -137,10 +137,14 @@
 .composer {
   position: relative;
   flex: none;
-  border-top: 1px solid var(--border);
-  background: var(--bg-panel);
-  padding: var(--space-md) var(--control-padding-x) var(--space-sm);
+  /* The message and its controls are one field: the box is drawn here, round both. */
+  margin: 0 var(--space-md) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--field-bg);
+  padding: var(--space-md) var(--space-sm) var(--space-sm);
 }
+.composer:focus-within { border-color: color-mix(in sRGB, var(--accent) 60%, var(--border)); }
 
 .composer-attachments { display: flex; flex-wrap: wrap; gap: var(--space-md); padding-bottom: var(--space-md); }
 .composer-attachment { position: relative; }
@@ -200,15 +204,15 @@
   field-sizing: content;
   /* stylelint-disable-next-line declaration-property-value-disallowed-list -- the message box's minimum height: three lines of text */
   min-height: 58px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
-  background: var(--field-bg);
+  border: 0;
+  background: transparent;
   color: var(--text);
-  padding: var(--space-md) var(--control-padding-x);
+  padding: var(--space-xs) var(--space-sm);
   font: inherit;
   line-height: 1.5;
 }
-.composer-input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+/* The box round it lights instead. */
+.composer-input:focus { outline: none; }
 .composer-input:disabled { opacity: 0.6; cursor: not-allowed; }
 
 .composer-actions {
@@ -284,6 +288,7 @@
    listed there beside `.btn.primary`. Its own rule only pushes it to the end of the row (a wider
    padding cut "Send" off in a narrow pane at a roomy density). */
 .composer-send { margin-left: auto; }
+@container (max-width: 360px) { .composer-actions > .composer-send { padding: 0 var(--space-md); } }
 
 /* An image path we could not turn into a picture, shown as the line it actually was. */
 .composer-path-fallback {
@@ -459,9 +464,7 @@
   padding: var(--space-xs) var(--control-padding-x) var(--space-xs) var(--space-md);
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
 }
 .folder-group-header:hover { color: var(--text); }
 .folder-group-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -559,9 +562,8 @@
   max-height: 180px;
   overflow: hidden;
   padding: var(--space-xs) var(--space-sm);
-  border-left: 2px solid var(--accent);
   background: var(--hover);
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  border-radius: var(--radius-sm);
 }
 
 .note-dialog { width: 520px; max-width: 90vw; }
@@ -580,7 +582,7 @@
   font: inherit;
   line-height: 1.5;
 }
-.note-dialog-input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+.note-dialog-input:focus { outline: none; border-color: var(--accent); box-shadow: var(--field-focus); }
 /* Pushes the confirm/cancel pair to the right while Remove stays on the left, the usual place for
    a destructive action that is not the one being encouraged. */
 .modal-actions-spacer { flex: 1; }
@@ -679,7 +681,7 @@ button.layout-thumb:hover .layout-zone, button.layout-thumb:focus-visible .layou
   max-width: 420px;
 }
 .pane-filler section { display: flex; flex-direction: column; }
-.pane-filler-heading { color: var(--muted); font-size: 11px; font-weight: 600; margin: 0 0 4px; text-transform: uppercase; }
+.pane-filler-heading { color: var(--muted); font-size: 12px; font-weight: 600; margin: 0 0 4px; }
 .pane-filler .session-row { width: 100%; }
 .pane-filler-close { align-self: flex-start; }
 
@@ -739,7 +741,7 @@ button.layout-thumb:hover .layout-zone, button.layout-thumb:focus-visible .layou
   color: var(--text);
   font: inherit;
 }
-.remote-input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+.remote-input:focus { outline: none; border-color: var(--accent); box-shadow: var(--field-focus); }
 .remote-input:disabled { opacity: 0.6; }
 .remote-hint { margin: 0; font-size: 12px; color: var(--muted); }
 .remote-hosts { display: flex; flex-direction: column; gap: var(--control-gap); }
@@ -1027,7 +1029,7 @@ button.folder-crumb:hover:not(:disabled) { background: var(--selected); color: v
   position: relative; display: block; resize: vertical; overflow-y: auto;
   border-color: var(--border); background: transparent; color: var(--text); caret-color: var(--text);
 }
-.playbook-text:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+.playbook-text:focus { outline: none; border-color: var(--accent); box-shadow: var(--field-focus); }
 .playbook-mark { color: transparent; border-radius: var(--radius-xs); background: color-mix(in sRGB, var(--accent) 30%, transparent); }
 .playbook-mark[data-bad="true"] { background: color-mix(in sRGB, var(--danger) 35%, transparent); }
 .playbook-fill-ins { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }

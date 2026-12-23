@@ -525,7 +525,7 @@ describe('session tabs', () => {
     await until(() => all('session-tab').length === 4)
     const widths = (): number[] => all('session-tab').map((t) => t.getBoundingClientRect().width)
     // Room for all four at their cap: each stops there.
-    for (const w of widths()) expect(w).toBeLessThanOrEqual(200.5)
+    for (const w of widths()) expect(w).toBeLessThanOrEqual(220.5)
 
     await userEvent.click(page.getByTestId('session-tab-split'))
     await until(() => all('session-column').length === 2)

@@ -102,7 +102,7 @@ describe('ThemeStore', () => {
     // An untrusted/hand-edited value, exactly what `isModel` exists to reject.
     store.setOptions({ model: 'not-a-model' as unknown as 'haiku' })
     expect(readdirSync(dir)).toEqual(['themes.json'])
-    expect(new ThemeStore(file).options).toEqual({ animated: false, intensity: 0.4, model: 'haiku' })
+    expect(new ThemeStore(file).options).toEqual({ animated: false, intensity: 0.4, daylight: 'follow', model: 'haiku' })
   })
 })
 

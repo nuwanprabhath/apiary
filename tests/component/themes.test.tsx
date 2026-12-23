@@ -119,20 +119,23 @@ describe('themes', () => {
     const viewport = host.querySelector('.xterm-viewport')!
     const screen = host.querySelector('.xterm-screen')!.getBoundingClientRect()
     const sliver = host.getBoundingClientRect().bottom - screen.bottom
-    const hostBg = getComputedStyle(host).backgroundImage
+    const hostBg = getComputedStyle(host).backgroundColor
     const viewportBg = getComputedStyle(viewport).backgroundColor
     const scrollableBg = getComputedStyle(host.querySelector('.xterm-scrollable-element')!).backgroundColor
     const termBg = cssVar('--term-background')
 
-    // xterm draws whole rows only, so there is a sliver under the last one; the host's surface —
-    // the terminal's colour, feathered at the sides on glass — fills it, not whatever is behind.
+    // xterm draws whole rows only, so there is a sliver under the last one; the host's surface,
+    // the terminal's colour, fills it, not whatever is behind.
     // xterm itself paints nothing: neither its viewport nor (xterm 6) the scrollable element
     // around it, which used to lay a second, hard-edged copy of the colour over the host's.
     expect(sliver).toBeGreaterThan(0)
     expect(viewportBg).toBe('rgba(0, 0, 0, 0)')
     expect(scrollableBg).toBe('rgba(0, 0, 0, 0)')
-    expect(hostBg).toContain('linear-gradient')
     expect(termBg).not.toBe('')
+    const probe = document.body.appendChild(document.createElement('div'))
+    probe.style.backgroundColor = termBg
+    expect(hostBg).toBe(getComputedStyle(probe).backgroundColor)
+    probe.remove()
   })
 
   it('applies a broadcast once, even with the Themes screen open alongside App (UI-22)', async () => {

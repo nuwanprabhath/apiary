@@ -10,7 +10,7 @@ export function TerminalQuestionCard({ tabKey, onShowTerminal }: { tabKey: strin
   const asked = useTerminalQuestion(tabKey)
   if (asked === null) return null
   return (
-    <div className="chat-permission" data-testid="chat-terminal-question" role="alert" aria-label="Claude has a question">
+    <div className="chat-permission chat-terminal-question" data-testid="chat-terminal-question" role="alert" aria-label="Claude has a question">
       {asked.tabs.length > 1 && (
         <div className="chat-terminal-question-tabs" data-testid="chat-terminal-question-tabs">
           {asked.tabs.map((t) => (

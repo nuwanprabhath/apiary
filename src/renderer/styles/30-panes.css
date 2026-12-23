@@ -205,7 +205,11 @@
    * `max-width`, so long titles neither shrank nor stopped at the cap. */
   min-width: calc(6em + var(--control-padding-x) + var(--status-spinner-size) + 2 * var(--space-sm) + var(--space-xs) + 2 * var(--icon-button-size-sm) + 2px);
   max-width: 220px;
+  /* Brought into view clear of the fade at the strip's edge, not under it. */
+  scroll-margin-inline: var(--space-2xl);
   height: calc(var(--tab-bar-height) - var(--space-xs));
+  /* A tab stands on the bar's foot; this puts its name back on the bar's centre line. */
+  padding-bottom: var(--space-xs);
   position: relative;
   border-radius: var(--radius-control) var(--radius-control) 0 0;
 }
@@ -344,7 +348,19 @@
 .session-tab[data-active="true"] .session-tab-layout { visibility: visible; }
 .session-tab-layout svg { width: var(--icon-size-sm); height: var(--icon-size-sm); display: block; }
 
-.session-header { padding: var(--space-lg) var(--space-xl) var(--space-sm); min-width: 0; }
+.session-header { position: relative; padding: var(--space-lg) var(--space-xl) var(--space-sm); min-width: 0; }
+/* What scrolls up fades out under the title rather than being cut by a line. */
+.session-header::after {
+  content: "";
+  position: absolute;
+  z-index: var(--z-base);
+  top: 100%;
+  right: var(--space-lg);
+  left: 0;
+  height: var(--space-lg);
+  background: linear-gradient(var(--bg), transparent);
+  pointer-events: none;
+}
 .session-header h1 { font-size: 15px; margin: 0; display: flex; align-items: center; gap: var(--space-sm); }
 
 .title-edit-button {

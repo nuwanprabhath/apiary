@@ -103,8 +103,7 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
   flex: none;
   display: flex;
   gap: var(--control-gap);
-  padding: var(--space-ml);
-  border-bottom: 1px solid var(--border);
+  padding: var(--space-ml) var(--space-ml) var(--space-sm);
 }
 
 .search {
@@ -125,7 +124,7 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
 .search:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: var(--focus-ring);
+  box-shadow: var(--field-focus);
 }
 
 /* Wrapper that lets the clear button overlay the right-hand end of the field. The field keeps
@@ -208,6 +207,10 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
  */
 .icon-button svg { width: var(--icon-size); height: var(--icon-size); flex: none; }
 .sidebar-refresh svg { width: var(--icon-size); height: var(--icon-size); flex: none; }
+/* Quiet beside the field: the search box is what this row is for. */
+.sidebar-header .icon-button { border-color: transparent; background: transparent; }
+.sidebar-header .icon-button:hover { background: var(--hover); color: var(--text); }
+
 
 @keyframes spin {
   to { transform: rotate(360deg); }
@@ -311,7 +314,7 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
 .session-row { padding-left: var(--row-indent); }
 .session-row:hover { background: var(--selected); }
 
-.project-row-wrap { display: flex; align-items: center; border-radius: var(--radius-sm); }
+.project-row-wrap { display: flex; align-items: center; margin: 0 var(--space-sm); border-radius: var(--radius-control); }
 /*
  * Same wrapper pattern as .project-row-wrap above, and for the same reason: a <button> (the
  * session row itself) cannot contain another interactive element, so the delete button is a
@@ -319,7 +322,7 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
  * claim the full row width itself — the wrapper does that — so it gets `flex: 1` here rather
  * than the `width: 100%` the (still-standalone) pending-session-list rows keep using.
  */
-.session-row-wrap { display: flex; align-items: center; border-radius: var(--radius-sm); }
+.session-row-wrap { display: flex; align-items: center; margin: 0 var(--space-sm); border-radius: var(--radius-control); }
 .project-row-wrap:hover,
 .project-row-wrap:focus-within {
   background: var(--selected);
@@ -391,7 +394,8 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
 .session-row-wrap:has(.session-row[data-selected="true"]) {
   background: var(--selected);
 }
-.session-row-wrap .session-row { width: auto; flex: 1; min-width: 0; }
+.session-row-wrap .session-row { width: auto; flex: 1; min-width: 0; padding-right: var(--space-sm); padding-left: calc(var(--row-indent) - var(--space-sm)); border-radius: inherit; }
+.project-row-wrap .project-row { padding-right: var(--space-sm); padding-left: calc(var(--control-padding-x) - var(--space-sm)); }
 .session-time { color: var(--muted); font-size: 11px; }
 /* The age gives up its place to the row's buttons the moment the row is hovered — see .row-action. */
 .session-row-wrap:hover .session-time,
@@ -399,6 +403,9 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
 /* The wrapper already carries the hover/selected highlight; the row itself shouldn't double it. */
 .session-row-wrap .session-row:hover,
 .session-row-wrap .session-row[data-selected="true"] { background: none; }
+/* The title is a button inside the row; the ring goes round the row, buttons and all. */
+.session-row-wrap .session-row:focus-visible { outline: none; }
+.session-row-wrap:has(> .session-row:focus-visible) { box-shadow: var(--focus-ring); }
 
 /*
  * The three row buttons (pin, split, remove) share one shape and one reveal rule; only the
@@ -463,7 +470,7 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
 
 .live-dot { width: var(--dot-size); height: var(--dot-size); border-radius: 50%; background: var(--success); flex: none; }
 
-.pending-section { border-bottom: 1px solid var(--border); padding-bottom: var(--space-sm); }
+.pending-section { padding-bottom: var(--space-md); }
 .pending-header { cursor: default; }
 .pending-list { list-style: none; margin: 0; padding: 0; }
 

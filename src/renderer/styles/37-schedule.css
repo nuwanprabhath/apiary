@@ -26,7 +26,7 @@
   padding: 0 var(--space-md);
 }
 .schedule-text:focus,
-.schedule-input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+.schedule-input:focus { outline: none; border-color: var(--accent); box-shadow: var(--field-focus); }
 .schedule-input::-webkit-calendar-picker-indicator { opacity: 0.7; cursor: pointer; }
 .schedule-when { display: flex; flex-wrap: wrap; gap: var(--control-gap); }
 .schedule-chips { display: flex; flex-wrap: wrap; gap: var(--control-gap); margin-top: var(--space-md); }
@@ -84,8 +84,7 @@
   min-width: 0;
   max-width: 100%;
   padding: var(--space-xs) var(--space-sm);
-  border: 1px solid var(--border);
-  border-left: 2px solid var(--accent);
+  background: var(--fill-raised);
   border-radius: var(--radius);
   font-size: 12px;
   color: var(--text);

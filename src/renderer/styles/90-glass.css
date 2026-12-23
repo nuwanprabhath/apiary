@@ -14,7 +14,11 @@
  *
  * The pane is a pseudo-element on each card (and on .sidebar-frame, because .sidebar scrolls).
  */
-html[data-material="glass"] { --tab-tray: transparent; }
+html[data-material="glass"] {
+  --tab-tray: transparent;
+  --primary-bg: var(--text);
+  --primary-ink: var(--bg-window);
+}
 html[data-material="glass"] :is(.sidebar-frame, .sidebar-rail, .session-card) {
   position: relative;
   isolation: isolate;
@@ -25,7 +29,7 @@ html[data-material="glass"] :is(.sidebar-frame, .sidebar-rail, .session-card) {
 html[data-material="glass"] .session-column:not([data-folded="true"], [data-rail="true"]) > .session-card {
   --glass-pane: linear-gradient(to bottom, transparent var(--tab-bar-height), var(--bg) var(--tab-bar-height)), var(--bg-panel);
 }
-html[data-material="glass"] :is(.sidebar, .sidebar-rail, .session-card, .shell-card, .toolbar, .composer, .title-bar:not([data-remote="true"])) { background: transparent; }
+html[data-material="glass"] :is(.sidebar, .sidebar-rail, .session-card, .shell-card, .toolbar, .title-bar:not([data-remote="true"])) { background: transparent; }
 html[data-material="glass"] :is(.sidebar-frame, .sidebar-rail, .session-card)::before,
 html[data-material="glass"] :is(.sidebar-frame, .sidebar-rail, .session-card)::after {
   content: '';

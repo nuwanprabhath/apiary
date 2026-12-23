@@ -126,6 +126,12 @@ function ownText(el: Element): string {
 }
 
 function rgba(color: string): [number, number, number, number] {
+  // A `color-mix` computes to `color(srgb r g b / a)`, its channels 0-1.
+  const mixed = color.match(/color\(srgb ([^)]+)\)/)
+  if (mixed !== null) {
+    const [r = 0, g = 0, b = 0, a = 1] = (mixed[1] ?? '').split(/[\s/]+/).filter(Boolean).map(Number)
+    return [r * 255, g * 255, b * 255, a]
+  }
   const m = color.match(/rgba?\(([^)]+)\)/)
   if (m === null) return [0, 0, 0, 0]
   const p = (m[1] ?? '').split(/[\s,/]+/).filter(Boolean).map(Number)

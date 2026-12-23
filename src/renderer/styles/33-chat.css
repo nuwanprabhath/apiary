@@ -9,8 +9,8 @@
    pre-wrap also draws the newlines the markdown renderer leaves between elements: under every
    block, and — inside a list — between every item and its nested list, which spread a list over
    three times its height. The rows set their own spacing, so the block's margin goes too. */
-.chat-timeline .text-block { margin-bottom: 0; white-space: normal; }
-.chat-timeline .text-block p { white-space: pre-wrap; }
+:is(.chat-timeline, .chat-aside-answer) .text-block { margin-bottom: 0; white-space: normal; }
+:is(.chat-timeline, .chat-aside-answer) .text-block p { white-space: pre-wrap; }
 
 /* As dense as the extension: Claude's replies are mostly lists and short paragraphs, read while
    scrolling. Tighter than the plain transcript's spacing, which is laid out as separate messages. */
@@ -60,14 +60,13 @@
   scroll-margin-top: 48px;
   margin-top: var(--space-sm);
   padding: var(--space-md) var(--space-lg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--field-bg);
+  border-radius: var(--radius-control);
+  background: var(--fill-raised);
   /* A pasted link has no place to break, and ran out past the bubble's edge. `break-word`, not
    * `anywhere`, so a table's columns keep their words whole. */
   overflow-wrap: break-word;
 }
-.chat-from-regent { color: var(--accent); font-size: 11px; text-transform: uppercase; padding-bottom: var(--space-xs); }
+.chat-from-regent { color: var(--accent); font-size: 12px; padding-bottom: var(--space-xs); }
 .chat-user .markdown > :first-child,
 .chat-user .markdown > :last-child,
 .chat-row-body .markdown > :last-child { margin-bottom: 0; }
@@ -127,11 +126,8 @@
 .chat-io {
   margin-top: var(--space-sm);
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  /* Both boxes on the terminal's own background, as the extension draws them on the editor's —
-     solid, so nothing scrolling behind a translucent theme shows through the text. */
-  background: var(--term-background);
+  border-radius: var(--radius-control);
+  background: var(--fill-inset);
   color: var(--term-foreground);
 }
 .chat-io-row { display: grid; grid-template-columns: 44px minmax(0, 1fr); }
@@ -170,7 +166,8 @@
   display: flex;
   gap: var(--control-gap);
   align-items: flex-start;
-  border-style: dashed;
+  border: 1px dashed var(--border);
+  background: transparent;
   color: var(--muted);
   position: relative;
 }
@@ -241,9 +238,8 @@
   flex-direction: column;
   gap: var(--space-md);
   padding: var(--space-ml) var(--space-lg);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-sm);
-  background: var(--bg-panel);
+  border-radius: var(--radius-control);
+  background: var(--fill-raised);
 }
 .chat-permission-input {
   max-height: 160px;
@@ -269,19 +265,24 @@
   font-size: 11px;
 }
 .chat-question-ask { font-weight: 600; overflow-wrap: anywhere; }
-.chat-question-options { display: flex; flex-direction: column; gap: var(--space-sm); border-radius: var(--radius-sm); background: var(--bg-popover, var(--bg-panel)); }
-.chat-question-options:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.chat-question-options { display: flex; flex-direction: column; gap: var(--space-sm); border-radius: var(--radius-control); background: var(--fill-raised); }
+/* The choice the arrow keys are on carries the ring (`.active` below). */
+.chat-question-options:focus-visible { outline: none; }
 .chat-question-option {
   display: flex;
   gap: var(--space-md);
   align-items: flex-start;
   padding: var(--space-md) var(--space-ml);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--fill-raised-more);
   cursor: pointer;
 }
-.chat-question-option:hover, .chat-question-option.active { border-color: var(--accent); }
-.chat-question-option.selected { background: var(--field-bg); border-color: var(--accent); }
+.chat-question-option:hover { background: var(--control-bg-hover); }
+/* Where the arrow keys are. */
+.chat-question-option.active { border-color: var(--muted); }
+.chat-question-options:focus-visible > .chat-question-option.active { border-color: var(--accent); }
+.chat-question-option.selected { background: var(--control-bg-hover); border-color: var(--accent); }
 .chat-question-mark {
   flex: none;
   width: var(--dot-size-lg);
@@ -300,6 +301,8 @@
 .chat-asked-answer { color: var(--accent); overflow-wrap: anywhere; }
 .chat-asked-options { display: flex; flex-direction: column; gap: var(--space-sm); margin: 0; padding-left: var(--space-xl); }
 .chat-asked-option { display: flex; flex-direction: column; }
+/* Over the message box, in line with it. */
+.chat-terminal-question { margin: 0 var(--space-md) var(--space-sm); }
 .chat-terminal-question-tabs { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
 .chat-terminal-question-tabs .chat-question-header[data-done="true"] { color: var(--accent); }
 .chat-terminal-question-context { color: var(--muted); font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
@@ -322,7 +325,7 @@
   background: var(--field-bg);
   color: var(--text);
 }
-.chat-question-other:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+.chat-question-other:focus { outline: none; border-color: var(--accent); box-shadow: var(--field-focus); }
 
 :root[data-motion="reduced"] .chat-tool[data-status="pending"] .chat-dot { animation: none; }
 
@@ -336,9 +339,9 @@
   align-items: center;
   height: var(--control-height-sm);
   padding: 0 var(--control-padding-x);
-  border: 1px solid var(--control-border);
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
-  background: var(--control-bg);
+  background: none;
   color: var(--text);
   font: inherit;
   cursor: pointer;
@@ -479,7 +482,7 @@
   /* A container, so a narrow menu drops the descriptions (the footer still shows them). */
   container-type: inline-size;
 }
-.chat-menu-heading { padding: var(--control-gap) var(--control-padding-x) 0; color: var(--muted); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
+.chat-menu-heading { padding: var(--control-gap) var(--control-padding-x) 0; color: var(--muted); font-size: 12px; }
 .chat-menu-option, .chat-command-option {
   display: flex;
   gap: var(--space-ml);
@@ -837,7 +840,7 @@ button.folded-message-head:focus-visible { outline: none; box-shadow: var(--focu
   resize: none;
   field-sizing: content;
 }
-.chat-aside-input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+.chat-aside-input:focus { outline: none; border-color: var(--accent); box-shadow: var(--field-focus); }
 
 /*
  * The chat's MCP servers (`/mcp`, features/chat/McpCard.tsx): the side question's card, holding
@@ -900,7 +903,7 @@ button.folded-message-head:focus-visible { outline: none; box-shadow: var(--focu
   color: var(--text);
   font: inherit;
 }
-.chat-mcp-paste-input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+.chat-mcp-paste-input:focus { outline: none; border-color: var(--accent); box-shadow: var(--field-focus); }
 .chat-mcp-foot {
   display: flex;
   flex: none;
@@ -937,10 +940,8 @@ button.folded-message-head:focus-visible { outline: none; box-shadow: var(--focu
   gap: var(--space-sm);
   margin: 0 var(--space-md) var(--space-sm);
   padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
   border-radius: var(--radius-panel);
-  background: linear-gradient(var(--bg-panel), var(--bg-panel)), var(--bg);
+  background: var(--fill-raised);
 }
 .chat-terminal-notice-text { margin: 0; overflow-wrap: anywhere; }
 .chat-terminal-notice-tag { font-weight: 600; color: var(--accent); }

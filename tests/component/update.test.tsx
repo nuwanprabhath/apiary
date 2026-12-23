@@ -55,16 +55,21 @@ describe('the updater', () => {
 
   it('the banner\'s buttons are the app\'s own buttons, not the platform\'s', async () => {
     // They used to carry no styling at all, so Chromium drew its native control: white, differently
-    // sized, and visibly from another application. The comparison is against a button elsewhere in
-    // the app rather than against a hardcoded colour, because the point is that they agree.
+    // sized, and visibly from another application. The comparison is against the theme's control
+    // colour and each other, because the point is that they agree.
     //
     // Deliberately placed before any test in this file performs a real click: a genuine style
     // recomputation those trigger elsewhere in the page can still be settling on the next render,
     // and this is a pixel comparison with no tolerance for that.
     await renderApp({ update: { phase: 'available', availableVersion: '9.9.9', releaseUrl: 'https://example.invalid/9.9.9' } })
 
-    const reference = await stableBox('sidebar-refresh')
-    for (const id of ['update-settings', 'update-skip', 'update-notes', 'update-download']) {
+    const reference = await stableBox('update-settings')
+    // Chromium's own button is an opaque light grey; the app's takes the theme's control colour.
+    const probe = document.body.appendChild(document.createElement('div'))
+    probe.style.backgroundColor = 'var(--control-bg)'
+    expect(reference.background).toBe(getComputedStyle(probe).backgroundColor)
+    probe.remove()
+    for (const id of ['update-skip', 'update-notes', 'update-download']) {
       const button = await stableBox(id)
       expect(button.background).toBe(reference.background)
       expect(Math.abs(button.height - reference.height)).toBeLessThanOrEqual(1)

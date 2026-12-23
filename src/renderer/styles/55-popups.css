@@ -1,0 +1,37 @@
+/*
+ * How everything that floats arrives: menus, hover cards, pickers and dialogs share one entrance,
+ * so none of them pops into place and none is slower than another.
+ *
+ * Quick (a menu you are waiting for is lag), and only opacity and a few pixels of travel from the
+ * control it belongs to, which the compositor moves without repainting. Never `scale`: the code
+ * that places a popup measures it as it mounts, and would measure it shrunk. Nothing animates on
+ * the way out, so closing is immediate.
+ */
+:is(.context-menu, .git-menu, .tab-list-menu, .info-card, .hover-card, .find-bar) {
+  --popup-from: calc(-1 * var(--popup-travel));
+
+  animation: popup-in var(--popup-duration) var(--popup-ease);
+}
+/* These open upwards, from a bar at the bottom of the pane or window. */
+:is(.chat-model-menu, .chat-menu, .chat-aside, .chat-mcp, .status-hover, .window-preview, .resident-popup, .pet-chat) {
+  --popup-from: var(--popup-travel);
+
+  animation: popup-in var(--popup-duration) var(--popup-ease);
+}
+@keyframes popup-in {
+  from { opacity: 0; translate: 0 var(--popup-from); }
+}
+
+/* A dialog takes the window, so it comes from a little further, and what is behind it dims. */
+.modal-backdrop { animation: backdrop-in var(--popup-duration) linear; }
+.modal {
+  --popup-from: calc(2 * var(--popup-travel));
+
+  box-shadow: var(--shadow-dialog);
+  animation: popup-in var(--dialog-duration) var(--popup-ease);
+}
+@keyframes backdrop-in { from { opacity: 0; } }
+
+:root[data-motion="reduced"] :is(.context-menu, .git-menu, .tab-list-menu, .info-card, .hover-card, .find-bar, .chat-model-menu, .chat-menu, .chat-aside, .chat-mcp, .status-hover, .window-preview, .resident-popup, .pet-chat, .modal, .modal-backdrop) {
+  animation: none;
+}

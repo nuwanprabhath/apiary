@@ -65,7 +65,7 @@ export function defineThemeClauses(ctx: Ctx): void {
       await ctx.api.themeSetOptions({ intensity: 7, animated: false, model: 'opus' })
       expect((await ctx.api.themeState()).options).toEqual({ animated: false, intensity: 1, daylight: 'follow', model: 'opus' })
       await ctx.api.themeSetOptions({ intensity: 0.25, animated: 'yes', model: 'gpt' } as never)
-      expect((await ctx.api.themeState()).options).toEqual({ animated: false, intensity: 0.25, model: 'opus' })
+      expect((await ctx.api.themeState()).options).toEqual({ animated: false, intensity: 0.25, daylight: 'follow', model: 'opus' })
       expect(ctx.heard.count('themeChanged')).toBe(2)
     })
 

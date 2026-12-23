@@ -162,7 +162,7 @@ export const BUILTIN_THEMES: ReadonlyArray<{ id: `${typeof BUILTIN_THEME_PREFIX}
         'selected': '#ffffff1a',
         'hover': '#ffffff0f',
         'control-bg': '#ffffff12',
-        'field-bg': '#05080d59',
+        'field-bg': '#05080d5c',
         'success': '#7fcb9bff',
         'warning': '#eabf74ff',
         'danger': '#f0928cff',

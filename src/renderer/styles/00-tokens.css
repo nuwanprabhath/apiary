@@ -98,7 +98,13 @@
   --claude: #d97757;
 
   /* Lift for anything that floats over the rest of the app (notifications, popovers). */
-  --shadow-overlay: 0 8px 28px rgb(0 0 0 / 45%);
+  --shadow-overlay: 0 1px 2px rgb(0 0 0 / 20%), 0 4px 10px rgb(0 0 0 / 20%), 0 16px 40px rgb(0 0 0 / 38%);
+  --shadow-dialog: 0 2px 6px rgb(0 0 0 / 20%), 0 24px 72px rgb(0 0 0 / 48%);
+  /* A popup's entrance (styles/55-popups.css). */
+  --popup-duration: 110ms;
+  --dialog-duration: 150ms;
+  --popup-travel: 4px;
+  --popup-ease: cubic-bezier(0.2, 0.8, 0.3, 1);
   /* The lifted-chip shadow (the active session tab): a hairline edge plus this drop, composed with
    * a border colour that varies by state — see the .session-tab[data-active] rule. */
   --shadow-chip: 0 1px 3px rgb(0 0 0 / 28%);
@@ -274,6 +280,8 @@
   /* Smaller than --radius-sm: for a mark drawn at miniature scale (the layout picker's zones), not a control. */
   --radius-xs: 2px;
   --radius-control: 6px;
+  /* A checkbox: never rounder than this, or a round theme's reads as a radio button. */
+  --radius-check: min(var(--radius-sm), 4px);
   --radius: var(--radius-control);
   --radius-lg: calc(var(--radius-panel) * 1.25);
   /* Fully rounded ends (a pill or a dot), whatever the theme's panel radius. */
@@ -308,6 +316,8 @@
   /* One focus style for the whole app — see the note on .search:focus for why it is not an
    * outline. Controls and fields share it so focus looks the same wherever it lands. */
   --focus-ring: 0 0 0 1px var(--accent);
+  /* A text field being typed in: its border takes the accent, with a soft halo outside it. */
+  --field-focus: 0 0 0 3px color-mix(in sRGB, var(--accent) 20%, transparent);
 
   /* The terminal's own palette: xterm paints from JS, so TerminalView reads these (and re-reads
    * them when a theme changes). A theme may set any of them; these are the original look's. */
@@ -338,6 +348,12 @@
   --tab-front: var(--bg);
   /* How far the front tab's foot curves out into the tray on each side. */
   --tab-foot: 7px;
+
+  /* Something set apart by a soft fill instead of an outline: what you said (raised), and what a
+   * tool printed (inset). Solid, so each stays readable while the conversation scrolls. */
+  --fill-raised: color-mix(in sRGB, var(--term-background), var(--text) 8%);
+  --fill-raised-more: color-mix(in sRGB, var(--term-background), var(--text) 14%);
+  --fill-inset: color-mix(in sRGB, var(--term-background), var(--term-foreground) 4%);
 
   /* The one filled button of a group (Send, Save). */
   --primary-bg: var(--accent);

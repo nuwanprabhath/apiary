@@ -72,7 +72,7 @@
   width: 100%; resize: vertical; min-height: 44px; padding: var(--space-md) var(--control-padding-x); font: inherit;
   border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--field-bg); color: var(--text);
 }
-.theme-describe-input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+.theme-describe-input:focus { outline: none; border-color: var(--accent); box-shadow: var(--field-focus); }
 .theme-busy { display: inline-flex; align-items: center; gap: var(--space-sm); color: var(--muted); }
 .spinner-dot { width: var(--dot-size-lg); height: var(--dot-size-lg); border-radius: 50%; background: var(--accent); animation: status-breathe var(--status-breathe-duration) ease-in-out infinite; }
 :root[data-motion="reduced"] .spinner-dot { animation: none; }

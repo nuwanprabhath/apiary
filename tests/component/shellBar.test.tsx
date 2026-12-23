@@ -23,26 +23,30 @@ const q = (sel: string): HTMLElement => {
   return el
 }
 
+const size = (token: string): number => {
+  const probe = document.body.appendChild(document.createElement('div'))
+  probe.style.width = `var(${token})`
+  const { width } = probe.getBoundingClientRect()
+  probe.remove()
+  return width
+}
+
 describe('the shell bar', () => {
-  it('sits inside its session card with no gap below the message box', async () => {
+  it('sits inside its session card, one step below the message box', async () => {
     await open()
     const card = q('[data-testid="session-card"]')
     const bar = q('[data-testid="shell-card"]')
     expect(card.contains(bar)).toBe(true)
     const composer = q('.composer').getBoundingClientRect()
-    expect(Math.abs(bar.getBoundingClientRect().top - composer.bottom)).toBeLessThanOrEqual(1)
+    expect(Math.abs(bar.getBoundingClientRect().top - composer.bottom - size('--space-md'))).toBeLessThanOrEqual(1)
     expect(bar.getBoundingClientRect().bottom).toBeLessThanOrEqual(card.getBoundingClientRect().bottom + 1)
   })
 
-  it('leaves at most --space-sm under the message box row', async () => {
+  it('leaves at most --space-sm between the message box row and the box\'s own edge', async () => {
     await open()
-    const probe = document.body.appendChild(document.createElement('div'))
-    probe.style.width = 'var(--space-sm)'
-    const sm = probe.getBoundingClientRect().width
-    probe.remove()
     const row = q('.composer-actions').getBoundingClientRect()
-    const bar = q('[data-testid="shell-card"]').getBoundingClientRect()
-    expect(bar.top - row.bottom).toBeLessThanOrEqual(sm + 1)
+    const box = q('.composer').getBoundingClientRect()
+    expect(box.bottom - row.bottom).toBeLessThanOrEqual(size('--space-sm') + 2)
   })
 
   it('puts the copy button right after the branch name and copies it', async () => {

@@ -116,14 +116,14 @@ describe('look and feel', () => {
     await fake.themeApply('builtin:glass')
     await until(() => document.querySelector('html')?.getAttribute('data-material') === 'glass')
     const panel = radius('session-card')
-    expect(panel).toBe(14)
+    expect(panel).toBe(12)
     // The Hide shell button sits a few pixels inside the card's corner: it has to be about as
     // round as that corner minus the inset, not a fixed 6px that reads as square next to it.
     for (const id of ['shell-toggle', 'sidebar-refresh', 'session-tab']) {
       expect(radius(id)).toBeGreaterThanOrEqual(panel * 0.6)
     }
-    expect(token('--radius-sm')).toBe(7)
-    expect(token('--radius-lg')).toBeCloseTo(17.5)
+    expect(token('--radius-sm')).toBe(6)
+    expect(token('--radius-lg')).toBeCloseTo(15)
   })
 
   it('a terminal ends its last row the same distance above the card edge at any height', async () => {

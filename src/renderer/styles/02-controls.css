@@ -119,8 +119,7 @@ input[type="checkbox"] {
   display: inline-grid;
   place-content: center;
   border: 1px solid var(--control-border);
-  /* Never rounder than this, or a round theme's checkbox reads as a radio button. */
-  border-radius: min(var(--radius-sm), 4px);
+  border-radius: var(--radius-check);
   /* A checkbox is a field, not a button: it is filled in, so it belongs at the field's depth. */
   background: var(--field-bg);
   cursor: pointer;

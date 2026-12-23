@@ -19,7 +19,7 @@ function reducedMotionRules(): CSSStyleRule[] {
 }
 
 describe('a working session is obvious', () => {
-  it('a tab whose session is running says so, with a ring and a bar; a tab with no turn running has neither', async () => {
+  it('a tab whose session is running says so, with a ring; a tab with no turn running has none', async () => {
     await renderApp({ settings: { transcriptChat: true } })
     await userEvent.click(sidebarSession('Fix CSV export bug'))
     await until(() => tab() !== null)
@@ -27,13 +27,11 @@ describe('a working session is obvious', () => {
     // says 'stopped', since no chat process runs before the first send. Wait for main's word, not the default.
     await expect.poll(() => tab()?.dataset.activity, { timeout: 5000 }).toBe('stopped')
     expect(tab()?.querySelector('.session-tab-ring')).toBeNull()
-    expect(tab()?.dataset.glow).toBeUndefined()
     await expect.element(page.getByTestId('chat-timeline')).toBeVisible()
     await userEvent.fill(page.getByTestId('composer-input'), 'run a background task')
     await userEvent.keyboard('{Enter}')
     await expect.poll(() => tab()?.dataset.activity, { timeout: 5000 }).toBe('running')
     expect(tab()?.querySelector('.session-tab-ring')).not.toBeNull()
-    expect(tab()?.dataset.glow).toBe('running')
   })
 
   it('the running dot spins, the waiting dot keeps its pulse', async () => {
@@ -45,10 +43,10 @@ describe('a working session is obvious', () => {
 
   it('a running element\'s border glow travels; a waiting one holds still; both are rings', async () => {
     await mountUi(<>
-      <div className="session-tab" data-glow="running"><span className="session-tab-ring" /></div>
-      <div className="session-tab" data-glow="waiting" />
+      <div className="session-card" data-glow="running"><span className="session-tab-ring" /></div>
+      <div className="session-card" data-glow="waiting" />
     </>)
-    const [run, wait] = take([...document.querySelectorAll<HTMLElement>('.session-tab')], 2)
+    const [run, wait] = take([...document.querySelectorAll<HTMLElement>('.session-card')], 2)
     expect(getComputedStyle(run.querySelector('.session-tab-ring') as HTMLElement).animationName).toBe('status-spin')
     expect(getComputedStyle(run, '::after').animationName).toBe('border-glow')
     expect(getComputedStyle(wait, '::after').animationName).toBe('none')
