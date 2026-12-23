@@ -2,11 +2,12 @@ import { type JSX, useEffect, useRef, useState } from 'react'
 import { ORIGINAL_THEME, type ThemeSpec } from '@shared/theme/spec'
 import { useThemeState } from './useTheme'
 import { applyTheme } from './applyTheme'
+import { SettingGroup } from '../ui/SettingRows'
 import { describeError } from '../ui/errors'
 import { ThemeCurrent, type Naming } from './ThemeCurrent'
 import { ThemeDescribe } from './ThemeDescribe'
 import { ThemeGrid, type ThemeEntry } from './ThemeGrid'
-import { ThemeOptionsRows } from './ThemeOptionsRows'
+import { ThemeModelRow, ThemeOptionsRows } from './ThemeOptionsRows'
 import { BusyAnimationRows } from './BusyAnimationRows'
 import { ThemePreviewBar, type Preview } from './ThemePreviewBar'
 import { activateTheme, generateTheme, renameTheme, saveTheme } from '../state/theme'
@@ -89,20 +90,23 @@ export function ThemesSection(): JSX.Element {
   }
 
   return (
-    <div className="themes-section" data-testid="themes-section">
+    <div className="settings-groups" data-testid="themes-section">
       {theme.safeMode && (
         <p className="settings-help" data-testid="theme-safe-mode">
           Started with --safe-theme: showing the original look for this run. Your theme choice below is kept.
         </p>
       )}
 
-      <ThemeDescribe
-        request={request}
-        busy={busy}
-        error={error}
-        onRequest={setRequest}
-        onGenerate={() => { setPreview(null); generate(request, null) }}
-      />
+      <SettingGroup>
+        <ThemeDescribe
+          request={request}
+          busy={busy}
+          error={error}
+          onRequest={setRequest}
+          onGenerate={() => { setPreview(null); generate(request, null) }}
+        />
+        <ThemeModelRow model={theme.options.model} />
+      </SettingGroup>
 
       {preview !== null && shown !== null && (
         <ThemePreviewBar
@@ -119,26 +123,27 @@ export function ThemesSection(): JSX.Element {
         />
       )}
 
-      <ThemeCurrent
-        current={current}
-        activeId={theme.activeId}
-        naming={naming}
-        name={name}
-        onName={setName}
-        onSubmitName={submitName}
-        onStartNaming={(kind, initial) => { setName(initial); setNaming(kind) }}
-        onCancelNaming={() => { setNaming(null) }}
-      />
-
+      <SettingGroup title="Your theme">
+        <ThemeCurrent
+          current={current}
+          activeId={theme.activeId}
+          naming={naming}
+          name={name}
+          onName={setName}
+          onSubmitName={submitName}
+          onStartNaming={(kind, initial) => { setName(initial); setNaming(kind) }}
+          onCancelNaming={() => { setNaming(null) }}
+        />
+      </SettingGroup>
       <ThemeGrid
         all={all}
         activeId={theme.activeId}
         onRename={(spec) => { setName(spec.name); setNaming('rename') }}
       />
 
-      <ThemeOptionsRows options={theme.options} />
+      <ThemeOptionsRows options={theme.options} daylight={theme.active?.effects.some((e) => e.kind === 'daylight') ?? false} />
       <BusyAnimationRows />
-      <p className="settings-help">
+      <p className="settings-help settings-note">
         If a theme ever makes Apiary hard to use, View → Reset Theme (Cmd/Ctrl+Alt+Shift+T) always
         brings back the original look.
       </p>

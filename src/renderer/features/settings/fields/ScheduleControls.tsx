@@ -32,12 +32,12 @@ export function DayToggles(
 
 /** A half-hour "HH:MM" picker; a stored time that is not on the half hour stays selectable. */
 export function TimeSelect(
-  { label, value, onChange, testId, disabled }: { label: string; value: string; onChange: (value: string) => void; testId: string; disabled?: boolean },
+  { label, name, value, onChange, testId, disabled }: { label: string; /** Its accessible name, where the label alone ("to") does not say which time. */ name?: string; value: string; onChange: (value: string) => void; testId: string; disabled?: boolean },
 ): JSX.Element {
   return (
     <label className="resident-hour">
-      <span className="muted">{label}</span>
-      <select className="theme-model" data-testid={testId} value={value} disabled={disabled} onChange={(e) => { onChange(e.target.value) }}>
+      <span className="settings-unit">{label}</span>
+      <select className="theme-model" data-testid={testId} aria-label={name} value={value} disabled={disabled} onChange={(e) => { onChange(e.target.value) }}>
         {HALF_HOURS.map((h) => <option key={h} value={h}>{h}</option>)}
         {!HALF_HOURS.includes(value) && <option value={value}>{value}</option>}
       </select>

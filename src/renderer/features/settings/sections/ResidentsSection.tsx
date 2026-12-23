@@ -7,18 +7,19 @@ import { useResidents } from '../../../state/residentsStore'
 import {
   addResident, clearRevealedResidentCard, updateResident, useResidentKinds, useRevealedResidentCard,
 } from '../../../state/residentSettings'
-import { CycleField, DigestPausedLine, LookbackField, OptionFields, PermissionModeSelect } from './ResidentCardFields'
+import { CycleRow, DigestPausedLine, LookbackField, OptionFields, PermissionModeSelect } from './ResidentCardFields'
 import { clearResident, runConfirmedAction, redigestResident } from '../../../state/residentChat'
 import { openResidentPopup } from '../../../state/residentPopup'
 import { describeError } from '../../../ui/errors'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Modal } from '../../../ui/Modal'
+import { SettingGroup, SettingRow } from '../../../ui/SettingRows'
 import { Switch } from '../../../ui/Switch'
 import { useHeldText } from '../openEdits'
 import { DayToggles, TimeSelect } from '../fields/ScheduleControls'
 
 const MAX_NAME = 40
-const RESIDENT_MODELS:[string, string][] = [
+const RESIDENT_MODELS: [string, string][] = [
   ['default', 'Default'], ['sonnet', 'Sonnet'], ['opus', 'Opus'], ['haiku', 'Haiku'], ['claude-fable-5-1', 'Fable'],
 ]
 const DIGEST_MODELS: [string, string][] = [['haiku', 'Haiku (recommended)'], ['sonnet', 'Sonnet']]
@@ -61,7 +62,7 @@ function ConfirmDialog({ confirming, onCancel, onOk }: { confirming: Confirming;
         <h2 id="resident-confirm-title">{words.title}</h2>
         <p>{words.text}</p>
         <div className="modal-actions">
-          <button className="btn" data-testid="resident-confirm-cancel" onClick={onCancel}>Cancel</button>
+          <button className="btn quiet" data-testid="resident-confirm-cancel" onClick={onCancel}>Cancel</button>
           <button className={`btn ${words.danger ? 'danger' : 'primary'}`} data-testid="resident-confirm-ok" onClick={onOk}>
             {words.ok}
           </button>
@@ -84,7 +85,7 @@ function NameField({ config, save }: { config: ResidentConfig; save: (patch: Par
   }
   return (
     <input
-      className="search"
+      className="search settings-short"
       data-testid={`resident-name-${config.id}`}
       aria-label="Name"
       maxLength={MAX_NAME}
@@ -105,11 +106,16 @@ function HoursRow({ config, save }: { config: ResidentConfig; save: (patch: Part
     />
   )
   return (
-    <div className="resident-hours">
-      {hours('start', 'From', start)}
-      {hours('end', 'To', end)}
-      {end <= start && <span className="muted" data-testid={`resident-overnight-${config.id}`}>(overnight)</span>}
-    </div>
+    <SettingRow
+      label="Hours"
+      control={(
+        <>
+          {end <= start && <span className="settings-unit" data-testid={`resident-overnight-${config.id}`}>(overnight)</span>}
+          {hours('start', 'From', start)}
+          {hours('end', 'To', end)}
+        </>
+      )}
+    />
   )
 }
 
@@ -117,7 +123,7 @@ function DigestLine({ id, digest }: { id: string; digest: ResidentStatus['digest
   const started = digest !== null && digest.total > 0 && digest.done > 0
   return (
     <div className="resident-digest" data-testid={`resident-digest-${id}`}>
-      <span className="muted">
+      <span className="settings-help">
         {started ? `Digested ${digest.done} of ${digest.total} sessions` : 'Not started yet'}
       </span>
       {started && (
@@ -164,78 +170,94 @@ function ResidentCard(
     setError(null)
     updateResident(config.id, patch).catch((e: unknown) => { setError(describeError(e).message) })
   }
-  const field = (label: string, control: JSX.Element, help?: string): JSX.Element => (
-    <div className="resident-field">
-      <strong>{label}</strong>
-      {control}
-      {help !== undefined && <span className="settings-help">{help}</span>}
-    </div>
-  )
   const { days } = config.schedule
   // The text depends on the clock; it is re-read when the schedule or the duty state changes.
   const [now, setNow] = useState(() => new Date())
   const onDuty = status?.onDuty
   useEffect(() => { setNow(new Date()) }, [config.schedule, onDuty])
+  const model = (key: 'model' | 'digestModel', choices: [string, string][]): JSX.Element => (
+    <select
+      className="theme-model" data-testid={`resident-${key === 'model' ? 'model' : 'digest-model'}-${config.id}`}
+      value={config[key]} onChange={(e) => { save({ [key]: e.target.value }) }}
+    >
+      <Options choices={choices} value={config[key]} />
+    </select>
+  )
   return (
-    <section className="resident-card" data-testid={`resident-card-${config.id}`} data-revealed={revealed} ref={ref}>
-      {field('Name', <NameField config={config} save={save} />)}
-      <div className="resident-field resident-enabled">
-        <strong>Enabled</strong>
-        <Switch checked={config.enabled} label={`Enable ${config.name}`} onChange={(enabled) => { save({ enabled }) }} />
-      </div>
-      <OptionFields config={config} fields={kind?.optionFields ?? []} save={save} />
-      {field('Chat model', (
-        <select className="theme-model" data-testid={`resident-model-${config.id}`} value={config.model} onChange={(e) => { save({ model: e.target.value }) }}>
-          <Options choices={RESIDENT_MODELS} value={config.model} />
-        </select>
-      ))}
-      {kind !== undefined && kind.cycleMinutes !== null && field(
-        'Check every',
-        <CycleField config={config} defaultMinutes={kind.cycleMinutes} cycle={status?.cycle ?? null} save={save} onOpenSection={onOpenSection} />,
-        'Apiary runs a check this often during its hours.',
-      )}
-      {field('Permissions', <PermissionModeSelect config={config} save={save} />, 'What it may do without asking. Anything else asks in its chat.')}
-      {digests && <DigestPausedLine config={config} paused={status?.digestPaused ?? null} onOpenSection={onOpenSection} />}
-      {digests && field('Digest lookback', <LookbackField config={config} save={save} />, 'Older sessions are not digested. Changing this applies on the next pass.')}
-      {digests && field('Digest model', (
-        <select className="theme-model" data-testid={`resident-digest-model-${config.id}`} value={config.digestModel} onChange={(e) => { save({ digestModel: e.target.value }) }}>
-          <Options choices={DIGEST_MODELS} value={config.digestModel} />
-        </select>
-      ))}
-      {field('Days', (
-        <DayToggles
-          days={days} testId={(day) => `resident-day-${config.id}-${String(day)}`}
-          onChange={(next) => { save({ schedule: { ...config.schedule, days: next } }) }}
+    <section className="resident-card settings-groups" data-testid={`resident-card-${config.id}`} data-revealed={revealed} ref={ref}>
+      <SettingGroup title={config.name}>
+        <SettingRow
+          label="Enabled"
+          help={<span data-testid={`resident-duty-${config.id}`}>{dutyStatusText(config.schedule, now)}</span>}
+          control={<Switch checked={config.enabled} label={`Enable ${config.name}`} onChange={(enabled) => { save({ enabled }) }} />}
         />
-      ))}
-      {field('Hours', <HoursRow config={config} save={save} />)}
-      {digests && field('Pause above usage', (
-        <select
-          className="theme-model"
-          data-testid={`resident-pause-${config.id}`}
-          value={config.pauseAboveUsagePercent}
-          onChange={(e) => { save({ pauseAboveUsagePercent: Number(e.target.value) }) }}
-        >
-          <Options choices={PAUSE_LEVELS} value={config.pauseAboveUsagePercent} />
-        </select>
-      ), 'Background digesting pauses when your Claude usage is this high.')}
-      <span className="muted" data-testid={`resident-duty-${config.id}`}>{dutyStatusText(config.schedule, now)}</span>
-      {digests && <DigestLine id={config.id} digest={status?.digest ?? null} />}
-      <div className="resident-actions">
-        <button className="btn small" data-testid={`resident-open-${config.id}`} onClick={() => { openResidentPopup(config.id) }}>Open chat</button>
-        <button className="btn small" data-testid={`resident-clear-${config.id}`} onClick={() => { onConfirm({ kind: 'clear', id: config.id, name: config.name }) }}>Clear chat history</button>
-        {digests && <button className="btn small" data-testid={`resident-redigest-${config.id}`} onClick={() => { onConfirm({ kind: 'redigest', id: config.id, name: config.name }) }}>Re-digest everything</button>}
-        {(status?.quickActions ?? []).flatMap((a) => (a.confirm === null ? [] : [
-          <button
-            key={a.id}
-            className="btn small danger"
-            data-testid={`resident-action-${config.id}-${a.id}`}
-            onClick={() => { onConfirm({ kind: 'action', id: config.id, name: config.name, actionId: a.id, label: a.label, question: a.confirm ?? '' }) }}
-          >
-            {a.label}
-          </button>,
-        ]))}
-      </div>
+        <SettingRow label="Name" control={<NameField config={config} save={save} />} />
+        <OptionFields config={config} fields={kind?.optionFields ?? []} save={save} />
+        <SettingRow as="label" label="Chat model" control={model('model', RESIDENT_MODELS)} />
+        {kind !== undefined && kind.cycleMinutes !== null && (
+          <CycleRow config={config} defaultMinutes={kind.cycleMinutes} cycle={status?.cycle ?? null} save={save} onOpenSection={onOpenSection} />
+        )}
+        <SettingRow
+          label="Permissions" help="What it may do without asking. Anything else asks in its chat."
+          control={<PermissionModeSelect config={config} save={save} />}
+        />
+        <SettingRow
+          label="Days"
+          control={(
+            <DayToggles
+              days={days} testId={(day) => `resident-day-${config.id}-${String(day)}`}
+              onChange={(next) => { save({ schedule: { ...config.schedule, days: next } }) }}
+            />
+          )}
+        />
+        <HoursRow config={config} save={save} />
+        <SettingRow
+          label="Chat"
+          control={(
+            <>
+              <button className="btn small" data-testid={`resident-open-${config.id}`} onClick={() => { openResidentPopup(config.id) }}>Open chat</button>
+              <button className="btn small" data-testid={`resident-clear-${config.id}`} onClick={() => { onConfirm({ kind: 'clear', id: config.id, name: config.name }) }}>Clear chat history</button>
+              {(status?.quickActions ?? []).flatMap((a) => (a.confirm === null ? [] : [
+                <button
+                  key={a.id}
+                  className="btn small settings-destructive"
+                  data-testid={`resident-action-${config.id}-${a.id}`}
+                  onClick={() => { onConfirm({ kind: 'action', id: config.id, name: config.name, actionId: a.id, label: a.label, question: a.confirm ?? '' }) }}
+                >
+                  {a.label}
+                </button>,
+              ]))}
+            </>
+          )}
+        />
+      </SettingGroup>
+      {digests && (
+        <SettingGroup title={`What ${config.name} remembers`} help="A digest is a short summary of each of your sessions, written in the background.">
+          <DigestPausedLine config={config} paused={status?.digestPaused ?? null} onOpenSection={onOpenSection} />
+          <SettingRow
+            label="Digest" help={<DigestLine id={config.id} digest={status?.digest ?? null} />}
+            control={<button className="btn small" data-testid={`resident-redigest-${config.id}`} onClick={() => { onConfirm({ kind: 'redigest', id: config.id, name: config.name }) }}>Re-digest everything</button>}
+          />
+          <SettingRow
+            label="Digest lookback" help="Older sessions are not digested. Changing this applies on the next pass."
+            control={<LookbackField config={config} save={save} />}
+          />
+          <SettingRow as="label" label="Digest model" control={model('digestModel', DIGEST_MODELS)} />
+          <SettingRow
+            as="label" label="Pause above usage" help="Background digesting pauses when your Claude usage is this high."
+            control={(
+              <select
+                className="theme-model"
+                data-testid={`resident-pause-${config.id}`}
+                value={config.pauseAboveUsagePercent}
+                onChange={(e) => { save({ pauseAboveUsagePercent: Number(e.target.value) }) }}
+              >
+                <Options choices={PAUSE_LEVELS} value={config.pauseAboveUsagePercent} />
+              </select>
+            )}
+          />
+        </SettingGroup>
+      )}
       {error !== null && <span className="settings-help remote-pairing-error" role="alert">{error}</span>}
     </section>
   )
@@ -266,35 +288,38 @@ export function ResidentsSection({ onOpenSection }: { onOpenSection: (id: string
   }
 
   return (
-    <div className="residents-section" data-testid="residents-section">
-      {addable.length > 0 && (
-        <div className="resident-add-kinds">
+    <div className="settings-groups" data-testid="residents-section">
+      {(addable.length > 0 || severalAccounts) && (
+        <SettingGroup>
           {addable.map((k) => (
-            <div key={k.id} className="resident-add">
-              <button
-                className="btn primary"
-                data-testid={`resident-add-${k.id}`}
-                onClick={() => { setError(null); addResident(k.id).catch((e: unknown) => { setError(describeError(e).message) }) }}
-              >
-                Add {k.defaultName}
-              </button>
-              <span className="settings-help">{k.blurb}</span>
-            </div>
+            <SettingRow
+              key={k.id} label={k.defaultName} help={k.blurb}
+              control={(
+                <button
+                  className="btn"
+                  data-testid={`resident-add-${k.id}`}
+                  onClick={() => { setError(null); addResident(k.id).catch((e: unknown) => { setError(describeError(e).message) }) }}
+                >
+                  Add {k.defaultName}
+                </button>
+              )}
+            />
           ))}
-        </div>
-      )}
-      {severalAccounts && (
-        <div className="resident-field resident-enabled" data-testid="resident-read-other-accounts">
-          <strong>Let residents read sessions from your other Claude accounts</strong>
-          <Switch
-            checked={readOthers}
-            label="Let residents read sessions from your other Claude accounts"
-            onChange={(readOtherAccounts) => { saveInstantSetting({ readOtherAccounts }).catch((e: unknown) => { setError(describeError(e).message) }) }}
-          />
-          <span className="settings-help">
-            Off: a resident sees only sessions of the account it runs under. On: residents can search and read sessions you ran under any account, and send their text to Claude under the resident&apos;s account.
-          </span>
-        </div>
+          {severalAccounts && (
+            <SettingRow
+              testId="resident-read-other-accounts"
+              label="Let residents read sessions from your other Claude accounts"
+              help="Off: a resident sees only sessions of the account it runs under. On: residents can search and read sessions you ran under any account, and send their text to Claude under the resident&apos;s account."
+              control={(
+                <Switch
+                  checked={readOthers}
+                  label="Let residents read sessions from your other Claude accounts"
+                  onChange={(readOtherAccounts) => { saveInstantSetting({ readOtherAccounts }).catch((e: unknown) => { setError(describeError(e).message) }) }}
+                />
+              )}
+            />
+          )}
+        </SettingGroup>
       )}
       {configs.map((c) => (
         <ResidentCard key={c.id} config={c} kind={kinds.find((k) => k.id === c.kind)} status={statuses.find((s) => s.id === c.id)} onConfirm={setConfirming} onOpenSection={onOpenSection} />

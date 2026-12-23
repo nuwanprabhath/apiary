@@ -340,6 +340,20 @@
   --tab-foot: 7px;
 
   /* The one filled button of a group (Send, Save). */
+  /* The settings page: its size (never closer than the margin to the window's edge), the column of
+   * sections, and its surfaces. Each is a mix of the theme's own ink, so it holds on any panel. */
+  --settings-width: 860px;
+  --settings-height: 640px;
+  --settings-margin: 24px;
+  --settings-nav-width: 200px;
+  --settings-nav-bg: color-mix(in sRGB, var(--bg-window) 55%, transparent);
+  --settings-card-bg: color-mix(in sRGB, var(--text) 4%, transparent);
+  --settings-hairline: color-mix(in sRGB, var(--text) 8%, transparent);
+  --settings-fill: color-mix(in sRGB, var(--text) 9%, transparent);
+  --settings-fill-hover: color-mix(in sRGB, var(--text) 15%, transparent);
+  /* The ring round the one card chosen from several. */
+  --settings-chosen: 0 0 0 2px var(--accent);
+
   --primary-bg: var(--accent);
   --primary-ink: var(--accent-contrast);
 

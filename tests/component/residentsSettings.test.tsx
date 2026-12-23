@@ -243,7 +243,7 @@ describe('Settings → Residents', () => {
       })
     })
     await until(() => el('resident-option-mr-desk-clone') !== null)
-    expect(el('resident-option-mr-desk-clone')?.closest('.resident-field')?.querySelector('input')).toBeNull()
+    expect(el('resident-option-mr-desk-clone')?.closest('.settings-row')?.querySelector('input')).toBeNull()
     await userEvent.click(page.getByTestId('resident-option-choose-mr-desk-clone'))
     await until(() => fake.callsTo('residentPickFolder').length === 1)
     expect(fake.callsTo('residentPickFolder')[0]).toEqual(['mr-desk', 'clone'])

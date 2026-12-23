@@ -1,0 +1,153 @@
+/* What single sections of the settings page add to the rows of 51-settings.css. */
+
+/* General: pairing code and who is connected. */
+.remote-pairing-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--control-gap); }
+.remote-pairing-code { font-family: var(--font-mono); font-size: 15px; letter-spacing: 0.12em; user-select: all; }
+.remote-pairing-error { color: var(--danger); }
+.remote-client { overflow-wrap: anywhere; }
+.remote-confirm { display: flex; flex-direction: column; gap: var(--control-gap); }
+.remote-confirm-actions { display: flex; flex-wrap: wrap; gap: var(--control-gap); }
+
+/* Accounts. */
+.account-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; }
+.account-add-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
+.account-rename { flex-wrap: nowrap; }
+.settings-dialog .account-add-input.search { flex: 1 1 200px; width: auto; }
+.settings-dialog .account-rename .account-add-input.search { flex: 1 1 0; }
+.account-label { overflow-wrap: anywhere; }
+.account-sign-in-warning { color: var(--warning); }
+
+/* Residents. */
+.resident-card { min-width: 0; border-radius: var(--radius-panel); }
+.resident-card + .resident-card { margin-top: var(--space-xl); }
+.resident-card[data-revealed="true"] { animation: resident-card-flash 1.6s ease-out; }
+.resident-days { display: flex; flex-wrap: wrap; gap: 2px; }
+.resident-day { height: var(--control-height-sm); padding: 0 var(--space-sm); border: 0; border-radius: var(--radius-control); }
+.resident-day[data-active="true"] { background: var(--settings-fill-hover); box-shadow: none; color: var(--text); }
+.resident-hour { display: inline-flex; align-items: center; gap: var(--space-sm); }
+.resident-digest { display: flex; flex-direction: column; gap: var(--space-xs); max-width: 240px; }
+.resident-progress { height: 3px; border-radius: var(--radius-pill); background: var(--settings-fill); overflow: hidden; }
+.resident-progress-fill { height: 100%; background: var(--muted); }
+.resident-folder { display: flex; align-items: center; gap: var(--space-md); min-width: 0; max-width: 300px; }
+/* A path is cut at its start: its end (the folder itself) is what matters. */
+.resident-folder-path { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); direction: rtl; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.resident-required { color: var(--danger); font-size: 11px; font-weight: 400; }
+
+/* Proactive Regent. */
+.settings-groups.proactive-section { gap: var(--space-xl); margin-top: var(--space-xl); }
+.settings-dialog .proactive-instructions { padding: var(--space-sm) var(--space-md); }
+.proactive-status-form { display: flex; flex-direction: column; gap: var(--space-xs); }
+.proactive-status-add { display: flex; flex-wrap: wrap; gap: var(--space-md); }
+
+/* A rule's facts wrap whole, never one inside another's line. */
+.proactive-rules .settings-help > span { display: inline-block; }
+
+.proactive-consents .settings-help { gap: 1px; }
+
+/* Slack. */
+.slack-status { display: inline-flex; align-items: baseline; gap: var(--space-md); }
+.slack-status-text { min-width: 0; overflow-wrap: anywhere; }
+.slack-dot { flex: none; width: var(--dot-size); height: var(--dot-size); border-radius: 50%; background: var(--muted); }
+.slack-dot[data-connection="connected"] { background: var(--success); }
+.slack-dot[data-connection="error"] { background: var(--danger); }
+
+/* Privacy. */
+.privacy-state { color: var(--muted); }
+.privacy-state[data-on="true"] { color: var(--text); }
+.privacy-check { display: flex; align-items: center; gap: var(--space-md); padding: var(--space-xs) 0; }
+.privacy-disclosures { display: flex; flex-direction: column; gap: var(--space-ml); max-height: 50vh; overflow-y: auto; }
+.privacy-disclosure { display: flex; flex-direction: column; gap: var(--space-xs); overflow-wrap: anywhere; }
+.privacy-purge-items { display: flex; flex-direction: column; }
+.privacy-failures { list-style: none; margin: var(--space-sm) 0 0; padding: 0; overflow-wrap: anywhere; color: var(--danger); }
+.privacy-error { color: var(--danger); }
+
+/* Playbooks: a card for each, and the editor in place of the list. */
+.playbooks-empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-md); }
+.settings-dialog .playbooks-empty p { margin: 0; }
+.playbook-card { position: relative; display: flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-ml) var(--space-lg) var(--space-md); }
+.playbook-card + .playbook-card { margin-top: var(--space-xs); }
+.playbook-card-head { display: flex; align-items: flex-start; gap: var(--space-md); }
+.playbook-card-title { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.playbook-card-name { font-weight: 600; }
+.playbook-card-name, .playbook-card-when { overflow-wrap: anywhere; }
+.playbook-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-ml); color: var(--muted); font-size: 12px; }
+.playbook-card-actions { display: flex; flex-wrap: wrap; gap: 2px; margin-left: auto; margin-right: calc(-1 * var(--space-md)); }
+.playbook-card:has(.playbook-drag-handle) :is(.playbook-card-foot, .playbook-follows-list) { padding-left: calc(var(--icon-button-size-lg) + var(--space-md)); }
+.playbook-follows-list { display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 12px; }
+.playbook-editor { display: flex; flex-direction: column; gap: var(--space-lg); min-width: 0; }
+.playbook-field { display: flex; flex-direction: column; gap: var(--space-xs); }
+.playbook-mode {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: var(--space-ml) var(--space-lg); border-radius: var(--radius-panel);
+  background: var(--settings-card-bg); cursor: pointer;
+}
+.playbook-mode:hover { background: var(--settings-fill); }
+.playbook-mode[data-active="true"] { box-shadow: var(--settings-chosen); }
+.playbook-projects-default-line { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; min-width: 0; }
+.playbook-projects-default-text { min-width: 0; overflow-wrap: anywhere; }
+.playbook-projects-use-default { align-self: flex-start; }
+.playbook-drag-handle { flex: none; width: var(--icon-button-size-lg); min-height: var(--icon-button-size-lg); padding: 0; cursor: grab; }
+.playbook-card[data-dragging="true"] { opacity: 0.5; }
+.playbook-card[data-drop="before"]::after,
+.playbook-card[data-drop="after"]::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); }
+.playbook-card[data-drop="before"]::after { top: calc(-1 * var(--space-sm) - 1px); }
+.playbook-card[data-drop="after"]::after { bottom: calc(-1 * var(--space-sm) - 1px); }
+.playbook-card[data-enabled="false"] .playbook-card-name { color: var(--muted); }
+.playbook-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); min-width: 0; }
+.playbook-chip {
+  display: inline-flex; align-items: center; gap: var(--space-xs); max-width: 100%;
+  min-height: var(--control-height-sm); padding: 0 var(--space-md);
+  border: 0; border-radius: var(--radius-control);
+  background: var(--settings-fill); color: var(--text); font: inherit; font-size: 12px;
+}
+.playbook-chip svg { flex: none; width: var(--icon-size-sm); height: var(--icon-size-sm); }
+.playbook-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.playbook-chip-remove {
+  display: inline-grid; place-items: center; flex: none; padding: 0; margin-right: calc(-1 * var(--space-xs));
+  border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); cursor: pointer;
+}
+.playbook-chip-remove:hover, .playbook-chip-remove:focus-visible { color: var(--text); background: var(--hover); outline: none; }
+.playbook-suggestion { cursor: pointer; color: var(--muted); }
+.playbook-suggestion:hover { background: var(--settings-fill-hover); color: var(--text); }
+.playbook-suggestion:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.playbook-follows-count {
+  padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline;
+}
+.playbook-follows-count:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-xs); }
+.playbook-follows-item { overflow-wrap: anywhere; }
+
+.playbook-editor-title { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.playbook-input.search, .playbook-field select.playbook-input { width: 100%; max-width: 100%; margin-bottom: 0; }
+.playbook-projects-add { display: flex; gap: var(--space-sm); align-items: center; }
+.playbook-projects-add .playbook-input.search { flex: 1; min-width: 0; width: auto; }
+.playbook-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-md); }
+.playbook-mode:has(input:focus-visible) { box-shadow: var(--focus-ring); }
+.playbook-mode-name { font-weight: 600; }
+.playbook-mode-help { color: var(--muted); font-size: 12px; line-height: 1.4; }
+
+/* The instructions: the textarea's text over a layer that draws only the fill-in marks. Both boxes
+   have the same font, padding, border and scrollbar gutter, or a mark drifts off its words. */
+.playbook-text-wrap { position: relative; border-radius: var(--radius-panel); background: var(--field-bg); }
+.playbook-text-box {
+  box-sizing: border-box; width: 100%; margin: 0;
+  padding: var(--space-md) var(--control-padding-x);
+  border: 1px solid transparent; border-radius: var(--radius-panel);
+  font-family: var(--font-ui); font-size: 12px; line-height: 1.5; letter-spacing: normal; tab-size: 4;
+  white-space: pre-wrap; overflow-wrap: break-word; word-break: normal;
+  scrollbar-gutter: stable;
+}
+.playbook-text-highlight { position: absolute; inset: 0; overflow: hidden; color: transparent; pointer-events: none; }
+.playbook-text {
+  position: relative; display: block; resize: vertical; overflow-y: auto;
+  border-color: var(--border); background: transparent; color: var(--text); caret-color: var(--text);
+}
+.playbook-text:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+.playbook-mark { color: transparent; border-radius: var(--radius-xs); background: color-mix(in sRGB, var(--accent) 30%, transparent); }
+.playbook-mark[data-bad="true"] { background: color-mix(in sRGB, var(--danger) 35%, transparent); }
+.playbook-fill-ins { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+.playbook-fill-in { font-family: var(--font-mono); }
+.playbook-fill-in-default { color: var(--muted); }
+.playbook-fill-in-default::before { content: "= "; }
+.playbook-errors { display: flex; flex-direction: column; gap: var(--space-xs); }
+.playbook-editor-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.playbook-editor-actions { display: flex; flex-wrap: wrap; gap: var(--space-md); }

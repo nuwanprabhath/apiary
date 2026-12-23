@@ -4,7 +4,6 @@ import { CloseIcon, PlusIcon } from '../../../ui/icons'
 
 const MAX_OFFERED = 8
 
-
 /** The test ids and the field's id: the editor's own by default, the default projects' in the section. */
 export interface ProjectsFieldIds { field: string; chip: string; suggestion: string }
 
@@ -37,8 +36,9 @@ export function PlaybookProjectsField(
   const needle = cleanProjectPath(typed).toLowerCase()
   const offered = suggestions.filter((s) => !projects.includes(s) && s.toLowerCase().includes(needle)).slice(0, MAX_OFFERED)
   return (
-    <div className="playbook-field">
-      <label className="settings-field-label" htmlFor={ids.field}>{label}</label>
+    <div className="settings-row playbook-field">
+      <label className="settings-label" htmlFor={ids.field}>{label}</label>
+      <span className="settings-help">{help ?? 'A project covers all of its worktrees. Pick one Apiary knows, or type its GitLab path.'}</span>
       {projects.length > 0 && (
         <div className="playbook-chips">
           {projects.map((p) => (
@@ -87,7 +87,6 @@ export function PlaybookProjectsField(
           ))}
         </div>
       )}
-      <span className="settings-help">{help ?? 'A project covers all of its worktrees. Pick one Apiary knows, or type its GitLab path.'}</span>
     </div>
   )
 }

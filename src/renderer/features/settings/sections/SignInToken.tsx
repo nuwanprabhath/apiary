@@ -11,11 +11,11 @@ export function SignInStatus({ account, now }: { account: AccountInfo; now: numb
   if (info === null) return null
   const left = signInDaysLeft(info, now)
   if (left === null) {
-    return <span className="settings-help" data-testid={`account-sign-in-${account.id}`}>Signs in with a token until {formatDay(info.expiresAt)}</span>
+    return <span className="settings-line" data-testid={`account-sign-in-${account.id}`}>Signs in with a token until {formatDay(info.expiresAt)}</span>
   }
   const when = left === 0 ? 'has stopped working' : `stops working in ${String(left)} ${left === 1 ? 'day' : 'days'}`
   return (
-    <span className="settings-help account-sign-in-warning" role="status" data-testid={`account-sign-in-${account.id}`}>
+    <span className="settings-line account-sign-in-warning" role="status" data-testid={`account-sign-in-${account.id}`}>
       The sign-in token {when}. Run <code>claude setup-token</code> and paste the new one.
     </span>
   )
@@ -40,7 +40,7 @@ export function SignInTokenEditor({ account, onDone }: { account: AccountInfo; o
   }
   const save = (): void => { void apply(token.trim()) }
   return (
-    <div className="account-add" data-testid={`account-token-editor-${account.id}`}>
+    <div className="settings-field" data-testid={`account-token-editor-${account.id}`}>
       <label className="settings-field-label" htmlFor={`account-token-${account.id}`}>Sign-in token</label>
       <span className="settings-help">
         Run <code>claude setup-token</code> in a terminal and paste the token it prints. This account&apos;s Claude sessions and
@@ -61,9 +61,9 @@ export function SignInTokenEditor({ account, onDone }: { account: AccountInfo; o
         />
         <button className="btn primary" data-testid={`account-token-save-${account.id}`} disabled={busy || token.trim() === ''} onClick={save}>Save</button>
         {account.signIn !== null && (
-          <button className="btn danger" data-testid={`account-token-remove-${account.id}`} disabled={busy} onClick={() => { void apply(null) }}>Remove token</button>
+          <button className="btn settings-destructive" data-testid={`account-token-remove-${account.id}`} disabled={busy} onClick={() => { void apply(null) }}>Remove token</button>
         )}
-        <button className="btn" data-testid={`account-token-cancel-${account.id}`} onClick={onDone}>Cancel</button>
+        <button className="btn quiet" data-testid={`account-token-cancel-${account.id}`} onClick={onDone}>Cancel</button>
       </div>
       {error !== null && <span className="settings-help remote-pairing-error" role="alert" data-testid={`account-token-error-${account.id}`}>{error}</span>}
     </div>

@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { SettingRow } from '../ui/SettingRows'
 import { cancelThemeGeneration } from '../state/theme'
 
 interface Props {
@@ -13,14 +14,10 @@ interface Props {
 /** The "Describe a theme" box: a description, Generate, and the busy and error lines. */
 export function ThemeDescribe({ request, busy, error, onRequest, onGenerate }: Props): JSX.Element {
   return (
-    <div className="theme-describe">
-      <label className="theme-describe-label" htmlFor="theme-describe">
-        <strong>Describe a theme</strong>
-        <span className="settings-help">
-          In your own words — &ldquo;like the Matrix movie&rdquo;, &ldquo;a calm forest at dusk&rdquo;. Claude
-          designs it and you see it straight away; nothing changes until you keep it.
-        </span>
-      </label>
+    <SettingRow
+      label={<label htmlFor="theme-describe">Describe a theme</label>}
+      help={<>In your own words — &ldquo;like the Matrix movie&rdquo;, &ldquo;a calm forest at dusk&rdquo;. Claude designs it and you see it straight away; nothing changes until you keep it.</>}
+    >
       <textarea
         id="theme-describe"
         className="theme-describe-input"
@@ -39,7 +36,7 @@ export function ThemeDescribe({ request, busy, error, onRequest, onGenerate }: P
         {busy ? (
           <>
             <span className="theme-busy" data-testid="theme-generating"><span className="spinner-dot" /> Claude is designing — usually under a minute…</span>
-            <button className="btn small" data-testid="theme-generate-cancel" onClick={() => cancelThemeGeneration()}>Cancel</button>
+            <button className="btn quiet small" data-testid="theme-generate-cancel" onClick={() => cancelThemeGeneration()}>Cancel</button>
           </>
         ) : (
           <button
@@ -53,6 +50,6 @@ export function ThemeDescribe({ request, busy, error, onRequest, onGenerate }: P
         )}
       </div>
       {error !== null && <p className="theme-error" data-testid="theme-generate-error">{error}</p>}
-    </div>
+    </SettingRow>
   )
 }

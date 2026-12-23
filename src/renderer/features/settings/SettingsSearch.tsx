@@ -68,21 +68,25 @@ export function SettingsResults(
     return <p className="empty settings-no-results" data-testid="settings-no-results">{`No settings match “${query.trim()}”`}</p>
   }
   return (
-    <div className="settings-results" data-testid="settings-results">
+    <div className="settings-groups" data-testid="settings-results">
       {groups.map(({ section, hits }) => (
-        <section key={section.id} className="settings-result-group" aria-label={section.label}>
-          <h3 className="settings-result-heading">{section.label}</h3>
-          {hits.map((e) => (
-            <button
-              key={e.id}
-              className="settings-result"
-              data-testid={`settings-result-${e.id}`}
-              onClick={() => { onOpen(e) }}
-            >
-              <strong><Highlighted text={e.label} words={words} /></strong>
-              <span className="settings-help"><Highlighted text={e.description} words={words} /></span>
-            </button>
-          ))}
+        <section key={section.id} className="settings-group" aria-label={section.label}>
+          <h4 className="settings-group-title settings-result-heading">{section.label}</h4>
+          <div className="settings-card">
+            {hits.map((e) => (
+              <button
+                key={e.id}
+                className="settings-row settings-result"
+                data-testid={`settings-result-${e.id}`}
+                onClick={() => { onOpen(e) }}
+              >
+                <span className="settings-row-text">
+                  <strong className="settings-label"><Highlighted text={e.label} words={words} /></strong>
+                  <span className="settings-help"><Highlighted text={e.description} words={words} /></span>
+                </span>
+              </button>
+            ))}
+          </div>
         </section>
       ))}
     </div>

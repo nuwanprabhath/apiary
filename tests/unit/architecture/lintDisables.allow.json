@@ -39,7 +39,7 @@
   "tests/unit/fireAndForget.test.ts": 1,
   "tests/unit/ipcContract.test.ts": 1,
   "tests/unit/themeValidate.test.ts": 1,
-  "src/renderer/styles/50-dialogs.css": 6,
+  "src/renderer/styles/50-dialogs.css": 5,
   "src/renderer/styles/33-chat.css": 1,
   "src/renderer/styles/30-panes.css": 9,
   "src/renderer/styles/32-terminal.css": 1,

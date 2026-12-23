@@ -306,20 +306,19 @@
 }
 
 /* -- Settings → Pets */
-.pets-section { display: flex; flex-direction: column; gap: var(--space-lg); }
 .pet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--space-md); }
 .pet-card {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
-  padding: var(--space-ml);
-  border: 1px solid var(--border);
+  padding: var(--space-ml) var(--space-lg);
   border-radius: var(--radius-panel);
-  background: var(--control-bg);
+  background: var(--settings-card-bg);
 }
-.pet-card[data-active="true"] { border-color: var(--accent); }
+.pet-card[data-active="true"] { background: var(--settings-fill); }
 .pet-card-stage { display: flex; justify-content: center; padding: var(--space-xs) 0 2px; }
 .pet-card-name { flex: none; font-weight: 600; }
 .pet-card-tagline { font-size: 11px; }
 .pet-card-row { display: flex; align-items: center; gap: var(--space-sm); }
+.pet-card-row .ui-switch { margin-left: auto; }
 .pet-card-actions { display: flex; align-items: center; gap: var(--space-sm); }

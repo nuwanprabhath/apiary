@@ -67,6 +67,11 @@ export const SEARCH_ENTRIES: readonly SettingEntry[] = [
     testIds: ['theme-model'],
   },
   {
+    id: 'theme-daylight', section: 'themes', label: 'Light',
+    description: 'The light behind a theme that has one: the time it is now, or dawn, day, dusk or night held still.',
+    keywords: ['daylight', 'time of day', 'dawn', 'dusk', 'night', 'glass'], testIds: ['theme-daylight'],
+  },
+  {
     id: 'theme-animated', section: 'themes', label: 'Animated effects',
     description: 'Off shows each effect as a still picture. Effects never move while Animations is reduced.',
     keywords: ['motion', 'still'], testIds: ['theme-animated'],

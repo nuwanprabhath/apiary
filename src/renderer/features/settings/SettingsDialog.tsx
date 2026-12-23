@@ -1,13 +1,14 @@
 import { type JSX, useEffect, useRef, useState } from 'react'
 import type { PluginInfoPayload, UpdateStatusPayload } from '@shared/api'
 import type { NewSessionInfo } from '@shared/types'
-import { SECTIONS, blurbOf } from './registry'
+import { SECTIONS } from './registry'
 import { MachineSwitch, ScreenSettingsNote } from './MachineSwitch'
 import { useNotifications } from '../../ui/notifications'
 import { ErrorBoundary } from '../../ui/ErrorBoundary'
 import { Modal } from '../../ui/Modal'
 import { useSearchIndexStatus } from './useSearchIndexStatus'
 import { SettingsResults } from './SettingsSearch'
+import { SettingsHead } from './SettingsHead'
 import { SettingsNav } from './SettingsNav'
 import { useSettingsSearch } from './useSettingsSearch'
 import { commitOpenEdits, discardOpenEdits, useUnsavedSection } from './openEdits'
@@ -18,6 +19,15 @@ import {
 } from '../../state/settingsStore'
 import { setSpellingLanguage } from '../../state/spelling'
 import { remoteHost } from '../../state/windowParams'
+
+function Footer({ canSave, onCancel, onSave }: { canSave: boolean; onCancel: () => void; onSave: () => void }): JSX.Element {
+  return (
+    <div className="modal-actions settings-foot">
+      <button className="btn quiet" data-testid="settings-cancel" onClick={onCancel}>Cancel</button>
+      <button className="btn primary" data-testid="settings-save" disabled={!canSave} onClick={onSave}>Save</button>
+    </div>
+  )
+}
 
 /**
  * Sections are data: a new one is an entry in `registry.ts`, which also generates the nav.
@@ -113,47 +123,40 @@ export function SettingsDialog(
 
   return (
     <ErrorBoundary label="This dialog">
-      <Modal testId="settings-dialog" titleId="settings-dialog-title" onClose={requestClose} className="settings-dialog" initialFocusSelector=".settings-nav-item">
-        <h2 id="settings-dialog-title">{title}</h2>
-        {host !== null && <MachineSwitch host={host} target={target} onChange={setSettingsTarget} />}
-
-        <div className="settings-body">
+      <Modal testId="settings-dialog" titleId="settings-dialog-title" onClose={requestClose} className="settings-dialog" initialFocusSelector='.settings-nav-item[data-active="true"]'>
+        <div className="settings-side">
+          <h2 className="settings-dialog-title" id="settings-dialog-title">{title}</h2>
           <SettingsNav
             sections={sections} activeId={active?.id} searching={searching} groups={groups} words={words}
             query={query} onQuery={setQuery} onOpen={open} onSection={setSection} inputRef={searchRef}
           />
+        </div>
 
-          <div className="settings-pane" data-testid="settings-pane" ref={paneRef}>
+        <div className="settings-main">
+          {host !== null && <MachineSwitch host={host} target={target} onChange={setSettingsTarget} />}
+          {searching
+            ? <SettingsHead title="Search results" blurb="Choose a setting to go to it." />
+            : <SettingsHead title={active?.label ?? ''} blurb={active?.blurb ?? ''} />}
+
+          {/* A pane per section, so the next one starts at its top. */}
+          <div className="settings-pane" data-testid="settings-pane" key={searching ? 'search' : active?.id} ref={paneRef}>
             {searching ? (
               <SettingsResults groups={groups} words={words} query={query} onOpen={open} />
             ) : draft === null || active === undefined ? (
               <p className="empty">Loading settings…</p>
             ) : (
-              <>
-                <p className="settings-blurb">{blurbOf(active.id)}</p>
-                <active.Component
-                  draft={draft} patch={patch} update={update} plugins={plugins}
-                  indexed={indexed} notesIndexed={notesIndexed} rebuilding={rebuilding}
-                  onRebuild={onRebuild} machineHost={machineHost} onOpenSection={setSection} openPlaybook={initialPlaybook}
-                  // Closed so the login tab is what the person sees; accounts apply at once, not on Save.
-                  onLoginStarted={(info) => { onSessionStarted(info); onClose() }}
-                />
-              </>
+              <active.Component
+                draft={draft} patch={patch} update={update} plugins={plugins}
+                indexed={indexed} notesIndexed={notesIndexed} rebuilding={rebuilding}
+                onRebuild={onRebuild} machineHost={machineHost} onOpenSection={setSection} openPlaybook={initialPlaybook}
+                // Closed so the login tab is what the person sees; accounts apply at once, not on Save.
+                onLoginStarted={(info) => { onSessionStarted(info); onClose() }}
+              />
             )}
             {machineHost !== null && <ScreenSettingsNote onSwitch={() => { setSettingsTarget('this') }} />}
           </div>
-        </div>
 
-        <div className="modal-actions">
-          <button className="btn" data-testid="settings-cancel" onClick={requestClose}>Cancel</button>
-          <button
-            className="btn primary"
-            data-testid="settings-save"
-            disabled={draft === null || saving}
-            onClick={() => { void save() }}
-          >
-            Save
-          </button>
+          <Footer canSave={draft !== null && !saving} onCancel={requestClose} onSave={() => { void save() }} />
         </div>
       </Modal>
       {asking !== null && (

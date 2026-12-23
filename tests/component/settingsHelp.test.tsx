@@ -21,7 +21,7 @@ const controlOf = (pane: HTMLElement, testIds: readonly string[]): HTMLElement |
 
 /**
  * The widest ancestor of the control (below the pane) that holds no control of another entry:
- * its own row or card. A help line anywhere in it counts.
+ * its own row or card. A help line anywhere in it counts, as does one in the settings row it is in.
  */
 const rowOf = (pane: HTMLElement, control: HTMLElement, ownId: string, section: string): HTMLElement => {
   const all = SEARCH_ENTRIES.filter((e) => e.section === section)
@@ -57,10 +57,11 @@ describe('every setting says what it does', () => {
       for (const e of SEARCH_ENTRIES.filter((x) => x.section === section.id)) {
         const control = controlOf(pane, e.testIds)
         if (control === null) continue
-        if (helpText(rowOf(pane, control, e.id, section.id)) === '') missing.push(e.id)
+        const ownRow = control.closest('.settings-row')
+        if (helpText(rowOf(pane, control, e.id, section.id)) === '' && (ownRow === null || helpText(ownRow) === '')) missing.push(e.id)
       }
-      for (const card of pane.querySelectorAll<HTMLElement>('section.resident-card[data-testid^="proactive-"]:not([data-testid^="proactive-routine-"])')) {
-        if (card.querySelector(':scope > .resident-field .settings-help') === null) missing.push(`proactive card ${card.dataset.testid ?? ''}`)
+      for (const card of pane.querySelectorAll<HTMLElement>('section.settings-group[data-testid^="proactive-"]')) {
+        if (card.querySelector(':scope > .settings-group-head .settings-help') === null) missing.push(`proactive card ${card.dataset.testid ?? ''}`)
       }
       const shadow = pane.querySelector('[data-testid="proactive-shadow-help"]')
       if (shadow !== null && !/log/i.test(shadow.textContent)) missing.push('proactive-shadow-help does not say what shadow mode is')

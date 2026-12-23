@@ -7,7 +7,7 @@ import { ErrorBoundary } from '../../../../ui/ErrorBoundary'
 import { Modal } from '../../../../ui/Modal'
 import { focusAskedFor } from '../../../../ui/focusUnlessTyping'
 import { useOpenSession } from '../../../workspace'
-import { CheckboxSetting } from '../../fields/CheckboxSetting'
+import { TickOption } from '../../fields/CheckboxSetting'
 import { GROUP_LABELS } from './GroupsTable'
 import { MODE_WORDS, scopeText } from './RulesList'
 
@@ -84,7 +84,7 @@ export function HistoryScan(): JSX.Element {
                   This sends the topic summaries of your sessions to Anthropic once, to find things you do again and again. Nothing is kept unless you tick it.
                 </p>
                 <div className="modal-actions">
-                  <button className="btn" data-testid="history-scan-cancel" ref={focusAskedFor} onClick={close}>Cancel</button>
+                  <button className="btn quiet" data-testid="history-scan-cancel" ref={focusAskedFor} onClick={close}>Cancel</button>
                   <button className="btn primary" data-testid="history-scan-continue" onClick={() => { void start() }}>Continue</button>
                 </div>
               </>
@@ -92,13 +92,13 @@ export function HistoryScan(): JSX.Element {
             {step.at === 'busy' && (
               <>
                 <p className="settings-help" role="status" data-testid="history-scan-busy">Reading your session summaries…</p>
-                <div className="modal-actions"><button className="btn" data-testid="history-scan-cancel" ref={focusAskedFor} onClick={close}>Cancel</button></div>
+                <div className="modal-actions"><button className="btn quiet" data-testid="history-scan-cancel" ref={focusAskedFor} onClick={close}>Cancel</button></div>
               </>
             )}
             {step.at === 'error' && (
               <>
                 <span className="settings-help remote-pairing-error" role="alert" data-testid="history-scan-error">{step.message}</span>
-                <div className="modal-actions"><button className="btn" data-testid="history-scan-cancel" ref={focusAskedFor} onClick={close}>Close</button></div>
+                <div className="modal-actions"><button className="btn quiet" data-testid="history-scan-cancel" ref={focusAskedFor} onClick={close}>Close</button></div>
               </>
             )}
             {step.at === 'results' && (
@@ -106,7 +106,7 @@ export function HistoryScan(): JSX.Element {
                 {step.found.length === 0 && <p className="settings-help" data-testid="history-scan-none">Nothing you repeat often enough to suggest.</p>}
                 <div className="proactive-consents">
                   {step.found.map((h) => (
-                    <CheckboxSetting
+                    <TickOption
                       key={h.id}
                       testId={`history-scan-item-${h.id}`}
                       label={h.text}
@@ -129,7 +129,7 @@ export function HistoryScan(): JSX.Element {
                   ))}
                 </div>
                 <div className="modal-actions">
-                  <button className="btn" data-testid="history-scan-cancel" ref={focusAskedFor} onClick={close}>Cancel</button>
+                  <button className="btn quiet" data-testid="history-scan-cancel" ref={focusAskedFor} onClick={close}>Cancel</button>
                   <button className="btn primary" data-testid="history-scan-keep" disabled={ticked.size === 0} onClick={() => { void keep() }}>Keep</button>
                 </div>
               </>

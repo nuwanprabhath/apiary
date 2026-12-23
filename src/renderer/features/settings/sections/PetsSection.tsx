@@ -7,6 +7,8 @@ import { windowNumber } from '../../../state/windowParams'
 import { describeError } from '../../../ui/errors'
 import { TrashIcon } from '../../../ui/icons'
 import { PET_MODEL_LABELS } from '../../../ui/modelLabels'
+import { SettingGroup, SettingRow, SwitchBox } from '../../../ui/SettingRows'
+import { CheckboxSetting } from '../fields/CheckboxSetting'
 import { useHeldText } from '../openEdits'
 
 /**
@@ -39,25 +41,17 @@ export function PetsSection(): JSX.Element {
   }
 
   return (
-    <div className="pets-section" data-testid="pets-section">
-      <label className="settings-row">
-        <input
-          type="checkbox"
-          data-testid="setting-pets-enabled"
+    <div className="settings-groups" data-testid="pets-section">
+      <SettingGroup>
+        <CheckboxSetting
+          testId="setting-pets-enabled"
           checked={state.enabled}
           disabled={busy && !state.enabled}
-          onChange={(e) => { run(setPetsEnabled(e.target.checked)) }}
+          onChange={(on) => { run(setPetsEnabled(on)) }}
+          label="Show pets"
+          help="They live on the status bar, and up the sidebar&rsquo;s rail when it is collapsed. Drag one to move it, click it to chat, right-click for more. Their lines come from the model you pick for each, about once an hour and whenever you talk to one."
         />
-        <span>
-          <strong>Show pets</strong>
-          <span className="settings-help">
-            Little characters that live on the status bar and up the sidebar&rsquo;s rail when it is
-            collapsed. They wander, nap, read, and cheer Claude on. Drag one to move it, click it to
-            chat, right-click for more. Their lines and chat come from the model you pick for each,
-            about once an hour plus whenever you talk to one.
-          </span>
-        </span>
-      </label>
+      </SettingGroup>
 
       {state.enabled && busy && state.pets.length === 0 && (
         <p className="theme-busy" data-testid="pets-hatching"><span className="spinner-dot" /> Hatching your first pet…</p>
@@ -66,68 +60,68 @@ export function PetsSection(): JSX.Element {
       {state.enabled && (
         <>
           {state.pets.length > 0 && (
-            <div className="pet-grid" data-testid="pet-grid">
-              {state.pets.map((pet) => (
-                <PetCard
-                  key={pet.id}
-                  pet={pet}
-                  canComeOut={pet.active || outCount < MAX_ACTIVE_PETS}
-                  window={manyWindows && pet.active ? pet.window : null}
-                  confirming={confirmDelete === pet.id}
-                  onConfirm={(on) => { setConfirmDelete(on ? pet.id : null) }}
-                  run={run}
-                />
-              ))}
-            </div>
+            <SettingGroup title="Your pets" plain>
+              <div className="pet-grid" data-testid="pet-grid">
+                {state.pets.map((pet) => (
+                  <PetCard
+                    key={pet.id}
+                    pet={pet}
+                    canComeOut={pet.active || outCount < MAX_ACTIVE_PETS}
+                    window={manyWindows && pet.active ? pet.window : null}
+                    confirming={confirmDelete === pet.id}
+                    onConfirm={(on) => { setConfirmDelete(on ? pet.id : null) }}
+                    run={run}
+                  />
+                ))}
+              </div>
+            </SettingGroup>
           )}
 
-          <div className="theme-describe">
-            <label className="theme-describe-label" htmlFor="pet-describe">
-              <strong>Hatch a new pet</strong>
-              <span className="settings-help">
-                Describe how it looks and what it is like — &ldquo;a sleepy green frog in a tiny crown who
-                loves tests&rdquo; — or let Claude surprise you.
-              </span>
-            </label>
-            <textarea
-              id="pet-describe"
-              className="theme-describe-input"
-              data-testid="pet-describe"
-              rows={2}
-              maxLength={1000}
-              value={description}
-              disabled={busy}
-              placeholder="A cheerful orange blob with round glasses"
-              onChange={(e) => { setDescription(e.target.value) }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey && description.trim() !== '' && !busy) { e.preventDefault(); hatch(description) }
-              }}
-            />
-            <div className="theme-actions">
-              {busy ? (
-                <>
-                  <span className="theme-busy" data-testid="pet-generating"><span className="spinner-dot" /> Claude is designing your pet…</span>
-                  <button className="btn small" data-testid="pet-generate-cancel" onClick={() => { cancelPetGeneration() }}>Cancel</button>
-                </>
-              ) : (
-                <>
-                  <button className="btn primary small" data-testid="pet-generate" disabled={description.trim() === ''} onClick={() => { hatch(description) }}>Hatch</button>
-                  <button className="btn small" data-testid="pet-surprise" onClick={() => { hatch(null) }}>Surprise me</button>
-                  <button className="btn small" data-testid="pet-import" onClick={() => { run(importPet()) }}>Import…</button>
-                </>
-              )}
-              <select
-                className="theme-model"
-                data-testid="pet-new-model"
-                aria-label="Model for the new pet"
-                value={model}
+          <SettingGroup>
+            <SettingRow
+              label={<label htmlFor="pet-describe">Hatch a new pet</label>}
+              help="Describe how it looks and what it is like, or let Claude surprise you."
+            >
+              <textarea
+                id="pet-describe"
+                className="theme-describe-input"
+                data-testid="pet-describe"
+                rows={2}
+                maxLength={1000}
+                value={description}
                 disabled={busy}
-                onChange={(e) => { setModel(e.target.value as PetModel) }}
-              >
-                {PET_MODELS.map((m) => <option key={m} value={m}>{PET_MODEL_LABELS[m]}</option>)}
-              </select>
-            </div>
-          </div>
+                placeholder="A sleepy green frog in a tiny crown who loves tests"
+                onChange={(e) => { setDescription(e.target.value) }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && description.trim() !== '' && !busy) { e.preventDefault(); hatch(description) }
+                }}
+              />
+              <div className="theme-actions">
+                {busy ? (
+                  <>
+                    <span className="theme-busy" data-testid="pet-generating"><span className="spinner-dot" /> Claude is designing your pet…</span>
+                    <button className="btn quiet small" data-testid="pet-generate-cancel" onClick={() => { cancelPetGeneration() }}>Cancel</button>
+                  </>
+                ) : (
+                  <>
+                    <button className="btn primary small" data-testid="pet-generate" disabled={description.trim() === ''} onClick={() => { hatch(description) }}>Hatch</button>
+                    <button className="btn small" data-testid="pet-surprise" onClick={() => { hatch(null) }}>Surprise me</button>
+                    <button className="btn small" data-testid="pet-import" onClick={() => { run(importPet()) }}>Import…</button>
+                  </>
+                )}
+                <select
+                  className="theme-model"
+                  data-testid="pet-new-model"
+                  aria-label="Model for the new pet"
+                  value={model}
+                  disabled={busy}
+                  onChange={(e) => { setModel(e.target.value as PetModel) }}
+                >
+                  {PET_MODELS.map((m) => <option key={m} value={m}>{PET_MODEL_LABELS[m]}</option>)}
+                </select>
+              </div>
+            </SettingRow>
+          </SettingGroup>
         </>
       )}
 
@@ -165,15 +159,9 @@ function PetCard({ pet, canComeOut, window, confirming, onConfirm, run }: {
       />
       {pet.spec.tagline !== '' && <span className="settings-help pet-card-tagline">{pet.spec.tagline}</span>}
       <label className="pet-card-row" title={canComeOut ? undefined : `Up to ${String(MAX_ACTIVE_PETS)} pets can be out at once. Put one away first.`}>
-        <input
-          type="checkbox"
-          data-testid="pet-card-out"
-          checked={pet.active}
-          disabled={!canComeOut}
-          onChange={(e) => { run(updatePet(pet.id, { active: e.target.checked })) }}
-        />
         <span>Out</span>
         {window !== null && <span className="settings-help" data-testid="pet-card-window">Window {window}</span>}
+        <SwitchBox testId="pet-card-out" checked={pet.active} disabled={!canComeOut} onChange={(active) => { run(updatePet(pet.id, { active })) }} />
       </label>
       <select
         className="theme-model"

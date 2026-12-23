@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 import type { AppSettingsPayload } from '@shared/api'
 import { SETTINGS } from '@shared/settings/schema'
+import { SettingGroup } from '../../../ui/SettingRows'
 import { CheckboxSetting } from '../fields/CheckboxSetting'
 import { NumberSetting } from '../fields/NumberSetting'
 
@@ -8,36 +9,21 @@ export function SidebarSection(
   { draft, patch }: { draft: AppSettingsPayload; patch: (fields: Partial<AppSettingsPayload>) => void },
 ): JSX.Element {
   return (
-    <>
+    <SettingGroup>
       <CheckboxSetting
         testId="setting-reveal-active"
         checked={draft.revealActiveInSidebar}
         onChange={(checked) => { patch({ revealActiveInSidebar: checked }) }}
         label="Reveal the open session in the sidebar"
-        help={(
-          <>
-            Switching to a tab scrolls the sidebar to that session and highlights it, so
-            you can see where in months of history the thing you are looking at lives.
-            Turn this off to leave the sidebar exactly where you left it.
-          </>
-        )}
+        help="Switching to a tab scrolls the sidebar to that session and highlights it. Off leaves the sidebar where you left it."
       />
-
       <CheckboxSetting
         testId="setting-recent-enabled"
         checked={draft.recentSectionEnabled}
         onChange={(checked) => { patch({ recentSectionEnabled: checked }) }}
         label="Show a Recent section"
-        help={(
-          <>
-            Lists sessions worked in recently, below Pinned, so a session you just left is
-            one click away without hunting through the tree.
-          </>
-        )}
-      />
-
-      {draft.recentSectionEnabled && (
-        <div className="settings-row settings-row-indent">
+        help="Lists sessions worked in recently, below Pinned, so one you just left is a click away."
+        dependent={draft.recentSectionEnabled && (
           <NumberSetting
             testId="setting-recent-hours"
             label="Within the last"
@@ -47,24 +33,15 @@ export function SidebarSection(
             value={draft.recentSectionHours}
             onChange={(n) => { patch({ recentSectionHours: n }) }}
           />
-        </div>
-      )}
-
+        )}
+      />
       <CheckboxSetting
         testId="setting-hide-old-enabled"
         checked={draft.hideOldSessionsEnabled}
         onChange={(checked) => { patch({ hideOldSessionsEnabled: checked }) }}
         label="Hide sessions not used for a while"
-        help={(
-          <>
-            Sessions you haven't worked in for longer than this drop out of the sidebar.
-            Search still finds them, and pinned or open sessions always show.
-          </>
-        )}
-      />
-
-      {draft.hideOldSessionsEnabled && (
-        <div className="settings-row settings-row-indent">
+        help="They drop out of the sidebar. Search still finds them, and pinned or open sessions always show."
+        dependent={draft.hideOldSessionsEnabled && (
           <NumberSetting
             testId="setting-hide-old-days"
             label="Not used in"
@@ -74,8 +51,8 @@ export function SidebarSection(
             value={draft.hideOldSessionsDays}
             onChange={(n) => { patch({ hideOldSessionsDays: n }) }}
           />
-        </div>
-      )}
-    </>
+        )}
+      />
+    </SettingGroup>
   )
 }

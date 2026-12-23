@@ -15,27 +15,29 @@ const MODE_CHOICES: [GroupMode, string][] = [['act', 'Act'], ['ask', 'Ask'], ['o
 
 export function GroupsTable({ groups }: { groups: ProactiveSettings['groups'] }): JSX.Element {
   return (
-    <div className="proactive-groups" data-testid="proactive-groups" role="table" aria-label="How much Regent may do alone">
+    <div data-testid="proactive-groups" role="table" aria-label="How much Regent may do alone">
       {ACTION_GROUPS.map((g) => (
-        <div key={g} className="proactive-group-row" role="row" data-testid={`proactive-group-${g}`}>
-          <span className="proactive-group-name" role="cell">
-            <strong>{GROUP_LABELS[g].label}</strong>
-            <span className="settings-help">{GROUP_LABELS[g].help}</span>
-          </span>
-          <span role="cell">
-            <select
-              className="theme-model"
-              aria-label={`${GROUP_LABELS[g].label}: how much Regent may do`}
-              data-testid={`proactive-group-mode-${g}`}
-              value={groups[g]}
-              onChange={(e) => {
-                const mode = MODE_CHOICES.find(([v]) => v === e.target.value)
-                if (mode !== undefined) saveProactive((s) => ({ groups: { ...s.groups, [g]: mode[0] } }))
-              }}
-            >
-              {MODE_CHOICES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-            </select>
-          </span>
+        <div key={g} className="settings-row" role="row" data-testid={`proactive-group-${g}`}>
+          <div className="settings-row-main" role="presentation">
+            <span className="settings-row-text" role="cell">
+              <strong className="settings-label">{GROUP_LABELS[g].label}</strong>
+              <span className="settings-help">{GROUP_LABELS[g].help}</span>
+            </span>
+            <span className="settings-row-control" role="cell">
+              <select
+                className="theme-model"
+                aria-label={`${GROUP_LABELS[g].label}: how much Regent may do`}
+                data-testid={`proactive-group-mode-${g}`}
+                value={groups[g]}
+                onChange={(e) => {
+                  const mode = MODE_CHOICES.find(([v]) => v === e.target.value)
+                  if (mode !== undefined) saveProactive((s) => ({ groups: { ...s.groups, [g]: mode[0] } }))
+                }}
+              >
+                {MODE_CHOICES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+              </select>
+            </span>
+          </div>
         </div>
       ))}
     </div>

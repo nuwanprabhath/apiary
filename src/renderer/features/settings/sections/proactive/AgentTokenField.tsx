@@ -35,9 +35,9 @@ export function AgentTokenField({ isSet }: { isSet: boolean }): JSX.Element {
       <span className="settings-help" data-testid="proactive-token-state">
         Not set — investigation sessions&apos; shells could still reach a GitLab write
       </span>
-      <div className="resident-cycle-row">
+      <div className="account-add-line">
         <input
-          className="search"
+          className="search account-add-input"
           type="password"
           autoComplete="off"
           aria-label="Read-only GitLab token"
@@ -47,7 +47,7 @@ export function AgentTokenField({ isSet }: { isSet: boolean }): JSX.Element {
           onChange={(e) => { setText(e.target.value) }}
         />
         <button
-          className="btn small primary"
+          className="btn primary"
           data-testid="proactive-token-set"
           disabled={!valid}
           onClick={() => { void save() }}
