@@ -4,14 +4,13 @@
 //
 //   node scripts/nightly-retry.mjs <run id>
 //
-// Run by .github/workflows/nightly-retry.yml with `gh` and GH_TOKEN. It waits here, in one job, because
-// a run started again with the workflow's own token does not start another workflow when it ends.
+// Run by .github/workflows/nightly-retry.yml with `gh` and GH_TOKEN. One start is one retry: when the
+// attempt it starts ends, GitHub starts that workflow again, which also holds the limit on attempts.
 import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
-const TRIES = 3
-const WAIT_MS = 20 * 60_000
-const POLL_MS = 60_000
+/** GitHub has been short of Macs for hours at a time, so tries close together fail together. */
+const WAIT_MS = 60 * 60_000
 
 /**
  * @typedef {{ name: string, conclusion: string | null, runner_id?: number | null, steps?: unknown[] }} Job
@@ -27,19 +26,17 @@ export function onlyLackedRunner(jobs) {
 }
 
 /**
- * @param {{ jobs: () => Job[], rerun: () => void, finished: () => boolean, sleep: (ms: number) => Promise<void> }} run
- * @returns {Promise<{ tries: number, lacking: boolean }>}
+ * Waits and runs it again if it only lacked a machine, both before and after the wait: somebody may have started it meanwhile.
+ *
+ * @param {{ jobs: () => Job[], rerun: () => void, sleep: (ms: number) => Promise<void> }} run
+ * @returns {Promise<boolean>} whether it was run again
  */
 export async function retry(run) {
-  let tries = 0
-  while (tries < TRIES && onlyLackedRunner(run.jobs())) {
-    await run.sleep(WAIT_MS)
-    run.rerun()
-    tries += 1
-    do await run.sleep(POLL_MS)
-    while (!run.finished())
-  }
-  return { tries, lacking: onlyLackedRunner(run.jobs()) }
+  if (!onlyLackedRunner(run.jobs())) return false
+  await run.sleep(WAIT_MS)
+  if (!onlyLackedRunner(run.jobs())) return false
+  run.rerun()
+  return true
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -47,11 +44,10 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
   if (!/^\d+$/.test(id)) throw new Error('usage: nightly-retry.mjs <run id>')
   const gh = (/** @type {string[]} */ ...args) => execFileSync('gh', args, { encoding: 'utf8' })
   const repo = process.env.GITHUB_REPOSITORY ?? ''
-  const { tries, lacking } = await retry({
+  const again = await retry({
     jobs: () => JSON.parse(gh('api', `repos/${repo}/actions/runs/${id}/jobs`)).jobs,
     rerun: () => { gh('run', 'rerun', id, '--failed', '--repo', repo) },
-    finished: () => JSON.parse(gh('api', `repos/${repo}/actions/runs/${id}`)).status === 'completed',
     sleep: (ms) => new Promise((done) => { setTimeout(done, ms) }),
   })
-  console.log(tries === 0 ? 'Every job had a machine: nothing to run again.' : `Ran it again ${tries} time(s); ${lacking ? 'there is still no machine' : 'every job had a machine'}.`)
+  console.log(again ? 'There was no machine for it: running it again.' : 'Nothing to run again.')
 }

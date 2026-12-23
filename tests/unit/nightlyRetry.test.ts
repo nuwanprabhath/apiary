@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { onlyLackedRunner, retry, type Job } from '../../scripts/nightly-retry.mjs'
 
@@ -5,14 +7,13 @@ const passed: Job = { name: 'e2e (ubuntu-24.04)', conclusion: 'success', runner_
 const noMac: Job = { name: 'e2e (macos-26)', conclusion: 'cancelled', runner_id: 0, steps: [] }
 const testsFailed: Job = { name: 'e2e (macos-26)', conclusion: 'failure', runner_id: 8, steps: [{}] }
 
-/** A run whose jobs end as `attempts` says, one entry per attempt. */
-function runOf(attempts: Job[][]): Parameters<typeof retry>[0] & { slept: number[]; reruns: () => number } {
-  let at = 0
-  const slept: number[] = []
+/** A run whose jobs read as `reads` says, one entry per read. */
+function runOf(...reads: Job[][]): Parameters<typeof retry>[0] & { log: string[] } {
+  const log: string[] = []
   return {
-    jobs: () => attempts[at] ?? [], rerun: () => { at += 1 }, finished: () => true,
-    sleep: (ms) => { slept.push(ms); return Promise.resolve() },
-    slept, reruns: () => at,
+    jobs: () => reads.shift() ?? [], rerun: () => { log.push('rerun') },
+    sleep: (ms) => { log.push(ms >= 30 * 60_000 ? 'long wait' : 'short wait'); return Promise.resolve() },
+    log,
   }
 }
 
@@ -25,20 +26,27 @@ describe('a nightly that GitHub had no machine for', () => {
     expect(onlyLackedRunner([passed])).toBe(false)
   })
 
-  it('is run again after a wait, until a machine comes', async () => {
-    const run = runOf([[passed, noMac], [passed, noMac], [passed, passed]])
-    expect(await retry(run)).toEqual({ tries: 2, lacking: false })
-    expect(run.slept[0]).toBeGreaterThanOrEqual(10 * 60_000)
+  it('is run again once, after a long wait', async () => {
+    const run = runOf([passed, noMac], [passed, noMac])
+    expect(await retry(run)).toBe(true)
+    expect(run.log).toEqual(['long wait', 'rerun'])
   })
 
-  it('is given up after three tries', async () => {
-    const run = runOf(Array.from({ length: 9 }, () => [passed, noMac]))
-    expect(await retry(run)).toEqual({ tries: 3, lacking: true })
-    expect(run.reruns()).toBe(3)
+  it('is left alone when somebody started it during the wait', async () => {
+    const run = runOf([passed, noMac], [passed, { name: 'e2e (macos-26)', conclusion: null, runner_id: 0, steps: [] }])
+    expect(await retry(run)).toBe(false)
+    expect(run.log).toEqual(['long wait'])
   })
 
-  it('is left alone once its tests really fail', async () => {
-    expect(await retry(runOf([[passed, noMac], [passed, testsFailed]]))).toEqual({ tries: 1, lacking: false })
-    expect(await retry(runOf([[passed, testsFailed]]))).toEqual({ tries: 0, lacking: false })
+  it('is left alone at once when its tests really failed', async () => {
+    const run = runOf([passed, testsFailed])
+    expect(await retry(run)).toBe(false)
+    expect(run.log).toEqual([])
   })
+})
+
+/** GitHub starts the workflow again when an attempt it started ends, so without a limit it would never stop. */
+it('the retry workflow stops at a number of attempts', () => {
+  const workflow = readFileSync(join(import.meta.dirname, '../../.github/workflows/nightly-retry.yml'), 'utf8')
+  expect(workflow).toMatch(/run_attempt < \d\b/)
 })
