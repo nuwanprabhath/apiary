@@ -44,22 +44,22 @@ export function hasInstallers(artifacts, system) {
 
 /**
  * What a branch's two Mac runs come to: `passed` with the run holding the installers once both parts
- * passed, `failed` with the run to look at, or `waiting`. A run whose Mac never came counts as nothing
+ * passed, `failed` with the runs to look at (both, when neither Mac came), or `waiting`. A run whose Mac never came counts as nothing
  * done; one that failed on a Mac refuses the commit whatever the other did, and one still working is
  * waited for.
  * @param {{ id: number, status: string, jobs: import('./mac-share.mjs').Job[] }[]} runs
- * @returns {{ state: 'passed' | 'failed', run: number } | { state: 'waiting' }}
+ * @returns {{ state: 'passed', run: number } | { state: 'failed', runs: number[] } | { state: 'waiting' }}
  */
 export function macVerdict(runs) {
   const macs = runs.map((r) => ({ ...r, job: macJob(r.jobs) }))
   const bad = macs.find(({ job }) => gotMac(job) && job.status === 'completed' && job.conclusion !== 'success')
-  if (bad !== undefined) return { state: 'failed', run: bad.id }
+  if (bad !== undefined) return { state: 'failed', runs: [bad.id] }
   if (macs.some(({ job }) => job?.status === 'in_progress')) return { state: 'waiting' }
   const built = macs.find(({ job }) => didPart(job, 'installers'))
   if (built !== undefined && macs.some(({ job }) => didPart(job, 'e2e'))) return { state: 'passed', run: built.id }
-  const left = macs.find((r) => r.status === 'completed' && !gotMac(r.job))
-  if (left === undefined || macs.length < MAC_RUNS.length || macs.some((r) => r.status !== 'completed')) return { state: 'waiting' }
-  return { state: 'failed', run: left.id }
+  const left = macs.filter((r) => r.status === 'completed' && !gotMac(r.job))
+  if (left.length === 0 || macs.length < MAC_RUNS.length || macs.some((r) => r.status !== 'completed')) return { state: 'waiting' }
+  return { state: 'failed', runs: left.map((r) => r.id) }
 }
 
 /**

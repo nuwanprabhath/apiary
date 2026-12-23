@@ -63,14 +63,14 @@ describe('the macOS half of a commit', () => {
     expect(macVerdict([])).toEqual({ state: 'waiting' })
     expect(macVerdict([built])).toEqual({ state: 'waiting' })
     expect(macVerdict([built, run(2, waits, 'queued')])).toEqual({ state: 'waiting' })
-    expect(macVerdict([built, run(2, never)])).toEqual({ state: 'failed', run: 2 })
+    expect(macVerdict([built, run(2, never)])).toEqual({ state: 'failed', runs: [2] })
     expect(macVerdict([run(1, never), run(2, waits, 'queued')])).toEqual({ state: 'waiting' })
-    expect(macVerdict([run(1, never), run(2, never)])).toEqual({ state: 'failed', run: 1 })
+    expect(macVerdict([run(1, never), run(2, never)])).toEqual({ state: 'failed', runs: [1, 2] })
   })
 
   it('a failure on either Mac refuses the commit, even when the other did everything', () => {
     const all = run(1, mac('success', { Package: 'success', [E2E]: 'success' }))
-    expect(macVerdict([all, run(2, mac('failure', { Package: 'skipped', [E2E]: 'failure' }))])).toEqual({ state: 'failed', run: 2 })
+    expect(macVerdict([all, run(2, mac('failure', { Package: 'skipped', [E2E]: 'failure' }))])).toEqual({ state: 'failed', runs: [2] })
     expect(macVerdict([all, run(2, mac(null, {}), 'in_progress')])).toEqual({ state: 'waiting' })
   })
 })

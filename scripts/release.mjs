@@ -255,7 +255,10 @@ async function waitForMacs(sha, branch) {
   for (let attempt = 0; ;) {
     const mac = macState(sha, branch)
     if (mac.state === 'passed') return
-    if (mac.state === 'failed' && !(await rerunIfNothingTested(String(mac.run), attempt++))) fail(`the macOS checks failed (gh run view ${String(mac.run)} --log-failed)`)
+    if (mac.state === 'failed') {
+      for (const run of mac.runs) if (!(await rerunIfNothingTested(String(run), attempt))) fail(`the macOS checks failed (gh run view ${String(run)} --log-failed)`)
+      attempt++
+    }
     for (let i = 0; i < 4; i++) await fiveSeconds()
   }
 }
