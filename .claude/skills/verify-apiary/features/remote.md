@@ -16,7 +16,7 @@ transcripts, chats and terminals. Remote windows have a coloured title bar and a
   it is connected to again.
 - A connect still running after a moment shows a notification "Connecting to <host>…" in every
   window until it ends (`src/main/remote/connectingNotice.ts`). A version mismatch says which side
-  to update.
+  to update, in the dialog and in the banner of a window whose machine was updated.
 - The work machine's side, in Settings → General of a local window (a remote window shows
   `remote-access-readonly` instead): `setting-remote-access`, `setting-remote-pairing`
   and its code (`remote-pairing-code`, `remote-pairing-new`, `remote-pairing-copy`), the connected

@@ -10,8 +10,11 @@ and saves a heap snapshot when Apiary holds too much memory. Source: `src/main/l
   `setting-log-retention-days` and `setting-log-max-size`.
 - `diagnostics-privacy` (what goes in the log); `diagnostics-strict-hint` in privacy mode (logs kept
   at most 7 days).
-- `log-folder-path` ("Not written yet" until a log exists), `log-folder-size`, `log-open-folder`,
+- `log-folder-path` (the folder, whether or not a log exists yet), `log-folder-size`, `log-open-folder`,
   `log-copy-path`, `log-clear`.
+- While on, each window writes where its memory is held: `scope` `renderer:memory`, `msg` `window` about a
+  minute after it opens and every five minutes, `window grew` / `window shrank` at once on 64 MB. How to
+  read a line: `docs/architecture/memory-resilience.md`.
 - `heap-snapshot-save` writes main's and the worker threads' heaps to `userData/heap-snapshots`,
   replacing the last ones; `heap-snapshot-saved` then names the count and folder.
 
@@ -23,7 +26,9 @@ Settings (Cmd+,) → Diagnostics.
 
 Tick `setting-diagnostics-enabled`, Save, reopen the section: `log-folder-path` names
 `userData/logs` and `log-folder-size` counts a file. Press `heap-snapshot-save` and wait for
-`heap-snapshot-saved` (`drives/features-1-121.verify.ts`).
+`heap-snapshot-saved` (`drives/features-1-121.verify.ts`). For the memory line, launch with
+`diagnosticsEnabled: true` and poll `userData/logs` for `renderer:memory`, up to 90 s
+(`drives/features-1-125.verify.ts`).
 
 ## Gotchas
 

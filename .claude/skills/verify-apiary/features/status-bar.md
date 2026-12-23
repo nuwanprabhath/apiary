@@ -27,6 +27,9 @@ while remote windows are connected; `remote-clients` is the Settings row, not th
   while a resident works (`.status-bar:has(.resident-badge)`); `features-1-104` measures it before,
   during and after the Regent's answers.
 
+- With two windows or more, each `window-button` has `data-activity` and a `.status-dot` while a tab in
+  that window runs or waits (not for a background command).
+
 ## How to get to it (user POV)
 
 The bar shows whenever it has something to show (an item, a pet, activity, a resident, a second

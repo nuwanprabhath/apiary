@@ -19,7 +19,9 @@ a new install, "original" the pre-glass look the test suite uses.
 - A generated preview's bar: `theme-preview-name`, `theme-refine`, `theme-history-back` / `-forward`,
   `theme-keep`, `theme-preview-save-as`, `theme-discard`; while it works `theme-generating` and
   `theme-generate-cancel`, and `theme-generate-error` on failure.
-- Options: `theme-model`, `theme-animated`, `setting-motion` (saved to settings.json), `theme-intensity`.
+- Options: `theme-model`, `theme-animated`, `setting-motion` (saved to settings.json), `theme-intensity`,
+  and for a theme with daylight (Liquid Glass) Light, `theme-daylight` (`follow` the clock, `dawn`, `day`,
+  `dusk`, `night`; kept in `themes.json`).
 
 ## How to get to it (user POV)
 
@@ -42,5 +44,5 @@ Proof: CSS custom properties on `:root`, a screenshot, and the theme kept after 
 
 - The harness defaults to the original theme (`APIARY_DEFAULT_THEME=original`); pass
   `realDefaultTheme: true` for what users see first.
-- Liquid Glass looks different off-screen than on a real desktop wallpaper; judge glass by
-  tokens, not by the screenshot alone.
+- Liquid Glass draws its own light behind an opaque window, and by default that follows the clock: set
+  `theme-daylight` before comparing two screenshots.

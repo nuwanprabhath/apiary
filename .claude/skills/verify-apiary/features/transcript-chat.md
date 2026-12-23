@@ -47,6 +47,8 @@ streams in with tool calls and permission prompts, without starting a terminal.
 - A compaction summary (`isCompactSummary`) is one folded row, `compact-summary` ("Summary of the
   earlier conversation", `data-open`, `compact-summary-toggle`), never taken as the first prompt.
   Other folded rows: `loaded-message`, `peer-message`, `scheduled-message`.
+- Once the turn is over, a background command left running shows no `chat-working`: only the tasks line,
+  and the still `background` mark on the tab and Active row. A background agent keeps them turning.
 - Background tasks: `chat-status-tasks` is a button opening a popup of `chat-task` rows
   (`chat-task-elapsed`); opening a row shows `chat-task-output`, read by main
   (`backgroundTaskOutput`) from the file the session's transcript names. A task stopped with

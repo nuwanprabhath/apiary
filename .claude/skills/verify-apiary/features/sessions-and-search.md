@@ -37,7 +37,7 @@ under their repo. The search box filters by title and, through the FTS5 index, b
   (`pinned-section`, collapsed with `pinned-toggle`).
 - The Active section (`active-section`, one `active-tab-row` per open session (the same session open
   in several panes or windows is one row, listing each window), its status dot from the
-  tab's activity); it collapses like Pinned and is not filtered by the search box (`activeSection.spec.ts`).
+  tab's activity, a still `background` mark when only a background command runs); it collapses like Pinned and is not filtered by the search box (`activeSection.spec.ts`).
 
 ## How to get to it (user POV)
 

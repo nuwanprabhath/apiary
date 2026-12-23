@@ -28,9 +28,14 @@ what it would do into Activity) until the person turns that off. Main side: `src
   its `apiary_status` tool's text ("Away (holiday) until …"), which has no test id.
 - Regent's tools for this (`src/main/residents/mcp/`): `offer`, `send_brief`, `track_goal`,
   `watch_item`, `gitlab_read` (it takes `group/project` unencoded, with or without `/api/v4` or a
-  leading slash, and reads a pipeline, an MR's pipelines, the MR list, an issue and a job's log), and
+  leading slash, and reads all under a project's pipelines, jobs, schedules, merge requests, issues,
+  repository, releases, labels and environments; variables, artifacts and paths that act are refused:
+  `src/shared/gitlabReads.ts`), and
   `slack_new_thread` ([slack.md](slack.md)). In a turn Regent starts on its own `slack_post` and
   `finish_task` are refused and `gitlab_read` needs the GitLab watching consent.
+- `gitlab_read` and `run_status_command` take `fromLine`, `search`, `fields` and `maxChars` to read part of
+  a long answer. An empty answer (`[]`) comes back as it is; a `fields` name nothing has says so
+  (`src/main/proactive/answerPart.ts`; `tests/unit/proactive/`, no drive).
 - Escalations: every Claude session Apiary starts gets `escalate_to_regent`
   ([playbooks.md](playbooks.md)); Regent receives a `[Session escalation]` turn and answers with
   `answer_escalation`, which reaches only that session; `list_escalations` shows the open ones, kept in
@@ -43,6 +48,7 @@ what it would do into Activity) until the person turns that off. Main side: `src
   (`activity-refusals`) when Regent made any: one `activity-refusal` per tool and reason, "Refused:
   <tool>, N times" with the last reason. Reaching one needs a Regent turn whose call is refused
   (`tests/component/proactiveTabs.test.tsx` covers it; no drive does).
+- Activity also has "Messages to sessions" (`sent-messages`, `sent-message-<id>` with `data-state`).
 - On Slack: the brief is a top-level post and each offer a top-level post of its own; a reply in an
   offer's post (`1`, `yes`, `no`) answers it and the answering message gets a reaction.
 

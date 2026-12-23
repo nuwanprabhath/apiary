@@ -64,8 +64,9 @@ the bundled `tka` (kinds in `src/main/residents/kinds.ts`, ids `regent`, `mr-des
   runs, the pill shows `resident-progress-count` ("128/412 · 7 min left") and
   `resident-progress-bar`, and the card's Now row says it in words.
 - Scout's popup has tabs Chat and Tickets (`proactive-tab-chat`, `proactive-tab-tickets`; Regent's are
-  Chat, Offers, Goals, Activity). Each tab and each menu item carries an info icon: hover or focus a
-  tab's for `proactive-tab-info-<id>`, a menu item's for `menu-info-card`. Each popup remembers its
+  Chat, Offers, Goals, Activity). One info button at the end of the tabs,
+  `proactive-tab-info`, tells what the front tab is for (hover, focus or click: `proactive-tab-info-<id>`);
+  each menu item has its own (`menu-info-card`). Each popup remembers its
   own last tab, per window and in memory only (a restart opens Chat). The popup's size is shared by
   every window (localStorage `apiary.residentPopupSize`); where it sits stays each window's own.
 - Tickets (`tickets-tab`, `src/renderer/features/residents/scout/TicketsTab.tsx`) runs the bundled
@@ -74,13 +75,14 @@ the bundled `tka` (kinds in `src/main/residents/kinds.ts`, ids `regent`, `mr-des
   `stale-others`, `check-first`, `probably-fixed`) with `ticket-section-count-<id>`; rows
   `ticket-<iid>` (`data-backlog`) with `ticket-link-<iid>`, a note (`ticket-note-edit-<iid>`,
   `ticket-note-input`, shown as `ticket-note-<iid>`; Enter or blur saves, Escape cancels, empty
-  removes) and `ticket-backlog-<iid>` (the row leaves the list). "Show backlog (N)",
-  `ticket-backlog-switch-<id>`, is per section. `tickets-search` finds by `#iid`, title or note
+  removes) and `ticket-backlog-<iid>` (the row leaves the list). One
+  "Backlog N", `tickets-backlog-toggle` (`aria-pressed`), shows them in every section; a click on the
+  title (`ticket-title-<iid>`) opens the reasons and note. `tickets-search` finds by `#iid`, title or note
   across every section, backlogged ones included; Escape clears it. `tickets-refresh` reads again;
   `tickets-empty` when tka has no sections. Notes and backlog stay on the machine.
 - A section heading, `ticket-section-toggle-<id>` (`aria-expanded`), folds and unfolds it. Each fold
   is remembered across restarts in localStorage `apiary.ticketSectionCollapsed`
-  (`{"<residentId>:<sectionId>":"on"}`; the backlog switches in `apiary.ticketBacklogShown`). While a
+  (`{"<residentId>:<sectionId>":"on"}`; the backlog button in `apiary.ticketBacklogShown`). While a
   search is typed a folded section shows its matches, with `aria-expanded` still `false`; a section
   with no match is hidden.
 - The newest finished answer's suggested replies (code spans after "say", "reply", "type" or
@@ -93,7 +95,7 @@ the bundled `tka` (kinds in `src/main/residents/kinds.ts`, ids `regent`, `mr-des
   pasted into the popup shows as its picture under your words (`resident-msg-images`) and opens large
   on a click.
 - Reorder: "Reorder residents" in the badge menu or the status bar's menu
-  (`context-menu-reorder-residents`) puts the badges in a dashed group, `resident-reorder`, with
+  (`context-menu-reorder-residents`) puts the badges in a filled group, `resident-reorder`, with
   `resident-reorder-done`; badges get `data-reordering="true"` (and `data-drop` while dragged over).
   Drag onto a half of another, or focus one and press Left/Right; Escape, a click outside or Done ends
   it. Each move is saved at once as the order of the `residents` array in `settings.json`.

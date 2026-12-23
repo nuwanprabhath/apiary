@@ -27,23 +27,23 @@ ADR-0024.
   that are no longer configured (`SWEEP_STEPS` in `src/main/privacy/retentionSweeper.ts`).
 - `privacy-purge` opens `privacy-purge-dialog` (a box per item, `privacy-purge-<key>`: `searchIndex`,
   `digests`, `logs`, `residentHistory` "Resident chats, notes and what they keep (MR desk drafts,
-  Scout's tickets, with your notes and backlog)", `slackMessages`, `pastedImages`, `scheduledLogs`, `sessionMetadata` "Session names
-  and notes" (unchecked), `proactiveData` "Proactive mode: offers, goals, activity, learned rules
-  and routines, and the GitLab token"; `privacy-purge-cancel`;
+  Scout's tickets, with your notes and backlog), sessions' escalations to Regent, …", `slackMessages`, `pastedImages`, `scheduledLogs`, `sessionMetadata` "Session names
+  and notes" (unchecked), `proactiveData` "Proactive mode: offers, goals, activity, learned rules,
+  routines, status commands and the GitLab token"; `privacy-purge-cancel`;
   `privacy-purge-confirm` disabled with nothing ticked), then `privacy-purge-result`. Nothing under
   the Claude config root is touched.
 - `privacy-export` opens main's folder dialog and writes `apiary-export-<date>/`, with what Scout and
   MR Desk keep as `residents/<id>/tka.json` (Scout's tickets with your notes and backlog) and
   `mra.json`.
-- Not covered: Regent's open escalations (`escalations.json` in userData, the sessions' summaries and
-  your answers) are in no purge item, export or sweep step.
+- Regent's escalations (`escalations.json`) and the sessions it watches (`regent-sessions.json`) are
+  purged with `residentHistory`, swept with it, and exported.
 - Elsewhere: a resident card's `resident-digest-paused-<id>` ([residents.md](residents.md)), the
   Slack section's waiting line ([slack.md](slack.md)), and Diagnostics' "Privacy mode keeps logs at
   most 7 days."
 
 ## How to get to it (user POV)
 
-Settings (Cmd+,) → Privacy, between General and Accounts. Settings search finds it by privacy, GDPR,
+Settings (Cmd+,) → Privacy, after General and Accounts. Settings search finds it by privacy, GDPR,
 consent, purge, delete, export, retention, data, Anthropic, Slack or GitLab. In a remote window it
 edits the work machine's consents.
 

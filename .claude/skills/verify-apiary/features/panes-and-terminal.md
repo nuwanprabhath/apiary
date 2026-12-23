@@ -18,9 +18,10 @@ path.
   once it has one. Only one of the two is in the page at a time.
 - Folding a stacked pane: `pane-collapse` at the start of its tab bar (`aria-expanded`); the folded
   column has `data-folded="true"`, with `data-pane-activity` on the `session-column` and `data-glow`
-  on its `session-card` while a tab inside runs or waits (a pane collapsed sideways to a rail,
+  on its `session-card`, holding a turning `.border-glow-beam`, while a tab inside runs or waits, not
+  while only a background command is left (a pane collapsed sideways to a rail,
   `pane-rail`, gets them too). Only panes with a vertical neighbour have the fold control.
-- Tabs share the strip: each stops at 200px and shrinks to six letters of title (ellipsized, the
+- Tabs share the strip: each stops at 220px and shrinks to six letters of title (ellipsized, the
   whole title in the label's `title`) before the strip scrolls. Then the arrows show
   (`session-tab-scroll-left` / `-right`, the strip's `data-more-left` / `data-more-right`), and with
   two or more tabs the all-tabs menu (`session-tab-list` → `tab-list-menu`, a `tab-list-filter`
@@ -30,8 +31,13 @@ path.
   Unpin from sidebar (`context-menu-pin`), Close; a middle click closes it.
 - A long title is one block of at most two lines (`.session-title-text`), its rename button in reach;
   the `session-title` tooltip holds the whole title and the folder.
-- A working tab: `data-activity` on `session-tab`, and `data-glow="running|waiting"` (the travelling
-  border glow, `[data-glow]` in `styles/05-ui.css`).
+- A working tab: `data-activity` on `session-tab`, with `.session-tab-ring` while it runs, or a
+  `.status-dot` when it waits or (`background`, a still mark) Claude is done and only a command it
+  started still runs. The all-tabs menu shows the same.
+- The front tab is joined to its page (its colour is `--tab-front`, its foot meets the bar's), and is
+  scrolled back into view when its strip narrows.
+- A terminal that stopped drawing while its window was behind another is checked again when the window
+  comes back (`terminalWatchdog.ts`; `tests/component/terminalStuck.test.tsx`, no drive).
 - The shell bar is the card's footer (`.shell-card` inside `session-card`); copy-branch
   (`toolbar-copy`) sits right after the branch name.
 - `!N` and `#N` in the session title (`session-title`) are `a.ref-link`s (`session-title-link`, one

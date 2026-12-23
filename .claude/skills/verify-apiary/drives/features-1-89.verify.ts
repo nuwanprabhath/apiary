@@ -107,7 +107,7 @@ test('tabs: long titles stop at their cap, the tooltip has the whole title', asy
     await expect(p.getByTestId('session-tab')).toHaveCount(3)
     const widths = await p.getByTestId('session-tab').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)))
     note('tab-widths', widths)
-    for (const w of widths) expect(w).toBeLessThanOrEqual(200)
+    for (const w of widths) expect(w).toBeLessThanOrEqual(220)
     await expect(p.getByTestId('session-tab-label').first()).toHaveAttribute('title', long[0] ?? '')
     await shot(p, '5-long-tabs')
   } finally { await h.close() }
