@@ -38,7 +38,7 @@ describe('UI working animation', () => {
     fake.emit('openSettingsDialog')
     await until(() => document.querySelector('[data-testid="settings-dialog"]') !== null)
     await userEvent.click(page.getByTestId('settings-nav-themes'))
-    const picker = (): Element | null => document.querySelector('.busy-settings')
+    const picker = (): Element | null => document.querySelector('.settings-group:has(.busy-choices)')
     await until(() => picker() !== null)
     await reviewUi('working animation picker', {
       widths: [1000, 1400],

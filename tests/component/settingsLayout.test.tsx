@@ -14,6 +14,8 @@ async function openSettings(): Promise<FakeApiary> {
   const { fake } = await renderApp()
   fake.emit('openSettingsDialog')
   await until(() => document.querySelector('.settings-nav-item[data-active="true"]') !== null)
+  // Measured where it comes to rest, not while it arrives.
+  await Promise.all(must(el('settings-dialog')).getAnimations().map((a) => a.finished))
   return fake
 }
 
