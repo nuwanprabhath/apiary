@@ -9,7 +9,7 @@ pick it up where it left off, and work on several side by side, even on another 
 
 *Regent, a chief of staff over all your sessions: ask it to find, open or answer from any of them. Beside it, the MR desk's honey pot says two merge requests wait for you.*
 
-![Remote access: a window titled with the work machine's name and a remote badge in the title bar, its sidebar listing that machine's sessions grouped by project folder, and a chat session in the main pane with finished tool calls and a thinking row, the message box showing the slash-command menu (/clear, /compact, /context, /review, /security-review, /init) above the model pill, context meter and Stop button](docs/screenshot-remote.png)
+![Remote access: a window titled with the work machine's name and a remote badge in the title bar, its sidebar listing that machine's sessions grouped by project folder, and a chat session in the main pane with finished tool calls and a thinking row, the "/" typed in the message box showing the actions menu (chat settings, reload, schedule a message, then /clear, /compact, /context and /review) above the model pill, context meter and Stop button](docs/screenshot-remote.png)
 
 *Remote access: run Apiary on your work machine and use it from home over SSH or Tailscale. This window is the work machine's sessions, chats and slash commands, live.*
 

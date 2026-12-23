@@ -6,6 +6,7 @@ import { run, startBed, type Bed } from '../../tests/remote/harness'
 import { launchApp } from '../../tests/remote/workApp'
 import { launchHome, type HomeApp } from '../../tests/remote/homeApp'
 import type { ApiaryApi } from '../../src/shared/api'
+import { holdDaylight } from './daylight'
 import { invoiceStory, syncStory, themeStory } from './stories'
 
 /**
@@ -57,7 +58,10 @@ it('captures docs/screenshot-remote.png', async () => {
   await bed.exec(['chown', '-R', 'dev:dev', FIXTURE])
 
   const sshConfig = join(bed.dir, 'ssh_config')
-  home = await launchHome(bed.dir, sshConfig, { headed: true, settings: { transcriptChat: true }, env: { APIARY_DEFAULT_THEME: '' } })
+  const homeData = join(bed.dir, 'home', 'userdata')
+  mkdirSync(homeData, { recursive: true })
+  holdDaylight(homeData)
+  home = await launchHome(bed.dir, sshConfig, { settings: { transcriptChat: true }, env: { APIARY_DEFAULT_THEME: '' } })
   const opened = home.app.waitForEvent('window', { timeout: 120_000 })
   await vi.waitFor(async () => { await home!.page.evaluate(() => window.apiary.remoteConnect('apiary-test')) }, { timeout: 90_000, interval: 2000 })
   const remote: Page = await opened
