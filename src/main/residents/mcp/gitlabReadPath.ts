@@ -9,7 +9,7 @@ export const READ_LIST = GITLAB_READ_SHAPES.map((s) => s.example).join('; ')
 export const isAllowedReadPath = (path: string): boolean =>
   !path.includes('..') && !/%2e/i.test(path) && !/%(?![0-9A-Fa-f]{2})/.test(path) && READ_RES.some((re) => re.test(path))
 
-const RESOURCE = /^(pipelines|jobs|merge_requests|pipeline_schedules|runners|issues|repository)(?=[/?]|$)/
+const RESOURCE = /^(pipelines|jobs|merge_requests|pipeline_schedules|runners|issues|repository|releases)(?=[/?]|$)/
 const QUERY_ENCODE: Record<string, string> = { '/': '%2F', ':': '%3A', '+': '%2B', '[': '%5B', ']': '%5D', '@': '%40' }
 
 /** The path as GitLab wants it: no host, no /api/v4, a leading slash, an encoded project, an encoded query. */

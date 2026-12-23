@@ -178,6 +178,21 @@ describe('gitlab_read normalises the path', () => {
     expect(reads).toEqual([`${P}/pipeline_schedules/4505435`, `${P}/pipeline_schedules`])
     expect((await call(readTool, { path: `${P}/pipeline_schedules/7/variables/KEY` })).isError).toBe(true)
   })
+  it('reads all that hangs off an issue, a merge request, a pipeline and the code', async () => {
+    const paths = [
+      '/projects/20904682/issues/2992/notes?sort=desc&per_page=20', `${P}/issues?state=opened`,
+      ...['discussions', 'links', 'related_merge_requests', 'closed_by'].map((x) => `${P}/issues/12/${x}`),
+      ...['commits', 'approvals', 'closes_issues'].map((x) => `${P}/merge_requests/34/${x}`),
+      ...['bridges', 'test_report_summary'].map((x) => `${P}/pipelines/5/${x}`),
+      ...['commits?ref_name=main', 'commits/1a2b3c4d', 'commits/1a2b3c4d/diff', 'branches', 'branches/feature%2Fx', 'compare?from=main&to=develop', 'tree?path=src'].map((x) => `${P}/repository/${x}`),
+      `${P}/releases?per_page=5`,
+    ]
+    reads.length = 0
+    for (const path of paths) expect((await call(readTool, { path })).isError).toBe(false)
+    expect(reads).toEqual(paths)
+    // What can hold a secret stays shut.
+    for (const path of ['/pipelines/5/variables', '/variables', '/hooks', '/deploy_keys', '/access_tokens', '/triggers', '/issues/12/notes/9/award_emoji']) expect((await call(readTool, { path: P + path })).isError).toBe(true)
+  })
   it('hands on the part of the answer asked for, and says what is wrong with one it cannot read', async () => {
     asked.length = 0
     const path = `${P}/jobs/8/trace`

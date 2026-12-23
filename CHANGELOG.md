@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.122.1] - 2026-12-23
+
+### Fixed
+
+- Regent can read an issue's comments. It could read the issue only, and reported a refused call. It can also read what
+  else belongs to an issue, a merge request or a pipeline (discussions, links, commits, approvals, child pipelines,
+  test totals), lists of issues, and the project's commits, branches, folders and releases. Variables, hooks, keys and
+  tokens stay closed.
+
 ## [1.122.0] - 2026-12-23
 
 ### Added
