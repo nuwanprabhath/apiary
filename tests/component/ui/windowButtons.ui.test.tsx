@@ -42,7 +42,7 @@ describe('UI: the window buttons', () => {
   it('window buttons', async () => {
     await renderApp({}, fourWindows)
     await until(() => document.querySelectorAll('[data-testid="window-button"]').length === 4)
-    await until(() => button(2).dataset.glow === 'running')
+    await until(() => button(2).dataset.activity === 'running')
     await reviewUi('window buttons', { widths: [620, 900, 1400] })
   })
 

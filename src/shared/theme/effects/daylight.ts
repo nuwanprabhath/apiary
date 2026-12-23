@@ -11,7 +11,7 @@ export const DAYLIGHT_HOURS = { dawn: 6.5, day: 12.5, dusk: 18.5, night: 0 } as 
  * light is seen through panels that hold white text, and `daylightColors` tells the readability
  * check every colour here.
  */
-const DAY: readonly Sky[] = [
+const SKIES: readonly Sky[] = [
   { hour: 0, x: 0.74, y: 0.06, sun: '#7d93bf', sky: '#26375c', ground: '#121a2c' },
   { hour: 4.5, x: 0.4, y: 0.2, sun: '#6d82b0', sky: '#2a3a60', ground: '#1a2036' },
   { hour: 6.5, x: 0.08, y: 0.5, sun: '#c08468', sky: '#5c6288', ground: '#2b2f4a' },
@@ -34,9 +34,9 @@ function mixHex(a: string, b: string, k: number): string {
 /** The light at an hour of the day (0–24, wrapping). */
 export function skyAt(hour: number): Sky {
   const h = ((hour % 24) + 24) % 24
-  const next = Math.max(1, DAY.findIndex((s) => s.hour > h))
-  const a = DAY[next - 1] as Sky
-  const b = DAY[next] as Sky
+  const next = Math.max(1, SKIES.findIndex((s) => s.hour > h))
+  const a = SKIES[next - 1] as Sky
+  const b = SKIES[next] as Sky
   const k = (h - a.hour) / (b.hour - a.hour)
   return {
     hour: h,
@@ -50,7 +50,7 @@ export function skyAt(hour: number): Sky {
 
 /** Every colour the light can cast, whatever the hour, for the readability check. */
 export function daylightColors(): string[] {
-  return [...new Set(DAY.flatMap((s) => [s.sun, s.sky, s.ground]))]
+  return [...new Set(SKIES.flatMap((s) => [s.sun, s.sky, s.ground]))]
 }
 
 /**

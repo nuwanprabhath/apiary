@@ -122,9 +122,8 @@
 .import-auto-notice {
   margin: 0 0 10px;
   padding: var(--space-md) var(--space-ml);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
   border-radius: var(--radius-control);
+  background: var(--fill-inset);
   color: var(--muted);
   line-height: 1.5;
 }
@@ -212,7 +211,7 @@
   line-height: 1.5;
 }
 /* The box round it lights instead. */
-.composer-input:focus { outline: none; }
+.composer-input:focus { outline: none; box-shadow: none; }
 .composer-input:disabled { opacity: 0.6; cursor: not-allowed; }
 
 .composer-actions {
@@ -364,7 +363,7 @@
   outline: none;
 }
 .context-menu-item {
-  /* Keyboard focus is shown by the hover background below, not the browser's default ring. */
+  /* Keyboard focus is shown by the hover background below, not a ring as well. */
   outline: none;
   display: block;
   width: 100%;
@@ -391,7 +390,7 @@
   white-space: nowrap;
 }
 .context-menu-item:disabled { color: var(--muted); cursor: default; }
-.context-menu-item:focus-visible { background: var(--hover); }
+.context-menu-item:focus-visible { background: var(--hover); box-shadow: none; }
 .context-menu-item:hover:not(:disabled) { background: var(--hover); }
 /* A toggle's tick. Always takes its space, so a menu mixing toggles and actions keeps its labels
    lined up whether the toggle is on or off. */
@@ -833,7 +832,7 @@ button.folder-crumb:hover:not(:disabled) { background: var(--selected); color: v
 .folder-browser-list:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }
 .folder-row { display: flex; align-items: center; gap: var(--control-gap); height: var(--control-height); padding: 0 var(--control-padding-x); cursor: default; }
 .folder-row:hover { background: var(--selected); }
-.folder-row.selected { background: var(--selected); box-shadow: inset 2px 0 0 var(--accent); }
+.folder-row.selected { background: var(--selected); }
 .folder-row-icon { width: 1em; height: 1em; flex: none; color: var(--muted); }
 .folder-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .folder-browser-note { margin: 0; padding: var(--control-padding-x); color: var(--muted); }

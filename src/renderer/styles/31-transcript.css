@@ -1,5 +1,5 @@
 .message { display: grid; grid-template-columns: 66px 1fr; gap: var(--space-ml); margin-bottom: var(--space-lg); }
-.message-role { color: var(--muted); font-size: 11px; text-transform: uppercase; padding-top: 2px; }
+.message-role { color: var(--muted); font-size: 12px; padding-top: 1px; }
 .message[data-role="user"] .message-role { color: var(--accent); }
 .message-body { min-width: 0; overflow-wrap: break-word; }
 

@@ -600,7 +600,7 @@ body:has(.status-bar[data-size="tall"]) .notification-stack { bottom: calc(16px 
   font: inherit;
 }
 .git-menu-item:disabled { color: var(--muted); cursor: default; }
-.git-menu-item:focus-visible { background: var(--selected); }
+.git-menu-item:focus-visible { background: var(--selected); box-shadow: none; }
 .git-menu-item:hover:not(:disabled) { background: var(--selected); }
 .git-menu-label { flex: 1; }
 .git-menu-arrow { width: var(--icon-size); height: var(--icon-size); flex: none; color: var(--muted); }

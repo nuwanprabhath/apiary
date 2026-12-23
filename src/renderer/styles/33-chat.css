@@ -382,7 +382,7 @@
   text-align: left;
   cursor: pointer;
 }
-.chat-model-option:hover, .chat-model-option:focus-visible { background: var(--hover); outline: none; }
+.chat-model-option:hover, .chat-model-option:focus-visible { background: var(--hover); outline: none; box-shadow: none; }
 .chat-model-option[aria-checked="true"] { background: var(--selected); }
 .chat-model-option svg { flex: none; width: var(--icon-size); height: var(--icon-size); }
 .chat-model-option-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }

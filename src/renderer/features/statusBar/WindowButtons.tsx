@@ -70,7 +70,7 @@ function WindowButton({ win, own }: { win: AppWindowInfo; own: boolean }): JSX.E
         className="window-button"
         data-testid="window-button"
         data-window={win.number}
-        data-glow={activity ?? undefined}
+        data-activity={activity ?? undefined}
         data-minimized={win.minimized ? 'true' : undefined}
         aria-pressed={own}
         aria-label={`Window ${String(win.number)}: ${win.title}${activity === null ? '' : ` (${ACTIVITY_TEXT[activity]})`}`}
@@ -80,6 +80,7 @@ function WindowButton({ win, own }: { win: AppWindowInfo; own: boolean }): JSX.E
         onFocus={show}
         onBlur={hide}
       >
+        {activity !== null && <span className="status-dot" data-status={activity} aria-hidden="true" />}
         <span className="window-button-label">{win.title}</span>
       </button>
       {anchor !== null && <WindowPreview win={win} activity={activity} anchor={anchor} />}
@@ -90,8 +91,8 @@ function WindowButton({ win, own }: { win: AppWindowInfo; own: boolean }): JSX.E
 /**
  * One button per Apiary window on this machine, as a taskbar has: the window you are in looks
  * pressed, a click brings another to the front from under whatever covers it, and hovering shows a
- * picture of it. A window whose Claude is working glows; one waiting for you glows the warning
- * colour. Nothing with a single window.
+ * picture of it. A window whose Claude is working or waiting for you has the sidebar's status dot
+ * before its name. Nothing with a single window.
  */
 export function WindowButtons(): JSX.Element | null {
   const windows = useAppWindows()

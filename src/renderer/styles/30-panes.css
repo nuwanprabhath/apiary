@@ -635,45 +635,29 @@ button.activity-indicator:focus-visible { outline: none; box-shadow: var(--focus
 
 /*
  * The window buttons at the left of the bar (features/statusBar/WindowButtons.tsx), one per Apiary
- * window, as a taskbar has: the window this is looks pressed, with a bar under it; the others have a
- * short line under them. What a window's Claude is doing glows on its button (`data-glow`, 05-ui.css).
+ * window, as a taskbar has: the window this is stands on a raised fill, the others are plain names.
+ * What a window's Claude is doing is the sidebar's own status dot before its name.
  */
-.window-buttons { display: flex; flex: 0 1 auto; align-items: center; gap: 2px; min-width: 0; margin-right: var(--space-sm); }
+.window-buttons { display: flex; flex: 0 1 auto; align-items: center; gap: var(--space-xs); min-width: 0; margin-right: var(--space-sm); }
 .window-button {
   display: inline-flex;
-  position: relative;
   flex: 0 1 auto;
   align-items: center;
-  gap: var(--space-xs);
+  gap: var(--space-sm);
   min-width: 0;
   max-width: 200px;
   height: calc(100% - var(--space-xs));
   padding: 0 var(--space-sm);
-  /* A box round each button, so a row of titles reads as buttons rather than a sentence. */
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: none;
+  border-radius: var(--radius-control);
   background: none;
   color: var(--muted);
   font: inherit;
   cursor: pointer;
 }
-.window-button::before {
-  content: '';
-  position: absolute;
-  bottom: 1px;
-  left: 50%;
-  width: 8px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--muted);
-  opacity: 0.6;
-  transform: translateX(-50%);
-  transition: width 120ms ease-out;
-}
 .window-button:hover { background: var(--hover); color: var(--text); }
 .window-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.window-button[aria-pressed="true"] { border-color: var(--muted); background: var(--selected); color: var(--text); }
-.window-button[aria-pressed="true"]::before { width: 40%; background: var(--accent); opacity: 1; }
+.window-button[aria-pressed="true"] { background: var(--selected); color: var(--text); }
 .window-button-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .window-button[data-minimized="true"] .window-button-label { font-style: italic; opacity: 0.7; }
 
@@ -829,16 +813,6 @@ button.activity-indicator:focus-visible { outline: none; box-shadow: var(--focus
 .tab-list-item:hover .tab-list-close,
 .tab-list-item[data-highlighted="true"] .tab-list-close { visibility: visible; }
 .tab-list-close svg { width: var(--icon-size-sm); height: var(--icon-size-sm); display: block; }
-.tab-list-row[aria-current="true"]::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: var(--space-xs);
-  bottom: var(--space-xs);
-  width: 2px;
-  border-radius: 1px;
-  background: var(--accent);
-}
 .tab-list-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab-list-row[aria-current="true"] .tab-list-title { font-weight: 600; }
 .tab-list-row[data-dragging="true"] { opacity: 0.5; }

@@ -59,3 +59,7 @@ html[data-material="glass"] .pet-bubble::before,
 html[data-material="glass"] .pet-bubble::after {
   background: var(--bg-popover);
 }
+
+/* A remote window keeps the accent across its whole bar, mixed into the window's own light. */
+html[data-material="glass"] .title-bar[data-remote="true"] { background: color-mix(in sRGB, var(--accent) 38%, var(--bg-window)); color: var(--text); }
+html[data-material="glass"] .title-bar[data-remote="true"] :is(.title-bar-title, .remote-badge, .remote-badge-icon, .menu-bar-item) { border-color: color-mix(in sRGB, var(--text) 40%, transparent); color: var(--text); }
