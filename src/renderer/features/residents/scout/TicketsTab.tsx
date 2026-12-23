@@ -5,7 +5,6 @@ import { readTicketBacklogShown, readTicketSectionCollapsed, writeTicketBacklogS
 import { ChevronIcon } from '../../../ui/icons/ChevronIcon'
 import { describeError } from '../../../ui/errors'
 import { RefreshIcon } from '../../../ui/icons'
-import { Switch } from '../../../ui/Switch'
 import { TicketRow } from './TicketRow'
 
 type Load = { kind: 'loading' } | { kind: 'ready'; list: TicketList | null } | { kind: 'failed'; message: string }
@@ -19,36 +18,26 @@ function rowMatches(row: Row, query: string): boolean {
   return row.title.toLowerCase().includes(q) || (row.note ?? '').toLowerCase().includes(q)
 }
 
-interface SectionProps { residentId: string; section: TicketSection; query: string; onAction: (a: TicketAction) => void }
+interface SectionProps { residentId: string; section: TicketSection; query: string; backlogShown: boolean; onAction: (a: TicketAction) => void }
 
-function Section({ residentId, section, query, onAction }: SectionProps): JSX.Element | null {
-  const switchKey = `${residentId}:${section.id}`
-  const [shown, setShown] = useState(() => readTicketBacklogShown(switchKey))
-  const [collapsed, setCollapsed] = useState(() => readTicketSectionCollapsed(switchKey))
+function Section({ residentId, section, query, backlogShown, onAction }: SectionProps): JSX.Element | null {
+  const foldKey = `${residentId}:${section.id}`
+  const [collapsed, setCollapsed] = useState(() => readTicketSectionCollapsed(foldKey))
   const searching = query.trim() !== ''
   const rows = section.rows.filter((r) => rowMatches(r, query))
-  const backlogged = searching || shown ? section.backlogged.filter((r) => rowMatches(r, query)) : []
+  const backlogged = searching || backlogShown ? section.backlogged.filter((r) => rowMatches(r, query)) : []
   if (searching && rows.length === 0 && backlogged.length === 0) return null
-  const toggle = (on: boolean): void => { setShown(on); writeTicketBacklogShown(switchKey, on) }
   const open = searching || !collapsed
-  const fold = (): void => { setCollapsed(!collapsed); writeTicketSectionCollapsed(switchKey, !collapsed) }
+  const fold = (): void => { setCollapsed(!collapsed); writeTicketSectionCollapsed(foldKey, !collapsed) }
   return (
     <section className="ticket-section" data-testid={`ticket-section-${section.id}`}>
-      <header className="ticket-section-head">
-        <h3 className="ticket-section-title">
-          <button type="button" className="ticket-section-toggle" data-testid={`ticket-section-toggle-${section.id}`} aria-expanded={open} onClick={fold}>
-            <ChevronIcon expanded={open} />
-            {section.title}
-          </button>
-          <span className="ticket-section-count" data-testid={`ticket-section-count-${section.id}`}>{section.rows.length}</span>
-        </h3>
-        {section.backlogged.length > 0 && (
-          <span className="ticket-backlog-switch">
-            <span aria-hidden="true">{`Show backlog (${String(section.backlogged.length)})`}</span>
-            <Switch checked={shown} label={`Show the backlog of ${section.title}`} onChange={toggle} testId={`ticket-backlog-switch-${section.id}`} />
-          </span>
-        )}
-      </header>
+      <h3 className="ticket-section-title">
+        <button type="button" className="ticket-section-toggle" data-testid={`ticket-section-toggle-${section.id}`} aria-expanded={open} onClick={fold}>
+          <ChevronIcon expanded={open} />
+          {section.title}
+        </button>
+        <span className="ticket-section-count" data-testid={`ticket-section-count-${section.id}`}>{section.rows.length}</span>
+      </h3>
       {!open ? null : rows.length === 0 && backlogged.length === 0
         ? <p className="proactive-empty">Nothing here now.</p>
         : (
@@ -75,7 +64,7 @@ function useLatest(): { take: () => number; isLatest: (n: number) => boolean } {
   return useRef({ take: () => ++asked.current, isLatest: (n: number) => mounted.current && n === asked.current }).current
 }
 
-function Body({ load, name, query, residentId, onAction }: { load: Load; name: string; query: string; residentId: string; onAction: (a: TicketAction) => void }): JSX.Element {
+function Body({ load, name, query, residentId, backlogShown, onAction }: { load: Load; name: string; query: string; residentId: string; backlogShown: boolean; onAction: (a: TicketAction) => void }): JSX.Element {
   if (load.kind === 'loading') return <p className="proactive-empty">{`Reading ${name}'s tickets…`}</p>
   if (load.kind === 'failed') return <p className="proactive-refusal" role="alert">{load.message}</p>
   if (load.list === null) return <p className="proactive-empty" data-testid="tickets-empty">{`${name} has no ticket list yet. It makes one on its next cycle.`}</p>
@@ -84,8 +73,19 @@ function Body({ load, name, query, residentId, onAction }: { load: Load; name: s
   return (
     <>
       {query.trim() !== '' && !anyMatch && <p className="proactive-empty">No ticket matches.</p>}
-      {sections.map((s) => <Section key={s.id} residentId={residentId} section={s} query={query} onAction={onAction} />)}
+      {sections.map((s) => <Section key={s.id} residentId={residentId} section={s} query={query} backlogShown={backlogShown} onAction={onAction} />)}
     </>
+  )
+}
+
+/** Shows or hides the backlogged tickets of every section at once; nothing when there are none. */
+function BacklogToggle({ count, shown, onToggle }: { count: number; shown: boolean; onToggle: () => void }): JSX.Element | null {
+  if (count === 0) return null
+  return (
+    <button type="button" className="tickets-backlog" aria-pressed={shown} aria-label="Show the backlog" title={shown ? 'Hide backlogged tickets' : 'Show backlogged tickets'} data-testid="tickets-backlog-toggle" onClick={onToggle}>
+      Backlog
+      <span className="ticket-section-count">{count}</span>
+    </button>
   )
 }
 
@@ -95,6 +95,7 @@ export function TicketsTab({ residentId, name }: { residentId: string; name: str
   const [reading, setReading] = useState(true)
   const [query, setQuery] = useState('')
   const [refusal, setRefusal] = useState<string | null>(null)
+  const [backlogShown, setBacklogShown] = useState(() => readTicketBacklogShown(residentId))
   const latest = useLatest()
   const read = useCallback((): void => {
     const n = latest.take()
@@ -113,6 +114,7 @@ export function TicketsTab({ residentId, name }: { residentId: string; name: str
       (e: unknown) => { if (latest.isLatest(n)) { setRefusal(describeError(e).message); setReading(false) } },
     )
   }
+  const backlogged = load.kind === 'ready' ? (load.list?.sections ?? []).reduce((n, s) => n + s.backlogged.length, 0) : 0
   return (
     <div className="tickets-tab" data-testid="tickets-tab">
       <div className="tickets-top">
@@ -120,18 +122,20 @@ export function TicketsTab({ residentId, name }: { residentId: string; name: str
           className="proactive-input tickets-search"
           type="text"
           aria-label="Search tickets"
-          placeholder="Search by number, title or note"
+          placeholder="Search tickets"
+          title="By number, title or note"
           value={query}
           data-testid="tickets-search"
           onChange={(e) => { setQuery(e.target.value) }}
           onKeyDown={(e) => { if (e.key === 'Escape' && query !== '') { e.stopPropagation(); setQuery('') } }}
         />
-        <button type="button" className="icon-button" aria-label="Refresh tickets" title="Refresh tickets" disabled={reading} data-testid="tickets-refresh" onClick={read}>
+        <BacklogToggle count={backlogged} shown={backlogShown} onToggle={() => { setBacklogShown(!backlogShown); writeTicketBacklogShown(residentId, !backlogShown) }} />
+        <button type="button" className="resident-icon-btn" aria-label="Refresh tickets" title="Refresh tickets" disabled={reading} data-testid="tickets-refresh" onClick={read}>
           <RefreshIcon />
         </button>
       </div>
       {refusal !== null && <p className="proactive-refusal" role="alert">{refusal}</p>}
-      <Body load={load} name={name} query={query} residentId={residentId} onAction={act} />
+      <Body load={load} name={name} query={query} residentId={residentId} backlogShown={backlogShown} onAction={act} />
     </div>
   )
 }

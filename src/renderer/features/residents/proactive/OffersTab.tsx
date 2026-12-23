@@ -3,6 +3,7 @@ import type { ChoiceTarget, Offer, OfferAction, OfferAnswer, ProactiveState, Rul
 import { formatMessageTime } from '@shared/time'
 import { ChoiceDetail } from './ChoiceDetail'
 import { answerOffer, ruleAction } from '../../../state/proactiveCommands'
+import { ChevronIcon } from '../../../ui/icons/ChevronIcon'
 import { describeError } from '../../../ui/errors'
 import { focusAskedFor } from '../../../ui/focusUnlessTyping'
 
@@ -14,6 +15,8 @@ function actionLabel(a: OfferAction): string {
     case 'askResident': return 'Ask a resident'
   }
 }
+
+const IMPORTANCE_LABEL: Record<Offer['importance'], string> = { urgent: 'Urgent', important: 'Important', minor: 'Minor' }
 
 function stateText(offer: Offer): string {
   const last = offer.answers.at(-1)
@@ -31,15 +34,12 @@ function stateText(offer: Offer): string {
   }
 }
 
-function Disclosure({ label, children }: { label: string; children: string }): JSX.Element {
-  const [open, setOpen] = useState(false)
+function WhyToggle({ open, onToggle }: { open: boolean; onToggle: () => void }): JSX.Element {
   return (
-    <div className="proactive-disclosure">
-      <button type="button" className="proactive-disclosure-toggle" aria-expanded={open} onClick={() => { setOpen(!open) }}>
-        {label} {open ? '▾' : '▸'}
-      </button>
-      {open && <p className="proactive-why">{children}</p>}
-    </div>
+    <button type="button" className="proactive-disclosure-toggle" aria-expanded={open} onClick={onToggle}>
+      Why
+      <ChevronIcon expanded={open} />
+    </button>
   )
 }
 
@@ -61,7 +61,7 @@ function EditField({ onSend, onCancel }: { onSend: (text: string) => void; onCan
   )
 }
 
-function Choices({ offer, targets }: { offer: Offer; targets: ChoiceTarget[] }): JSX.Element {
+function Choices({ offer, targets, why }: { offer: Offer; targets: ChoiceTarget[]; why: JSX.Element }): JSX.Element {
   // Two choices can share a kind, so the choice's place in the offer is its key, never its label.
   const slots = offer.choices.map((c, i) => ({ c, i, slot: `choice-${String(i)}` }))
   const [editing, setEditing] = useState(false)
@@ -79,8 +79,9 @@ function Choices({ offer, targets }: { offer: Offer; targets: ChoiceTarget[] }):
             <button key={slot} type="button" className="btn small" disabled={targets[i]?.resolved !== true} onClick={() => { send({ kind: 'choice', index: i }) }}>{`${String(i + 1)} ${actionLabel(c)}`}</button>
           ))
           : <button type="button" className="btn small primary" disabled={targets[0]?.resolved !== true} onClick={() => { send({ kind: 'yes' }) }}>Yes</button>}
-        <button type="button" className="btn small" onClick={() => { send({ kind: 'no' }) }}>No</button>
-        <button type="button" className="btn small" onClick={() => { setEditing(true) }}>Edit…</button>
+        <button type="button" className="btn small quiet" onClick={() => { send({ kind: 'no' }) }}>No</button>
+        <button type="button" className="btn small quiet" onClick={() => { setEditing(true) }}>Edit…</button>
+        {why}
       </div>
       {editing && <EditField onSend={(text) => { setEditing(false); send({ kind: 'edit', text }) }} onCancel={() => { setEditing(false) }} />}
       {refusal !== null && <p className="proactive-refusal" role="alert">{refusal}</p>}
@@ -89,22 +90,38 @@ function Choices({ offer, targets }: { offer: Offer; targets: ChoiceTarget[] }):
 }
 
 function OfferCard({ offer, targets }: { offer: Offer; targets: ChoiceTarget[] }): JSX.Element {
+  const [whyOpen, setWhyOpen] = useState(false)
+  const why = <WhyToggle open={whyOpen} onToggle={() => { setWhyOpen(!whyOpen) }} />
+  const waiting = offer.state === 'offered'
   return (
-    <article className="proactive-offer" data-importance={offer.importance} data-state={offer.state} data-testid={`offer-${offer.id}`}>
+    <article className="proactive-offer" data-waiting={waiting} data-importance={offer.importance} data-state={offer.state} data-testid={`offer-${offer.id}`}>
       <header className="proactive-offer-summary">{offer.summary}</header>
-      {offer.state === 'offered' ? <Choices offer={offer} targets={targets} /> : <p className="proactive-offer-state">{stateText(offer)}</p>}
-      <Disclosure label="Why">{offer.why}</Disclosure>
+      {waiting
+        ? (
+          <>
+            <p className="proactive-meta">{`${IMPORTANCE_LABEL[offer.importance]} · offered ${formatMessageTime(offer.createdAt)}`}</p>
+            <Choices offer={offer} targets={targets} why={why} />
+          </>
+        )
+        : (
+          <div className="proactive-settled">
+            <p className="proactive-offer-state">{stateText(offer)}</p>
+            {why}
+          </div>
+        )}
+      {whyOpen && <p className="proactive-why">{offer.why}</p>}
     </article>
   )
 }
 
 function SuggestionRow({ suggestion }: { suggestion: RuleSuggestion }): JSX.Element {
   return (
-    <article className="proactive-offer proactive-suggestion" data-testid={`suggestion-${suggestion.id}`}>
+    <article className="proactive-offer" data-waiting="true" data-testid={`suggestion-${suggestion.id}`}>
       <header className="proactive-offer-summary">{suggestion.question}</header>
+      <p className="proactive-meta">Suggested rule</p>
       <div className="proactive-actions">
         <button type="button" className="btn small primary" onClick={() => { ruleAction(suggestion.id, { kind: 'acceptSuggestion', suggestionId: suggestion.id }) }}>Yes</button>
-        <button type="button" className="btn small" onClick={() => { ruleAction(suggestion.id, { kind: 'rejectSuggestion', suggestionId: suggestion.id }) }}>No</button>
+        <button type="button" className="btn small quiet" onClick={() => { ruleAction(suggestion.id, { kind: 'rejectSuggestion', suggestionId: suggestion.id }) }}>No</button>
       </div>
     </article>
   )

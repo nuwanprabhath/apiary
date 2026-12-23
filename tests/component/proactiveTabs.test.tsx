@@ -44,15 +44,47 @@ describe("Regent's popup tabs", () => {
     expect(popup()!.querySelector('[role="tablist"]')).toBeNull()
   })
 
-  it("each tab has an info icon whose card says what the tab is, on hover and on focus", async () => {
+  it('one info button after the tabs says what the tab in front is, on hover and on keyboard focus', async () => {
     await open({})
-    expect(tab('goals').querySelector('.info-icon')).not.toBeNull()
-    await userEvent.hover(tab('offers'))
-    await until(() => document.querySelector('[data-testid="proactive-tab-info-offers"]')?.textContent === 'Things Regent offers to do for you. Nothing happens until you choose.')
-    await userEvent.unhover(tab('offers'))
-    await until(() => document.querySelector('[data-testid="proactive-tab-info-offers"]') === null)
+    const info = (): HTMLElement => document.querySelector<HTMLElement>('[data-testid="proactive-tab-info"]')!
+    const card = (id: string): string | undefined => document.querySelector(`[data-testid="proactive-tab-info-${id}"]`)?.textContent
+    expect(popup()!.querySelectorAll('[role="tab"] svg')).toHaveLength(0)
+    await userEvent.click(tab('offers'))
+    expect(info().getAttribute('aria-label')).toBe('About Offers')
+    await userEvent.hover(info())
+    await until(() => card('offers') === 'Things Regent offers to do for you. Nothing happens until you choose.')
+    await userEvent.unhover(info())
+    await until(() => card('offers') === undefined)
+    await userEvent.click(tab('activity'))
+    await userEvent.keyboard('{Tab}')
+    expect(document.activeElement).toBe(info())
+    await until(() => card('activity') === 'What Regent did on its own, and what it held back.')
+    // The other tabs' words are on the tabs themselves for a screen reader.
+    expect(tab('goals').getAttribute('aria-description')).toBe('What you asked Regent to watch for, and how far each has got.')
+  })
+
+  it('tabs that do not fit scroll, with the one in front in view', async () => {
+    await open({})
+    const row = document.querySelector<HTMLElement>('[data-testid="proactive-tabs"]')!
+    const inView = (el: HTMLElement): boolean => {
+      const [box, view] = [el.getBoundingClientRect(), row.getBoundingClientRect()]
+      return box.left >= view.left - 1 && box.right <= view.right + 1
+    }
+    await userEvent.click(tab('activity'))
+    row.style.maxWidth = '140px'
+    await until(() => row.scrollWidth > row.clientWidth && inView(tab('activity')))
+    expect(inView(tab('chat'))).toBe(false)
     tab('activity').focus()
-    await until(() => document.querySelector('[data-testid="proactive-tab-info-activity"]')?.textContent === 'What Regent did on its own, and what it held back.')
+    await userEvent.keyboard('{Home}')
+    await until(() => inView(tab('chat')))
+  })
+
+  it('the offer count is amber only when an open offer matters', async () => {
+    const fake = await open({ offers: [offer({ importance: 'minor' })] })
+    const count = (): HTMLElement => document.querySelector<HTMLElement>('[data-testid="proactive-offer-count"]')!
+    expect(count().dataset.needs).toBe('false')
+    fake.seedProactive({ offers: [offer()] })
+    await until(() => count().dataset.needs === 'true')
   })
 
   it('an offer shows its summary, Yes, No, Edit… and a Why that opens', async () => {

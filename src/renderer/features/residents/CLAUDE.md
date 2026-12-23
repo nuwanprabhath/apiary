@@ -53,6 +53,11 @@ Read with root CLAUDE.md and [`src/main/residents/CLAUDE.md`](../../../main/resi
   `SESSION_LINK_PREFIX` links into buttons) and the instant-match cards.
 - **Regent's tabs** (`proactive/`): `PopupTabs` puts Chat, Offers, Goals and Activity above Regent's
   popup body (any other kind gets the chat alone; the chat stays mounted, hidden, behind the others).
+  They are of the session tabs' family: the header and the tab row are the tray (`--resident-tray`), the
+  tab in front is the page (`--resident-sheet`). One info button (`TabInfo`) ends the row and explains the
+  tab in front; a row too narrow for its tabs scrolls with that one in view. Offers, goals and activity are
+  rows on the page: title, one muted meta line, body, actions. `data-waiting` puts an amber dot in the
+  margin of one that needs an answer.
   The selected tab is a `createLocalStore` keyed by resident id, so Regent's choice never resets Scout's.
   Reply buttons show only on the newest assistant message, so an old "reply `approve !1922`" is not
   clickable again after a reopen. Data is `state/proactiveStore.ts` (`useProactive`,
@@ -62,17 +67,17 @@ Read with root CLAUDE.md and [`src/main/residents/CLAUDE.md`](../../../main/resi
   Activity also lists the newest messages Regent sent to sessions and what became of each (`SentMessages.tsx`, from
   `ProactiveState.messages`, which main fills whether or not proactive mode is on).
 - **Scout's Tickets tab** (`scout/`): a status with `hasTickets` gets Chat | Tickets from the same
-  `PopupTabs` (which picks the tab set from the status, never from a kind other than Regent's, and
-  keeps the info card only for the resident it opened on). `TicketsTab` loads through
-  `state/residentTickets.ts` (returned policy, errors inline), re-reads on its refresh button and
-  replaces the list with each action's answer; only the newest answer is applied. Search matches the
-  number (with or without `#`), title or note across every section, backlogged tickets included;
-  every backlogged ticket carries a "Backlog" tag. Each section's "Show backlog" switch is
-  remembered per resident and section in `uiState` (`readTicketBacklogShown`). A row is two lines:
-  `#iid` (opened with `openReferenceLink`) and the title, never tka's list number (tka resolves `2.1`
-  from its last markdown listing, so it could name another ticket in the chat); then the tags (pool, type, size)
-  and why, with the note pencil and the archive button. A note edits in place (`focusAskedFor`):
-  Enter or blur saves, Escape cancels, empty clears. The search box never takes focus.
+  `PopupTabs` (which picks the tab set from the status, never from a kind other than Regent's). `TicketsTab`
+  loads through `state/residentTickets.ts` (returned policy, errors inline), re-reads on its refresh button
+  and replaces the list with each action's answer; only the newest answer is applied. Search matches the
+  number (with or without `#`), title or note across every section, backlogged tickets included. The
+  toolbar's Backlog toggle shows them in every section and is remembered per resident in `uiState`
+  (`readTicketBacklogShown`). A row is `#iid` (opened with `openReferenceLink`) in a column of its own and
+  the title on one line, never tka's list number (tka resolves `2.1` from its last markdown listing, so it
+  could name another ticket in the chat); then its facts (`ticketFacts`, "Backlog" first) and reasons as
+  one cut line, with the archive button always there and the note pencil on hover or focus, in room kept
+  for it. The title opens the row: whole title, a reason a line, whole note. A note edits in place
+  (`focusAskedFor`): Enter or blur saves, Escape cancels, empty clears. The search box never takes focus.
   Styles: `.ticket-*` in `styles/36-residents.css`.
 - **Tests.** `tests/component/scoutTickets.test.tsx`, `tests/component/ui/scoutTickets.ui.test.tsx`, `tests/component/proactiveTabs.test.tsx`, `tests/component/ui/proactiveTabs.ui.test.tsx`, `tests/component/residentBadge.test.tsx`, `tests/component/residentReorder.test.tsx`, `tests/component/residentPopup.test.tsx`,
   `tests/component/residentHoverCard.test.tsx`, and the UI scenarios in

@@ -1,5 +1,6 @@
 import { type JSX, useState } from 'react'
 import { actionText, type ChoiceTarget, type OfferAction } from '@shared/domain/proactive'
+import { ChevronIcon } from '../../../ui/icons/ChevronIcon'
 
 /** Longer than this, the block starts short and says "Show all". */
 const SHORT = 280
@@ -26,7 +27,8 @@ function Body({ text }: { text: string }): JSX.Element {
       <pre className="proactive-choice-body" data-expanded={all || !long} tabIndex={0} aria-label="The full text this choice sends">{text}</pre>
       {long && (
         <button type="button" className="proactive-disclosure-toggle" aria-expanded={all} onClick={() => { setAll(!all) }}>
-          {all ? 'Show less ▾' : `Show all ${String(text.length)} characters ▸`}
+          {all ? 'Show less' : `Show all ${String(text.length)} characters`}
+          <ChevronIcon expanded={all} />
         </button>
       )}
     </>

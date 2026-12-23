@@ -79,7 +79,7 @@ function RestartButton({ resident }: { resident: ResidentStatus }): JSX.Element 
 }
 
 function Header({ resident, onPointerDown }: { resident: ResidentStatus; onPointerDown: (e: React.PointerEvent<HTMLElement>) => void }): JSX.Element {
-  const doing = resident.state === 'working' ? (resident.activity ?? 'Working…') : resident.state
+  const doing = resident.state === 'working' ? (resident.activity ?? 'Working…') : resident.state === 'asleep' ? 'Asleep' : 'Idle'
   return (
     <div
       className="resident-popup-header"
@@ -145,6 +145,7 @@ function Panel({ resident, onOpenSettings }: { resident: ResidentStatus; onOpenS
   useEffect(() => {
     if (flagged) markResidentSeen(resident.id)
   }, [flagged, resident.id])
+  const notice = resident.setupNeeded === null ? null : <SetupBanner text={resident.setupNeeded} onOpenSettings={() => { onOpenSettings('residents') }} />
 
   return (
     <FloatingPanel
@@ -158,10 +159,9 @@ function Panel({ resident, onOpenSettings }: { resident: ResidentStatus; onOpenS
       <div className="resident-popup-edge" data-edge="top" data-testid="resident-popup-resize-top" onPointerDown={handle('top')} />
       <div className="resident-popup-edge" data-edge="corner" data-testid="resident-popup-resize-corner" onPointerDown={handle('corner')} />
       <Header resident={resident} onPointerDown={handle('move')} />
-      {resident.setupNeeded !== null && <SetupBanner text={resident.setupNeeded} onOpenSettings={() => { onOpenSettings('residents') }} />}
       {resident.enabled
         ? (
-          <PopupTabs resident={resident} chat={(
+          <PopupTabs resident={resident} notice={notice} chat={(
             <>
             <ResidentConversation resident={resident} messages={messages} hits={hits} onOpen={openSession} onOpenImage={setLightbox} onReply={send} draft={draft} onDraft={setDraft} onExample={(text) => { setDraft(text); setFocusTick((n) => n + 1) }} />
             {error !== null && <div className="resident-popup-error" role="alert">{error}</div>}
@@ -171,10 +171,13 @@ function Panel({ resident, onOpenSettings }: { resident: ResidentStatus; onOpenS
           )} />
         )
         : (
+          <>
+          {notice}
           <div className="resident-popup-body resident-off">
             <p>{resident.name} is off.</p>
             <button type="button" className="btn small" onClick={() => { onOpenSettings('residents') }}>Enable in Settings</button>
           </div>
+          </>
         )}
       {lightbox !== null && <ImageLightbox src={lightbox} onClose={() => { setLightbox(null) }} />}
     </FloatingPanel>

@@ -249,7 +249,7 @@ export function ResidentConversation({ resident, messages: all, hits, onOpen, on
           <div className="resident-empty">
             <p>Ask {resident.name} to find a session, or to answer from them.</p>
             {EXAMPLES.map((text) => (
-              <button key={text} type="button" className="btn small resident-example" onClick={() => { onExample(text) }}>{text}</button>
+              <button key={text} type="button" className="resident-example" onClick={() => { onExample(text) }}>{text}</button>
             ))}
           </div>
         )

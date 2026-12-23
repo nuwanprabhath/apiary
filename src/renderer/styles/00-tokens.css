@@ -141,7 +141,7 @@
   /* From 58 px the orbs and words are larger, so in a narrow window the pills give up more room. */
   --resident-pill-max-large: clamp(130px, (100vw - 700px) / 2, 340px);
   --resident-unread-size: 6px;
-  --resident-popup-header-height: 36px;
+  --resident-popup-header-height: 40px;
   --resident-popup-min-width: 320px;
   --resident-popup-min-height: 280px;
   /* The popup's resize grips: its left and top edges, and the corner where they meet. */

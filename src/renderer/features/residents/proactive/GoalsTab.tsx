@@ -7,7 +7,7 @@ function GoalCard({ goal }: { goal: Goal }): JSX.Element {
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(goal.title)
   return (
-    <article className="proactive-offer proactive-goal" data-status={goal.status} data-testid={`goal-${goal.id}`}>
+    <article className="proactive-offer" data-waiting={goal.status === 'inferred'} data-status={goal.status} data-testid={`goal-${goal.id}`}>
       <header className="proactive-offer-summary">{goal.title}</header>
       <p className="proactive-offer-state">
         {goal.status === 'inferred' ? 'Regent thinks this is a goal of yours' : 'Confirmed'}
@@ -32,8 +32,8 @@ function GoalCard({ goal }: { goal: Goal }): JSX.Element {
             {goal.status === 'inferred'
               ? <button type="button" className="btn small primary" onClick={() => { goalAction(goal.id, { kind: 'confirm' }) }}>Confirm</button>
               : <button type="button" className="btn small" onClick={() => { goalAction(goal.id, { kind: 'done' }) }}>Done</button>}
-            <button type="button" className="btn small" onClick={() => { setEditing(true) }}>Edit</button>
-            <button type="button" className="btn small" onClick={() => { goalAction(goal.id, { kind: 'dismiss' }) }}>Dismiss</button>
+            <button type="button" className="btn small quiet" onClick={() => { setEditing(true) }}>Edit</button>
+            <button type="button" className="btn small quiet" onClick={() => { goalAction(goal.id, { kind: 'dismiss' }) }}>Dismiss</button>
           </div>
         )}
     </article>

@@ -29,7 +29,7 @@ async function openTickets(list = LONG): Promise<void> {
 describe("Scout's Tickets tab", () => {
   it('sections with notes, long text and a backlogged row shown', async () => {
     await openTickets()
-    await userEvent.click(q('ticket-backlog-switch-data-loss')!)
+    await userEvent.click(q('tickets-backlog-toggle')!)
     await until(() => q('ticket-1200') !== null)
     await reviewUi('scout tickets tab', { widths: [620, 1000], within: popup })
   })
@@ -39,6 +39,14 @@ describe("Scout's Tickets tab", () => {
     await userEvent.fill(q('tickets-search')!, 'vendor')
     await until(() => q('ticket-1500') === null && q('ticket-1200') !== null)
     await reviewUi('scout tickets search', { widths: [620, 1000], within: popup })
+  })
+
+  it('a ticket opened: all of its title, its reasons and its note, the pointer on another row', async () => {
+    await openTickets()
+    await userEvent.click(q('ticket-title-2368')!)
+    await until(() => q('ticket-title-2368')!.getAttribute('aria-expanded') === 'true')
+    const hover = async (): Promise<void> => { await userEvent.hover(q('ticket-2400')!) }
+    await reviewUi('scout ticket open', { widths: [620, 1000], within: popup, open: hover })
   })
 
   it('one section folded', async () => {
