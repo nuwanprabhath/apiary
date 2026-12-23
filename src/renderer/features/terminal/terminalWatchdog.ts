@@ -50,6 +50,8 @@ export function createStallWatchdog(
   const disposeRender = term.onRender(() => { lastRenderAt = performance.now() })
   let watch: number | null = null
   let lastDataAt = 0
+  /** A check ended while the terminal was out of view, so it said nothing: look again once the window is in front. */
+  let unseen = false
   const check = (): void => {
     if (watch !== null || disposed) return
     const stallMs = testSeams().terminalStallMs ?? STALL_MS
@@ -61,7 +63,7 @@ export function createStallWatchdog(
     watch = window.setTimeout(() => {
       watch = null
       if (disposed) return
-      if (!inView(host())) { again(); return }
+      if (!inView(host())) { unseen = true; again(); return }
       if (!parsed) { rebuild({ parsed }); return }
       // xterm pauses its renderer while it believes it is off screen, and then never draws again.
       const askedAt = performance.now()
@@ -70,16 +72,26 @@ export function createStallWatchdog(
         watch = null
         if (disposed) return
         if (inView(host()) && lastRenderAt < askedAt) { rebuild({ parsed, rendered: false }); return }
+        if (!inView(host())) unseen = true
         again()
       }, Math.min(REDRAW_MS, stallMs))
     }, stallMs)
   }
+  const lookAgain = (): void => {
+    if (!unseen || document.visibilityState !== 'visible') return
+    unseen = false
+    check()
+  }
+  window.addEventListener('focus', lookAgain)
+  document.addEventListener('visibilitychange', lookAgain)
   return {
     noteData: () => { lastDataAt = performance.now() },
     check,
     dispose: () => {
       disposed = true
       if (watch !== null) window.clearTimeout(watch)
+      window.removeEventListener('focus', lookAgain)
+      document.removeEventListener('visibilitychange', lookAgain)
       disposeRender.dispose()
     },
   }

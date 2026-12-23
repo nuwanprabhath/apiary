@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.125.3] - 2026-12-24
+
+### Fixed
+
+- **A terminal that stopped drawing while its window was behind another now recovers.** Apiary checks a terminal that
+  has stopped showing new output and rebuilds it, but a check made while the window was hidden was never made again.
+  It now runs as soon as the window is back in front.
+
 ## [1.125.2] - 2026-12-24
 
 ### Fixed

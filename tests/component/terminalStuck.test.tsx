@@ -34,6 +34,21 @@ const screen = (): string => page.getByTestId('terminal-session').element().quer
 
 const logged = (fake: FakeApiary): string[] => fake.callsTo('logWrite').map((args) => args[2] as string)
 
+/** Wedges the xterm on screen the way an exception inside its parse loop does: from here on, writes
+ *  are taken and never parsed, and their callbacks never run. */
+function wedgeTheViewOnScreen(): void {
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- captured to call with the real `this`
+  const realWrite = Terminal.prototype.write
+  let wedged: Terminal | null = null
+  vi.spyOn(Terminal.prototype, 'write').mockImplementation(function (this: Terminal, data, callback) {
+    // The first xterm to write after this point is the one on screen; it is the one wedged.
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- remembering which instance, not calling through it
+    wedged ??= this
+    if (this === wedged) return
+    realWrite.call(this, data, callback)
+  })
+}
+
 describe('a terminal that stops drawing', () => {
   afterEach(() => { vi.restoreAllMocks(); setTestSeams({ terminalStallMs: undefined }) })
 
@@ -59,24 +74,34 @@ describe('a terminal that stops drawing', () => {
     fake.emit('ptyData', asPtyId(ptyId), 'BEFORE\r\n')
     await until(() => screen().includes('BEFORE'))
 
-    // Wedge this view's xterm the way an exception inside its parse loop does: from here on,
-    // writes are taken and never parsed, and their callbacks never run.
-    // eslint-disable-next-line @typescript-eslint/unbound-method -- captured to call with the real `this`
-    const realWrite = Terminal.prototype.write
-    let wedged: Terminal | null = null
-    vi.spyOn(Terminal.prototype, 'write').mockImplementation(function (this: Terminal, data, callback) {
-      // The first xterm to write after this point is the one on screen; it is the one wedged.
-      // eslint-disable-next-line @typescript-eslint/no-this-alias -- remembering which instance, not calling through it
-      wedged ??= this
-      if (this === wedged) return
-      realWrite.call(this, data, callback)
-    })
+    wedgeTheViewOnScreen()
     fake.emit('ptyData', asPtyId(ptyId), 'NEVER_DRAWN\r\n')
 
-    await until(() => logged(fake).includes('terminal stopped drawing; rebuilt it'))
+    // Three timers in a row, which a machine with little processor time to give stretches past the default wait.
+    await until(() => logged(fake).includes('terminal stopped drawing; rebuilt it'), 8000)
     // The rebuilt view is a fresh xterm on the same pty, and it draws.
     fake.emit('ptyData', asPtyId(ptyId), 'AFTER_REBUILD\r\n')
     await until(() => screen().includes('AFTER_REBUILD'), 8000)
     expect(screen()).not.toContain('NEVER_DRAWN')
+  })
+
+  it('rebuilds a view that stopped while the window was behind another, once it is in front again', async () => {
+    setTestSeams({ terminalStallMs: 100 })
+    const { fake } = await renderApp()
+    const ptyId = await openClaudeTerminal(fake)
+    fake.emit('ptyData', asPtyId(ptyId), 'BEFORE\r\n')
+    await until(() => screen().includes('BEFORE'))
+
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+    wedgeTheViewOnScreen()
+    fake.emit('ptyData', asPtyId(ptyId), 'NEVER_DRAWN\r\n')
+    // The check looks at whether the window is in front, and leaves a view that is not alone.
+    const looked = focus.mock.calls.length
+    await until(() => focus.mock.calls.length >= looked + 2, 8000)
+    expect(logged(fake)).not.toContain('terminal stopped drawing; rebuilt it')
+
+    focus.mockReturnValue(true)
+    window.dispatchEvent(new Event('focus'))
+    await until(() => logged(fake).includes('terminal stopped drawing; rebuilt it'), 8000)
   })
 })
