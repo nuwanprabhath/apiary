@@ -390,8 +390,12 @@ describe('a resident on one account', () => {
     const base = deps({ session: () => ({ title: 'Some session' }) })
     if (base.knowledge === null) throw new Error('no knowledge')
     const knowledge: SessionKnowledge = { ...base.knowledge, find: async () => [hit(SESSION), hit(OTHER)] }
-    return { ...base, ...scopeToAccount({ session: (id) => base.session(id), knowledge }, (id) => id === SESSION) }
+    return { ...base, ...scopeToAccount({ session: (id) => base.session(id), sessionsStarting: () => [SESSION, OTHER], knowledge }, (id) => id === SESSION) }
   }
+
+  it('does not make a short id whole with a session of another account', () => {
+    expect(scoped().sessionsStarting?.('99999999')).toEqual([SESSION])
+  })
 
   it('cannot read, list topics of or find a session of another account', async () => {
     const read = await call('read_session', { sessionId: OTHER }, scoped())

@@ -228,8 +228,17 @@ export type ResidentTurnOrigin = 'user' | 'slack' | 'note' | 'cycle' | 'own' | '
 export const isPersonsTurn = (origin: ResidentTurnOrigin): boolean => origin === 'user' || origin === 'slack'
 
 /** A finished turn of a resident, with its final assistant text ('' for none). */
-/** One refused or failed tool call of a resident (`ResidentService.onRefusal`); `novel` when its tool and wording are new since Apiary started. */
-export interface ResidentRefused { residentId: string; tool: string; text: string; novel: boolean }
+/** One refused or failed tool call of a resident, told when its turn ends (`ResidentService.onRefusal`). */
+export interface ResidentRefused {
+  residentId: string
+  tool: string
+  text: string
+  /** Its tool and wording are new since Apiary started. */
+  novel: boolean
+  /** The same tool worked later in the turn: the resident put the call right itself. */
+  recovered: boolean
+}
+export type ToolRefused = Omit<ResidentRefused, 'residentId'>
 
 export interface ResidentTurn {
   residentId: string

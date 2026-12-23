@@ -9,7 +9,7 @@ import { ResidentHistory } from './residentHistory'
 import { newTurn, type Turn } from './residentTurn'
 import { residentFlags, type ResidentLaunch } from './residentFlags'
 import { updateAttention } from './updateAttention'
-import { type CardAnswer, type ResidentMessage, type ResidentPermissionRequest, type ResidentRefusal, type ResidentTurnOrigin } from '@shared/domain/residents'
+import { type CardAnswer, type ResidentMessage, type ResidentPermissionRequest, type ResidentRefusal, type ResidentTurnOrigin, type ToolRefused } from '@shared/domain/residents'
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { DeathCause, ProcessIsolation } from '../exec/processIsolation'
 import type { LoginShellSpawn } from '../exec/spawnLoginShell'
@@ -51,8 +51,8 @@ export interface ResidentChatDeps {
   onKilled?: (cause: DeathCause) => void
   /** Its claude reported the account's limits (`rate_limit_event`). */
   onLimits?: (limits: ReportedLimits) => void
-  /** One of its own tool calls came back refused or failed; `novel` when its tool and wording were not seen before. */
-  onToolError?: (e: { tool: string; text: string; novel: boolean }) => void
+  /** One of its own tool calls came back refused or failed; told when the turn ends. */
+  onToolError?: (e: ToolRefused) => void
 }
 
 /**
@@ -340,7 +340,7 @@ export class ResidentChat {
     const own = line.parent_tool_use_id === null || line.parent_tool_use_id === undefined
     if (line.type === 'stream_event' && own) { this.openOwnTurn(); this.streamed(line.event); return }
     if (line.type === 'assistant' && own) { this.openOwnTurn(); this.assistant(line); return }
-    if (line.type === 'user' && own) for (const e of this.refused.results(line.message, Date.now())) this.deps.onToolError?.(e)
+    if (line.type === 'user' && own) this.refused.results(line.message, Date.now())
     const replayed = replayedTextsOf(line)
     if (replayed !== null) { this.takenIn(replayed); return }
     if (line.type !== 'result' || isNoticeResult(line)) return
@@ -422,7 +422,7 @@ export class ResidentChat {
     if (turn === null) return
     this.turn = null
     this.activityText = null
-    this.refused.clear()
+    for (const e of this.refused.endTurn()) this.deps.onToolError?.(e)
     if (this.emitTimer !== null) { clearTimeout(this.emitTimer); this.emitTimer = null }
     const text = turnEndText(turn.message.text, note)
     this.lastActive = Date.now()

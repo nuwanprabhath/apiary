@@ -106,6 +106,7 @@ export function createResidents(o: {
       const found = o.store.getSession(id)
       return found === null || found.archived ? null : { title: found.title ?? found.firstPrompt ?? 'Untitled session' }
     },
+    sessionsStarting: (start) => o.store.sessionIdsStarting(start, SHORT_ID_MATCHES),
     knowledge: o.knowledge.service,
   }, residentSees({
     readOtherAccounts: () => o.settingsService.get().readOtherAccounts,
@@ -133,6 +134,7 @@ export function createResidents(o: {
       ...(o.ciJobs !== undefined ? { ciJobs: o.ciJobs } : {}),
       ...(o.escalations !== undefined ? { escalations: () => o.escalations?.control ?? null } : {}),
       session: scoped.session,
+      sessionsStarting: scoped.sessionsStarting,
       isRunning: (id) => {
         const state = o.service.chat.state(id)
         return (state !== null && state.status !== 'exited') || o.service.chat.terminalsOf(id).length > 0
@@ -165,17 +167,23 @@ export function residentSees(o: {
   return (id) => o.readOtherAccounts() || o.accountOf(id) === o.defaultId()
 }
 
+/** Asked for this many sessions with one short id: enough to say it fits several. */
+const SHORT_ID_MATCHES = 20
+
+type ScopedLookups = Required<Pick<ToolDeps, 'session' | 'sessionsStarting'>> & { knowledge: SessionKnowledge }
+
 /**
  * The session lookups a resident's tools reach, narrowed to the sessions `sees` lets through: one
  * it may not see is an unknown id to `session`, has no topics, cannot be read and is never found.
  */
 export function scopeToAccount(
-  o: { session: ToolDeps['session']; knowledge: SessionKnowledge },
+  o: ScopedLookups,
   sees: (id: SessionId) => boolean,
-): { session: ToolDeps['session']; knowledge: SessionKnowledge } {
+): ScopedLookups {
   const { knowledge } = o
   return {
     session: (id) => (sees(asSessionId(id)) ? o.session(id) : null),
+    sessionsStarting: (start) => o.sessionsStarting(start).filter((id) => sees(asSessionId(id))),
     knowledge: {
       find: async (query, limit) => (await knowledge.find(query, limit)).filter((hit) => sees(hit.sessionId)),
       topics: async (id) => (sees(id) ? knowledge.topics(id) : []),

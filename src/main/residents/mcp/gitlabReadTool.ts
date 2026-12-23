@@ -28,7 +28,7 @@ function parseRead(a: Record<string, unknown>): GitlabReadRequest | string {
 
 export const GITLAB_READ_TOOL: Tool = tool<GitlabReadRequest>({
   name: 'gitlab_read', capability: 'gitlab.read',
-  description: `Read GitLab (GET only). A full URL, a raw group/project and a missing leading slash are fixed for you. An answer over 20,000 characters is cut and says so: read part of it with search, fromLine or fields, which work together. Readable, one example each: ${READ_LIST}. Nothing else.`,
+  description: `Read GitLab (GET only). A full URL, a raw group/project and a missing leading slash are fixed for you. An answer over 20,000 characters is cut and says so: read part of it with search, fromLine or fields, which work together. Readable, with all below them: ${READ_LIST}. Never variables, artifacts, hooks, keys or tokens.`,
   inputSchema: {
     type: 'object',
     properties: {

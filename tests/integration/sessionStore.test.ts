@@ -37,6 +37,16 @@ beforeEach(() => {
 afterEach(() => { store.close(); rmSync(dir, { recursive: true, force: true }) })
 
 describe('SessionStore', () => {
+  it('finds the sessions an id written short fits, never a deleted one', () => {
+    const ids = ['a0c3ffac-1', 'a0c3ffac-2', 'a0c3ffad-1', 'a0c3ffac-3']
+    store.syncProject(project('/p'))
+    store.syncSessions('/p', ids.map((id) => meta(id, '/p')))
+    store.setArchived('a0c3ffac-3', true)
+    expect(store.sessionIdsStarting('a0c3ffac', 9)).toEqual(['a0c3ffac-1', 'a0c3ffac-2'])
+    expect(store.sessionIdsStarting('a0c3ffac', 1)).toHaveLength(1)
+    expect(store.sessionIdsStarting('b', 9)).toEqual([])
+  })
+
   it('stores projects and sessions, hidden until imported', () => {
     store.syncProject(project('/home/nuwan/app'))
     store.syncSessions('/home/nuwan/app', [meta('s1', '/home/nuwan/app')])

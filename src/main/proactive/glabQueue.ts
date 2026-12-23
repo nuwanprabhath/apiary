@@ -19,7 +19,7 @@ const OWN_RETRIES_KEPT = 200
 const ID = GITLAB_PROJECT_SEGMENT
 const QUERY_STRING = '(?:\\?[A-Za-z0-9_=&%.,\\[\\]-]*)?'
 /** The only REST reads the feature makes: what `gitlab_read` offers, and the job list the watchers page through. */
-const READ_PATHS: RegExp[] = [...GITLAB_READ_SHAPES.map((x) => x.path), `/projects/${ID}/jobs`].map((path) => new RegExp(`^${path}${QUERY_STRING}$`))
+const READ_PATHS: RegExp[] = [...GITLAB_READ_SHAPES, `/projects/${ID}/jobs`].map((path) => new RegExp(`^${path}${QUERY_STRING}$`))
 const TRACE_LINES = 300
 const METHOD_TRICK = /(^|\s)-(X|-method|f|F|-field|-raw-field)\b/
 const CLIMBING = /\.\.|%2e/i

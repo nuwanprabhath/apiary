@@ -13,6 +13,7 @@ import type { ResidentCapability } from '../kinds'
 import type { ResidentApproval, ResidentUserActions } from '../kindTypes'
 import type { ResidentSpace } from '../residentSpace'
 import type { DeskControls } from './deskControl'
+import { withFullIds } from './fullIds'
 
 /** What a tool answers: text for the model, and whether it is an error the model should see as one. */
 export interface ToolResult {
@@ -26,6 +27,8 @@ export interface ToolDeps {
   knowledge: SessionKnowledge | null
   /** A session Apiary knows (in the session store, not deleted), by id; null for any other id. */
   session(id: string): { title: string } | null
+  /** The ids of the sessions `session` knows that start with this, a few at most; absent in a test of other tools. */
+  sessionsStarting?(start: string): string[]
   /** Whether the session has a chat or a terminal running; absent where nothing can tell. */
   isRunning?(id: SessionId): boolean
   /** Asks the windows to show the session (`openSessionRequested`). */
@@ -198,7 +201,9 @@ export function tool<A>(spec: ToolSpec<A>): Tool {
   return {
     ...listing,
     call: async (args, call, deps) => {
-      const parsed = parse(isRecord(args) ? args : {})
+      const whole = withFullIds(spec.name, isRecord(args) ? args : {}, deps)
+      if (typeof whole === 'string') return fail(whole)
+      const parsed = parse(whole)
       if (typeof parsed === 'string') return fail(parsed)
       return run(parsed, call, deps)
     },

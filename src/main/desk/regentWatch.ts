@@ -17,7 +17,8 @@ const code = (text: string): string => `\`${text.replace(/`/g, "'")}\``
 
 /**
  * While the person is on holiday, Apiary watches Regent for them, since Regent is their only link and
- * cannot report its own failures: a new kind of refused or failed tool call (not a command's own exit code, nor the turn guard at work), a setup problem (node
+ * cannot report its own failures: a kind of refused or failed tool call it did not put right in the
+ * same turn (not a command's own exit code, nor the turn guard at work), a setup problem (node
  * missing, signed out), or no finished turn for hours on duty each become one line in the owner's
  * Slack channel. Each problem is said once per Apiary run, at most `WATCH_POSTS_PER_DAY` a day.
  */
@@ -44,9 +45,11 @@ export function regentWatchWith(clock: { now: () => number; everyMs: number }) {
     }
 
     const offRefused = residents.onRefusal((e: ResidentRefused) => {
-      if (!e.novel || e.residentId !== regent()?.id || isPlainExit(e.tool, e.text) || isTurnGuardRefusal(e.text)) return
+      if (e.residentId !== regent()?.id || isPlainExit(e.tool, e.text) || isTurnGuardRefusal(e.text)) return
+      // Another path read later does not make up for the one refused, so a read never counts as put right.
+      if (e.recovered && apiaryToolName(e.tool) !== 'gitlab_read') return
       const reason = refusalReason(e.text)
-      say(`refused\n${e.tool}\n${reason}`, `a call to ${code(apiaryToolName(e.tool))} came back refused or failed: ${code(refusalWording(e.text))}. If Regent keeps hitting this, that part of its job waits until you are back.`)
+      say(`refused\n${e.tool}\n${reason}`, `a call to ${code(apiaryToolName(e.tool))} came back refused or failed, and it did not get it to work in that turn: ${code(refusalWording(e.text))}.`)
     })
 
     const offTurn = residents.onTurnEnded((e) => { if (e.residentId === regent()?.id) lastTurnAt = clock.now() })

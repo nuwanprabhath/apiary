@@ -19,6 +19,7 @@ const asked: GitlabReadRequest[] = []
 const deps = {
   residents: { currentOrigin: () => 'user', kindOf: () => 'regent' },
   proactive: () => ({
+    goals: { all: () => [] },
     offer: (i: NewOfferInput) => { offered.push(i); return { offer: { id: 'o1' } as Offer, outcome: 'waiting' as const } },
     gitlabRead: async (ask: GitlabReadRequest) => { reads.push(ask.path); asked.push(ask); return '{}' },
   }),
@@ -190,8 +191,20 @@ describe('gitlab_read normalises the path', () => {
     reads.length = 0
     for (const path of paths) expect((await call(readTool, { path })).isError).toBe(false)
     expect(reads).toEqual(paths)
-    // What can hold a secret stays shut.
-    for (const path of ['/pipelines/5/variables', '/variables', '/hooks', '/deploy_keys', '/access_tokens', '/triggers', '/issues/12/notes/9/award_emoji']) expect((await call(readTool, { path: P + path })).isError).toBe(true)
+  })
+  it('reads whatever else is below those, so a new path is not refused one by one', async () => {
+    for (const path of ['/issues/12/notes/9/award_emoji', '/merge_requests/3/reviewers', '/merge_requests/3/diffs?page=2', '/pipelines/5/test_report', '/jobs/9', '/repository/contributors', '/repository/files/a%2Fb.json/blame?ref=main', '/milestones/4/issues', '/labels', '/environments/2', '/deployments?environment=prod']) {
+      expect((await call(readTool, { path: P + path })).text).not.toContain('not one gitlab_read may read')
+    }
+  })
+  it('never reads what can hold a secret, an archive, or a path that climbs out', async () => {
+    reads.length = 0
+    for (const path of ['', '/variables', '/variables/KEY', '/hooks', '/hooks/1', '/deploy_keys', '/deploy_tokens', '/access_tokens', '/triggers', '/integrations', '/services', '/secure_files', '/remote_mirrors', '/export', '/members', '/terraform/state/x',
+      '/pipelines/5/variables', '/pipelines/5/variables?per_page=1', '/pipeline_schedules/7/variables', '/jobs/9/artifacts', '/jobs/9/artifacts/a.txt', '/jobs/artifacts/main/download', '/repository/archive', '/repository/archive.zip?sha=main', '/issues/../variables', '/issues/%2e%2e/variables', '/issues//variables']) {
+      expect((await call(readTool, { path: P + path })).isError).toBe(true)
+    }
+    for (const path of ['/user', '/personal_access_tokens', '/groups/1/variables', '/admin/ci/variables', '/runners/all', '/runners/42/managers']) expect((await call(readTool, { path })).isError).toBe(true)
+    expect(reads).toEqual([])
   })
   it('hands on the part of the answer asked for, and says what is wrong with one it cannot read', async () => {
     asked.length = 0

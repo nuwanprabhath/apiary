@@ -1,4 +1,4 @@
-import type { ResidentConfig, ResidentMessage, ResidentTurnOrigin } from '@shared/domain/residents'
+import type { ResidentConfig, ResidentMessage, ResidentTurnOrigin, ToolRefused } from '@shared/domain/residents'
 import type { ReportedLimits } from '../chat/rateLimits'
 import type { LoginShellSpawn } from '../exec/spawnLoginShell'
 import type { DeathCause, ProcessIsolation } from '../exec/processIsolation'
@@ -32,7 +32,7 @@ export interface ResidentHost {
   onTurnEnded: (r: Resident, origin: ResidentTurnOrigin, text: string, quiet: string | null, loginRefused: boolean) => void
   /** A resident's claude reported the default account's limits. */
   onLimits: (limits: ReportedLimits) => void
-  onToolError: (r: Resident, e: { tool: string; text: string; novel: boolean }) => void
+  onToolError: (r: Resident, e: ToolRefused) => void
 }
 
 /** A resident record for `config`, with its space and its chat (not started). */

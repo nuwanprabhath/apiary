@@ -296,6 +296,13 @@ export class SessionStore {
     return row ? toSession(row) : null
   }
 
+  /** The ids of the sessions not deleted that start with `start`, at most `limit`. */
+  sessionIdsStarting(start: string, limit: number): string[] {
+    return this.db.prepare<[string, string, number], { session_id: string }>(
+      "SELECT session_id FROM session WHERE archived = 0 AND session_id >= ? AND session_id < ? || '~' ORDER BY session_id LIMIT ?",
+    ).all(start, start, limit).map((r) => r.session_id)
+  }
+
   /**
    * Marking a session imported also un-archives it: ticking it in the Import dialog overrides a
    * prior delete (which only sets `archived`). Marking it *not* imported leaves `archived` alone.

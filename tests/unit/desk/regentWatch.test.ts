@@ -14,7 +14,7 @@ const watch = regentWatchWith({ now: () => now, everyMs: EVERY })
 beforeEach(() => { now = 1_000_000; vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }) })
 afterEach(() => { vi.useRealTimers() })
 
-const refusal = (text: string, novel = true) => ({ residentId: 'r1', tool: 'mcp__apiary__offer', text, novel })
+const refusal = (text: string, novel = true) => ({ residentId: 'r1', tool: 'mcp__apiary__offer', text, novel, recovered: false })
 
 describe('Apiary watches Regent while the person is on holiday', () => {
   it('posts a new kind of refused call once, top-level, naming the tool and the wording; nothing while not on holiday', async () => {
@@ -32,6 +32,20 @@ describe('Apiary watches Regent while the person is on holiday', () => {
     expect(post?.text).toContain('Apiary here, about Regent:')
     expect(post?.text).toContain('`offer`')
     expect(post?.text).toContain('`offer says: importance 7 is not one of minor`')
+    stop()
+  })
+
+  it('says nothing of a call Regent put right in the same turn, but does when a later one stays refused', async () => {
+    const w = await deskWorld()
+    w.away.holiday = true
+    const stop = watch(w.parts)
+    const send = { ...refusal('Unknown session id: a0c3ffac'), tool: 'mcp__apiary__send_to_session' }
+    w.refused({ ...send, recovered: true })
+    w.refused({ ...refusal('That path is not one gitlab_read may read.'), tool: 'mcp__apiary__gitlab_read', recovered: true })
+    await expect.poll(() => w.slack.posts().map((p) => p.text)).toEqual([expect.stringContaining('`gitlab_read` came back refused')])
+    w.refused({ ...send, novel: false })
+    await expect.poll(() => w.slack.posts()).toHaveLength(2)
+    expect(w.slack.posts()[1]?.text).toContain('it did not get it to work in that turn: `Unknown session id: a0c3ffac`.')
     stop()
   })
 

@@ -7,7 +7,7 @@ import { log } from '../../../src/main/log/logger'
 import { AgentToken } from '../../../src/main/proactive/agentToken'
 import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
 import { GlabQueue, type GlabExec } from '../../../src/main/proactive/glabQueue'
-import { GITLAB_READ_SHAPES } from '@shared/gitlabReads'
+import { GITLAB_READ_EXAMPLES } from '@shared/gitlabReads'
 import { fixture } from './gitlabFixtures'
 
 interface Call { bin: string; args: string[]; env?: Record<string, string>; timeoutMs?: number; release: (stdout: string) => void }
@@ -105,7 +105,7 @@ describe('GlabQueue', () => {
     for (const path of ['/runners', '/runners/all', '/runners/42/reset_authentication_token']) await expect(h.queue.agentGet(path)).rejects.toThrow(/refused/)
     expect(h.calls).toHaveLength(2)
   })
-  it.each(GITLAB_READ_SHAPES.map((x) => x.example.replace(/ \(.*$/, '')))('runs what gitlab_read offers: %s', async (path) => {
+  it.each(GITLAB_READ_EXAMPLES.map((x) => x.replace(/ \(.*$/, '')))('runs what gitlab_read offers: %s', async (path) => {
     const h = harness()
     const p = h.queue.agentGet(path)
     await vi.waitFor(() => expect(h.calls).toHaveLength(1))

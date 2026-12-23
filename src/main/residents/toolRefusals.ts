@@ -1,4 +1,4 @@
-import type { ResidentRefusal } from '@shared/domain/residents'
+import type { ResidentRefusal, ToolRefused } from '@shared/domain/residents'
 import { isRecord } from '@shared/guards'
 
 const REASON_MAX = 160
@@ -77,21 +77,32 @@ export class ToolRefusals {
   /** Tool use id → tool name, so a refused result can name its tool; emptied at each turn's end. */
   private readonly uses = new Map<string, string>()
   private readonly tally = new RefusalTally()
+  private readonly turn: ToolRefused[] = []
 
   used(block: Record<string, unknown>): void {
     if (block.type === 'tool_use' && typeof block.id === 'string' && typeof block.name === 'string') this.uses.set(block.id, block.name)
   }
 
-  /** The refused or failed calls among a `user` message's tool results, each counted; `novel` when its kind is new. */
-  results(message: unknown, at: number): { tool: string; text: string; novel: boolean }[] {
-    const errors = toolErrorsIn(message, this.uses).map((e) => ({ tool: e.tool, text: e.text, novel: this.tally.record(e.tool, e.text, at) }))
+  /** Takes in a `user` message's tool results: counts the refused or failed calls, and marks an earlier one put right when its tool now worked. */
+  results(message: unknown, at: number): void {
+    const errors = toolErrorsIn(message, this.uses)
+    const failed = new Set(errors.map((e) => e.id))
     if (isRecord(message) && Array.isArray(message.content)) {
-      for (const b of message.content) if (isRecord(b) && typeof b.tool_use_id === 'string') this.uses.delete(b.tool_use_id)
+      for (const b of message.content) {
+        if (!isRecord(b) || b.type !== 'tool_result' || typeof b.tool_use_id !== 'string') continue
+        const tool = this.uses.get(b.tool_use_id)
+        if (!failed.has(b.tool_use_id)) for (const r of this.turn) if (r.tool === tool) r.recovered = true
+        this.uses.delete(b.tool_use_id)
+      }
     }
-    return errors
+    for (const e of errors) this.turn.push({ tool: e.tool, text: e.text, novel: this.tally.record(e.tool, e.text, at), recovered: false })
   }
 
-  clear(): void { this.uses.clear() }
+  /** Ends the turn: what was refused in it, and whether the resident then got it to work. */
+  endTurn(): ToolRefused[] {
+    this.uses.clear()
+    return this.turn.splice(0)
+  }
 
   list(): ResidentRefusal[] { return this.tally.list() }
 }

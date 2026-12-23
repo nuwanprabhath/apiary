@@ -6,12 +6,14 @@ All notable changes to Apiary are documented here. Format follows
 
 ## [1.122.1] - 2026-12-23
 
-### Fixed
+### Changed
 
-- Regent can read an issue's comments. It could read the issue only, and reported a refused call. It can also read what
-  else belongs to an issue, a merge request or a pipeline (discussions, links, commits, approvals, child pipelines,
-  test totals), lists of issues, and the project's commits, branches, folders and releases. Variables, hooks, keys and
-  tokens stay closed.
+- Regent can read everything below a GitLab project's issues, merge requests, pipelines, jobs, schedules, code,
+  releases, milestones, labels, environments and deployments. Before, each path had to be allowed one by one, and an
+  issue's comments were refused. Variables, artifacts, hooks, keys and tokens stay closed.
+- Regent can use the first eight or more characters of a session, offer, goal, check-back or escalation id. When
+  they fit more than one, Apiary says so and does nothing.
+- Apiary reports a refused call of Regent's in Slack only when Regent did not get it to work in the same turn.
 
 ## [1.122.0] - 2026-12-23
 
