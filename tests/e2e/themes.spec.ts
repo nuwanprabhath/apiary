@@ -141,10 +141,14 @@ test('a glass theme turns the panels into blurred panes, and menus inside them s
     expect(before.bg, id).toBe('rgba(0, 0, 0, 0)')
     expect((await pane(id, '::after')).shadow, id).toContain('inset')
   }
-  // The background behind the glass is drawn at a fraction of the window's resolution and scaled
-  // up — that is the blur.
-  const canvas = await h.page.getByTestId('theme-effects-back').evaluate((c) => ({ w: (c as HTMLCanvasElement).width, css: c.clientWidth }))
-  expect(canvas.w).toBeLessThan(canvas.css / 4)
+  // With a GPU the background behind the glass is drawn at a fraction of the window's resolution and
+  // scaled up on screen: that is the blur. Without one (Linux CI) that scaling would run again on
+  // every repaint, so it is one still picture, already the window's size.
+  const canvas = await h.page.getByTestId('theme-effects-back').evaluate((c) => ({
+    w: (c as HTMLCanvasElement).width, css: c.clientWidth, whole: Math.round(c.clientWidth * window.devicePixelRatio),
+    gpu: document.documentElement.dataset.motion !== 'reduced',
+  }))
+  expect(canvas.gpu ? canvas.w < canvas.css / 4 : canvas.w === canvas.whole, JSON.stringify(canvas)).toBe(true)
   const filters = await h.page.evaluate(() => [...document.querySelectorAll('*')]
     .filter((el) => getComputedStyle(el).backdropFilter !== 'none').length)
   expect(filters).toBe(0)
