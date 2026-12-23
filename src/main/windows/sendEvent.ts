@@ -1,4 +1,4 @@
-import type { EventSpec } from '@shared/ipc/contract'
+import type { EventSpec } from '@shared/ipc/define'
 
 /** Anything an event can be sent to: a `WebContents`, or a test's fake of one. */
 export interface EventTarget {

@@ -24,3 +24,16 @@ export interface LogStatusPayload {
   files: number
   bytes: number
 }
+
+/** One window's own memory, in KB, as its process reports it. */
+export interface WindowMemory {
+  pid: number
+  /** Everything only this process holds; null where the system would not say. */
+  privateKb: number | null
+  /** V8's heap: what live objects use, and what V8 keeps from the system. The gap is freed but still held. */
+  heapUsedKb: number
+  heapHeldKb: number
+  /** Blink's heap (the page's elements), the same two figures. */
+  pageUsedKb: number
+  pageHeldKb: number
+}

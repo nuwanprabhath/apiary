@@ -59,6 +59,20 @@ Why a scope per child, and what was ruled out: [ADR-0025](../adr/0025-each-long-
    heap V8 has released. To see what a heap holds, Settings → Diagnostics saves a heap snapshot of
    main and each thread (`src/main/exec/heapSnapshots.ts`).
 
+   Each window also logs itself (`src/renderer/state/windowMemoryLog.ts`, scope `renderer:memory`):
+   every 5 minutes, and at once when it grew or shrank by 64 MB. A line has the process's private
+   memory, the V8 heap and the page's heap each as used and as held, the number of elements, and what
+   is keeping it: transcript messages and their characters, chats, the session tree, terminals and
+   their cells. How to read one:
+
+   - `heapUsedMb` rose with a count below it: that holder is the cause.
+   - `heapUsedMb` rose and no count did: something unlisted holds it; take a heap snapshot.
+   - `heapHeldMb` is far above `heapUsedMb`: the memory was freed and V8 has not given it back yet.
+   - `privateMb` rose and neither heap did: images, the GPU or worker threads.
+
+   A new store or cache that can grow registers itself with `holdsMemory`
+   (`src/renderer/state/heldMemory.ts`), reporting counts and sizes, never content.
+
 6. **End the whole tree** (`src/main/exec/processTree.ts`, `ProcessIsolation.beforeKill`). Claude
    Code starts each tool command in a session of its own, so a signal to the agent or its process
    group never reaches it, and a SIGKILLed agent cannot pass one on: a test suite or dev server ran

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { EventEmitter } from 'node:events'
 import type { WebContents } from 'electron'
 import { WindowAttachments, windowLifetimeWatcher, type SendTarget } from '../../src/main/windows/windowAttachments'
-import type { EventSpec } from '@shared/ipc/contract'
+import type { EventSpec } from '@shared/ipc/define'
 import { PtyDataCoalescer } from '../../src/main/terminals/ptyDataCoalescer'
 
 // Local event specs: the point of these tests is routing by attachment, not the contract's channels.

@@ -44,10 +44,6 @@
     "reason": "Colours the OS-drawn window controls over the title bar (BrowserWindow.setTitleBarOverlay, window chrome that exists only on Windows and Linux); the loopback has no real window, and a send has no result to assert."
   },
   {
-    "key": "spellingCheck",
-    "reason": "`spellingCheck` is `local` and has no main side"
-  },
-  {
     "key": "openRemoteDialog",
     "reason": "An event main sends only for File > Open Remote Session > Other Host\u2026 in the native application menu (src/main/app/menu.ts); no call can cause it and the loopback has no menu. The renderer's dialog is component-tested by emitting it on the fake."
   },

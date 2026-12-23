@@ -3,6 +3,7 @@ import { applyChatPush } from '@shared/chatPush'
 import type { ChatDecision, ChatEffort, ChatElicitationAnswer, ChatLifecycle, ChatModel, ChatPermissionMode, ChatPush, ChatState, TerminalBusy } from '@shared/domain/chat'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
 import { createKeyedIpcStore } from './createIpcStore'
+import { charsIn, holdsMemory } from './heldMemory'
 import { cancelPendingSwitch } from './accountSwitch'
 import { surface } from './policy'
 import { onRemoteReconnected } from './remote'
@@ -76,6 +77,11 @@ const chatStore = createKeyedIpcStore<ChatState | null>({
     }
   },
   keysOf: (state) => (state === null ? [] : state.previousSessionId === null ? [state.sessionId] : [state.sessionId, state.previousSessionId]),
+})
+
+holdsMemory(() => {
+  const states = [...attached].map((k) => chatStore.getSnapshot(k)).filter((s) => s !== null)
+  return { chats: states.length, chatChars: charsIn(states) }
 })
 
 export function useChat(sessionId: SessionId | ''): ChatState | null {

@@ -1,5 +1,5 @@
 import { BrowserWindow } from 'electron'
-import type { EventSpec } from '@shared/ipc/contract'
+import type { EventSpec } from '@shared/ipc/define'
 import { scopeOfChannel, type ChannelScope } from '../remote/scopes'
 import { sendEvent, type EventTarget } from './sendEvent'
 

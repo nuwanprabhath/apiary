@@ -2,6 +2,7 @@ import type { ProjectNode, SessionNode } from '@shared/types'
 import type { TreeChange } from '@shared/domain/session'
 import { flattenTree } from '@shared/treeWalk'
 import { createIpcStore } from './createIpcStore'
+import { charsIn, holdsMemory } from './heldMemory'
 import { onRemoteReconnected } from './remote'
 import { shareTree } from './treeShare'
 
@@ -64,6 +65,8 @@ function byIdMap(): Map<string, SessionNode> {
   }
   return byId
 }
+
+holdsMemory(() => ({ treeSessions: flattenTree(lastFetched).size, treeChars: charsIn(lastFetched) }))
 
 export const treeStore = {
   /** Resolves with a fetch already in flight since the last change signal, or starts one. */

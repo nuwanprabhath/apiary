@@ -1,5 +1,5 @@
 import type { Caller } from './caller'
-import type { EventSpec } from '@shared/ipc/contract'
+import type { EventSpec } from '@shared/ipc/define'
 import { sendEvent } from './sendEvent'
 
 /**

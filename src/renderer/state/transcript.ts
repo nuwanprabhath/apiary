@@ -1,7 +1,6 @@
 import type { SessionId } from '@shared/domain/ids'
-import type { TranscriptPage } from '@shared/domain/transcript'
+import type { TranscriptFindResult, TranscriptPage } from '@shared/domain/transcript'
 import type { BackgroundTaskModel, BackgroundTaskOutput } from '@shared/backgroundTasks'
-import type { TranscriptFindResult } from '@shared/ipc/contract'
 import { bestEffort } from './policy'
 
 /** A page of a session's transcript; the transcript view shows a failure inline. */

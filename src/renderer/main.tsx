@@ -9,9 +9,11 @@ import './scrollMarks'
 import './pasteRepeatGuard'
 import { applyTheme } from './theme/applyTheme'
 import { initialTheme } from './state/theme'
+import { startWindowMemoryLog } from './state/windowMemoryLog'
 
 // Before the first render, so a themed window's first paint is already in its theme.
 applyTheme(initialTheme().active)
+startWindowMemoryLog()
 
 /**
  * The provider is outermost so that the outer error boundary — the one that catches a crash in

@@ -4,6 +4,7 @@ import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { TRANSCRIPT_PAGE_SIZE, type TranscriptMessage } from '@shared/types'
 import { mergeLatestPage } from '../../state/transcriptMerge'
 import { windowHeld } from '../../state/transcriptWindow'
+import { charsIn, holdsMemory } from '../../state/heldMemory'
 import { treeStore } from '../../state/treeStore'
 import { describeError, type DescribedError } from '../../ui/errors'
 import { loadTranscript, loadTranscriptAfter } from '../../state/transcript'
@@ -96,6 +97,8 @@ export function useTranscriptPages(
       .finally(() => { if (!cancelled) { setLoading(false); loadingRef.current = false } })
     return () => { cancelled = true }
   }, [sessionId, reloadNonce, stickToBottomRef, forceScrollRef, commit])
+
+  useEffect(() => holdsMemory(() => ({ transcripts: 1, transcriptMessages: messagesRef.current.length, transcriptChars: charsIn(messagesRef.current) })), [])
 
   useTailOnTreeChange({ sessionId, stickToBottomRef, forceScrollRef, findOpenRef, commit, loadingRef, refreshingRef, laterRef, generationRef, messagesRef, cursorRef })
 

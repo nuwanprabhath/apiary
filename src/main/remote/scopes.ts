@@ -225,6 +225,7 @@ export const CHANNEL_SCOPES = {
   contextMenuRequested: 'local',
   editCommand: 'local',
   spellingCheck: 'local',
+  windowMemory: 'local',
   spellingGetLanguages: 'local',
   spellingSetLanguage: 'local',
   // The update belongs to the machine the window shows: a remote window offers, downloads and

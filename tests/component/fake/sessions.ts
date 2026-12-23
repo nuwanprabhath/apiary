@@ -20,7 +20,7 @@ type SessionsApi = Pick<ApiaryApi,
   | 'forkSession' | 'setSessionNote' | 'sessionNote' | 'openShell' | 'openShellForPty' | 'ptyWrite' | 'ptyResize'
   | 'ptyKill' | 'ptyResume' | 'ptyAttach' | 'ptyDetach' | 'ptyAck' | 'ptySnapshot' | 'terminalTypedInput' | 'ptySessions' | 'ptyRunning' | 'sendPrompt'
   | 'saveImage' | 'readImage' | 'vsCodeAvailable' | 'openInVsCode' | 'openMentionedFile' | 'copyToClipboard' | 'copyRichToClipboard' | 'openTerminalLink'
-  | 'logStatus' | 'logReveal' | 'logClear' | 'heapSnapshotSave' | 'logWrite' | 'appMenu' | 'appMenuInvoke' | 'setTitleBarColors' | 'requireWindowWidth' | 'windowCloseConfirm'>
+  | 'logStatus' | 'logReveal' | 'logClear' | 'heapSnapshotSave' | 'logWrite' | 'windowMemory' | 'appMenu' | 'appMenuInvoke' | 'setTitleBarColors' | 'requireWindowWidth' | 'windowCloseConfirm'>
 
 const DAY = 24 * 60 * 60 * 1000
 /** `SessionOpenElsewhereError`'s message in main. */
@@ -208,6 +208,7 @@ export function sessionsApi(env: Env): SessionsApi {
     logClear: async () => { state.log = { ...state.log, files: 0, bytes: 0 }; return state.log },
     heapSnapshotSave: async () => ({ dir: '/fake/userData/heap-snapshots', files: ['main.heapsnapshot', 'search.heapsnapshot', 'screen.heapsnapshot'] }),
     logWrite: () => {},
+    windowMemory: async () => ({ pid: 1, privateKb: 204_800, heapUsedKb: 40_960, heapHeldKb: 61_440, pageUsedKb: 10_240, pageHeldKb: 20_480 }),
 
     // A small stand-in for main's application menu, in the shape serializeMenu produces.
     appMenu: async () => [

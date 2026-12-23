@@ -12,11 +12,10 @@
  * imports, so nothing in this file (or `guards.ts`) may import `electron` or `node:*`.
  */
 import {
-  invoke, send, invokeLoose, sendLoose, event, sync, local, type EventSpec,
+  invoke, send, invokeLoose, sendLoose, event, sync, local,
 } from './define'
 import type { ApiOf, ArgsIn, EventKeys, InvokeKeys, LocalKeys, PayloadIn, ResultIn, SendKeys } from './api'
 
-export type { EventSpec, TranscriptFindResult }
 import { isMcpRequest, type McpAnswer, type McpRequest } from '../domain/mcp'
 import type { AppWindowInfo } from '../domain/appWindows'
 import { str, num, bool, any, obj, opaque, record, anyStr, opt, nullable, arr, tuple } from './guards'
@@ -39,7 +38,7 @@ import type { BrowseView } from '../domain/folders'
 import type { AppSettingsPayload } from '../domain/settings'
 import { isLibraryPatch, type LibraryPatch, type LibrarySnapshot } from '../libraryState'
 import { isAccountId, isAccountLabel, isSignInTokenOrNull, type AccountId, type AccountsState } from '../domain/accounts'
-import type { HeapSnapshots, LogLevel, LogScope, LogStatusPayload } from '../domain/log'
+import type { HeapSnapshots, LogLevel, LogScope, LogStatusPayload, WindowMemory } from '../domain/log'
 import { isInstallRequest, type InstallOutcome, type InstallRequest, type PrepareInstallResult, type UpdateStatusPayload } from '../domain/update'
 import type { PluginInfoPayload, PluginBarItem as PluginBarItemPayload } from '../domain/plugins'
 import type { PtySessionInfo, PtySnapshot } from '../domain/pty'
@@ -508,6 +507,8 @@ export const IPC = {
 
   // Local preload-only APIs (not exposed over IPC).
   spellingCheck: local<[word: string], { misspelled: boolean; suggestions: string[] }>(tuple(str)),
+  /** This window's own memory, for its line in the diagnostic log. */
+  windowMemory: local<[], Promise<WindowMemory>>(tuple()),
   /** Work machine: the home machines connected now. */
   remoteClients: invoke<[], RemoteClientInfo[]>('apiary:remote-clients', tuple()),
   remoteClientsChanged: event<[clients: RemoteClientInfo[]]>('apiary:remote-clients-changed'),

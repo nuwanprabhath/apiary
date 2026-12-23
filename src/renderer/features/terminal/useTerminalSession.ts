@@ -3,6 +3,7 @@ import { type RefObject, useEffect } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { THEME_CHANGE_EVENT } from '../../theme/applyTheme'
+import { holdsMemory } from '../../state/heldMemory'
 import { ptyBus } from '../../state/ptyBus'
 import { attachPty, detachPty, writePty } from '../../state/terminals'
 import { routeNativePaste } from './terminalPaste'
@@ -46,6 +47,7 @@ export function useTerminalSession(s: Session): void {
       linkHandler: TERMINAL_LINKS,
     })
     termRef.current = term
+    const letGo = holdsMemory(() => ({ terminals: 1, terminalCells: (term.buffer.normal.length + term.buffer.alternate.length) * term.cols }))
     const fit = new FitAddon()
     term.loadAddon(fit)
     term.open(host.current)
@@ -110,6 +112,7 @@ export function useTerminalSession(s: Session): void {
     window.addEventListener(THEME_CHANGE_EVENT, onTheme)
 
     return () => {
+      letGo()
       catchUp.dispose()
       watchdog.dispose()
       disposeNativePaste()

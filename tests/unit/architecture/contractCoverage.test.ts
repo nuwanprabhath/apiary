@@ -17,6 +17,8 @@ import { judge, loadAllow, read, staleReport, walk } from './allowlist'
  * Matching is by text with comments removed, which is deliberately crude: it proves the channel is
  * exercised somewhere, not that it is exercised well.
  *
+ * A `local` channel runs in the preload and has no main side for the fake to drift from, so it is not counted.
+ *
  * Allowlist: contractCoverage.allow.json, keyed by IPC key. It only shrinks: a channel that gains
  * a contract clause must be deleted from it, or this test fails. What is left in it is exempt for a
  * stated reason (it cannot run in the loopback), never for want of a clause: a `debt` entry is
@@ -57,7 +59,7 @@ describe('every IPC channel has a clause in the bridge contract', () => {
   const all = channels()
   const spec = clauseText()
   const allow = loadAllow('contractCoverage.allow.json')
-  const uncovered = all.filter((c) => !exercised(c, spec))
+  const uncovered = all.filter((c) => c.kind !== 'local' && !exercised(c, spec))
   const verdict = judge(uncovered.map((c) => c.key), allow)
 
   it('finds the channels (the scan itself is not silently empty)', () => {

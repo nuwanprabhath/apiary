@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.125.4] - 2026-12-24
+
+### Added
+
+- **The diagnostic log says where a window's memory is.** With logging on, each window writes a line every five
+  minutes, and at once when it grew or shrank by 64 MB: how much is in use, how much is freed but not yet given back,
+  and how much its transcripts, chats, session tree and terminals keep. Only counts and sizes are written.
+
 ## [1.125.3] - 2026-12-24
 
 ### Fixed
