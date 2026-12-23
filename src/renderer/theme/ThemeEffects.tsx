@@ -18,8 +18,27 @@ const TIMER_FPS = 12
  */
 const LOW_POWER_FPS = 15
 const LOW_POWER_DPR = 1
+/** How often a still frame that follows the clock is drawn again. */
+const STILL_REFRESH_MS = 5 * 60_000
 /** A window left in the background this long stops animating until it is focused again. */
 const BLUR_PAUSE_MS = 30_000
+
+/**
+ * Stretches a small canvas's picture to the size it is shown at, once. Shown small, the browser
+ * stretches it again for every repaint above it, which without GPU compositing costs more than
+ * everything else on the page (tests/e2e/bench/themePerf.spec.ts with APIARY_BENCH_GPU=off).
+ */
+function stretch(canvas: HTMLCanvasElement): void {
+  const small = new OffscreenCanvas(canvas.width, canvas.height)
+  small.getContext('2d')?.drawImage(canvas, 0, 0)
+  const dpr = window.devicePixelRatio || 1
+  canvas.width = Math.round(window.innerWidth * dpr)
+  canvas.height = Math.round(window.innerHeight * dpr)
+  const ctx = canvas.getContext('2d')
+  if (ctx === null) return
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(small, 0, 0, canvas.width, canvas.height)
+}
 
 function hourOf(mode: DaylightMode): number {
   if (mode !== 'follow') return DAYLIGHT_HOURS[mode]
@@ -114,6 +133,14 @@ export function ThemeEffects({ effects, animated, intensity, glass = null, dayli
     let last = 0
     let blurredAt: number | null = document.hasFocus() ? null : performance.now()
     const moving = (): boolean => animated
+    let refresh: number | null = null
+    const drawStill = (): void => {
+      size()
+      drawAt(0, true)
+      if (lowPower && glass !== null && back.current !== null) stretch(back.current)
+      if (refresh !== null) window.clearTimeout(refresh)
+      refresh = daylight === 'follow' && canvasEffects.some((e) => e.kind === 'daylight') ? window.setTimeout(drawStill, STILL_REFRESH_MS) : null
+    }
     const tick = (now: number): void => {
       raf = null
       if (document.hidden) return
@@ -136,15 +163,15 @@ export function ThemeEffects({ effects, animated, intensity, glass = null, dayli
       timer = null
     }
     const start = (): void => {
-      size()
       stop()
-      if (moving()) raf = requestAnimationFrame(tick)
-      else drawAt(0, true)
+      if (!moving()) { drawStill(); return }
+      size()
+      raf = requestAnimationFrame(tick)
     }
-    const onFocus = (): void => { blurredAt = null; if (!moving()) drawAt(0, true); else if (idle()) raf = requestAnimationFrame(tick) }
+    const onFocus = (): void => { blurredAt = null; if (!moving()) drawStill(); else if (idle()) raf = requestAnimationFrame(tick) }
     const onBlur = (): void => { blurredAt = performance.now() }
     const onVisibility = (): void => { if (!document.hidden && idle() && moving()) raf = requestAnimationFrame(tick) }
-    const onTheme = (): void => { readColors(); if (!moving()) drawAt(0, true) }
+    const onTheme = (): void => { readColors(); if (!moving()) drawStill() }
 
     start()
     window.addEventListener('resize', start)
@@ -154,6 +181,7 @@ export function ThemeEffects({ effects, animated, intensity, glass = null, dayli
     window.addEventListener(THEME_CHANGE_EVENT, onTheme)
     return () => {
       stop()
+      if (refresh !== null) window.clearTimeout(refresh)
       window.removeEventListener('resize', start)
       window.removeEventListener('focus', onFocus)
       window.removeEventListener('blur', onBlur)
