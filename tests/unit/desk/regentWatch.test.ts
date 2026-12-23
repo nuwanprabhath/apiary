@@ -1,3 +1,4 @@
+import { WRONG_PART } from '@shared/answerPart'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -41,6 +42,7 @@ describe('Apiary watches Regent while the person is on holiday', () => {
     const stop = watch(w.parts)
     const send = { ...refusal('Unknown session id: a0c3ffac'), tool: 'mcp__apiary__send_to_session' }
     w.refused({ ...send, recovered: true })
+    w.refused({ ...refusal(`${WRONG_PART}No key in the answer is named nope.`), tool: 'mcp__apiary__gitlab_read', recovered: true })
     w.refused({ ...refusal('That path is not one gitlab_read may read.'), tool: 'mcp__apiary__gitlab_read', recovered: true })
     await expect.poll(() => w.slack.posts().map((p) => p.text)).toEqual([expect.stringContaining('`gitlab_read` came back refused')])
     w.refused({ ...send, novel: false })

@@ -1,3 +1,4 @@
+import { WRONG_PART } from '@shared/answerPart'
 import { apiaryToolName, REGENT_KIND, type ResidentRefused } from '@shared/domain/residents'
 import { DAY_MS } from '@shared/time'
 import { isTurnGuardRefusal } from '@shared/turnGuard'
@@ -46,10 +47,10 @@ export function regentWatchWith(clock: { now: () => number; everyMs: number }) {
 
     const offRefused = residents.onRefusal((e: ResidentRefused) => {
       if (e.residentId !== regent()?.id || isPlainExit(e.tool, e.text) || isTurnGuardRefusal(e.text)) return
-      // Another path read later does not make up for the one refused, so a read never counts as put right.
-      if (e.recovered && apiaryToolName(e.tool) !== 'gitlab_read') return
+      // Another path read later does not make up for a path refused; a part asked for wrongly is put right by asking again.
+      if (e.recovered && (apiaryToolName(e.tool) !== 'gitlab_read' || e.text.includes(WRONG_PART))) return
       const reason = refusalReason(e.text)
-      say(`refused\n${e.tool}\n${reason}`, `a call to ${code(apiaryToolName(e.tool))} came back refused or failed, and it did not get it to work in that turn: ${code(refusalWording(e.text))}.`)
+      say(`refused\n${e.tool}\n${reason}`, `a call to ${code(apiaryToolName(e.tool))} came back refused or failed, ${e.recovered ? 'and only other reads worked' : 'and it did not get it to work'} in that turn: ${code(refusalWording(e.text))}.`)
     })
 
     const offTurn = residents.onTurnEnded((e) => { if (e.residentId === regent()?.id) lastTurnAt = clock.now() })

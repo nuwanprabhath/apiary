@@ -4,6 +4,16 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.125.6] - 2026-12-24
+
+### Fixed
+
+- **Regent can read an empty GitLab list.** Asking for some fields of an answer with nothing in it (no deployments, no
+  jobs) was refused as a wrong field name, and Regent took it for a failure. It now gets the empty list. The same goes
+  for reading one page by page, and for status commands.
+- **Slack no longer hears of a field name Regent got wrong and then put right.** A refused GitLab path is still
+  reported, and the message now says when only other reads worked in that turn.
+
 ## [1.125.5] - 2026-12-24
 
 ### Fixed

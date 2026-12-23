@@ -1,5 +1,5 @@
 import { isRecord } from '@shared/guards'
-import { ANSWER_PART_MAX, type AnswerPart } from '@shared/answerPart'
+import { ANSWER_PART_MAX, WRONG_PART, type AnswerPart } from '@shared/answerPart'
 
 const READ_LINE_MAX = 400
 /** Lines shown on each side of one that holds the search. */
@@ -29,19 +29,24 @@ export function parsedJson(text: string): unknown {
   try { return JSON.parse(text) as unknown } catch { return undefined }
 }
 
+/** An answer with nothing in it: no deployments, no jobs. It has no keys to be wrong about. */
+const isEmptyAnswer = (json: unknown): boolean =>
+  json === null || (Array.isArray(json) ? json.length === 0 : isRecord(json) && Object.keys(json).length === 0)
+
 function withFields(read: unknown, fields: readonly string[]): unknown {
   const json = typeof read === 'string' ? parsedJson(read) : read
-  if (json === undefined) throw new Error('fields keeps keys of a JSON answer, and this one is plain text. Use search or fromLine.')
+  if (json === undefined) throw new Error(`${WRONG_PART}fields keeps keys of a JSON answer, and this one is plain text. Use search or fromLine.`)
+  if (isEmptyAnswer(json)) return json
   const kept = pick(json, new Set(fields))
   if (kept !== undefined) return kept
   const first: unknown = Array.isArray(json) ? json[0] : json
-  throw new Error(`No key in the answer is named ${fields.join(' or ')}.${isRecord(first) ? ` Its first keys are: ${Object.keys(first).slice(0, 40).join(', ')}.` : ''}`)
+  throw new Error(`${WRONG_PART}No key in the answer is named ${fields.join(' or ')}.${isRecord(first) ? ` Its first keys are: ${Object.keys(first).slice(0, 40).join(', ')}.` : ' It is a list of plain values: read it without fields.'}`)
 }
 
 /** Text by its own lines; a JSON list one entry to a line, anything else indented. */
 function readLines(read: unknown): string[] {
   if (typeof read === 'string') return read.replace(/\n$/, '').split('\n')
-  if (Array.isArray(read)) return read.map((v) => JSON.stringify(v))
+  if (Array.isArray(read) && read.length > 0) return read.map((v) => JSON.stringify(v))
   return JSON.stringify(read, null, 1).split('\n')
 }
 
@@ -106,6 +111,6 @@ export function partOfAnswer(read: unknown, ask: AnswerPart, o: { keepEnd: boole
   if (ask.search === null && ask.fromLine === null && (ask.maxChars === null || o.keepEnd)) return cutToFit(typeof wanted === 'string' ? wanted : JSON.stringify(wanted), max, o.keepEnd, o.alsoTry)
   const lines = readLines(wanted)
   const from = ask.fromLine ?? 1
-  if (from > lines.length) throw new Error(`The answer has ${String(lines.length)} lines, so there is no line ${String(from)}.`)
+  if (from > lines.length) throw new Error(`${WRONG_PART}The answer has ${String(lines.length)} lines, so there is no line ${String(from)}.`)
   return ask.search === null ? fromLineOn(lines, from, max) : searched(lines, ask.search, from, max)
 }

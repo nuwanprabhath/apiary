@@ -80,6 +80,16 @@ describe('reading part of a long GitLab answer', () => {
     expect(() => read('plain text', { fields: ['name'] })).toThrow('plain text')
   })
 
+  it('gives an empty answer as it is, however a part of it is asked for: none is an answer, not a wrong key', () => {
+    for (const [none, text] of [[[], '[]'], ['[]\n', '[]'], [{}, '{}'], ['null', 'null']] as const) {
+      expect(read(none, { fields: ['id', 'status'] })).toBe(text)
+      expect(read(none, { fields: ['id', 'status'], maxChars: 4000 })).toBe(`[lines 1 to 1 of 1]\n${text}`)
+      expect(read(none, { fields: ['id'], search: 'main' })).toBe('[no line of 1 holds "main"]')
+    }
+    expect(read([], { maxChars: 4000 })).toBe('[lines 1 to 1 of 1]\n[]')
+    expect(() => read(['a', 'b'], { fields: ['id'] })).toThrow('It is a list of plain values')
+  })
+
   it('searches a list entry by entry, after the keys were picked', () => {
     const jobs = [{ id: 1, name: 'lint', user: 'long' }, { id: 2, name: 'cypress 4', user: 'long' }]
     expect(read(jobs, { fields: ['id', 'name'], search: 'cypress' })).toContain('2: {"id":2,"name":"cypress 4"}')

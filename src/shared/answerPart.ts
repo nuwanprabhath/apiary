@@ -12,3 +12,6 @@ export interface AnswerPart {
 export const ANSWER_PART_MAX = 20_000
 
 export const WHOLE_ANSWER: Readonly<AnswerPart> = { fromLine: null, search: null, fields: null, maxChars: null }
+
+/** Starts every refusal of a part asked for wrongly (a key that is not there, a line past the end): the read itself was allowed. */
+export const WRONG_PART = 'That part cannot be read: '
