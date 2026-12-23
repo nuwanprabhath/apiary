@@ -101,9 +101,10 @@ export class LiveTerminal {
     }, { timeout: timeoutMs, interval: 250 })
   }
 
-  /** Until nothing has been drawn for `ms`. */
-  async quiet(ms: number): Promise<void> {
+  /** Until nothing has been drawn for `ms`; with `after`, not before something was drawn since that time. */
+  async quiet(ms: number, after = 0): Promise<void> {
     await vi.waitFor(() => {
+      if (this.lastOutputAt < after) throw new Error('nothing drawn yet')
       if (Date.now() - this.lastOutputAt < ms) throw new Error('still drawing')
     }, { timeout: 60_000, interval: 100 })
   }
@@ -121,10 +122,12 @@ export class LiveTerminal {
     await this.quiet(1500)
   }
 
-  /** What the chat box does (`TerminalService.sendPrompt`): a bracketed paste, a pause, then Enter. */
+  /** What the chat box does (`TerminalService.sendPrompt`): a bracketed paste, then Enter once Claude has drawn it.
+   *  An Enter that arrives with the paste is taken as part of it, and the message stays unsent. */
   async sendAsApiary(text: string): Promise<void> {
+    const pastedAt = Date.now()
     this.pty.write(`\x1b[200~${text}\x1b[201~`)
-    await this.quiet(300)
+    await this.quiet(300, pastedAt)
     this.pty.write('\r')
   }
 
