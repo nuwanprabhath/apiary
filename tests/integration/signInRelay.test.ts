@@ -18,12 +18,19 @@ function listen(server: Server, port = 0): Promise<number> {
   return new Promise((resolve) => { server.listen(port, '127.0.0.1', () => { resolve((server.address() as AddressInfo).port) }) })
 }
 
-/** A free port: listened on, then let go. */
+/**
+ * A free port, listened on, then let go. It is below the range a system picks from for port 0 (from 32768 on
+ * Linux, 49152 on macOS), so claude's server here, or another test's, is never given it before the relay listens.
+ */
 async function freePort(): Promise<number> {
   const s = createServer()
-  const port = await listen(s)
+  const port = 20_000 + Math.floor(Math.random() * 10_000)
+  const free = await new Promise<boolean>((resolve) => {
+    s.once('error', () => { resolve(false) })
+    s.listen(port, '127.0.0.1', () => { resolve(true) })
+  })
+  if (!free) return freePort()
   await new Promise((r) => { s.close(r) })
-  servers.splice(servers.indexOf(s), 1)
   return port
 }
 
@@ -49,7 +56,7 @@ describe('a sign-in callback relayed from the home machine to the work machine',
     expect(answer.headers.get('location')).toBe('https://claude.com/oauth/success')
     expect(got).toEqual(['/callback?code=abc&state=s'])
     // Done: the relay let the port go.
-    await expect(fetch(`http://127.0.0.1:${String(port)}/callback`)).rejects.toThrow()
+    await expect(fetch(`http://127.0.0.1:${String(port)}/callback`, { redirect: 'manual' })).rejects.toThrow()
   })
 
   it('opens the link as it is, with no relay, when the port is taken here', async () => {
