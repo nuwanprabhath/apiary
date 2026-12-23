@@ -44,6 +44,20 @@ describe('the resident popup: focus, images and copy', () => {
     expect(getComputedStyle(input()).boxShadow).toBe('none')
   })
 
+  it('a chat read at its end stays there when the message box grows over it', async () => {
+    const history = Array.from({ length: 30 }, (_, i) => message('assistant', `answer ${String(i)}`))
+    await openPopup((f) => { withRegent(f, { history }) })
+    await until(() => popup()!.textContent.includes('answer 29'))
+    const chat = must(document.querySelector<HTMLElement>('[data-testid="resident-conversation"]'))
+    const fromEnd = (): number => chat.scrollHeight - chat.scrollTop - chat.clientHeight
+    expect(chat.scrollHeight).toBeGreaterThan(chat.clientHeight)
+    expect(fromEnd()).toBeLessThan(2)
+    const before = chat.clientHeight
+    await userEvent.fill(input(), 'one\ntwo\nthree\nfour')
+    await until(() => chat.clientHeight < before - 20)
+    await until(() => fromEnd() < 2)
+  })
+
   it('a new message or status change never pulls focus from another text box', async () => {
     const fake = await openPopup()
     await until(() => document.activeElement === input())

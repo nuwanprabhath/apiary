@@ -613,6 +613,8 @@
 /* Wide command output scrolls inside its bubble instead of widening the popup; a table's cells
    wrap as prose does, so it scrolls only for a word wider than its column can be. */
 .resident-msg-assistant .markdown :is(table, pre) { display: block; max-width: 100%; overflow-x: auto; overflow-wrap: normal; }
+/* Under the message's time, not squeezed beside it: a table needs every pixel of the popup. */
+.resident-msg-assistant .markdown table { clear: right; }
 .resident-msg-assistant .markdown :is(th, td) { overflow-wrap: break-word; }
 
 /* Tool uses waiting for Allow or Deny, pinned above the composer. */

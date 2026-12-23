@@ -213,6 +213,14 @@ export function ResidentConversation({ resident, messages: all, hits, onOpen, on
     if (askedLast) atBottom.current = true
     if (atBottom.current && body.current !== null) body.current.scrollTop = body.current.scrollHeight
   }, [messages, hits, working, askedLast])
+  // A popup made smaller, or a field that grew, would otherwise cover the last line of a chat read at its end.
+  useEffect(() => {
+    const el = body.current
+    if (el === null) return
+    const observer = new ResizeObserver(() => { if (atBottom.current) el.scrollTop = el.scrollHeight })
+    observer.observe(el)
+    return () => { observer.disconnect() }
+  }, [])
   const highlighted = useShownMessage(resident.id, messages, body, atBottom)
   const { onContextMenu, menu: copyMenu } = useCopyOnSelect(body)
   const chips = useMemo<LinkChips>(() => ({
