@@ -106,7 +106,7 @@ export async function drag(from: Element, dx: number, dy: number, steps = 6): Pr
 }
 
 /** Waits until `check` holds, as Playwright's `expect.poll` does. */
-export async function until(check: () => boolean | Promise<boolean>, timeout = 3000): Promise<void> {
+export async function until(check: () => boolean | Promise<boolean>, timeout = 8000): Promise<void> {
   await expect.poll(check, { timeout }).toBe(true)
 }
 

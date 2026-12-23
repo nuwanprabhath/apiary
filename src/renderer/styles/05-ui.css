@@ -84,19 +84,13 @@
  * both ways, the same distance ahead and behind, about half the perimeter) around the element's own
  * rounded border over a faint full ring, with a soft halo; `data-glow="waiting"` holds a steady
  * ring, because moving versus still is what tells working from needs-you at a glance.
- * The arc is a conic gradient whose start angle is animated (`@property` makes the angle
- * animatable), masked down to the border ring, so only `background` repaints and no layout moves.
+ * The ring is `BorderGlow`: a mask cut to the border, which holds still, around a beam that turns.
+ * Only the beam's `rotate` is animated, so the compositor moves it and nothing is restyled.
  */
-@property --glow-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
 @keyframes border-glow {
-  to { --glow-angle: 360deg; }
+  to { rotate: 360deg; }
 }
-[data-glow]::after {
-  content: '';
+.border-glow {
   position: absolute;
   inset: 0;
   border-radius: inherit;
@@ -104,6 +98,17 @@
   pointer-events: none;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
+  overflow: hidden;
+  container-type: size;
+}
+/* A square wider than any diagonal of the ring (√2 of its longer side), so no corner is ever bare. */
+.border-glow-beam {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 142cqmax;
+  height: 142cqmax;
+  margin: -71cqmax 0 0 -71cqmax;
 }
 /* The repeated attribute outranks a state's own box-shadow (an active tab's chip) without !important. */
 /* The halo is mostly inside the element (inset): a tab sits in a strip that scrolls, and a folded
@@ -113,9 +118,8 @@
     inset 0 0 var(--glow-halo) color-mix(in sRGB, var(--status-running) var(--glow-halo-mix), transparent),
     0 0 var(--glow-halo-outer) color-mix(in sRGB, var(--status-running) var(--glow-halo-mix), transparent);
 }
-[data-glow="running"]::after {
+[data-glow="running"] .border-glow-beam {
   background: conic-gradient(
-    from var(--glow-angle),
     color-mix(in sRGB, var(--status-running) var(--glow-track), transparent) 0,
     color-mix(in sRGB, var(--status-running) var(--glow-track), transparent) 45%,
     var(--status-running) 63%,
@@ -125,8 +129,8 @@
   );
   animation: border-glow var(--glow-duration) linear infinite;
 }
-[data-glow="waiting"]::after { background: var(--status-waiting); }
-:root[data-motion="reduced"] [data-glow="running"]::after {
+[data-glow="waiting"] .border-glow-beam { background: var(--status-waiting); }
+:root[data-motion="reduced"] [data-glow="running"] .border-glow-beam {
   animation: none;
   background: var(--status-running);
 }

@@ -1,19 +1,19 @@
 import type { ChatState } from '@shared/domain/chat'
 import { asSessionId, UUID_RE, type AccountId, type SessionId } from '@shared/domain/ids'
-import type { PtySessionInfo } from '@shared/domain/pty'
+import { isCutOffByStop, isReplying, type PtySessionInfo } from '@shared/domain/pty'
 import { chooseAccount } from './accountSwitch'
 import { peekChat, useChat } from './chatStore'
 import { peekPtySessions, usePtySessions } from './ptySessionsStore'
 
 /** Whether Claude is mid-reply in `sessionId` in a terminal's pty. */
 function terminalBusyOf(ptys: Record<string, PtySessionInfo>, sessionId: SessionId): boolean {
-  return Object.values(ptys).some((p) => p.sessionId === sessionId && p.status === 'busy')
+  return Object.values(ptys).some((p) => p.sessionId === sessionId && isReplying(p.status))
 }
 
 /** Whether stopping `sessionId`'s claude would cut something off: a reply, as a chat turn or in a
  *  terminal's pty, or a background command its terminal left running, which dies with it. */
 export function busyOf(chat: ChatState | null, ptys: Record<string, PtySessionInfo>, sessionId: SessionId): boolean {
-  return chat?.status === 'busy' || Object.values(ptys).some((p) => p.sessionId === sessionId && (p.status === 'busy' || p.status === 'shell'))
+  return chat?.status === 'busy' || Object.values(ptys).some((p) => p.sessionId === sessionId && isCutOffByStop(p.status))
 }
 
 /** The session a tab's key names; null for a key that is not a session id (a new session has none yet). */

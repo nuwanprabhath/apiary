@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.125.5] - 2026-12-24
+
+### Fixed
+
+- **The glow around a folded pane that is still working no longer keeps the processor busy.** Like the working
+  animations in 1.125.2, it made the window work out its styles again on every frame. It looks the same.
+
 ## [1.125.4] - 2026-12-24
 
 ### Added

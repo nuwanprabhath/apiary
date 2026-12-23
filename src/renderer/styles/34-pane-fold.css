@@ -9,7 +9,7 @@
 }
 .session-column[data-folded="true"] { min-height: 0; }
 .session-column[data-folded="true"] > .session-card { flex: none; position: relative; }
-.session-column[data-folded="true"] > .session-card > :not(.session-tab-bar),
+.session-column[data-folded="true"] > .session-card > :not(.session-tab-bar, .border-glow),
 .session-column[data-folded="true"] > .shell-card { display: none; }
 .session-column[data-folded="true"] .session-tab-bar { position: relative; box-shadow: none; }
 
@@ -31,7 +31,7 @@
  * unmounted, so terminals keep their views. */
 .session-column[data-rail="true"] { min-width: 0; }
 .session-column[data-rail="true"] > .session-card { position: relative; }
-.session-column[data-rail="true"] > .session-card > :not(.pane-rail),
+.session-column[data-rail="true"] > .session-card > :not(.pane-rail, .border-glow),
 .session-column[data-rail="true"] > .shell-card { display: none; }
 
 .pane-rail {

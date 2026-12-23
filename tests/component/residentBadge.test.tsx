@@ -317,7 +317,7 @@ describe("the badge's right-click menu", () => {
       const r = card.getBoundingClientRect()
       return r.top >= 0 && r.top < window.innerHeight
     })
-    await until(() => card.dataset.revealed === 'false', 4000)
+    await until(() => card.dataset.revealed === 'false')
     expect(document.querySelector('[data-testid="residents-section"]')).not.toBeNull()
   })
 })

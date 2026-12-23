@@ -19,6 +19,7 @@ import { useGitActions } from './useGitActions'
 import { useShellTerminals } from './useShellTerminals'
 import type { ResizeSeparatorProps } from '../../ui/useResizeDrag'
 import type { FoldState, RailState } from '../../state/layout'
+import { BorderGlow } from '../../ui/BorderGlow'
 import { PaneRail } from './PaneRail'
 import { usePaneActivity } from '../../state/activeTabsStore'
 
@@ -124,7 +125,7 @@ function SessionColumnView(props: Props): JSX.Element {
       onMouseDownCapture={onFocus}
     >
       <PaneDropOverlay columnId={column.id} movingPane={movingPane} onDrop={dropPaneOn} />
-      <div className="session-card" data-testid="session-card" data-glow={foldedGlow(folded || railed, paneActivity)}>
+      <SessionCard glow={folded || railed ? paneActivity : null}>
       {railed && <PaneRail tabs={tabViews} activeKey={activeKey} onExpand={() => onRail?.(false)} onActivate={onActivateTab} />}
       <SessionTabBar
         columnId={column.id}
@@ -196,7 +197,7 @@ function SessionColumnView(props: Props): JSX.Element {
           onTerminalListWidth={onTerminalListWidth}
         />
       )}
-      </div>
+      </SessionCard>
 
       {lightbox !== null && <ImageLightbox src={lightbox} onClose={() => setLightbox(null)} />}
 
@@ -220,9 +221,14 @@ function collapsedAttrs(folded: boolean, railed: boolean, activity: 'running' | 
   }
 }
 
-/** A folded or railed pane still working wears the tabs' travelling border glow (`[data-glow]`, styles/05-ui.css). */
-function foldedGlow(folded: boolean, activity: 'running' | 'waiting' | null): 'running' | 'waiting' | undefined {
-  return folded ? activity ?? undefined : undefined
+/** The pane's card. Folded or railed and still working, it wears the travelling border glow (styles/05-ui.css). */
+function SessionCard({ glow, children }: { glow: 'running' | 'waiting' | null; children: ReactNode }): JSX.Element {
+  return (
+    <div className="session-card" data-testid="session-card" data-glow={glow ?? undefined}>
+      {children}
+      {glow !== null && <BorderGlow />}
+    </div>
+  )
 }
 
 export const SessionColumn = memo(SessionColumnView)

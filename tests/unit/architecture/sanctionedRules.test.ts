@@ -211,6 +211,21 @@ const CASES: Record<string, Case> = {
     bad: { file: 'src/main/ipc/handlers/pets.ts', code: 'declare const patch: object\nconst r = patch as unknown as Record<string, unknown>' },
     outside: { file: 'src/main/x.ts', code: 'declare const v: unknown\nconst r = v as Record<string, unknown>' },
   },
+  'terminal-status-by-question': {
+    bad: { file: 'src/renderer/state/sessionBusy.ts', code: "declare const p: { status: string }\nconst busy = p.status === 'busy' || p.status === 'shell'" },
+    allowed: { file: 'src/shared/domain/pty.ts', code: "declare const status: string\nconst over = status === 'shell'" },
+    outside: { file: 'src/shared/backgroundTasks.ts', code: "declare const kind: string\nconst command = kind === 'shell'" },
+  },
+  'no-short-test-wait': {
+    bad: { file: 'tests/component/paneLayouts.test.tsx', code: 'await until(() => open(), 2000)' },
+    alsoBad: [
+      { file: 'tests/integration/ptyManager.test.ts', code: 'await vi.waitFor(() => { expect(seen).toBe(1) }, { timeout: 3000 })' },
+      { file: 'tests/component/transcriptChat.test.tsx', code: 'await expect.poll(shown, { timeout: 4000 }).toBe(1)' },
+      { file: 'tests/e2e/x.spec.ts', code: 'await expect(row).toBeVisible({ timeout: 2000 })' },
+    ],
+    allowed: { file: 'tests/component/helpers.ts', code: 'await until(() => shown(), 1000)' },
+    outside: { file: 'tests/e2e/helpers.ts', code: 'await expect(async () => { await expect(row).toBeVisible({ timeout: 2000 }) }).toPass({ timeout: 20000 })' },
+  },
   'no-test-sleep': {
     bad: { file: 'tests/component/petLayer.test.tsx', code: 'await new Promise((r) => setTimeout(r, 5000))' },
     // The other spellings of the same sleep: a block-bodied executor, a `window.`/`globalThis.` call, and the timers/promises import.

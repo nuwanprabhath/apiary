@@ -450,7 +450,7 @@ describe('transcript chat', () => {
     expect(before.announced).toMatch(/working/i)
     expect(before.announced).not.toMatch(/\d/)
     // Let the clock tick over (and the verb along with it): the screen reader hears nothing new.
-    await expect.poll(shown, { timeout: 4000 }).not.toBe(before.shown)
+    await expect.poll(shown).not.toBe(before.shown)
     expect(announced()).toBe(before.announced)
   })
 

@@ -292,7 +292,7 @@ describe('pets', () => {
     // Claude moves on, and main says the tabs changed. The old 10 s poll would take its time.
     fake.state.petActions = { [key]: 'Bash: Run the tests' }
     fake.emit('activeTabsChanged')
-    await expect.poll(() => fake.callsTo('petComment').some((c) => c[1] === 'Bash: Run the tests'), { timeout: 4_000 }).toBe(true)
+    await expect.poll(() => fake.callsTo('petComment').some((c) => c[1] === 'Bash: Run the tests')).toBe(true)
   })
 
   it('when a session finishes, a pet runs under its pane and points at it', { timeout: 30_000 }, async () => {

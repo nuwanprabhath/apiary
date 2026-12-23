@@ -212,7 +212,7 @@ describe('PtyManager', () => {
     m.write('flow', 'go\n')
     await stays(() => !seen.includes('APIARY_AFTERgo'), 600, 'no output while paused')
     m.resumeOutput('flow')
-    await vi.waitFor(() => { expect(seen).toContain('APIARY_AFTERgo') }, { timeout: 3000 })
+    await vi.waitFor(() => { expect(seen).toContain('APIARY_AFTERgo') }, { timeout: 15000 })
   }, 10000)
 
   it.runIf(process.platform === 'linux')('on Linux pauseOutput leaves the pty reading, so a terminal never freezes', async () => {

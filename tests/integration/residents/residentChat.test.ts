@@ -175,8 +175,7 @@ describe('ResidentChat', () => {
     const seen = activities.filter((a) => a !== null)
     expect(seen.indexOf('Searching sessions')).toBeGreaterThanOrEqual(0)
     expect(seen.indexOf('Writing')).toBeGreaterThan(seen.indexOf('Searching sessions'))
-    expect(c.activity()).toBeNull()
-    expect(c.busy).toBe(false)
+    await vi.waitFor(() => { expect({ activity: c.activity(), busy: c.busy }).toEqual({ activity: null, busy: false }) }, CLAUDE_ANSWERS_MS)
   })
 
   it('a shell command is "Running …", thinking is "Thinking", and a turn with only text is "Writing"', async () => {
@@ -277,7 +276,8 @@ describe('ResidentChat', () => {
     await c.send('while stopping')
     await stopped
     await vi.waitFor(() => { expect(pushed.some((m) => m.role === 'assistant' && m.text === 'You said: while stopping')).toBe(true) }, CLAUDE_ANSWERS_MS)
-    expect(c.busy).toBe(false)
+    // The answer's text arrives before the line that ends its turn.
+    await vi.waitFor(() => { expect(c.busy).toBe(false) }, CLAUDE_ANSWERS_MS)
   })
 
   it('a message sent while it is being turned off starts nothing: stop resolves with no claude, and the message says it stopped', async () => {

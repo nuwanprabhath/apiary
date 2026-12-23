@@ -476,6 +476,20 @@ export const SANCTIONED = [
       'A copy of the union keeps compiling when a third view is added, and the places that missed it fail at runtime.',
   },
   {
+    name: 'terminal-status-by-question',
+    kind: 'syntax',
+    files: SRC,
+    selectors: [
+      "BinaryExpression[operator=/^[!=]==$/][left.name='status'][right.value='shell']",
+      "BinaryExpression[operator=/^[!=]==$/][left.property.name='status'][right.value='shell']",
+    ],
+    allow: ['src/shared/domain/pty.ts'],
+    description: "What a terminal's `shell` status means is decided once.",
+    message:
+      'Ask the question you mean with `isReplying`, `isAtPrompt` or `isCutOffByStop` from @shared/domain/pty. ' +
+      '`shell` is a turn that is over with a command still running: read as busy, it kept the working animation going for hours and held a rename until the command ended.',
+  },
+  {
     name: 'untrusted-fence-via-helper',
     kind: 'syntax',
     files: SRC,
@@ -516,6 +530,21 @@ export const SANCTIONED = [
     message:
       'Wait for the condition: `vi.waitFor`/`expect.poll` (Vitest), `expect(...).toPass`/locator assertions (Playwright), `nextFrames`/`settled` (tests/component/helpers.ts) to let React commit or a layout settle, or a fake clock. ' +
       'To prove something does NOT happen, use `stays(check, ms, what)` (tests/fixtures/stays.ts; `expectStays` in e2e helpers). A sleep is slow when the machine is idle and flaky when it is loaded.',
+  },
+  {
+    name: 'no-short-test-wait',
+    kind: 'syntax',
+    files: ['tests/{unit,integration,component,contract,e2e}/**/*.{ts,tsx}'],
+    selectors: [
+      ...['waitFor', 'poll', 'element', 'until', 'toBeVisible', 'toHaveCount', 'toHaveAttribute', 'toHaveText', 'toContainText', 'toBeHidden']
+        .map((call) => `CallExpression:matches([callee.name='${call}'], [callee.property.name='${call}']) > ObjectExpression > Property[key.name='timeout'][value.value<5000]:not(CallExpression[callee.property.name='toPass'] Property)`),
+      "CallExpression[callee.name='until'] > Literal.arguments[value<5000]",
+    ],
+    allow: ['tests/component/helpers.ts'],
+    description: 'A test waits at least 5 s for something it expects.',
+    message:
+      'Drop the timeout: the default (5 s, 15 s in e2e, 8 s for `until`) is what a busy machine needs, and a test that passes never waits it out. ' +
+      'A short wait is fine only inside a retried `expect(async () => …).toPass()`. Waits of 1 to 3 s failed on loaded machines and in the slow nightly eight times. To prove something does NOT happen, use `stays`.',
   },
   {
     name: 'timing-via-fastest-run',

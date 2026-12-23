@@ -1,4 +1,4 @@
-import type { PtySessionInfo } from '@shared/api'
+import { isAtPrompt, type PtySessionInfo } from '@shared/domain/pty'
 import { flattenText } from '@shared/text'
 import { log } from '../log/logger'
 
@@ -74,7 +74,7 @@ async function sendRename(deps: RenameDeps, ptyId: string, sessionId: string, cl
     const info = deps.sessions()[ptyId]
     // Re-checked every time: the process may have moved to another session meanwhile.
     if (info?.sessionId !== sessionId) break
-    if ((info.status === 'idle' || info.status === 'shell') && composerIsEmpty(deps.screen(ptyId))) {
+    if (isAtPrompt(info.status) && composerIsEmpty(deps.screen(ptyId))) {
       deps.write(ptyId, `/rename ${clean}`)
       await t.sleep(300)
       deps.write(ptyId, '\r')

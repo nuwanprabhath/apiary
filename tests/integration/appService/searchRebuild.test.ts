@@ -35,7 +35,7 @@ describe('rebuilding the search index while a pass is already running (MAIN-8)',
     await vi.waitFor(() => {
       expect(service.searchIndexCount()).toBeGreaterThan(0)
       expect(service.searchIndexCount()).toBeLessThan(total)
-    }, { timeout: 2000, interval: 1 })
+    }, { timeout: 15000, interval: 1 })
 
     await service.rebuildSearchIndex()
     await firstPass

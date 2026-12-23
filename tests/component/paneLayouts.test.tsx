@@ -356,13 +356,13 @@ describe('pane layouts', () => {
     // The tab strip's split button opens the picker on hover ("rest here for layouts") — exactly
     // the gesture UI-28 is about: resting the pointer on it while typing must not move focus.
     await userEvent.hover(page.getByTestId('session-tab-split'))
-    await until(() => all('layout-picker').length > 0, 2000)
+    await until(() => all('layout-picker').length > 0)
     expect(document.activeElement).toBe(page.getByTestId('composer-input').element())
 
     // Leaving without picking anything (the picker unmounts via `scheduleClose`, not `onClose`)
     // must leave the composer focused too, not fall back to <body>.
     await userEvent.hover(page.getByTestId('session-title'))
-    await until(() => all('layout-picker').length === 0, 2000)
+    await until(() => all('layout-picker').length === 0)
     expect(document.activeElement).toBe(page.getByTestId('composer-input').element())
   })
 

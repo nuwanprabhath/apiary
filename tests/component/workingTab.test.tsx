@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { BorderGlow } from '../../src/renderer/ui/BorderGlow'
 import { renderApp } from './renderApp'
 import { mountUi } from './mountUi'
 import { sidebarSession, until } from './helpers'
-import { take } from './must'
+import { must, take } from './must'
 
 const tab = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-testid="session-tab"]')
 
@@ -53,14 +54,15 @@ describe('a working session is obvious', () => {
 
   it('a running element\'s border glow travels; a waiting one holds still; both are rings', async () => {
     await mountUi(<>
-      <div className="session-card" data-glow="running"><span className="session-tab-ring" /></div>
-      <div className="session-card" data-glow="waiting" />
+      <div className="session-card" data-glow="running"><span className="session-tab-ring" /><BorderGlow /></div>
+      <div className="session-card" data-glow="waiting"><BorderGlow /></div>
     </>)
     const [run, wait] = take([...document.querySelectorAll<HTMLElement>('.session-card')], 2)
     expect(getComputedStyle(run.querySelector('.session-tab-ring') as HTMLElement).animationName).toBe('status-spin')
-    expect(getComputedStyle(run, '::after').animationName).toBe('border-glow')
-    expect(getComputedStyle(wait, '::after').animationName).toBe('none')
-    expect(getComputedStyle(wait, '::after').position).toBe('absolute')
+    const beam = (card: Element): HTMLElement => must(card.querySelector<HTMLElement>('.border-glow-beam'))
+    expect(getComputedStyle(beam(run)).animationName).toBe('border-glow')
+    expect(getComputedStyle(beam(wait)).animationName).toBe('none')
+    expect(getComputedStyle(beam(wait)).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
   })
 
   it('reduced motion stops the spin and the glow but leaves a static mark', () => {
@@ -68,6 +70,6 @@ describe('a working session is obvious', () => {
     const stops = (sel: string): boolean => rules.some((r) => r.selectorText.includes(sel) && r.style.animationName === 'none')
     expect(stops('.status-dot[data-status="running"]')).toBe(true)
     expect(stops('.session-tab-ring')).toBe(true)
-    expect(stops('[data-glow="running"]::after')).toBe(true)
+    expect(stops('[data-glow="running"] .border-glow-beam')).toBe(true)
   })
 })
