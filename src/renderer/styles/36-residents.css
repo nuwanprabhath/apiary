@@ -1,15 +1,11 @@
 /*
  * Resident agents (features/residents): the bee in the status bar and its chat popup.
  *
- * The badge's three looks are pure CSS on `data-state`: asleep is a faded bee with a "z"; idle is a
- * slow golden halo and a breathing glow; working spins the halo fast, flutters the wings and opens
- * the badge into a pill that says what it is doing, while the bar grows to fit it. Every endless
- * animation has a still frame under `:root[data-motion="reduced"]`.
+ * The badge is quiet: the resident's face at its size, and beside it, when there is something to say,
+ * plain words. What it is doing is said by the glyph's own motion (asleep it is faded with a "z"), what
+ * it needs by a small amber count on the face. Every endless animation has a still frame under
+ * `:root[data-motion="reduced"]`.
  */
-@property --resident-halo-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-
-@keyframes resident-halo-spin { to { --resident-halo-angle: 360deg; } }
-@keyframes resident-breathe { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.6; } }
 @keyframes resident-flutter { from { transform: scaleY(1); } to { transform: scaleY(0.55); } }
 @keyframes resident-sway {
   0%, 100% { transform: translateX(-1px) rotate(-8deg); }
@@ -25,19 +21,6 @@
 @keyframes resident-streak-swirl {
   0%, 100% { transform: translateX(-2px) scaleX(1); }
   50% { transform: translateX(2px) scaleX(-1); }
-}
-@keyframes resident-needs-pulse {
-  0% { transform: scale(1); opacity: 0.9; }
-  100% { transform: scale(1.6); opacity: 0; }
-}
-@keyframes resident-pending-nudge {
-  0%, 70%, 100% { transform: none; }
-  78% { transform: translateY(-2px) scale(1.15); }
-  86% { transform: translateY(0) scale(0.95); }
-}
-@keyframes resident-hop {
-  0%, 21%, 100% { transform: translateY(0); }
-  10.5% { transform: translateY(-2px); }
 }
 /*
  * The bee at rest: each motion has its own cycle (wings 7s, antennae 5.5s and 6.5s, body 11s) and
@@ -109,25 +92,13 @@
   100% { box-shadow: 0 0 0 2px transparent; }
 }
 
-/* The palette map: a kind's `appearance.palette` picks the tints every shared look below is drawn in. */
+/* The palette map: a kind's `appearance.palette` picks the one tint its progress line is drawn in. */
 .resident-badge,
-.resident-orb {
-  --resident-tint: var(--resident-gold);
-  --resident-tint-hi: var(--resident-gold-hi);
-  --resident-tint-deep: var(--resident-gold-deep);
-}
+.resident-orb { --resident-tint: var(--resident-gold); }
 .resident-badge[data-palette="amber"],
-.resident-orb[data-palette="amber"] {
-  --resident-tint: var(--resident-amber);
-  --resident-tint-hi: var(--resident-amber-hi);
-  --resident-tint-deep: var(--resident-amber-deep);
-}
+.resident-orb[data-palette="amber"] { --resident-tint: var(--resident-amber); }
 .resident-badge[data-palette="ember"],
-.resident-orb[data-palette="ember"] {
-  --resident-tint: var(--resident-ember);
-  --resident-tint-hi: var(--resident-ember-hi);
-  --resident-tint-deep: var(--resident-ember-deep);
-}
+.resident-orb[data-palette="ember"] { --resident-tint: var(--resident-ember); }
 
 /*
  * With a resident in it, the bar keeps its pill's room whatever the residents are doing: growing
@@ -142,6 +113,8 @@
 
 .resident-badge {
   --orb: var(--resident-orb-size);
+  /* Between the face and the words: clear of a count that sits past the face's edge. */
+  --resident-gap: var(--space-ml);
   position: relative;
   /* How much of what the resident is doing its pill shows; the roomier bars show more. */
   --resident-words: min(28ch, var(--resident-pill-max));
@@ -149,7 +122,7 @@
   flex: none;
   align-self: center;
   align-items: center;
-  gap: var(--space-sm);
+  gap: var(--resident-gap);
   max-width: calc(var(--orb) + var(--space-xs) * 2 + 2px);
   /* Whole pixels wide, like each status item, so the orbs to their left never land on a fraction. */
   width: calc-size(max-content, round(up, size, 1px));
@@ -161,26 +134,20 @@
   overflow: clip;
   overflow-clip-margin: 6px;
   border: 1px solid transparent;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   background: none;
   color: var(--text);
   font: inherit;
   cursor: pointer;
-  transition: max-width 220ms ease-out, background-color 220ms ease-out, border-color 220ms ease-out;
+  transition: max-width 220ms ease-out, background-color 100ms ease-out;
 }
 .resident-badge:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .resident-badge:is([data-state="working"], [data-needs], [data-pending]) {
-  max-width: round(down, calc(var(--orb) + var(--resident-words) + var(--space-sm) + var(--space-xs) * 2 + 2px), 1px);
+  max-width: round(down, calc(var(--orb) + var(--resident-words) + var(--resident-gap) + var(--space-sm) + var(--space-xs) + 2px), 1px);
   padding-right: var(--space-sm);
-  background: color-mix(in sRGB, var(--resident-tint) 18%, transparent);
 }
-.resident-badge[data-needs]:not([data-state="working"]) {
-  background: color-mix(in sRGB, var(--danger) 16%, transparent);
-}
-/* Shaded on hover like every status item, so it reads as something to click; a tinted pill deepens its tint. */
+/* Shaded on hover like every status item, so it reads as something to click. */
 .resident-badge:hover { background: var(--hover); }
-.resident-badge:is([data-state="working"], [data-needs], [data-pending]):hover { background: color-mix(in sRGB, var(--resident-tint) 26%, transparent); }
-.resident-badge[data-needs]:not([data-state="working"]):hover { background: color-mix(in sRGB, var(--danger) 22%, transparent); }
 
 .resident-badge-orb { position: relative; display: inline-flex; flex: none; }
 .resident-count {
@@ -193,9 +160,9 @@
   height: var(--resident-count-min);
   padding: 0 var(--space-xs);
   border-radius: var(--radius-pill);
-  background: var(--danger);
+  background: var(--warning);
   box-shadow: 0 0 0 1px var(--bg-window);
-  color: var(--accent-contrast);
+  color: var(--bg-window);
   font-size: 9px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -211,7 +178,7 @@
 }
 .resident-badge:not([data-state="working"], [data-needs], [data-pending]) .resident-activity { display: none; }
 
-/* Reorder residents: the badges sit in a dashed group with Done; each grabs, and a drop lands on the
+/* Reorder residents: the badges sit in one filled group with Done; each grabs, and a drop lands on the
    side of the target the pointer is over, shown as a line in the accent colour. */
 .resident-reorder {
   display: inline-flex;
@@ -221,12 +188,12 @@
   gap: var(--space-xs);
   height: min(var(--control-height-sm), var(--status-bar-height, var(--control-height-sm)));
   padding: 0 var(--space-xs);
-  /* An outline, not a border: the group must add no height to the shortest bar. */
-  outline: 1px dashed var(--muted);
-  outline-offset: -1px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
+  background: var(--selected);
 }
-.resident-reorder .btn.resident-reorder-done { height: calc(100% - 2px); min-height: 0; }
+.status-bar[data-size="comfortable"] .resident-reorder { height: var(--resident-badge-height-lg); }
+.status-bar[data-size="tall"] .resident-reorder { height: var(--resident-badge-height-live); }
+.resident-reorder .btn.resident-reorder-done { height: min(100% - 2px, var(--control-height-sm)); min-height: 0; }
 .resident-badge[data-reordering] { cursor: grab; }
 .resident-badge[data-reordering]:active { cursor: grabbing; }
 .resident-badge[data-drop="before"] { box-shadow: inset 2px 0 0 var(--accent); }
@@ -236,7 +203,7 @@
    and a fill line runs along the pill's foot under them. */
 .resident-activity-row { display: inline-flex; gap: var(--space-xs); min-width: 0; }
 .resident-badge[data-state="working"]:has(.resident-progress-count) {
-  max-width: round(down, calc(var(--orb) + var(--resident-words) + var(--resident-progress-room) + var(--space-sm) * 2 + var(--space-xs) * 2 + 2px), 1px);
+  max-width: round(down, calc(var(--orb) + var(--resident-words) + var(--resident-progress-room) + var(--resident-gap) * 2 + var(--space-sm) + var(--space-xs) + 2px), 1px);
 }
 .resident-progress-count { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .resident-progress-bar {
@@ -245,7 +212,7 @@
      whose radius is about half the orb, so the line never pokes past the rounded ends. */
   right: calc(var(--orb) / 2 + var(--space-sm));
   bottom: 1px;
-  left: calc(var(--space-xs) + var(--orb) + var(--space-sm));
+  left: calc(var(--space-xs) + var(--orb) + var(--resident-gap));
   height: var(--resident-progress-height);
   border-radius: var(--radius-pill);
   background: color-mix(in sRGB, var(--resident-tint) 25%, transparent);
@@ -261,7 +228,7 @@
   transition: width 400ms ease-out;
 }
 
-/* To finish (unpublished drafts): a count in the resident's own tint at the orb's foot, nudging every few seconds. */
+/* To finish (unpublished drafts): a quieter count at the orb's foot. */
 .resident-pending {
   position: absolute;
   bottom: 0;
@@ -271,15 +238,14 @@
   height: var(--resident-count-min);
   padding: 0 var(--space-xs);
   border-radius: var(--radius-pill);
-  background: var(--resident-tint);
+  background: var(--muted);
   box-shadow: 0 0 0 1px var(--bg-window);
-  color: var(--resident-night);
+  color: var(--bg-window);
   font-size: 9px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: var(--resident-count-min);
   text-align: center;
-  animation: resident-pending-nudge 3.2s ease-in-out infinite;
 }
 
 /* The orb is drawn at each tier's size (width and height, never a scale), so the glyph stays crisp. */
@@ -304,7 +270,7 @@
 .status-bar[data-text="large"] .resident-activity { font-size: 14px; }
 .status-bar[data-text="large"] .resident-name { font-size: 13px; }
 
-/* The orb: the bee on a circle, a halo ring (::before) and a soft glow (::after). */
+/* The orb: the glyph on a flat dark disc, which keeps a gold bee clear on a light theme too. */
 .resident-orb {
   position: relative;
   display: inline-flex;
@@ -314,41 +280,10 @@
   width: var(--orb, var(--resident-orb-size));
   height: var(--orb, var(--resident-orb-size));
   border-radius: var(--radius-pill);
-  background: radial-gradient(circle at 50% 35%, color-mix(in sRGB, var(--resident-night) 80%, var(--resident-tint-deep)), var(--resident-night) 70%);
+  background: var(--resident-night);
 }
 .resident-orb[data-size="sm"] { --orb: var(--resident-orb-size-sm); }
 .resident-orb .resident-glyph { position: relative; z-index: var(--z-base); width: var(--resident-bee-size); height: var(--resident-bee-size); }
-.resident-orb::before,
-.resident-orb::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius-pill);
-  pointer-events: none;
-}
-.resident-orb::before {
-  background: conic-gradient(
-    from var(--resident-halo-angle),
-    var(--resident-tint-hi), var(--resident-tint), var(--resident-tint-deep), var(--resident-tint-hi), var(--resident-tint)
-  );
-  /* Soft stops on both edges of the band: a hard gradient stop is not anti-aliased at device scale 1. */
-  mask: radial-gradient(
-    farthest-side,
-    transparent calc(100% - 3px), var(--resident-ink) calc(100% - 2px),
-    var(--resident-ink) calc(100% - 1px), transparent 100%
-  );
-}
-.resident-orb::after { box-shadow: 0 0 6px 1px color-mix(in sRGB, var(--resident-tint) 55%, transparent); opacity: 0.4; }
-
-.resident-orb[data-state="idle"]::before { animation: resident-halo-spin 9s linear infinite; }
-.resident-orb[data-state="idle"]::after { animation: resident-breathe 4s ease-in-out infinite; }
-.resident-orb[data-state="working"]::before { animation: resident-halo-spin 1.6s linear infinite; }
-.resident-orb[data-state="working"]::after {
-  opacity: 0.85;
-  box-shadow:
-    0 0 6px 1px color-mix(in sRGB, var(--resident-tint) 55%, transparent),
-    0 0 12px 3px color-mix(in sRGB, var(--resident-tint) 30%, transparent);
-}
 
 /* The stir (`data-animation="stir"`): the dipper pivots about its foot in the pot's mouth. */
 .resident-orb .pot-dipper { transform-box: view-box; transform-origin: 12px 10.6px; }
@@ -387,8 +322,6 @@
 }
 
 .resident-orb[data-state="asleep"] { opacity: 0.55; filter: saturate(0.2); }
-.resident-orb[data-state="asleep"]::before,
-.resident-orb[data-state="asleep"]::after { display: none; }
 .resident-z {
   position: absolute;
   top: -3px;
@@ -405,36 +338,10 @@
   width: var(--resident-unread-size);
   height: var(--resident-unread-size);
   border-radius: var(--radius-pill);
-  background: var(--resident-gold);
+  background: var(--info);
   box-shadow: 0 0 0 1px var(--bg-window);
 }
 
-/* Needs you: a warm ring pulses out of the orb every 1.8 s, and the orb hops as each pulse starts. */
-.resident-badge[data-needs] .resident-badge-orb::after {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border: 2px solid var(--danger);
-  border-radius: var(--radius-pill);
-  pointer-events: none;
-  animation: resident-needs-pulse 1.8s ease-out infinite;
-}
-.resident-badge[data-needs] .resident-orb { animation: resident-hop 1.8s ease-out infinite; }
-/* To finish, with nothing needed now: a slower ring in its own tint. */
-.resident-badge[data-pending]:not([data-needs]) .resident-badge-orb::after {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border: 2px solid var(--resident-tint);
-  border-radius: var(--radius-pill);
-  pointer-events: none;
-  animation: resident-needs-pulse 3.2s ease-out infinite;
-}
-
-:root[data-motion="reduced"] .resident-pending { transform: none; animation: none; }
-:root[data-motion="reduced"] .resident-orb[data-state="idle"]::before,
-:root[data-motion="reduced"] .resident-orb[data-state="working"]::before { --resident-halo-angle: 40deg; animation: none; }
-:root[data-motion="reduced"] .resident-orb[data-state="idle"]::after { opacity: 0.5; animation: none; }
 :root[data-motion="reduced"] .resident-orb[data-state="working"] .bee-wing-l,
 :root[data-motion="reduced"] .resident-orb[data-state="working"] .bee-wing-r,
 :root[data-motion="reduced"] .resident-orb[data-state="idle"] .bee-wing-l,
@@ -453,8 +360,6 @@
 :root[data-motion="reduced"] .resident-orb[data-animation="seek"][data-state="idle"] .compass-north { stroke-opacity: 1; animation: none; }
 :root[data-motion="reduced"] .resident-badge[data-pending] .resident-orb[data-animation="seek"][data-state="idle"] .compass-needle { transform: none; animation: none; }
 :root[data-motion="reduced"] .resident-badge[data-pending] .resident-orb[data-animation="seek"][data-state="idle"] .compass-north { stroke: var(--resident-gold-hi); animation: none; }
-:root[data-motion="reduced"] .resident-badge[data-needs] .resident-orb { animation: none; }
-:root[data-motion="reduced"] .resident-badge[data-needs] .resident-badge-orb::after { opacity: 1; transform: none; animation: none; }
 :root[data-motion="reduced"] .resident-badge,
 :root[data-motion="reduced"] .resident-progress-bar::after,
 :root[data-motion="reduced"] .status-bar { transition: none; }
@@ -744,7 +649,6 @@
   background: color-mix(in sRGB, var(--warning) 14%, transparent);
 }
 .resident-setup-text { flex: 1; min-width: 0; }
-:root[data-motion="reduced"] .resident-badge[data-pending]:not([data-needs]) .resident-badge-orb::after { opacity: 0.6; animation: none; }
 
 /* Scout's Tickets tab (`features/residents/scout/`): a toolbar row, then a list of tickets by section. */
 .tickets-tab { display: flex; flex-direction: column; gap: var(--space-lg); min-width: 0; }

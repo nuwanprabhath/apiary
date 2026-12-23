@@ -11,20 +11,21 @@ Read with root CLAUDE.md and [`src/main/residents/CLAUDE.md`](../../../main/resi
 - **Data.** Statuses from `state/residentsStore.ts`, the chat from `state/residentChat.ts`, which
   popup is open (and a question handed over) from `state/residentPopup.ts`. The rect, the draft and
   the last-seen message (the unread dot) are `uiState.ts` entries. No IPC here.
-- **The looks are CSS on `data-state`** (asleep, idle, working): the halo, the glow, the wings, the
-  pill and the taller bar. A new animation needs a `:root[data-motion="reduced"]` still frame.
+- **The looks are CSS on `data-state`** (asleep, idle, working). The badge is quiet: a face
+  (`ResidentOrb`, the glyph on a flat dark disc) and, when there is something to say, plain words; no
+  fill, border, ring or glow, and `--hover` under the pointer. Only the glyph moves. A new animation
+  needs a `:root[data-motion="reduced"]` still frame.
 - **The appearance is data, never the kind id.** `ResidentOrb` picks the glyph from
   `appearance.glyph` (`RESIDENT_GLYPHS`: `BeeIcon`, `HoneypotIcon`, `CompassIcon`), and sets `data-palette`,
-  `data-animation` and `data-phase` (the status's `phase`, for a glyph that moves differently per kind of work); the palette map in `36-residents.css` turns `data-palette` into the
-  `--resident-tint*` variables every shared look (halo, glow, pill) is drawn in. A new palette is
-  one rule there; a new glyph one entry in `RESIDENT_GLYPHS`.
-- **Needs you** (`attention` or `permissions`): `data-needs` on the badge pulses a `--danger` ring
-  and hops the orb, `.resident-count` replaces the unread dot, and the pill says the summary unless
-  it is working. The popup opening calls `markResidentSeen`; permission cards
-  (`ResidentRequests.tsx`) leave only when answered.
-- **To finish** (`pending`: the MR desk's unpublished drafts, Scout's comments for you): `data-pending` widens the pill to say
-  it when nothing else does, a count in the resident's tint sits at the orb's foot and nudges, and a
-  slower tinted ring pulses while no needs-you ring does. It stays until main's check finds it done.
+  `data-animation` and `data-phase` (the status's `phase`, for a glyph that moves differently per kind of
+  work); the palette map in `36-residents.css` turns `data-palette` into `--resident-tint`, the colour
+  of the progress line. A new palette is one rule there; a new glyph one entry in `RESIDENT_GLYPHS`.
+- **Needs you** (`attention` or `permissions`): `data-needs` on the badge opens it to say the summary
+  unless it is working, and `.resident-count`, amber on the face, replaces the unread dot. The popup
+  opening calls `markResidentSeen`; permission cards (`ResidentRequests.tsx`) leave only when answered.
+- **To finish** (`pending`: the MR desk's unpublished drafts, Scout's comments for you): `data-pending` opens
+  the badge to say it when nothing else does, with a muted count at the face's foot. It stays until
+  main's check finds it done.
 - **Always say what it is doing.** Working, the pill shows `activity` ("Working…" if main ever
   sent none) and the popup's last row is `WorkingLine` (`BusyGlyph` plus the activity), apart
   from any streaming answer, so a cycle or a long shell command shows too. Hover, or keyboard
@@ -34,7 +35,7 @@ Read with root CLAUDE.md and [`src/main/residents/CLAUDE.md`](../../../main/resi
   then the count and time left (`progressCount`, kept whole beside the words with room of its own),
   and a fill line runs along its foot; the hover card's Now line says it in words.
 - **Reorder residents** (the bar's right-click menu, `useResidentBarMenuItems`, or a badge's, once
-  there are two): `state/residentReorder.ts` turns the badges into a dashed group with Done. A badge
+  there are two): `state/residentReorder.ts` turns the badges into one filled group with Done. A badge
   drags (native drag and drop, like the pinned sessions) onto another's left or right half, or
   moves with the arrow keys, and `moveResident` saves the `residents` setting at once; main lists
   the statuses in that order. A click does not open the chat then; Escape, a press outside or Done
@@ -63,7 +64,7 @@ Read with root CLAUDE.md and [`src/main/residents/CLAUDE.md`](../../../main/resi
   clickable again after a reopen. Data is `state/proactiveStore.ts` (`useProactive`,
   `openOfferCount`), answers go through `state/proactiveCommands.ts`; an answer's refusal text shows
   on the card. The badge shows the open-offer count (`.resident-offers`) and `data-importance` of the
-  most important one, coloured from `--danger`, `--warning`, `--muted`. Styles: `styles/37-proactive.css`.
+  most important one, amber (`--warning`) unless that is minor (`--muted`). Styles: `styles/37-proactive.css`.
   Activity also lists the newest messages Regent sent to sessions and what became of each (`SentMessages.tsx`, from
   `ProactiveState.messages`, which main fills whether or not proactive mode is on).
 - **Scout's Tickets tab** (`scout/`): a status with `hasTickets` gets Chat | Tickets from the same

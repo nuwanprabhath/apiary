@@ -141,20 +141,25 @@ header.proactive-entry-kind { font-weight: 500; }
 .proactive-offer[data-kind="shadow"] .proactive-entry-text { color: var(--muted); }
 .proactive-section-head { margin: 0; font-size: inherit; font-weight: 600; }
 
-/* The badge's open-offer count, tinted by the most important offer waiting. */
+/* The badge's open-offer count: amber once one of the offers waiting matters. */
 .resident-offers {
   position: absolute;
-  top: calc(-1 * var(--space-xs));
-  right: calc(-1 * var(--space-sm));
-  min-width: 1.4em;
+  top: 0;
+  right: calc(-1 * var(--space-xs));
+  min-width: var(--resident-count-min);
+  height: var(--resident-count-min);
   padding: 0 var(--space-xs);
   border-radius: var(--radius-pill);
   background: var(--muted);
-  color: var(--bg);
+  box-shadow: 0 0 0 1px var(--bg-window);
+  color: var(--bg-window);
+  font-size: 9px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--resident-count-min);
   text-align: center;
 }
-.resident-badge[data-importance="important"] .resident-offers { background: var(--warning); }
-.resident-badge[data-importance="urgent"] .resident-offers { background: var(--danger); }
+.resident-badge:is([data-importance="important"], [data-importance="urgent"]) .resident-offers { background: var(--warning); }
 
 .proactive-section { display: flex; flex-direction: column; gap: var(--space-lg); margin-top: var(--space-lg); }
 .proactive-groups { display: flex; flex-direction: column; }

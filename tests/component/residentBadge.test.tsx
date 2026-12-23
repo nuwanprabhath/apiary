@@ -120,6 +120,15 @@ async function clickMenuItem(label: string): Promise<void> {
 
 const DESK_DESCRIPTION = 'Shows every MR the desk watches, grouped by what each waits on.'
 const DESK_ACTIONS = { quickActions: [{ id: 'desk', label: 'Show the desk', description: DESK_DESCRIPTION, opensPopup: true, confirm: null }, { id: 'stats', label: 'Show stats', description: '', opensPopup: true, confirm: null }] }
+/** A theme token as the browser computes it for a background. */
+const colourOf = (token: string): string => {
+  const probe = document.createElement('i')
+  probe.style.backgroundColor = `var(${token})`
+  document.body.append(probe)
+  const colour = getComputedStyle(probe).backgroundColor
+  probe.remove()
+  return colour
+}
 const tint = (el: Element): string => getComputedStyle(el).getPropertyValue('--resident-tint').trim()
 
 describe('the badge draws its kind and says when it needs you', () => {
@@ -135,23 +144,23 @@ describe('the badge draws its kind and says when it needs you', () => {
     expect(tint(orb)).not.toBe(tint(badge()!.querySelector('.resident-orb')!))
   })
 
-  it('attention shows the ring, the count and the summary in the pill', async () => {
+  it('attention shows an amber count on the face and the summary beside it', async () => {
     await renderApp({}, (f) => { withRegent(f); f.state.residentAttention.set('regent', { count: 3, summary: '3 MRs wait for your review' }) })
     await until(() => badge()?.dataset.needs === 'true')
     expect(badge()!.querySelector('[data-testid="resident-count"]')!.textContent).toBe('3')
     expect(badge()!.querySelector('.resident-activity')!.textContent).toBe('3 MRs wait for your review')
     expect(getComputedStyle(badge()!.querySelector('.resident-activity')!).display).not.toBe('none')
-    expect(getComputedStyle(badge()!.querySelector('.resident-badge-orb')!, '::after').animationName).toBe('resident-needs-pulse')
+    expect(getComputedStyle(badge()!.querySelector('[data-testid="resident-count"]')!).backgroundColor).toBe(colourOf('--warning'))
   })
 
-  it('unpublished drafts keep a nudging count in its own tint, say so in the pill, and stay after the popup opens', async () => {
+  it('unpublished drafts keep a muted count, say so beside the face, and stay after the popup opens', async () => {
     const drafts = { count: 2, summary: '2 unpublished drafts', items: ['!1735', '!1730'] }
     const { fake } = await renderApp({}, (f) => { withMrDesk(f); f.state.residentPending.set('mr-desk', drafts) })
     const desk = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-testid="resident-badge-mr-desk"]')
     await until(() => desk()?.dataset.pending === 'true')
     const count = desk()!.querySelector<HTMLElement>('[data-testid="resident-pending"]')!
     expect(count.textContent).toBe('2')
-    expect(getComputedStyle(count).animationName).toBe('resident-pending-nudge')
+    expect(getComputedStyle(count).backgroundColor).toBe(colourOf('--muted'))
     expect(desk()!.querySelector('.resident-activity')!.textContent).toBe('2 unpublished drafts')
     expect(getComputedStyle(desk()!.querySelector('.resident-activity')!).display).not.toBe('none')
     expect(desk()!.dataset.needs).toBeUndefined()
@@ -327,6 +336,25 @@ function insideClip(el: HTMLElement, x: number, y: number): boolean {
   const cy = Math.min(Math.max(y, r.top + radius), r.bottom - radius)
   return Math.hypot(x - cx, y - cy) <= radius + 0.5
 }
+
+describe('the badge is quiet', () => {
+  it.each([22, 34, 52])('no fill, border, ring or glow in any state, in a %i px bar', async (px) => {
+    localStorage.setItem('apiary.statusBarHeight', String(px))
+    const { fake } = await renderApp({}, (f) => { withMrDesk(f) })
+    await until(() => mrBadge() !== null)
+    const drafts = { count: 2, summary: '2 unpublished drafts', items: ['!1735'] }
+    for (const status of [mrDeskStatus('asleep'), mrDeskStatus('idle'), mrDeskStatus('working'), mrDeskStatus('idle', { attention: { count: 2, summary: '2 MRs ready' } }), mrDeskStatus('idle', { pending: drafts })]) {
+      fake.emit('residentsChanged', [status])
+      await until(() => mrBadge()!.dataset.state === status.state && (mrBadge()!.dataset.needs === 'true') === (status.attention !== null) && (mrBadge()!.dataset.pending === 'true') === (status.pending !== null))
+      await expect.poll(() => getComputedStyle(mrBadge()!).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+      expect(getComputedStyle(mrBadge()!).borderTopColor).toBe('rgba(0, 0, 0, 0)')
+      for (const el of mrBadge()!.querySelectorAll('.resident-badge-orb, .resident-orb')) {
+        expect(getComputedStyle(el).boxShadow).toBe('none')
+        for (const part of ['::before', '::after']) expect(getComputedStyle(el, part).content).toBe('none')
+      }
+    }
+  })
+})
 
 describe('the counts on the badge', () => {
   // On the work machine the drafts count at the orb's foot was cut by the pill's rounded edge.

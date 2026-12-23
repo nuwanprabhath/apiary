@@ -5,7 +5,7 @@ import { until } from '../helpers'
 import { withMrDesk, withRegent, withScout } from '../residentFixtures'
 import { reviewUi } from './review'
 
-/** "Reorder residents": the three badges in their dashed group with Done, in a short and a tall bar. */
+/** "Reorder residents": the three badges in their filled group with Done, in a short and a tall bar. */
 describe('UI: reordering residents', () => {
   it.each([22, 52])('reorder mode in a %i px bar', async (px) => {
     localStorage.setItem('apiary.statusBarHeight', String(px))

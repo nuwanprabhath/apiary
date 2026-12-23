@@ -15,8 +15,6 @@ import { mrDeskStatus, regentStatus, scoutStatus, withMrDesk, withRegent, withSc
 
 type Moving = 'idle' | 'working'
 
-/** Shared by every kind: the halo spins (slowly when idle) and the glow breathes when idle. */
-const SHARED: Record<Moving, string[]> = { idle: ['resident-halo-spin', 'resident-breathe'], working: ['resident-halo-spin'] }
 /**
  * What the glyph itself adds: at rest the bee flaps now and then, twitches each antenna and bobs,
  * each on a cycle of its own length; working, the wings flutter.
@@ -33,8 +31,6 @@ const BY_ANIMATION: Record<ResidentAnimation, Record<Moving, string[]>> = {
   /** The seek: at rest the needle drifts and the north tick twinkles; weighing (the default phase) the needle sweeps. */
   seek: { idle: ['resident-compass-drift', 'resident-compass-twinkle'], working: ['resident-compass-sweep'] },
 }
-const NEEDS = ['resident-needs-pulse', 'resident-hop']
-
 const KINDS = kindInfos().map((k) => ({ id: k.id, appearance: k.appearance }))
 
 function statusFor(kind: string, state: ResidentStatus['state'], extra: Partial<ResidentStatus> = {}): ResidentStatus {
@@ -67,7 +63,7 @@ async function mount(kind: string, motion: MotionSetting = 'full'): Promise<Awai
 }
 
 const expected = (kind: (typeof KINDS)[number], state: Moving): string[] =>
-  [...SHARED[state], ...BY_GLYPH[kind.appearance.glyph][state], ...BY_ANIMATION[kind.appearance.animation][state]].sort()
+  [...BY_GLYPH[kind.appearance.glyph][state], ...BY_ANIMATION[kind.appearance.animation][state]].sort()
 
 describe.each(KINDS)('the $id badge ($appearance.glyph, $appearance.animation)', (kind) => {
   it('asleep: nothing moves, it is faded and shows the z', async () => {
@@ -80,7 +76,7 @@ describe.each(KINDS)('the $id badge ($appearance.glyph, $appearance.animation)',
     expect(pill(kind.id)).toBe('')
   })
 
-  it('idle: the slow halo and the breathing, and the glyph moves only as idle says', async () => {
+  it('idle: only the glyph moves, as idle says: nothing glows or turns round the face', async () => {
     const fake = await mount(kind.id)
     fake.emit('residentsChanged', [statusFor(kind.id, 'idle')])
     await until(() => badge(kind.id)?.dataset.state === 'idle')
@@ -100,47 +96,42 @@ describe.each(KINDS)('the $id badge ($appearance.glyph, $appearance.animation)',
     expect(new Set(durations).size).toBe(own.length)
   })
 
-  it('working: the fast halo plus the glyph\'s working motion, and the pill says the words', async () => {
+  it('working: the glyph\'s own working motion says so, unlike its motion at rest, and the badge says the words', async () => {
     const fake = await mount(kind.id)
-    fake.emit('residentsChanged', [statusFor(kind.id, 'idle')])
-    await expect.poll(() => names(kind.id)).toEqual(expected(kind, 'idle'))
-    const idleSpin = durationOf(kind.id, 'resident-halo-spin')
     fake.emit('residentsChanged', [statusFor(kind.id, 'working', { activity: 'Running mra prompt 1559' })])
     await expect.poll(() => names(kind.id)).toEqual(expected(kind, 'working'))
+    expect(expected(kind, 'working')).not.toEqual([])
+    expect(expected(kind, 'working')).not.toEqual(expected(kind, 'idle'))
     expect(pill(kind.id)).toBe('Running mra prompt 1559')
-    const workingSpin = durationOf(kind.id, 'resident-halo-spin')
-    expect(workingSpin).toBeGreaterThan(0)
-    expect(workingSpin).toBeLessThan(idleSpin)
   })
 
   it.each([
     { from: 'attention', extra: { attention: { count: 2, summary: '2 MRs ready to approve' } }, count: '2', words: '2 MRs ready to approve' },
     { from: 'a permission', extra: { permissions: [{ requestId: 'r1', tool: 'Bash', summary: 'Run: glab mr view 1047' }] }, count: '1', words: 'Waiting for your OK' },
-  ])('needs you from $from: the ring pulses, the orb hops, the count and the pill show', async ({ extra, count, words }) => {
+  ])('needs you from $from: the count and the words say so, with no motion of their own', async ({ extra, count, words }) => {
     const fake = await mount(kind.id)
     fake.emit('residentsChanged', [statusFor(kind.id, 'idle', extra)])
     await until(() => badge(kind.id)?.dataset.needs === 'true')
-    await expect.poll(() => names(kind.id)).toEqual([...expected(kind, 'idle'), ...NEEDS].sort())
+    await expect.poll(() => names(kind.id)).toEqual(expected(kind, 'idle'))
     expect(badge(kind.id)!.querySelector('[data-testid="resident-count"]')!.textContent).toBe(count)
     expect(pill(kind.id)).toBe(words)
     fake.emit('residentsChanged', [statusFor(kind.id, 'working', { ...(extra as Partial<ResidentStatus>), activity: 'Writing' })])
-    await expect.poll(() => names(kind.id)).toEqual([...expected(kind, 'working'), ...NEEDS].sort())
+    await expect.poll(() => names(kind.id)).toEqual(expected(kind, 'working'))
     expect(pill(kind.id)).toBe('Writing')
   })
 
   it.each([
-    { name: 'asleep', state: 'asleep', extra: {}, words: '', count: null, ring: 'none' },
-    { name: 'idle', state: 'idle', extra: {}, words: '', count: null, ring: 'none' },
-    { name: 'working', state: 'working', extra: { activity: 'Running mra prompt 1559' }, words: 'Running mra prompt 1559', count: null, ring: 'none' },
-    { name: 'needs you', state: 'idle', extra: { attention: { count: 2, summary: '2 MRs ready to approve' } }, words: '2 MRs ready to approve', count: '2', ring: 'solid' },
-  ] as const)('reduced motion, $name: nothing runs forever, the still cues stay', async ({ state, extra, words, count, ring }) => {
+    { name: 'asleep', state: 'asleep', extra: {}, words: '', count: null },
+    { name: 'idle', state: 'idle', extra: {}, words: '', count: null },
+    { name: 'working', state: 'working', extra: { activity: 'Running mra prompt 1559' }, words: 'Running mra prompt 1559', count: null },
+    { name: 'needs you', state: 'idle', extra: { attention: { count: 2, summary: '2 MRs ready to approve' } }, words: '2 MRs ready to approve', count: '2' },
+  ] as const)('reduced motion, $name: nothing runs forever, the still cues stay', async ({ state, extra, words, count }) => {
     const fake = await mount(kind.id, 'reduced')
     await until(() => document.documentElement.dataset.motion === 'reduced')
     fake.emit('residentsChanged', [statusFor(kind.id, state, extra)])
     await until(() => badge(kind.id)?.dataset.state === state && pill(kind.id) === words)
     await expect.poll(() => infinite(kind.id).map((a) => a.animationName)).toEqual([])
     expect(badge(kind.id)!.querySelector('[data-testid="resident-count"]')?.textContent ?? null).toBe(count)
-    expect(getComputedStyle(badge(kind.id)!.querySelector('.resident-badge-orb')!, '::after').borderTopStyle).toBe(ring)
     for (const part of orb(kind.id).querySelectorAll('.bee-wing-l, .bee-wing-r, .bee-antenna-front, .bee-antenna-back')) {
       expect(getComputedStyle(part).transform).toBe('none')
     }
@@ -156,7 +147,7 @@ describe.each([22, 34, 52])('at a %i px status bar', (px) => {
     fake.emit('residentsChanged', [statusFor(kind.id, 'idle')])
     await expect.poll(() => names(kind.id)).toEqual(expected(kind, 'idle'))
     fake.emit('residentsChanged', [statusFor(kind.id, 'working', { activity: 'Running mra prompt 1559', attention: { count: 2, summary: '2 MRs' } })])
-    await expect.poll(() => names(kind.id)).toEqual([...expected(kind, 'working'), ...NEEDS].sort())
+    await expect.poll(() => names(kind.id)).toEqual(expected(kind, 'working'))
     expect(pill(kind.id)).toBe('Running mra prompt 1559')
   })
 })
@@ -173,18 +164,18 @@ describe('the scout compass', () => {
     await until(() => orb('scout').dataset.phase === 'fetch')
     await expect.poll(needle).toEqual(['resident-compass-spin'])
     expect(pill('scout')).toBe('Syncing tickets')
+    const spin = durationOf('scout', 'resident-compass-spin')
     fake.emit('residentsChanged', [statusFor('scout', 'working', { activity: 'Sorting new comments' })])
     await until(() => orb('scout').dataset.phase === 'think')
     await expect.poll(needle).toEqual(['resident-compass-sweep'])
-    expect(durationOf('scout', 'resident-compass-sweep')).toBeGreaterThan(durationOf('scout', 'resident-halo-spin') / 2)
+    expect(durationOf('scout', 'resident-compass-sweep')).toBeGreaterThan(spin)
   })
 
   it('having found updates for the person, the needle locks on north and the north tick glows, with the count', async () => {
     const fake = await mount('scout')
     fake.emit('residentsChanged', [statusFor('scout', 'idle', FOUND)])
     await until(() => badge('scout')?.dataset.pending === 'true')
-    await expect.poll(() => names('scout')).toEqual(
-      [...SHARED.idle, 'resident-compass-lock', 'resident-compass-north-glow', 'resident-needs-pulse', 'resident-pending-nudge'].sort())
+    await expect.poll(() => names('scout')).toEqual(['resident-compass-lock', 'resident-compass-north-glow'])
     expect(badge('scout')!.querySelector('[data-testid="resident-pending"]')!.textContent).toBe('2')
     expect(pill('scout')).toBe('2 updates for you')
   })
