@@ -25,9 +25,9 @@ const RESIDENT_GLYPHS: Record<ResidentGlyph, (props: { className?: string }) => 
 }
 
 /**
- * The resident's glyph in its haloed orb. The glyph, the halo's colours (`data-palette`, mapped to
- * the `--resident-tint*` variables in styles/36-residents.css) and the motion (`data-animation`)
- * come from the kind's appearance; the halo, the glow and the breathing are shared by every kind.
+ * The resident's face: its glyph on a dark disc. The glyph, its one colour (`data-palette`, mapped to
+ * `--resident-tint` in styles/36-residents.css) and the motion (`data-animation`) come from the
+ * kind's appearance.
  * `phase` (`data-phase`) lets a glyph move differently for each kind of work.
  */
 export function ResidentOrb({ state, appearance, phase = null, small = false }: {
@@ -78,11 +78,11 @@ function residentNeeds(resident: ResidentStatus): { count: string; summary: stri
 }
 
 /**
- * A resident in the status bar: its glyph sleeps, glows or works. Working, it grows into a pill
- * that says what it is doing; the bar grows a little with it (pure CSS on `data-state`). Needing
- * the person, a ring pulses out of it, a count replaces the unread dot and, unless it is working,
- * the pill says what is wanted. Something only the person can finish (unpublished drafts) keeps a
- * tinted count at the orb's foot that nudges now and then, and the pill says it when nothing else
+ * A resident in the status bar: its face, asleep, at rest or at work by the glyph's own motion. Working,
+ * it opens to say what it is doing; the bar grows a little with it (pure CSS on `data-state`). Needing
+ * the person, an amber count sits on the face in place of the unread dot and, unless it is working, the
+ * words say what is wanted. Something only the person can finish (unpublished drafts) keeps a muted
+ * count at the face's foot, and the words say it when nothing else
  * does. A click opens or closes its chat popup; a right-click, the
  * context-menu key or Shift+F10 opens its quick actions; hovering, or focus from the keyboard,
  * shows `ResidentHoverCard`.
@@ -215,7 +215,7 @@ function ResidentBadge({ resident, onOpenSettings, residentCount, reorder }: {
 
 /**
  * Every configured resident's badge, enabled or not, in the order of the `residents` setting. In
- * "Reorder residents" mode (the bar's or a badge's right-click menu) they sit in a dashed group with
+ * "Reorder residents" mode (the bar's or a badge's right-click menu) they sit in one filled group with
  * a Done button: a badge drags onto another's left or right half, or moves with the arrow keys, and
  * each move is saved at once. Escape, a press outside the group, or Done ends the mode.
  */

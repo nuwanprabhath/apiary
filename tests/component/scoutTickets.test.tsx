@@ -4,7 +4,7 @@ import type { TicketList } from '@shared/domain/residentTickets'
 import { until } from './helpers'
 import { renderApp } from './renderApp'
 import { withMrDesk, withRegent, withScout } from './residentFixtures'
-import { openScout, scoutId, TICKETS } from './ticketFixtures'
+import { openScout, scoutId, ticketRow, TICKETS } from './ticketFixtures'
 import type { FakeApiary } from './fakeApiary'
 
 const popup = (): HTMLElement | null => document.querySelector('[data-testid="resident-popup"]')
@@ -51,13 +51,13 @@ describe("Scout's Tickets tab", () => {
     expect(q('proactive-tab-chat')!.getAttribute('aria-selected')).toBe('false')
   })
 
-  it('lists sections with their counts, and rows with their tags', async () => {
+  it('lists sections with their counts, and each row\'s facts and reasons as one line of text', async () => {
     await openTickets(TICKETS)
     await until(() => q('ticket-section-count-picks') !== null)
     expect([...document.querySelectorAll('.ticket-section-title')].map((h) => h.firstChild?.textContent)).toEqual(['Top picks', 'Data-loss bugs'])
     expect([q('ticket-section-count-picks')!.textContent, q('ticket-section-count-data-loss')!.textContent]).toEqual(['2', '1'])
     expect(shownIids()).toEqual(['2368', '2400', '1500'])
-    expect([...q('ticket-2368')!.querySelectorAll('.ticket-tag')].map((t) => t.textContent)).toEqual(['unassigned', 'fix', 'S'])
+    expect(q('ticket-2368')!.querySelector('.ticket-meta')?.textContent).toBe('unassigned · fix · S · ready')
     expect(q('ticket-backlog-2368')!.getAttribute('aria-label')).toBe('Move to backlog')
   })
 
@@ -100,21 +100,66 @@ describe("Scout's Tickets tab", () => {
     await until(() => shownIids().join() === '2368')
     await userEvent.fill(q('tickets-search')!, 'VENDOR fix')
     await until(() => shownIids().join() === '1200')
-    expect(q('ticket-1200')!.querySelector('.ticket-tag[data-kind="backlog"]')?.textContent).toBe('Backlog')
+    expect(q('ticket-1200')!.querySelector('.ticket-meta')?.textContent).toBe('Backlog · unassigned · fix · S · ready')
     expect(q('ticket-backlog-1200')!.getAttribute('aria-label')).toBe('Back to the list')
   })
 
-  it('"Show backlog" shows and hides backlogged rows, remembered per section', async () => {
-    await openTickets(TICKETS)
-    await until(() => q('ticket-backlog-switch-data-loss') !== null)
-    expect(q('ticket-backlog-switch-picks')).toBeNull()
-    await userEvent.click(q('ticket-backlog-switch-data-loss')!)
-    await until(() => shownIids().includes('1200'))
+  it('Backlog in the toolbar counts the backlogged tickets, shows and hides them in every section, and is remembered', async () => {
+    await openTickets({ sections: [{ ...TICKETS.sections[0]!, backlogged: [ticketRow(1300, { backlog: true })] }, TICKETS.sections[1]!] })
+    const toggle = (): HTMLElement | null => q('tickets-backlog-toggle')
+    await until(() => toggle()?.textContent === 'Backlog2')
+    expect(toggle()!.getAttribute('aria-pressed')).toBe('false')
+    await userEvent.click(toggle()!)
+    await until(() => shownIids().join() === '2368,2400,1300,1500,1200')
     await userEvent.click(q('proactive-tab-chat')!)
     await userEvent.click(q('proactive-tab-tickets')!)
     await until(() => shownIids().includes('1200'))
-    await userEvent.click(q('ticket-backlog-switch-data-loss')!)
-    await until(() => !shownIids().includes('1200'))
+    expect(toggle()!.getAttribute('aria-pressed')).toBe('true')
+    await userEvent.click(toggle()!)
+    await until(() => shownIids().join() === '2368,2400,1500')
+  })
+
+  it('a list with nothing in the backlog has no Backlog toggle', async () => {
+    await openTickets({ sections: [TICKETS.sections[0]!] })
+    await until(() => q('ticket-2368') !== null)
+    expect(q('tickets-backlog-toggle')).toBeNull()
+  })
+
+  it('a row keeps to one line each for title and facts, its full text in tooltips, until its title opens it', async () => {
+    const title = 'Export of a whole survey with every attached photo fails on sites with more than four thousand plots'
+    await openTickets({ sections: [{ ...TICKETS.sections[0]!, rows: [ticketRow(7, { title, why: ['weight 90', `code check: ${'the lock is gone '.repeat(20)}`] })] }] })
+    await until(() => q('ticket-title-7') !== null)
+    const head = q('ticket-title-7')!
+    const line = head.getBoundingClientRect().height
+    expect(line).toBeLessThan(24)
+    expect(head.title).toBe(title)
+    expect(q('ticket-7')!.querySelector<HTMLElement>('.ticket-meta')!.title).toContain('weight 90 · code check')
+    head.focus()
+    await userEvent.keyboard('{Enter}')
+    await until(() => head.getAttribute('aria-expanded') === 'true')
+    expect(head.getBoundingClientRect().height).toBeGreaterThan(line * 1.5)
+    expect([...q('ticket-7')!.querySelectorAll('.ticket-reasons li')].map((l) => l.textContent.slice(0, 11))).toEqual(['weight 90', 'code check:'])
+    await userEvent.click(head)
+    await until(() => q('ticket-7')!.querySelector('.ticket-reasons') === null)
+  })
+
+  it('Move to backlog always shows; the note pencil shows on hover or keyboard focus and moves nothing', async () => {
+    await openTickets(TICKETS)
+    await until(() => q('ticket-2400') !== null)
+    const opacity = (id: string): string => getComputedStyle(q(id)!).opacity
+    const where = (): DOMRect => q('ticket-2400')!.querySelector('.ticket-meta')!.getBoundingClientRect()
+    await userEvent.hover(q('tickets-search')!)
+    expect([opacity('ticket-backlog-2400'), opacity('ticket-note-edit-2400')]).toEqual(['1', '0'])
+    const before = where().toJSON() as unknown
+    await userEvent.hover(q('ticket-2400')!)
+    await until(() => opacity('ticket-note-edit-2400') === '1')
+    expect(where().toJSON()).toEqual(before)
+    await userEvent.hover(q('tickets-search')!)
+    await until(() => opacity('ticket-note-edit-2400') === '0')
+    q('ticket-title-2400')!.focus()
+    await userEvent.keyboard('{Tab}')
+    expect(document.activeElement).toBe(q('ticket-note-edit-2400'))
+    expect(opacity('ticket-note-edit-2400')).toBe('1')
   })
 
   it('backlog calls the action; the returned list has the row gone and the next moved up', async () => {

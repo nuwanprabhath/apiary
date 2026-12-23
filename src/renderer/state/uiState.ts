@@ -284,13 +284,13 @@ export function writeResidentSeen(residentId: string, messageId: string): void {
 
 const TICKET_BACKLOG_SHOWN_KEY = 'apiary.ticketBacklogShown'
 
-/** Whether a resident's ticket section lists its backlogged tickets; `key` is `<residentId>:<TicketSection.id>`. Off until switched on. */
-export function readTicketBacklogShown(key: string): boolean {
-  return readPerResident(TICKET_BACKLOG_SHOWN_KEY)[key] === 'on'
+/** Whether a resident's ticket list shows its backlogged tickets, in every section. Off until switched on. */
+export function readTicketBacklogShown(residentId: string): boolean {
+  return readPerResident(TICKET_BACKLOG_SHOWN_KEY)[residentId] === 'on'
 }
 
-export function writeTicketBacklogShown(key: string, shown: boolean): void {
-  writePerResident(TICKET_BACKLOG_SHOWN_KEY, key, shown ? 'on' : '', 'storage can be full or blocked; the switch then resets on reload')
+export function writeTicketBacklogShown(residentId: string, shown: boolean): void {
+  writePerResident(TICKET_BACKLOG_SHOWN_KEY, residentId, shown ? 'on' : '', 'storage can be full or blocked; the switch then resets on reload')
 }
 
 const TICKET_SECTION_COLLAPSED_KEY = 'apiary.ticketSectionCollapsed'

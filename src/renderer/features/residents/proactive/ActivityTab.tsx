@@ -18,12 +18,13 @@ function Entry({ entry }: { entry: ActivityEntry }): JSX.Element {
     undoActivity(entry.id).then(setSaid, (e: unknown) => { setFailed(describeError(e).message) })
   }
   return (
-    <article className="proactive-offer proactive-entry" data-kind={entry.kind} data-testid={`activity-${entry.id}`}>
-      <header className="proactive-entry-head">
-        <span className="proactive-entry-kind">{KIND_LABEL[entry.kind]}</span>
-        <time className="proactive-entry-time" dateTime={new Date(entry.at).toISOString()}>{formatMessageTime(entry.at)}</time>
-      </header>
+    <article className="proactive-offer" data-kind={entry.kind} data-testid={`activity-${entry.id}`}>
       <p className="proactive-entry-text">{entry.text}</p>
+      <p className="proactive-meta">
+        <span className="proactive-entry-kind">{KIND_LABEL[entry.kind]}</span>
+        {' · '}
+        <time dateTime={new Date(entry.at).toISOString()}>{formatMessageTime(entry.at)}</time>
+      </p>
       {entry.undoable && said === null && <div className="proactive-actions"><button type="button" className="btn small" onClick={undo}>Undo</button></div>}
       {failed !== null && <p className="proactive-refusal" role="alert">{failed}</p>}
       {said !== null && <p className="proactive-offer-state" role="status">{said}</p>}
@@ -36,11 +37,12 @@ function Refusal({ refusal }: { refusal: ResidentRefusal }): JSX.Element {
   const tool = apiaryToolName(refusal.tool)
   const times = refusal.count === 1 ? 'once' : `${String(refusal.count)} times`
   return (
-    <article className="proactive-offer proactive-entry" data-kind="refused" data-testid="activity-refusal">
-      <header className="proactive-entry-head">
-        <span className="proactive-entry-kind">{`Refused: ${tool}, ${times}`}</span>
-        <time className="proactive-entry-time" dateTime={new Date(refusal.lastAt).toISOString()}>{formatMessageTime(refusal.lastAt)}</time>
-      </header>
+    <article className="proactive-offer" data-kind="refused" data-testid="activity-refusal">
+      <header className="proactive-entry-kind">{`Refused: ${tool}, ${times}`}</header>
+      <p className="proactive-meta">
+        {refusal.count === 1 ? '' : 'Last '}
+        <time dateTime={new Date(refusal.lastAt).toISOString()}>{formatMessageTime(refusal.lastAt)}</time>
+      </p>
       <p className="proactive-entry-text">{refusal.reason}</p>
     </article>
   )
@@ -55,17 +57,22 @@ export function ActivityTab({ state, refusals }: { state: ProactiveState | null;
   if (state === null) return <p className="proactive-empty">Loading…</p>
   const entries = [...state.activity].sort((a, b) => b.at - a.at)
   return (
-    <div className="proactive-list" data-testid="activity-tab">
+    <div className="proactive-groups-stack" data-testid="activity-tab">
       {refusals.length > 0 && (
-        <section className="proactive-list" aria-label="Refused calls" data-testid="activity-refusals">
+        <section className="proactive-group" aria-label="Refused calls" data-testid="activity-refusals">
           <h3 className="proactive-section-head">Refused or failed calls since Apiary started</h3>
-          {refusals.map((r) => <Refusal key={`${r.tool}\n${r.reason}`} refusal={r} />)}
+          <div className="proactive-list">{refusals.map((r) => <Refusal key={`${r.tool}\n${r.reason}`} refusal={r} />)}</div>
         </section>
       )}
       <SentMessages messages={state.messages} />
       {entries.length === 0
         ? <p className="proactive-empty">Nothing yet. What Regent does on its own shows up here.</p>
-        : entries.map((e) => <Entry key={e.id} entry={e} />)}
+        : (
+          <section className="proactive-group" aria-label="What Regent did">
+            {(refusals.length > 0 || state.messages.length > 0) && <h3 className="proactive-section-head">What Regent did</h3>}
+            <div className="proactive-list">{entries.map((e) => <Entry key={e.id} entry={e} />)}</div>
+          </section>
+        )}
     </div>
   )
 }

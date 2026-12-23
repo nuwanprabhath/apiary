@@ -69,17 +69,20 @@ describe("Regent's popup tabs", () => {
     await reviewUi('regent chat tab', { widths: [620, 1000], within: popup })
   })
 
-  it('a tab with its info card open', async () => {
+  it('the info card of the tab in front', async () => {
     await open('goals')
+    const info = (): HTMLElement => document.querySelector<HTMLElement>('[data-testid="proactive-tab-info"]')!
     const hover = async (): Promise<void> => {
-      await userEvent.hover(document.querySelector('[data-testid="proactive-tab-offers"]')!)
-      await until(() => document.querySelector('[data-testid="proactive-tab-info-offers"]') !== null)
+      await userEvent.hover(info())
+      await until(() => document.querySelector('[data-testid="proactive-tab-info-goals"]') !== null)
     }
-    await hover()
-    await reviewUi('regent tab info card', {
-      widths: [620, 1000], within: popup, open: hover,
-      close: async () => { await userEvent.unhover(document.querySelector('[data-testid="proactive-tab-offers"]')!) },
-    })
+    await reviewUi('regent tab info card', { widths: [620, 1000], within: popup, open: hover, close: async () => { await userEvent.unhover(info()) } })
+  })
+
+  it('nothing offered, no goals', async () => {
+    await open('offers', { enabled: true })
+    await until(() => document.querySelector('.proactive-empty') !== null)
+    await reviewUi('regent offers tab empty', { widths: [620], within: popup })
   })
 
   it('Goals: inferred and confirmed', async () => {

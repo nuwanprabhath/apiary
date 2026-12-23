@@ -55,7 +55,7 @@ describe('a ticket with a long reason in the Tickets tab', () => {
 
   it('expanded', async () => {
     await open()
-    await userEvent.click(q('ticket-2534')!.querySelector<HTMLElement>('.ticket-more')!)
+    await userEvent.click(q('ticket-title-2534')!)
     await reviewUi('scout ticket long why expanded', { widths: [620, 1000], within: popup })
   })
 })

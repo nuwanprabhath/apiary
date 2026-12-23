@@ -59,18 +59,18 @@ export function ResidentComposer({ residentId, name, messages, draft, focusTick,
     void addImages(images)
   }
   return (
-    <>
+    <div className="resident-popup-composer">
       {attachments.length > 0 && (
         <div className="resident-popup-attachments">
           <AttachmentStrip attachments={attachments} onOpenImage={onOpenImage} onRemove={removeImage} />
         </div>
       )}
-      <div className="resident-popup-composer">
+      <div className="resident-popup-entry">
         <textarea
           ref={box}
           className="resident-popup-input"
           rows={1}
-          placeholder={`Ask ${name}… (paste an image to attach it)`}
+          placeholder={`Ask ${name}, or paste an image…`}
           aria-label={`Ask ${name}`}
           value={draft}
           onChange={(e) => { history.edited(); setText(e.target.value) }}
@@ -86,6 +86,6 @@ export function ResidentComposer({ residentId, name, messages, draft, focusTick,
         />
         <button type="button" className="btn primary small" disabled={draft.trim() === '' && attachments.length === 0} onClick={send}>Send</button>
       </div>
-    </>
+    </div>
   )
 }

@@ -18,15 +18,18 @@ function whatBecame({ state, why }: RegentMessage): string {
 function Message({ message, open }: { message: RegentMessage; open: (sessionId: SessionId) => void }): JSX.Element {
   const { sessionId, title } = message
   return (
-    <article className="proactive-offer proactive-entry" data-kind="message" data-state={message.state} data-testid={`sent-message-${message.id}`}>
-      <header className="proactive-entry-head">
+    <article className="proactive-offer" data-kind="message" data-state={message.state} data-testid={`sent-message-${message.id}`}>
+      <header className="proactive-entry-title">
         {title === null
           ? <span className="proactive-entry-kind">A session no longer in Apiary</span>
           : <button type="button" className="proactive-entry-session" title={title} onClick={() => { open(sessionId) }}>{title}</button>}
-        <time className="proactive-entry-time" dateTime={new Date(message.at).toISOString()}>{formatMessageTime(message.at)}</time>
       </header>
+      <p className="proactive-meta">
+        <span className="proactive-offer-state" data-failed={message.state === 'notReceived' || message.state === 'refused'}>{whatBecame(message)}</span>
+        {' · '}
+        <time dateTime={new Date(message.at).toISOString()}>{formatMessageTime(message.at)}</time>
+      </p>
       <p className="proactive-entry-text">{message.line}</p>
-      <p className="proactive-offer-state">{whatBecame(message)}</p>
     </article>
   )
 }
@@ -36,9 +39,9 @@ export function SentMessages({ messages }: { messages: readonly RegentMessage[] 
   const openSession = useOpenSession()
   if (messages.length === 0) return null
   return (
-    <section className="proactive-list" aria-label="Messages to sessions" data-testid="sent-messages">
+    <section className="proactive-group" aria-label="Messages to sessions" data-testid="sent-messages">
       <h3 className="proactive-section-head">Messages to sessions</h3>
-      {messages.map((m) => <Message key={m.id} message={m} open={openSession} />)}
+      <div className="proactive-list">{messages.map((m) => <Message key={m.id} message={m} open={openSession} />)}</div>
     </section>
   )
 }

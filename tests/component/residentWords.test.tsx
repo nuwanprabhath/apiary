@@ -40,27 +40,27 @@ const ROWS: { name: string; status: Partial<ResidentStatus> & Pick<ResidentStatu
   {
     name: 'idle',
     status: { state: 'idle' },
-    words: { pill: '', header: 'idle', working: null, card: { now: 'Idle' } },
+    words: { pill: '', header: 'Idle', working: null, card: { now: 'Idle' } },
   },
   {
     name: 'idle, needing you',
     status: { state: 'idle', attention: ATTENTION },
-    words: { pill: ATTENTION.summary, header: 'idle', working: null, card: { now: 'Idle', needs: ATTENTION.summary } },
+    words: { pill: ATTENTION.summary, header: 'Idle', working: null, card: { now: 'Idle', needs: ATTENTION.summary } },
   },
   {
     name: 'idle, a permission waiting',
     status: { state: 'idle', permissions: [PERMISSION] },
-    words: { pill: 'Waiting for your OK', header: 'idle', working: null, card: { now: 'Idle', needs: '1 · Waiting for your OK' } },
+    words: { pill: 'Waiting for your OK', header: 'Idle', working: null, card: { now: 'Idle', needs: '1 · Waiting for your OK' } },
   },
   {
     name: 'turned off',
     status: { state: 'asleep', enabled: false },
-    words: { pill: '', header: 'asleep', working: null, card: { now: 'Asleep (turned off)' } },
+    words: { pill: '', header: 'Asleep', working: null, card: { now: 'Asleep (turned off)' } },
   },
   {
     name: 'setup needed, with a cycle',
     status: { state: 'idle', setupNeeded: 'Set the GitLab project', cycle: { everyMinutes: 15, nextAt: null, running: false, paused: null } },
-    words: { pill: '', header: 'idle', working: null, card: { now: 'Idle', checks: 'Every 15 min', setup: 'Set the GitLab project' } },
+    words: { pill: '', header: 'Idle', working: null, card: { now: 'Idle', checks: 'Every 15 min', setup: 'Set the GitLab project' } },
   },
   {
     name: 'running a check',

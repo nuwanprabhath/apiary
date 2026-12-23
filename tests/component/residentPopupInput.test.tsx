@@ -27,6 +27,23 @@ const pasteInto = (el: Element): void => {
 }
 
 describe('the resident popup: focus, images and copy', () => {
+  it('the message box is one field: Send sits inside its bottom right corner however tall the text, and focus is drawn round the field', async () => {
+    await openPopup()
+    const field = must(document.querySelector<HTMLElement>('.resident-popup-composer'))
+    const send = must(field.querySelector<HTMLElement>('.btn.primary'))
+    const inCorner = (): boolean => {
+      const [f, b] = [field.getBoundingClientRect(), send.getBoundingClientRect()]
+      return b.top > f.top && f.right - b.right > 0 && f.right - b.right < 10 && f.bottom - b.bottom > 0 && f.bottom - b.bottom < 10
+    }
+    expect(inCorner()).toBe(true)
+    const short = field.getBoundingClientRect().height
+    await userEvent.fill(input(), 'one\ntwo\nthree\nfour')
+    await until(() => field.getBoundingClientRect().height > short + 20)
+    expect(inCorner()).toBe(true)
+    expect(document.activeElement).toBe(input())
+    expect(getComputedStyle(input()).boxShadow).toBe('none')
+  })
+
   it('a new message or status change never pulls focus from another text box', async () => {
     const fake = await openPopup()
     await until(() => document.activeElement === input())

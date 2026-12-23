@@ -1,63 +1,84 @@
-.proactive-tabs {
+/*
+ * A resident's sub tabs, of the family of the session tabs (30-panes.css): the header and this row are
+ * the tray, and the tab in front is the page's own surface, its feet curving out where the two meet.
+ */
+.proactive-tab-bar {
   display: flex;
-  gap: var(--space-xs);
-  padding: 0 var(--space-lg);
-  border-bottom: 1px solid var(--border);
+  flex: none;
+  align-items: flex-end;
+  padding: 0 var(--space-md) 0 calc(var(--space-lg) - var(--tab-foot));
+  background: var(--resident-tray);
+  box-shadow: inset 0 -1px 0 var(--border);
 }
+/* Tabs that do not fit scroll, with no bar under them to cut the front one off from its page. */
+.proactive-tabs { display: flex; flex: 1; align-items: flex-end; min-width: 0; padding: 0 var(--tab-foot); overflow: auto hidden; }
+.proactive-tabs::-webkit-scrollbar { display: none; }
 .proactive-tab {
+  position: relative;
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
+  height: calc(var(--tab-bar-height) - var(--space-sm));
+  padding: 0 var(--space-lg);
   border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  background: none;
   color: var(--muted);
   font: inherit;
+  white-space: nowrap;
   cursor: pointer;
 }
 .proactive-tab:hover { color: var(--text); }
-.proactive-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
-.proactive-tab-count {
-  min-width: 1.6em;
-  padding: 0 var(--space-sm);
-  border-radius: var(--radius-pill);
-  background: var(--selected);
-  color: var(--text);
-  text-align: center;
-}
+.proactive-tab:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--muted); }
+.proactive-tab[aria-selected="true"] { background: var(--resident-sheet); color: var(--text); font-weight: 500; }
+.proactive-tab[aria-selected="true"]:not(:focus-visible) { box-shadow: inset 0 1px 0 color-mix(in sRGB, var(--text) 14%, transparent); }
+.proactive-tab[aria-selected="true"]::before,
+.proactive-tab[aria-selected="true"]::after { content: ""; position: absolute; bottom: 0; width: var(--tab-foot); height: var(--tab-foot); pointer-events: none; }
+.proactive-tab[aria-selected="true"]::before { right: 100%; background: radial-gradient(circle at 0 0, transparent calc(var(--tab-foot) - 0.5px), var(--resident-sheet) var(--tab-foot)); }
+.proactive-tab[aria-selected="true"]::after { left: 100%; background: radial-gradient(circle at 100% 0, transparent calc(var(--tab-foot) - 0.5px), var(--resident-sheet) var(--tab-foot)); }
+.proactive-tab-count { color: var(--muted); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.proactive-tab-count[data-needs="true"] { color: var(--warning); }
+.proactive-tab-info { margin-bottom: var(--space-xs); }
+
 .proactive-chat { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .proactive-chat[hidden] { display: none; }
-.proactive-panel { flex: 1; min-height: 0; padding: var(--space-md) var(--space-lg); overflow-y: auto; }
-.proactive-list { display: flex; flex-direction: column; gap: var(--space-md); }
+.proactive-panel { flex: 1; min-height: 0; padding: var(--space-lg); overflow-y: auto; }
+/* Things Regent offers, watches or did: a list on the page, a hairline between two. */
+.proactive-list { display: flex; flex-direction: column; }
+.proactive-groups-stack { display: flex; flex-direction: column; gap: var(--space-xl); }
+.proactive-group { display: flex; flex-direction: column; gap: var(--space-md); }
 .proactive-empty { margin: 0; color: var(--muted); }
-.proactive-offer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  min-width: 0;
-  padding: var(--space-md);
-  border: 1px solid var(--border);
-  border-left-width: 3px;
-  border-radius: var(--radius);
-  background: var(--bg-panel);
+.proactive-offer { position: relative; display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; padding: var(--space-lg) 0; }
+.proactive-offer:first-child { padding-top: 0; }
+.proactive-offer + .proactive-offer { border-top: 1px solid var(--border); }
+/* It waits for an answer: a dot in the margin, so its words still line up with the rest. */
+.proactive-offer[data-waiting="true"]::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--space-lg) + 0.6em - var(--dot-size-sm) / 2);
+  left: calc((var(--space-lg) + var(--dot-size-sm)) / -2);
+  width: var(--dot-size-sm);
+  height: var(--dot-size-sm);
+  border-radius: var(--radius-pill);
+  background: var(--warning);
 }
-.proactive-offer[data-importance="urgent"] { border-left-color: var(--danger); }
-.proactive-offer[data-importance="important"] { border-left-color: var(--warning); }
-.proactive-offer[data-importance="minor"] { border-left-color: var(--muted); }
-.proactive-offer-summary { overflow-wrap: anywhere; font-weight: 600; }
-.proactive-offer-state, .proactive-entry-text, .proactive-why, .proactive-refusal { margin: 0; overflow-wrap: anywhere; }
-.proactive-offer-state, .proactive-why { color: var(--muted); }
+.proactive-offer[data-waiting="true"]:first-child::before { top: calc(0.6em - var(--dot-size-sm) / 2); }
+.proactive-offer-summary { overflow-wrap: anywhere; font-weight: 500; }
+.proactive-offer[data-waiting="true"] .proactive-offer-summary { font-weight: 600; }
+.proactive-meta, .proactive-offer-state, .proactive-entry-text, .proactive-why, .proactive-refusal { margin: 0; overflow-wrap: anywhere; }
+.proactive-meta, .proactive-offer-state, .proactive-why { color: var(--muted); }
+.proactive-meta, .proactive-offer-state { font-size: 12px; }
+.proactive-offer-state[data-failed="true"] { color: var(--danger); }
 .proactive-refusal { color: var(--danger); }
-.proactive-choice { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
-.proactive-choice[data-resolved="false"] { border-left: 2px solid var(--danger); padding-left: var(--space-sm); }
+.proactive-settled { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); }
+.proactive-choice { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; padding-top: var(--space-xs); }
 .proactive-choice-head { overflow-wrap: anywhere; color: var(--text); }
 .proactive-choice-body {
   margin: 0;
   max-height: 6em;
   overflow: auto;
-  padding: var(--space-sm);
-  border: 1px solid var(--border);
+  padding: var(--space-md) var(--space-ml);
   border-radius: var(--radius-control);
   background: var(--control-bg);
   color: var(--text);
@@ -67,37 +88,49 @@
   user-select: text;
 }
 .proactive-choice-body[data-expanded="true"] { max-height: none; }
-.proactive-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+.proactive-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); padding-top: var(--space-sm); }
 .proactive-input {
   min-width: 0;
-  padding: var(--space-sm) var(--space-md);
+  min-height: var(--control-height);
+  padding: 0 var(--space-md);
   border: 1px solid var(--control-border);
   border-radius: var(--radius-control);
-  background: var(--control-bg);
+  background: var(--field-bg);
   color: var(--text);
   font: inherit;
 }
+.proactive-input:focus { outline: none; border-color: var(--accent); }
+.proactive-offer > .proactive-input { margin-top: var(--space-xs); }
 .proactive-disclosure-toggle {
+  display: inline-flex;
+  flex: none;
   align-self: flex-start;
+  align-items: center;
   padding: 0;
   border: 0;
-  background: transparent;
+  border-radius: var(--radius-sm);
+  background: none;
   color: var(--muted);
   font: inherit;
+  font-size: 12px;
   cursor: pointer;
 }
 .proactive-disclosure-toggle:hover { color: var(--text); }
-.proactive-entry-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); color: var(--muted); }
+.proactive-disclosure-toggle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.proactive-actions > .proactive-disclosure-toggle { align-self: center; margin-left: auto; }
+.proactive-entry-title { display: flex; min-width: 0; }
 .proactive-entry-kind { min-width: 0; overflow-wrap: anywhere; }
-.proactive-entry-time { flex-shrink: 0; }
+header.proactive-entry-kind { font-weight: 500; }
 .proactive-entry-session {
   min-width: 0;
   overflow: hidden;
   padding: 0;
   border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--accent);
+  color: var(--text);
   font: inherit;
+  font-weight: 500;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -105,28 +138,28 @@
 }
 .proactive-entry-session:hover { text-decoration: underline; }
 .proactive-entry-session:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.proactive-entry[data-kind="shadow"] { border-style: dashed; }
-.proactive-entry[data-kind="refused"], .proactive-entry[data-state="notReceived"], .proactive-entry[data-state="refused"] { border-left-color: var(--warning); }
-.proactive-section-head { margin: 0; color: var(--muted); font-size: inherit; font-weight: 600; }
-.proactive-goal[data-status="confirmed"] { border-left-color: var(--accent); }
-.proactive-goal[data-status="inferred"] { border-left-color: var(--muted); }
-.proactive-suggestion { border-left-color: var(--accent); }
-.proactive-disclosure { display: flex; flex-direction: column; gap: var(--space-xs); }
+.proactive-offer[data-kind="shadow"] .proactive-entry-text { color: var(--muted); }
+.proactive-section-head { margin: 0; font-size: inherit; font-weight: 600; }
 
-/* The badge's open-offer count, tinted by the most important offer waiting. */
+/* The badge's open-offer count: amber once one of the offers waiting matters. */
 .resident-offers {
   position: absolute;
-  top: calc(-1 * var(--space-xs));
-  right: calc(-1 * var(--space-sm));
-  min-width: 1.4em;
+  top: 0;
+  right: calc(-1 * var(--space-xs));
+  min-width: var(--resident-count-min);
+  height: var(--resident-count-min);
   padding: 0 var(--space-xs);
   border-radius: var(--radius-pill);
   background: var(--muted);
-  color: var(--bg);
+  box-shadow: 0 0 0 1px var(--bg-window);
+  color: var(--bg-window);
+  font-size: 9px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--resident-count-min);
   text-align: center;
 }
-.resident-badge[data-importance="important"] .resident-offers { background: var(--warning); }
-.resident-badge[data-importance="urgent"] .resident-offers { background: var(--danger); }
+.resident-badge:is([data-importance="important"], [data-importance="urgent"]) .resident-offers { background: var(--warning); }
 
 .proactive-section { display: flex; flex-direction: column; gap: var(--space-lg); margin-top: var(--space-lg); }
 .proactive-groups { display: flex; flex-direction: column; }

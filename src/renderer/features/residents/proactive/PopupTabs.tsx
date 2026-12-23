@@ -1,6 +1,4 @@
-import { type JSX, type KeyboardEvent, type ReactNode, useState } from 'react'
-import { InfoCard } from '../../../ui/InfoCard'
-import { InfoIcon } from '../../../ui/icons/InfoIcon'
+import { type JSX, type KeyboardEvent, type ReactNode, type RefObject, useLayoutEffect, useRef } from 'react'
 import { REGENT_KIND, type ResidentStatus } from '@shared/domain/residents'
 import { createLocalStore } from '../../../state/createLocalStore'
 import { openOfferCount, useProactive } from '../../../state/proactiveStore'
@@ -8,6 +6,7 @@ import { TicketsTab } from '../scout/TicketsTab'
 import { ActivityTab } from './ActivityTab'
 import { GoalsTab } from './GoalsTab'
 import { OffersTab } from './OffersTab'
+import { TabInfo } from './TabInfo'
 
 type TabId = 'chat' | 'offers' | 'goals' | 'activity' | 'tickets'
 interface Tab { id: TabId; label: string; description: string }
@@ -47,24 +46,39 @@ function stepTab(e: KeyboardEvent, residentId: string, tabs: readonly Tab[], ind
   document.getElementById(`proactive-tab-${target.id}`)?.focus()
 }
 
-/**
- * The tabs above a resident's popup body: Regent's Chat, Offers, Goals and Activity, or Chat and
- * Tickets for a kind that keeps a ticket list (Scout). Any other resident has the chat alone. The
- * chat stays mounted behind the other tabs, so its scroll and draft survive a look away.
- */
-export function PopupTabs({ resident, chat }: { resident: Pick<ResidentStatus, 'id' | 'kind' | 'name' | 'hasTickets' | 'refusals'>; chat: ReactNode }): JSX.Element {
-  const stored = selected.useStore((m) => m.get(resident.id) ?? 'chat')
-  const state = useProactive()
-  // The card carries the resident it was opened for, so switching residents never shows a stale one.
-  const [card, setCard] = useState<{ residentId: string; id: TabId; anchor: DOMRect } | null>(null)
-  const tabs = tabsFor(resident)
-  if (tabs.length === 0) return <>{chat}</>
-  const tab = tabs.some((t) => t.id === stored) ? stored : 'chat'
-  const { count } = openOfferCount(state)
-  const showCard = (id: TabId, el: HTMLElement): void => { setCard({ residentId: resident.id, id, anchor: el.getBoundingClientRect() }) }
+/** Keeps the tab in front inside the row, which scrolls when its tabs do not fit, as the choice or the popup's width changes. */
+function useTabInView(list: RefObject<HTMLDivElement | null>, tab: TabId): void {
+  useLayoutEffect(() => {
+    const row = list.current
+    if (row === null) return
+    const reveal = (): void => {
+      const front = row.querySelector<HTMLElement>('[aria-selected="true"]')
+      if (front === null) return
+      const box = front.getBoundingClientRect()
+      const view = row.getBoundingClientRect()
+      if (box.left < view.left) row.scrollLeft -= view.left - box.left
+      else if (box.right > view.right) row.scrollLeft += box.right - view.right
+    }
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(row)
+    return () => { observer.disconnect() }
+  }, [list, tab])
+}
+
+/** How many of a tab's items wait for the person, and whether one of them matters enough to be coloured. */
+function OfferCount({ count, needs }: { count: number; needs: boolean }): JSX.Element | null {
+  if (count === 0) return null
+  return <span className="proactive-tab-count" data-needs={needs} data-testid="proactive-offer-count">{count}</span>
+}
+
+function TabRow({ resident, tabs, tab, offers }: { resident: Pick<ResidentStatus, 'id' | 'name'>; tabs: readonly Tab[]; tab: TabId; offers: JSX.Element }): JSX.Element {
+  const list = useRef<HTMLDivElement | null>(null)
+  useTabInView(list, tab)
+  const front = tabs.find((t) => t.id === tab)
   return (
-    <>
-      <div className="proactive-tabs" role="tablist" aria-label={resident.name} data-testid="proactive-tabs">
+    <div className="proactive-tab-bar">
+      <div ref={list} className="proactive-tabs" role="tablist" aria-label={resident.name} data-testid="proactive-tabs">
         {tabs.map((t, i) => (
           <button
             key={t.id}
@@ -79,18 +93,34 @@ export function PopupTabs({ resident, chat }: { resident: Pick<ResidentStatus, '
             onClick={() => { select(resident.id, t.id) }}
             aria-description={t.description}
             onKeyDown={(e) => { stepTab(e, resident.id, tabs, i) }}
-            onMouseEnter={(e) => { showCard(t.id, e.currentTarget) }}
-            onMouseLeave={() => { setCard(null) }}
-            onFocus={(e) => { showCard(t.id, e.currentTarget) }}
-            onBlur={() => { setCard(null) }}
           >
             {t.label}
-            <InfoIcon className="info-icon" />
-            {card?.id === t.id && card.residentId === resident.id && <InfoCard anchor={card.anchor} text={t.description} side="below" testId={`proactive-tab-info-${t.id}`} />}
-            {t.id === 'offers' && count > 0 && <span className="proactive-tab-count" data-testid="proactive-offer-count">{count}</span>}
+            {t.id === 'offers' && offers}
           </button>
         ))}
       </div>
+      {front !== undefined && <TabInfo key={`${resident.id}:${front.id}`} id={front.id} label={front.label} description={front.description} />}
+    </div>
+  )
+}
+
+/**
+ * The tabs above a resident's popup body: Regent's Chat, Offers, Goals and Activity, or Chat and
+ * Tickets for a kind that keeps a ticket list (Scout). Any other resident has the chat alone. The
+ * chat stays mounted behind the other tabs, so its scroll and draft survive a look away. `notice`
+ * (what still needs setting up) heads the page under the tabs, whichever is in front.
+ */
+export function PopupTabs({ resident, chat, notice }: { resident: Pick<ResidentStatus, 'id' | 'kind' | 'name' | 'hasTickets' | 'refusals'>; chat: ReactNode; notice: ReactNode }): JSX.Element {
+  const stored = selected.useStore((m) => m.get(resident.id) ?? 'chat')
+  const state = useProactive()
+  const tabs = tabsFor(resident)
+  if (tabs.length === 0) return <>{notice}{chat}</>
+  const tab = tabs.some((t) => t.id === stored) ? stored : 'chat'
+  const { count, top } = openOfferCount(state)
+  return (
+    <>
+      <TabRow resident={resident} tabs={tabs} tab={tab} offers={<OfferCount count={count} needs={top !== 'minor'} />} />
+      {notice}
       <div className="proactive-chat" role="tabpanel" id="proactive-panel-chat" aria-labelledby="proactive-tab-chat" hidden={tab !== 'chat'}>{chat}</div>
       {tab !== 'chat' && (
         <div className="proactive-panel" role="tabpanel" id={`proactive-panel-${tab}`} aria-labelledby={`proactive-tab-${tab}`}>
