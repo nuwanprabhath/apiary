@@ -25,9 +25,16 @@ cannot stop a key — which is how you end up copying a selection *and* sending 
 The theme data model, validation and effects live in `src/shared/theme/` — see that folder's
 `CLAUDE.md`. The renderer-only conventions:
 
-- **Anything floating is solid** on solid themes: dialogs, menus, hover cards, toasts paint the
-  panel colour over `--bg`, because a theme's translucent chrome let the transcript show through a
-  dialog. On glass they are panes at ≥ 94% tint (`--bg-popover`) — no blur.
+- **Anything floating is solid** in every theme (`--bg-popover`): dialogs, menus, hover cards and
+  toasts lie over text, and a see-through one let the transcript show through a dialog. They share
+  one entrance in `styles/55-popups.css`; it may move and fade but never `scale`, because the code
+  that places a popup measures it as it mounts.
+- **The front tab is the page.** `--tab-front` is the page's own surface and the strip behind it is
+  the tray (`--tab-tray`); no line or gap may come between tab and page. What a session is doing is
+  its dot and tint, never a border or a bar. On glass only the edges (sidebar, tray, rails) let the
+  light in; the page under the tray is one near-solid sheet (`styles/90-glass.css`).
+- **Colour means status.** The accent marks links, focus and a working session. Something set apart
+  gets a fill (`--fill-raised`, `--fill-inset`), not an outline or a bar down its left side.
 - **Corners come from the theme**: `--radius-sm`/`--radius-row`/`--radius-lg` in
   `styles/00-tokens.css` are `calc()`s of `--radius-panel` (4/5/10 px at the default 8),
   `--radius-control` is set by the theme. Stylelint refuses a literal px radius above 3px.

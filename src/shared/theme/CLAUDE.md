@@ -20,7 +20,11 @@ it that way.
 - **Effects are Apiary's own draw functions** (`effects/`): pure functions of time, with an opacity
   cap each, tested in Node against a recording context. `ThemeEffects.tsx` (renderer) only decides
   *when* to draw (30 fps cap, pause when hidden or backgrounded, a still frame under reduced motion
-  or with Animated effects off).
+  or with Animated effects off). An effect that barely moves says so with `fps` (`Effect` in
+  `effects/types.ts`), so the window is not woken for frames nobody can tell apart.
+- **Daylight** (`effects/daylight.ts`, Liquid Glass's light) is drawn for an hour: the clock's, or
+  the moment held by the `daylight` option. `daylightColors` gives the readability check every
+  colour of the whole day, so text that is readable now is readable at night too.
 - **Glass (`material: glass`)** lets `bg`, `bg-panel`, `bg-terminal` and controls go see-through
   (floors in `MIN_ALPHA.glass`). `ensureReadable` checks text against every colour that can show
   through (`backdrops`: the window, plus each background effect's colours — saturated as drawn —

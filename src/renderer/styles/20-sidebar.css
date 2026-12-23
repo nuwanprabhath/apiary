@@ -311,6 +311,8 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
 }
 
 .project-row { font-weight: 600; flex: 1; min-width: 0; }
+/* One line: the branch gives way first, so the folder's name is the last thing to shorten. */
+.project-row > :is(.project-label, .branch) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-row { padding-left: var(--row-indent); }
 .session-row:hover { background: var(--selected); }
 
@@ -386,7 +388,7 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
   transition: transform 120ms ease;
 }
 .chevron[data-expanded="true"] { transform: rotate(90deg); }
-.branch { color: var(--accent); font-weight: 400; font-size: 11px; }
+.branch { flex-shrink: 100000; color: var(--accent); font-weight: 400; font-size: 11px; }
 
 .session-row[data-selected="true"] { background: var(--selected); }
 .session-row-wrap:hover,
@@ -404,7 +406,7 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
 .session-row-wrap .session-row:hover,
 .session-row-wrap .session-row[data-selected="true"] { background: none; }
 /* The title is a button inside the row; the ring goes round the row, buttons and all. */
-.session-row-wrap .session-row:focus-visible { outline: none; }
+.session-row-wrap .session-row:focus-visible { outline: none; box-shadow: none; }
 .session-row-wrap:has(> .session-row:focus-visible) { box-shadow: var(--focus-ring); }
 
 /*

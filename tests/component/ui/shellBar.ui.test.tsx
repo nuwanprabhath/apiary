@@ -1,4 +1,4 @@
-import { describe, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { renderApp } from '../renderApp'
 import { sidebarSession, until } from '../helpers'
@@ -47,6 +47,9 @@ describe('shell bar', () => {
     await userEvent.click(page.getByTestId('window-layout-button'))
     await userEvent.click(page.getByTestId('layout-option-halves-v'))
     await until(() => document.querySelector('[data-testid="content"]')?.getAttribute('data-preset') === 'halves-v')
+    const names = [...document.querySelectorAll<HTMLElement>('.project-label')]
+    expect(names.map((n) => n.scrollWidth > n.clientWidth), 'a long branch shortens, the folder name does not').toEqual(names.map(() => false))
+    expect(new Set(names.map((n) => n.offsetHeight)).size, 'every folder heading is one line').toBe(1)
     await reviewUi('shell bar stacked panes', { widths: [900, 1400], themes: [...THEMES] })
   })
 

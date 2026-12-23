@@ -71,7 +71,7 @@ export function FolderRowControls({
       >
         <ChevronIcon expanded={isOpen} />
         <span className="project-label">{node.label}</span>
-        {node.branch !== null && <span className="branch">{node.branch}</span>}
+        {node.branch !== null && <span className="branch" title={node.branch}>{node.branch}</span>}
       </button>
       {onCollapseBeneath !== undefined && (
         <button
