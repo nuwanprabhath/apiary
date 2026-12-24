@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { consenting, launchApiary, importAll, sidebarSession, type Harness } from './helpers'
-import { DICTIONARY_LIMIT_MS, linuxDictionary, NO_DICTIONARY_DOWNLOAD } from './spellDictionary'
+import { DICTIONARY_LIMIT_MS, linuxDictionary, NO_DICTIONARY_DOWNLOAD, NO_DICTIONARY_HINT } from './spellDictionary'
 
 let h: Harness
 let dictionary: Record<string, Buffer> = {}
@@ -26,13 +26,13 @@ test('the machine has a spellchecker dictionary, which flags "recieve" and sugge
 
   // Chromium loads the dictionary after launch, and until it has, `isWordMisspelled` calls every word
   // correct: read once, this failed whenever the machine was busy at startup.
-  await expect.poll(() => h.page.evaluate(() => window.apiary.spellingCheck('recieve')), { timeout: 10_000 })
+  await expect.poll(() => h.page.evaluate(() => window.apiary.spellingCheck('recieve')), { timeout: 10_000, message: NO_DICTIONARY_HINT })
     .toMatchObject({ misspelled: true, suggestions: expect.arrayContaining(['receive']) })
 })
 
 /** Chromium loads the dictionary after launch; until then every word is correct and no menu opens. */
 async function dictionaryLoaded(): Promise<void> {
-  await expect.poll(() => h.page.evaluate(() => window.apiary.spellingCheck('recieve')), { timeout: 10_000 })
+  await expect.poll(() => h.page.evaluate(() => window.apiary.spellingCheck('recieve')), { timeout: 10_000, message: NO_DICTIONARY_HINT })
     .toMatchObject({ misspelled: true })
 }
 

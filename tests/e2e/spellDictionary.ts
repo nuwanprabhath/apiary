@@ -1,10 +1,17 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 
-/** The dictionary Electron's Chromium looks for in `<userData>/Dictionaries` before it downloads one. */
-const NAME = 'en-US-10-1.bdic'
-const SOURCE = 'https://redirector.gvt1.com/edgedl/chrome/dict/en-us-10-1.bdic'
-const SHA256 = 'a075b01d9b015c616511a9e87da77da3d9881621db32f584e4606ddabf1c1100'
+/**
+ * The dictionary Electron's Chromium looks for in `<userData>/Dictionaries` before it downloads one. The number
+ * is Chromium's own (`GetVersionedFileName` in `components/spellcheck/common/spellcheck_common.cc`), so an Electron
+ * upgrade can change it: the wrong one is ignored, and every word counts as correct.
+ */
+const NAME = 'en-US-10-2.bdic'
+const SOURCE = `https://redirector.gvt1.com/edgedl/chrome/dict/${NAME.toLowerCase()}`
+const SHA256 = 'b0d80e6b6c5491879365e176ecbd98074602a663429bcfcfb0a5a8375c051f13'
+
+/** What to look at when no word is ever misspelled. */
+export const NO_DICTIONARY_HINT = `Chromium loaded no dictionary: does this Electron still look for ${NAME}? See tests/e2e/spellDictionary.ts`
 
 /** Chromium's own request goes nowhere, so only the file given to the profile can answer. */
 export const NO_DICTIONARY_DOWNLOAD = '--host-resolver-rules=MAP redirector.gvt1.com ~NOTFOUND'

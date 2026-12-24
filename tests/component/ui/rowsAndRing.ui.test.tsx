@@ -12,16 +12,22 @@ describe('UI: neighbouring rows and the focus ring', () => {
     await userEvent.click(sidebarSession('Worktree session'))
     const filled = (): DOMRect[] => [...document.querySelectorAll('.session-row-wrap, .project-row-wrap')]
       .filter((r) => getComputedStyle(r).backgroundColor !== 'rgba(0, 0, 0, 0)').map((r) => r.getBoundingClientRect())
+    const folderBelow = (): Element => must([...document.querySelectorAll('.project-row-wrap')].find((r) => r.textContent.includes('work-a')))
     await reviewUi('open row beside the row under the pointer', {
       widths: [620, 1000],
       open: async () => {
         await userEvent.keyboard('{Shift}')
         must(document.querySelector<HTMLElement>('[data-testid="shell-toggle"]')).focus()
-        const below = must([...document.querySelectorAll('.project-row-wrap')].find((r) => r.textContent.includes('work-a')))
+        const below = folderBelow()
         await hoverWhenStill(below)
         await until(() => filled().length === 2)
         const [a, b] = filled()
         expect(must(b).top - must(a).bottom).toBeGreaterThanOrEqual(2)
+      },
+      // Left there, the pointer opens the folder's hover card, which carries the row's name too.
+      close: async () => {
+        await userEvent.unhover(folderBelow())
+        await until(() => document.querySelector('[data-testid="folder-hover-card"]') === null)
       },
     })
   })
