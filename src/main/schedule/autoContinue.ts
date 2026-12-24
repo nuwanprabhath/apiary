@@ -2,48 +2,68 @@ import { AUTO_CONTINUE_AFTER_RESET_MS, AUTO_CONTINUE_TEXT } from '@shared/autoCo
 import { errorMessage } from '@shared/errors'
 import type { SessionId } from '@shared/domain/ids'
 import { log } from '../log/logger'
-import { decodeEntry } from '../transcript/claudeEntry'
+import { decodeEntry, type ClaudeEntry } from '../transcript/claudeEntry'
 import { parseLimitReset, syntheticText } from './limitReset'
 
 export interface LimitHit {
+  /** When Claude wrote the limit line (epoch ms). */
+  at: number
   /** When the limit resets (epoch ms). */
   resetsAt: number
-  /** The person wrote to the session after the limit line. */
+  /** The session went on after the limit line: the person wrote, or Claude is working again. */
   answered: boolean
+  /** When the person last wrote, before or after the limit line; null when `tail` holds no message of theirs. */
+  promptedAt: number | null
 }
 
-/** A prompt the person typed: a user entry that is not Claude Code's own (meta) and not only tool results. */
-function isPrompt(line: string): boolean {
-  if (!line.includes('"user"')) return false
-  const entry = decodeEntry(line)
-  if (entry?.type !== 'user' || entry.isMeta || entry.isSidechain) return false
+/** What Claude Code records as the person's message though they typed no prompt: a task's end, a local command and its output. */
+const NOT_TYPED = /^\s*<(?:task-notification|command-|local-command-)/
+
+/** A prompt the person typed: a user entry that is not Claude Code's own and not only tool results. */
+function isPrompt(entry: ClaudeEntry): boolean {
+  if (entry.type !== 'user' || entry.isMeta || entry.isSidechain) return false
+  const from = entry.origin?.kind
+  if (from !== undefined && from !== 'human') return false
   const content = entry.message?.content
-  if (typeof content === 'string') return content.trim() !== ''
-  return Array.isArray(content) && content.some((b) => b.type === 'text' && (b.text ?? '').trim() !== '')
+  const texts = typeof content === 'string' ? [content] : (content ?? []).map((b) => (b.type === 'text' ? b.text ?? '' : ''))
+  return texts.some((text) => text.trim() !== '' && !NOT_TYPED.test(text))
+}
+
+/** Claude at work again: its own "continue" when the limit reset (a terminal's, 2.1.358), or a reply from a model. */
+function isWorkingAgain(entry: ClaudeEntry): boolean {
+  if (entry.isSidechain) return false
+  if (entry.type === 'user') return entry.origin?.kind === 'auto-continuation'
+  return entry.type === 'assistant' && entry.model !== undefined && entry.model !== '<synthetic>'
 }
 
 /**
  * The session's latest "You've hit your limit" line (5-hour or weekly) in `tail`, the end of its
- * session file: when it resets, and whether a prompt followed it. Null when there is none, or its
- * time cannot be read.
+ * session file. Null when there is none, or its time cannot be read.
  */
 export function lastLimitHit(tail: string): LimitHit | null {
-  const lines = tail.split('\n')
+  let hit: Pick<LimitHit, 'at' | 'resetsAt'> | null = null
   let answered = false
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const line = lines[i] ?? ''
-    const found = syntheticText(line)
+  let promptedAt: number | null = null
+  for (const line of tail.split('\n').reverse()) {
+    if (hit !== null && promptedAt !== null) break
+    const found: ReturnType<typeof syntheticText> = hit === null ? syntheticText(line) : null
     if (found !== null) {
-      const resetsAt = parseLimitReset(found.text, found.at)
+      const resetsAt: number | null = parseLimitReset(found.text, found.at)
       if (resetsAt === null) {
         log.info('schedule', 'auto continue: a limit line whose reset time could not be read')
         return null
       }
-      return { resetsAt, answered }
+      hit = { at: found.at, resetsAt }
+      continue
     }
-    if (!answered && isPrompt(line)) answered = true
+    if (!line.includes('"user"') && !line.includes('"assistant"')) continue
+    const entry = decodeEntry(line)
+    if (entry === null) continue
+    const prompt = isPrompt(entry)
+    if (prompt && promptedAt === null) promptedAt = Date.parse(entry.timestamp ?? '') || null
+    if (hit === null && (prompt || isWorkingAgain(entry))) answered = true
   }
-  return null
+  return hit === null ? null : { ...hit, answered, promptedAt }
 }
 
 export interface AutoContinueDeps {
@@ -67,30 +87,38 @@ export interface AutoContinueDeps {
  */
 export class AutoContinue {
   /**
-   * The reset each session was last armed for, so a hit is acted on once per run: a cancelled one
-   * is not armed again by the next write to the file. Invalidated by a hit with another reset.
+   * The hit each session was last armed for, so it is acted on once per run: a cancelled one is not
+   * armed again by the next write to the file. Invalidated by a hit with another reset, or one the
+   * person ran into by writing again.
    */
-  private readonly handled = new Map<SessionId, number>()
+  private readonly handled = new Map<SessionId, LimitHit>()
 
   constructor(private readonly deps: AutoContinueDeps) {}
 
   private now(): number { return (this.deps.now ?? Date.now)() }
+
+  private isHandled(sessionId: SessionId, hit: LimitHit): boolean {
+    const before = this.handled.get(sessionId)
+    return before?.resetsAt === hit.resetsAt && (hit.promptedAt === null || hit.promptedAt <= before.at)
+  }
 
   async transcriptChanged(sessionId: SessionId, file: string): Promise<void> {
     try {
       const hit = lastLimitHit(this.deps.readTail(file))
       if (hit === null) return
       if (hit.answered) {
-        if (this.deps.schedules.autoFor(sessionId) !== undefined) await this.deps.schedules.cancelAuto(sessionId)
+        if (this.deps.schedules.autoFor(sessionId) === undefined) return
+        await this.deps.schedules.cancelAuto(sessionId)
+        log.info('schedule', 'auto continue cancelled: the session went on', { sessionId })
         return
       }
-      if (this.handled.get(sessionId) === hit.resetsAt || !this.deps.enabled(sessionId)) return
+      if (this.isHandled(sessionId, hit) || !this.deps.enabled(sessionId)) return
       const at = hit.resetsAt + AUTO_CONTINUE_AFTER_RESET_MS
       // A reset already gone by is an old hit; claude would have said so again if it still held.
       if (at <= this.now()) return
       await this.deps.schedules.setAuto(sessionId, AUTO_CONTINUE_TEXT, at)
       // Only once it is saved: a session Apiary has not listed yet is tried again on the next write.
-      this.handled.set(sessionId, hit.resetsAt)
+      this.handled.set(sessionId, hit)
       log.info('schedule', 'auto continue armed', { sessionId, at })
     } catch (error) {
       log.warn('schedule', 'auto continue could not arm', { sessionId, error: errorMessage(error) })

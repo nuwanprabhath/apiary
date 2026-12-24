@@ -16,6 +16,20 @@ const toolResultLine = (at: string): string => JSON.stringify({
   type: 'user', timestamp: at, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'x', content: 'ok' }] },
 })
 
+/** As Claude Code 2.1.358 records a background command's end: a user entry, not `isMeta`. */
+const taskEndedLine = (at: string): string => JSON.stringify({
+  type: 'user', timestamp: at, origin: { kind: 'task-notification', producer: 'session-task' }, promptSource: 'system',
+  message: { role: 'user', content: '<task-notification>\n<task-id>b6x4dvsja</task-id>\n<status>completed</status>\n</task-notification>' },
+})
+const replyLine = (at: string): string => JSON.stringify({
+  type: 'assistant', timestamp: at, message: { model: 'claude-opus-5-6', role: 'assistant', content: [{ type: 'text', text: 'On it.' }] },
+})
+/** What a terminal's claude (2.1.358) sends itself when the limit resets. */
+const OWN_CONTINUE = JSON.stringify({
+  type: 'user', isMeta: true, timestamp: '2026-12-17T04:30:37.000Z', origin: { kind: 'auto-continuation' },
+  message: { role: 'user', content: 'Your claude.ai usage limit has reset. Continue the task you were working on when the limit was reached.' },
+})
+
 // 03:10Z is 13:40 in Adelaide (UTC+10:30 in December): the limit resets at 3pm there, 04:30Z.
 const FIVE_HOUR = limitLine("You've hit your limit · resets 3pm (Australia/Adelaide)", '2026-12-17T03:10:00.000Z')
 const FIVE_HOUR_RESET = Date.parse('2026-12-17T04:30:00Z')
@@ -25,13 +39,28 @@ const NOW = Date.parse('2026-12-17T03:11:00Z')
 
 describe('lastLimitHit', () => {
   it('reads the 5-hour and the weekly limit line, in the line\'s zone', () => {
-    expect(lastLimitHit([userLine('go', '2026-12-17T03:00:00Z'), FIVE_HOUR].join('\n'))).toEqual({ resetsAt: FIVE_HOUR_RESET, answered: false })
-    expect(lastLimitHit(WEEKLY)).toEqual({ resetsAt: WEEKLY_RESET, answered: false })
+    expect(lastLimitHit([userLine('go', '2026-12-17T03:00:00Z'), FIVE_HOUR].join('\n'))).toMatchObject({ resetsAt: FIVE_HOUR_RESET, answered: false })
+    expect(lastLimitHit(WEEKLY)).toMatchObject({ resetsAt: WEEKLY_RESET, answered: false })
   })
 
   it('says the hit was answered once the person wrote after it, but not for a tool result', () => {
     expect(lastLimitHit([FIVE_HOUR, userLine('hello', '2026-12-17T03:12:00Z')].join('\n'))?.answered).toBe(true)
     expect(lastLimitHit([FIVE_HOUR, toolResultLine('2026-12-17T03:12:00Z')].join('\n'))?.answered).toBe(false)
+  })
+
+  it('is not answered by what Claude Code writes as the person: a task that ended, a slash command', () => {
+    const notes = [
+      taskEndedLine('2026-12-17T03:12:00Z'),
+      userLine('<task-notification>\n<task-id>b1</task-id>\n</task-notification>', '2026-12-17T03:12:00Z'),
+      userLine('<command-name>/usage</command-name>', '2026-12-17T03:12:00Z'),
+      userLine('<local-command-stdout>42%</local-command-stdout>', '2026-12-17T03:12:00Z'),
+    ]
+    expect(notes.filter((note) => lastLimitHit([FIVE_HOUR, note].join('\n'))?.answered !== false)).toEqual([])
+  })
+
+  it('is answered once Claude works again: its own continuation, or a reply', () => {
+    expect(lastLimitHit([FIVE_HOUR, OWN_CONTINUE].join('\n'))?.answered).toBe(true)
+    expect(lastLimitHit([FIVE_HOUR, replyLine('2026-12-17T03:12:00Z')].join('\n'))?.answered).toBe(true)
   })
 
   it('is null with no limit line', () => {
@@ -98,6 +127,43 @@ describe('AutoContinue', () => {
     w.state.enabled = true
     w.pending.set(SESSION, 1)
     await w.auto.sessionRemoved(SESSION)
+    expect(w.pending.size).toBe(0)
+  })
+
+  it('stays armed when a background command ends after the limit', async () => {
+    const w = world({ tail: FIVE_HOUR })
+    await w.auto.transcriptChanged(SESSION, '/f.jsonl')
+    w.state.tail = [FIVE_HOUR, taskEndedLine('2026-12-17T03:12:00Z')].join('\n')
+    await w.auto.transcriptChanged(SESSION, '/f.jsonl')
+    expect(w.pending.get(SESSION)).toBe(FIVE_HOUR_RESET + 2 * MINUTE)
+  })
+
+  it('arms again when the person writes and runs into the same limit', async () => {
+    const w = world({ tail: FIVE_HOUR })
+    await w.auto.transcriptChanged(SESSION, '/f.jsonl')
+    const asked = [FIVE_HOUR, userLine('one more thing', '2026-12-17T03:20:00Z')]
+    w.state.tail = asked.join('\n')
+    await w.auto.transcriptChanged(SESSION, '/f.jsonl')
+    expect(w.pending.size).toBe(0)
+    w.state.tail = [...asked, limitLine("You've hit your limit · resets 3pm (Australia/Adelaide)", '2026-12-17T03:20:02.000Z')].join('\n')
+    await w.auto.transcriptChanged(SESSION, '/f.jsonl')
+    expect(w.pending.get(SESSION)).toBe(FIVE_HOUR_RESET + 2 * MINUTE)
+  })
+
+  it('stays cancelled when a background command runs into the limit again', async () => {
+    const w = world({ tail: [userLine('go', '2026-12-17T03:00:00Z'), FIVE_HOUR].join('\n') })
+    await w.auto.transcriptChanged(SESSION, '/f.jsonl')
+    w.pending.clear()
+    w.state.tail = [w.state.tail, taskEndedLine('2026-12-17T03:12:00Z'), limitLine("You've hit your limit · resets 3pm (Australia/Adelaide)", '2026-12-17T03:12:02.000Z')].join('\n')
+    await w.auto.transcriptChanged(SESSION, '/f.jsonl')
+    expect(w.pending.size).toBe(0)
+  })
+
+  it('leaves the session to Claude Code once that has continued it', async () => {
+    const w = world({ tail: FIVE_HOUR })
+    await w.auto.transcriptChanged(SESSION, '/f.jsonl')
+    w.state.tail = [FIVE_HOUR, OWN_CONTINUE].join('\n')
+    await w.auto.transcriptChanged(SESSION, '/f.jsonl')
     expect(w.pending.size).toBe(0)
   })
 

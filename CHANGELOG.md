@@ -4,6 +4,17 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.125.10] - 2026-12-25
+
+### Fixed
+
+- **A chat continues by itself after a usage limit even when a background command ends while it waits.** The note Claude
+  gets when a command finishes was taken for a message from you, so the waiting continuation was cancelled and its line
+  above the message box disappeared. A slash command such as `/usage` did the same.
+- **Writing to a chat that is still at its limit no longer stops it from continuing.** Your message cancelled the
+  continuation, and running into the same limit again did not set a new one.
+- **A terminal session that Claude Code has already continued is not told to continue again.**
+
 ## [1.125.9] - 2026-12-24
 
 ### Fixed

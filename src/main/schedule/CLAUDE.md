@@ -34,8 +34,10 @@ nobody sent within `MISSED_AFTER_MS` is shown as missed, never sent late on its 
   session file (chat and terminal write the same `<synthetic>` "You've hit your limit · resets …"
   line); with auto continue on for the session (`chatSettings[id].autoContinue`, else the global
   `autoContinue` setting) it keeps ONE schedule flagged `auto` at the reset plus two minutes,
-  replaced by a later hit, cancelled when a prompt follows the limit line, when the setting turns
-  off for the session, or when the session is removed. No model is asked. Wired in
+  replaced by a later hit, cancelled when the session goes on after the limit line (you wrote, or
+  Claude works again: a terminal's claude continues itself), when the setting turns off for the
+  session, or when the session is removed. A background task's notification and a slash command are
+  `user` entries too, and are not you writing; running into the same limit by writing arms it again. No model is asked. Wired in
   `app/scheduleContainer.ts` (`createAutoContinue`, `autoContinueSlot`).
 - `limitReset.ts`: the default time, five minutes after the usage limit resets, read from Claude
   Code's limit line in the session file.
