@@ -1,11 +1,18 @@
 import { test, expect } from '@playwright/test'
 import { consenting, launchApiary, importAll, sidebarSession, type Harness } from './helpers'
+import { DICTIONARY_LIMIT_MS, linuxDictionary, NO_DICTIONARY_DOWNLOAD } from './spellDictionary'
 
 let h: Harness
+let dictionary: Record<string, Buffer> = {}
+
+test.beforeAll(() => {
+  test.setTimeout(DICTIONARY_LIMIT_MS)
+  dictionary = linuxDictionary()
+})
 
 test.beforeEach(async () => {
-  // On Linux Chromium downloads its dictionaries from Google, which privacy mode holds.
-  h = await launchApiary({ settings: consenting('spellDictionaries') })
+  // On Linux privacy mode holds the dictionaries, which Chromium otherwise gets from Google.
+  h = await launchApiary({ settings: consenting('spellDictionaries'), userDataFiles: dictionary, electronArgs: [NO_DICTIONARY_DOWNLOAD] })
   await importAll(h.page)
   await h.page.getByTestId('sidebar-refresh').click()
   await sidebarSession(h.page, 'Fix CSV export bug').click()

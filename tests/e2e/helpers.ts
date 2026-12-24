@@ -2,7 +2,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import type { ChildProcess } from 'node:child_process'
 import { mkdtempSync, mkdirSync, rmSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { makeSession, type FixtureOptions } from '../fixtures/makeSession'
 import { git, makeRepoWithWorktree } from '../fixtures/gitRepo'
@@ -306,8 +306,8 @@ export async function launchApiary(
     extraEnv?: Record<string, string>
     /** Further settings to seed the fresh profile with, alongside `claudeBin`. */
     settings?: Record<string, unknown>
-    /** Files to write into the fresh `--user-data-dir` before launch, by name (the load benchmark seeds `session-layout.json`). */
-    userDataFiles?: Record<string, string>
+    /** Files to write into the fresh `--user-data-dir` before launch, by path in it (the load benchmark seeds `session-layout.json`). */
+    userDataFiles?: Record<string, string | Buffer>
   } = {},
 ): Promise<Harness> {
   // realpath the root up front: on macOS os.tmpdir() is under /var, a symlink to /private/var,
@@ -434,7 +434,10 @@ export async function launchApiary(
     join(userDataDir, 'settings.json'),
     JSON.stringify({ ...(claudeBin !== null ? { claudeBin } : {}), plugins: { 'claude-usage': false }, ...opts.settings }),
   )
-  for (const [name, content] of Object.entries(opts.userDataFiles ?? {})) writeFileSync(join(userDataDir, name), content)
+  for (const [name, content] of Object.entries(opts.userDataFiles ?? {})) {
+    mkdirSync(dirname(join(userDataDir, name)), { recursive: true })
+    writeFileSync(join(userDataDir, name), content)
+  }
 
   const electronArgs = opts.electronArgs ?? []
   const env = launchEnv(home, {
