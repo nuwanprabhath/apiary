@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import type { Job } from '../../scripts/mac-share.mjs'
-import { hasInstallers, isReleasable, macVerdict, problems } from '../../scripts/release-artifacts.mjs'
+import { hasInstallers, isReleasable, macVerdict, problems, recordText, recordedFeed } from '../../scripts/release-artifacts.mjs'
 
 const SHA = '334387d5c0ffee00000000000000000000000000'
 const REPO = 'owner/apiary'
@@ -63,15 +63,43 @@ describe('the macOS half of a commit', () => {
     expect(macVerdict([])).toEqual({ state: 'waiting' })
     expect(macVerdict([built])).toEqual({ state: 'waiting' })
     expect(macVerdict([built, run(2, waits, 'queued')])).toEqual({ state: 'waiting' })
-    expect(macVerdict([built, run(2, never)])).toEqual({ state: 'failed', runs: [2] })
+    expect(macVerdict([built, run(2, never)])).toEqual({ state: 'failed', runs: [2], onMac: false })
     expect(macVerdict([run(1, never), run(2, waits, 'queued')])).toEqual({ state: 'waiting' })
-    expect(macVerdict([run(1, never), run(2, never)])).toEqual({ state: 'failed', runs: [1, 2] })
+    expect(macVerdict([run(1, never), run(2, never)])).toEqual({ state: 'failed', runs: [1, 2], onMac: false })
   })
 
   it('a failure on either Mac refuses the commit, even when the other did everything', () => {
     const all = run(1, mac('success', { Package: 'success', [E2E]: 'success' }))
-    expect(macVerdict([all, run(2, mac('failure', { Package: 'skipped', [E2E]: 'failure' }))])).toEqual({ state: 'failed', runs: [2] })
+    expect(macVerdict([all, run(2, mac('failure', { Package: 'skipped', [E2E]: 'failure' }))])).toEqual({ state: 'failed', runs: [2], onMac: true })
+    // A Mac sent away because another finished first is not a check that failed.
+    expect(macVerdict([run(1, never), run(2, mac('cancelled', { Package: 'success', [E2E]: 'cancelled' }))])).toEqual({ state: 'failed', runs: [2], onMac: false })
     expect(macVerdict([all, run(2, mac(null, {}), 'in_progress')])).toEqual({ state: 'waiting' })
+  })
+})
+
+describe("the maintainer's Mac's record that it passed a commit", () => {
+  const FEED = 'ab'.repeat(32)
+  const made = { context: 'mac-local', state: 'success', description: recordText(FEED), creator: { login: 'owner' } }
+
+  it('names the feed its installers are checked against, and fits where GitHub keeps it', () => {
+    expect(recordedFeed([{ ...made, context: 'other' }, made], 'owner')).toBe(FEED)
+    expect(recordText(FEED).length).toBeLessThanOrEqual(140)
+  })
+
+  it.each([
+    ["a workflow's token", { creator: { login: 'github-actions[bot]' } }],
+    ['nobody', { creator: null }],
+    ['a failure', { state: 'failure' }],
+    ['another check', { context: 'mac-other' }],
+    ['no checksum', { description: 'built and passed' }],
+    ['another text', { description: `passed ${FEED}` }],
+  ])('counts for nothing when it is from or of %s', (_what, change) => {
+    expect(recordedFeed([{ ...made, ...change }], 'owner')).toBeNull()
+  })
+
+  it('is replaced by a newer one', () => {
+    expect(recordedFeed([{ ...made, state: 'failure' }, made], 'owner')).toBeNull()
+    expect(recordedFeed([], 'owner')).toBeNull()
   })
 })
 

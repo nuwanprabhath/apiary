@@ -6,8 +6,9 @@
 # - A Mac done building goes on to the other specs when the second has not come, and the run still
 #   waiting is cancelled. A Mac that comes late finds nothing to do and ends in seconds.
 #
-# scripts/release-artifacts.mjs lets a commit out only when both parts passed, on either Mac. They use
-# macos-15: macos-26 jobs that arrive together wait 5 to 15 minutes. The nightly e2e covers macOS 26.
+# scripts/release-artifacts.mjs lets a commit out only when both parts passed, on either Mac, or when
+# the maintainer's Mac did the same (scripts/mac-local.mjs). They ask for different systems, macos-15
+# and macos-26: each has a queue of its own, and one can stand still for hours while the other moves.
 #
 # No macOS x64: GitHub's Intel runners are being wound down and one sat queued for 10+ minutes.
 # Intel users build from source (README, `npm run dist:mac:x64`).
@@ -17,6 +18,9 @@ on:
   workflow_call:
     inputs:
       slot:
+        type: string
+        required: true
+      runner:
         type: string
         required: true
 
@@ -31,6 +35,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      statuses: read
     outputs:
       passed: ${{ steps.look.outputs.passed }}
     steps:
@@ -51,7 +56,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.passed != 'true'
     # Apple Silicon, native arm64.
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 35
     permissions:
       contents: read
@@ -80,6 +85,9 @@ jobs:
 
       - if: steps.claim.outputs.part == 'installers'
         run: bash scripts/not-a-test-build.sh
+
+      - if: steps.claim.outputs.part == 'installers'
+        run: bash scripts/mac-minimum-system.sh
 
       - id: installers
         if: steps.claim.outputs.part == 'installers'

@@ -4,18 +4,23 @@
 // publishes those installers. A candidate that fails leaves main, the tag and the version unused.
 // `--dry-run` prints the plan only.
 //
-//   node scripts/release.mjs [--check] [--dry-run] [--candidate] [--yes] [--allow-gap] [--allow-open]
+//   node scripts/release.mjs [--check] [--dry-run] [--candidate] [--ci-only] [--yes] [--allow-gap] [--allow-open]
 //
+// This Mac does the macOS half itself (scripts/mac-local.mjs), because GitHub can keep a job waiting
+// hours for one. GitHub's Macs are asked as well, and the first to pass it all is used.
+// `--ci-only` leaves it to GitHub: once the candidate is pushed this Mac can be turned off, and the
+// same command later finds what passed and publishes it.
 // `--candidate` stops once CI has passed: a later run finds that and only has to publish.
 // `--check` lists what the release still has to fold in (open issues and pull requests, due quality
 // skills) and fails while anything is listed; a release refuses in the same state unless
 // `--allow-open` says the maintainer chose to leave those open.
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 import { ciVerdict } from './release-ci-gate.mjs'
 import { dueNow } from './quality-cadence.mjs'
 import { compatGapNow } from './claude-compat.mjs'
+import { deleteDrafts, heldHere } from './mac-local.mjs'
 import { findRuns, macState } from './release-artifacts.mjs'
 
 const EXPECTED_ASSETS = [/\.dmg$/, /\.zip$/, /^latest-mac\.yml$/, /\.AppImage$/, /\.deb$/, /^latest-linux\.yml$/, /^latest-mac\.yml\.sig$/, /^latest-linux\.yml\.sig$/]
@@ -109,7 +114,7 @@ const PLAN = [
   'refuse unless on main, clean tree, package.json version = newest changelog heading',
   'list tags without a release (stop unless --allow-gap)',
   'confirm (unless --yes), then push the commit to release/<version>',
-  'wait for CI there: every check and both installers; re-run failed jobs that never reached a test: no machine, or a download error',
+  'wait for CI there, with this Mac doing the macOS half beside it (unless --ci-only): every check and both installers; re-run failed jobs that never reached a test: no machine, or a download error',
   'create the tag, and push it with main in one push',
   'watch the release run; re-run failed jobs that never reached a test: no machine, or a download error',
   'check the release is published with its eight assets, and delete the candidate branch',
@@ -249,13 +254,53 @@ async function watchRelease(tag) {
   }
 }
 
-/** Waits until both macOS parts passed, on one Mac or two, and starts a run again that ended before any test. */
-async function waitForMacs(sha, branch) {
-  step('mac', 'wait for the macOS half: one Mac is enough, a second makes it faster')
+/**
+ * What to do about the macOS half, from where GitHub's Macs and this one are: `here` is null when this
+ * Mac has no part in it, else whether it still works, passed or failed. A check that failed anywhere
+ * stops the release; a GitHub Mac that never came is asked for again only when this one does nothing.
+ * @param {{ state: 'passed' | 'failed' | 'waiting', onMac?: boolean }} github
+ * @param {'working' | 'passed' | 'failed' | null} here
+ * @returns {'done' | 'stop' | 'ask again' | 'wait'}
+ */
+export function macNext(github, here) {
+  if (here === 'failed') return 'stop'
+  if (github.state === 'failed' && github.onMac === true) return here === null ? 'ask again' : 'stop'
+  if (github.state === 'passed' || here === 'passed') return 'done'
+  return github.state === 'failed' && here === null ? 'ask again' : 'wait'
+}
+
+/** Starts the macOS half on this Mac, beside everything else; it ends with this program. @param {string} sha */
+function startHere(sha) {
+  const child = spawn(process.execPath, [new URL('./mac-local.mjs', import.meta.url).pathname, sha], { stdio: ['ignore', 'inherit', 'inherit'] })
+  const here = { state: /** @type {'working' | 'passed' | 'failed'} */ ('working'), stop: () => { child.kill('SIGTERM') } }
+  child.on('error', () => { here.state = 'failed' })
+  child.on('exit', (code) => { here.state = code === 0 ? 'passed' : 'failed' })
+  process.on('exit', here.stop)
+  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(130))
+  return here
+}
+
+/** Ends GitHub's Mac runs that this Mac made needless. */
+function cancelMacRuns(sha, branch) {
+  for (const workflow of ['mac-a.yml', 'mac-b.yml']) {
+    const runs = JSON.parse(gh('run', 'list', '--workflow', workflow, '--commit', sha, '--branch', branch, '--json', 'databaseId,status'))
+    for (const r of runs) if (r.status !== 'completed') spawnSync('gh', ['run', 'cancel', String(r.databaseId)], { stdio: 'ignore' })
+  }
+}
+
+/** Waits until the macOS half passed, on GitHub's Macs or here, and starts a GitHub run again that ended before any test. */
+async function waitForMacs(sha, branch, here) {
+  step('mac', here === null ? 'wait for the macOS half: one Mac is enough, a second makes it faster' : 'wait for the macOS half: this Mac, or GitHub\'s when one is done first')
   for (let attempt = 0; ;) {
     const mac = macState(sha, branch)
-    if (mac.state === 'passed') return
-    if (mac.state === 'failed') {
+    const next = macNext(mac, here?.state ?? null)
+    if (next === 'done') {
+      if (mac.state === 'passed') here?.stop()
+      else cancelMacRuns(sha, branch)
+      return
+    }
+    if (next === 'stop') fail(here?.state === 'failed' ? 'the macOS checks failed on this Mac (the log is named above)' : `the macOS checks failed (gh run view ${String(mac.runs[0])} --log-failed)`)
+    if (next === 'ask again') {
       for (const run of mac.runs) if (!(await rerunIfNothingTested(String(run), attempt))) fail(`the macOS checks failed (gh run view ${String(run)} --log-failed)`)
       attempt++
     }
@@ -263,18 +308,21 @@ async function waitForMacs(sha, branch) {
   }
 }
 
-async function passCandidate(sha, branch) {
-  if (findRuns(sha) !== null) return
+async function passCandidate(sha, branch, ciOnly) {
+  const passed = findRuns(sha)
+  if (passed !== null && (passed.macos !== null || heldHere(sha))) return
   const refused = push([`${sha}:refs/heads/${branch}`])
   if (refused !== null) fail(refused)
   step(4, PLAN[3])
+  const here = ciOnly || process.platform !== 'darwin' ? null : startHere(sha)
+  if (here === null) console.log('release: this computer can be turned off now; the same command later publishes what passed.')
   const ciRuns = () => JSON.parse(gh('run', 'list', '--workflow', 'ci.yml', '--commit', sha, '--branch', branch, '--limit', '5', '--json', 'databaseId,status,conclusion'))
   for (let attempt = 0; ; attempt++) {
     const why = await waitForCi(sha, ciRuns, watchRun)
     if (why === null) break
     if (!(await rerunIfNothingTested(String(ciRuns()[0]?.databaseId), attempt))) fail(why)
   }
-  await waitForMacs(sha, branch)
+  await waitForMacs(sha, branch, here)
 }
 
 async function main() {
@@ -311,7 +359,7 @@ async function main() {
   const sha = sh('git', ['rev-parse', 'HEAD'])
   const candidateOnly = flags.has('--candidate')
   if (!flags.has('--yes') && !(await confirm(candidateOnly ? `Push ${branch} and run CI on it?` : `Release ${tag}?`))) fail('cancelled')
-  await passCandidate(sha, branch)
+  await passCandidate(sha, branch, flags.has('--ci-only'))
   if (candidateOnly) { console.log(`release: ${branch} passed; run this without --candidate to publish it.`); return }
 
   step(5, PLAN[4])
@@ -331,6 +379,7 @@ async function main() {
   if (info.isDraft) fail(`${tag} is still a draft`)
   const missing = missingAssets(info.assets.map((a) => a.name))
   if (missing.length > 0) fail(`${tag} is missing assets: ${missing.join(', ')}`)
+  deleteDrafts()
   if (sh('git', ['ls-remote', '--heads', 'origin', branch]) !== '') push([`:refs/heads/${branch}`])
   console.log(`release: ${tag} is published with ${info.assets.length} assets.`)
 }

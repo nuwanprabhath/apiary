@@ -97,7 +97,8 @@ CI (`ci.yml`) runs every check at once, each on its own runner: `lint` (`npm run
 the macOS checks and the installers (`mac.yml`), shared by two Macs, each in a run of its own (Mac A, Mac B).
 The first to start builds, then runs the unit, integration and serial e2e tests; the second runs the other
 e2e specs. When the second has not come by then, the first runs those too and the waiting run is cancelled
-(`scripts/mac-share.mjs`). GitHub can be short of Macs, so do not add a third.
+(`scripts/mac-share.mjs`). GitHub can be short of Macs, so do not add a third; the two ask for different
+systems (macOS 15 and 26), each with a queue of its own.
 
 A disable comment (ESLint, Stylelint) is fine when it says why (`-- <reason>`);
 `reportUnusedDisableDirectives` fails the lint once the reason stops applying.
@@ -110,6 +111,14 @@ A disable comment (ESLint, Stylelint) is fine when it says why (`-- <reason>`);
    `.github/workflows/release.yml` signs and publishes the installers those runs built
    (see [`docs/packaging.md`](docs/packaging.md)). `--candidate` stops after CI, so that a later
    `npm run release` only publishes.
+
+   The Mac you release from does the macOS half as well (`scripts/mac-local.mjs`), so a release does not
+   wait hours for one of GitHub's: it builds from a clean copy of the commit, runs the checks of `mac.yml`,
+   puts the installers in a draft release and records the commit as passed. GitHub signs and publishes them
+   after checking them against that record. Whichever finishes first is used, and a check that fails on either
+   stops the release. For a minute or two its tests use the clipboard and the focus; it says when.
+   `npm run release -- --ci-only` leaves the macOS half to GitHub: once the candidate is pushed the Mac can
+   be turned off, and the same command later publishes what passed.
 3. It fails closed. A failed check leaves `main`, the tag and the version unused: commit the fix and
    run it again.
 

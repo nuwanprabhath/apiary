@@ -18,6 +18,8 @@ jobs:
     permissions:
       contents: read
       actions: write
+      statuses: read
     uses: ./.github/workflows/mac.yml
     with:
       slot: a
+      runner: macos-15

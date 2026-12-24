@@ -31,6 +31,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      statuses: read
     outputs:
       passed: ${{ steps.look.outputs.passed }}
     steps:

@@ -10,3 +10,4 @@ export function outstanding(o: { issues: { number: number; title: string }[]; pr
 export function push(refs: string[], run?: (cmd: string, args: string[], opts: { stdio: 'inherit' }) => { status: number | null }): string | null
 export function neverReachedTests(run: { conclusion: string; jobs: { conclusion: string; steps: { name: string; conclusion: string }[] }[] }, log: string): boolean
 export function rerunLimit(jobs: { conclusion: string; steps: unknown[] }[]): number
+export function macNext(github: { state: 'passed' | 'failed' | 'waiting'; onMac?: boolean }, here: 'working' | 'passed' | 'failed' | null): 'done' | 'stop' | 'ask again' | 'wait'

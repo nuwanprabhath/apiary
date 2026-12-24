@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { compatGap, parseVersion } from '../../scripts/claude-compat.mjs'
-import { push, versionsToAnnotate, isTransientDownloadFailure, tagsWithoutRelease, missingAssets, outstanding, neverReachedTests, rerunLimit, awaitRun, waitForCi } from '../../scripts/release.mjs'
+import { macNext, push, versionsToAnnotate, isTransientDownloadFailure, tagsWithoutRelease, missingAssets, outstanding, neverReachedTests, rerunLimit, awaitRun, waitForCi } from '../../scripts/release.mjs'
 
 const CHANGELOG = `# Changelog
 
@@ -71,6 +71,33 @@ describe('release script', () => {
     expect(tagsWithoutRelease(['v3', 'v2', 'v1'], ['v3', 'v1'])).toEqual([])
     expect(missingAssets(['a.dmg', 'a.zip', 'latest-mac.yml', 'a.AppImage', 'a.deb'])).toHaveLength(3)
     expect(missingAssets(['a.dmg', 'a.zip', 'latest-mac.yml', 'latest-mac.yml.sig', 'a.AppImage', 'a.deb', 'latest-linux.yml', 'latest-linux.yml.sig'])).toEqual([])
+  })
+})
+
+describe("the macOS half, on GitHub's Macs and this one", () => {
+  const passed = { state: 'passed' as const }
+  const waiting = { state: 'waiting' as const }
+  const noMac = { state: 'failed' as const, onMac: false }
+  const failed = { state: 'failed' as const, onMac: true }
+
+  it('is done as soon as either has passed it all', () => {
+    expect(macNext(passed, 'working')).toBe('done')
+    expect(macNext(waiting, 'passed')).toBe('done')
+    expect(macNext(noMac, 'passed')).toBe('done')
+    expect(macNext(passed, null)).toBe('done')
+  })
+
+  it('stops the release on a check that failed on either, whatever the other did', () => {
+    expect(macNext(passed, 'failed')).toBe('stop')
+    expect(macNext(failed, 'passed')).toBe('stop')
+    expect(macNext(failed, 'working')).toBe('stop')
+  })
+
+  it('waits for this Mac when GitHub has none, and asks GitHub again only without this one', () => {
+    expect(macNext(noMac, 'working')).toBe('wait')
+    expect(macNext(waiting, 'working')).toBe('wait')
+    expect(macNext(noMac, null)).toBe('ask again')
+    expect(macNext(waiting, null)).toBe('wait')
   })
 })
 

@@ -1,6 +1,7 @@
-# Publishes the installers CI already built, whenever a `v*` tag is pushed. It builds and tests
+# Publishes the installers already built and checked, whenever a `v*` tag is pushed. It builds and tests
 # nothing: ci.yml and mac.yml ran every check on the tagged commit and packaged it at the same time,
-# and scripts/release-artifacts.mjs finds those runs. No runs that passed on exactly this commit, or a
+# and scripts/release-artifacts.mjs finds those runs, or the record of the maintainer's Mac that did
+# mac.yml's part (scripts/mac-local.mjs), whose files wait in a draft release. No runs that passed on exactly this commit, or a
 # file that does not match its feed, means nothing is signed and nothing is published.
 #
 # The signing key and the `contents: write` token exist only here, in a job that installs no npm
@@ -32,6 +33,7 @@ jobs:
     permissions:
       contents: write
       actions: read
+      statuses: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,12 +48,12 @@ jobs:
           path: tagged
 
       - id: ci
-        name: The CI runs that passed on this commit
+        name: What passed on this commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          runs=$(node tagged/scripts/release-artifacts.mjs find "$(git -C tagged rev-parse HEAD)")
-          echo "$runs" >> "$GITHUB_OUTPUT"
+          passed=$(node tagged/scripts/release-artifacts.mjs find "$(git -C tagged rev-parse HEAD)")
+          echo "$passed" >> "$GITHUB_OUTPUT"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -60,12 +62,19 @@ jobs:
           name: installers-linux
           path: release
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - if: steps.ci.outputs.macos != 'local'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           run-id: ${{ steps.ci.outputs.macos }}
           github-token: ${{ github.token }}
           name: installers-macos
           path: release
+
+      - name: The installers the maintainer's Mac built
+        if: steps.ci.outputs.macos == 'local'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tagged/scripts/release-artifacts.mjs fetch "$(git -C tagged rev-parse HEAD)" release
 
       - name: The files are this version's and match their feeds
         run: node tagged/scripts/release-artifacts.mjs check release "$GITHUB_REF_NAME"

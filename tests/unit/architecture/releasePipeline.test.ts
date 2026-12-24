@@ -2,9 +2,10 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { load } from 'js-yaml'
 import { describe, expect, it } from 'vitest'
+import { CHECKS, cleanEnv } from '../../../scripts/mac-local.mjs'
 import { PART_STEPS } from '../../../scripts/mac-share.mjs'
 
-interface Job { 'runs-on': string; needs?: string | string[]; if?: string; strategy?: { matrix?: { shard?: number[]; include?: { os?: string }[] } }; permissions?: Record<string, string>; uses?: string; steps: { id?: string; name?: string; run?: string; env?: Record<string, string>; if?: string; with?: { name?: string } }[] }
+interface Job { 'runs-on': string; needs?: string | string[]; if?: string; strategy?: { matrix?: { shard?: number[]; include?: { os?: string }[] } }; permissions?: Record<string, string>; uses?: string; with?: { runner?: string }; steps: { id?: string; name?: string; run?: string; env?: Record<string, string>; if?: string; with?: { name?: string } }[] }
 const workflows = join(__dirname, '../../../.github/workflows')
 const text = (name: string): string => readFileSync(join(workflows, name), 'utf8')
 const jobs = (name: string): Record<string, Job> => (load(text(name)) as { jobs: Record<string, Job> }).jobs
@@ -63,8 +64,17 @@ describe('the release pipeline', () => {
   it('asks for two macOS machines, each in a run of its own that can be cancelled: they can be scarce', () => {
     const asking = readdirSync(workflows).filter((name) => /^\s*uses: \.\/\.github\/workflows\/mac\.yml$/m.test(text(name)))
     expect(asking).toEqual(['mac-a.yml', 'mac-b.yml'])
-    expect(Object.entries(mac).filter(([, job]) => job['runs-on'].startsWith('macos')).map(([name]) => name)).toEqual(['mac'])
+    expect(Object.entries(mac).filter(([, job]) => job['runs-on'].startsWith('${{ inputs.runner')).map(([name]) => name)).toEqual(['mac'])
+    // Two systems, so that one whose queue stands still does not hold both.
+    const runners = asking.map((name) => jobs(name).share?.with?.runner)
+    expect(runners).toEqual(['macos-15', 'macos-26'])
     expect(text('ci.yml')).not.toMatch(/os: macos|runs-on: macos/)
+  })
+
+  it("the maintainer's Mac runs every check GitHub's does, without what the shell exports", () => {
+    const onGithub = (mac.mac as Job).steps.flatMap((s) => (/playwright test|npm test|lint:residents/.test(s.run ?? '') ? [s.run] : []))
+    expect(CHECKS.map(([, command]) => command).sort()).toEqual(onGithub.sort())
+    expect(cleanEnv({ HOME: '/h', PATH: '/bin', APIARY_X: '1', GIT_DIR: '/r', CLAUDECODE: '1', GH_TOKEN: 't' })).toEqual({ HOME: '/h', PATH: '/bin', LANG: 'en_US.UTF-8', SHELL: '/bin/bash', CI: '1' })
   })
 
   it('no workflow starts the virtual display itself, which would refuse an app that starts as another quits', () => {
@@ -89,6 +99,8 @@ describe('the release pipeline', () => {
     expect(run).not.toMatch(/\bnpm\b|\bnpx\b/)
     expect(run.indexOf('release-artifacts.mjs find')).toBeGreaterThan(-1)
     expect(run.indexOf('release-artifacts.mjs check')).toBeGreaterThan(run.indexOf('release-artifacts.mjs find'))
+    expect(run.indexOf('release-artifacts.mjs fetch')).toBeGreaterThan(run.indexOf('release-artifacts.mjs find'))
+    expect(run.indexOf('release-artifacts.mjs check')).toBeGreaterThan(run.indexOf('release-artifacts.mjs fetch'))
     expect(run.indexOf('sign-release.mjs')).toBeGreaterThan(run.indexOf('release-artifacts.mjs check'))
   })
 })

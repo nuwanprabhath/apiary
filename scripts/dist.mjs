@@ -11,11 +11,18 @@
 // config into it, concatenating arrays, so a narrowed `mac.target[].arch` would be unioned back
 // with `[arm64, x64]`. The narrowed config is written to its own temp file and passed as
 // `--config`, which electron-builder reads alone.
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { lstatSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { load } from 'js-yaml';
+
+// electron-builder leaves packages out of the app when it reads them through a link, without a word:
+// the updater's were gone, and such an app never updates again.
+if (lstatSync('node_modules').isSymbolicLink()) {
+  console.error('scripts/dist.mjs: node_modules is a link to another folder, and the app would miss packages. Run `npm ci` here first.');
+  process.exit(1);
+}
 
 const config = load(readFileSync('electron-builder.yml', 'utf8'));
 
