@@ -119,6 +119,18 @@ describe('interrupted work', () => {
     expect(note).not.toContain('do not rerun it as it was')
   })
 
+  it('a list in the note ends before the sentences after it, so they are not drawn as part of its last item', () => {
+    const ctx = { cause: 'update' as const, at: NOW, stoppedAt: NOW - 60_000, from: '1.117.5', to: '1.118.0' }
+    const both = resumeNote(ctx, entry({ tasks: [{ kind: 'shell', description: 'build', command: null }], question: null, jobs: [JOB] }))
+    const jobsOnly = resumeNote(ctx, entry({ midTurn: false, jobs: [JOB] }))
+    for (const note of [both, jobsOnly]) {
+      const lines = note.split('\n')
+      const afterList = lines.filter((line, i) => i > 0 && lines[i - 1]!.startsWith('- ') && !line.startsWith('- '))
+      expect(afterList.length).toBeGreaterThan(0)
+      expect(afterList.every((line) => line === '')).toBe(true)
+    }
+  })
+
   it('the note asks to ask again only when the session was waiting on the person', () => {
     const ctx = { cause: 'update' as const, at: NOW, stoppedAt: NOW - 60_000, from: '1.117.5', to: '1.118.0' }
     const busy = resumeNote(ctx, entry({ tasks: [{ kind: 'shell', description: 'build', command: 'npm run build' }], question: null }))

@@ -4,6 +4,17 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.125.8] - 2026-12-24
+
+### Fixed
+
+- **Text in angle brackets no longer disappears from a chat.** Anything shaped like an HTML tag was dropped, so
+  `Array<string>` read "Array" and a `<name>` to fill in was gone. It is now shown as written. HTML that formats text, such
+  as a line break or a subscript, still works.
+- **The message a session gets after an update shows what was stopped.** Some of its entries were empty for the same
+  reason. It also no longer shows the marks around them that are meant for Claude, a command is shown as code, and the
+  closing sentences are no longer part of the last item.
+
 ## [1.125.7] - 2026-12-24
 
 ### Fixed

@@ -13,6 +13,18 @@ marked.setOptions({ breaks: true, gfm: true })
 // hands a `~~` run to marked's own tokenizer, and anything else is not one.
 marked.use({ tokenizer: { del: (src: string) => (src.startsWith('~~') ? false : undefined) } })
 
+/** Tags whose effect, or whose text without them, is what the writer meant. */
+const HTML_TAGS = new Set([
+  'a', 'b', 'blockquote', 'br', 'center', 'code', 'del', 'details', 'div', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'i', 'input', 'ins',
+  'kbd', 'li', 'mark', 'ol', 'p', 'pre', 's', 'small', 'span', 'strong', 'sub', 'summary', 'sup', 'table', 'tbody', 'td', 'th', 'thead', 'tr', 'u', 'ul',
+])
+/** `false` leaves a real tag or a comment to marked; `undefined` says there is no tag here, so `Array<string>` and `<name>` stay as text. */
+function realTag(src: string): false | undefined {
+  const name = /^<\/?([a-z][^\s/>]*)/i.exec(src.trimStart())?.[1]
+  return name === undefined || HTML_TAGS.has(name.toLowerCase()) ? false : undefined
+}
+marked.use({ tokenizer: { html: realTag, tag: realTag } })
+
 // DOMPurify's default allowlist includes `form`, `input`, `button`, `select`, `dialog`, `style`
 // and `template`, which a hostile transcript could use to draw a fake dialog or a form that posts
 // typed input elsewhere. This list is only what markdown produces.

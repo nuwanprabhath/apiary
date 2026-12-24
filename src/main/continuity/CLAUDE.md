@@ -37,6 +37,7 @@ Rules:
   over 2 hours old is dropped at start.
 - **Logs carry ids and counts only.** No description, command, question or job prompt reaches the
   diagnostic log; they go only into the note, fenced with `fenceLine`.
+  The chat shows a person the note without the fences (`carryOnNoteShown`, `src/shared/carryOnNote.ts`).
 - **A crash does not resume by default** (`updateResumeAfterCrash`): the session's own work may
   have caused it. The cause comes from the reason file (under 30 minutes old) or `stalePid`.
 - `update/` never imports this folder: `UpdateService` takes `markUpdateRestart` as a dep, and

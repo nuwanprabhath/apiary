@@ -1,4 +1,5 @@
 import { fenceLine } from '@shared/text'
+import { RESTART_NOTE, UPDATE_NOTE } from '@shared/carryOnNote'
 import { agentTime } from '@shared/time'
 import { wasInterrupted, type InterruptedEntry, type StoppedJob, type StoppedTask } from './interruptedWork'
 
@@ -37,16 +38,17 @@ export function resumeNote(ctx: NoteContext, entry: InterruptedEntry): string {
 function interruptedNote(ctx: NoteContext, entry: InterruptedEntry): string {
   const when = agentTime(ctx.at)
   const head = ctx.cause === 'update'
-    ? `[Apiary update] Apiary was updated${versions(ctx)} and restarted at ${when}, which stopped:`
-    : `[Apiary restart] Apiary stopped unexpectedly and started again at ${when}, which stopped:`
+    ? `${UPDATE_NOTE} Apiary was updated${versions(ctx)} and restarted at ${when}, which stopped:`
+    : `${RESTART_NOTE} Apiary stopped unexpectedly and started again at ${when}, which stopped:`
   const lines = [head]
   if (entry.midTurn) lines.push('- the turn you were in the middle of')
   for (const task of entry.tasks) lines.push(bullet(task))
   if (entry.question !== null) {
     lines.push(`- you were waiting on the person: ${entry.question === '' ? 'a question on your screen (its text could not be read)' : fenceLine(entry.question, FENCED_MAX)}`)
   }
-  lines.push(`Check what each left behind, rerun what still needs doing, and carry on where you left off.${entry.question !== null ? ' You were waiting on the person: ask again.' : ''}`)
-  if (entry.jobs.length > 0) lines.push('Your scheduled jobs did not run while Apiary was down either:', ...entry.jobs.map(jobBullet), JOBS_CHECK)
+  // Without the blank line markdown takes what follows for the last item's text.
+  lines.push('', `Check what each left behind, rerun what still needs doing, and carry on where you left off.${entry.question !== null ? ' You were waiting on the person: ask again.' : ''}`)
+  if (entry.jobs.length > 0) lines.push('Your scheduled jobs did not run while Apiary was down either:', ...entry.jobs.map(jobBullet), '', JOBS_CHECK)
   // Without it, a session read the note as text of unknown origin and asked before rerunning anything.
   lines.push('Apiary sent this for the person, who turned on carrying on interrupted sessions (Settings → Updates).')
   if (ctx.cause === 'crash') {
@@ -59,11 +61,12 @@ function jobsNote(ctx: NoteContext, jobs: readonly StoppedJob[]): string {
   const stopped = agentTime(ctx.stoppedAt)
   const started = agentTime(ctx.at)
   const head = ctx.cause === 'update'
-    ? `[Apiary update] Apiary was updated${versions(ctx)}: it stopped at ${stopped} and started again at ${started}.`
-    : `[Apiary restart] Apiary stopped unexpectedly (it was last running at ${stopped}) and started again at ${started}.`
+    ? `${UPDATE_NOTE} Apiary was updated${versions(ctx)}: it stopped at ${stopped} and started again at ${started}.`
+    : `${RESTART_NOTE} Apiary stopped unexpectedly (it was last running at ${stopped}) and started again at ${started}.`
   const lines = [
     `${head} Your scheduled jobs did not run while it was down:`,
     ...jobs.map(jobBullet),
+    '',
     `${JOBS_CHECK} Otherwise there is nothing to do: just wait for the next one.`,
     'Apiary sent this for the person, who turned on resuming sessions after a restart (Settings → Updates).',
   ]
