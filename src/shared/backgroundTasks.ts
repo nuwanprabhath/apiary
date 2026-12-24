@@ -214,6 +214,15 @@ export function runningBackgroundTasks(messages: TranscriptMessage[]): Backgroun
 }
 
 /**
+ * `tasks` less those started before `since`, when the claude running the session now started: a
+ * task is its claude's child and died with it, and an earlier claude that was killed never wrote
+ * its end. One with no known start is kept.
+ */
+export function startedSince<T extends Pick<BackgroundTask, 'startedAtMs'>>(tasks: readonly T[], since: number): T[] {
+  return tasks.filter((t) => t.startedAtMs === null || t.startedAtMs >= since)
+}
+
+/**
  * claude's own list of running tasks (a chat's `background_tasks_changed`), with what the session
  * file knows about each (the command, when its call was made), less any task the file records as
  * over. A resumed claude (2.1.328) listed two tasks whose notifications the file already held, and

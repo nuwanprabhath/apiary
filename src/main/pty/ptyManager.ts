@@ -107,6 +107,7 @@ interface PtyEntry {
   size: { cols: number; rows: number }
   expectTui: boolean
   tuiStarted: boolean
+  startedAt: number
   lastDataAt: number
   outputCount: number
   /** The account the process was started under; null for a plain shell. */
@@ -170,6 +171,12 @@ export class PtyManager {
     return entry !== undefined && entry.child !== null ? entry.accountId : null
   }
 
+  /** When the live process in this pty started (epoch ms); 0 when there is none. */
+  startedAt(id: string): number {
+    const entry = this.entries.get(id)
+    return entry?.child ? entry.startedAt : 0
+  }
+
   /** The size a live pty has now, so a respawn on the same id opens at the width the view is at. */
   sizeOf(id: string): { cols: number; rows: number } | undefined {
     return this.entries.get(id)?.size
@@ -198,6 +205,7 @@ export class PtyManager {
       size: { cols: opts.cols ?? 80, rows: opts.rows ?? 24 },
       expectTui: opts.tui ?? false,
       tuiStarted: false,
+      startedAt: Date.now(),
       lastDataAt: Date.now(),
       outputCount: 0,
       accountId: opts.account ?? null,

@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.125.11] - 2026-12-25
+
+### Fixed
+
+- **A tab no longer keeps spinning for helpers that stopped long ago.** When Claude was closed or killed with helpers at
+  work, their end was never recorded, so a terminal tab opened on that session later always looked busy. Only what the
+  Claude running there now started counts. The question asked before a chat takes over a terminal no longer counts them
+  either.
+
 ## [1.125.10] - 2026-12-25
 
 ### Fixed

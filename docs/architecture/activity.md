@@ -66,6 +66,9 @@ but which still has one in flight is not `idle`: it is `running` while a subagen
   `task_ended` block): Claude Code often queues it and never delivers it as a message, and a task
   left open kept its tab "running" with nothing running. The first read of a session in a launch
   scans the whole file.
+- **A task started before the terminal's own process** is not counted (`startedSince`): it was the
+  child of an earlier claude, which was killed before it could record the end, so the file lists it
+  as running for good.
 - **Either kind** reaches the sidebar as `activeTabsChanged`: a session file write (the watcher) or a
   chat's activity changing (`ChatService`). A chat's state is never broadcast, so the sidebar sees only
   the status.

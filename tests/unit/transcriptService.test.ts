@@ -64,6 +64,13 @@ describe('TranscriptService.runningBackgroundTasks', () => {
     expect(await serviceFor({ s1: join(dir, 'gone.jsonl') }).runningBackgroundTasks('s1')).toBe(0)
   })
 
+  it('leaves out what a claude before this one started and never finished', async () => {
+    const file = fileWith('s1.jsonl', startsTask('t1', 'b1'))
+    const service = serviceFor({ s1: file })
+    expect(await service.runningBackgroundTasks('s1', Date.parse('2100-01-01T00:00:00Z'))).toBe(0)
+    expect(await service.runningBackgroundTasks('s1')).toBe(1)
+  })
+
   it('counts a task started before the last 200 messages', async () => {
     const filler = Array.from({ length: 250 }, (_, i) => userText(`m${i}`, `message ${i}`)).join('')
     const file = fileWith('s1.jsonl', startsTask('t1', 'b1') + filler)

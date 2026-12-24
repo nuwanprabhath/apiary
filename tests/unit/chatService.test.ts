@@ -63,7 +63,7 @@ function setup(overrides: Partial<ChatServiceDeps> = {}) {
     spawn: child.spawn,
   })
   const pty = {
-    has: vi.fn((_id: string) => false), killAndWait: vi.fn(async () => {}), screen: vi.fn(() => ''), lastOutputAt: vi.fn(() => 0),
+    has: vi.fn((_id: string) => false), killAndWait: vi.fn(async () => {}), screen: vi.fn(() => ''), lastOutputAt: vi.fn(() => 0), startedAt: vi.fn(() => 0),
     tuiProcesses: vi.fn(() => new Map()),
   }
   const sessionAccountsChanged = vi.fn()

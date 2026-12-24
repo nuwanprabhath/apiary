@@ -362,7 +362,7 @@ export class ChatService {
     const terminals = this.terminalsOf(sessionId)
     if (terminals.length === 0) return { busy: false, backgroundTasks: 0 }
     const busy = terminals.some((id) => classifyActivity(pty.screen(id), pty.lastOutputAt(id), Date.now(), true) !== 'idle')
-    return { busy, backgroundTasks: await transcripts.runningBackgroundTasks(sessionId) }
+    return { busy, backgroundTasks: await transcripts.runningBackgroundTasks(sessionId, Math.min(...terminals.map((id) => pty.startedAt(id)))) }
   }
 
   /** Every terminal on the session: the one keyed by its id, and a new session's terminal, keyed `new:…`. */

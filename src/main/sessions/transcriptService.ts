@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { stat } from 'node:fs/promises'
-import { BackgroundTaskTally, type BackgroundTask, type BackgroundTaskModel, type BackgroundTaskOutput } from '@shared/backgroundTasks'
+import { BackgroundTaskTally, startedSince, type BackgroundTask, type BackgroundTaskModel, type BackgroundTaskOutput } from '@shared/backgroundTasks'
 import { latestAction } from '@shared/pets/actions'
 import type { TranscriptPage } from '@shared/types'
 import type { TranscriptFindResult } from '@shared/domain/transcript'
@@ -91,12 +91,13 @@ export class TranscriptService {
    * How many background tasks the session's `claude` has started that have not reported back, read
    * from its file; 0 when the file cannot be read (nothing to report is not an error here). Read
    * from where the last call stopped, since a long session is too big to re-read on every poll.
+   * `since` is when that `claude` started: what an earlier one left unfinished is not running.
    */
-  async runningBackgroundTasks(sessionId: string): Promise<number> {
+  async runningBackgroundTasks(sessionId: string, since = 0): Promise<number> {
     const session = this.deps.resolver.findSession(sessionId)
     if (session === null) return 0
     const record = await this.caughtUp(sessionId, session.filePath)
-    return record.tally.tasks().length
+    return startedSince(record.tally.tasks(), since).length
   }
 
   /** The background tasks counted by `runningBackgroundTasks`, each with what it runs. */

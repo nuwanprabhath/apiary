@@ -19,6 +19,7 @@ interface World {
   alive?: boolean
   screen?: string
   lastOutputAt?: number
+  startedAt?: number
   chats?: ChatState[]
   tasks?: BackgroundTask[]
 }
@@ -31,6 +32,7 @@ function activeTabs(world: World) {
       has: () => world.alive ?? true,
       screen: () => world.screen ?? '',
       lastOutputAt: () => world.lastOutputAt ?? 0,
+      startedAt: () => world.startedAt ?? 0,
     },
     chats: { state: (id) => world.chats?.find((c) => c.sessionId === id) ?? null },
     transcripts: { backgroundTaskList },
@@ -67,6 +69,14 @@ describe('ActiveTabsService', () => {
     expect((await list()).map((t) => t.status)).toEqual(['background'])
     const agent = activeTabs({ tabs: [terminalTab('s1')], tasks: [SHELL, { ...SHELL, taskId: 'a1', kind: 'agent' }] })
     expect((await agent.list()).map((t) => t.status)).toEqual(['running'])
+  })
+
+  it('a task an earlier claude left unfinished is not running in this terminal', async () => {
+    const left: BackgroundTask = { ...SHELL, taskId: 'a1', kind: 'agent', startedAtMs: NOW - 5000 }
+    const stale = activeTabs({ tabs: [terminalTab('s1')], startedAt: NOW - 4000, tasks: [left] })
+    expect((await stale.list()).map((t) => t.status)).toEqual(['idle'])
+    const own = activeTabs({ tabs: [terminalTab('s1')], startedAt: NOW - 4000, tasks: [left, { ...left, taskId: 'a2', startedAtMs: NOW - 3000 }] })
+    expect((await own.list()).map((t) => t.status)).toEqual(['running'])
   })
 
   it('a terminal waiting on a prompt stays waiting with a background task', async () => {

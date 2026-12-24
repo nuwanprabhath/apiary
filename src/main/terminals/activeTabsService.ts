@@ -1,4 +1,5 @@
 import { chatActivity, explainActivity, withBackgroundTasks, type ActivityStatus } from '@shared/activity'
+import { startedSince } from '@shared/backgroundTasks'
 import { asSessionId } from '@shared/domain/ids'
 import { readTerminalNotice } from '@shared/terminalNotice'
 import { readTerminalPrompt } from '@shared/terminalPrompt'
@@ -11,7 +12,7 @@ import type { TabRegistry } from '../windows/tabRegistry'
 
 export interface ActiveTabsDeps {
   tabs: Pick<TabRegistry, 'list'>
-  pty: Pick<PtyManager, 'has' | 'screen' | 'lastOutputAt'>
+  pty: Pick<PtyManager, 'has' | 'screen' | 'lastOutputAt' | 'startedAt'>
   chats: Pick<ChatService, 'state'>
   transcripts: Pick<TranscriptService, 'backgroundTaskList'>
   now: () => number
@@ -56,7 +57,7 @@ export class ActiveTabsService {
     const at = now()
     const lastOutputAt = pty.lastOutputAt(tab.ptyId)
     const why = explainActivity(pty.screen(tab.ptyId), lastOutputAt, at, alive)
-    const tasks = why.status === 'idle' ? await transcripts.backgroundTaskList(tab.key) : []
+    const tasks = why.status === 'idle' ? startedSince(await transcripts.backgroundTaskList(tab.key), pty.startedAt(tab.ptyId)) : []
     const status = withBackgroundTasks(why.status, tasks)
     if (status !== 'idle' && status !== 'stopped' && this.lastStatus.get(tab.key) !== status) {
       // Which rule said so, never what the screen says: the log carries no conversation.
