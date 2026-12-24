@@ -457,6 +457,28 @@ describe('text a tool loaded into the conversation', () => {
   })
 })
 
+describe('the note Claude Code adds for Claude about an image you attached', () => {
+  // As Claude Code 2.1.358 writes them (paths redacted).
+  const SIZE = '[Image: original 2828x1456, displayed at 2576x1326. Multiply coordinates by 1.10 to map to original image.]'
+  const SOURCE = '[Image: source: /home/me/.claude/image-cache/s1/1.png]'
+  const user = (content: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> =>
+    ({ type: 'user', uuid: 'n1', timestamp: '2026-12-24T20:57:56Z', isMeta: true, message: { role: 'user', content }, ...extra })
+  const text = (t: string) => ({ type: 'text', text: t })
+
+  it('is no message of yours, in the file or in the live stream, which has no meta mark', () => {
+    expect(toMessage(user(SIZE))).toBeNull()
+    expect(toMessage(user([text(SOURCE), text(SOURCE)]))).toBeNull()
+    expect(toMessage(user(SIZE, { isMeta: undefined }))).toBeNull()
+  })
+
+  it('leaves your own words, and an image, where they are', () => {
+    expect(toMessage(user(`${SIZE} what is this?`))?.blocks[0]?.type).toBe('text')
+    expect(toMessage(user([text(SOURCE), text('what is this?')]))?.blocks).toHaveLength(2)
+    expect(toMessage(user('[Image #1] what is this?'))).not.toBeNull()
+    expect(toMessage(user([]))).not.toBeNull()
+  })
+})
+
 describe('a recurring job\'s prompt Claude Code fired itself', () => {
   // As Claude Code 2.1.326 writes a CronCreate firing (paths redacted).
   const prompt = 'Post-push watch of !1674 (253-refs).\n1. `glab mr view 1674`\n5. Nothing new: one short line.'

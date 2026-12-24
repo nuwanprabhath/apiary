@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.125.14] - 2026-12-25
+
+### Fixed
+
+- **A chat no longer shows Claude Code's own note about an image as a message from you.** After you attach a large image,
+  Claude Code tells Claude how it was scaled ("[Image: original 2828x1456, displayed at …]"); that line is now left out.
+
 ## [1.125.13] - 2026-12-25
 
 ### Fixed

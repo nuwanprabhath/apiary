@@ -6,7 +6,7 @@ import { taskNotificationIds } from '@shared/backgroundTasks'
 import type { TranscriptFindResult } from '@shared/domain/transcript'
 import { forEachLine, MAX_LINE_CHARS, readExact } from './jsonlLines'
 import { scanFrom } from './lineIndex'
-import { compactSummary, loadedContext, scheduledPrompt, ranOn, withoutPasteTagsIn } from './metaEntries'
+import { compactSummary, isImageNote, loadedContext, scheduledPrompt, ranOn, withoutPasteTagsIn } from './metaEntries'
 import { decodeEntry, entryOf, type ClaudeEntry, type MessageContent, type Origin } from './claudeEntry'
 import { teammateMessage } from '@shared/teammateMessage'
 import { resultText } from './toolResultText'
@@ -95,6 +95,7 @@ export function entryMessage(entry: ClaudeEntry): TranscriptMessage | null {
     case 'user': {
       if (!entry.message) return null
       const blocks = withoutPasteTagsIn(mapBlocks(entry.message.content))
+      if (isImageNote(blocks)) return null
       const folded = peerMessage(entry.origin, blocks) ?? loadedContext(entry.isMeta, entry.sourceToolUseID, blocks)
         ?? scheduledPrompt(entry.isMeta, entry.turnOrigin, blocks) ?? compactSummary(entry.isCompactSummary, blocks)
       return { ...base, role: 'user', blocks: folded === null ? blocks : [folded] }
