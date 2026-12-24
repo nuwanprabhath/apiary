@@ -52,7 +52,7 @@ export function Transcript({
   const terminalBusy = useTerminalBusy(session.sessionId)
   const terminalAsking = useTerminalQuestion(session.sessionId) !== null
   const { visibleMessages, items, queued, status } = useTranscriptView({
-    sessionId: session.sessionId, messages, showSidechain, chatMode, chat, terminalRunning, terminalBusy,
+    sessionId: session.sessionId, messages, hasEarlier: cursor !== null, showSidechain, chatMode, chat, terminalRunning, terminalBusy,
   })
   // The transcript view draws a call and its result apart; a playbook's `following` pair is one row.
   const following = useMemo(() => (chatMode ? null : followingCalls(visibleMessages)), [chatMode, visibleMessages])

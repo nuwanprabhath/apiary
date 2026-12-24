@@ -193,6 +193,16 @@ export function stillQueued<Q extends { text: string; sentAt: number }>(queued: 
   return left.length === queued.length ? queued : left
 }
 
+/**
+ * Whether the conversation has gone a whole page past `q`: every message held is newer than it, with
+ * older ones left in the file. Claude takes a typed message in at its next tool result, so by then the
+ * file has it, on a page that is not held, where `stillQueued` finds nothing to match.
+ */
+export function leftBehind(q: { sentAt: number }, messages: TranscriptMessage[], hasEarlier: boolean): boolean {
+  const oldest = messages.find((m) => m.timestampMs !== null)?.timestampMs ?? null
+  return hasEarlier && oldest !== null && oldest > q.sentAt
+}
+
 type ToolResult = { content: string; isError: boolean; timestampMs: number | null }
 
 function toolResults(messages: TranscriptMessage[]): Map<string, ToolResult> {

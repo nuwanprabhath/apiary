@@ -1,12 +1,12 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import type { TranscriptMessage } from '@shared/types'
 import type { ChatState } from '@shared/domain/chat'
 import type { SessionId } from '@shared/domain/ids'
-import { chatItems, latestTurn, mergeLive, stillQueued, withoutToolCalls } from '@shared/chatTimeline'
+import { chatItems, latestTurn, leftBehind, mergeLive, stillQueued, withoutToolCalls } from '@shared/chatTimeline'
 import { BackgroundTaskTally, runningBackgroundTasks, withFileDetails } from '@shared/backgroundTasks'
 import { useChatDefaults, useChatSettings } from '../../state/chatSettingsStore'
 import { SHOW_TOOL_CALLS, chatSettingValue } from '../../state/chatSettings'
-import { useTerminalQueued } from '../../state/terminalQueue'
+import { settleInTerminal, useTerminalQueued } from '../../state/terminalQueue'
 
 /** The line above the message box: background tasks still running (claude's own list while it
  *  runs as a chat, else the file's, while its terminal runs), and how the latest turn ended. */
@@ -49,6 +49,8 @@ function turnOfChat(chat: ChatState, running: boolean, messages: TranscriptMessa
 interface ViewInput {
   sessionId: SessionId
   messages: TranscriptMessage[]
+  /** The file has messages older than the ones held. */
+  hasEarlier: boolean
   showSidechain: boolean
   chatMode: boolean
   chat: ChatState | null
@@ -58,7 +60,7 @@ interface ViewInput {
 }
 
 /** What the transcript draws, derived from the loaded messages and the chat's live part. */
-export function useTranscriptView({ sessionId, messages, showSidechain, chatMode, chat, terminalRunning, terminalBusy }: ViewInput) {
+export function useTranscriptView({ sessionId, messages, hasEarlier, showSidechain, chatMode, chat, terminalRunning, terminalBusy }: ViewInput) {
   // Filtering on every render built a fresh array even when nothing about `messages` or
   // `showSidechain` had changed — cheap for one render, but this list only grows, and a filter
   // over the whole thing ran on every unrelated re-render of `Transcript` too.
@@ -79,10 +81,19 @@ export function useTranscriptView({ sessionId, messages, showSidechain, chatMode
   }, [chatMode, chat?.live, visibleMessages, showSidechain, hideToolCalls])
   // What was typed into the busy terminal waits beside the chat's own, while that terminal runs.
   const typedInTerminal = useTerminalQueued(sessionId)
-  const queued = useMemo(() => stillQueued(
-    [...(chat?.queued ?? []), ...(terminalRunning ? typedInTerminal : [])],
-    mergeLive(messages, chat?.live ?? []),
-  ), [chat?.queued, chat?.live, messages, terminalRunning, typedInTerminal])
+  const waitingInTerminal = useMemo(
+    () => stillQueued(typedInTerminal.filter((q) => !leftBehind(q, messages, hasEarlier)), messages),
+    [typedInTerminal, messages, hasEarlier],
+  )
+  useEffect(() => {
+    const waiting = new Set(waitingInTerminal)
+    const taken = typedInTerminal.filter((q) => !waiting.has(q))
+    if (taken.length > 0) settleInTerminal(sessionId, new Set(taken.map((q) => q.id)))
+  }, [sessionId, typedInTerminal, waitingInTerminal])
+  const queued = useMemo(() => [
+    ...stillQueued(chat?.queued ?? [], mergeLive(messages, chat?.live ?? [])),
+    ...(terminalRunning ? waitingInTerminal : []),
+  ], [chat?.queued, chat?.live, messages, terminalRunning, waitingInTerminal])
   const status = useMemo(
     () => chatStatusInfo(chatMode, chat, messages, { running: terminalRunning, busy: terminalBusy }),
     [chatMode, chat, messages, terminalRunning, terminalBusy],

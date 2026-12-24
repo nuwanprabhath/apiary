@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.125.7] - 2026-12-24
+
+### Fixed
+
+- **A message Claude already has no longer comes back as "Queued in the terminal".** A message typed in the chat while
+  the session worked in its terminal was hidden from the queue only as long as the chat held the page it is on. In a
+  long session it came back, under the newest messages, once about 200 more had been written.
+
 ## [1.125.6] - 2026-12-24
 
 ### Fixed

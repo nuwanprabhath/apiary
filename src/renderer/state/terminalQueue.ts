@@ -6,7 +6,7 @@ import { createLocalStore } from './createLocalStore'
 export interface TerminalQueued extends QueuedMessage { inTerminal: true }
 
 const NONE_QUEUED: readonly TerminalQueued[] = []
-/** The most kept per session: each is hidden once the transcript has it, so only the newest matter. */
+/** The most kept per session. */
 const KEPT = 20
 
 const store = createLocalStore<ReadonlyMap<SessionId, readonly TerminalQueued[]>>(new Map())
@@ -27,7 +27,16 @@ export function queueInTerminal(sessionId: SessionId, text: string, now: number 
   })
 }
 
-/** What the chat view typed into this session's terminal; `stillQueued` decides which still wait. */
+/** Forgets the messages Claude has taken in: the transcript that shows it lets go of its older messages later. */
+export function settleInTerminal(sessionId: SessionId, taken: ReadonlySet<string>): void {
+  store.set((current) => {
+    const held = current.get(sessionId) ?? NONE_QUEUED
+    const left = held.filter((q) => !taken.has(q.id))
+    return left.length === held.length ? current : new Map(current).set(sessionId, left)
+  })
+}
+
+/** What the chat view typed into this session's terminal and has not seen taken in; `stillQueued` decides which still wait. */
 export function useTerminalQueued(sessionId: SessionId): readonly TerminalQueued[] {
   return store.useStore((m) => m.get(sessionId) ?? NONE_QUEUED)
 }

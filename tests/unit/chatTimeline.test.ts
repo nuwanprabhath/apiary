@@ -1,7 +1,7 @@
 import { must } from './support/must'
 import { describe, it, expect } from 'vitest'
 import type { TranscriptMessage } from '@shared/domain/transcript'
-import { chatItems, describeTool, lastPrompt, latestTurn, mergeLive, stillQueued, withoutToolCalls } from '@shared/chatTimeline'
+import { chatItems, describeTool, lastPrompt, latestTurn, leftBehind, mergeLive, stillQueued, withoutToolCalls } from '@shared/chatTimeline'
 import { BackgroundTaskTally, runningBackgroundTasks, withFileDetails } from '@shared/backgroundTasks'
 
 const msg = (uuid: string, role: 'user' | 'assistant', blocks: TranscriptMessage['blocks']): TranscriptMessage =>
@@ -226,6 +226,21 @@ describe('chat timeline', () => {
     // One copy in the file answers one of the two sent.
     expect(stillQueued(queued, [at('f1', 'and lint too', 5200)])).toEqual([queued[1]])
     expect(stillQueued(queued, [at('f1', 'and lint too', 5200), at('f2', 'and lint too\n', 6100)])).toEqual([])
+  })
+})
+
+describe('a message typed into the terminal, once its page is no longer held', () => {
+  const at = (uuid: string, timestampMs: number | null): TranscriptMessage => ({ ...msg(uuid, 'assistant', [{ type: 'text', text: uuid }]), timestampMs })
+  const typed = { sentAt: 5000 }
+
+  it('was taken in when every message held is newer and the file has older ones', () => {
+    expect(leftBehind(typed, [at('a', null), at('b', 5200), at('c', 9000)], true)).toBe(true)
+  })
+
+  it('still waits while a message from before it is held, or the whole file is', () => {
+    expect(leftBehind(typed, [at('a', 3000), at('b', 9000)], true)).toBe(false)
+    expect(leftBehind(typed, [at('b', 5200)], false)).toBe(false)
+    expect(leftBehind(typed, [], true)).toBe(false)
   })
 })
 

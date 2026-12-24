@@ -5,7 +5,7 @@ import { drag, sidebarSession, until } from './helpers'
 import type { FakeApiary } from './fakeApiary'
 import { emptyChatState, type ChatState } from '@shared/domain/chat'
 import { asSessionId } from '@shared/domain/ids'
-import type { TranscriptMessage } from '@shared/domain/transcript'
+import { TRANSCRIPT_PAGE_SIZE, type TranscriptMessage } from '@shared/domain/transcript'
 import { must } from './must'
 
 /**
@@ -325,6 +325,39 @@ describe('transcript chat', () => {
     await userEvent.keyboard('{Enter}')
     await until(() => fake.callsTo('chatSend').length === 1)
     expect(fake.callsTo('chatStart')).toEqual([[sessionId, { takeOver: true }]])
+  })
+
+  it('a message typed into the terminal does not come back as queued once a page of newer messages follows it', async () => {
+    const { fake, sessionId } = await openChat()
+    await userEvent.click(page.getByTestId('resume-button'))
+    await userEvent.click(page.getByTestId('view-transcript'))
+    fake.state.terminalBusy.set(sessionId, { busy: false, backgroundTasks: 1 })
+    const send = async (text: string): Promise<void> => {
+      await userEvent.fill(page.getByTestId('composer-input'), text)
+      await userEvent.keyboard('{Enter}')
+      await textOf('chat-queued', text)
+    }
+    const s = must(fake.state.sessions.find((x) => x.sessionId === sessionId))
+    const write = (...added: TranscriptMessage[]): void => { s.messages = [...(s.messages ?? []), ...added]; fake.emit('treeChanged') }
+    const at = (uuid: string, role: 'user' | 'assistant', text: string): TranscriptMessage =>
+      ({ ...said(uuid, role, [{ type: 'text', text }]), timestampMs: Date.now() })
+    const page200 = (name: string): TranscriptMessage[] => Array.from({ length: TRANSCRIPT_PAGE_SIZE + 20 }, (_, i) => at(`${name}-${String(i)}`, 'assistant', `${name} ${String(i)}`))
+
+    // Seen in the conversation first, then left behind with its page.
+    await send('did the build pass?')
+    write(at('typed-1', 'user', 'did the build pass?'))
+    await expect.poll(() => document.querySelectorAll('[data-testid="chat-queued"]').length).toBe(0)
+    write(...page200('first'))
+    await textOf('chat-text', `first ${String(TRANSCRIPT_PAGE_SIZE + 19)}`, true)
+    expect(document.querySelectorAll('[data-testid="chat-queued"]')).toHaveLength(0)
+
+    // Already a page behind when the chat next reads the file: it was working in the terminal meanwhile.
+    await send('and the lint?')
+    await userEvent.click(page.getByTestId('view-terminal'))
+    write(at('typed-2', 'user', 'and the lint?'), ...page200('second'))
+    await userEvent.click(page.getByTestId('view-transcript'))
+    await textOf('chat-text', `second ${String(TRANSCRIPT_PAGE_SIZE + 19)}`, true)
+    expect(document.querySelectorAll('[data-testid="chat-queued"]')).toHaveLength(0)
   })
 
   it('a message to a session open in another program asks how to open it and keeps the message; Open anyway lets it through', async () => {
