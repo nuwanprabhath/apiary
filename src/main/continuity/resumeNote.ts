@@ -1,5 +1,5 @@
 import { fenceLine } from '@shared/text'
-import { RESTART_NOTE, UPDATE_NOTE } from '@shared/carryOnNote'
+import { CARRY_ON_RESTART, CARRY_ON_UPDATE } from '@shared/carryOnNote'
 import { agentTime } from '@shared/time'
 import { wasInterrupted, type InterruptedEntry, type StoppedJob, type StoppedTask } from './interruptedWork'
 
@@ -38,8 +38,8 @@ export function resumeNote(ctx: NoteContext, entry: InterruptedEntry): string {
 function interruptedNote(ctx: NoteContext, entry: InterruptedEntry): string {
   const when = agentTime(ctx.at)
   const head = ctx.cause === 'update'
-    ? `${UPDATE_NOTE} Apiary was updated${versions(ctx)} and restarted at ${when}, which stopped:`
-    : `${RESTART_NOTE} Apiary stopped unexpectedly and started again at ${when}, which stopped:`
+    ? `${CARRY_ON_UPDATE} Apiary was updated${versions(ctx)} and restarted at ${when}, which stopped:`
+    : `${CARRY_ON_RESTART} Apiary stopped unexpectedly and started again at ${when}, which stopped:`
   const lines = [head]
   if (entry.midTurn) lines.push('- the turn you were in the middle of')
   for (const task of entry.tasks) lines.push(bullet(task))
@@ -61,8 +61,8 @@ function jobsNote(ctx: NoteContext, jobs: readonly StoppedJob[]): string {
   const stopped = agentTime(ctx.stoppedAt)
   const started = agentTime(ctx.at)
   const head = ctx.cause === 'update'
-    ? `${UPDATE_NOTE} Apiary was updated${versions(ctx)}: it stopped at ${stopped} and started again at ${started}.`
-    : `${RESTART_NOTE} Apiary stopped unexpectedly (it was last running at ${stopped}) and started again at ${started}.`
+    ? `${CARRY_ON_UPDATE} Apiary was updated${versions(ctx)}: it stopped at ${stopped} and started again at ${started}.`
+    : `${CARRY_ON_RESTART} Apiary stopped unexpectedly (it was last running at ${stopped}) and started again at ${started}.`
   const lines = [
     `${head} Your scheduled jobs did not run while it was down:`,
     ...jobs.map(jobBullet),

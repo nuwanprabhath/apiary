@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { UPDATE_NOTE } from '@shared/carryOnNote'
+import { CARRY_ON_UPDATE } from '@shared/carryOnNote'
 import { fenceLine } from '@shared/text'
 import { renderApp } from '../renderApp'
 import { message } from '../fakeApiary'
@@ -8,7 +8,7 @@ import { sidebarSession, until } from '../helpers'
 import { reviewUi } from './review'
 
 const NOTE = [
-  `${UPDATE_NOTE} Apiary was updated from 1.125.0 to 1.125.7 and restarted at 2026-12-24 16:26 +10:30 Thu, which stopped:`,
+  `${CARRY_ON_UPDATE} Apiary was updated from 1.125.0 to 1.125.7 and restarted at 2026-12-24 16:26 +10:30 Thu, which stopped:`,
   `- background subagent: ${fenceLine('Review the storage layer', 300)}`,
   `- background shell task: ${fenceLine('Re-arm the 40-minute fallback wake-up', 300)} (${fenceLine('sleep 2400; echo "resume-check: run status.sh and SendMessage any stopped agent"', 300)})`,
   `- background shell task: ${fenceLine('Wait for both runs', 300)} (${fenceLine('for id in 51517178040 51517177871; do until [ "$(gh run view $id --json status -q .status 2>/dev/null)" = completed ]; do sleep 30; done; done', 300)})`,

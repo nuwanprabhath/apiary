@@ -1,8 +1,8 @@
 /** The note Apiary sends a session it carries on after a restart: how it opens, and how a person sees it. */
 import { UNTRUSTED_CLOSE, UNTRUSTED_OPEN } from './text'
 
-export const UPDATE_NOTE = '[Apiary update]'
-export const RESTART_NOTE = '[Apiary restart]'
+export const CARRY_ON_UPDATE = '[Apiary update]'
+export const CARRY_ON_RESTART = '[Apiary restart]'
 
 const FENCED = new RegExp(`(\\()?${UNTRUSTED_OPEN} (.*?) ${UNTRUSTED_CLOSE}`, 'g')
 
@@ -19,7 +19,7 @@ function codeSpan(text: string): string {
  * other text comes back unchanged.
  */
 export function carryOnNoteShown(text: string): string {
-  if (!text.startsWith(UPDATE_NOTE) && !text.startsWith(RESTART_NOTE)) return text
+  if (!text.startsWith(CARRY_ON_UPDATE) && !text.startsWith(CARRY_ON_RESTART)) return text
   return text.replace(FENCED, (_match, bracket: string | undefined, body: string) =>
     (bracket === undefined ? body.replace(/[\\`*_~[\]<#|]/g, '\\$&') : `(${codeSpan(body)}`))
 }
