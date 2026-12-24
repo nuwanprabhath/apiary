@@ -4,6 +4,7 @@ import { decideCapability } from './capability'
 import { createUpdateBackend } from './electronUpdaterBackend'
 import { createFakeUpdateBackend } from './fakeBackend'
 import { createInstallerShelf, type InstallerShelf } from './downloadedInstallers'
+import { macMountedImages } from './mountedImages'
 import { createPlatformInstaller, INSTALL_RESULT_FILE } from './platformInstaller'
 import { join } from 'node:path'
 import { IPC } from '@shared/api'
@@ -45,6 +46,7 @@ function installerShelf(): InstallerShelf {
     dir: app.getPath('downloads'),
     recordFile: join(userData, 'downloaded-installers.json'),
     quarantineOf: (path) => installedExec('xattr', ['-p', 'com.apple.quarantine', path], '/'),
+    images: process.platform === 'darwin' ? macMountedImages(createExec({ timeoutMs: 15_000, scope: 'update' })) : null,
   })
 }
 

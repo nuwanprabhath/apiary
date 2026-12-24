@@ -116,6 +116,8 @@ way one is deleted, and only with proof that Apiary downloaded it: a plain file,
 exact name, in the download folder, and on a Mac the quarantine value `setQuarantine` wrote (its third
 field is `Apiary`; a browser's names the browser), on Linux a record of that very file, kept
 under userData (a .deb downloaded before the record existed has no proof, so it stays).
+On a Mac the same rule unmounts their disk images first: one opened from the banner to drag Apiary over
+stays mounted, under /Volumes, even once its file is gone (`mountedImages.ts`, never forced).
 A fake update gets no shelf: the folder would be the person's own Downloads.
 
 ## The command-line update (`apiary --update`)

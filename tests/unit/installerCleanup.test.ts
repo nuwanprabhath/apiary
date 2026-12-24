@@ -3,6 +3,7 @@ import { copyFile, mkdir, mkdtemp, readdir, rm, symlink, utimes, writeFile } fro
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { createInstallerShelf, installerVersion } from '../../src/main/update/downloadedInstallers'
+import { parseMountedImages, type MountedImage } from '../../src/main/update/mountedImages'
 import { UpdateService, type PreviousInstall, type UpdateBackend, type UpdateSettings } from '../../src/main/update/updateService'
 
 /** Old installers in a temp folder standing in for Downloads: which go, and which are never touched. */
@@ -12,12 +13,17 @@ let root: string
 let downloads: string
 /** Each file's quarantine value, by name. */
 let quarantine: Record<string, string>
+/** What `hdiutil` has mounted, and the mounts that are in use. */
+let mounted: MountedImage[]
+let inUse: string[]
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'apiary-cleanup-'))
   downloads = join(root, 'Downloads')
   await mkdir(downloads)
   quarantine = {}
+  mounted = []
+  inUse = []
 })
 afterEach(async () => { await rm(root, { recursive: true, force: true }) })
 
@@ -36,6 +42,13 @@ function shelf(platform: NodeJS.Platform = 'darwin') {
       const value = quarantine[basename(path)]
       if (value === undefined) throw new Error('No such xattr')
       return `${value}\n`
+    },
+    images: platform !== 'darwin' ? null : {
+      list: async () => mounted,
+      detach: async (mount) => {
+        if (inUse.includes(mount)) throw new Error('Resource busy')
+        mounted = mounted.filter((m) => m.mount !== mount)
+      },
     },
   })
 }
@@ -96,6 +109,50 @@ describe('at start', () => {
     await service('1.120.0').restorePreviousInstall()
     expect(await left()).toEqual(before)
     expect(await readdir(root)).toContain('elsewhere.dmg')
+  })
+})
+
+describe('disk images left mounted', () => {
+  const open = (version: string, dir = downloads): string => {
+    const mount = `/Volumes/Apiary ${version}-arm64`
+    mounted.push({ image: join(dir, dmg(version)), mount })
+    return mount
+  }
+  const mounts = (): string[] => mounted.map((m) => m.mount)
+
+  it('at start unmounts those of versions not newer than this one, their files there or long deleted', async () => {
+    await put(dmg('1.120.0'))
+    open('1.120.0')
+    open('1.118.0')
+    const newer = open('1.121.0')
+    await put(dmg('1.121.0'))
+    await service('1.120.0').restorePreviousInstall()
+    expect(mounts()).toEqual([newer])
+    expect(await left()).toEqual([dmg('1.121.0')])
+  })
+
+  it('leaves the person\'s own images, another folder\'s, the install helper\'s, and one in use', async () => {
+    await put(dmg('1.117.0'), BROWSER)
+    open('1.117.0')
+    open('1.116.0', root)
+    mounted.push({ image: join(downloads, 'Slate-0.9.0-arm64.dmg'), mount: '/Volumes/Slate 0.9.0-arm64' })
+    mounted.push({ image: join(downloads, dmg('1.119.0')), mount: '/private/tmp/tmp.x1' })
+    inUse = [open('1.115.0')]
+    const before = mounts()
+    await service('1.120.0').restorePreviousInstall()
+    expect(mounts()).toEqual(before)
+  })
+
+  it('reads them from what hdiutil prints', () => {
+    const info = [
+      'framework       : 710.60.3', 'driver          : 710.60.3', '================================================',
+      'image-path      : /Users/dev/Downloads/Apiary-1.125.9-arm64.dmg', 'image-alias     : /Users/dev/Downloads/Apiary-1.125.9-arm64.dmg',
+      'shadow-path     : <none>', 'mounting mode   : -r-------- ', 'process ID      : 70020',
+      '/dev/disk4\tGUID_partition_scheme\t', '/dev/disk4s1\t48465300-0000-11AA-AA11-00306543ECAC\t/Volumes/Apiary 1.125.9-arm64',
+      '================================================', 'image-path      : /Users/dev/other.dmg', '/dev/disk5\tGUID_partition_scheme\t', '',
+    ].join('\n')
+    expect(parseMountedImages(info)).toEqual([{ image: '/Users/dev/Downloads/Apiary-1.125.9-arm64.dmg', mount: '/Volumes/Apiary 1.125.9-arm64' }])
+    expect(parseMountedImages('framework       : 710.60.3\ndriver          : 710.60.3\n')).toEqual([])
   })
 })
 

@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.125.13] - 2026-12-25
+
+### Fixed
+
+- **Disk images of Apiary's updates no longer pile up in Finder on a Mac.** Opening a downloaded update mounts its disk
+  image, and nothing unmounted it, even after its file was deleted. When Apiary starts, it now unmounts the images of its
+  own updates that are not newer than itself. One you downloaded in a browser, or that is in use, is left alone.
+
 ## [1.125.12] - 2026-12-25
 
 ### Changed

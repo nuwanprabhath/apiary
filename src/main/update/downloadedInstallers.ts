@@ -5,6 +5,7 @@ import { isRecord } from '@shared/guards'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
 import { log } from '../log/logger'
 import { JsonStore } from '../fs/jsonStore'
+import type { MountedImages } from './mountedImages'
 
 /** An installer in the download folder that Apiary itself put there. */
 export interface DownloadedInstaller { path: string; version: string }
@@ -14,6 +15,10 @@ export interface InstallerShelf {
   list: () => Promise<DownloadedInstaller[]>
   /** Deletes the file when it is still one of Apiary's own; whether it did. */
   remove: (path: string) => Promise<boolean>
+  /** The mounted disk images of Apiary's own installers, their files deleted or not (a Mac; none elsewhere). */
+  mounted: () => Promise<(DownloadedInstaller & { mount: string })[]>
+  /** Unmounts one of `mounted`; whether it did (one in use stays). */
+  unmount: (mount: string) => Promise<boolean>
   /** Remembers a finished download as Apiary's own. Never throws: an unrecorded file is only kept. */
   record: (path: string) => Promise<void>
 }
@@ -57,6 +62,8 @@ export interface InstallerShelfOptions {
   recordFile: string
   /** macOS: the file's `com.apple.quarantine` value; throws when it has none. */
   quarantineOf: (path: string) => Promise<string>
+  /** macOS: what `hdiutil` has mounted; null elsewhere. */
+  images: MountedImages | null
 }
 
 /**
@@ -90,6 +97,22 @@ export function createInstallerShelf(opts: InstallerShelfOptions): InstallerShel
       if (await ours(path) === null) return false
       await rm(path)
       return true
+    },
+
+    async mounted() {
+      const open = await ignoreErrorsAsync(async () => opts.images?.list(), 'hdiutil did not answer, so nothing is unmounted') ?? []
+      const found = await Promise.all(open.map(async ({ image, mount }) => {
+        const version = installerVersion(basename(image), opts.platform)
+        // The install helper mounts in a folder of its own and unmounts it itself.
+        if (version === null || dirname(image) !== opts.dir || !mount.startsWith('/Volumes/')) return null
+        const deleted = await ignoreErrorsAsync(() => lstat(image), 'deleted once it was superseded') === undefined
+        return deleted || await ours(image) !== null ? { path: image, version, mount } : null
+      }))
+      return found.filter((f) => f !== null)
+    },
+
+    async unmount(mount) {
+      return await ignoreErrorsAsync(async () => { await opts.images?.detach(mount); return true }, 'a volume in use stays mounted') ?? false
     },
 
     async record(path) {
