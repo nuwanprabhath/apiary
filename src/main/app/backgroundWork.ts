@@ -65,7 +65,7 @@ export function startBackgroundWork(container: Container): () => Promise<void> {
     rest: async () => {
       // The playbooks server stops and every session's config file goes, as the residents' does.
       await container.playbooks.launch.dispose()
-      disposeSchedules()
+      await disposeSchedules()
       disposeSweeper()
       stopSignInWarnings()
       await disposeSlack()
@@ -87,15 +87,16 @@ function antLogin(): DeskParts['antLogin'] {
  * Scheduled messages: the script and the pid the OS jobs check, then the timer; what came due while
  * the machine slept goes at wake. Stopping removes `apiary.pid`, so the OS jobs send from then on.
  */
-function startSchedules(container: Container): () => void {
+function startSchedules(container: Container): () => Promise<void> {
   const { service, jobs } = container.schedules
   jobs.install(process.pid)
   fireAndForget(service.start(), 'schedule')
   const onResume = (): void => { service.resume() }
   powerMonitor.on('resume', onResume)
-  return () => {
+  return async () => {
     powerMonitor.off('resume', onResume)
     service.dispose()
+    await service.registerForQuit()
     container.driving.dispose()
     jobs.uninstall()
   }

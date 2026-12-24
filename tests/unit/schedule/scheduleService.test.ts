@@ -10,14 +10,14 @@ const MINUTE = 60_000
 const START = Date.parse('2026-11-16T10:00:00Z')
 const SESSION = asSessionId('11111111-1111-1111-1111-111111111111')
 
-function world(o: { file?: ScheduleFile; osJobs?: boolean; deliver?: (id: SessionId, text: string) => Promise<void>; reset?: ReturnType<ScheduleServiceDeps['limitResetsAt']> } = {}) {
+function world(o: { file?: ScheduleFile; osJobs?: boolean; kind?: OsScheduler['kind']; deliver?: (id: SessionId, text: string) => Promise<void>; reset?: ReturnType<ScheduleServiceDeps['limitResetsAt']> } = {}) {
   let saved: ScheduleFile = o.file ?? { messages: [], notices: [] }
   const os = { registered: new Map<string, number>(), removed: [] as string[] }
   const files = { written: new Map<string, JobLaunch>(), results: new Map<string, JobResult>(), running: new Map<string, number>(), removed: [] as string[] }
   const sent: Array<[string, string]> = []
   const events: SchedulesState[] = []
   const scheduler: OsScheduler = {
-    kind: 'launchd',
+    kind: o.kind ?? 'launchd',
     available: async () => o.osJobs ?? true,
     register: async (id, at) => { os.registered.set(id, at) },
     remove: async (id) => { os.removed.push(id); os.registered.delete(id) },
@@ -59,7 +59,7 @@ describe('ScheduleService', () => {
     expect(w.events.at(-1)?.messages.map((m) => m.id)).toEqual([message.id])
   })
 
-  it('keeps one auto continue per session: a second replaces the first and its OS job, a typed one is left alone', async () => {
+  it('keeps one auto continue per session: a second replaces the first, a typed one is left alone', async () => {
     const w = world()
     await w.service.start()
     const typed = await w.service.set({ id: null, sessionId: SESSION, text: 'hello', at: START + 10 * MINUTE })
@@ -67,10 +67,34 @@ describe('ScheduleService', () => {
     const second = await w.service.setAuto(SESSION, 'continue', START + 90 * MINUTE)
     expect(second.id).toBe(first.id)
     expect(w.saved().messages.map((m) => [m.id, m.at, m.auto])).toEqual([[typed.id, START + 10 * MINUTE, undefined], [first.id, START + 90 * MINUTE, true]])
-    expect(w.os.registered.get(first.id)).toBe(START + 90 * MINUTE)
     await w.service.cancelAuto(SESSION)
     expect(w.saved().messages.map((m) => m.id)).toEqual([typed.id])
-    expect(w.os.registered.has(first.id)).toBe(false)
+  })
+
+  it('on a Mac an auto continue gets its OS job when Apiary quits, not before; on Linux at once', async () => {
+    const mac = world()
+    await mac.service.start()
+    const waiting = await mac.service.setAuto(SESSION, 'continue', START + 30 * MINUTE)
+    expect(mac.os.registered.size).toBe(0)
+    mac.service.dispose()
+    await mac.service.registerForQuit()
+    expect([...mac.os.registered]).toEqual([[waiting.id, START + 30 * MINUTE]])
+    expect(mac.files.written.get(waiting.id)).toMatchObject({ sessionId: SESSION, cwd: '/work/a', text: 'continue' })
+
+    const linux = world({ kind: 'systemd' })
+    await linux.service.start()
+    const armed = await linux.service.setAuto(SESSION, 'continue', START + 30 * MINUTE)
+    expect(linux.os.registered.has(armed.id)).toBe(true)
+  })
+
+  it('at quit adds no job for a cancelled auto continue, and leaves a typed message\'s alone', async () => {
+    const w = world()
+    await w.service.start()
+    const typed = await w.service.set({ id: null, sessionId: SESSION, text: 'hello', at: START + 10 * MINUTE })
+    await w.service.setAuto(SESSION, 'continue', START + 30 * MINUTE)
+    await w.service.cancelAuto(SESSION)
+    await w.service.registerForQuit()
+    expect([...w.os.registered.keys()]).toEqual([typed.id])
   })
 
   it('refuses blank or long text, a past or far time, an unknown session and a schedule that is gone', async () => {

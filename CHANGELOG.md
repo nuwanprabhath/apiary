@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.125.12] - 2026-12-25
+
+### Changed
+
+- **A usage limit no longer brings a row of "sh can run in the background" notifications on a Mac.** Each chat waiting to
+  continue had its own background job from the moment it hit the limit, and macOS announces every one. The job only
+  matters while Apiary is closed, so it is now added when you quit Apiary with a chat still waiting. If Apiary is closed
+  any other way, such as a crash, the chat continues when you next open it. A message you schedule yourself works as before.
+
 ## [1.125.11] - 2026-12-25
 
 ### Fixed

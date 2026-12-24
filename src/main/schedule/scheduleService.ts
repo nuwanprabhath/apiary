@@ -45,7 +45,7 @@ export interface ScheduleServiceDeps {
  * Scheduled messages (`main/schedule/`): one record per message in `scheduled-messages.json`, and
  * two ways it goes out, whichever comes first. With Apiary running, a timer here delivers it
  * through the session's live process (`deliver`). With Apiary closed, the OS job registered when it
- * was saved runs `bin/apiary-scheduled`, which sends with `claude -p` and leaves a `.done` that the
+ * was saved (at quit for an auto continue on a Mac) runs `bin/apiary-scheduled`, which sends with `claude -p` and leaves a `.done` that the
  * next start turns into a notice. The timer removes the OS job before it delivers, and the script
  * sends nothing while Apiary's pid is alive, so a message goes once.
  */
@@ -104,10 +104,32 @@ export class ScheduleService {
     const message: ScheduledMessage = { id: request.id ?? randomUUID(), sessionId: request.sessionId, text, at: request.at, createdAt: now, account, ...(options.auto === true ? { auto: true as const } : {}) }
     this.file = { ...this.file, messages: [...this.file.messages.filter((m) => m.id !== message.id), message] }
     this.save()
-    await this.registerJob(message, cwd)
+    if (!this.waitsForQuit(message)) await this.registerJob(message, cwd)
     this.arm()
     this.changed()
     return message
+  }
+
+  /**
+   * macOS shows a "can run in the background" notification for every job added, so one limit hit in
+   * several sessions gave as many. A job is only needed once Apiary is closed, and an auto continue
+   * is Apiary's own idea, so on a Mac its job is added at quit (`registerForQuit`). After a crash
+   * there is none: the next start sends it, if it is under `MISSED_AFTER_MS` late.
+   */
+  private waitsForQuit(message: ScheduledMessage): boolean {
+    return message.auto === true && this.deps.os.kind === 'launchd'
+  }
+
+  /** Quit: adds the OS jobs that waited for it, so what is pending is sent with Apiary closed. */
+  async registerForQuit(): Promise<void> {
+    const waiting = this.file.messages.filter((m) => m.missed !== true && m.at > this.now() && this.waitsForQuit(m))
+    await Promise.all(waiting.map(async (message) => {
+      try {
+        await this.registerJob(message, this.deps.session(message.sessionId).cwd)
+      } catch (error) {
+        log.warn('schedule', 'could not register the OS job at quit', { id: message.id, error: errorMessage(error) })
+      }
+    }))
   }
 
   autoFor(sessionId: SessionId): ScheduledMessage | undefined {

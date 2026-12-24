@@ -8,7 +8,8 @@ at that time. The renderer only shows and edits schedules (`src/renderer/feature
 - **Apiary open:** `ScheduleService` arms one timer for the soonest schedule (re-armed at least
   every `MAX_TIMER_MS`, so a sleep or a clock change cannot stretch it) and delivers through the
   session's chat (`deliver`, built in `app/scheduleContainer.ts`).
-- **Apiary closed:** each schedule also has a one-time OS job (`osScheduler.ts`): a LaunchAgent in
+- **Apiary closed:** each schedule also has a one-time OS job (`osScheduler.ts`), added when it is saved,
+  except an auto continue's on a Mac, added at quit (`registerForQuit`: macOS notifies for every job): a LaunchAgent in
   the user's LaunchAgents folder on macOS (`launchctl bootstrap`/`bootout`), an enabled `.timer` and
   `.service` in the user's systemd unit folder on Linux (never `systemd-run`: a transient unit lives in /run
   and a reboot loses it; an enabled `Persistent=true` timer comes back and fires a missed time at the
