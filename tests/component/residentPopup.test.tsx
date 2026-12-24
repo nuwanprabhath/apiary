@@ -34,7 +34,7 @@ describe('the resident popup', () => {
   })
 
   it('an image the person sent shows as its picture, not its path, and opens large', async () => {
-    const shot = '/home/u/.config/apiary/pasted-images/2026-12-14T03-43-42-690Z-0126eb3d.png'
+    const shot = '/Users/u/Library/Application Support/apiary/pasted-images/2026-12-14T03-43-42-690Z-0126eb3d.png'
     const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
     await openPopup((f) => {
       f.state.images.set(shot, png)

@@ -4,6 +4,15 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.125.9] - 2026-12-24
+
+### Fixed
+
+- **A pasted image shows as its picture in a chat on a Mac.** Its path was shown instead, in a session's chat and in a
+  resident's. macOS keeps Apiary's files in a folder with a space in its name, and a path with a space was not taken for
+  an image.
+- **A queued message shows its images too**, on every system.
+
 ## [1.125.8] - 2026-12-24
 
 ### Fixed

@@ -3,6 +3,7 @@ import { ASK_USER_QUESTION, summarizeQuestions } from './askQuestion'
 import { teammateMessage } from './teammateMessage'
 import { inputField as field } from './backgroundTasks'
 import { isRecord } from './guards'
+import { imagePathOf } from './imagePath'
 import { squash } from './text'
 import { FOLLOWING_TOOL, followingBody, parseFollowingHeader, type FollowingHeader } from './playbooks/followingHeader'
 
@@ -153,9 +154,7 @@ function byTime(file: TranscriptMessage[], chat: TranscriptMessage[]): Transcrip
   return [...out, ...file.slice(i)]
 }
 
-/** A line that is only an image's path, as a message with a picture is typed into a terminal. */
-const TYPED_IMAGE_PATH = /^(?:\/|[A-Za-z]:\\).*\.(?:png|jpe?g|gif|webp)$/i
-/** What Claude Code writes in that path's place, beside an image block (2.1.357). */
+/** What Claude Code writes in place of an image's path typed into a terminal, beside an image block (2.1.357). */
 const IMAGE_MARK = /\[Image #\d+\]/g
 
 /** Whether `m` is the sent `text` as Claude recorded it, whose images' paths became images. */
@@ -163,7 +162,7 @@ function isSent(m: TranscriptMessage, text: string): boolean {
   const recorded = textOf(m)
   if (recorded === text.trim()) return true
   const lines = text.split('\n')
-  const words = lines.filter((l) => !TYPED_IMAGE_PATH.test(l.trim()))
+  const words = lines.filter((l) => imagePathOf(l) === null)
   const images = m.blocks.filter((b) => b.type === 'image').length
   return images > 0 && images === lines.length - words.length
     && squash(recorded.replace(IMAGE_MARK, '')) === squash(words.join('\n'))

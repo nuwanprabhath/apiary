@@ -149,6 +149,23 @@ describe('transcript chat', () => {
     await textOf('chat-user', 'and lint too', true)
   })
 
+  it('a pasted image shows as its picture, not its path, while its message is queued and after', async () => {
+    const { fake, sessionId } = await openChat()
+    // A Mac keeps it in `Application Support`, whose name has a space.
+    const shot = '/Users/u/Library/Application Support/apiary/pasted-images/2026-12-24T07-48-57-815Z-b2872abf.png'
+    fake.state.images.set(shot, 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')
+    const text = `why is this empty?\n${shot}`
+    const pictureIn = (testId: string): Element | null => document.querySelector(`[data-testid="${testId}"] [data-testid="image-thumb"] img`)
+    play(fake, sessionId, { status: 'busy', turnStartedAt: Date.now(), queued: [{ id: 'q1', text, sentAt: Date.now() }] })
+    await until(() => pictureIn('chat-queued') !== null)
+    await textOf('chat-queued', /^why is this empty\?\s*Queued/)
+    play(fake, sessionId, { queued: [], live: [said('q-sent', 'user', [{ type: 'text', text }])] })
+    await until(() => pictureIn('chat-user') !== null)
+    await textOf('chat-user', 'why is this empty?', true)
+    await userEvent.click(page.getByTestId('chat-user').getByTestId('image-thumb'))
+    await expect.element(page.getByTestId('image-lightbox-image')).toBeVisible()
+  })
+
   it('a sent message shows once when the session file has it before claude replays it', async () => {
     const { fake, sessionId } = await openChat()
     const sentAt = Date.now()

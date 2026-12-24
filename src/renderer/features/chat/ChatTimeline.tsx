@@ -5,7 +5,6 @@ import { lastPrompt, type ChatItem } from '@shared/chatTimeline'
 import { formatDuration } from '@shared/time'
 import { TextBlock } from '../../ui/message/MessageRow'
 import { ImageThumbnail } from '../../ui/message/TranscriptImage'
-import { MarkdownText } from '../../ui/message/MarkdownText'
 import { CompactSummaryMessage, LoadedMessage, PeerMessage, ScheduledMessage } from '../../ui/message/FoldedMessage'
 import { ChevronIcon } from '../../ui/icons/ChevronIcon'
 import { StreamingMarkdown } from './StreamingMarkdown'
@@ -271,7 +270,7 @@ export function ChatTimeline({ sessionId, items, chat, queued, onOpenImage, onDe
         <MessageTime ms={q.sentAt} />
         <div className="chat-user chat-queued" data-testid="chat-queued">
           <div className="chat-queued-content">
-            <MarkdownText text={q.text} />
+            <TextBlock text={q.text} onOpenImage={onOpenImage} />
           </div>
           <div className="chat-queued-actions">
             {'inTerminal' in q

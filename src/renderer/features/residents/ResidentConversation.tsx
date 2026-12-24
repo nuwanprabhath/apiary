@@ -1,3 +1,4 @@
+import { imagePathOf } from '@shared/imagePath'
 import { lastPathSegment } from '@shared/text'
 import { replyChoices, mrDeskButtons, type ActionButton } from '@shared/replyButtons'
 import { ReplyPicker } from './ReplyPicker'
@@ -12,7 +13,7 @@ import { useResidentKinds } from '../../state/residentSettings'
 import { treeStore } from '../../state/treeStore'
 import { BusyGlyph } from '../../ui/BusyGlyph'
 import { MessageTime } from '../../ui/MessageTime'
-import { IMAGE_PATH_LINE, TranscriptImageFile } from '../../ui/message/TranscriptImage'
+import { TranscriptImageFile } from '../../ui/message/TranscriptImage'
 import { useCopyOnSelect } from '../chat'
 import { FindBar, useTranscriptFind } from '../transcript'
 import { type LinkChips, MarkdownText } from '../../ui/message/MarkdownText'
@@ -60,8 +61,8 @@ function HitCards({ hits, onOpen }: { hits: readonly SessionHit[]; onOpen: (id: 
  */
 function UserText({ text, onOpenImage }: { text: string; onOpenImage: (src: string) => void }): JSX.Element {
   const lines = text.split('\n')
-  const images = lines.flatMap((l) => { const m = IMAGE_PATH_LINE.exec(l); return m === null ? [] : [m[1] ?? ''] })
-  const words = lines.filter((l) => !IMAGE_PATH_LINE.test(l)).join('\n').trim()
+  const images = lines.flatMap((l) => imagePathOf(l) ?? [])
+  const words = lines.filter((l) => imagePathOf(l) === null).join('\n').trim()
   return (
     <>
       {words !== '' && <div className="resident-msg resident-msg-user">{words}</div>}

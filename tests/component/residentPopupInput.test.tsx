@@ -87,7 +87,7 @@ describe('the resident popup: focus, images and copy', () => {
     await userEvent.fill(input(), 'what is this')
     await userEvent.keyboard('{Enter}')
     await until(() => fake.callsTo('residentSend').length === 1)
-    expect(must(fake.callsTo('residentSend')[0])[1]).toMatch(/^what is this\n\/fixture\/images\/pasted-\d+\.png$/)
+    expect(must(fake.callsTo('residentSend')[0])[1]).toMatch(/^what is this\n\/fixture\/Application Support\/images\/pasted-\d+\.png$/)
     await until(() => popup()!.querySelector('[data-testid="composer-attachment"]') === null)
   })
 

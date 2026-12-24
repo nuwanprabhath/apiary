@@ -183,7 +183,8 @@ export function sessionsApi(env: Env): SessionsApi {
       if (!IMAGE_TYPES.includes(mediaType)) throw new Error(`Unsupported image type: ${mediaType}`)
       if (base64 === '') throw new Error('That image was empty.')
       images += 1
-      const path = `/fixture/images/pasted-${String(images)}.${mediaType.split('/')[1]}`
+      // A space, as in the folder macOS gives an app (`Application Support`).
+      const path = `/fixture/Application Support/images/pasted-${String(images)}.${mediaType.split('/')[1]}`
       state.images.set(path, `data:${mediaType};base64,${base64}`)
       return path
     },

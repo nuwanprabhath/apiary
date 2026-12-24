@@ -2,12 +2,13 @@ import { createContext, type JSX, memo, use, useMemo, useState } from 'react'
 import type { TranscriptMessage } from '@shared/types'
 import { textFromRegent } from '@shared/domain/chat'
 import { carryOnNoteShown } from '@shared/carryOnNote'
+import { imagePathOf } from '@shared/imagePath'
 import { FOLLOWING_TOOL, parseFollowingHeader } from '@shared/playbooks/followingHeader'
 import { MessageTime } from '../MessageTime'
 import { ToolBlock } from './ToolBlock'
 import { MarkdownText } from './MarkdownText'
 import { CompactSummaryMessage, LoadedMessage, PeerMessage, ScheduledMessage } from './FoldedMessage'
-import { ImageThumbnail, TranscriptImageFile, IMAGE_PATH_LINE } from './TranscriptImage'
+import { ImageThumbnail, TranscriptImageFile } from './TranscriptImage'
 
 /**
  * A text block, with any line that is just the path to an image shown as a thumbnail: the composer
@@ -19,9 +20,9 @@ export function TextBlock(
   const segments = useMemo(() => {
     const result: Array<{ kind: 'text' | 'image'; value: string }> = []
     for (const line of carryOnNoteShown(text).split('\n')) {
-      const match = IMAGE_PATH_LINE.exec(line)
-      if (match !== null) {
-        result.push({ kind: 'image', value: match[1] ?? '' })
+      const path = imagePathOf(line)
+      if (path !== null) {
+        result.push({ kind: 'image', value: path })
         continue
       }
       const last = result[result.length - 1]

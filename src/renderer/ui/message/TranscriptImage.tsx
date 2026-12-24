@@ -1,9 +1,6 @@
 import { type JSX, useEffect, useState } from 'react'
 import { loadImage } from '../../state/transcript'
 
-/** Absolute paths that look like an image file — how the composer hands an image to Claude. */
-export const IMAGE_PATH_LINE = /^\s*(\/\S+\.(?:png|jpe?g|gif|webp))\s*$/i
-
 /**
  * A thumbnail of an image that lives on disk (one pasted into the composer earlier in this
  * session), loaded through the main process because the renderer cannot read files itself.
