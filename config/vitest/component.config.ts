@@ -31,7 +31,7 @@ export default defineConfig({
   test: {
     include: ['tests/component/**/*.test.tsx'],
     sequence: { sequencer: EvenShards },
-    // Vitest keeps one core back; on GitHub's machines of four, using it takes a fifth off the time.
+    // Vitest keeps one core back; on GitHub's machines of four, using it takes about an eighth off the time.
     ...(process.env.CI ? { maxWorkers: 4 } : {}),
     setupFiles: ['tests/component/setup.ts'],
     // Screenshots of every UI scenario state, for `npm run ui:review` (which sets this); a plain run
