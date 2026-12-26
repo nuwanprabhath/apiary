@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { errorMessage } from '@shared/errors'
 
 /**
  * The dictionary Electron's Chromium looks for in `<userData>/Dictionaries` before it downloads one. The number
@@ -7,7 +8,11 @@ import { createHash } from 'node:crypto'
  * upgrade can change it: the wrong one is ignored, and every word counts as correct.
  */
 const NAME = 'en-US-10-2.bdic'
-const SOURCE = `https://redirector.gvt1.com/edgedl/chrome/dict/${NAME.toLowerCase()}`
+/** Google's own server, then Chromium's repository on another host: a machine of GitHub's once could not reach the first at all. */
+const SOURCES: readonly { url: string; encoding: 'binary' | 'base64' }[] = [
+  { url: `https://redirector.gvt1.com/edgedl/chrome/dict/${NAME.toLowerCase()}`, encoding: 'binary' },
+  { url: `https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/refs/heads/main/${NAME}?format=TEXT`, encoding: 'base64' },
+]
 const SHA256 = 'b0d80e6b6c5491879365e176ecbd98074602a663429bcfcfb0a5a8375c051f13'
 
 /** What to look at when no word is ever misspelled. */
@@ -30,10 +35,19 @@ export function linuxDictionary(): Record<string, Buffer> {
 }
 
 function fetchDictionary(): Buffer {
-  const file = execFileSync('curl', [
-    '--silent', '--show-error', '--fail', '--location', '--retry', '6', '--retry-all-errors', '--retry-delay', '5', '--max-time', '20', '--retry-max-time', '150', SOURCE,
-  ], { maxBuffer: 8 * 1024 * 1024 })
-  const got = createHash('sha256').update(file).digest('hex')
-  if (got !== SHA256) throw new Error(`The dictionary from ${SOURCE} is not the one this test knows (sha256 ${got})`)
-  return file
+  const failures: string[] = []
+  for (const { url, encoding } of SOURCES) {
+    try {
+      const sent = execFileSync('curl', [
+        '--silent', '--show-error', '--fail', '--location', '--retry', '2', '--retry-all-errors', '--retry-delay', '5', '--max-time', '20', '--retry-max-time', '60', url,
+      ], { maxBuffer: 8 * 1024 * 1024 })
+      const file = encoding === 'base64' ? Buffer.from(sent.toString('latin1'), 'base64') : sent
+      const got = createHash('sha256').update(file).digest('hex')
+      if (got === SHA256) return file
+      failures.push(`${url} is not the dictionary this test knows (sha256 ${got})`)
+    } catch (e) {
+      failures.push(errorMessage(e))
+    }
+  }
+  throw new Error(`No source gave the dictionary: ${failures.join('; ')}`)
 }
