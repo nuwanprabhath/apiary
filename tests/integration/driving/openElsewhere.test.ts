@@ -12,6 +12,7 @@ import { workLogStore, writeRestartReason } from '../../../src/main/continuity/c
 import type { SessionEvent } from '../../../src/main/driving/sessionDriver'
 import { buildServices } from '../../fixtures/buildService'
 import { CLAUDE_ANSWERS_MS } from '../../fixtures/fakeClaude'
+import { looksOften } from '../../fixtures/looksOften'
 import { makeSession } from '../../fixtures/makeSession'
 
 /**
@@ -59,13 +60,13 @@ beforeEach(async () => {
   makeSession(join(configRoot, 'projects'), '-w', { sessionId: S, cwd: workdir, title: 'Existing work' })
   await built.service.refresh()
   await built.service.importSessions([S], [])
-  driver = createDriving({
+  driver = looksOften(createDriving({
     store: built.store, chat: built.service.chat, git: built.git, catalog: built.catalog,
     tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] }, sendPrompt: (ptyId, text) => built.service.sendPrompt(ptyId, text),
     turns: {
       tracker: { current: () => ({}) }, configRoots: built.configRoots, backgroundTasks: built.backgroundTasks, transcript: (id) => built.service.transcript(id),
     },
-  })
+  }))
   events = []
   driver.onEvent((e) => events.push(e))
 })

@@ -5,8 +5,9 @@ import { join, resolve } from 'node:path'
 import type { ResidentConfig, ResidentTurn } from '@shared/domain/residents'
 import { REGENT_KIND } from '@shared/domain/residents'
 import { CLAUDE_ANSWERS_MS } from '../../fixtures/fakeClaude'
+import { sooner } from '../../fixtures/sooner'
 import { ResidentService, type ResidentSettings } from '../../../src/main/residents/residentService'
-import type { ResidentRecovered } from '../../../src/main/residents/residentRecovery'
+import { RESTART_DELAY_MS, type ResidentRecovered } from '../../../src/main/residents/residentRecovery'
 import { unscopedIsolation } from '../../../src/main/exec/processIsolation'
 
 /** A real login shell running tests/fixtures/fake-claude-chat.mjs. */
@@ -76,8 +77,10 @@ describe('a resident driven from outside', () => {
     await expect.poll(() => turns.length, { timeout: CLAUDE_ANSWERS_MS }).toBe(1)
     const first = isolation.live()[0]?.pid
     expect(first).toBeDefined()
-    process.kill(first ?? 0, 'SIGKILL')
-    await expect.poll(() => recovered, { timeout: CLAUDE_ANSWERS_MS }).toEqual([expect.objectContaining({ residentId: 'regent', cause: 'outside', restarted: true })])
+    await sooner(RESTART_DELAY_MS, 50, async () => {
+      process.kill(first ?? 0, 'SIGKILL')
+      await expect.poll(() => recovered, { timeout: CLAUDE_ANSWERS_MS }).toEqual([expect.objectContaining({ residentId: 'regent', cause: 'outside', restarted: true })])
+    })
     await expect.poll(() => turns.length, { timeout: CLAUDE_ANSWERS_MS }).toBe(2)
     expect(turns[1]?.origin).toBe('note')
     expect(isolation.live().map((p) => p.pid)).not.toContain(first)

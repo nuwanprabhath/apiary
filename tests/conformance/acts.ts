@@ -1,12 +1,13 @@
 /** What a person does, and what they then see, for the cases. */
 import { existsSync, readFileSync } from 'node:fs'
-import { expect, vi } from 'vitest'
+import { expect } from 'vitest'
 import type { ChatPermissionRequest, ChatState } from '@shared/domain/chat'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
 import type { AppSettingsPayload } from '@shared/domain/settings'
 import type { TranscriptMessage } from '@shared/domain/transcript'
 import { sessionsHandlers } from '../../src/main/ipc/handlers/sessions'
 import { must } from '../fixtures/must'
+import { sooner } from '../fixtures/sooner'
 import type { InstalledFake, ProviderKit, Received } from './kit'
 import type { Stage } from './gate'
 import type { ConformanceWorld } from './world'
@@ -26,14 +27,6 @@ export function ipc(world: ConformanceWorld) {
 }
 
 export const chatOf = (world: ConformanceWorld, id: SessionId): ChatState => must(world.c.chat.state(id) ?? world.states.filter((s) => s.sessionId === id).at(-1), 'no chat')
-
-/** Runs `run` with every wait of `ms` cut to `to`: a wait of the app's own that no case is about. */
-export async function sooner<T>(ms: number, to: number, run: () => Promise<T>): Promise<T> {
-  const real = globalThis.setTimeout
-  const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((then: () => void, wait?: number, ...rest: unknown[]) =>
-    real(then, wait === ms ? to : wait, ...rest)) as typeof setTimeout)
-  try { return await run() } finally { spy.mockRestore() }
-}
 
 /** How long a program that was told to end gets before it is made to (`spawnLoginShell.ts`). */
 const STOP_GRACE_MS = 3000

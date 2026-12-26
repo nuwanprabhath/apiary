@@ -1,6 +1,6 @@
 /** What a person does in a session's terminal, and what Apiary then knows of it. */
-import { expect } from 'vitest'
-import type { ActivityStatus } from '@shared/activity'
+import { expect, vi } from 'vitest'
+import { RUNNING_WINDOW_MS, type ActivityStatus } from '@shared/activity'
 import { asPtyId, asSessionId, type PtyId, type SessionId } from '@shared/domain/ids'
 import { terminalsHandlers } from '../../src/main/ipc/handlers/terminals'
 import { must } from '../fixtures/must'
@@ -9,8 +9,21 @@ import type { Stage } from './gate'
 import type { InstalledFake, ProviderKit } from './kit'
 import type { ConformanceWorld } from './world'
 
+/** Enough for a poll to see output as news. */
+const NEWS_MS = 300
+
+const aged = new WeakSet<ConformanceWorld['c']['service']['pty']>()
+/** Output counts as work for `RUNNING_WINDOW_MS`: here it is that much older, so no case waits the window out. */
+function outputAges({ pty }: ConformanceWorld['c']['service']): void {
+  if (aged.has(pty)) return
+  aged.add(pty)
+  const real = pty.lastOutputAt.bind(pty)
+  vi.spyOn(pty, 'lastOutputAt').mockImplementation((id) => real(id) - (RUNNING_WINDOW_MS - NEWS_MS))
+}
+
 /** Its tab, beside those the window has, at the size the screens were recorded at, and its program ready to be typed into. */
 export async function shown(world: ConformanceWorld, ptyId: PtyId): Promise<PtyId> {
+  outputAges(world.c.service)
   world.c.tabRegistry.handOver(1, { windowNumber: 1, key: ptyId, view: 'terminal', ptyId, label: 'work' })
   world.c.service.pty.resize(ptyId, 120, 40)
   await expect.poll(() => world.c.service.pty.screen(ptyId).trim()).not.toBe('')

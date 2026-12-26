@@ -14,6 +14,7 @@ import { INVESTIGATION_DISALLOWED, Investigations, startInvestigation } from '..
 import { ProactiveStore } from '../../../src/main/proactive/proactiveStore'
 import { buildServices } from '../../fixtures/buildService'
 import { initRepo } from '../../fixtures/gitRepo'
+import { looksOften } from '../../fixtures/looksOften'
 import { makeSession } from '../../fixtures/makeSession'
 import { asSessionId } from '@shared/domain/ids'
 import type { Services } from '../../../src/main/app/servicesContainer'
@@ -54,10 +55,10 @@ beforeEach(async () => {
   makeSession(join(configRoot, 'projects'), '-w', { sessionId: EXISTING, cwd: workdir, title: 'Existing work' })
   await built.service.refresh()
   await built.service.importSessions([EXISTING], [])
-  driver = createDriving({
+  driver = looksOften(createDriving({
     store: built.store, chat: built.service.chat, git: built.git, catalog: built.catalog,
     tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] }, sendPrompt: (ptyId, text) => built.service.sendPrompt(ptyId, text),
-  })
+  }))
   investigated = investigations
 })
 let investigated: Investigations
@@ -88,6 +89,7 @@ describe('an investigation session', () => {
     for (const mode of ['auto', 'acceptEdits'] as const) {
       expect(() => { built.service.chat.setPermissionMode(asSessionId(sessionId), mode) }).toThrow('must ask before it acts')
     }
+    await vi.waitFor(() => { expect(built.service.chat.state(asSessionId(sessionId))?.status).toBe('idle') }, { timeout: CLAUDE_ANSWERS_MS })
     await built.service.chat.reload(asSessionId(sessionId), null)
     await vi.waitFor(() => { expect(lines()).toHaveLength(2) }, { timeout: CLAUDE_ANSWERS_MS })
     expect(lines()[1]).toContain('--resume')

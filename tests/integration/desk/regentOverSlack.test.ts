@@ -17,6 +17,7 @@ import type { Services } from '../../../src/main/app/servicesContainer'
 import { buildServices } from '../../fixtures/buildService'
 import { fakeSlack, type FakeSlack } from '../../fixtures/fakeSlack'
 import { git, initRepo } from '../../fixtures/gitRepo'
+import { looksOften } from '../../fixtures/looksOften'
 import { makeSession } from '../../fixtures/makeSession'
 import { memoryCipher } from '../../fixtures/memoryCipher'
 import { stays } from '../../fixtures/stays'
@@ -68,10 +69,10 @@ beforeEach(async () => {
   makeSession(join(configRoot, 'projects'), '-w', { sessionId: EXISTING, cwd: repo, title: 'Existing work' })
   await built.service.refresh()
   await built.service.importSessions([EXISTING], [])
-  driver = createDriving({
+  driver = looksOften(createDriving({
     store: built.store, chat: built.service.chat, git: built.git, catalog: built.catalog,
     tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] }, sendPrompt: (ptyId, text) => built.service.sendPrompt(ptyId, text),
-  })
+  }))
 
   // Resident claudes run through node, so the fixture needs no executable bit.
   const bin = join(home, 'claude')

@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { asSessionId } from '@shared/domain/ids'
+import { looksOften } from '../../fixtures/looksOften'
 import { makeSession } from '../../fixtures/makeSession'
 import { REGENT_KIND } from '@shared/domain/residents'
 import { createRecordedDriving, type RecordedDriving } from '../../../src/main/app/regentRecordContainer'
@@ -46,7 +47,7 @@ beforeEach(async () => {
     store: built.store, git: built.git, catalog: built.catalog,
     tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] },
   })
-  driver = recorded.driving
+  driver = looksOften(recorded.driving)
   record = recorded.regentRecord
 })
 afterEach(async () => {

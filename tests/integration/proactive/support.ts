@@ -25,6 +25,7 @@ import type { SlackBridge } from '../../../src/main/slack/slackBridge'
 import { buildServices } from '../../fixtures/buildService'
 import { fakeSlack, type FakeSlack } from '../../fixtures/fakeSlack'
 import { initRepo } from '../../fixtures/gitRepo'
+import { looksOften } from '../../fixtures/looksOften'
 import { makeSession } from '../../fixtures/makeSession'
 import { memoryCipher } from '../../fixtures/memoryCipher'
 
@@ -102,10 +103,10 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
   makeSession(join(configRoot, 'projects'), '-w', { sessionId: EXISTING, cwd: repo, title: 'Existing work' })
   await built.service.refresh()
   await built.service.importSessions([EXISTING], [])
-  const driver = createDriving({
+  const driver = looksOften(createDriving({
     store: built.store, chat: built.service.chat, git: built.git, catalog: built.catalog,
     tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] }, sendPrompt: (ptyId, text) => built.service.sendPrompt(ptyId, text),
-  })
+  }))
   // As container.ts wires it: Regent is built below, so the escalations reach it late.
   let residentsLate: ResidentService | null = null
   const escalations = createEscalations({
@@ -218,7 +219,8 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
       await built.service.dispose()
       if (savedRoot === undefined) delete process.env.APIARY_CONFIG_ROOT
       else process.env.APIARY_CONFIG_ROOT = savedRoot
-      rmSync(home, { recursive: true, force: true })
+      // Something it started may still be writing its last file.
+      rmSync(home, { recursive: true, force: true, maxRetries: 5 })
     },
   }
 }

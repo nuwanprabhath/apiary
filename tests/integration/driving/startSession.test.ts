@@ -7,6 +7,7 @@ import { CLAUDE_ANSWERS_MS } from '../../fixtures/fakeClaude'
 import { createDriving } from '../../../src/main/app/drivingContainer'
 import type { SessionEvent } from '../../../src/main/driving/sessionDriver'
 import { buildServices } from '../../fixtures/buildService'
+import { looksOften } from '../../fixtures/looksOften'
 import { makeSession } from '../../fixtures/makeSession'
 import type { Services } from '../../../src/main/app/servicesContainer'
 
@@ -35,10 +36,10 @@ beforeEach(async () => {
   makeSession(join(configRoot, 'projects'), '-w', { sessionId: EXISTING, cwd: workdir, title: 'Existing work' })
   await built.service.refresh()
   await built.service.importSessions([EXISTING], [])
-  driver = createDriving({
+  driver = looksOften(createDriving({
     store: built.store, chat: built.service.chat, git: built.git, catalog: built.catalog,
     tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] }, sendPrompt: (ptyId, text) => built.service.sendPrompt(ptyId, text),
-  })
+  }))
   events = []
   driver.onEvent((e) => events.push(e))
 })
