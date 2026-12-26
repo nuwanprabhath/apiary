@@ -11,7 +11,7 @@ import { loginShell } from '../exec/loginShell'
 import type { ProviderRegistry } from '../providers/registry'
 import type { PtyManager } from '../pty/ptyManager'
 import { AUTO_CONTINUE_KEY, autoContinueOf } from '@shared/autoContinue'
-import { keepsOwnFiles, PROVIDERS } from '@shared/providers'
+import { keepsOwnFiles } from '@shared/providers'
 import { effective, type ProviderOptionsMap, type SharedChoices } from '@shared/settings/providerOptions'
 import { ignoreErrors } from '@shared/ignoreErrors'
 import { fireAndForget } from '../log/fireAndForget'
@@ -50,7 +50,7 @@ const providerOf = (store: SessionStore, sessionId: SessionId): SessionProvider 
  */
 function limitIsInChat(store: SessionStore, sessionId: SessionId): boolean {
   const provider = providerOf(store, sessionId)
-  return provider !== 'unknown' && PROVIDERS[provider].text.historyFolder === null
+  return provider !== 'unknown' && !keepsOwnFiles(provider)
 }
 
 interface LimitSources {

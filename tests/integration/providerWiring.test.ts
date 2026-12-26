@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PROVIDER_IDS } from '@shared/domain/ids'
+import { keepsOwnFiles } from '@shared/providers'
 import type { ProviderAdapter } from '../../src/main/providers/types'
 import { createServices, type Services } from '../../src/main/app/servicesContainer'
 import { FRESH_CHOICES } from '../../src/main/app/providersContainer'
@@ -48,6 +49,11 @@ describe('the providers in the services graph', () => {
     expect(watchedDirs(services.providers, join(dir, 'claude'))).toEqual([
       join(dir, 'claude', 'projects'), join(dir, 'journals', 'antigravity'), join(dir, 'journals', 'codex'), join(dir, 'journals', 'opencode'),
     ])
+  })
+
+  it('an agent is said to keep its own files exactly when Apiary keeps no journal of it', () => {
+    const { providers } = services = build()
+    expect(PROVIDER_IDS.filter(keepsOwnFiles)).toEqual(PROVIDER_IDS.filter((id) => providers.get(id).journal === null))
   })
 
   it('hears a journal written after startup, once its provider can be switched on', async () => {

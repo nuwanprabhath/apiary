@@ -7,7 +7,7 @@ const NOTICE = /^⚠\ufe0f?[ \t]*(.*)$/
 const ERROR_ID = /^\W*error id\b/i
 /** How agy sends a notice: one piece, on a line of its own. */
 const NOTICE_PIECE = /^(\r?\n)?⚠\ufe0f?[ \t]+[^\r\n]+\r?\n/
-const FRAMED = /^\r?\n⚠[ \t]+[^\r\n]+\r?\n$/
+const FRAMED = /^\r?\n⚠\ufe0f?[ \t]+[^\r\n]+\r?\n$/
 
 /** What agy says when it has given up; a warning it can still recover from ("API error (attempt 2)") is not here. */
 const GAVE_UP: readonly RegExp[] = [

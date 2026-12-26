@@ -28,19 +28,20 @@ export interface SettingsLink {
   keep: (patch: Partial<EngineState>) => void
 }
 
-/** A model or effort the agent refuses is left as the agent has it. */
+/** Rejects when the agent does not take it. */
 export async function configure(link: SettingsLink, setting: 'model' | 'effort', value: string): Promise<void> {
   const { dialect } = link
   const change = { [setting]: value }
-  try {
-    const answer = await link.client.request('session/set_config_option', { sessionId: link.nativeId, configId: setting === 'model' ? setting : dialect.effortOption, value })
-    if (isRecord(answer)) for (const event of dialect.configEvents(answer.configOptions)) link.said(event)
-    link.said({ type: 'options', ...change })
-    link.keep(change)
-  } catch (e) {
-    log.warn('chat', 'an agent refused a setting', { provider: dialect.id, setting, error: errorMessage(e) })
-  }
+  const answer = await link.client.request('session/set_config_option', { sessionId: link.nativeId, configId: setting === 'model' ? setting : dialect.effortOption, value })
+  if (isRecord(answer)) for (const event of dialect.configEvents(answer.configOptions)) link.said(event)
+  link.said({ type: 'options', ...change })
+  link.keep(change)
 }
+
+/** A model or effort the agent refuses at a start is left as the agent has it. */
+const configureIfTaken = (link: SettingsLink, setting: 'model' | 'effort', value: string): Promise<void> => configure(link, setting, value).catch((e: unknown) => {
+  log.warn('chat', 'an agent refused a setting', { provider: link.dialect.id, setting, error: errorMessage(e) })
+})
 
 /** The agent's name for a mode; throws for one it does not have. */
 export function modeIdOf(dialect: Pick<AcpDialect, 'id' | 'modes'>, mode: ChatPermissionMode): string {
@@ -64,9 +65,9 @@ export async function useMode(link: SettingsLink, mode: ChatPermissionMode): Pro
 export async function sendSettings(link: SettingsLink, { stored, wanted, mode }: SettingsToSend, offers: ChatModelInfo[] | null, stillWanted: () => void): Promise<void> {
   const model = stored?.model ?? wanted.model ?? null
   const effort = stored?.effort ?? wanted.effort ?? null
-  if (model !== null && model !== 'default') await configure(link, 'model', model)
+  if (model !== null && model !== 'default') await configureIfTaken(link, 'model', model)
   stillWanted()
-  if (effort !== null && takesEffort([], link.dialect.id, effort, offers)) await configure(link, 'effort', effort)
+  if (effort !== null && takesEffort([], link.dialect.id, effort, offers)) await configureIfTaken(link, 'effort', effort)
   stillWanted()
   await useMode(link, mode).catch((e: unknown) => {
     throw e instanceof AcpError ? new Error(modeRefusedText(link.dialect.id), { cause: e }) : e

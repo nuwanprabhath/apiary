@@ -46,7 +46,9 @@ reader. Its rules, each with a test in `tests/unit/providers/`:
   has answered, and `checking` may start. The switched-on providers are looked for once the first
   window has loaded and again when one is switched on or given another path
   (`src/main/app/providerProbes.ts`), and after a start that failed
-  (`src/main/providers/startChecks.ts`). Two who ask at once share one look.
+  (`src/main/providers/startChecks.ts`). The sidebar of a window with nothing imported also looks for those that
+  are off (`useLookForPrograms`), to say which agents are on this computer. Two who ask at once share one look.
+  What was seen at one path is not said of a program at another.
   `not-found` is only for a program that the person's login shell does not find, or a path in Settings with no file that may be run: a
   start that ends with 126 or 127 asks the shell for it (`lookForProgram`), and its exit says `programMissing`
   (`src/main/exec/spawnLoginShell.ts`). The codes alone say nothing, since the stand-ins of asdf and nodenv end with

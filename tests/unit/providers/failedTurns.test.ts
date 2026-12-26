@@ -49,6 +49,7 @@ describe('a notice agy ends a failed turn with', () => {
   it('in words Apiary does not know counts only when the turn holds nothing else', () => {
     expect(read(['\n⚠ The flux capacitor failed.\n'], true)).toMatchObject({ reason: 'failed', error: 'The flux capacitor failed.' })
     expect(read(['\n⚠ The flux capacitor failed.\n'])).toBeNull()
+    expect(read(['\n⚠\ufe0f The flux capacitor failed.\n'], true)).toMatchObject({ reason: 'failed', error: 'The flux capacitor failed.' })
   })
 
   it.each([

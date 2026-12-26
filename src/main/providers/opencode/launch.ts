@@ -23,10 +23,13 @@ export function createOpenCodeLaunch(program: OpenCodeProgram, starts: OpenCodeS
 
 /** The program itself, directly or under an interpreter: not a shell or a search that only mentions it. Its arguments; null for another. */
 function openCodeArguments(args: string, binary: string | null): string[] | null {
-  if (binary !== null && `${args} `.startsWith(`${binary} `)) return args.slice(binary.length + 1).split(/\s+/)
+  const after = (line: string): string[] | null => (binary !== null && `${line} `.startsWith(`${binary} `) ? line.slice(binary.length + 1).split(/\s+/) : null)
   const [first = '', second = '', ...rest] = args.split(/\s+/)
+  const interpreted = ['node', 'bun'].includes(basename(first))
+  const own = after(args) ?? (interpreted ? after(args.slice(first.length).trimStart()) : null)
+  if (own !== null) return own
   if (basename(first) === 'opencode') return [second, ...rest]
-  return ['node', 'bun'].includes(basename(first)) && basename(second) === 'opencode' ? rest : null
+  return interpreted && basename(second) === 'opencode' ? rest : null
 }
 
 /** Commands that answer and end, on no session. */
@@ -41,7 +44,8 @@ export function createOpenCodeProcesses({ binary }: Pick<OpenCodeProgram, 'binar
     scan: (table) => Promise.resolve([...table.rows.values()].flatMap(({ pid, args }) => {
       const given = openCodeArguments(args, binary())
       if (given === null || ON_NO_SESSION.has(given[0] ?? '') || isSharedServer(given)) return []
-      const named = /\s(?:--session|-s)[= ](\S+)/.exec(` ${given.join(' ')}`)?.[1]
+      const options = given.includes('--') ? given.slice(0, given.indexOf('--')) : given
+      const named = /\s(?:--session|-s)[= ](\S+)/.exec(` ${options.join(' ')}`)?.[1]
       // A chat, a server and a terminal started without `--session` do not say which.
       return [{ nativeId: named ?? null, pid, own: table.isOwn(pid) }]
     })),

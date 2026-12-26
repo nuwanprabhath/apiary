@@ -4,6 +4,19 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [2.1.3] - 2026-12-27
+
+### Fixed
+
+- A model, effort or permission mode that Antigravity or OpenCode refuses in a running chat is no longer
+  kept and tried again each time the chat opens. The chat says that it was refused, and goes on with the
+  one it had.
+- Giving an agent another program path in Settings no longer leaves what was found at the old one, such
+  as "not found" or "too old", when the new one could not be checked.
+- An Antigravity error in words Apiary does not know is shown as a failure also when its warning sign is
+  sent as an emoji.
+- OpenCode at a path of your own is recognised as running when node or bun starts it.
+
 ## [2.1.2] - 2026-12-27
 
 ### Fixed

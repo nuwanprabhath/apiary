@@ -1,7 +1,7 @@
 /** One chat of an ACP agent: what its program sends to `ChatState`, and the chat's actions to requests for it. */
 import { randomUUID } from 'node:crypto'
 import {
-  emptyChatState, isChatPermissionMode, type ChatDecision, type ChatElicitationAnswer, type ChatErrorCode, type ChatModel,
+  emptyChatState, type ChatDecision, type ChatElicitationAnswer, type ChatErrorCode, type ChatModel,
   type ChatPermissionMode, type ChatState, type EffortId, type TurnEnd,
 } from '@shared/domain/chat'
 import type { NormalizedChatEvent } from '@shared/domain/chatEvents'
@@ -13,6 +13,7 @@ import { isRecord } from '@shared/guards'
 import { fireAndForget } from '../../log/fireAndForget'
 import type { ChatEngine, ChatOptions, ChatSink } from '../types'
 import { AcpCards } from './acpCards'
+import { AcpChoices } from './acpChoices'
 import { greeted, type AcpChatDeps, type Replay } from './acpConversations'
 import { JournalWriter } from '../journal/journalWriter'
 import { forkConversation, loadConversation, makeConversation, resumeConversation, type Opening } from './acpLoad'
@@ -54,7 +55,7 @@ export class AcpEngine implements ChatEngine {
   private denied = false
   private readonly silence: SilenceWatch
   private stopTimer: NodeJS.Timeout | null = null
-  private wanted: ChatOptions
+  private readonly choices: AcpChoices
 
   constructor(
     private readonly dialect: AcpDialect, private readonly deps: AcpChatDeps, private readonly spec: ProgramChatSpec, private readonly sink: ChatSink,
@@ -62,7 +63,7 @@ export class AcpEngine implements ChatEngine {
     this.sessionId = spec.sessionId
     this.nativeId = spec.nativeId
     this.updates = this.freshUpdates()
-    this.wanted = { ...spec.options }
+    this.choices = new AcpChoices({ provider: dialect.id, engine: deps.engine, sessionId: () => this.sessionId, tell: (text) => { this.tell([text]) } }, spec.options)
     this.state = emptyChatState(spec.sessionId, dialect.id)
     this.silence = new SilenceWatch(dialect.limits.quietMs, () => deps.now())
     this.run = new AcpRun(dialect, deps, spec.cwd, {
@@ -128,7 +129,7 @@ export class AcpEngine implements ChatEngine {
   }
 
   private async setUp(kind: Beginning, generation: number): Promise<void> {
-    const link = await this.run.start(generation, this.sessionId, this.mode)
+    const link = await this.run.start(generation, this.sessionId, this.choices.mode)
     this.version = await greeted(this.dialect, link.client, this.deps.report)
     this.run.stillWanted(generation)
     const { forkOf } = this.spec
@@ -137,23 +138,16 @@ export class AcpEngine implements ChatEngine {
     if (kind !== 'new' || forkOf !== null) await this.openSession(kind === 'resume' ? kind : 'load', link, generation)
     this.deps.report({ readiness: 'ready' })
     const stored = kind === 'new' ? null : this.deps.engine.of(this.sessionId)
-    const mode = this.dialect.modeChange === 'restart' ? this.run.mode : this.mode
-    await sendSettings(this.settingsLink(link), { stored, wanted: this.wanted, mode }, this.state.models, () => { this.run.stillWanted(generation) })
+    const mode = this.dialect.modeChange === 'restart' ? this.run.mode : this.choices.mode
+    await sendSettings(this.settingsLink(link), { stored, wanted: this.choices.options, mode }, this.state.models, () => { this.run.stillWanted(generation) })
     this.ready = true
     this.emit({ type: 'ready' })
     this.goOn()
   }
 
-  /** The permission mode the person has chosen, whether or not the agent is in it yet. */
-  private get mode(): ChatPermissionMode {
-    const stored = this.sessionId === '' ? null : this.deps.engine.of(this.sessionId)?.permissionMode
-    const mode = stored ?? this.wanted.permissionMode ?? 'manual'
-    return isChatPermissionMode(mode) ? mode : 'manual'
-  }
-
   /** The agent has to be started again to be in the mode that was chosen. */
   private get modeDue(): boolean {
-    return this.dialect.modeChange === 'restart' && this.mode !== this.run.mode
+    return this.dialect.modeChange === 'restart' && this.choices.mode !== this.run.mode
   }
 
   private get mayPrompt(): boolean {
@@ -216,7 +210,7 @@ export class AcpEngine implements ChatEngine {
 
   private settingsLink(link: AcpLink): SettingsLink {
     const { sessionId, nativeId } = this
-    return { dialect: this.dialect, client: link.client, nativeId, said: (event) => { this.said(event) }, keep: (patch) => { this.deps.engine.update(sessionId, patch) } }
+    return { dialect: this.dialect, client: link.client, nativeId, said: (event) => { this.said(event) }, keep: (patch) => { this.choices.took(sessionId, patch) } }
   }
 
   /** An event that says something about the program as well as the chat. */
@@ -285,7 +279,7 @@ export class AcpEngine implements ChatEngine {
     this.apply(this.updates.flush())
     if (this.openPrompts === 0) {
       this.denied = false
-      this.turnMode = this.mode
+      this.turnMode = this.choices.mode
       this.emit({ type: 'turn-started', at: this.deps.now() })
       this.deps.engine.update(this.sessionId, { needsLoad: true })
     }
@@ -388,8 +382,7 @@ export class AcpEngine implements ChatEngine {
     const { modeChange } = this.dialect
     if (modeChange === 'restart') modeIdOf(this.dialect, mode)
     this.cards.allowReads(false)
-    this.wanted = { ...this.wanted, permissionMode: mode }
-    this.change({ permissionMode: mode }, (link) => (modeChange === 'restart' ? null : this.switchMode(link, mode)))
+    this.change('permissionMode', mode, (link) => (modeChange === 'restart' ? null : this.switchMode(link, mode)))
     if (this.modeDue && this.openPrompts > 0) this.tell([MODE_WAITS_TEXT])
     this.goOn()
   }
@@ -398,27 +391,24 @@ export class AcpEngine implements ChatEngine {
     // Replaced when the turn ends.
     const turn = this.updates
     await useMode(link, mode)
-    const goesOn = turn === this.updates && this.openPrompts > 0 && mode === this.mode
+    const goesOn = turn === this.updates && this.openPrompts > 0 && mode === this.choices.mode
     if (this.dialect.modeChange !== 'next-turn' || !goesOn || mode === this.turnMode) return
     this.cards.allowReads(mode === 'auto')
     this.tell([startsAfterTurn(mode)])
   }
 
   setModel(model: ChatModel): void {
-    this.wanted = { ...this.wanted, model }
-    this.change({ model }, (link) => configure(link, 'model', model))
+    this.change('model', model, (link) => configure(link, 'model', model))
   }
 
   setEffort(effort: EffortId): void {
-    this.wanted = { ...this.wanted, effort }
-    this.change({ effort }, (link) => configure(link, 'effort', effort))
+    this.change('effort', effort, (link) => configure(link, 'effort', effort))
   }
 
-  /** Kept at once, so a chat still starting sends it with the rest. */
-  private change(patch: { model?: string; effort?: string; permissionMode?: string }, send: (link: SettingsLink) => Promise<void> | null): void {
-    if (this.sessionId !== '') this.deps.engine.update(this.sessionId, patch)
+  private change(setting: keyof ChatOptions, value: string, send: (link: SettingsLink) => Promise<void> | null): void {
+    this.choices.choose({ [setting]: value })
     const sent = this.ready && this.run.link !== null ? send(this.settingsLink(this.run.link)) : null
-    if (sent !== null) fireAndForget(sent, 'chat')
+    if (sent !== null) fireAndForget(sent.catch((e: unknown) => { this.choices.notTaken(setting, value, e) }), 'chat')
   }
 
   private closed(reason: Error): void {

@@ -22,6 +22,15 @@ describe('its running programs', () => {
     expect(await scan('/x/my-agent', '/x/my-agent')).toEqual([{ nativeId: null, pid: 500, own: false }])
   })
 
+  it('at a path set in Settings it is known under an interpreter too', async () => {
+    expect(await scan(`node /x/my-agent --session ${ID}`, '/x/my-agent')).toEqual([{ nativeId: ID, pid: 500, own: false }])
+    expect(await scan(`node /x/my-agent-helper --session ${ID}`, '/x/my-agent')).toEqual([])
+  })
+
+  it('what follows -- is not an option', async () => {
+    expect(await scan(`opencode run -- explain --session ${ID}`)).toEqual([{ nativeId: null, pid: 500, own: false }])
+  })
+
   it('one that only answers, the server its terminals share, and another program that names it, are none', async () => {
     for (const args of ['opencode serve --service', 'opencode --version', 'opencode models', '/x/opencode auth list', `bash -c opencode --session ${ID}`, `grep opencode --session ${ID}`]) expect([args, await scan(args)]).toEqual([args, []])
   })

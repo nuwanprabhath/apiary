@@ -6,8 +6,11 @@
 
 /** Main-process folders by layer. An arrow only points down: app → ipc → services → infra. */
 const MAIN_INFRA = '^src/main/(exec|fs|log|util|pty|store|scanner|tree|transcript|search|windows)/'
-const MAIN_SERVICES = '^src/main/(claude|git|plugins|chat|pets|theme|terminals|sessions|statusBar|update|vscode|media|sources|settings|schedule|providers)/|^src/main/(settings|appService)\\.ts$'
-const MAIN_IPC = '^src/main/ipc/'
+const MAIN_SERVICES = '^src/main/(accounts|chat|claude|continuity|desk|driving|escalations|folders|git|keyring|knowledge|library|mcp|media|pets|playbooks|plugins|privacy|proactive|providers|residents|schedule|sessions|settings|slack|sources|spelling|statusBar|terminals|theme|update|vscode)/|^src/main/(settings|appService)\\.ts$'
+/** `remote` carries the same calls between machines. */
+const MAIN_IPC = '^src/main/(ipc|remote)/'
+/** Which calls reach another machine: a table that imports nothing of main, read by every layer. */
+const CALL_SCOPES = '^src/main/remote/scopes\\.ts$'
 const MAIN_APP = '^src/main/app/|^src/main/index\\.ts$'
 
 /**
@@ -125,7 +128,7 @@ module.exports = {
       severity: 'error',
       comment: 'Infrastructure (exec, fs, log, pty, store, windows, ...) must not know about services, IPC or the app. Pass what it needs in as a parameter or callback.',
       from: { path: MAIN_INFRA },
-      to: { path: [MAIN_SERVICES, MAIN_IPC, MAIN_APP] },
+      to: { path: [MAIN_SERVICES, MAIN_IPC, MAIN_APP], pathNot: CALL_SCOPES },
     },
     {
       name: 'main-services-below-ipc',

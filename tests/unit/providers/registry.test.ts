@@ -154,6 +154,19 @@ describe('looking for a program', () => {
     expect([probe.mock.calls.length, shown()]).toEqual([2, 'ready'])
   })
 
+  it('what was seen at another path is not said of the program at this one, even when the look at it fails', async () => {
+    let binary = '/old/agy'
+    const { registry, probe, shown } = looking(() => ({ providers: { ...DEFAULT_PROVIDER_PREFS, antigravity: { enabled: true, binary, defaultModel: null } } }))
+    const declared = PROVIDERS.antigravity.capabilities
+    registry.report('antigravity', { ...GONE, version: '1.0.0', models: [], capabilities: { ...declared, chat: null } })
+    binary = '/new/agy'
+    expect(registry.state().providers[1]).toMatchObject({ readiness: 'checking', version: null, models: null, capabilities: declared })
+    await expect(registry.requireFound('antigravity')).resolves.toBeUndefined()
+    probe.mockImplementationOnce(() => Promise.reject(new Error('broke')))
+    await registry.probe('antigravity')
+    expect(shown()).toBe('ready')
+  })
+
   it('after a failed start does not forget that nobody is signed in', async () => {
     const { registry, looks, shown } = looking()
     registry.report('antigravity', { readiness: 'signed-out' })

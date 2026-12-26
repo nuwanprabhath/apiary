@@ -20,11 +20,14 @@ export interface ProviderRegistryDeps {
   changed: (state: ProvidersState) => void
 }
 
+/** What was seen of the program at `path`. */
+interface Seen { path: string | null; report: ProviderReport }
 interface Look { path: string | null; done: Promise<void> }
 
 /** The only way the rest of main reaches a provider, and the one holder of what is known about each. */
 export class ProviderRegistry {
-  private readonly reports = new Map<ProviderId, ProviderReport>()
+  /** Invalidated by the provider's path: what is so of one program says nothing of another. */
+  private readonly reports = new Map<ProviderId, Seen>()
   /** The looks under way. Invalidated by the provider's path: at another one, a new look replaces it. */
   private readonly looking = new Map<ProviderId, Look>()
   constructor(private readonly deps: ProviderRegistryDeps) {}
@@ -35,7 +38,7 @@ export class ProviderRegistry {
   capabilities(id: SessionProvider): ProviderCapabilities {
     if (id === 'unknown') return CAN_NOTHING
     const declared = this.get(id).capabilities
-    const reported = this.reports.get(id)?.capabilities
+    const reported = this.seen(id)?.capabilities
     return reported === undefined ? declared : narrowCapabilities(declared, reported)
   }
 
@@ -84,9 +87,9 @@ export class ProviderRegistry {
 
   /** Refuses a program that is still not there on a second look: its terminal would close before a word was read. */
   async requireFound(id: ProviderId): Promise<void> {
-    if (this.reports.get(id)?.readiness !== 'not-found') return
+    if (this.seen(id)?.readiness !== 'not-found') return
     await this.probe(id)
-    if (this.reports.get(id)?.readiness === 'not-found') throw new Error(notReadyText(id, 'not-found'))
+    if (this.seen(id)?.readiness === 'not-found') throw new Error(notReadyText(id, 'not-found'))
   }
 
   /** The model the person wants new chats of `id` in; null for the program's own choice. */
@@ -95,9 +98,14 @@ export class ProviderRegistry {
   /** The permission mode the person wants chats of `id` to start in; null for the program's own. */
   defaultMode(id: ProviderId): ChatPermissionMode | null { return this.deps.settings().providerOptions[id]?.defaultMode ?? null }
 
+  private seen(id: ProviderId): ProviderReport | undefined {
+    const seen = this.reports.get(id)
+    return seen?.path === this.programPath(id) ? seen.report : undefined
+  }
+
   /** A probe or an engine says what it saw, `signed-out` for one. */
   report(id: ProviderId, seen: ProviderReport): void {
-    this.reports.set(id, { ...this.reports.get(id), ...seen })
+    this.reports.set(id, { path: this.programPath(id), report: { ...this.seen(id), ...seen } })
     this.deps.changed(this.state())
   }
 
@@ -117,18 +125,19 @@ export class ProviderRegistry {
     if (running !== undefined && running.path === path) return running.done
     const look: Look = { path, done: Promise.resolve() }
     this.looking.set(id, look)
+    if (this.reports.has(id) && this.seen(id) === undefined) this.deps.changed(this.state())
     // A look at a newer path answers instead.
     const isCurrent = (): boolean => this.looking.get(id) === look && this.looking.delete(id)
     // An adapter that throws at once is a failed look too.
     look.done = new Promise<Awaited<ReturnType<ProviderAdapter['probe']>>>((resolve) => { resolve(this.get(id).probe()) }).then((found) => {
       if (!isCurrent()) return
-      const stillOut = afterFailure && found.readiness === 'ready' && this.reports.get(id)?.readiness === 'signed-out'
+      const stillOut = afterFailure && found.readiness === 'ready' && this.seen(id)?.readiness === 'signed-out'
       this.report(id, stillOut ? { version: found.version } : found)
     }, (e: unknown) => {
       if (!isCurrent()) return
       log.warn('app', 'could not look for a program', { provider: id, error: errorMessage(e) })
       // Never left on `checking`: it may start, and a real start says what is wrong.
-      if (this.reports.get(id)?.readiness === undefined) this.report(id, { readiness: 'ready' })
+      if (this.seen(id)?.readiness === undefined) this.report(id, { readiness: 'ready' })
     })
     return look.done
   }
@@ -144,7 +153,7 @@ export class ProviderRegistry {
   }
 
   private info(id: ProviderId): ProviderInfo {
-    const seen = this.reports.get(id)
+    const seen = this.seen(id)
     const enabled = this.isEnabled(id)
     const readiness = !this.isSelectable(id) ? 'not-available' : enabled ? seen?.readiness ?? 'checking' : 'off'
     return { id, enabled, readiness, version: seen?.version ?? null, capabilities: this.capabilities(id), models: seen?.models ?? null }

@@ -132,6 +132,56 @@ describe('a permission mode agy refuses', () => {
   })
 })
 
+describe('a choice agy refuses in a running chat', () => {
+  const taking = (method: string, key: string, good: readonly string[]): ScriptedAgy => new ScriptedAgy({
+    [method]: (m, a) => { if (good.includes(String(m.params?.[key]))) a.result(m, {}); else a.error(m, -32602, 'refused') },
+  })
+  const said = (engine: ChatEngine): string => JSON.stringify(state(engine).live)
+
+  it('a mode is not kept, so the chat opens again in the one it has, and the person is told', async () => {
+    const { engine, engines } = await created(taking('session/set_mode', 'modeId', ['default']))
+    engine.setPermissionMode('auto')
+    expect(engines.get(ID)?.permissionMode).toBe('auto')
+    await settle()
+    expect(engines.get(ID)?.permissionMode).toBe('manual')
+    expect(said(engine)).toContain('did not accept the permission mode')
+  })
+
+  it('a model gives way to the last one agy took, also after two refusals in a row', async () => {
+    const { engine, engines } = await created(taking('session/set_config_option', 'value', ['gemini-a']), { model: 'gemini-a' })
+    engine.setModel('gemini-b')
+    engine.setModel('gemini-c')
+    await settle()
+    expect(engines.get(ID)?.model).toBe('gemini-a')
+    expect(said(engine)).toContain('did not accept the model')
+  })
+
+  it('an effort with none before it leaves agy its own', async () => {
+    const { engine, engines } = await created(taking('session/set_config_option', 'value', []))
+    engine.setEffort('low')
+    await settle()
+    expect(engines.get(ID)?.effort).toBeNull()
+  })
+
+  it('a choice made since stands', async () => {
+    const { engine, engines } = await created(taking('session/set_config_option', 'value', ['gemini-c']))
+    engine.setModel('gemini-b')
+    engine.setModel('gemini-c')
+    await settle()
+    expect(engines.get(ID)?.model).toBe('gemini-c')
+    expect(said(engine)).not.toContain('did not accept')
+  })
+
+  it('one that got no answer because agy ended is kept for the next start', async () => {
+    const { engine, engines, agy } = await created(new ScriptedAgy({ 'session/set_config_option': () => {} }))
+    engine.setModel('gemini-b')
+    await settle()
+    await engine.stop()
+    expect(agy.stopped).toBe(true)
+    expect(engines.get(ID)?.model).toBe('gemini-b')
+  })
+})
+
 describe('an existing chat', () => {
   it('the stored model and mode are sent after a load, before any prompt', async () => {
     const agy = new ScriptedAgy()
