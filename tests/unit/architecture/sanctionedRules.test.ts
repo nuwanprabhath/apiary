@@ -81,6 +81,16 @@ const CASES: Record<string, Case> = {
     allowed: { file: 'src/main/claude/trackerAccounts.ts', code: "declare const provider: string\nexport const own = provider === 'claude'" },
     outside: { file: 'src/main/app/x.ts', code: "import { UTILITY_PROVIDER } from '@shared/domain/provider'\ndeclare const id: string\nexport const bin = null ?? 'claude'\nexport const ours = id === UTILITY_PROVIDER" },
   },
+  'windows-come-forward-by-raise': {
+    // The menu's New Session in Folder, before it was mended; the update check still did it in 2.1.0.
+    bad: { file: 'src/main/app/newSessionPicker.ts', code: 'declare const last: { show(): void }\nlast.show()' },
+    alsoBad: [
+      { file: 'src/main/app/appMenu.ts', code: 'declare const windowManager: { front(): { show(): void } | null }\nwindowManager.front()?.show()' },
+      { file: 'src/main/windows/tabRegistry.ts', code: 'declare const target: { restore(): void }\ntarget.restore()' },
+    ],
+    allowed: { file: 'src/main/windows/appWindows.ts', code: 'declare const win: { restore(): void }\nwin.restore()' },
+    outside: { file: 'src/main/app/backgroundWork.ts', code: "import { Notification } from 'electron'\nnew Notification({ title: 'a' }).show()" },
+  },
   'acp-names-no-agent': {
     bad: { file: 'src/main/providers/acp/acpEngine.ts', code: "const e = new Error('Antigravity did not answer')\nvoid e" },
     alsoBad: [

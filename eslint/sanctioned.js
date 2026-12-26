@@ -247,6 +247,22 @@ export const SANCTIONED = [
       'The next agent compiles, and a comparison with an id treats it as "not Claude" in silence.',
   },
   {
+    name: 'windows-come-forward-by-raise',
+    kind: 'syntax',
+    files: MAIN,
+    // A notification is made and shown in one breath: it is no window.
+    selectors: ["CallExpression[arguments.length=0][callee.property.name=/^(?:show|showInactive|restore|moveTop)$/]:not([callee.object.type='NewExpression'])"],
+    allow: [
+      'src/main/windows/appWindows.ts',
+      // Shows a window the first time, unless the run is headless.
+      'src/main/windows/windowManager.ts',
+    ],
+    description: 'A window comes to the front through raiseWindow alone.',
+    message:
+      'Use `raiseWindow(win)` (src/main/windows/appWindows.ts): it restores a minimised window and leaves a hidden one hidden. ' +
+      '`show()` on a window a headless run keeps off the screen puts it on the screen of whoever is working at this machine.',
+  },
+  {
     name: 'claude-sign-in-never-read',
     kind: 'syntax',
     files: SRC,

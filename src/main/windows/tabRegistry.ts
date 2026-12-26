@@ -1,4 +1,5 @@
 import type { BrowserWindow } from 'electron'
+import { raiseWindow } from './appWindows'
 import { windowNumberInUrl } from './windowUrl'
 import { IPC } from '@shared/api'
 import type { OpenTab } from '@shared/domain/tabs'
@@ -64,8 +65,7 @@ export class TabRegistry {
 export function focusTab(windows: BrowserWindow[], windowNumber: number, key: string): boolean {
   const target = windows.find((w) => !w.isDestroyed() && windowNumberInUrl(w) === windowNumber)
   if (target === undefined) return false
-  if (target.isMinimized()) target.restore()
-  target.focus()
+  raiseWindow(target)
   sendEvent(target.webContents, IPC.selectTab, key)
   return true
 }

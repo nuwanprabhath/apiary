@@ -20,6 +20,8 @@ export class FakeWindow extends EventEmitter {
   readonly webContents: FakeContents
   /** Its page has drawn, so it can be told things and hold a dialog. */
   drawn = false
+  /** Kept off the screen, as a headless run keeps its own. */
+  hidden = false
   constructor() {
     super()
     made += 1
@@ -34,7 +36,7 @@ export class FakeWindow extends EventEmitter {
   }
 
   focus(): void { this.emit('focus') }
-  show(): void { this.emit('focus') }
+  show(): void { this.hidden = false; this.emit('focus') }
   close(): void {
     open.splice(open.indexOf(this), 1)
     this.emit('closed')
@@ -45,6 +47,6 @@ export class FakeWindow extends EventEmitter {
   isMaximized(): boolean { return false }
   isFullScreen(): boolean { return false }
   isMinimized(): boolean { return false }
-  isVisible(): boolean { return true }
+  isVisible(): boolean { return !this.hidden }
   isDestroyed(): boolean { return !open.includes(this) }
 }

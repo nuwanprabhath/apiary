@@ -64,6 +64,8 @@ const newSession = (): MenuItemConstructorOptions =>
   must((must(set.mock.lastCall)[0].find((m) => m.label === 'File')?.submenu as MenuItemConstructorOptions[]).find((i) => /New Session/.test(i.label ?? '')))
 const choices = (): (string | undefined)[] | undefined => (newSession().submenu as MenuItemConstructorOptions[] | undefined)?.map((i) => i.label)
 const click = (item: MenuItemConstructorOptions | undefined): void => { item?.click?.(null as never, undefined, null as never) }
+const checkForUpdates = (): MenuItemConstructorOptions =>
+  must(must(set.mock.lastCall)[0].flatMap((m) => m.submenu as MenuItemConstructorOptions[]).find((i) => i.label === 'Check for Updates...'))
 const started = (win: FakeWindow): unknown[] => win.webContents.sent.filter((s) => s.channel === IPC.newSessionStarted.channel).flatMap((s) => s.args)
 
 beforeEach(() => { vi.clearAllMocks() })
@@ -118,5 +120,14 @@ describe('File > New Session in Folder with a remote window in front', () => {
     await vi.waitFor(() => { expect(started(must(opened[0]))).toHaveLength(1) })
     expect(started(remote)).toHaveLength(0)
     expect(drawn).toBe(true)
+  })
+})
+
+describe('Check for Updates', () => {
+  it('leaves a window off the screen that a run keeps there', () => {
+    const win = menuOf(agents(['claude'])).open()
+    win.hidden = true
+    click(checkForUpdates())
+    expect(win.isVisible()).toBe(false)
   })
 })

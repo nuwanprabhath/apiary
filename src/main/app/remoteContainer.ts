@@ -20,6 +20,7 @@ import { CallbackPorts } from '../remote/signInCallback'
 import type { VsCodeService } from '../vscode/vscodeService'
 import type { WindowManager } from '../windows/windowManager'
 import type { WindowLayoutRecord } from '../windows/sessionLayoutStore'
+import { raiseWindow } from '../windows/appWindows'
 import { broadcast } from '../windows/broadcast'
 import { sendEvent } from '../windows/sendEvent'
 
@@ -153,9 +154,7 @@ export function createRemoteConnecting(inputs: ConnectingInputs, outside: Connec
   const remoteWindows = new RemoteWindows((id) => webContents.fromId(id) ?? null, bridge, {
     raise: (id) => {
       const win = windowOf(id)
-      if (win === undefined) return
-      if (win.isMinimized()) win.restore()
-      win.focus()
+      if (win !== undefined) raiseWindow(win)
     },
     isFocused: (id) => windowOf(id)?.isFocused() === true,
   })

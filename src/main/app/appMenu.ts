@@ -2,6 +2,7 @@ import { Menu } from 'electron'
 import { IPC } from '@shared/api'
 import type { RemoteHost } from '@shared/domain/remote'
 import { broadcast, registerBroadcastTargets } from '../windows/broadcast'
+import { raiseWindow } from '../windows/appWindows'
 import { sendEvent } from '../windows/sendEvent'
 import { fireAndForget } from '../log/fireAndForget'
 import { buildMenu } from './menu'
@@ -37,7 +38,8 @@ export function installAppMenu(container: Container, actions: AppMenuActions): v
       () => windowManager.create(),
       () => {
         // A manual check shows its answer, "up to date" and errors included.
-        windowManager.front()?.show()
+        const front = windowManager.front()
+        if (front !== null) raiseWindow(front)
         if (updater !== null) fireAndForget(updater.check({ manual: true }), 'update')
       },
       () => sendEvent(windowManager.front()?.webContents, IPC.toggleSidebar),
