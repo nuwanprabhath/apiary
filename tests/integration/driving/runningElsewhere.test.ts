@@ -62,7 +62,10 @@ beforeEach(async () => {
   home = realpathSync(mkdtempSync(join(tmpdir(), 'apiary-running-')))
   const work = join(home, 'work')
   for (const dir of [work, join(home, 'program'), join(home, '.claude', 'projects')]) mkdirSync(dir, { recursive: true })
-  const { binary } = antigravityKit.install(join(home, 'program'))
+  const program = antigravityKit.install(join(home, 'program'))
+  const { binary } = program
+  // One it does not have, it forgets: the chat goes on under a new id, and the terminal ends.
+  antigravityKit.store(program, home, [AGY, AGY_TOO].map((id) => ({ id, cwd: work, title: id, updatedAtMs: 1, turns: [{ you: 'Hello', agent: 'Hello.' }] })))
   built = buildServices({
     configRoot: join(home, '.claude'), dbPath: join(home, 'apiary.db'), homeDir: home, claudeBin: join(home, 'no-claude'),
     accountsOutside: { exec: async () => '', platform: 'linux' },

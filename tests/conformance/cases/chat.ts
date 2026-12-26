@@ -123,6 +123,8 @@ export const CHAT_CASES: readonly ConformanceCase[] = [
       fake.script([[{ say: 'One moment.' }, { hold: 'turn' }]])
       const id = await newChat(world, kit)
       await sayUntil(world, fake, id, 'First', 'turn')
+      // The program is there before Apiary has read what it said on the way.
+      await expect.poll(() => JSON.stringify(chatOf(world, id))).toContain('One moment.')
       world.c.chat.send(id, 'And second')
       await expect.poll(() => JSON.stringify([chatOf(world, id).queued, chatOf(world, id).live])).toContain('And second')
       expect(chatOf(world, id).status).toBe('busy')
