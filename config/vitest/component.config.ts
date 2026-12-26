@@ -31,6 +31,8 @@ export default defineConfig({
   test: {
     include: ['tests/component/**/*.test.tsx'],
     sequence: { sequencer: EvenShards },
+    // Vitest keeps one core back; on GitHub's machines of four, using it takes a fifth off the time.
+    ...(process.env.CI ? { maxWorkers: 4 } : {}),
     setupFiles: ['tests/component/setup.ts'],
     // Screenshots of every UI scenario state, for `npm run ui:review` (which sets this); a plain run
     // audits every state and saves only the screenshot of a state that fails (tests/component/ui/review.ts).
@@ -50,8 +52,7 @@ export default defineConfig({
     // overflowed the stack and took over a second, the entire default timeout, so the retry that
     // would have found the element never ran. No DOM dump, and a timeout with room for retries.
     env: { DEBUG_PRINT_LIMIT: '0' },
-    // Every mount and most assertions poll at least once, and Vitest's own 50 ms was a third of a short test.
-    expect: { poll: { timeout: 5000, interval: 10 } },
+    expect: { poll: { timeout: 5000 } },
     browser: {
       enabled: true,
       // Vitest 4+ moved the browser provider out into its own package; `instances` replaces the
