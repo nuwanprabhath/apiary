@@ -7,6 +7,7 @@ import { realpathSync } from 'node:fs'
 import { searchForWorkspaceRoot } from 'vite'
 import { mouse, emulateMedia, ownFrame, browserAnswers } from '../../tests/component/commands'
 import { followRequest, runWatch } from '../../tests/component/runWatch'
+import { EvenShards } from '../../tests/component/evenShards'
 
 /**
  * Component tests: the renderer in real Chromium (Vitest browser mode, Playwright provider)
@@ -29,6 +30,7 @@ export default defineConfig({
   server: { fs: { allow: [searchForWorkspaceRoot(ROOT), realpathSync(fromRoot('node_modules'))] } },
   test: {
     include: ['tests/component/**/*.test.tsx'],
+    sequence: { sequencer: EvenShards },
     setupFiles: ['tests/component/setup.ts'],
     // Screenshots of every UI scenario state, for `npm run ui:review` (which sets this); a plain run
     // audits every state and saves only the screenshot of a state that fails (tests/component/ui/review.ts).

@@ -58,8 +58,10 @@ export default defineConfig({
           // (294 s serial, 128 s on 4 workers, on an M-series Mac). Half the cores keeps the
           // contention down, and a poll waits up to 5 s, as in the component project: a chat
           // clause's first turn overran the 1 s default under load.
+          // GitHub's machines have four cores and nothing else to do, and most of a file's time is
+          // waiting for a program: a worker on each takes 115 s where two took 230.
           fileParallelism: true,
-          maxWorkers: '50%',
+          maxWorkers: process.env.CI ? '100%' : '50%',
           // Its own group, after unit's: Vitest runs one group's projects with one worker count.
           sequence: { groupOrder: 1 },
           expect: { poll: { timeout: 5000 } },
