@@ -2,6 +2,9 @@
 // Measures the test suite: wall time, test count and per-file / per-test durations for each layer.
 //
 //   node .claude/skills/prune-tests/measure.mjs <label> [unit integration component e2e coverage]
+//   node .claude/skills/prune-tests/measure.mjs <label> --runs <id>[,<id>…]
+//
+// `--runs` starts nothing: it reads finished `npm run test:ci` runs of one commit from GitHub.
 //
 // Runs the layers one after another (never in parallel: they would slow each other and the numbers
 // would mean nothing), each with a JSON reporter, and writes `.agent-reports/test-stats/<label>/`:
@@ -10,11 +13,13 @@
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync, existsSync, copyFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { fromRun, meanOf } from './ciRun.mjs'
 
 const ROOT = process.cwd()
 const [label, ...asked] = process.argv.slice(2)
-if (!label) { console.error('usage: measure.mjs <label> [unit integration component e2e coverage]'); process.exit(2) }
-const layers = asked.length > 0 ? asked : ['unit', 'integration', 'component', 'e2e', 'coverage']
+if (!label) { console.error('usage: measure.mjs <label> [unit integration component e2e coverage] | <label> --runs <id>[,<id>…]'); process.exit(2) }
+const runIds = asked[0] === '--runs' ? (asked[1] ?? '').split(',').filter(Boolean) : []
+const layers = runIds.length > 0 ? [] : asked.length > 0 ? asked : ['unit', 'integration', 'component', 'e2e', 'coverage']
 const out = join(ROOT, '.agent-reports', 'test-stats', label)
 mkdirSync(out, { recursive: true })
 
@@ -103,6 +108,19 @@ for (const layer of layers) {
   if (result.status !== 0) writeFileSync(join(out, `${layer}.tail.txt`), result.tail)
 }
 
+if (runIds.length > 0) {
+  const runs = runIds.map(fromRun)
+  summary.machine = `GitHub's Linux machines (${String(runs.length)} run${runs.length === 1 ? '' : 's'}: ${runIds.join(', ')})`
+  // The commit a run was started from: `test:ci` puts one of its own on top.
+  summary.commit = spawnSync('git', ['rev-parse', '--short', `${runs[0].commit}^`], { encoding: 'utf8' }).stdout.trim() || summary.commit
+  summary.dirty = false
+  for (const [layer, { files, ...numbers }] of Object.entries(meanOf(runs))) {
+    summary.layers[layer] = { ...numbers, files: files.length }
+    writeFileSync(join(out, `${layer}.files.json`), JSON.stringify(files, null, 1))
+    console.log(`${layer}: slowest machine ${numbers.seconds.toFixed(0)} s, all ${numbers.machineSeconds.toFixed(0)} s (${numbers.each.join(', ')}), ${String(numbers.tests)} tests (${String(numbers.failed)} failed)`)
+  }
+}
+
 writeFileSync(summaryPath, JSON.stringify(summary, null, 1))
 
 // The slowest files and tests per layer: where a minute is most likely to be won.
@@ -112,7 +130,7 @@ for (const layer of Object.keys(summary.layers)) {
   if (!existsSync(p)) continue
   const files = JSON.parse(readFileSync(p, 'utf8'))
   lines.push(`## ${layer}`, '', '| File | s | tests |', '| --- | ---: | ---: |')
-  for (const f of [...files].sort((a, b) => b.seconds - a.seconds).slice(0, 25)) lines.push(`| ${f.file} | ${f.seconds.toFixed(1)} | ${f.tests.length} |`)
+  for (const f of [...files].sort((a, b) => b.seconds - a.seconds).slice(0, 25)) lines.push(`| ${f.file} | ${f.seconds.toFixed(1)} | ${f.count ?? f.tests.length} |`)
   lines.push('', '| Test | s |', '| --- | ---: |')
   for (const t of files.flatMap((f) => f.tests.map((x) => ({ ...x, file: f.file }))).sort((a, b) => b.seconds - a.seconds).slice(0, 25)) lines.push(`| ${t.file} › ${t.name} | ${t.seconds.toFixed(1)} |`)
   lines.push('')

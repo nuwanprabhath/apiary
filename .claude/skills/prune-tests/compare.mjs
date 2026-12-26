@@ -38,7 +38,8 @@ for (const layer of ['unit', 'integration', 'component', 'e2e']) {
   if (!x || !y) continue
   totalA += x.seconds; totalB += y.seconds
   out.push(`## ${layer}`, '', `| | ${a} | ${b} | change |`, '| --- | ---: | ---: | ---: |',
-    row('wall time', x.seconds, y.seconds, s),
+    row(x.machines > 1 ? 'slowest machine' : 'wall time', x.seconds, y.seconds, s),
+    ...(x.machines > 1 ? [row(`all ${String(x.machines)} machines`, x.machineSeconds, y.machineSeconds, s)] : []),
     row('tests', x.tests, y.tests), row('files', x.files, y.files),
     row('lines of test code', testLines(A, layer), testLines(B, layer)),
     row('failed', x.failed, y.failed), '')
