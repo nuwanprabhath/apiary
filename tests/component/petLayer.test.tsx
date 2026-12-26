@@ -329,7 +329,7 @@ describe('pets', () => {
   it('when a session finishes, a pet runs under its pane and points at it', { timeout: 30_000 }, async () => {
     const { fake } = await renderApp()
     const { key, pane } = await openPane(fake)
-    out(fake)
+    outBeside(fake, pane)
     await expect.element(page.getByTestId('pet')).toBeVisible()
     claudeIs(fake, key, 'running')
     // The brain has to see Claude working before it can see it stop.
@@ -345,7 +345,9 @@ describe('pets', () => {
   it('every so often the pets put on a scene together', { timeout: 60_000 }, async () => {
     quickBrain({ sceneEveryMs: [1500, 2000] })
     const { fake } = await renderApp()
-    out(fake, { pets: [fakePet('a', { size: 44 }), fakePet('b', { size: 44 })] })
+    // Near each other: they walk to where the scene is, at their own pace.
+    const near = (at: number) => ({ size: 44 as const, place: { region: 'bar' as const, at } })
+    out(fake, { pets: [fakePet('a', near(0.45)), fakePet('b', near(0.5))] })
     const SCENE = new Set(['catch', 'tennis', 'carry', 'eat', 'drink', 'fish', 'read', 'drive', 'climb', 'parachute'])
     await expect.poll(() => [...document.querySelectorAll('[data-testid="pet"] .pet-sprite')].some((s) => SCENE.has(s.getAttribute('data-activity') ?? '')), { timeout: 50_000 }).toBe(true)
   })
