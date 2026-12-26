@@ -64,7 +64,8 @@ export default defineConfig({
           maxWorkers: process.env.CI ? '100%' : '50%',
           // Its own group, after unit's: Vitest runs one group's projects with one worker count.
           sequence: { groupOrder: 1 },
-          expect: { poll: { timeout: 5000 } },
+          // Looked at every 15 ms, not every 50: a test that drives a program polls about five times.
+          expect: { poll: { timeout: 5000, interval: 15 } },
           // At Vitest's 5 s default, tests that drive a real process timed out a few per full run.
           testTimeout: 20_000,
         },

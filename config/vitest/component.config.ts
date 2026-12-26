@@ -50,7 +50,8 @@ export default defineConfig({
     // overflowed the stack and took over a second, the entire default timeout, so the retry that
     // would have found the element never ran. No DOM dump, and a timeout with room for retries.
     env: { DEBUG_PRINT_LIMIT: '0' },
-    expect: { poll: { timeout: 5000 } },
+    // Every mount and most assertions poll at least once, and Vitest's own 50 ms was a third of a short test.
+    expect: { poll: { timeout: 5000, interval: 10 } },
     browser: {
       enabled: true,
       // Vitest 4+ moved the browser provider out into its own package; `instances` replaces the
