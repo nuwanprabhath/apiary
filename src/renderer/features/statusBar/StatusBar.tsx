@@ -11,6 +11,7 @@ import { WindowButtons } from './WindowButtons'
 import { useAppWindows } from '../../state/appWindowsStore'
 import { useAccountUsageItems } from './useAccountUsageItems'
 import { useActivities } from '../../state/activityStore'
+import { pluginSection } from '../../state/agentSection'
 import { ResidentBadges, useHasResidents, useResidentBarMenuItems } from '../residents'
 import { type StatusBarTier, useStatusBarSize } from '../../state/statusBarSize'
 import { LARGE_TEXT_FROM, residentSizesFor } from '../../state/residentSizes'
@@ -32,7 +33,7 @@ function barStyle(height: number, tier: StatusBarTier): CSSProperties {
 }
 
 interface Props {
-  /** Opens Settings at a section — the dashboard's "Settings…" goes to Plugins. */
+  /** Opens Settings at a section — a dashboard's "Settings…" goes where its plugin's settings are. */
   onOpenSettings: (section: string) => void
   /** Drawn even with no items: pets are out and stand on it. */
   keep?: boolean
@@ -129,7 +130,7 @@ export function StatusBar({ onOpenSettings, keep = false }: Props): JSX.Element 
           panel={panel.data}
           onClose={() => { setPanel(null) }}
           onRefresh={() => { refreshStatusBarItem(panel.item.pluginId) }}
-          onOpenSettings={() => { setPanel(null); onOpenSettings('plugins') }}
+          onOpenSettings={() => { setPanel(null); onOpenSettings(pluginSection(panel.item.pluginId)) }}
         />
       )}
     </footer>

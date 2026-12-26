@@ -4,6 +4,7 @@ import type { NewSessionInfo, ProjectNode, SessionNode } from '@shared/types'
 import { findSessionById } from '@shared/treeWalk'
 import { useOpensInChat } from '../../state/agentSettings'
 import { onceListed } from '../../state/sessionArrival'
+import { askForSurface } from '../../state/surfaceAsk'
 import { treeStore } from '../../state/treeStore'
 import { fireAndForget } from '../../ui/fireAndForget'
 import { useWorkspaceDispatch } from './workspaceContext'
@@ -34,7 +35,7 @@ export function usePendingSessions(): {
       if (info.ptyId === asPtyId(id)) {
         dispatch({ type: 'resumed/add', key: id })
         dispatch({ type: 'tab/showView', key: id, view: 'terminal' })
-      }
+      } else askForSurface(id, 'chat')
       opened?.()
     }
     const session = findSessionById(nodes, id)

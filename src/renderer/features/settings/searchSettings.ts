@@ -1,9 +1,9 @@
 import type { PluginInfoPayload } from '@shared/api'
 import type { ProviderInfo } from '@shared/domain/provider'
 import { PROVIDERS } from '@shared/providers'
-import { agentSection } from '../../state/agentSection'
+import { agentOfMeter, agentSection } from '../../state/agentSection'
 import { agentWords } from './agentEntries'
-import { agentOfMeter, shownFields } from './agentPages'
+import { shownFields } from './agentPages'
 import { isThisMachineOnly, SEARCH_ENTRIES, type SettingEntry } from './settingsIndex'
 import { isLinux } from '../../ui/platform'
 

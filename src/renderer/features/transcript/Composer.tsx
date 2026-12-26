@@ -17,6 +17,7 @@ import { ComposerActions } from './ComposerActions'
 import { useChatChoices, type ChatChoices } from './useChatChoices'
 import { useComposerHeight } from './useComposerHeight'
 import { useComposerSend } from './useComposerSend'
+import { useAskedFocus } from './useAskedFocus'
 import { useTakeCarriedDraft } from './useTakeCarriedDraft'
 import { useRequestedSend } from './useRequestedSend'
 import { PlaybooksChip } from './PlaybooksChip'
@@ -138,6 +139,7 @@ export function Composer({
   const playbooks = useHasPlaybooks(chatMode)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   useTakeCarriedDraft(session.sessionId, setText, textareaRef)
+  useAskedFocus(session.sessionId, textareaRef)
   const fold = useComposerFold(textareaRef, columnId)
   const { collapsed, inputId } = fold
   // Sees Up/Down/Enter/Escape first.

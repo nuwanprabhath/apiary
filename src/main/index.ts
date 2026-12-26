@@ -18,6 +18,7 @@ import { warnOfAccountFolder } from './accounts/inheritedFolder'
 import { resolveConfigRoot } from './app/config'
 import { createContainer } from './app/container'
 import { startBackgroundWork } from './app/backgroundWork'
+import { systemNotifier } from './app/systemNotification'
 import { firstScan } from './app/firstScan'
 import { pickFolderOver } from './app/newSessionPicker'
 import { shutdownApp } from './app/shutdown'
@@ -344,7 +345,7 @@ async function start(): Promise<void> {
   if (updater !== null) fireAndForget(updater.restorePreviousInstall(), 'update')
   await signInsUnlocked
   if (isQuitting()) return
-  disposeBackground = startBackgroundWork(container)
+  disposeBackground = startBackgroundWork(container, systemNotifier(env.headless))
   continuity = container.continuity
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length > 0) return

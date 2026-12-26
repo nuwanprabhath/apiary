@@ -3,7 +3,7 @@ import type { TabView } from '@shared/domain/tabs'
 import { PROVIDERS } from '@shared/providers'
 import type { SessionNode } from '@shared/types'
 import { useCapabilities, useOffAgent } from '../../state/providersStore'
-import { askForTerminal, endTerminalAsk } from '../../state/terminalAsk'
+import { askForSurface, endSurfaceAsk } from '../../state/surfaceAsk'
 
 interface Props {
   session: SessionNode
@@ -35,7 +35,7 @@ export function ViewToggle({ session, view, hasTerminal, onView: setView, handof
       <button
         type="button" className="view-toggle-segment" data-testid="view-transcript"
         data-active={view === 'transcript'} aria-pressed={view === 'transcript'}
-        onClick={() => { endTerminalAsk(session.sessionId); onView('transcript') }}
+        onClick={() => { endSurfaceAsk(session.sessionId); onView('transcript') }}
       >
         Chat
       </button>
@@ -43,7 +43,7 @@ export function ViewToggle({ session, view, hasTerminal, onView: setView, handof
         <button
           type="button" className="view-toggle-segment" data-testid="view-terminal"
           data-active={view === 'terminal'} aria-pressed={view === 'terminal'}
-          onClick={() => { askForTerminal(session.sessionId); onView('terminal') }}
+          onClick={() => { askForSurface(session.sessionId, 'terminal'); onView('terminal') }}
         >
           <span className="live-dot" data-testid="session-live-dot" aria-label="running" />
           Terminal

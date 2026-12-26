@@ -10,7 +10,7 @@ import { agentText } from '@shared/providers'
 import { useEffective } from '../../state/agentSettings'
 import { useCapabilities, useOffAgent } from '../../state/providersStore'
 import { useChat, answerChatRequest } from '../../state/chatStore'
-import { endTerminalAsk, useTerminalAsked } from '../../state/terminalAsk'
+import { endSurfaceAsk, useSurfaceAsked } from '../../state/surfaceAsk'
 import type { NewSessionInfo, SessionNode } from '@shared/types'
 import type { Column, OpenTab } from '../../state/columns'
 import { Transcript, Composer } from '../transcript'
@@ -52,8 +52,8 @@ function useShowsChat(provider: SessionProvider, chat: ChatState | null, running
 /** A tab's agent terminal; Ctrl+Z asks first only where the tab's agent would be suspended by it. */
 function AgentTerminal({ tabKey, ptyId, testId, visible }: { tabKey: string; ptyId: PtyId; testId: string; visible: boolean }): JSX.Element {
   const provider = useWorkspaceSelector((s) => tabProvider(s, tabKey))
-  const asked = useTerminalAsked(tabKey)
-  const taken = useCallback(() => { endTerminalAsk(tabKey) }, [tabKey])
+  const asked = useSurfaceAsked(tabKey, 'terminal')
+  const taken = useCallback(() => { endSurfaceAsk(tabKey) }, [tabKey])
   return (
     <TerminalView
       ptyId={ptyId}

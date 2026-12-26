@@ -36,10 +36,6 @@ export function shownFields({ id, enabled, capabilities }: ProviderInfo, pages: 
 const fieldOf = <K extends ProviderField['kind']>(id: ProviderId, kind: K): Extract<ProviderField, { kind: K }> | undefined =>
   PROVIDERS[id].fields.find((f): f is Extract<ProviderField, { kind: K }> => f.kind === kind)
 
-/** The agent whose page holds a plugin's settings, for the usage meters; null for one that stays in Plugins. */
-export const agentOfMeter = (pluginId: string): ProviderId | null =>
-  PROVIDER_IDS.find((id) => fieldOf(id, 'meter')?.pluginId === pluginId) ?? null
-
 /** The agent whose accounts Apiary keeps. */
 export const ACCOUNTS_AGENT: ProviderId | null = PROVIDER_IDS.find((id) => fieldOf(id, 'accounts') !== undefined) ?? null
 
