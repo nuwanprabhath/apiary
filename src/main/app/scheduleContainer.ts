@@ -11,7 +11,7 @@ import { loginShell } from '../exec/loginShell'
 import type { ProviderRegistry } from '../providers/registry'
 import type { PtyManager } from '../pty/ptyManager'
 import { AUTO_CONTINUE_KEY, autoContinueOf } from '@shared/autoContinue'
-import { PROVIDERS } from '@shared/providers'
+import { keepsOwnFiles, PROVIDERS } from '@shared/providers'
 import { effective, type ProviderOptionsMap, type SharedChoices } from '@shared/settings/providerOptions'
 import { ignoreErrors } from '@shared/ignoreErrors'
 import { fireAndForget } from '../log/fireAndForget'
@@ -256,7 +256,7 @@ async function deliver(
   const chat = o.chat.state(sessionId)
   if (chat !== null && chat.status !== 'exited') { o.chat.send(sessionId, text); return }
   // Claude's terminals are found by its pid files; another provider's by what Apiary matched them to.
-  const terminal = o.providerOf(sessionId) === 'claude'
+  const terminal = keepsOwnFiles(o.providerOf(sessionId))
     ? ptysOnSession(o.service.pty, o.configRoot, o.accounts, sessionId)[0]
     : o.chat.terminalsOf(sessionId)[0]
   if (terminal !== undefined) {

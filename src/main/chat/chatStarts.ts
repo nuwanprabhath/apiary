@@ -27,8 +27,6 @@ export interface ChatStartsDeps extends TerminalsOfDeps {
   chats: ChatManager
   pty: PtyManager
   resolver: SessionResolver
-  /** Claude Code's config root, for its settings (`chatStartMode`). */
-  configRoot: string
   accounts: LaunchAccounts
   /** Looked at before every start on an existing session: is it open in a program Apiary did not start? */
   running: Pick<RunningSessions, 'look'>
@@ -112,7 +110,7 @@ export class ChatStarts {
   }
 
   private async startExisting(adapter: ProviderAdapter, sessionId: SessionId, opts: ExistingChat): Promise<ChatState> {
-    const { chats, pty, configRoot, providers } = this.deps
+    const { chats, pty, providers } = this.deps
     const inTerminal = terminalsOfSession(this.deps, sessionId).length > 0
     if (inTerminal) {
       if (!opts.takeOver) throw new Error('This session is running in its terminal')
@@ -128,7 +126,7 @@ export class ChatStarts {
       const results = await Promise.all(terminals.map((id) => pty.killAndWait(id)))
       if (results.includes('alive')) throw new Error("The session's terminal did not stop")
     }
-    const permissionMode = opts.permissionMode ?? startMode(providers, adapter, configRoot, cwd)
+    const permissionMode = opts.permissionMode ?? startMode(providers, adapter, cwd)
     const extra = await playbookExtra(this.deps.providers, adapter.id, () => this.deps.playbooks.prepare(cwd, sessionId))
     const policy = await policyOption(this.deps.launchPolicy, sessionId)
     await chats.ended(sessionId)
@@ -150,7 +148,7 @@ export class ChatStarts {
    * the chat resumes it.
    */
   async startNew(folder: string, opts: NewChat = {}): Promise<ChatState> {
-    const { chats, resolver, accounts, configRoot, providers } = this.deps
+    const { chats, resolver, accounts, providers } = this.deps
     const adapter = providers.get(opts.provider ?? 'claude')
     providers.requireEnabled(adapter.id)
     const chat = requireChat(adapter)
@@ -159,7 +157,7 @@ export class ChatStarts {
     if (!existsSync(cwd)) throw new Error(`The folder no longer exists: ${cwd}`)
     // Refused before there is an id to mark: an investigation never runs unguarded.
     if (opts.investigate === true) requireInvestigation(providers, adapter.id)
-    const permissionMode = opts.permissionMode ?? startMode(providers, adapter, configRoot, cwd)
+    const permissionMode = opts.permissionMode ?? startMode(providers, adapter, cwd)
     if (chat.create !== null) {
       // Its restrictions are found by a session id nobody has yet.
       if (opts.investigate === true) throw new Error(`${PROVIDERS[adapter.id].text.label} cannot run an investigation`)
@@ -200,11 +198,11 @@ export class ChatStarts {
    * It runs under the parent's account and restrictions.
    */
   async startFork(parent: SessionId): Promise<ChatState> {
-    const { chats, accounts, configRoot, providers } = this.deps
+    const { chats, accounts, providers } = this.deps
     const adapter = await this.openable(parent)
     requireFork(this.deps.providers, adapter.id, 'chat')
     const cwd = this.folderOf(parent)
-    const permissionMode = startMode(providers, adapter, configRoot, cwd)
+    const permissionMode = startMode(providers, adapter, cwd)
     if (requireChat(adapter).create !== null) return this.create(adapter, cwd, { permissionMode }, parent)
     const sessionId = asSessionId(randomUUID())
     const account = accountFor(adapter, () => accounts.accountOf(parent))

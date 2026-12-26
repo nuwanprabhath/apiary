@@ -111,7 +111,7 @@ describe('starting a Claude session', () => {
     }
     expect(without.spawned[0]).toMatchObject({ cwd: dir, tui: true })
     expect(without.spawned[0]?.command).toMatch(/^exec claude .*\/playbooks\.json/)
-    expect(without.spawned[0]).not.toHaveProperty('provider')
+    expect(without.spawned[0]).toMatchObject({ provider: 'claude' })
   })
 
   it('resumes and forks with the command it always had', async () => {

@@ -1,5 +1,6 @@
 import type { PetPatch, PetPlace, PetRecord, PetsState } from '@shared/pets/state'
 import type { VoiceContext } from '@shared/pets/prompt'
+import { helpersReadFreely } from '@shared/providers'
 import { createIpcStore } from './createIpcStore'
 import { currentActiveTabs } from './activeTabsStore'
 import { background, bestEffort, surface } from './policy'
@@ -70,7 +71,7 @@ const claudeActionsStore = createIpcStore<ReadonlyMap<string, string>>({
   initial: new Map(),
   equal: sameActions,
   fetch: async () => {
-    const running = (await currentActiveTabs()).filter((t) => t.status === 'running' && t.provider === 'claude').map((t) => t.key)
+    const running = (await currentActiveTabs()).filter((t) => t.status === 'running' && helpersReadFreely(t.provider)).map((t) => t.key)
     if (running.length === 0) return new Map()
     return new Map((await window.apiary.petClaudeActions(running)).map((a) => [a.key, a.action]))
   },

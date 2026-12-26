@@ -252,7 +252,7 @@ export function createServices(options: ServicesOptions): Services {
   const { registry: providers, conversations, onStateChanged } = createProviders({
     choices, store, journalsDir, isolation: options.isolation ?? null,
     agents: builtInAgents({
-      source, accounts, usage, oneShot, bin: () => terminals.getClaudeBin(), endRuns: () => claudeRuns.close(),
+      source, accounts, configRoot: options.configRoot, usage, oneShot, bin: () => terminals.getClaudeBin(), endRuns: () => claudeRuns.close(),
       spawn: options.chatSpawn, configRootFor: (account) => accounts.configRootFor(account), running: claudesRunning(options.detectLive, configRoots),
     }),
     textReplaced: async (id) => { await search.forget(id); options.onTextReplaced?.(id) },
@@ -300,7 +300,7 @@ export function createServices(options: ServicesOptions): Services {
   const chat: ChatService = new ChatService({
     chats, pty, resolver, store, terminals, transcripts, accounts, providers, conversations, aside: oneShot,
     sessionAccountsChanged: () => { options.onSessionAccountsChanged?.() },
-    configRoot: options.configRoot, terminalsOn: (sessionId) => ptysOnSession(pty, options.configRoot, accounts, sessionId),
+    terminalsOn: (sessionId) => ptysOnSession(pty, options.configRoot, accounts, sessionId),
     attachments: options.chat?.attachments ?? new WindowAttachments(() => null),
     announce: options.chat?.announce ?? (() => {}),
     activityChanged: options.chat?.activityChanged ?? (() => {}),

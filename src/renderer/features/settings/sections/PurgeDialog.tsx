@@ -1,7 +1,7 @@
 import { type JSX, useState } from 'react'
 import type { PurgeItem, PurgeRequest, PurgeResult } from '@shared/domain/privacy'
 import type { SessionProvider } from '@shared/domain/ids'
-import { PROVIDERS } from '@shared/providers'
+import { keepsOwnFiles, PROVIDERS } from '@shared/providers'
 import { useProvidersInUse } from '../../../state/providersStore'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Modal } from '../../../ui/Modal'
@@ -39,7 +39,7 @@ function size(bytes: number): string {
 export const labelOf = (key: PurgeItem | 'slackPosts'): string => (key === 'slackPosts' ? 'Regent’s Slack posts' : ITEMS.find((i) => i.key === key)?.label ?? key)
 
 /** Apiary keeps a copy of the chats that only the agent's own program can open. */
-const isCopied = (provider: SessionProvider): boolean => provider === 'unknown' || PROVIDERS[provider].text.historyFolder === null
+const isCopied = (provider: SessionProvider): boolean => !keepsOwnFiles(provider)
 
 /** ", such as Claude’s sessions in ~/.claude/projects": the folders a person can check for themselves. */
 function ownFolders(providers: readonly SessionProvider[]): string {

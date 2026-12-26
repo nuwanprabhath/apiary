@@ -35,8 +35,8 @@ const SITES: Site[] = [
   { file: 'src/main/desk/deskControls.ts', reads: 't.sessions.filter(', asks: 't.sessions.filter((id) => reading.may(id))' },
   { file: 'src/main/desk/sentMessages.ts', reads: 'await this.takenInBy(sessionId)', asks: 'this.deps.mayRead(' },
   { file: 'src/main/desk/sentMessages.ts', reads: 'await this.lookAt(sessionId', asks: 'this.deps.mayRead(' },
-  { file: 'src/renderer/features/pets/usePetBrain.ts', reads: 'const ctx: VoiceContext', asks: "t.provider === 'claude'" },
-  { file: 'src/renderer/state/petsStore.ts', reads: "t.status === 'running'", asks: "t.status === 'running' && t.provider === 'claude'" },
+  { file: 'src/renderer/features/pets/usePetBrain.ts', reads: 'const ctx: VoiceContext', asks: 'helpersReadFreely(t.provider)' },
+  { file: 'src/renderer/state/petsStore.ts', reads: "t.status === 'running'", asks: "t.status === 'running' && helpersReadFreely(t.provider)" },
 ]
 
 /** Calls that hand a session's text or summaries to a caller. A new one in a helper is a new site. */

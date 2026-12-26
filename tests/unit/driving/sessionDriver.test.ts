@@ -28,7 +28,6 @@ function setup(opts: {
   const chat = {
     state: vi.fn((id: SessionId) => states.get(id) ?? null),
     start: vi.fn(async (id: SessionId) => { const state = { ...emptyChatState(id), status: 'idle' as const }; states.set(id, state); return state }),
-    startIn: vi.fn(),
     startNew: vi.fn(async () => { known.add(NEW);const state = { ...emptyChatState(NEW), status: 'idle' as const }; states.set(NEW, state); return state }),
     startFork: vi.fn(async (_parent: SessionId) => { known.add(NEW); const state = { ...emptyChatState(NEW), status: 'idle' as const }; states.set(NEW, state); return state }),
     send: vi.fn(), interrupt: vi.fn(), respond: vi.fn(),
@@ -287,7 +286,7 @@ describe('SessionDriver', () => {
     const [folder] = driver.folders()
     const started = await driver.startSession(folder!.id, 'do it', request)
     expect(deps.createWorktree).toHaveBeenCalledWith('/secret/place/repo', request)
-    expect(chat.startNew).toHaveBeenCalledWith('/secret/place/repo-wt')
+    expect(chat.startNew).toHaveBeenCalledWith('/secret/place/repo-wt', {})
     expect(chat.send).toHaveBeenCalledWith(NEW, '[From Regent] do it')
     expect(deps.nudged).toHaveBeenCalledWith(NEW)
     expect(started.sessionId).toBe(NEW)
@@ -297,23 +296,21 @@ describe('SessionDriver', () => {
   })
 
   it('a named provider\'s session starts through its own chat, and Claude\'s as before', async () => {
-    const { driver, chat, known } = setup()
-    const [folder] = driver.folders()
-    await driver.startSession(folder!.id, 'as claude', undefined, { provider: 'claude' })
-    expect(chat.startNew).toHaveBeenCalledWith('/secret/place/repo')
-    expect(chat.startIn).not.toHaveBeenCalled()
-
-    chat.startIn.mockImplementationOnce(async () => { known.add(NEW); return { sessionId: NEW } })
-    await driver.startSession(folder!.id, 'as another', undefined, { provider: 'antigravity' })
-    expect(chat.startIn).toHaveBeenCalledWith('/secret/place/repo', 'antigravity')
-    expect(chat.startNew).toHaveBeenCalledTimes(1)
-  })
-
-  it('only Claude runs an investigation', async () => {
     const { driver, chat } = setup()
     const [folder] = driver.folders()
-    await expect(driver.startSession(folder!.id, 'look', undefined, { provider: 'codex', investigate: true })).rejects.toThrow('Only Claude')
-    expect(chat.startIn).not.toHaveBeenCalled()
+    await driver.startSession(folder!.id, 'as nobody named')
+    expect(chat.startNew).toHaveBeenLastCalledWith('/secret/place/repo', {})
+    await driver.startSession(folder!.id, 'as another', undefined, { provider: 'antigravity' })
+    expect(chat.startNew).toHaveBeenLastCalledWith('/secret/place/repo', { provider: 'antigravity' })
+  })
+
+  it('an investigation is asked for with its agent, so the chat refuses one that cannot be held to it', async () => {
+    const { driver, chat } = setup()
+    const [folder] = driver.folders()
+    chat.startNew.mockRejectedValueOnce(new Error('Codex cannot run an investigation'))
+    await expect(driver.startSession(folder!.id, 'look', undefined, { provider: 'codex', investigate: true })).rejects.toThrow('Codex cannot run an investigation')
+    expect(chat.startNew).toHaveBeenCalledWith('/secret/place/repo', { provider: 'codex', investigate: true })
+    expect(chat.send).not.toHaveBeenCalled()
   })
 
   it('a new session is watched from its first message, so a first turn that ends before the store knows it is still reported', async () => {
@@ -397,10 +394,9 @@ describe('SessionDriver over another provider', () => {
   })
 
   it('starts a session of the named provider as a chat', async () => {
-    const { driver, chat, known } = setup()
-    chat.startIn.mockImplementation(async () => { known.add(NEW); return { sessionId: NEW } })
+    const { driver, chat } = setup()
     const [folder] = driver.folders()
     expect((await driver.startSession(folder?.id ?? '', 'go', undefined, { provider: 'antigravity' })).sessionId).toBe(NEW)
-    expect(chat.startIn).toHaveBeenCalledWith(REPO.path, 'antigravity')
+    expect(chat.startNew).toHaveBeenCalledWith(REPO.path, { provider: 'antigravity' })
   })
 })

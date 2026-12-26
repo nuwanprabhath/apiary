@@ -6,6 +6,7 @@ import type { ProviderId } from '@shared/domain/ids'
 import type { LaunchAccounts } from '../accounts/accountService'
 import { createClaudeChat, type ClaudeChatDeps } from '../chat/claudeChat'
 import { createClaudeHandover } from '../chat/claudeHandover'
+import { chatStartMode } from '../chat/startMode'
 import type { ClaudeOneShot } from '../claude/claudeOneShot'
 import { createAntigravityAdapter } from '../providers/antigravity'
 import { createClaudeAdapter, type ClaudeAdapterDeps } from '../providers/claude/claudeAdapter'
@@ -25,6 +26,7 @@ import { foundProgram, type MakeAgent, type Providers } from './providersContain
 export interface ClaudeWorld extends Pick<ClaudeChatDeps, 'spawn'>, Pick<ClaudeLaunchDeps, 'configRootFor'>, Pick<ClaudeAdapterDeps, 'running'> {
   source: SessionSource
   accounts: LaunchAccounts
+  configRoot: string
   bin: () => string | null
   /** A fresh runner on each call. */
   oneShot: () => ClaudeOneShot
@@ -32,7 +34,7 @@ export interface ClaudeWorld extends Pick<ClaudeChatDeps, 'spawn'>, Pick<ClaudeL
   usage: Pick<UsageFeed, 'reported'>
 }
 
-export function builtInAgents({ source, accounts, bin, oneShot, endRuns, spawn, configRootFor, running, usage }: ClaudeWorld): Record<ProviderId, MakeAgent> {
+export function builtInAgents({ source, accounts, configRoot, bin, oneShot, endRuns, spawn, configRootFor, running, usage }: ClaudeWorld): Record<ProviderId, MakeAgent> {
   const claudeBin = (): string | undefined => bin() ?? undefined
   return {
     claude: ({ searchPath, isolation }) => createClaudeAdapter({
@@ -43,6 +45,7 @@ export function builtInAgents({ source, accounts, bin, oneShot, endRuns, spawn, 
       }),
       handover: createClaudeHandover({ accounts, oneShot }),
       launch: { claudeBin, accounts, configRootFor },
+      ownStartMode: (cwd) => chatStartMode(configRoot, cwd),
     }),
     antigravity: createAntigravityAdapter,
     codex: createCodexAdapter,

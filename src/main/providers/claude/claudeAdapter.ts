@@ -22,6 +22,7 @@ export interface ClaudeAdapterDeps {
   /** Ends what `oneShot`, the notes and the side questions still run, and lets none start after. */
   endRuns: () => Promise<void>
   launch: ClaudeLaunchDeps
+  ownStartMode: NonNullable<AgentProvider['ownStartMode']>
   chat: AgentChat
   handover: AgentHandover
   /** Whether `claude` may be looked for on `PATH` when no path is set; no test may reach the real one. */
@@ -52,6 +53,7 @@ export function createClaudeAdapter(deps: ClaudeAdapterDeps): AgentProvider {
     chat: deps.chat,
     conversations: null,
     accounts: deps.accounts,
+    ownStartMode: deps.ownStartMode,
     oneShot: deps.oneShot,
     handover: deps.handover,
     processes: { scan: async (table) => (await deps.running(table)).map(conversationOf) },

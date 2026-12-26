@@ -44,7 +44,7 @@ export interface FolderSource {
 }
 
 export interface SessionDriverDeps {
-  chat: Pick<ChatService, 'start' | 'startNew' | 'startIn' | 'startFork' | 'send' | 'interrupt' | 'respond' | 'state' | 'terminalBusy' | 'onState'>
+  chat: Pick<ChatService, 'start' | 'startNew' | 'startFork' | 'send' | 'interrupt' | 'respond' | 'state' | 'terminalBusy' | 'onState'>
   /** Pastes the text into the session's terminal and sends it (`TerminalService.sendPrompt`), as the chat box does for a terminal tab. */
   typeIntoTerminal: (sessionId: SessionId, text: string) => Promise<void>
   /** The session the store knows (not archived), with the title the sidebar shows; null otherwise. */
@@ -201,17 +201,11 @@ export class SessionDriver {
   private async startChatIn(
     path: string, opts?: { investigate?: boolean; onSessionId?: (sessionId: SessionId) => void; provider?: ProviderId },
   ): Promise<SessionId> {
-    const { chat } = this.deps
-    if (opts?.provider !== undefined && opts.provider !== 'claude') {
-      // An investigation's restrictions are Claude Code's own.
-      if (opts.investigate === true) throw new Error('Only Claude can run an investigation.')
-      const { sessionId } = await chat.startIn(path, opts.provider)
-      if (sessionId === null) throw new Error('The new chat has no session.')
-      return sessionId
-    }
-    const started = opts?.investigate === true
-      ? await chat.startNew(path, { investigate: true, ...(opts.onSessionId !== undefined ? { onSessionId: opts.onSessionId } : {}) })
-      : await chat.startNew(path)
+    const { investigate, onSessionId, provider } = opts ?? {}
+    const started = await this.deps.chat.startNew(path, {
+      ...(provider !== undefined ? { provider } : {}),
+      ...(investigate === true ? { investigate, ...(onSessionId !== undefined ? { onSessionId } : {}) } : {}),
+    })
     return started.sessionId
   }
 

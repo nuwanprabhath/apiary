@@ -1,3 +1,4 @@
+import { keepsOwnFiles } from './providers'
 import type { ProjectNode, SessionNode } from './types'
 
 /** Pure walks of the session tree, shared by the renderer's stores and the local filter. */
@@ -37,7 +38,7 @@ export function findNewClaudeSessionByCwd(
   excludeIds: Set<string>,
 ): SessionNode | null {
   for (const node of nodes) {
-    const hit = node.sessions.find((s) => s.provider === 'claude' && s.cwd === cwd && !excludeIds.has(s.sessionId))
+    const hit = node.sessions.find((s) => keepsOwnFiles(s.provider) && s.cwd === cwd && !excludeIds.has(s.sessionId))
     if (hit) return hit
     const inChild = findNewClaudeSessionByCwd(node.children, cwd, excludeIds)
     if (inChild) return inChild

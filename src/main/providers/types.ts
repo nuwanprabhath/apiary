@@ -211,6 +211,8 @@ export interface ProviderBase {
   readonly journal: SessionJournal | null
   readonly screen: ScreenProfile
   readonly accounts: ProviderAccounts | null
+  /** The mode a new chat in `cwd` starts in when nobody picked one; undefined, or left out: the program decides. */
+  readonly ownStartMode?: (cwd: string) => ChatPermissionMode | undefined
   /** A fresh runner on each call: one run at a time per runner. */
   readonly oneShot: (() => OneShot) | null
   /** The limits its official command reports; null when it has none Apiary may use. Claude keeps its own plugin. */

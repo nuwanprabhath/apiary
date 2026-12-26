@@ -1,6 +1,6 @@
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { ChatState } from '@shared/domain/chat'
-import type { ProviderId, SessionProvider } from '@shared/domain/ids'
+import type { ProviderId } from '@shared/domain/ids'
 import type { ResidentPermissionRequest } from '@shared/domain/residents'
 import { PROVIDERS } from '@shared/providers'
 
@@ -10,20 +10,6 @@ export interface StoppedTask { kind: 'shell' | 'agent'; description: string; com
 
 /** A job the session scheduled for itself with Claude Code's CronCreate; it fires only while that claude runs. */
 export interface StoppedJob { id: string; schedule: string; prompt: string }
-
-export interface JobSource {
-  read: (sessionId: string, now: number) => Promise<readonly StoppedJob[]>
-  lastKnown: (sessionId: string, now: number) => readonly StoppedJob[]
-}
-
-/** CronCreate is Claude Code's: a session of another provider has no scheduled job to bring back. */
-export function claudeJobsOnly(providerOf: (sessionId: string) => SessionProvider | null, source: JobSource): JobSource {
-  const claude = (id: string): boolean => (providerOf(id) ?? 'claude') === 'claude'
-  return {
-    read: (id, now) => (claude(id) ? source.read(id, now) : Promise.resolve([])),
-    lastKnown: (id, now) => (claude(id) ? source.lastKnown(id, now) : []),
-  }
-}
 
 export interface InterruptedEntry {
   id: string

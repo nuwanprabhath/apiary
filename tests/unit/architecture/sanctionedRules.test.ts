@@ -71,6 +71,16 @@ const CASES: Record<string, Case> = {
     alsoBad: [{ file: 'src/main/chat/y.ts', code: "const c = 'exec agy acp'\nvoid c" }],
     allowed: { file: 'src/main/providers/antigravity/dialect.ts', code: "const c = { bin: 'agy', flags: ['acp'] }\nvoid c" },
   },
+  'no-agent-by-id': {
+    // As both stood in 2.1.0: a fifth agent would have been "not Claude" in each.
+    bad: { file: 'src/main/driving/sessionDriver.ts', code: "declare const opts: { provider: string }\nif (opts.provider !== 'claude') throw new Error('no')" },
+    alsoBad: [
+      { file: 'src/renderer/features/transcript/Transcript.tsx', code: "declare const session: { provider: string }\nexport const inTerminal = session.provider !== 'claude'" },
+      { file: 'src/main/app/x.ts', code: "declare const id: string\nswitch (id) { case 'opencode': throw new Error('no') }" },
+    ],
+    allowed: { file: 'src/main/claude/trackerAccounts.ts', code: "declare const provider: string\nexport const own = provider === 'claude'" },
+    outside: { file: 'src/main/app/x.ts', code: "import { UTILITY_PROVIDER } from '@shared/domain/provider'\ndeclare const id: string\nexport const bin = null ?? 'claude'\nexport const ours = id === UTILITY_PROVIDER" },
+  },
   'acp-names-no-agent': {
     bad: { file: 'src/main/providers/acp/acpEngine.ts', code: "const e = new Error('Antigravity did not answer')\nvoid e" },
     alsoBad: [

@@ -1,4 +1,5 @@
 import { asPtyId, type PtyId } from '@shared/domain/ids'
+import { keepsOwnFiles } from '@shared/providers'
 import { useEffect, useRef } from 'react'
 import type { SessionNode } from '@shared/types'
 import { treeStore } from '../../state/treeStore'
@@ -47,7 +48,7 @@ export function useSessionFollowing(): void {
           // from the folder as well could pick a different session and claim it first.
           if (ptySessions[ptyId] !== undefined) continue
           // Main matches another agent's terminal to its conversation, and answers through `ptySessions`.
-          if (info.provider !== 'claude') continue
+          if (!keepsOwnFiles(info.provider)) continue
           const exclude = new Set([...info.knownSessionIds, ...claimed, ...ptyOverrides.keys()])
           const found = findNewClaudeSessionByCwd(nodes, info.cwd, exclude)
           if (!found) continue

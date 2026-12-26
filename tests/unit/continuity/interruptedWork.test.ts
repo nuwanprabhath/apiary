@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest'
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import { UNTRUSTED_CLOSE, UNTRUSTED_OPEN } from '@shared/text'
 import {
-  classifyChat, classifyResident, classifyTerminal, claudeJobsOnly, decideStart,
+  classifyChat, classifyResident, classifyTerminal, decideStart,
   type InterruptedEntry, type StartInput, type StoppedJob,
 } from '../../../src/main/continuity/interruptedWork'
+import { claudeJobsOnly } from '../../../src/main/claude/claudeJobs'
 import { resumeNote } from '../../../src/main/continuity/resumeNote'
 import { agentTime } from '@shared/time'
 

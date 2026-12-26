@@ -30,7 +30,7 @@ function heldLimit(): { pass: () => void } {
 }
 
 const PARTS: Record<AdapterPart, true> = {
-  source: true, journal: true, launch: true, chat: true, conversations: true, accounts: true, oneShot: true, handover: true, usage: true, close: true,
+  source: true, journal: true, launch: true, chat: true, conversations: true, accounts: true, ownStartMode: true, oneShot: true, handover: true, usage: true, close: true,
 }
 
 export const PROBE_CASES: readonly ConformanceCase[] = [

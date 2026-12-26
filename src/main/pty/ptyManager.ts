@@ -18,6 +18,9 @@ export type { LinkHelper }
 /** Another agent's program is named with what it may not see (`ProviderBase.env`); a `tui` one with neither is Claude's. */
 type WhoseProgram = { provider: ProviderId; envRules: EnvRules } | { provider?: undefined; envRules?: undefined }
 
+const CLAUDES_OWN = { provider: 'claude', envRules: CLAUDE_ENV } as const
+const NOBODYS = { provider: null, envRules: null }
+
 export type SpawnOptions = WhoseProgram & {
   id: string
   cwd: string
@@ -201,8 +204,7 @@ export class PtyManager {
 
     const extraEnv = this.links === null ? opts.env : { ...linkHelperEnv(this.links), ...opts.env }
     const owner = opts.owner ?? { kind: 'terminal', ref: opts.id }
-    const provider = opts.provider ?? (opts.tui === true ? 'claude' : null)
-    const envRules = opts.envRules ?? (provider === 'claude' ? CLAUDE_ENV : null)
+    const { provider, envRules } = opts.provider !== undefined ? opts : opts.tui === true ? CLAUDES_OWN : NOBODYS
     const shell = this.isolation.launch(loginShellInvocation(opts.command, { extraEnv, envRules }), owner)
     const child = pty.spawn(shell.file, shell.args, {
       name: 'xterm-256color',

@@ -6,7 +6,7 @@ editing the files here.
 
 ## Rules
 
-- **Ask the adapter, not the name.** The rest of main reaches an agent through `ProviderRegistry`. A part
+- **Ask the adapter, not the name** (the lint rule `no-agent-by-id` refuses a comparison with an id elsewhere). The rest of main reaches an agent through `ProviderRegistry`. A part
   that is `null` does not exist: refuse in words (`capabilityRefusals.ts`), never with a stub.
 - **What it can do is `registry.capabilities(id)`**, not the descriptor's table: the running program may have
   said it can do less.

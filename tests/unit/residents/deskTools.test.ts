@@ -202,15 +202,15 @@ describe('desk tools', () => {
     const w = { name: 'fix-login-spec', branch: 'fix/login-spec', newBranch: true, from: 'main' }
     const r = await call('start_session', { folderId: 'abc123abc123', text: 'fix it', worktree: w, taskId: TASK }, deps(c.desk))
     expect(r.text).toBe(`Started a new session in paratoo (id: ${SID}).`)
-    expect(c.drive.start).toHaveBeenCalledWith('abc123abc123', 'fix it', { name: 'fix-login-spec', branch: { kind: 'new', branch: 'fix/login-spec', from: 'main' } }, TASK, null)
+    expect(c.drive.start).toHaveBeenCalledWith('abc123abc123', 'fix it', { name: 'fix-login-spec', branch: { kind: 'new', branch: 'fix/login-spec', from: 'main' } }, TASK, null, 'claude')
     await call('start_session', { folderId: 'abc123abc123', text: 'x', worktree: { ...w, newBranch: false } }, deps(c.desk))
-    expect(c.drive.start).toHaveBeenLastCalledWith('abc123abc123', 'x', { name: 'fix-login-spec', branch: { kind: 'local', branch: 'fix/login-spec' } }, null, null)
+    expect(c.drive.start).toHaveBeenLastCalledWith('abc123abc123', 'x', { name: 'fix-login-spec', branch: { kind: 'local', branch: 'fix/login-spec' } }, null, null, 'claude')
   })
 
   it('start_session passes a title on, and refuses one over 80 characters', async () => {
     const c = controls()
     await call('start_session', { folderId: 'abc123abc123', text: 'a long request\nwith lines', title: 'Login spec fix' }, deps(c.desk))
-    expect(c.drive.start).toHaveBeenLastCalledWith('abc123abc123', 'a long request\nwith lines', null, null, 'Login spec fix')
+    expect(c.drive.start).toHaveBeenLastCalledWith('abc123abc123', 'a long request\nwith lines', null, null, 'Login spec fix', 'claude')
     const r = await call('start_session', { folderId: 'abc123abc123', text: 'x', title: 'y'.repeat(81) }, deps(c.desk))
     expect(r).toMatchObject({ isError: true, text: 'title is 1 to 80 characters.' })
   })

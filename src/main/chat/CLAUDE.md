@@ -36,7 +36,7 @@ message sent mid-turn, subagent messages) are in [`src/main/CLAUDE.md`](../CLAUD
 - `mcpProtocol.ts`: the MCP control requests behind the `/mcp` card (`ChatSession.mcp`), pure.
 - `openElsewhere.ts`: `refuseElsewhere`, which throws `SessionOpenElsewhereError` when a program Apiary did not start has the session, any agent's.
 - `aside.ts`: a `/btw` question, answered by a one-shot claude apart from the session.
-- `startMode.ts`: `chatStartMode`, the permission mode a chat starts in.
+- `startMode.ts`: `chatStartMode`, the permission mode a Claude chat starts in, which its adapter answers with (`ownStartMode`).
 
 ## The sanctioned way
 

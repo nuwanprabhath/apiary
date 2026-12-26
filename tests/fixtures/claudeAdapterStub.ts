@@ -9,7 +9,7 @@ const unused = (): never => { throw new Error('not used') }
 export function claudeAgentStub(claudeBin: () => string | null = () => null, running: ClaudeAdapterDeps['running'] = async () => []): AgentProvider {
   const accounts = stubAccounts()
   return createClaudeAdapter({
-    source: null as never, accounts, oneShot: unused, handover: { write: unused }, chat: { open: unused, create: null }, running, searchPath: false, endRuns: async () => {},
+    source: null as never, accounts, oneShot: unused, handover: { write: unused }, chat: { open: unused, create: null }, running, searchPath: false, endRuns: async () => {}, ownStartMode: () => 'auto',
     launch: { claudeBin: () => claudeBin() ?? undefined, accounts, configRootFor: () => '/nowhere' },
   })
 }

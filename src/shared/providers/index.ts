@@ -29,6 +29,12 @@ export const capabilitiesOf = (provider: SessionProvider): ProviderCapabilities 
 /** Whether a session can be forked, in a chat or a terminal. */
 export const canFork = ({ chat, terminal }: ProviderCapabilities): boolean => chat?.fork === true || terminal?.fork === true
 
+/** Whether a session is read from files its own program writes, also in a terminal; else Apiary keeps a copy, written when its chat runs or loads. */
+export const keepsOwnFiles = (provider: SessionProvider): boolean => provider !== 'unknown' && PROVIDERS[provider].text.historyFolder !== null
+
+/** Whether Claude's helpers may read its sessions with nothing asked first. */
+export const helpersReadFreely = (provider: SessionProvider): boolean => provider !== 'unknown' && PROVIDERS[provider].helpersRead === 'free'
+
 export const screenProfile = (provider: SessionProvider): ScreenProfile => (provider === 'unknown' ? OUTPUT_ONLY : PROVIDERS[provider].screen)
 
 /** Brings a provider's program up to date, typed in a terminal. Null when Apiary knows none: the person updates it the way it was installed. */

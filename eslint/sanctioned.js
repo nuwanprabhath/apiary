@@ -29,6 +29,8 @@ const TESTS = ['tests/**/*.{ts,tsx}']
 const BRIDGE = "MemberExpression[object.object.name='window'][object.property.name='apiary']"
 
 const AGENTS = '/agy|antigravity|gemini|opencode|codex|claude/i'
+/** Their ids (`PROVIDER_IDS`). */
+const AGENT_ID = '/^(?:claude|antigravity|codex|opencode)$/'
 
 /** @type {readonly Sanctioned[]} */
 export const SANCTIONED = [
@@ -221,6 +223,28 @@ export const SANCTIONED = [
     message:
       'Ask `registry.capabilities(id)` (src/main/providers/registry.ts), injected as `Pick<ProviderRegistry, \'capabilities\'>`. ' +
       'The descriptor and the adapter hold what an agent can do at most; its running program may have said it cannot, and main then offered what the windows did not.',
+  },
+  {
+    name: 'no-agent-by-id',
+    kind: 'syntax',
+    files: SRC,
+    selectors: [
+      `BinaryExpression[operator=/^[!=]==?$/]:matches([left.value=${AGENT_ID}], [right.value=${AGENT_ID}])`,
+      `SwitchCase[test.value=${AGENT_ID}]`,
+    ],
+    allow: [
+      // Each agent's own code, and the descriptors.
+      'src/main/providers/**',
+      'src/shared/providers/**',
+      'src/main/claude/**',
+      // `claude` is one of the events a pet reacts to.
+      'src/shared/pets/**',
+    ],
+    description: 'Code asks what an agent can do or what is so of it, never which one it is.',
+    message:
+      'Ask for the thing you want to know: `registry.capabilities(id)` or `useCapabilities(id)` for what it can do, its descriptor for what is so of it ' +
+      '(`keepsOwnFiles`, `helpersReadFreely`, `PROVIDERS[id]`, src/shared/providers/), a part of its adapter for what it does, `ASSISTANT_PROVIDER` / `UTILITY_PROVIDER` for whose work it is. ' +
+      'The next agent compiles, and a comparison with an id treats it as "not Claude" in silence.',
   },
   {
     name: 'claude-sign-in-never-read',

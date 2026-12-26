@@ -18,6 +18,7 @@ import { SessionOpenElsewhereError } from '../../src/main/chat/openElsewhere'
 import type { ClaudeOneShot, OneShotRequest } from '../../src/main/claude/claudeOneShot'
 import { claudeChatOf } from '../fixtures/claudeChatOf'
 import { claudeAdapterStub } from '../fixtures/claudeAdapterStub'
+import { chatStartMode } from '../../src/main/chat/startMode'
 import { ConversationSync } from '../../src/main/providers/conversationSync'
 import type { ProviderAdapter, RunningSession } from '../../src/main/providers/types'
 
@@ -92,7 +93,7 @@ function setup(overrides: Partial<ChatServiceDeps> = {}) {
     conversations: { requireFree: async () => {}, terminalSession: () => null },
     scan: async () => {},
     launchPolicy: () => Promise.resolve(null),
-    chats, pty, resolver, store, attachments, configRoot: dir, activityChanged, accounts, sessionAccountsChanged,
+    chats, pty, resolver, store, attachments, activityChanged, accounts, sessionAccountsChanged,
     announce: (c: ChatLifecycle) => { announced.push(c) },
     terminals: { resume, respawn, refuseResume: async () => {} },
     running: { look: async () => runningNow(await running()) }, continues,
@@ -768,7 +769,7 @@ describe('a conversation a new terminal may be on', () => {
 
 describe('the mode a Claude chat starts in', () => {
   const started = async (chosen: string | null, picked?: ChatPermissionMode): Promise<string> => {
-    const adapter = claudeAdapterStub()
+    const adapter = { ...claudeAdapterStub(), ownStartMode: (cwd: string) => chatStartMode(dir, cwd) }
     const providers = { capabilities: capabilitiesOf, ofSession: () => adapter, get: () => adapter, requireEnabled: () => {}, state: () => ({ providers: [] }), defaultModel: () => null, defaultMode: () => chosen }
     const { service, child } = setup({ providers: providers as unknown as ChatServiceDeps['providers'] })
     await service.startNew(dir, picked === undefined ? {} : { permissionMode: picked })

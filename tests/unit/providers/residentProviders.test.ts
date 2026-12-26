@@ -219,7 +219,7 @@ describe('resident tools and providers', () => {
     expect(r.text).toContain('Settings → Privacy')
     expect(drive.start).not.toHaveBeenCalled()
     await call('start_session', { folderId: 'f', text: 'go' }, deps)
-    expect(drive.start).toHaveBeenLastCalledWith('f', 'go', null, null, null)
+    expect(drive.start).toHaveBeenLastCalledWith('f', 'go', null, null, null, 'claude')
   })
 
   it('a turn Apiary started itself starts Claude only', async () => {

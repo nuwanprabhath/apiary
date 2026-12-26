@@ -8,7 +8,6 @@ import type { ProviderRegistry } from '../providers/registry'
 import type { LaunchPolicy, ProviderAdapter } from '../providers/types'
 import type { ChatManager } from './chatManager'
 import type { ChatLaunch } from './chatSession'
-import { chatStartMode } from './startMode'
 
 export function requireChat(adapter: ProviderAdapter): NonNullable<ProviderAdapter['chat']> {
   if (adapter.chat === null) throw new Error(`${PROVIDERS[adapter.id].text.label} has no chat`)
@@ -53,14 +52,14 @@ export function accountFor(adapter: ProviderAdapter, account: () => AccountId): 
 
 /**
  * The mode of a chat nobody picked one for: the person's choice for its agent while the agent has that mode,
- * then what Claude Code's settings leave open. Undefined: the agent starts in its own.
+ * then what its own settings leave open. Undefined: the agent starts in its own.
  */
 export function startMode(
-  providers: Pick<ProviderRegistry, 'capabilities' | 'defaultMode'>, { id }: ProviderAdapter, configRoot: string, cwd: string,
+  providers: Pick<ProviderRegistry, 'capabilities' | 'defaultMode'>, { id, ownStartMode }: ProviderAdapter, cwd: string,
 ): ChatPermissionMode | undefined {
   const chosen = providers.defaultMode(id)
   if (chosen !== null && providers.capabilities(id).chat?.permissionModes.includes(chosen) === true) return chosen
-  return id === 'claude' ? chatStartMode(configRoot, cwd) : undefined
+  return ownStartMode?.(cwd)
 }
 
 /** `prepare` is called only for a provider that follows playbooks. */

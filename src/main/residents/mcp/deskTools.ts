@@ -9,7 +9,8 @@ import { sendToSession } from './sendAnswer'
 import { folderLine, NAME_MAX, optionalWorktree, parseWorktree } from './worktreeInput'
 import { fail, ok, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
 import type { OfferAction } from '@shared/domain/proactive'
-import { agentPlace, PROVIDERS } from '@shared/providers'
+import { agentPlace, helpersReadFreely, PROVIDERS } from '@shared/providers'
+import { ASSISTANT_PROVIDER } from '@shared/domain/provider'
 
 const INVESTIGATIONS_NEED_MODE = 'Investigations run only while proactive mode is on, so no session was started.'
 const sessionIdSchema = { sessionId: { type: 'string', description: 'A session id from find_sessions.' } }
@@ -133,7 +134,7 @@ export const DESK_TOOLS: Tool[] = [
         if (control === null) return fail(INVESTIGATIONS_NEED_MODE)
         return ok((await control.investigate({ folderId: a.folderId, message: a.text, worktree: a.worktree, slotId })).text)
       }
-      const started = await d.drive.start(a.folderId, a.text, a.worktree, a.taskId, a.title, ...(agent.id === 'claude' ? [] : [agent.id]))
+      const started = await d.drive.start(a.folderId, a.text, a.worktree, a.taskId, a.title, agent.id)
       return ok(`Started a new session in ${started.folderName} (id: ${started.sessionId}).`)
     }),
   }),
@@ -227,11 +228,11 @@ export const DESK_TOOLS: Tool[] = [
 function startingAgent(deps: ToolDeps, residentId: string, a: StartArgs): { id: ProviderId } | { refused: string } {
   const origin = deps.residents.currentOrigin(residentId)
   if (a.investigate || a.offerId !== null || (origin !== 'user' && origin !== 'slack')) {
-    return a.provider === null || a.provider === 'claude'
-      ? { id: 'claude' }
+    return a.provider === null || a.provider === ASSISTANT_PROVIDER
+      ? { id: ASSISTANT_PROVIDER }
       : { refused: 'Only Claude starts for an offer, an investigation or a turn Apiary started itself, so no session was started.' }
   }
-  const mayRead = (p: ProviderId): boolean => p === 'claude' || deps.providers?.mayRead(p) === true
+  const mayRead = (p: ProviderId): boolean => helpersReadFreely(p) || deps.providers?.mayRead(p) === true
   if (a.provider === null) {
     const chosen = deps.providers?.defaultProvider() ?? 'claude'
     return { id: mayRead(chosen) ? chosen : 'claude' }

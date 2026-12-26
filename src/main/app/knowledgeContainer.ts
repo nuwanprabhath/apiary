@@ -11,7 +11,8 @@ import type { SearchService } from '../search/searchService'
 import type { SessionStore } from '../store/sessionStore'
 import type { PrivacyGate } from '../privacy/privacyGate'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
-import { UTILITY_PROVIDER } from '@shared/domain/provider'
+import { UNRECORDED_PROVIDER, UTILITY_PROVIDER } from '@shared/domain/provider'
+import { helpersReadFreely } from '@shared/providers'
 import type { ProviderRegistry } from '../providers/registry'
 import type { OneShot } from '../providers/types'
 import type { BackgroundTask } from '@shared/backgroundTasks'
@@ -91,8 +92,7 @@ export interface KnowledgeInputs extends KnowledgePaths {
 }
 
 /** A session of Claude's, as far as its row says; a provider this version does not know is not. */
-const claudeOwn = (store: SessionStore, id: SessionId): boolean =>
-  (store.providers.providerOf(id) ?? 'claude') === 'claude'
+const claudeOwn = (store: SessionStore, id: SessionId): boolean => helpersReadFreely(store.providers.providerOf(id) ?? UNRECORDED_PROVIDER)
 
 /**
  * The knowledge index's part of the composition root (`createServices` calls it). Nothing here

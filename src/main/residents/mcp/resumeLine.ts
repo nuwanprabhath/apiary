@@ -1,5 +1,6 @@
 import { agentTime, DAY_MS } from '@shared/time'
 import type { SessionId, SessionProvider } from '@shared/domain/ids'
+import { ASSISTANT_PROVIDER } from '@shared/domain/provider'
 import type { SessionHit } from '@shared/domain/residents'
 import { agentPlace, agentText, PROVIDERS } from '@shared/providers'
 import type { ResumeFacts } from '../../knowledge/types'
@@ -45,7 +46,7 @@ export function factsText(f: ResumeFacts, now = Date.now()): string {
 /** The agent's name for a session's line; '' while only Claude is in play, so those lines name no agent. */
 export function agentName(deps: ToolDeps, provider: SessionProvider | undefined): string {
   const of = provider ?? 'claude'
-  return of !== 'claude' || deps.providers?.several() === true ? agentText(of).label : ''
+  return of !== ASSISTANT_PROVIDER || deps.providers?.several() === true ? agentText(of).label : ''
 }
 
 /** What a list ends with when sessions are not shown, and where to allow it; '' when all are. */

@@ -6,6 +6,7 @@ import { BrowserWindow, webContents, type WebContents } from 'electron'
 import { IPC } from '@shared/api'
 import type { EscalationsParts } from './escalationsContainer'
 import { asSessionId, PROVIDER_IDS, type SessionId } from '@shared/domain/ids'
+import { helpersReadFreely } from '@shared/providers'
 import { sessionTitle } from '@shared/sessionTitle'
 import { createReadAccess, type ReadAccess } from '../providers/helperAccess'
 import type { ProviderRegistry } from '../providers/registry'
@@ -176,14 +177,14 @@ export function createResidents(o: {
 /** What a graph built without the providers allows: Claude's sessions only. */
 function claudeOnlyAccess(store: SessionStore, chat: Pick<ChatService, 'state'>): ReadAccess {
   return createReadAccess({
-    helpersMayRead: (provider) => provider === 'claude',
+    helpersMayRead: helpersReadFreely,
     live: (id) => chat.state(id)?.provider ?? null,
     stored: { providerOf: (id) => store.providers.providerOf(id) },
   })
 }
 
 function toolProviders(access: ReadAccess, registry: Pick<ProviderRegistry, 'isEnabled' | 'state'> | undefined, store: SessionStore): ToolProviders {
-  const others = PROVIDER_IDS.filter((id) => id !== 'claude')
+  const others = PROVIDER_IDS.filter((id) => !helpersReadFreely(id))
   return {
     several: () => others.some((id) => registry?.isEnabled(id) === true),
     defaultProvider: () => registry?.state().defaultProvider ?? 'claude',

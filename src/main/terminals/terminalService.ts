@@ -318,7 +318,7 @@ export class TerminalService {
       // The shell under the program is what is left on screen when it exits, so it needs the prompt settings too.
       env: { ...this.env(), ...launch.env },
     }
-    this.pty.spawn(adapter.id === 'claude' ? program : { ...program, provider: adapter.id, envRules: adapter.env })
+    this.pty.spawn({ ...program, provider: adapter.id, envRules: adapter.env })
   }
 
   /**

@@ -22,7 +22,7 @@ function world(gateOk: boolean) {
   const typeText = vi.fn(async () => {})
   const driver = new SessionDriver({
     chat: {
-      state: () => null, start: vi.fn(), startNew: vi.fn(), startIn: vi.fn(), startFork: vi.fn(), send: vi.fn(), interrupt: vi.fn(), respond: vi.fn(),
+      state: () => null, start: vi.fn(), startNew: vi.fn(), startFork: vi.fn(), send: vi.fn(), interrupt: vi.fn(), respond: vi.fn(),
       terminalBusy: vi.fn(async () => ({ busy: false, backgroundTasks: 0 })), onState: () => () => {},
     },
     typeIntoTerminal: typeText, typeKey, terminalScreen: () => screen,

@@ -1,7 +1,7 @@
 import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionNode } from '@shared/types'
 import type { ChatDecision, ChatState } from '@shared/domain/chat'
-import { agentText } from '@shared/providers'
+import { agentText, keepsOwnFiles } from '@shared/providers'
 import { ChatTimeline, ChatStatus, FollowingRow, useCopyOnSelect } from '../chat'
 import { DrawsFollowingContext, FollowingCallContext, MessageRow } from '../../ui/message/MessageRow'
 import { FileMentionsProvider } from '../../ui/message/FileMentions'
@@ -56,7 +56,7 @@ export function Transcript({
     sessionId: session.sessionId, messages, hasEarlier: cursor !== null, showSidechain, chatMode, chat, terminalRunning, terminalBusy,
   })
   // Only Claude's file is written while its terminal runs; another agent's text is loaded when the chat takes over.
-  const inTerminal = terminalRunning && session.provider !== 'claude'
+  const inTerminal = terminalRunning && !keepsOwnFiles(session.provider)
   // The transcript view draws a call and its result apart; a playbook's `following` pair is one row.
   const following = useMemo(() => (chatMode ? null : followingCalls(visibleMessages)), [chatMode, visibleMessages])
   const drawFollowing = useCallback((toolUseId: string) => {
