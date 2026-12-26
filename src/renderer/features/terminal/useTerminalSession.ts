@@ -43,7 +43,6 @@ export function useTerminalSession(s: Session): void {
       theme: themeFromTokens(),
       // A glass theme's terminal background is see-through; xterm needs telling before open().
       allowTransparency: true,
-      convertEol: true,
       linkHandler: TERMINAL_LINKS,
     })
     termRef.current = term

@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [2.1.1] - 2026-12-27
+
+### Fixed
+
+- Antigravity's terminal is drawn as it should be: its logo was torn apart, and what you typed lost
+  letters or showed them in the wrong place. Any program that draws its own screen could be affected.
+
 ## [2.1.0] - 2026-12-27
 
 ### Added
