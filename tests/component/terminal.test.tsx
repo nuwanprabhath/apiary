@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { renderApp } from './renderApp'
-import { openBySearch, sidebarSession, box, mouse } from './helpers'
+import { openBySearch, sidebarSession, box, mouse, until } from './helpers'
 import { FIXTURE_SESSIONS } from './fakeApiary'
+import { asPtyId } from '@shared/domain/ids'
+import { must } from './must'
 
 describe('the terminal panes', () => {
   it('disables resume when the working directory is gone', async () => {
@@ -26,6 +28,20 @@ describe('the terminal panes', () => {
 
     await userEvent.click(page.getByTestId('resume-button'))
     await expect.poll(label('view-terminal')).toBe('Terminal')
+  })
+
+  it('a line feed moves the cursor straight down, as programs that draw the screen themselves expect', async () => {
+    const { fake } = await renderApp()
+    await userEvent.click(sidebarSession('Fix CSV export bug'))
+    await userEvent.click(page.getByTestId('resume-button'))
+    await until(() => fake.callsTo('ptySnapshot').length > 0)
+    const ptyId = asPtyId(must(fake.callsTo('ptySnapshot')[0])[0] as string)
+
+    // Three characters, down one row, one more; then the terminal is asked where its cursor is.
+    fake.emit('ptyData', ptyId, '\x1b[2J\x1b[Habc\nd\x1b[6n')
+
+    const cursorAt = () => fake.callsTo('ptyWrite').map((args) => String(args[1])).filter((sent) => sent.endsWith('R'))
+    await expect.poll(cursorAt).toEqual(['\x1b[2;5R'])
   })
 
   // Regression test: dragging the resizer is a mousedown-then-mousemove-over-page-content
