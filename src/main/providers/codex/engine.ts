@@ -108,7 +108,6 @@ export class CodexEngine implements ChatEngine {
     this.emit({ type: 'message', message: noteMessage(text, `note-${randomUUID()}`, this.deps.now()) })
   }
 
-  /** What was said, shown and kept. */
   private apply(events: readonly NormalizedChatEvent[]): void {
     for (const event of events) {
       this.emit(event)

@@ -82,7 +82,6 @@ export interface ChatOptions {
   effort?: EffortId
 }
 
-/** One running chat. */
 export interface ChatEngine {
   readonly sessionId: SessionId
   readonly current: ChatState

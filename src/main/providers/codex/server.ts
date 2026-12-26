@@ -41,7 +41,6 @@ export class CodexRuns extends ShortLivedRuns {
     })
   }
 
-  /** What `codex` printed for `args`. */
   output(args: readonly string[], timeoutMs: number): Promise<RunOutput> {
     const { binary, searchPath } = this.deps
     return this.use(() => startCodexRun({ binary: binary(), noPathSearch: !searchPath, cwd: homedir() }, args), (shell) => outputOfRun(shell, timeoutMs))

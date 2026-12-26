@@ -172,7 +172,6 @@ export function sessionOfFile(path: string): SessionId | null {
   return UUID_RE.test(id) ? asSessionId(id) : null
 }
 
-/** What auto continue is told of. */
 interface AutoContinueEars {
   chatChanged(chat: ChatState): Promise<void>
   fileChanged(sessionId: SessionId, file: string): Promise<void>

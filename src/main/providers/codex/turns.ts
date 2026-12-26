@@ -78,7 +78,6 @@ export class CodexTurns {
     this.clock.clear()
   }
 
-  /** Something came from Codex. */
   hear(updates: CodexUpdates, method: string, params: unknown): void {
     const { turn } = this
     this.heard()

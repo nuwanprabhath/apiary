@@ -31,7 +31,6 @@ export interface PrivacyWorkers {
   sweeper: RetentionSweeper
 }
 
-/** The privacy gate every background feature asks, and the service the privacy IPC delegates to. */
 export function createPrivacy(deps: {
   settings: PrivacySettings
   now?: () => number

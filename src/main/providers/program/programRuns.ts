@@ -36,7 +36,6 @@ export async function outputOfRun(shell: NoStdinLoginShell, timeoutMs: number): 
   return { found: programMissing !== true, code, out, err, error }
 }
 
-/** Runs the program and answers with its output. */
 export type ProgramRun = (program: string, args: readonly string[]) => Promise<string>
 
 /** A run that gave no answer. `programMissing`: because there is no such program. */

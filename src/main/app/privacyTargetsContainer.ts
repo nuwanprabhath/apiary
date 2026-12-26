@@ -47,7 +47,6 @@ function clearSessionMetadata(store: SessionStore): void {
   }
 }
 
-/** The journals as the sweeper and the erase item trim them. */
 function trimmableJournals(c: PrivacyTargetsHost): TrimmableJournals {
   const { conversations } = c.service
   return {

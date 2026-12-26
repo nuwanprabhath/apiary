@@ -72,7 +72,6 @@ export class ChatStarts {
   readonly openedBeside = new Map<SessionId, ReadonlySet<number>>()
   /** The session is taken from the first moment of a start, before the manager or the pty has it. */
   readonly claims = new SurfaceClaims()
-  /** Every session a chat was opened on in this run. */
   private readonly opened = new Set<SessionId>()
 
   constructor(private readonly deps: ChatStartsDeps, private readonly adoptions: ChatAdoptions) {}

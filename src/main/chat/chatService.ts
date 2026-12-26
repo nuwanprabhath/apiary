@@ -275,7 +275,6 @@ export class ChatService {
     return sessionInUse(this, this.deps, sessionId, { endIdleChat: true, anyway })
   }
 
-  /** Makes the sessions chats made part of the library, once their file has been scanned. */
   adoptSessions(): void { this.adoptions.adopt() }
 
   /** A window's pane shows this session: its chat updates go to that window from now on. */

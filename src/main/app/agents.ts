@@ -28,9 +28,7 @@ export interface ClaudeWorld extends Pick<ClaudeChatDeps, 'spawn'>, Pick<ClaudeL
   bin: () => string | null
   /** A fresh runner on each call. */
   oneShot: () => ClaudeOneShot
-  /** Ends the programs those runners started. */
   endRuns: () => Promise<void>
-  /** Told the limits a chat's program reports. */
   usage: Pick<UsageFeed, 'reported'>
 }
 

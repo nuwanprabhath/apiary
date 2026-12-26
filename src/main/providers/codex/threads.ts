@@ -21,7 +21,6 @@ export const openThread = (client: CodexClient, settings: ThreadSettings): Promi
 export const resumeThread = (client: CodexClient, threadId: string, settings: ThreadSettings): Promise<unknown> =>
   client.request('thread/resume', { threadId, excludeTurns: true, ...settingsParams(settings) })
 
-/** The thread an answer is about. */
 export function threadIdOf(answer: unknown): string {
   const thread = isRecord(answer) && isRecord(answer.thread) ? answer.thread : {}
   if (typeof thread.id !== 'string') throw new Error('Codex gave the conversation no id Apiary can use')

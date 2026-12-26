@@ -18,7 +18,6 @@ import { startAcp, type AcpStart } from './acpProcess'
 import type { AgentProcess } from '../program/agentProgram'
 import type { AcpDialect, AcpReader } from './dialect'
 
-/** How the agent is started, shared by the chat and by these. */
 export interface AcpStartDeps {
   binary: () => string | null
   /** False under `APIARY_NO_PATH_PROVIDERS`. */

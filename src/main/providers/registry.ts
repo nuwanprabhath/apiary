@@ -57,7 +57,6 @@ export class ProviderRegistry {
   /** Apiary closes: no provider's short-lived process is left when this resolves. */
   async close(): Promise<void> { await Promise.all(this.all().map(async (a) => { await a.close?.() })) }
 
-  /** Whether a person can switch it on here. */
   isSelectable(id: ProviderId): boolean { return this.deps.selectable.has(id) }
 
   isEnabled(id: ProviderId): boolean {

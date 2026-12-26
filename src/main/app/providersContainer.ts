@@ -32,7 +32,6 @@ import { broadcast } from '../windows/broadcast'
 import type { ContainerPaths } from './containerPaths'
 import type { RuntimeEnv } from './env'
 
-/** What the person chose about providers, and whether a test may add its own. */
 export interface ProviderChoices {
   settings: () => AgentSettings & SharedChoices
   onSettingsChanged: (listener: () => void) => () => void

@@ -18,7 +18,6 @@ const modeRefusedText = (id: ProviderId): string => `${PROVIDERS[id].text.comman
 /** `stored` goes before what the chat was asked to start with. */
 interface SettingsToSend { stored: EngineState | null; wanted: ChatOptions; mode: ChatPermissionMode }
 
-/** The running conversation the settings are for. */
 export interface SettingsLink {
   dialect: AcpDialect
   client: AcpClient

@@ -71,7 +71,6 @@ export function startBackgroundWork(container: Container): () => Promise<void> {
       stopWatch()
       await disposeResidents()
     },
-    // The playbooks server stops and every session's config file goes, as the residents' does.
     playbooks: () => container.playbooks.launch.dispose(),
     schedules: disposeSchedules,
     retention: disposeSweeper,

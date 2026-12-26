@@ -6,7 +6,7 @@ import type { ChatPermissionMode } from '@shared/domain/chat'
  * The permission mode a Claude chat starts in when none was picked or chosen for Claude in Settings: Auto, unless Claude
  * Code's own settings choose one (`permissions.defaultMode` in the user's settings, the project's or
  * the project's local ones). Then nothing is passed and claude starts in that one. With neither,
- * claude started in Manual and asked before every tool call.
+ * claude starts in Manual and asks before every tool call.
  */
 export function chatStartMode(configRoot: string, cwd: string): ChatPermissionMode | undefined {
   const files = [

@@ -17,7 +17,6 @@ export interface SessionInUseDeps {
   running: Pick<RunningSessions, 'look'>
 }
 
-/** What `ChatService` knows of Apiary's own chats and terminals. */
 export interface OwnSurfaces {
   holds: (sessionId: SessionId) => boolean
   isOpening: (sessionId: SessionId) => boolean

@@ -1,4 +1,3 @@
-/** The agents' usage meters: a loop over the descriptors that declare one. */
 import { PROVIDER_IDS, type ProviderId } from '@shared/domain/ids'
 import type { PrivacyFeature } from '@shared/domain/privacy'
 import { PROVIDERS } from '@shared/providers'
@@ -15,7 +14,6 @@ export interface MeterConsent {
 
 export interface MetersInput {
   registry: Pick<ProviderRegistry, 'isSelectable' | 'isEnabled' | 'get'>
-  /** What the person chose about the agents changed. */
   onChoicesChanged: (listener: () => void) => () => void
   /** Omitted in a test without settings: then everything is allowed. */
   gate: Pick<PrivacyGate, 'allows' | 'onChange'> | undefined

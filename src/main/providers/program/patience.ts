@@ -1,5 +1,3 @@
-/** What becomes of an agent that takes too long. */
-
 /** `work`, or a rejection saying `late` once `ms` have passed; the work itself goes on. */
 export async function inTime<T>(work: Promise<T>, ms: number, late: string): Promise<T> {
   let timer: NodeJS.Timeout | undefined
