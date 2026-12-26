@@ -93,6 +93,19 @@ Coverage did not drop (node 86.21% lines; component 77.81% → 77.88%). The e2e 
 with the machine's load more than with the suite: its tests' summed time went 992 s, 955 s and
 1115 s on three runs of near-identical code, with an antivirus scanning every file the tests wrote.
 
+On GitHub's machines (`measure.mjs --runs`, the mean of two runs of each commit), before and after the pruning
+of 2.1.0; no test was removed:
+
+| Suite | Before | After | What changed |
+| --- | ---: | ---: | --- |
+| integration | 232 s | 117 s | a worker for each of the four cores, not half; delays of the app's own that no assertion is about are cut |
+| component, slowest of 5 machines | 215 s | 143 s | files dealt by what they cost; four workers, not three |
+| component, all 5 machines | 797 s | 602 s | the same, and the UI audit measures each control once (223 s → 70 s of it) |
+| e2e, all 3 machines | 352 s | 341 s | nothing; three workers instead of two won nothing either |
+
+On a Mac the conformance suite of one agent went from 56 s to 27 s: its stand-ins are links to one script, and macOS
+no longer looks over a new file for each test.
+
 ## Library-scale benchmark
 
 `node scripts/bench/libraryScale.mjs [label]` (`--sessions N`, or `APIARY_BENCH_SESSIONS`; default
