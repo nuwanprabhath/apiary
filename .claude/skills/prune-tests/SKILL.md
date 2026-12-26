@@ -22,7 +22,24 @@ node .claude/skills/prune-tests/measure.mjs before        # all layers, one at a
 
 It writes `.agent-reports/test-stats/before/`: `summary.json`, each layer's per-file and per-test
 seconds, and `slowest.md`. Nothing else may run on the machine meanwhile (no agents, no second
-suite), or the times are noise. Read `slowest.md`: the time is never spread evenly, and the top 25
+suite), or the times are noise.
+
+**No quiet machine?** Measure on GitHub, where each suite has machines of its own. Commit, send the same
+commit twice, and give both run numbers (in the `running:` line) to `measure.mjs`, which starts nothing and
+reads their logs:
+
+```sh
+npm run test:ci -- unit integration component e2e          # twice, before and after
+node .claude/skills/prune-tests/measure.mjs before --runs 51985462442,51985469255
+```
+
+It gives the slowest machine of each suite (what a person waits for) and all of them together (what the
+suite costs), as the mean of the runs. One run differs from the next by up to a tenth, one machine from
+another by a third: a smaller gain than that is only shown by the sum of the file times. A single test is
+listed from 300 ms up. To try a setting, or to time a part, commit it on a scratch branch and send that.
+Coverage and `overlap.mjs` still run here.
+
+Read `slowest.md`: the time is never spread evenly, and the top 25
 files of each layer usually hold most of it.
 
 ## 1. Find the time before the tests
@@ -43,6 +60,15 @@ not from any one test. Check these first; each is cheap to find and changes no a
 - **Fixed waits hit in full.** A test that takes almost exactly a timeout (20 s, 30 s) is waiting
   one out: usually a fixture that does not do what the real thing does (the e2e stand-in `claude`
   never took the alternate screen, so every prompt waited for `sendPrompt`'s 20 s cap).
+  `node .claude/skills/prune-tests/waits.mjs <test files>` lists the timers a Node test let run out, and
+  where in `src/` they were set. A delay of the app's own that no assertion is about is cut from the test:
+  `sooner(ms, to, run)`, `looksOften(driver)`, or as `tests/conformance/terminals.ts` does it.
+- **Work done for every pair.** A check of the page that measures inside a double loop (the UI audit's
+  overlap rule measured each control once for every other one: two thirds of the audit).
+- **A new program for each test.** macOS looks over every new executable file for 0.3 s: link to one script
+  that stays (`tests/providers/run.sh`), do not write one per test.
+- **Uneven machines.** Compare the jobs of one suite in the run: the component files are dealt by what their
+  source says they cost (`tests/component/evenShards.ts`), so correct that when one machine is far behind.
 - **Work no assertion needs.** Screenshots, traces, coverage or logs written by every run when only
   a person reviewing them needs them (UI scenarios' screenshots were a third of their time).
 - **The same spec run twice over one code path.** A second run of a shared spec (the remote
