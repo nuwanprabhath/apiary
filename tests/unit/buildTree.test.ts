@@ -13,7 +13,7 @@ const sess = (id: string, projectPath: string, over: Partial<StoredSession> = {}
   sessionId: asSessionId(id), projectPath, title: `Title ${id}`, firstPrompt: null,
   cwd: projectPath, gitBranch: 'main', startedAtMs: 1, lastActiveAtMs: 1,
   messageCount: null, filePath: `/x/${id}.jsonl`, fileMtimeMs: 1, fileSize: 1,
-  imported: true, archived: false, note: null, ...over,
+  imported: true, archived: false, note: null, provider: 'claude', continuedFrom: null, ...over,
 })
 
 const always = () => true
@@ -25,6 +25,12 @@ describe('buildTree', () => {
     expect(must(tree[0]).label).toBe('app')
     expect(must(tree[0]).sessions.map((s) => s.sessionId)).toEqual(['s1'])
     expect(must(tree[0]).children).toHaveLength(0)
+  })
+
+  it("carries each row's provider and where it was switched from", () => {
+    const from = asSessionId('s0')
+    const tree = buildTree([proj('/p/app')], [sess('s1', '/p/app', { provider: 'antigravity', continuedFrom: from })], new Set(), always)
+    expect(must(must(tree[0]).sessions[0])).toMatchObject({ provider: 'antigravity', continuedFrom: from })
   })
 
   it('nests a worktree under its parent repo', () => {

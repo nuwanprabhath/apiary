@@ -10,7 +10,7 @@ export function useConnectingNotice(): void {
   // One string, so a list that says the same hosts again leaves the notices alone.
   const names = hosts.join('\n')
   useEffect(() => {
-    const shown = names === '' ? [] : names.split('\n').map((host) => notify({ message: `Connecting to ${host}…`, timeoutMs: null }))
+    const shown = names === '' ? [] : names.split('\n').map((host) => notify({ kind: 'progress', message: `Connecting to ${host}…` }))
     return () => { shown.forEach(dismiss) }
   }, [names, notify, dismiss])
 }

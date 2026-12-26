@@ -11,6 +11,7 @@ import type { NewSessionInfo, ProjectNode, SessionNode, TranscriptMessage, Trans
 import { TRANSCRIPT_PAGE_SIZE } from '@shared/types'
 import { forkLabel } from '@shared/forkLabel'
 import { asSessionId } from '@shared/domain/ids'
+import { PROVIDER_CAPABILITIES, PROVIDER_TEXT } from '@shared/domain/provider'
 import type { Env, FakeSession } from './state'
 import { must } from '../must'
 
@@ -47,6 +48,8 @@ export function sessionsApi(env: Env): SessionsApi {
     isLive: s.isLive ?? false,
     cwdExists: s.cwdExists ?? true,
     note: s.note ?? null,
+    provider: s.provider ?? 'claude',
+    continuedFrom: s.continuedFrom === undefined ? null : asSessionId(s.continuedFrom),
   })
   const tree = (): ProjectNode[] => {
     const shown = state.sessions.filter((s) => state.imported.has(s.sessionId) && !state.archived.has(s.sessionId))
@@ -104,10 +107,14 @@ export function sessionsApi(env: Env): SessionsApi {
     tree: async () => tree(),
     discovered: async (): Promise<DiscoveredSession[]> => state.sessions.map((s) => ({
       sessionId: asSessionId(s.sessionId), projectPath: s.projectPath, title: s.title,
-      lastActiveAtMs: s.lastActiveAtMs ?? Date.now() - 22 * DAY, imported: state.imported.has(s.sessionId),
+      lastActiveAtMs: s.lastActiveAtMs ?? Date.now() - 22 * DAY, imported: state.imported.has(s.sessionId), provider: 'claude',
     })),
     importSessions: async (ids) => { for (const id of ids) state.imported.add(id) },
-    transcript: async (id, before) => transcript(id, before),
+    transcript: async (id, before, opened) => {
+      const s = find(id)
+      if (opened === true && s?.agentKeeps !== undefined) { s.messages = s.agentKeeps; delete s.agentKeeps }
+      return transcript(id, before)
+    },
     transcriptAfter: async (id, after, limit) => transcriptAfter(id, after, limit),
     // As main: 50 matching messages at most, newest first, on the text shown (text, thinking, tool names).
     transcriptFind: async (id, query, before) => {
@@ -134,7 +141,13 @@ export function sessionsApi(env: Env): SessionsApi {
     // As in main (AppService.removeSession): archived, not un-imported, so the import dialog does
     // not offer it again as new.
     removeSession: async (id) => { state.archived.add(id); emit('treeChanged', { sessions: [id] }) },
-    moveSession: async (id, target) => { const s = find(id); if (s !== undefined) s.projectPath = target; emit('treeChanged', { sessions: null }) },
+    moveSession: async (id, target) => {
+      const s = requireSession(id)
+      const provider = s.provider ?? 'claude'
+      if (!PROVIDER_CAPABILITIES[provider].sessions.move) throw new Error(`${PROVIDER_TEXT[provider].label} sessions cannot be moved to another folder.`)
+      s.projectPath = target
+      emit('treeChanged', { sessions: null })
+    },
     // AppService.setSessionNote trims (appService.ts:567) before deciding empty-vs-not.
     setSessionNote: async (id, note) => {
       const trimmed = note.trim()

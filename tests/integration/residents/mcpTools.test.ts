@@ -416,7 +416,7 @@ describe('a resident on one account', () => {
 describe('residentSees', () => {
   it('lets a resident see other accounts only while the setting is on, read on every call', () => {
     let on = false
-    const sees = residentSees({ readOtherAccounts: () => on, accountOf: (id) => (id === 'a' ? 'main' : 'work'), defaultId: () => 'main' })
+    const sees = residentSees({ mayRead: () => true, readOtherAccounts: () => on, accountOf: (id) => (id === 'a' ? 'main' : 'work'), defaultId: () => 'main' })
     expect([sees(asSessionId('a')), sees(asSessionId('b'))]).toEqual([true, false])
     on = true
     expect(sees(asSessionId('b'))).toBe(true)

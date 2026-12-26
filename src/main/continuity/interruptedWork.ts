@@ -1,8 +1,8 @@
-import { explainActivity } from '@shared/activity'
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { ChatState } from '@shared/domain/chat'
+import type { ProviderId } from '@shared/domain/ids'
 import type { ResidentPermissionRequest } from '@shared/domain/residents'
-import { readTerminalPrompt } from '@shared/terminalPrompt'
+import { SCREEN_PROFILES } from '@shared/screenProfiles'
 
 export type WorkKind = 'terminal' | 'chat' | 'resident'
 
@@ -10,6 +10,20 @@ export interface StoppedTask { kind: 'shell' | 'agent'; description: string; com
 
 /** A job the session scheduled for itself with Claude Code's CronCreate; it fires only while that claude runs. */
 export interface StoppedJob { id: string; schedule: string; prompt: string }
+
+export interface JobSource {
+  read: (sessionId: string, now: number) => Promise<readonly StoppedJob[]>
+  lastKnown: (sessionId: string, now: number) => readonly StoppedJob[]
+}
+
+/** CronCreate is Claude Code's: a session of another provider has no scheduled job to bring back. */
+export function claudeJobsOnly(providerOf: (sessionId: string) => ProviderId | null, source: JobSource): JobSource {
+  const claude = (id: string): boolean => (providerOf(id) ?? 'claude') === 'claude'
+  return {
+    read: (id, now) => (claude(id) ? source.read(id, now) : Promise.resolve([])),
+    lastKnown: (id, now) => (claude(id) ? source.lastKnown(id, now) : []),
+  }
+}
 
 export interface InterruptedEntry {
   id: string
@@ -59,6 +73,8 @@ export interface TerminalReading {
   lastOutputAt: number
   now: number
   alive: boolean
+  /** Whose program the terminal runs; Claude when not given. */
+  provider?: ProviderId
   /** Asked for every live terminal: a turn or a prompt on screen does not mean no task runs behind it. */
   tasks: () => Promise<BackgroundTask[]>
   jobs: () => Promise<readonly StoppedJob[]>
@@ -66,13 +82,14 @@ export interface TerminalReading {
 
 /** A terminal session's pty: mid-turn, waiting on a prompt, or idle, with the background tasks it runs and the jobs it scheduled. */
 export async function classifyTerminal(r: TerminalReading): Promise<InterruptedEntry | null> {
-  const { status } = explainActivity(r.screen, r.lastOutputAt, r.now, r.alive)
+  const profile = SCREEN_PROFILES[r.provider ?? 'claude']
+  const { status } = profile.explain(r.screen, r.lastOutputAt, r.now, r.alive)
   if (status !== 'running' && status !== 'waiting' && status !== 'idle') return null
   return entryOrNull({
     id: r.id, kind: 'terminal', residentId: null,
     midTurn: status === 'running',
     tasks: stopped(await r.tasks()),
-    question: status === 'waiting' ? readTerminalPrompt(r.screen)?.question ?? '' : null,
+    question: status === 'waiting' ? profile.question(r.screen)?.question ?? '' : null,
     jobs: held(await r.jobs()),
   })
 }

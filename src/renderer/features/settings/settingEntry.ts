@@ -1,4 +1,13 @@
 import type { SettingKey } from '@shared/settings/schema'
+import type { DraftNumberKey, DraftSwitchId } from './controls/draftFields'
+import type { OwnControlId } from './controls/ownControls'
+
+/** The control a search result draws beside its words, each drawn by the setting's section too. */
+export type SettingControl =
+  /** A switch of the draft, with the number that goes with it while it is on. */
+  | { switch: DraftSwitchId; number?: DraftNumberKey }
+  | { own: OwnControlId }
+  | { plugin: string; field?: string }
 
 /**
  * What the settings search knows about one setting: the words a person might type, and where the
@@ -6,7 +15,8 @@ import type { SettingKey } from '@shared/settings/schema'
  * list it spreads in (`generalEntries.ts`); a plugin's settings are added from what the plugin
  * declares (`pluginEntries`).
  * `tests/component/settingsSearchIndex.test.tsx` fails for a control with no entry here, a
- * `SETTINGS` key no entry edits, and a label that no longer appears on its section.
+ * `SETTINGS` key no entry edits, and a label that no longer appears on its section;
+ * `tests/component/settingsSearchControls.test.tsx` for an on/off setting whose result has no switch.
  */
 export interface SettingEntry {
   id: string
@@ -19,6 +29,8 @@ export interface SettingEntry {
   testIds: readonly string[]
   /** The `SETTINGS` keys this control edits. */
   keys?: readonly SettingKey[]
+  /** What the result lets a person change on the spot; null for a whole area or a long field, which is only gone to. */
+  control: SettingControl | null
   /** Shown only where the dialog edits this machine's settings and Linux is the system. */
   linuxOnly?: true
 }

@@ -4,7 +4,7 @@
  * that drag a divider or trace a path across a row the real mouse, at page coordinates the test
  * computed from `getBoundingClientRect` inside the iframe.
  */
-import type { Page } from 'playwright'
+import type { Frame, Page } from 'playwright'
 import type { BrowserCommand } from 'vitest/node'
 
 type MouseAction = 'move' | 'down' | 'up' | 'wheel'
@@ -30,6 +30,26 @@ export const mouse: BrowserCommand<[action: MouseAction, x?: number, y?: number,
  */
 async function testIframeBox(page: Page): Promise<{ x: number; y: number }> {
   return (await page.locator('iframe[data-vitest="true"]').last().boundingBox({ timeout: 10_000 })) ?? { x: 0, y: 0 }
+}
+
+/**
+ * Returns once the lookup by name that Vitest's own commands use (`userEvent` starts with
+ * `ctx.frame()`, which is `page.frame('vitest-iframe')`) finds `own`, the caller's frame. Until
+ * Playwright has heard that the previous file's iframe is gone, it finds that one, and a test whose
+ * first click is quick enough fails with "frame.evaluate: Frame was detached".
+ */
+export async function untilNamedFrameIs(page: Pick<Page, 'frame' | 'waitForEvent'>, own: Frame): Promise<void> {
+  while (page.frame('vitest-iframe') !== own) await page.waitForEvent('framedetached', { timeout: 10_000 })
+}
+
+/** Run before each file's tests (setup.ts). */
+export const ownFrame: BrowserCommand<[]> = async (ctx) => {
+  if (ctx.provider.name !== 'playwright') throw new Error('ownFrame needs the Playwright provider')
+  const page = (ctx as unknown as { page: Page }).page
+  const element = await page.locator('iframe[data-vitest="true"]').last().elementHandle({ timeout: 10_000 })
+  const own = await element.contentFrame()
+  if (own === null) throw new Error('ownFrame: the test iframe has no frame')
+  await untilNamedFrameIs(page, own)
 }
 
 /**

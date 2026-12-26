@@ -6,6 +6,7 @@ import { fillText } from '@shared/playbooks/fillIns'
 import { formatMessageDateTime, formatMessageTime } from '@shared/time'
 import { usePlaybooks } from '../../state/playbooksStore'
 import { requestSend } from '../../state/sendRequests'
+import { tooltip } from '@shared/text'
 
 /** The fill-ins shown inline, and how long each value may be before it ends in an ellipsis. */
 const SHOWN_VALUES = 3
@@ -38,7 +39,7 @@ function Values({ values }: { values: Record<string, string> }): JSX.Element | n
   return (
     <>
       {shown.map(([k, v]) => (
-        <span key={k} className="chat-following-value" title={v.length > VALUE_CHARS ? `${k}: ${v}` : undefined}>
+        <span key={k} className="chat-following-value" title={v.length > VALUE_CHARS ? tooltip(`${k}: ${v}`) : undefined}>
           <span className="chat-following-sep" aria-hidden="true">·</span>{k}: {shortValue(v)}
         </span>
       ))}

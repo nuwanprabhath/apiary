@@ -4,15 +4,18 @@ import type { AccountId } from '@shared/domain/ids'
 import type { NewSessionInfo } from '@shared/types'
 import { errorMessage } from '@shared/errors'
 import {
-  addAccount, removeAccount, renameAccount, setDefaultAccount, startAccountLogin, useAccounts,
+  addAccount, removeAccount, renameAccount, startAccountLogin, useAccounts,
 } from '../../../state/accountsStore'
 import { thisComputerName } from '../../../state/settingsStore'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Modal } from '../../../ui/Modal'
 import { SettingGroup, SettingRow } from '../../../ui/SettingRows'
 import { focusAskedFor } from '../../../ui/focusUnlessTyping'
+import { useProviderInfo } from '../../../state/providersStore'
+import { DefaultAccountSelect } from '../controls/DefaultAccountSelect'
 import { useOpenEdit } from '../openEdits'
 import { SignInStatus, SignInTokenEditor } from './SignInToken'
+import { NameText } from '../../../ui/NameText'
 
 const MAX_LABEL = 40
 
@@ -32,7 +35,7 @@ function RemoveDialog({ label, onCancel, onConfirm }: { label: string; onCancel:
         // A destructive confirm lands on the safe answer, so a stray Enter removes nothing.
         initialFocusSelector='[data-testid="account-remove-cancel"]'
       >
-        <h2 id="account-remove-title">Remove the account &apos;{label}&apos;?</h2>
+        <h2 id="account-remove-title">Remove the account &apos;<NameText text={label} />&apos;?</h2>
         <p>Its login is deleted from this Mac. Its conversations stay.</p>
         <div className="modal-actions">
           <button className="btn" data-testid="account-remove-cancel" onClick={onCancel}>Cancel</button>
@@ -145,7 +148,8 @@ function AccountMore({ account, editingToken, onTokenDone, errors }: {
  * (without starting the login, which would open a tab as the dialog closes), its Cancel asks first.
  */
 export function AccountsSection({ onLoginStarted }: { onLoginStarted: (info: NewSessionInfo) => void }): JSX.Element {
-  const { accounts, defaultId } = useAccounts()
+  const { accounts } = useAccounts()
+  const can = useProviderInfo('claude').capabilities.accounts
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [removing, setRemoving] = useState<AccountInfo | null>(null)
   const [tokenFor, setTokenFor] = useState<AccountId | null>(null)
@@ -190,7 +194,7 @@ export function AccountsSection({ onLoginStarted }: { onLoginStarted: (info: New
             help={<>{detail(a)}<SignInStatus account={a} now={now} /></>}
             control={renaming !== a.id && (
               <span className="account-actions">
-                {tokenFor !== a.id && (
+                {can.signInToken && tokenFor !== a.id && (
                   <button className="btn quiet small" data-testid={`account-token-${a.id}`} onClick={() => { setTokenFor(a.id) }}>
                     {a.signIn === null ? 'Add sign-in token…' : 'Change sign-in token…'}
                   </button>
@@ -209,27 +213,13 @@ export function AccountsSection({ onLoginStarted }: { onLoginStarted: (info: New
             />
           </SettingRow>
         ))}
-        <AddAccountRow onLoginStarted={onLoginStarted} />
+        {can.customConfigDir && <AddAccountRow onLoginStarted={onLoginStarted} />}
       </SettingGroup>
 
       <SettingGroup title="New sessions">
         <SettingRow
           as="label" label="Default account" help="New sessions start in this account. Open sessions keep the account they started in."
-          control={(
-            <select
-              className="theme-model"
-              data-testid="account-default-select"
-              value={defaultId}
-              onChange={(e) => {
-                clear('default')
-                const picked = accounts.find((a) => a.id === e.target.value)
-                if (picked === undefined) return
-                setDefaultAccount(picked.id).catch((err: unknown) => { fail('default', err) })
-              }}
-            >
-              {accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-            </select>
-          )}
+          control={<DefaultAccountSelect onError={(error) => { setErrors((prev) => ({ ...prev, default: error ?? '' })) }} />}
         >
           {(errors.default ?? '') !== '' && (
             <span className="settings-help remote-pairing-error" role="alert">{errors.default}</span>

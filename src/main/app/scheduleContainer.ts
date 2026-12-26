@@ -1,5 +1,6 @@
 import { neutraliseFromRegent } from '@shared/domain/chat'
-import { UUID_RE, asAccountId, asSessionId, type SessionId } from '@shared/domain/ids'
+import { UUID_RE, asAccountId, asSessionId, type ProviderId, type SessionId } from '@shared/domain/ids'
+import { PROVIDER_CAPABILITIES } from '@shared/domain/provider'
 import { IPC } from '@shared/api'
 import type { AccountService } from '../accounts/accountService'
 import type { ChatService } from '../chat/chatService'
@@ -11,7 +12,7 @@ import type { PtyManager } from '../pty/ptyManager'
 import { AUTO_CONTINUE_KEY, autoContinueOf } from '@shared/autoContinue'
 import { ignoreErrors } from '@shared/ignoreErrors'
 import { fireAndForget } from '../log/fireAndForget'
-import { AutoContinue } from '../schedule/autoContinue'
+import { AutoContinue, lastLimitHit } from '../schedule/autoContinue'
 import { limitResetInTranscript, sessionFileTail } from '../schedule/limitReset'
 import { NO_OS_SCHEDULER, atScheduler, firstAvailable, launchdScheduler, systemdScheduler, type OsScheduler } from '../schedule/osScheduler'
 import { ScheduledJobs } from '../schedule/scheduledJobs'
@@ -34,6 +35,26 @@ export function guardedDelivery(
   send: (sessionId: SessionId, text: string) => Promise<void>,
 ): (sessionId: SessionId, text: string) => Promise<void> {
   return (sessionId, text) => (isRestricted(sessionId) ? Promise.reject(new Error(RESTRICTED_NOTE)) : send(sessionId, neutraliseFromRegent(text)))
+}
+
+/** A session nobody has a row for is Claude's. */
+const providerOf = (store: SessionStore, sessionId: SessionId): ProviderId => store.providers.providerOf(sessionId) ?? 'claude'
+
+/**
+ * Whether the session's account is known to be at its usage limit now: the usage meter says so, or
+ * its file ends in a limit line nobody has answered. False for a provider that reports no reset.
+ */
+export function atKnownLimit(
+  o: { store: SessionStore; accounts: Pick<AccountService, 'accountOf'>; usage: Pick<UsageFeed, 'limitResetsAt'> },
+  sessionId: SessionId,
+  now = Date.now(),
+): boolean {
+  if (!PROVIDER_CAPABILITIES[providerOf(o.store, sessionId)].accounts.limitReset) return false
+  if ((o.usage.limitResetsAt(o.accounts.accountOf(sessionId)) ?? 0) > now) return true
+  const file = o.store.getSession(sessionId)?.filePath
+  if (file === undefined) return false
+  const hit = lastLimitHit(ignoreErrors(() => sessionFileTail(file), 'a session file that is gone') ?? '')
+  return hit !== null && !hit.answered && hit.resetsAt > now
 }
 
 /** The machine's one-shot job scheduler: launchd on a Mac, a systemd user timer or `at` on Linux. */
@@ -90,7 +111,7 @@ export function createSchedules(o: {
       if (o.isRestricted(sessionId)) throw new Error(RESTRICTED_NOTE)
       const found = o.store.getSession(sessionId)
       if (found === null || found.cwd === null) throw new Error(`Unknown session: ${sessionId}`)
-      return { cwd: found.cwd, account: accountOf(sessionId) }
+      return { cwd: found.cwd, account: accountOf(sessionId), provider: providerOf(o.store, sessionId) }
     },
     launch: (account) => ({
       claudeBin: o.service.claudeBin ?? 'claude',
@@ -98,8 +119,9 @@ export function createSchedules(o: {
       env: o.accounts.launchEnv(o.accounts.resolve(asAccountId(account))),
       ...(o.model !== undefined ? { model: o.model } : {}),
     }),
-    deliver: guardedDelivery(o.isRestricted, (sessionId, text) => deliver({ ...o, configRoot }, sessionId, text)),
+    deliver: guardedDelivery(o.isRestricted, (sessionId, text) => deliver({ ...o, configRoot, providerOf: (id) => providerOf(o.store, id) }, sessionId, text)),
     limitResetsAt: (sessionId) => {
+      if (!PROVIDER_CAPABILITIES[providerOf(o.store, sessionId)].accounts.limitReset) return null
       const usage = o.service.plugins.usage.limitResetsAt(o.accounts.accountOf(sessionId))
       if (usage !== null) return { at: usage, source: 'usage' }
       const file = o.store.getSession(sessionId)?.filePath
@@ -167,13 +189,18 @@ export function autoContinueSlot(): {
  * headlessly — which takes a terminal's claude over, one process per session — and sent.
  */
 async function deliver(
-  o: { chat: ChatService; service: { pty: PtyManager; sendPrompt(ptyId: string, text: string): Promise<void> }; configRoot: string; accounts: AccountService; model: string | undefined },
+  o: { chat: ChatService; service: { pty: PtyManager; sendPrompt(ptyId: string, text: string): Promise<void> }; configRoot: string; accounts: AccountService; model: string | undefined; providerOf: (id: SessionId) => ProviderId },
   sessionId: SessionId,
   text: string,
 ): Promise<void> {
+  // A provider switched off since the message was scheduled is refused by name.
+  o.chat.requireEnabled(sessionId)
   const chat = o.chat.state(sessionId)
   if (chat !== null && chat.status !== 'exited') { o.chat.send(sessionId, text); return }
-  const terminal = ptysOnSession(o.service.pty, o.configRoot, o.accounts, sessionId)[0]
+  // Claude's terminals are found by its pid files; another provider's by what Apiary matched them to.
+  const terminal = o.providerOf(sessionId) === 'claude'
+    ? ptysOnSession(o.service.pty, o.configRoot, o.accounts, sessionId)[0]
+    : o.chat.terminalsOf(sessionId)[0]
   if (terminal !== undefined) { await o.service.sendPrompt(terminal, text); return }
   await o.chat.start(sessionId, { takeOver: true, ...(o.model !== undefined ? { model: o.model } : {}) })
   o.chat.send(sessionId, text)

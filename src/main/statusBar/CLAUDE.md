@@ -2,8 +2,8 @@
 
 Read with root CLAUDE.md. A status-bar plugin puts an item on the bar along the bottom of the
 session area. It is about the whole app, where a session-bar plugin
-([`src/main/plugins/CLAUDE.md`](../plugins/CLAUDE.md)) is about one folder and branch. The first
-and only built-in is the Claude usage plugin.
+([`src/main/plugins/CLAUDE.md`](../plugins/CLAUDE.md)) is about one folder and branch. The
+built-ins are one usage meter per provider.
 
 ## What lives here
 
@@ -16,6 +16,8 @@ and only built-in is the Claude usage plugin.
   limits, `tokens.ts` totals tokens from transcripts (and collects the limit hits `limitHits.ts`
   reads), `pricing.ts` estimates cost, `present.ts` turns it all into items and panels, `consent.ts`
   holds the user's answer, `credentials.ts` finds the token (behind it).
+- `antigravityUsage/`: the same for Antigravity. `plugin.ts` asks `agy usage` while the provider is on,
+  `present.ts` draws it. It never reads a token.
 
 ## The sanctioned way
 

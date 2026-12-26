@@ -38,6 +38,10 @@ under their repo. The search box filters by title and, through the FTS5 index, b
 - The Active section (`active-section`, one `active-tab-row` per open session (the same session open
   in several panes or windows is one row, listing each window), its status dot from the
   tab's activity, a still `background` mark when only a background command runs); it collapses like Pinned and is not filtered by the search box (`activeSection.spec.ts`).
+- With a second agent on ([providers.md](providers.md)): a `.provider-badge` on every session row, Active row
+  and import row; every folder's "+" opens a menu, its rows named by agent (`context-menu-new-session-claude`,
+  `context-menu-new-session-antigravity`), a folder group's too (`new-in-group-menu`); the worktree dialog asks
+  which agent to start (`.provider-choice`). An Antigravity session has no Fork and cannot be dragged to move.
 
 ## How to get to it (user POV)
 

@@ -2,6 +2,7 @@ import { access, realpath, stat } from 'node:fs/promises'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { createExec, type ExecFn } from '../exec/run'
 import type { ProjectInfo } from '@shared/types'
+import { isRecord } from '@shared/guards'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
 import { branchFromRef } from './refs'
 
@@ -36,6 +37,11 @@ async function headStamp(file: string): Promise<string | null> {
   }
 }
 
+/** Whether `execFile` stopped the command at its time limit, so the failure says nothing about the folder. */
+function timedOut(e: unknown): boolean {
+  return isRecord(e) && isRecord(e.cause) && e.cause.killed === true
+}
+
 /**
  * Resolves a folder to its project: repository root, worktree or not, branch. Owns the cache of
  * answers and the count of `git` spawns it cost: a cache hit costs none, an uncached folder costs 2.
@@ -61,13 +67,14 @@ export class WorktreeResolver {
   spawnCount(): number { return this.spawns }
   resetSpawnCount(): void { this.spawns = 0 }
 
-  private async git(cwd: string, args: string[]): Promise<string | null> {
+  /** `git`'s answer; `out` is null when it said no, `ran` false when it never finished (a timeout). */
+  private async git(cwd: string, args: string[]): Promise<{ out: string | null; ran: boolean }> {
     this.spawns += 1
     try {
       const stdout = await this.options.exec('git', args, cwd)
-      return stdout.trim()
-    } catch {
-      return null
+      return { out: stdout.trim(), ran: true }
+    } catch (e) {
+      return { out: null, ran: !timedOut(e) }
     }
   }
 
@@ -99,10 +106,12 @@ export class WorktreeResolver {
 
     let info: ProjectInfo = { path: canonicalPath, repoRoot: null, isWorktree: false, branch: null, exists }
     let head: CacheEntry['head'] = null
+    let answered = true
 
     if (exists) {
       const both = await this.git(canonicalPath, ['rev-parse', '--git-common-dir', '--show-toplevel', '--absolute-git-dir'])
-      const [commonDir, topLevel, gitDir] = both ? both.split('\n') : [undefined, undefined, undefined]
+      answered = both.ran
+      const [commonDir, topLevel, gitDir] = both.out ? both.out.split('\n') : [undefined, undefined, undefined]
       if (commonDir && topLevel) {
         // --git-common-dir is relative to cwd for a plain repo, absolute for a worktree.
         const absCommon = isAbsolute(commonDir) ? commonDir : resolve(canonicalPath, commonDir)
@@ -118,7 +127,8 @@ export class WorktreeResolver {
         // `symbolic-ref` (unlike `rev-parse --abbrev-ref HEAD`) also succeeds on an unborn branch,
         // and fails on a detached HEAD; both give `branch: null`.
         const headRef = await this.git(canonicalPath, ['symbolic-ref', '-q', 'HEAD'])
-        const branch = headRef === null ? null : branchFromRef(headRef)
+        answered = headRef.ran
+        const branch = headRef.out === null ? null : branchFromRef(headRef.out)
         info = {
           path: canonicalPath,
           repoRoot: isWorktree ? repoRoot : topLevel,
@@ -129,7 +139,8 @@ export class WorktreeResolver {
       }
     }
 
-    cache.set(path, { info, head })
+    // A guess made because `git` was too slow is not kept: it would stand until the next checkout.
+    if (answered) cache.set(path, { info, head })
     return info
   }
 }

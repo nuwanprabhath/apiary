@@ -19,6 +19,8 @@ import type { ResidentConfig } from '../domain/residents'
 import { cleanPrivacyConsents, isPrivacyConsents, type PrivacyConsents } from '../domain/privacy'
 import { constrainResidents, isResidentList } from './residents'
 import { PROACTIVE_DEFAULTS, isProactiveSettings, type ProactiveSettings } from './proactiveSettings'
+import { DEFAULT_PROVIDER_PREFS, cleanProviderPrefs, isProviderPrefsMap, type ProviderPrefsMap } from './providers'
+import { isProviderId, type ProviderId } from '../domain/ids'
 
 /** What a constraint may need that a pure shared module cannot look up for itself. */
 export interface SettingContext {
@@ -225,13 +227,17 @@ export const SETTINGS = {
   privacyConsents: machine(setting<PrivacyConsents>({ guard: isPrivacyConsents, default: {}, constrain: cleanPrivacyConsents })),
   /** How long derived data (digests, pasted images, scheduled logs, resident history) is kept. */
   dataRetentionDays: machine(int(30, 1, 3650)),
+  /** Each provider's switch, program path and default model (`settings/providers.ts`). */
+  providers: machine(setting<ProviderPrefsMap>({ guard: isProviderPrefsMap, default: DEFAULT_PROVIDER_PREFS, constrain: (v, ctx) => cleanProviderPrefs(v, ctx.isAbsolutePath) })),
+  /** Who a new session starts with. */
+  defaultProvider: machine(setting<ProviderId>({ guard: isProviderId, default: 'claude' })),
 } satisfies Record<string, { scope: SettingScope }>
 
 /** Settings whose control saves them at once, outside the dialog's Save (Themes: Animations, the
  *  working animation, and every Residents card). The dialog's draft still holds what they were when
  *  it opened, so its Save sends these as saved. A control that saves at once writes through
  *  `saveInstantSetting`, which takes only these keys. */
-export const INSTANT_SETTINGS = ['motion', 'busyAnimation', 'busyAnimationColor', 'residents', 'proactive', 'readOtherAccounts', 'gdprStrictMode', 'privacyConsents', 'dataRetentionDays', 'confirmCloseWindowWithTabs', 'openAtLogin'] as const satisfies readonly SettingKey[]
+export const INSTANT_SETTINGS = ['motion', 'busyAnimation', 'busyAnimationColor', 'residents', 'proactive', 'readOtherAccounts', 'gdprStrictMode', 'privacyConsents', 'dataRetentionDays', 'confirmCloseWindowWithTabs', 'openAtLogin', 'providers', 'defaultProvider'] as const satisfies readonly SettingKey[]
 export type InstantSettingKey = (typeof INSTANT_SETTINGS)[number]
 
 export type SettingKey = keyof typeof SETTINGS

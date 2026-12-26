@@ -17,8 +17,8 @@ function threeWindows(fake: FakeApiary): void {
   ]
   // Window 2's Claude is working, window 3's waits for an answer.
   fake.state.tabs = [
-    { windowNumber: 2, key: 'w2-tab', view: 'terminal', status: 'running', label: 'Working one' },
-    { windowNumber: 3, key: 'w3-tab', view: 'terminal', status: 'waiting', label: 'Waiting one' },
+    { windowNumber: 2, key: 'w2-tab', view: 'terminal', status: 'running', label: 'Working one', provider: 'claude' },
+    { windowNumber: 3, key: 'w3-tab', view: 'terminal', status: 'waiting', label: 'Waiting one', provider: 'claude' },
   ]
 }
 

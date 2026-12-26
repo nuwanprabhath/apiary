@@ -32,6 +32,8 @@ describe('parseRuntimeEnv', () => {
       APIARY_FAKE_UPDATE: '9.9.9',
       APIARY_FAKE_UPDATE_MODE: 'deb',
       APIARY_HEADLESS: '1',
+      APIARY_PREVIEW_PROVIDERS: '1',
+      APIARY_NO_PATH_PROVIDERS: '1',
       ELECTRON_RENDERER_URL: 'http://localhost:5173',
     }, [], false)
     expect(env).toEqual({
@@ -46,6 +48,8 @@ describe('parseRuntimeEnv', () => {
       fakeUpdateMode: 'deb',
       headless: true,
       rendererUrl: 'http://localhost:5173',
+      previewProviders: true,
+      noPathProviders: true,
       background: false,
       update: false,
       service: null,
@@ -61,6 +65,16 @@ describe('parseRuntimeEnv', () => {
     expect(env.configRoot).toBeUndefined()
     expect(env.rendererUrl).toBeUndefined()
     expect(env.safeTheme).toBe(true)
+  })
+
+  it('previews unreleased providers only unpackaged', () => {
+    expect(parseRuntimeEnv({ APIARY_PREVIEW_PROVIDERS: '1' }, [], false).previewProviders).toBe(true)
+    expect(parseRuntimeEnv({ APIARY_PREVIEW_PROVIDERS: '1' }, [], true).previewProviders).toBe(false)
+  })
+
+  it('stops the PATH search for provider programs only unpackaged', () => {
+    expect(parseRuntimeEnv({ APIARY_NO_PATH_PROVIDERS: '1' }, [], false).noPathProviders).toBe(true)
+    expect(parseRuntimeEnv({ APIARY_NO_PATH_PROVIDERS: '1' }, [], true).noPathProviders).toBe(false)
   })
 
   it('passes the renderer test seams through unpackaged, and never when packaged', () => {

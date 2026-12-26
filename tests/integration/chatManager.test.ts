@@ -7,6 +7,7 @@ import { stubAccounts } from '../fixtures/launchAccounts'
 import type { ChatState } from '@shared/domain/chat'
 import { asSessionId } from '@shared/domain/ids'
 import { at } from '../contract/must'
+import { claudeChatOf } from '../fixtures/claudeChatOf'
 
 /**
  * The real ChatManager — a login shell running "claude" with the chat flags — against
@@ -34,7 +35,7 @@ function start(): { states: ChatState[]; stamps: number[]; until: (pred: (s: Cha
   const stamps: number[] = []
   const waiters: { pred: (s: ChatState) => boolean; resolve: (s: ChatState) => void }[] = []
   manager = new ChatManager({
-    claudeBin: () => FAKE,
+    chatOf: claudeChatOf({ claudeBin: () => FAKE, accounts: stubAccounts() }),
     accounts: stubAccounts(),
     onChange: (s) => {
       states.push(s)
@@ -55,6 +56,13 @@ const textOf = (s: ChatState): string[] =>
   s.live.flatMap((m) => m.blocks).map((b) => (b.type === 'text' ? b.text : b.type === 'tool_result' ? b.content : ''))
 
 describe('ChatManager', () => {
+  it('a chat is seen as running before start returns', () => {
+    // `start()` below calls `manager.start` and returns without waiting for anything.
+    start()
+    expect(manager?.has(SESSION)).toBe(true)
+    expect(manager?.state(SESSION)).toMatchObject({ sessionId: SESSION })
+  })
+
   it('emits streamed text at most every ~120 ms, and the text arrives intact', async () => {
     const { states, stamps, until } = start()
     manager!.send(SESSION, 'slow')

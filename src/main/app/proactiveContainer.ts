@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { IPC } from '@shared/api'
+import type { ChatState } from '@shared/domain/chat'
 import type { SessionId } from '@shared/domain/ids'
 import type { LibraryStateService } from '../library/libraryStateService'
 import { Investigations } from '../proactive/investigations'
@@ -10,6 +11,7 @@ import { writeInvestigationGuard } from '../proactive/investigationGuard'
 import { subjectKey, type ActivityEntry, type ChoiceTarget, type OfferAction, type Presence, type SubjectRef } from '@shared/domain/proactive'
 import { REGENT_KIND } from '@shared/domain/residents'
 import { errorMessage } from '@shared/errors'
+import { sessionTitle } from '@shared/sessionTitle'
 import type { ChatService } from '../chat/chatService'
 import type { SessionDriver } from '../driving/sessionDriver'
 import type { ProactiveDeskControl } from '../desk/deskPiece'
@@ -85,6 +87,7 @@ export interface ProactiveInputs {
   bridge: SlackBridge
   chat: Pick<ChatService, 'onState'>
   sessions: Pick<SessionStore, 'getSession'>
+  mayRead: (sessionId: string) => boolean
   /** The session the front window's front tab shows, or null. */
   frontSession: () => string | null
   /** The default account's 5-hour usage in percent, or null when unknown. */
@@ -217,7 +220,7 @@ function targetDescriber(o: Pick<ProactiveInputs, 'sessions' | 'driver' | 'setti
   return (a) => describeChoice(a, {
     session: (id) => {
       const s = o.sessions.getSession(id)
-      return s === null ? null : { title: s.title ?? s.firstPrompt ?? 'Untitled session' }
+      return s === null ? null : { title: sessionTitle(s) }
     },
     folder: (id) => o.driver.folders().find((f) => f.id === id) ?? null,
     resident: (id) => o.settings.get().residents.find((r) => r.id === id) ?? null,
@@ -227,6 +230,11 @@ function targetDescriber(o: Pick<ProactiveInputs, 'sessions' | 'driver' | 'setti
 /** A turn Regent answered with "nothing to do" is hidden from the chat; the Activity tab keeps one line for it. */
 function recordQuiet(label: string | undefined, at: number, activity: (entry: ActivityEntry) => void): void {
   if (label !== undefined) activity({ id: randomUUID(), at, kind: 'report', text: `${label} · nothing to do`, undoable: false })
+}
+
+/** A withheld chat is not heard at all, so no question or failure of it becomes a signal. */
+export function readableOnly(feed: { hear(state: ChatState): void }, mayRead: (sessionId: string) => boolean): { hear(state: ChatState): void } {
+  return { hear: (state) => { if (mayRead(state.sessionId)) feed.hear(state) } }
 }
 
 /** The engine and everything it drives, over `base`. Built by `createContainer`; nothing runs until `start`. */
@@ -286,7 +294,7 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
     // One held behind another turn is dropped if the consent or the mode has gone when that turn ends.
     wake: (text, shown) => wakes.wake(() => o.residents.outside.sendProactive(regent(), text, shown, () => regentAllowed('proactiveRegent'))),
     deliver, itemStates: () => [], sessions: () => [],
-    allows: regentAllowed, usagePaused, now, ...(o.tickMs === undefined ? {} : { batchMs: o.tickMs }), ...timers,
+    allows: regentAllowed, mayRead: o.mayRead, usagePaused, now, ...(o.tickMs === undefined ? {} : { batchMs: o.tickMs }), ...timers,
   })
   // What chat sessions do reaches the engine as signals while the mode is on.
   const sessionFeed = sessionSignals({ sink, now, timers, watch: (subject) => { pipelines.watch(subject, false) } })
@@ -308,7 +316,8 @@ export function createProactiveRuntime(base: ProactiveParts, o: ProactiveInputs)
   })
   let running = false
   const handover = controlHandover(gate, o.setControl, control, () => running)
-  const offChat = o.chat.onState((state) => { sessions.hear(state); if (running) sessionFeed.hear(state) })
+  const readable = readableOnly(sessionFeed, o.mayRead)
+  const offChat = o.chat.onState((state) => { sessions.hear(state); if (running) readable.hear(state) })
   const reconcile = (started: boolean): void => {
     const on = started && settings().enabled
     if (on === running) return

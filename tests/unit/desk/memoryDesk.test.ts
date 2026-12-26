@@ -129,4 +129,18 @@ describe("Regent hears what the system's memory killer did", () => {
     expect(w.notes[0]?.text).toContain("killed by the system's out-of-memory killer")
     stop()
   })
+
+  it("a withheld session's words and title stay out", async () => {
+    const w = await deskWorld()
+    w.withheld.add('s1')
+    w.states.set('s1', { title: 'Secret title', status: 'idle', since: null })
+    const stop = memoryDesk(w.parts)
+    w.kill({ owner: { kind: 'chat', ref: 's1' }, cause: 'memory', at: 0 })
+    w.kill({ owner: { kind: 'terminal', ref: 's1' }, cause: 'memory', at: 0 })
+    expect(w.notes).toEqual([])
+    w.pressure({ pressure: 60, pressureHigh: true, apiaryMb: 900, mainHeap: { usedMb: 100, limitMb: 4096 }, heapNearLimit: false, processes: [{ owner: { kind: 'chat', ref: 's1' }, mb: 5000 }] })
+    expect(w.notes[0]?.text).toContain('a session not shown to you 5000 MB')
+    expect([w.notes[0]?.text.includes('Secret'), w.notes[0]?.text.includes('s1')]).toEqual([false, false])
+    stop()
+  })
 })

@@ -287,3 +287,30 @@ describe('what is kept', () => {
     expect(w.record.messages.shown()).toEqual([])
   })
 })
+
+describe('a session the helpers may not read', () => {
+  it("a withheld session's words and title stay out", async () => {
+    let readable = false
+    const w = recordWorld({ file, now: at, titleOf: () => 'Secret title', mayRead: () => readable })
+    const tell = telling()
+    w.record.messages.start(tell)
+    w.send(S1, 'Secret words')
+    w.chatIs(S1, { status: 'exited' })
+    await settle()
+    expect(tell).not.toHaveBeenCalled()
+    expect(w.record.messages.lostIn(S1)).toEqual([])
+    const listed = w.record.messages.unreceived()
+    expect([listed.length, listed.join().includes('Secret'), listed.join().includes(S1)]).toEqual([1, false, false])
+    readable = true
+    expect(w.record.messages.lostIn(S1)).toHaveLength(1)
+  })
+
+  it('has no transcript read for it, so what an earlier run left stays unsettled', async () => {
+    recordWorld({ file, now: at }).send(S1, 'left behind')
+    const w = recordWorld({ file, now: at, mayRead: () => false })
+    w.transcripts.set(S1, [prompt('left behind', now)])
+    w.record.messages.start(telling())
+    await settle()
+    expect(statesOf(w)).toEqual(['sent'])
+  })
+})

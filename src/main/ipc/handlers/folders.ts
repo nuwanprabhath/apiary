@@ -20,7 +20,7 @@ export function foldersHandlers(deps: { service: AppService; folderBrowser: Fold
       folderBrowseEnter: (_e, id, name) => folderBrowser.enter(id, name),
       folderBrowseUp: (_e, id) => folderBrowser.up(id),
       folderBrowseCrumb: (_e, id, index) => folderBrowser.crumb(id, index),
-      newSessionInBrowsedFolder: async (_e, id) => service.newSessionInFolder(await folderBrowser.current(id)),
+      newSessionInBrowsedFolder: async (_e, id, start) => service.newSessionInFolder(await folderBrowser.current(id), start),
     },
     listeners: {
       folderBrowseClose: (_e, id) => { folderBrowser.close(id) },

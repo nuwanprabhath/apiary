@@ -59,10 +59,11 @@ function turnEndedText(head: string, e: { text: string; interrupted: boolean; ba
 }
 
 /** Watches what the last run watched, for a task or without one; a session Apiary no longer knows is let go. */
-function watchAgain({ bridge: { tasks }, driver, record: { watches } }: DeskParts): void {
+function watchAgain({ bridge: { tasks }, driver, record: { watches }, reading }: DeskParts): void {
   for (const task of tasks.list().filter((t) => t.state === 'open')) {
     for (const id of task.sessions) {
       try {
+        if (!reading.may(id)) { tasks.removeSession(task.thread, id); continue }
         driver.watch(asSessionId(id))
       } catch {
         tasks.removeSession(task.thread, id)
@@ -72,10 +73,24 @@ function watchAgain({ bridge: { tasks }, driver, record: { watches } }: DeskPart
   watches.pruneOlderThan(0)
   for (const { sessionId } of [...watches.list()]) {
     try {
+      if (!reading.may(sessionId)) { watches.remove(sessionId); continue }
       driver.watch(sessionId)
     } catch {
       watches.remove(sessionId)
     }
+  }
+}
+
+/** Ends every watch on a session that may no longer be read; it comes back only when asked for again. */
+function endWithheld({ bridge: { tasks }, driver, record: { watches }, reading }: DeskParts, hearing: TurnHearing): void {
+  const all = [...driver.watched(), ...watches.list().map((w) => w.sessionId), ...tasks.list().flatMap((t) => t.sessions.map(asSessionId))]
+  for (const id of new Set(all)) {
+    if (reading.may(id)) continue
+    driver.unwatch(id)
+    watches.remove(id)
+    hearing.quietWhen(id, null)
+    const task = tasks.taskOfSession(id)
+    if (task !== null) tasks.removeSession(task.thread, id)
   }
 }
 
@@ -139,7 +154,7 @@ export function slackDesk(parts: DeskParts): () => void {
       tasks.moveSession(task.thread, e.from, e.sessionId)
       return
     }
-    if (e.kind === 'permission-gone') return
+    if (e.kind === 'permission-gone' || !parts.reading.may(e.sessionId)) return
     watches.heard(e.sessionId)
     const task = tasks.taskOfSession(e.sessionId)
     if (e.kind === 'prompt' || e.kind === 'permission') { promptNote(e, task?.thread ?? null, driver.watched().includes(e.sessionId), note); return }
@@ -201,6 +216,7 @@ export function slackDesk(parts: DeskParts): () => void {
   watchAgain(parts)
 
   const offs = [
+    parts.reading.onChange(() => { endWithheld(parts, hearing) }),
     bridge.handle(HANDLER_ORDER, handler),
     driver.onEvent(onSessionEvent),
     residents.onTurnEnded(onTurn),

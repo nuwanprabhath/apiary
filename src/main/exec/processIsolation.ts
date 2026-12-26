@@ -25,15 +25,15 @@ export interface LiveProcess { pid: number; owner: ProcessOwner; unit: string | 
 export interface IsolatedLaunch extends LoginShellInvocation { unit: string | null }
 
 /**
- * What a kill ends besides the child. `agent`: the child runs claude, so all it started is an
+ * What a kill ends besides the child. `agent`: the child runs a provider's program, so all it started is an
  * agent's (its whole scope on Linux). `shell`: a person's shell, whose detached jobs are theirs and
  * outlive it as in any terminal; only the subtrees of the claude processes in it are ended.
  */
 export type ReapRule = 'agent' | 'shell'
 
-/** Chats and residents run claude alone; a terminal is an agent's only when its command starts claude. */
-export function reapRule(owner: ProcessOwner, runsClaude: boolean): ReapRule {
-  return owner.kind !== 'terminal' || runsClaude ? 'agent' : 'shell'
+/** Chats and residents run an agent alone; a terminal is an agent's only when its command starts one. */
+export function reapRule(owner: ProcessOwner, runsAgent: boolean): ReapRule {
+  return owner.kind !== 'terminal' || runsAgent ? 'agent' : 'shell'
 }
 
 export interface ProcessIsolation {

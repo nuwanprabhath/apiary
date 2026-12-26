@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
+import { PROVIDER_CAPABILITIES, PROVIDER_TEXT } from '@shared/domain/provider'
 import { errorMessage } from '@shared/errors'
 import { moveFile } from '../fs/moveFile'
 import { log } from '../log/logger'
@@ -29,6 +30,8 @@ export interface SessionActionsDeps {
   worktrees: WorktreeResolver
   /** Erases what Apiary derived from a removed session (its search chunks, its digests). */
   forgetDerived: (id: SessionId) => Promise<void>
+  /** Removes the text of Apiary's own journal of a session; nothing for one it keeps none of. */
+  trimJournal: (id: SessionId) => Promise<void>
 }
 
 export class SessionActions {
@@ -77,6 +80,7 @@ export class SessionActions {
     this.deps.store.setArchived(sessionId, true)
     // The session stays removed even when erasing its derived data fails; the sweeper retries.
     try {
+      await this.deps.trimJournal(asSessionId(sessionId))
       await this.deps.forgetDerived(asSessionId(sessionId))
     } catch (e) {
       log.warn('privacy','could not erase a removed session\'s derived data', { error: errorMessage(e) })
@@ -86,10 +90,14 @@ export class SessionActions {
   /**
    * Moves a session's transcript into another worktree's Claude projects directory and points the
    * store at it from then on. Refused outright while the session is live: a running pty cannot be
-   * asked to change the directory a whole process tree is rooted in.
+   * asked to change the directory a whole process tree is rooted in. Refused too for an agent that
+   * keeps its conversations itself: the file here is only Apiary's journal of one.
    */
   async moveSession(sessionId: string, targetProjectPath: string): Promise<void> {
     const session = this.deps.resolver.requireSession(sessionId)
+    if (!PROVIDER_CAPABILITIES[session.provider].sessions.move) {
+      throw new Error(`${PROVIDER_TEXT[session.provider].label} sessions cannot be moved to another folder.`)
+    }
     // Both sources, because neither alone is current: the catalog's external process scan lags
     // behind a session resumed *here* a moment ago, while `pty.has()` knows at once. Moving the
     // JSONL out from under a running Claude Code makes it recreate the file at the old path,

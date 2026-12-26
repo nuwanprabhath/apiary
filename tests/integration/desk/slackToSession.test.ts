@@ -42,7 +42,7 @@ beforeEach(async () => {
   await built.service.refresh()
   await built.service.importSessions([existing], [])
   const recorded = createRecordedDriving({
-    paths: { regentSessionsFile: join(home, 'regent-sessions.json') }, proactive: null, service: built.service,
+    paths: { regentSessionsFile: join(home, 'regent-sessions.json') }, proactive: null, service: built.service, mayRead: () => true,
     store: built.store, git: built.git, catalog: built.catalog,
     tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] },
   })
@@ -87,7 +87,7 @@ describe('Slack to a session through Regent', () => {
       onTurnEnded: (l: (e: { residentId: string; text: string; origin: string }) => void) => { turnListeners.add(l); return () => { turnListeners.delete(l) } },
       setDesk: (d: DeskControls | null) => { controls = d },
     }
-    const stop = slackDesk({ bridge, driver, residents, record, escalated: () => false } as unknown as DeskParts)
+    const stop = slackDesk({ bridge, driver, residents, record, escalated: () => false, reading: { may: () => true, onChange: () => () => {} } } as unknown as DeskParts)
     const stopBridge = bridge.start()
     await vi.waitFor(() => { expect(slack.calls().history).toBeGreaterThan(0) })
     await stays(() => true, 60, 'the first poll has set the cursor')

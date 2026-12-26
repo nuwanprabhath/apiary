@@ -1,9 +1,8 @@
 import type { MenuItemConstructorOptions } from 'electron'
+import { clip } from '@shared/text'
 import type { ClosedWindowRecord } from '../windows/sessionLayoutStore'
 
 const MENU_TITLE_MAX = 40
-
-const clip = (text: string): string => (text.length > MENU_TITLE_MAX ? `${text.slice(0, MENU_TITLE_MAX - 1)}…` : text)
 
 /**
  * One closed window's label: its active tab's title and how many more it had, and when it closed
@@ -17,7 +16,7 @@ function closedWindowLabel(
   const tabs = record.layout.panes.flatMap((p) => p.tabs)
   const activeKey = record.layout.panes.map((p) => p.activeTab).find((k) => k !== null && tabs.some((t) => t.key === k))
   const first = activeKey ?? tabs[0]?.key
-  const title = clip(first === undefined ? 'Empty window' : titleOf(first) ?? 'Untitled tab')
+  const title = clip(first === undefined ? 'Empty window' : titleOf(first) ?? 'Untitled tab', MENU_TITLE_MAX)
   const more = tabs.length - 1
   const rest = more > 0 ? ` + ${more} more ${more === 1 ? 'tab' : 'tabs'}` : ''
   return `${title}${rest} — ${timeOf(record.closedAt)}`

@@ -1,12 +1,10 @@
 import { type JSX, useEffect, useState } from 'react'
-import type { AppSettingsPayload } from '@shared/api'
 import { clockTime } from '@shared/domain/remote'
 import { copyText } from '../../../state/clipboard'
 import { disconnectAllRemote, loadPairingCode, newPairingCode, useRemoteClients, useRemoteServerState } from '../../../state/remoteAccess'
 import { remoteFailureText } from '../../../state/remote'
 import { CheckboxSetting } from '../fields/CheckboxSetting'
-
-type Patch = (fields: Partial<AppSettingsPayload>) => void
+import { type DraftEdit, draftSwitch } from '../controls/draftFields'
 
 /**
  * Settings → General → "Allow remote access over SSH" with what hangs off it: who is connected now
@@ -14,12 +12,10 @@ type Patch = (fields: Partial<AppSettingsPayload>) => void
  * main at once (the home side reconnects by itself otherwise), so the draft is switched off too, or
  * Save would turn it back on.
  */
-export function RemoteAccessSetting({ draft, patch }: { draft: AppSettingsPayload; patch: Patch }): JSX.Element {
+export function RemoteAccessSetting({ draft, patch }: DraftEdit): JSX.Element {
   return (
     <CheckboxSetting
-      testId="setting-remote-access"
-      checked={draft.remoteAccess}
-      onChange={(checked) => { patch({ remoteAccess: checked }) }}
+      {...draftSwitch('remoteAccess', { draft, patch })}
       label="Allow remote access over SSH"
       help="Your other Mac or PC connects with File → Open Remote Session, over SSH. Apiary opens no network port."
       dependent={(
@@ -27,9 +23,7 @@ export function RemoteAccessSetting({ draft, patch }: { draft: AppSettingsPayloa
           <ServerFailure />
           <ConnectedClients patch={patch} />
           <CheckboxSetting
-            testId="setting-remote-pairing"
-            checked={draft.remoteAccessPairing}
-            onChange={(checked) => { patch({ remoteAccessPairing: checked }) }}
+            {...draftSwitch('remoteAccessPairing', { draft, patch })}
             label="Also require a pairing code"
             help="SSH stays the sign-in. The code is an extra the other machine has to know."
             dependent={draft.remoteAccessPairing && <PairingCode />}
@@ -93,7 +87,7 @@ function PairingCode(): JSX.Element {
   )
 }
 
-function ConnectedClients({ patch }: { patch: Patch }): JSX.Element | null {
+function ConnectedClients({ patch }: Pick<DraftEdit, 'patch'>): JSX.Element | null {
   const clients = useRemoteClients()
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)

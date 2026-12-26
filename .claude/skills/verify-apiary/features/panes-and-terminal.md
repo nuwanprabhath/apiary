@@ -68,6 +68,12 @@ path.
   restart (`src/main/app/closedWindowsMenu.ts`). A native menu: reach it in main through
   `Menu.getApplicationMenu()`, or the custom title bar with `windowChrome: 'custom'`.
 - The rail's own controls: `pane-rail-collapse`, `pane-rail-expand`, `pane-rail-tab`, `pane-rail-more`.
+- With a second agent on ([providers.md](providers.md)): a badge on the tab (its `aria-label` starts with the
+  agent) and in the header; `context-menu-switch-<agent>` ("Continue in <agent>…") in the tab menu;
+  `session-link-back` / `session-link-forward` in the header of a session continued from or in another.
+- An Antigravity terminal runs `agy --conversation <id>`; it has no Fork, no Account submenu and no Ctrl+Z
+  warning, and one open in an `agy` Apiary did not start is refused with a message, not `conflict-dialog`.
+- A new terminal that never had a session does not come back after a restart.
 
 ## How to get to it (user POV)
 

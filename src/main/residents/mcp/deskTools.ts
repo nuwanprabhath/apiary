@@ -1,7 +1,9 @@
 import type { WorktreeCreateRequest } from '@shared/domain/git'
-import { asSessionId, type SessionId } from '@shared/domain/ids'
+import { asSessionId, isProviderId, PROVIDER_IDS, type ProviderId, type SessionId } from '@shared/domain/ids'
+import { PROVIDER_TEXT } from '@shared/domain/provider'
 import { titleShown } from '@shared/text'
-import { notProactive, withDesk, withWrite } from './deskGuard'
+import { withDesk, withWrite } from './deskGuard'
+import { DESK_TEXT_MAX, optionalTask, SLACK_TOOLS, taskIdSchema } from './slackTools'
 import { ANSWER_PROMPT_DESCRIPTION, ANSWER_PROMPT_PROPERTIES, answerAsMessage, driveAnswer, parseAnswerPrompt, type AnswerArgs } from './answerPromptInput'
 import { resumedNote } from './resumeLine'
 import { sendToSession } from './sendAnswer'
@@ -10,18 +12,7 @@ import { fail, ok, text, tool, type Tool, type ToolDeps, type ToolResult } from 
 import type { OfferAction } from '@shared/domain/proactive'
 
 const INVESTIGATIONS_NEED_MODE = 'Investigations run only while proactive mode is on, so no session was started.'
-const TASK_ID = /^\d{9,12}\.\d{1,8}$/
-const DESK_TEXT_MAX = 20000
-const TASK_HELP = 'taskId is the Slack task id from the "[Slack task <id>]" message, like 1700000000.123456.'
-
-const taskIdSchema = { taskId: { type: 'string', description: 'The Slack task this is for, from the "[Slack task <id>]" message.' } }
 const sessionIdSchema = { sessionId: { type: 'string', description: 'A session id from find_sessions.' } }
-
-/** `null` when absent; a sentence when present but not a task id. */
-function optionalTask(v: unknown): string | null | { problem: string } {
-  if (v === undefined || v === null) return null
-  return typeof v === 'string' && TASK_ID.test(v) ? v : { problem: TASK_HELP }
-}
 
 /** The resident's id for the name the agent gave; the name itself when none matches (the call then fails on its own). */
 const residentIdOf = (deps: ToolDeps, name: string): string =>
@@ -48,13 +39,29 @@ function parseSessionTask(a: Record<string, unknown>): SessionArgs | string {
   return typeof task === 'object' && task !== null ? task.problem : { sessionId, taskId: task }
 }
 
-interface StartArgs { folderId: string; text: string; title: string | null; worktree: WorktreeCreateRequest | null; taskId: string | null; offerId: string | null; investigate: boolean }
+interface StartArgs { folderId: string; text: string; title: string | null; worktree: WorktreeCreateRequest | null; taskId: string | null; offerId: string | null; investigate: boolean; provider: ProviderId | null }
 
 const DRIVE = 'sessions.drive' as const
 const QUIET_WHEN_MAX = 80
 const START_TITLE_MAX = 80
 const DELEGATE = 'residents.delegate' as const
-const SLACK = 'slack.post' as const
+
+const START_WHAT = 'Start a new session in a folder (from list_folders), optionally in a new worktree, with the request as its first message. With taskId, Apiary watches it for that Slack task.'
+const START_TITLE = 'title: a short name for it (otherwise its first message names it, in every event and answer about it).'
+const startSchema = (more: Record<string, unknown>): Record<string, unknown> => ({
+  type: 'object',
+  properties: {
+    folderId: { type: 'string' }, text: { type: 'string' }, title: { type: 'string' }, ...taskIdSchema, ...offerIdSchema,
+    investigate: { type: 'boolean', description: 'True when the session only looks into a problem.' },
+    ...more,
+    worktree: {
+      type: 'object',
+      properties: { name: { type: 'string' }, branch: { type: 'string' }, newBranch: { type: 'boolean' }, from: { type: 'string' } },
+      required: ['name', 'branch', 'newBranch'],
+    },
+  },
+  required: ['folderId', 'text'],
+})
 
 export const DESK_TOOLS: Tool[] = [
   tool<Record<string, never>>({
@@ -96,20 +103,11 @@ export const DESK_TOOLS: Tool[] = [
   }),
   tool<StartArgs>({
     name: 'start_session', capability: DRIVE,
-    description: 'Start a new session in a folder (from list_folders), optionally in a new worktree, with the request as its first message. With taskId, Apiary watches it for that Slack task. '
-      + 'title: a short name for it (otherwise its first message names it, in every event and answer about it).',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        folderId: { type: 'string' }, text: { type: 'string' }, title: { type: 'string' }, ...taskIdSchema, ...offerIdSchema,
-        investigate: { type: 'boolean', description: 'True when the session only looks into a problem.' },
-        worktree: {
-          type: 'object',
-          properties: { name: { type: 'string' }, branch: { type: 'string' }, newBranch: { type: 'boolean' }, from: { type: 'string' } },
-          required: ['name', 'branch', 'newBranch'],
-        },
-      },
-      required: ['folderId', 'text'],
+    description: `${START_WHAT} ${START_TITLE}`,
+    inputSchema: startSchema({}),
+    otherAgents: {
+      description: `${START_WHAT} provider: which of the user's agents runs it; without it, their default. ${START_TITLE}`,
+      inputSchema: startSchema({ provider: { type: 'string', enum: [...PROVIDER_IDS] } }),
     },
     parse: (a) => {
       const folderId = text(a.folderId, NAME_MAX)
@@ -123,15 +121,19 @@ export const DESK_TOOLS: Tool[] = [
       if (typeof worktree === 'string') return worktree
       if (typeof task === 'object' && task !== null) return task.problem
       if (a.investigate === true && task !== null) return 'An investigation is not tied to a Slack task: leave taskId out.'
-      return { folderId, text: body, title, worktree, taskId: task, offerId: offerIdOf(a), investigate: a.investigate === true }
+      const provider = a.provider ?? null
+      if (provider !== null && !isProviderId(provider)) return `provider is one of ${PROVIDER_IDS.join(', ')}.`
+      return { folderId, text: body, title, worktree, taskId: task, offerId: offerIdOf(a), investigate: a.investigate === true, provider }
     },
     run: (a, call, deps) => withWrite(deps, call.residentId, { kind: 'startSession', folderId: a.folderId, message: a.text, investigate: a.investigate, ...optionalWorktree(a.worktree) }, a.offerId, async (d, slotId) => {
+      const agent = startingAgent(deps, call.residentId, a)
+      if ('refused' in agent) return fail(agent.refused)
       if (a.investigate) {
         const control = deps.proactive?.() ?? null
         if (control === null) return fail(INVESTIGATIONS_NEED_MODE)
         return ok((await control.investigate({ folderId: a.folderId, message: a.text, worktree: a.worktree, slotId })).text)
       }
-      const started = await d.drive.start(a.folderId, a.text, a.worktree, a.taskId, a.title)
+      const started = await d.drive.start(a.folderId, a.text, a.worktree, a.taskId, a.title, ...(agent.id === 'claude' ? [] : [agent.id]))
       return ok(`Started a new session in ${started.folderName} (id: ${started.sessionId}).`)
     }),
   }),
@@ -215,57 +217,29 @@ export const DESK_TOOLS: Tool[] = [
     },
     run: (a, call, deps) => delegate(deps, call.residentId, a.taskId, { kind: 'askResident', residentId: residentIdOf(deps, a.name), message: '<run check>' }, a.offerId, () => deps.residents.check(call.residentId, a.name), (n) => `${n} is running its check.`),
   }),
-  tool<{ taskId: string; text: string }>({
-    name: 'slack_post', capability: SLACK,
-    description: 'Post one short message (Markdown) in the Slack task\'s thread, for the owner.',
-    inputSchema: { type: 'object', properties: { ...taskIdSchema, text: { type: 'string' } }, required: ['taskId', 'text'] },
-    parse: (a) => {
-      const task = optionalTask(a.taskId)
-      const body = text(a.text, DESK_TEXT_MAX)
-      if (typeof task !== 'string') return TASK_HELP
-      return body === null ? `text is 1 to ${String(DESK_TEXT_MAX)} characters.` : { taskId: task, text: body }
-    },
-    run: (a, call, deps) => notProactive(deps, call.residentId, a.taskId) ?? withDesk(deps, async (d) => { await d.slack.post(a.taskId, a.text); return ok('Posted.') }),
-  }),
-  tool<{ taskId: string }>({
-    name: 'offer_ant_login', capability: SLACK,
-    description: 'Offer the owner, in the Slack task\'s thread, to sign in to Anthropic\'s `ant` CLI on this machine: for a session whose `ant` login ran out or that asks for `ant auth login`. '
-      + 'Apiary words the offer and starts nothing until the owner replies `login ant` there; you never see the link or the code. When it worked you get an "[Apiary sign-in]" message.',
-    inputSchema: { type: 'object', properties: taskIdSchema, required: ['taskId'] },
-    parse: (a) => { const task = optionalTask(a.taskId); return typeof task === 'string' ? { taskId: task } : TASK_HELP },
-    run: (a, call, deps) => notProactive(deps, call.residentId, a.taskId) ?? withDesk(deps, async (d) => ok(await d.slack.offerAntLogin(a.taskId)
-      ? 'Offered in the thread. Apiary runs the sign-in when the owner replies, and tells you when it worked.'
-      : 'Already offered in this thread within the last hour; nothing was posted. Wait for the owner\'s reply.')),
-  }),
-  tool<{ taskId: string; summary: string }>({
-    name: 'finish_task', capability: SLACK,
-    description: 'Post the summary in the thread and close the Slack task: its sessions are no longer watched.',
-    inputSchema: { type: 'object', properties: { ...taskIdSchema, summary: { type: 'string' } }, required: ['taskId', 'summary'] },
-    parse: (a) => {
-      const task = optionalTask(a.taskId)
-      const body = text(a.summary, DESK_TEXT_MAX)
-      if (typeof task !== 'string') return TASK_HELP
-      return body === null ? `summary is 1 to ${String(DESK_TEXT_MAX)} characters.` : { taskId: task, summary: body }
-    },
-    run: (a, call, deps) => notProactive(deps, call.residentId, a.taskId) ?? withDesk(deps, async (d) => { await d.slack.finish(a.taskId, a.summary); return ok('Task finished. A reply in the thread reopens it.') }),
-  }),
-  tool<Record<string, never>>({
-    name: 'list_tasks', capability: SLACK,
-    description: 'The open Slack tasks, the sessions being watched, and your messages no session has taken in yet.',
-    inputSchema: { type: 'object', properties: {} },
-    parse: () => ({}),
-    run: (_a, _c, deps) => withDesk(deps, (d) => {
-      const tasks = d.slack.openTasks()
-      const watching = d.drive.watching()
-      const unreceived = d.drive.unreceived()
-      return ok([
-        tasks.length === 0 ? 'No open tasks.' : `Open tasks:\n${tasks.join('\n')}`,
-        watching.length === 0 ? 'No watched sessions.' : `Watched sessions:\n${watching.join('\n')}`,
-        ...(unreceived.length === 0 ? [] : [`Messages not received:\n${unreceived.join('\n')}`]),
-      ].join('\n\n'))
-    }),
-  }),
+  ...SLACK_TOOLS,
 ]
+
+/**
+ * Who runs a new session: the one asked for, else the person's default, else Claude when that one is
+ * withheld; or why not. Offers, investigations and turns Apiary started itself always start Claude.
+ */
+function startingAgent(deps: ToolDeps, residentId: string, a: StartArgs): { id: ProviderId } | { refused: string } {
+  const origin = deps.residents.currentOrigin(residentId)
+  if (a.investigate || a.offerId !== null || (origin !== 'user' && origin !== 'slack')) {
+    return a.provider === null || a.provider === 'claude'
+      ? { id: 'claude' }
+      : { refused: 'Only Claude starts for an offer, an investigation or a turn Apiary started itself, so no session was started.' }
+  }
+  const mayRead = (p: ProviderId): boolean => p === 'claude' || deps.providers?.mayRead(p) === true
+  if (a.provider === null) {
+    const chosen = deps.providers?.defaultProvider() ?? 'claude'
+    return { id: mayRead(chosen) ? chosen : 'claude' }
+  }
+  if (mayRead(a.provider)) return { id: a.provider }
+  const name = PROVIDER_TEXT[a.provider].label
+  return { refused: `${name} sessions are not open to residents, so no session was started. The owner can allow it: ${name} switched on in Settings → Providers, and Settings → Privacy.` }
+}
 
 /** Asks or checks another resident; with a task, that resident then works for it. */
 function delegate(deps: ToolDeps, residentId: string, taskId: string | null, action: OfferAction, offerId: string | null, act: () => { id: string; name: string }, said: (name: string) => string): Promise<ToolResult> | ToolResult {

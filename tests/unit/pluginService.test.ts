@@ -48,11 +48,25 @@ describe('PluginService', () => {
 
   it('registers the built-ins only when asked, with the user\'s own enablement winning over the default', () => {
     expect(build().service.list()).toEqual([])
-    const { service } = build(undefined, {
-      enabled: { 'gitlab-mr': false }, settings: undefined, glabPath: undefined, configRoot: '/nowhere', useKeychain: false, accounts: null,
-    })
+    const { service } = build(undefined, builtins({ enabled: { 'gitlab-mr': false } }))
     const ids = service.list().map((p) => [p.id, p.enabled])
     expect(ids).toContainEqual(['gitlab-mr', false])
     expect(service.list().length).toBeGreaterThan(1) // the status-bar built-ins come with it
   })
+
+  it('lists Antigravity\'s meter after Claude\'s, and only where Antigravity can be switched on', () => {
+    const listed = (selectable: boolean): string[] => build(undefined, builtins({ providerSelectable: () => selectable })).service.list().map((p) => p.id)
+    expect(listed(false)).not.toContain('antigravity-usage')
+    const ids = listed(true)
+    expect(ids.indexOf('antigravity-usage')).toBe(ids.indexOf('claude-usage') + 1)
+  })
 })
+
+function builtins(over: Partial<NonNullable<PluginServiceDeps['builtins']>>): NonNullable<PluginServiceDeps['builtins']> {
+  return {
+    enabled: undefined, settings: undefined, glabPath: undefined, configRoot: '/nowhere', useKeychain: false, accounts: null,
+    providerSelectable: () => false,
+    antigravityUsage: { isOn: () => false, read: () => Promise.reject(new Error('unused')), onChanged: () => () => {} },
+    ...over,
+  }
+}

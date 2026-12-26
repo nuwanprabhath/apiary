@@ -5,9 +5,13 @@ import type { ProcessIsolation } from '../exec/processIsolation'
 import { BrowserWindow, webContents, type WebContents } from 'electron'
 import { IPC } from '@shared/api'
 import type { EscalationsParts } from './escalationsContainer'
-import { asSessionId, type SessionId } from '@shared/domain/ids'
+import { asSessionId, PROVIDER_IDS, type SessionId } from '@shared/domain/ids'
+import { sessionTitle } from '@shared/sessionTitle'
+import { createReadAccess, type ReadAccess } from '../providers/helperAccess'
+import type { ProviderRegistry } from '../providers/registry'
+import type { PtyManager } from '../pty/ptyManager'
 import type { SessionKnowledge } from '../knowledge/types'
-import type { ToolDeps } from '../residents/mcp/toolKit'
+import type { ToolDeps, ToolProviders } from '../residents/mcp/toolKit'
 import type { AccountService } from '../accounts/accountService'
 import { createExec } from '../exec/run'
 import type { VirtualContentsRegistry } from '../remote/virtualContents'
@@ -63,7 +67,11 @@ export function createResidents(o: {
   accounts: AccountService
   knowledge: Pick<KnowledgeParts, 'service' | 'digester'>
   tabRegistry: TabRegistry
-  service: { claudeBin: string | null; plugins: { usage: UsageFeed }; chat: Pick<ChatService, 'state' | 'terminalsOf'> }
+  service: { claudeBin: string | null; plugins: { usage: UsageFeed }; chat: Pick<ChatService, 'state' | 'terminalsOf'>; pty?: Pick<PtyManager, 'providerOf'> }
+  /** Whether a resident may read a session (`helpersMayRead`); a graph without one reads Claude's only. */
+  access?: ReadAccess
+  /** The person's providers; absent where only Claude is wired. */
+  providers?: Pick<ProviderRegistry, 'isEnabled' | 'state'>
   ipcState: { tabMover: { recentFirst(): readonly number[] } }
   windowManager: { windowNumberFor(webContentsId: number): number | null }
   /** The remote windows showing this machine at a home machine: where a resident's "open this session" goes first. */
@@ -100,15 +108,17 @@ export function createResidents(o: {
   }, dataKinds)
   // The window last in front (or the first, before any was focused): where a resident's "open this session" goes.
   const front = (): WebContents | null => frontWindow(o.ipcState.tabMover)
-  // Residents run under the default account, so they see only its sessions.
+  const access = o.access ?? claudeOnlyAccess(o.store, o.service.chat)
+  // Residents run under the default account, so they see only its sessions; and only those of an agent they may read.
   const scoped = scopeToAccount({
     session: (id) => {
       const found = o.store.getSession(id)
-      return found === null || found.archived ? null : { title: found.title ?? found.firstPrompt ?? 'Untitled session' }
+      return found === null || found.archived ? null : { title: sessionTitle(found), provider: found.provider }
     },
     sessionsStarting: (start) => o.store.sessionIdsStarting(start, SHORT_ID_MATCHES),
     knowledge: o.knowledge.service,
   }, residentSees({
+    mayRead: access.may,
     readOtherAccounts: () => o.settingsService.get().readOtherAccounts,
     accountOf: (id) => o.accounts.accountOf(id),
     defaultId: () => o.accounts.defaultId(),
@@ -140,7 +150,12 @@ export function createResidents(o: {
         return (state !== null && state.status !== 'exited') || o.service.chat.terminalsOf(id).length > 0
       },
       openSession: (id) => { sendOpenSession(o.virtualContents.list(), front(), id) },
-      openTabs: () => o.tabRegistry.list(),
+      openTabs: () => o.tabRegistry.list().map((tab) => {
+        const running = tab.ptyId === null ? null : o.service.pty?.providerOf(tab.ptyId) ?? null
+        // A tab of a provider this build does not know goes with the one no consent ever opens.
+        return { ...tab, provider: running ?? access.providerOf(tab.key) ?? 'codex' }
+      }),
+      providers: toolProviders(access, o.providers, o.store),
       focusedWindow: () => {
         const target = front()
         return target === null ? null : o.windowManager.windowNumberFor(target.id)
@@ -158,13 +173,39 @@ export function createResidents(o: {
   })
 }
 
+/** What a graph built without the providers allows: Claude's sessions only. */
+function claudeOnlyAccess(store: SessionStore, chat: Pick<ChatService, 'state'>): ReadAccess {
+  return createReadAccess({
+    helpersMayRead: (provider) => provider === 'claude',
+    live: (id) => chat.state(id)?.provider ?? null,
+    stored: { providerOf: (id) => store.providers.providerOf(id), isUnknownProvider: (id) => store.providers.isUnknownProvider(id) },
+  })
+}
+
+function toolProviders(access: ReadAccess, registry: Pick<ProviderRegistry, 'isEnabled' | 'state'> | undefined, store: SessionStore): ToolProviders {
+  const others = PROVIDER_IDS.filter((id) => id !== 'claude')
+  return {
+    several: () => others.some((id) => registry?.isEnabled(id) === true),
+    defaultProvider: () => registry?.state().defaultProvider ?? 'claude',
+    mayRead: access.mayReadProvider,
+    withheld: () => {
+      const hidden = others.filter((id) => !access.mayReadProvider(id))
+      if (hidden.length === 0) return []
+      const rows = store.visibleSessions()
+      return hidden.map((provider) => ({ provider, count: rows.filter((s) => s.provider === provider).length })).filter((w) => w.count > 0)
+    },
+  }
+}
+
 /** Whether a resident (always run under the default account) may see a session: any, when the person allowed it, else the default account's. Read on every call. */
 export function residentSees(o: {
+  /** Asked first, on every call: a session of an agent without its consent is nobody's to see. */
+  mayRead: (id: SessionId) => boolean
   readOtherAccounts: () => boolean
   accountOf: (id: SessionId) => unknown
   defaultId: () => unknown
 }): (id: SessionId) => boolean {
-  return (id) => o.readOtherAccounts() || o.accountOf(id) === o.defaultId()
+  return (id) => o.mayRead(id) && (o.readOtherAccounts() || o.accountOf(id) === o.defaultId())
 }
 
 /** Asked for this many sessions with one short id: enough to say it fits several. */

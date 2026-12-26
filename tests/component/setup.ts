@@ -1,5 +1,6 @@
 import './renderTracker'
-import { afterEach, beforeEach } from 'vitest'
+import { afterEach, beforeAll, beforeEach } from 'vitest'
+import { commands } from 'vitest/browser'
 import { createFakeApiary } from './fakeApiary'
 import { unmountApp } from './renderApp'
 import { setTestSeams } from '../../src/renderer/state/testSeams'
@@ -11,6 +12,8 @@ window.apiary = createFakeApiary()
 // Every test runs as a Mac, wherever it runs; a test about Linux calls `asLinux()` (platform.ts).
 asMac()
 beforeEach(asMac)
+// `userEvent` must not find the previous file's iframe (commands.ts, `untilNamedFrameIs`).
+beforeAll(() => commands.ownFrame())
 // Pets are drawn flat here unless a test is about the 3D renderer (see `petsFlat` in state/testSeams.ts).
 setTestSeams({ petsFlat: true })
 // ...and stand still in the window: the tests about pets in the layer are about what they do, not

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import ts from 'typescript'
 import { judge, loadAllow, read, staleReport, walk, type AllowEntry } from './allowlist'
+import { areaFiles, areaName, contractFiles, contractText, plantEntry, type ContractFile } from './contractText'
 
 /**
  * Prevents: a new IPC channel through which the renderer hands main a filesystem path to act on.
@@ -11,13 +12,13 @@ import { judge, loadAllow, read, staleReport, walk, type AllowEntry } from './al
  * directory, a native picker...). A new one needs the same check, and a reviewer needs to see it
  * named.
  *
- * Detection is a scan of the `IPC` map in src/shared/ipc/contract.ts. For every `invoke`/`send`
- * channel (and `invokeLoose`/`sendLoose`), each positional argument is path-like when its label matches PATHY (`path`, `cwd`,
- * `dir`, `file`, `folder`, `bin`), or when its declared type, followed through the type aliases
- * and interfaces in src/shared up to four levels deep, has a property that does or the
- * `kind: 'folder'` variant `GitTarget` uses. `event` channels flow main to renderer and are
- * ignored. The scan is textual-structural on purpose (no type checker): it is meant to raise a
- * flag on a new channel, not to prove anything.
+ * Detection is a scan of the area objects (`<AREA>_IPC`) in src/shared/ipc/contract/, which `IPC`
+ * spreads. For every `invoke`/`send` channel (and `invokeLoose`/`sendLoose`), each positional
+ * argument is path-like when its label matches PATHY (`path`, `cwd`, `dir`, `file`, `folder`,
+ * `bin`), or when its declared type, followed through the type aliases and interfaces in src/shared
+ * up to four levels deep, has a property that does or the `kind: 'folder'` variant `GitTarget`
+ * uses. `event` channels flow main to renderer and are ignored. The scan is textual-structural on
+ * purpose (no type checker): it is meant to raise a flag on a new channel, not to prove anything.
  *
  * Allowlist: pathArgs.allow.json, keyed by IPC key, each entry naming the main-side `validator`
  * (`Owner.method`, comma-separated; the test checks each still exists in src/main, so a rename
@@ -25,6 +26,7 @@ import { judge, loadAllow, read, staleReport, walk, type AllowEntry } from './al
  * path-like argument fails the test.
  */
 const PATHY = /path|file|cwd|dir|folder|bin\b/i
+const PLANTED_ENTRY = "plantedPath: invoke<[path: string], void>('apiary:planted-path', tuple(str)),"
 
 interface Channel { key: string, kind: string, why: string[] }
 
@@ -69,15 +71,15 @@ function pathyWithin(node: ts.Node, decls: Map<string, ts.Node[]>, seen: Set<str
   return found
 }
 
-function pathChannels(): { all: number, pathy: Channel[] } {
-  const decls = typeDeclarations()
-  const sf = sourceOf('src/shared/ipc/contract.ts')
+/** The channels of the contract's area objects (`export const <AREA>_IPC = {…} as const`) in `files`. */
+function pathChannels(files: ContractFile[], decls: Map<string, ts.Node[]>): { all: number, pathy: Channel[] } {
+  const sf = ts.createSourceFile('contract.ts', contractText(files), ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS)
   const pathy: Channel[] = []
   let all = 0
   const visit = (n: ts.Node): void => {
-    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === 'IPC' && n.initializer) {
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && /_IPC$/.test(n.name.text) && n.initializer) {
       const lit = ts.isAsExpression(n.initializer) ? n.initializer.expression : n.initializer
-      if (!ts.isObjectLiteralExpression(lit)) throw new Error('IPC is no longer an object literal; update pathArgs.test.ts')
+      if (!ts.isObjectLiteralExpression(lit)) throw new Error(`${n.name.text} is no longer an object literal; update pathArgs.test.ts`)
       for (const p of lit.properties) {
         if (!ts.isPropertyAssignment(p) || !ts.isIdentifier(p.name) || !ts.isCallExpression(p.initializer)) continue
         all += 1
@@ -108,7 +110,8 @@ function pathChannels(): { all: number, pathy: Channel[] } {
 }
 
 describe('IPC channels that carry a path-like argument name their main-side validator', () => {
-  const { all, pathy } = pathChannels()
+  const decls = typeDeclarations()
+  const { all, pathy } = pathChannels(contractFiles(), decls)
   const allow = loadAllow('pathArgs.allow.json') as (AllowEntry & { validator?: string })[]
   const verdict = judge(pathy.map((c) => c.key), allow)
   const mainFiles = walk(['src/main'], ['.ts']).map(read)
@@ -121,6 +124,17 @@ describe('IPC channels that carry a path-like argument name their main-side vali
   it('has no path-like channel without an entry naming its validator', () => {
     const byKey = new Map(pathy.map((c) => [c.key, c]))
     expect(verdict.unlisted.map((k) => `${byKey.get(k)?.kind} channel "${k}" takes ${byKey.get(k)?.why.join(', ')}: main must validate it (docs/architecture/boundaries.md), then add the channel to pathArgs.allow.json with the validator's name — or derive the path in main from an id and stop taking it`)).toEqual([])
+  })
+
+  it('reports a path-like channel planted in any group as unlisted', () => {
+    const files = contractFiles()
+    const groups = areaFiles(files)
+    expect(groups.length, 'no area files under src/shared/ipc/contract/').toBeGreaterThan(0)
+    for (const group of groups) {
+      const found = pathChannels(plantEntry(files, areaName(group), PLANTED_ENTRY), decls).pathy.map((c) => c.key)
+      expect(found, `planted in ${group.rel}`).toContain('plantedPath')
+      expect(judge(found, allow).unlisted, `planted in ${group.rel}`).toContain('plantedPath')
+    }
   })
 
   it('names a validator that exists in src/main for every entry', () => {

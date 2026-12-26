@@ -306,7 +306,7 @@ describe('UI: a remote window', () => {
       widths: [760, 900],
       open: async () => {
         // Another work-machine window's tab, reported the way main does.
-        fake.state.tabs = [...fake.state.tabs, { windowNumber: 2, key: 'other-window-tab', view: 'terminal', status: 'stopped', label: 'Second window tab' }]
+        fake.state.tabs = [...fake.state.tabs, { windowNumber: 2, key: 'other-window-tab', view: 'terminal', status: 'stopped', label: 'Second window tab', provider: 'claude' }]
         fake.emit('activeTabsChanged')
         await until(() => document.querySelectorAll('[data-testid="active-tab-row"]').length === 2)
       },

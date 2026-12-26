@@ -1,6 +1,6 @@
 import type { WorktreeCreateRequest } from '@shared/domain/git'
 import type { SendResult } from '@shared/domain/chat'
-import type { SessionId } from '@shared/domain/ids'
+import type { ProviderId, SessionId } from '@shared/domain/ids'
 
 /** What the session-driving tools reach. Declared here so `residents/` never imports `driving`; `desk/` implements it. */
 export interface DriveControl {
@@ -11,7 +11,8 @@ export interface DriveControl {
   sendToFork(sessionId: SessionId, text: string, task: string | null): Promise<SessionId>
   isWatched(sessionId: SessionId): boolean
   /** `title`: the session's name in the sidebar and in tool answers, instead of its first message. */
-  start(folderId: string, text: string, worktree: WorktreeCreateRequest | null, task: string | null, title?: string | null): Promise<{ sessionId: SessionId; folderName: string }>
+  /** `provider`: who runs it; absent is Claude. */
+  start(folderId: string, text: string, worktree: WorktreeCreateRequest | null, task: string | null, title?: string | null, provider?: ProviderId): Promise<{ sessionId: SessionId; folderName: string }>
   interrupt(sessionId: SessionId): void
   /** `quietWhen`: a turn whose final answer starts with it (any case) is not reported; null reports every turn. */
   watch(sessionId: SessionId, task: string | null, quietWhen?: string | null): void

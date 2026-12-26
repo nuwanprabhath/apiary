@@ -8,8 +8,8 @@ sessions were mid-work, or idle with live scheduled jobs (CronCreate jobs fire o
 `claude` runs), and on the next start resumes them with a note saying what stopped.
 
 - `interruptedWork.ts` is pure: the entry types, the classification of a terminal, a chat and a
-  resident (`classifyTerminal`, `classifyChat`, `classifyResident`, reusing `explainActivity` and
-  `readTerminalPrompt`) and the start-time decision (`decideStart`).
+  resident (`classifyTerminal`, `classifyChat`, `classifyResident`, reading the screen by its
+  provider's profile) and the start-time decision (`decideStart`).
 - `resumeNote.ts` is the note, also pure. An entry with a turn, a task or a question
   (`wasInterrupted`) gets the interrupted note, which also lists its jobs; one with only jobs gets a
   note that never says work was interrupted.

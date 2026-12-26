@@ -14,8 +14,8 @@ function fourWindows(fake: FakeApiary): void {
     { number: 4, title: 'Repo root session', focused: false, minimized: true, remoteHost: null },
   ]
   fake.state.tabs = [
-    { windowNumber: 2, key: 'w2-tab', view: 'terminal', status: 'running', label: 'Working one' },
-    { windowNumber: 3, key: 'w3-tab', view: 'terminal', status: 'waiting', label: 'Waiting one' },
+    { windowNumber: 2, key: 'w2-tab', view: 'terminal', status: 'running', label: 'Working one', provider: 'claude' },
+    { windowNumber: 3, key: 'w3-tab', view: 'terminal', status: 'waiting', label: 'Waiting one', provider: 'claude' },
   ]
 }
 

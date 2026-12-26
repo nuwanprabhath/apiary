@@ -6,6 +6,7 @@ import { useNotifications } from '../../ui/notifications'
 import { copyText } from '../../state/clipboard'
 import { dismissUpdate, downloadUpdate, installUpdate, openDownloadedUpdate, prepareInstallUpdate, skipUpdate } from '../../state/updateStore'
 import { UpdatePasswordForm } from './UpdatePasswordForm'
+import { tooltip } from '@shared/text'
 
 /** A newer Apiary is already installed: Restart quits through the updater's path, dismiss hides it. */
 function InstalledActions(): JSX.Element {
@@ -125,7 +126,7 @@ export function UpdateBannerActions(
         <button
           className="btn"
           data-testid="update-copy-command"
-          title={status.install.command}
+          title={tooltip(status.install.command)}
           onClick={() => { void copyText(status.install?.command ?? '') }}
         >
           Copy install command

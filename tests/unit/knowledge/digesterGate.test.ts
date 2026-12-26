@@ -8,7 +8,7 @@ import { KnowledgeStore } from '../../../src/main/knowledge/knowledgeStore'
 
 const line = (role: string, text: string): string => JSON.stringify({ type: role, message: { role, content: [{ type: 'text', text }] } })
 
-function build(lines: string[], gateAllows: () => boolean, onRun: () => void): { digester: Digester } {
+function build(lines: string[], gateAllows: () => boolean, onRun: () => void, mayRead: () => boolean = () => true): { digester: Digester } {
   const dir = mkdtempSync(join(tmpdir(), 'apiary-dg-'))
   const file = join(dir, 's.jsonl')
   writeFileSync(file, `${lines.join('\n')}\n`)
@@ -19,7 +19,7 @@ function build(lines: string[], gateAllows: () => boolean, onRun: () => void): {
     runner: { run: async () => { onRun(); return JSON.stringify({ structured_output: { topics: [] } }) } },
     accounts: { launchEnv: () => ({}) },
     residentsDir: join(dir, 'residents'),
-    gateAllows,
+    gateAllows, mayRead,
     wait: async () => { holder.digester.pause() },
   })
   return holder
@@ -34,6 +34,26 @@ describe('Digester privacy gate', () => {
     digester.resume({ model: 'haiku', lookback: null, shouldPause: () => false })
     await digester.idle()
     expect(calls).toBe(1)
+  })
+
+  it('a withheld session is not read, and its digest is forgotten once it is withheld', async () => {
+    let readable = false
+    let calls = 0
+    const { digester } = build([line('user', 'hi')], () => true, () => { calls += 1 }, () => readable)
+    const pass = async (): Promise<void> => {
+      digester.resume({ model: 'haiku', lookback: null, shouldPause: () => false })
+      await digester.idle()
+    }
+    await pass()
+    expect([calls, digester.progress().total, digester.indexSize().sessions]).toEqual([0, 0, 0])
+    readable = true
+    await pass()
+    expect([calls, digester.indexSize().sessions]).toEqual([1, 1])
+    digester.forgetWithheld()
+    expect(digester.indexSize().sessions).toBe(1)
+    readable = false
+    digester.forgetWithheld()
+    expect(digester.indexSize().sessions).toBe(0)
   })
 
   it('treats a gate that throws as closed', async () => {

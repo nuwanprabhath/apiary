@@ -5,13 +5,19 @@ import type { PtyManager } from '../pty/ptyManager'
 import type { SessionResolver } from '../sessions/sessionResolver'
 import type { SessionStore } from '../store/sessionStore'
 import type { WorktreeResolver } from '../git/worktreeResolver'
-import { buildResumeCommand, buildNewSessionCommand, type LaunchExtra, type LaunchPlaybooks, type LaunchPolicy } from '../pty/resumeCommand'
+import { buildNewSessionCommand, type LaunchPlaybooks, type LaunchPolicy } from '../pty/resumeCommand'
+import { refuseHeldElsewhere, refuseUnenforceable } from '../providers/capabilityRefusals'
 import { promptPathEnv, type PromptPathOptions } from '../pty/promptPath'
 import { forkLabel } from '@shared/forkLabel'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
+import { sessionTitle } from '@shared/sessionTitle'
 import { stripPasteControls } from '@shared/pasteSafe'
 import { newPendingPtyId, shellPtyId } from '@shared/domain/ptyId'
-import { asSessionId, type AccountId, type PtyId, type SessionId } from '@shared/domain/ids'
+import { asPtyId, asSessionId, type AccountId, type ProviderId, type PtyId, type SessionId } from '@shared/domain/ids'
+import { PROVIDER_TEXT, type SessionStart } from '@shared/domain/provider'
+import type { ConversationSync } from '../providers/conversationSync'
+import type { ProviderRegistry } from '../providers/registry'
+import type { ProviderAdapter, ProviderLaunch, TerminalIntent } from '../providers/types'
 import type { LaunchAccounts } from '../accounts/accountService'
 import { log } from '../log/logger'
 import type { NewSessionInfo } from '@shared/types'
@@ -39,10 +45,13 @@ export interface TerminalServiceDeps {
   launchPolicy?: (sessionId: SessionId) => Promise<LaunchPolicy | null>
   /** Told when a fork of a restricted session starts: its new session id descends from the parent's. */
   forked?: (ptyId: string, parent: SessionId) => void
+  providers: Pick<ProviderRegistry, 'forStart' | 'ofSession' | 'requireEnabled'>
+  conversations: Pick<ConversationSync, 'terminalStarting' | 'requireFree' | 'markUsedInTerminal' | 'terminalSession'>
+  /** A new session started as a chat (`ChatService.startIn`). */
+  startChat: (cwd: string, provider: ProviderId) => Promise<NewSessionInfo>
+  /** A chat is being opened on the session and has not started yet: a terminal would be a second surface. */
+  chatOpening: (sessionId: SessionId) => boolean
 }
-
-/** `extra` for a command builder, or nothing. */
-const withExtra = (extra: LaunchExtra | null): LaunchExtra | undefined => extra ?? undefined
 
 /**
  * The pty a session's own `claude` runs under: its session id, or the `new:` pty a session started
@@ -68,7 +77,7 @@ export class TerminalService {
   private readonly store: SessionStore
   private readonly worktrees: WorktreeResolver
   private claudeBin: string | undefined
-  /** The new session being started; the next waits for it (`startNewSession`). */
+  /** The new terminal being started; the next start waits for it (`startNewSession`). */
   private newSessionTurn: Promise<unknown> = Promise.resolve()
   private promptPath: PromptPathOptions
   private readonly zshPromptShim: string | undefined
@@ -77,6 +86,10 @@ export class TerminalService {
   private readonly playbooks: LaunchPlaybooks
   private readonly launchPolicy: (sessionId: SessionId) => Promise<LaunchPolicy | null>
   private readonly forked: ((ptyId: string, parent: SessionId) => void) | undefined
+  private readonly providers: TerminalServiceDeps['providers']
+  private readonly conversations: TerminalServiceDeps['conversations']
+  private readonly startChat: TerminalServiceDeps['startChat']
+  private readonly chatOpening: TerminalServiceDeps['chatOpening']
   /** Pty id → the `resume` starting it, so two windows asking at once start one `claude`. */
   private readonly resuming = new Map<string, Promise<void>>()
 
@@ -84,6 +97,10 @@ export class TerminalService {
     this.playbooks = deps.playbooks
     this.launchPolicy = deps.launchPolicy ?? (() => Promise.resolve(null))
     this.forked = deps.forked
+    this.providers = deps.providers
+    this.conversations = deps.conversations
+    this.startChat = deps.startChat
+    this.chatOpening = deps.chatOpening
     this.accounts = deps.accounts
     this.homeDir = deps.homeDir
     this.pty = deps.pty
@@ -135,17 +152,15 @@ export class TerminalService {
    */
   async respawn(sessionId: SessionId, ptyId: PtyId | null = null): Promise<void> {
     const id = claudePtyId(sessionId, ptyId)
-    const session = this.resolver.requireSession(sessionId)
-    const cwd = session.cwd
-    if (!cwd || !existsSync(cwd)) throw new Error(`The folder for this session no longer exists: ${cwd ?? 'unknown'}`)
-    const account = this.accounts.accountOf(sessionId)
-    if ((await this.pty.killAndWait(id)) === 'alive') throw new Error("The session's terminal did not stop")
-    const extra = await this.playbooks.prepare(cwd, id)
-    const policy = await this.launchPolicy(sessionId)
-    this.pty.spawn({
-      id, cwd, tui: true, account, ...this.pty.sizeOf(id),
-      command: buildResumeCommand(sessionId, { claudeBin: this.claudeBin, ...(policy !== null ? { policy } : {}) }, withExtra(extra)),
-      env: { ...this.claudeEnv(account), ...policy?.env },
+    const adapter = this.providers.ofSession(sessionId)
+    const cwd = this.folderOf(sessionId)
+    // Every refusal comes before the running program is killed.
+    await this.refuse(adapter, sessionId)
+    const account = this.accountFor(adapter, sessionId)
+    await this.end(id)
+    await this.startProgram(adapter, {
+      id, cwd, account, intent: { kind: 'resume', sessionId }, restrict: () => this.launchPolicy(sessionId), keepSize: true,
+      beforeSpawn: () => { this.conversations.markUsedInTerminal(sessionId) },
     })
   }
 
@@ -161,7 +176,7 @@ export class TerminalService {
       command: buildNewSessionCommand({ claudeBin: this.claudeBin }),
       env: this.claudeEnv(accountId),
     })
-    return { ptyId, cwd: this.homeDir, label: 'Log in' }
+    return { ptyId, cwd: this.homeDir, label: 'Log in', provider: 'claude', sessionId: null }
   }
 
   /**
@@ -184,27 +199,96 @@ export class TerminalService {
     return run
   }
 
+  /** A terminal keyed by the session runs, or is being started. */
+  holds(sessionId: SessionId): boolean {
+    return this.pty.has(sessionId) || this.resuming.has(sessionId)
+  }
+
+  isOpening(sessionId: SessionId): boolean {
+    return this.resuming.has(sessionId) && !this.pty.has(sessionId)
+  }
+
   private async resumeOnce(sessionId: string, id: string): Promise<void> {
     if (this.pty.has(id)) {
       log.info('resume', 'attaching to a session that is already running', { sessionId })
       return
     }
-    const session = this.resolver.requireSession(sessionId)
-    const cwd = session.cwd
-    if (!cwd || !existsSync(cwd)) {
-      throw new Error(`The folder for this session no longer exists: ${cwd ?? 'unknown'}`)
+    const sid = asSessionId(sessionId)
+    const cwd = this.folderOf(sid)
+    const adapter = this.providers.ofSession(sid)
+    await this.refuse(adapter, sid)
+    const account = this.accountFor(adapter, sid)
+    // A new session's terminal already matched to this conversation is a second surface on it.
+    for (const other of this.pty.tuiProcesses().keys()) {
+      if (other !== id && this.conversations.terminalSession(asPtyId(other)) === sid) await this.end(other)
     }
-    const account = this.accounts.accountOf(asSessionId(sessionId))
-    const extra = await this.playbooks.prepare(cwd, id)
-    const policy = await this.launchPolicy(asSessionId(sessionId))
+    await this.startProgram(adapter, {
+      id, cwd, account, intent: { kind: 'resume', sessionId: sid }, restrict: () => this.launchPolicy(sid),
+      beforeSpawn: () => { this.conversations.markUsedInTerminal(sid) },
+    })
+  }
+
+  private folderOf(sessionId: SessionId): string {
+    const cwd = this.resolver.requireSession(sessionId).cwd
+    if (!cwd || !existsSync(cwd)) throw new Error(`The folder for this session no longer exists: ${cwd ?? 'unknown'}`)
+    return cwd
+  }
+
+  private accountFor(adapter: ProviderAdapter, sessionId: SessionId): AccountId | null {
+    return adapter.accounts === null ? null : this.accounts.accountOf(sessionId)
+  }
+
+  private async end(ptyId: string): Promise<void> {
+    if ((await this.pty.killAndWait(ptyId)) === 'alive') throw new Error("The session's terminal did not stop")
+  }
+
+  private launcherOf(adapter: ProviderAdapter): ProviderLaunch {
+    if (adapter.launch === null) throw new Error(`${PROVIDER_TEXT[adapter.id].label} has no terminal`)
+    return adapter.launch
+  }
+
+  /** `refuse`, for a caller that ends something of its own before `resume`. */
+  refuseResume(sessionId: SessionId): Promise<void> {
+    return this.refuse(this.providers.ofSession(sessionId), sessionId)
+  }
+
+  /** Why an existing session's terminal cannot be started, thrown before anything is ended for it. */
+  private async refuse(adapter: ProviderAdapter, sessionId: SessionId): Promise<void> {
+    this.providers.requireEnabled(adapter.id)
+    this.launcherOf(adapter)
+    if (this.chatOpening(sessionId)) throw new Error("This session's chat is being opened. Try again once it has started.")
+    await refuseHeldElsewhere(adapter, sessionId)
+    await this.conversations.requireFree(sessionId)
+    await refuseUnenforceable(adapter, () => this.launchPolicy(sessionId))
+  }
+
+  /**
+   * The one start of a provider's program on a new pty (a login aside): the playbook flags where it
+   * has playbooks, then its restrictions, then its own command line.
+   */
+  private async startProgram(adapter: ProviderAdapter, start: {
+    id: string
+    cwd: string
+    intent: TerminalIntent
+    account: AccountId | null
+    restrict: () => Promise<LaunchPolicy | null>
+    /** A respawn keeps the size its views have. */
+    keepSize?: true
+    beforeSpawn?: () => void
+  }): Promise<void> {
+    const { id, cwd, intent, account } = start
+    const launcher = this.launcherOf(adapter)
+    const extra = adapter.capabilities.terminal?.playbooks === true ? await this.playbooks.prepare(cwd, id) : null
+    const launch = launcher.terminal({ intent, cwd, account, policy: await start.restrict(), extra })
+    start.beforeSpawn?.()
     this.pty.spawn({
-      id,
-      cwd,
-      command: buildResumeCommand(sessionId, { claudeBin: this.claudeBin, ...(policy !== null ? { policy } : {}) }, withExtra(extra)),
-      tui: true,
-      account,
-      // The shell under Claude is what is left on screen when Claude exits, so it needs the prompt settings too.
-      env: { ...this.claudeEnv(account), ...policy?.env },
+      id, cwd, tui: true,
+      ...(account !== null ? { account } : {}),
+      ...(adapter.id !== 'claude' ? { provider: adapter.id } : {}),
+      ...(start.keepSize === true ? this.pty.sizeOf(id) : {}),
+      command: launch.command,
+      // The shell under the program is what is left on screen when it exits, so it needs the prompt settings too.
+      env: { ...this.env(), ...launch.env },
     })
   }
 
@@ -251,14 +335,14 @@ export class TerminalService {
    * trusted directly — an unknown path is rejected before it ever reaches `PtyManager`, the same
    * invariant every other path-carrying IPC call preserves.
    */
-  async newSessionInProject(path: string): Promise<NewSessionInfo> {
+  async newSessionInProject(path: string, start?: SessionStart): Promise<NewSessionInfo> {
     const project = this.store.getProject(path)
-    if (project) return this.startNewSession(project.path)
+    if (project) return this.startNewSession(project.path, start)
     // A worktree found in git or a repository heading may have no project row yet; `startNewSession` sets a flag on one.
     if (!this.resolver.isKnownWorktree(path)) this.resolver.requireFolder(path)
     const info = await this.worktrees.resolveProject(path)
     this.store.syncProject(info)
-    return this.startNewSession(info.path)
+    return this.startNewSession(info.path, start)
   }
 
   /**
@@ -267,11 +351,11 @@ export class TerminalService {
    * by the renderer. The folder may be entirely new to Apiary, so its project row is created
    * (or refreshed) first.
    */
-  async newSessionInFolder(path: string): Promise<NewSessionInfo> {
+  async newSessionInFolder(path: string, start?: SessionStart): Promise<NewSessionInfo> {
     if (!existsSync(path)) throw new Error(`Folder does not exist: ${path}`)
     const info = await this.worktrees.resolveProject(path)
     this.store.syncProject(info)
-    return this.startNewSession(info.path)
+    return this.startNewSession(info.path, start)
   }
 
   /**
@@ -283,27 +367,26 @@ export class TerminalService {
    * watcher finds it. The renderer carries the label across as a rename once the real id appears.
    */
   async forkSession(sessionId: string): Promise<NewSessionInfo> {
-    const session = this.resolver.requireSession(sessionId)
-    const cwd = session.cwd
-    if (!cwd || !existsSync(cwd)) {
-      throw new Error(`The folder for this session no longer exists: ${cwd ?? 'unknown'}`)
-    }
+    const sid = asSessionId(sessionId)
+    const session = this.resolver.requireSession(sid)
+    const cwd = this.folderOf(sid)
+    const adapter = this.providers.ofSession(sid)
+    if (adapter.capabilities.terminal?.fork !== true) throw new Error(`${PROVIDER_TEXT[adapter.id].label} cannot fork a session`)
+    this.providers.requireEnabled(adapter.id)
+    await refuseUnenforceable(adapter, () => this.launchPolicy(sid))
     this.store.setAutoImport(cwd, true)
     const ptyId = newPendingPtyId(randomUUID())
-    // A fork runs under its parent's account.
-    const account = this.accounts.accountOf(asSessionId(sessionId))
-    const extra = await this.playbooks.prepare(cwd, ptyId)
-    const policy = await this.launchPolicy(asSessionId(sessionId))
-    if (policy !== null) this.forked?.(ptyId, asSessionId(sessionId))
-    this.pty.spawn({
-      id: ptyId,
-      cwd,
-      command: buildResumeCommand(sessionId, { fork: true, claudeBin: this.claudeBin, ...(policy !== null ? { policy } : {}) }, withExtra(extra)),
-      tui: true,
-      account,
-      env: { ...this.claudeEnv(account), ...policy?.env },
+    this.conversations.terminalStarting(ptyId, cwd, adapter.id)
+    await this.startProgram(adapter, {
+      // A fork runs under its parent's account.
+      id: ptyId, cwd, account: this.accountFor(adapter, sid), intent: { kind: 'fork', sessionId: sid },
+      restrict: async () => {
+        const policy = await this.launchPolicy(sid)
+        if (policy !== null) this.forked?.(ptyId, sid)
+        return policy
+      },
     })
-    return { ptyId, cwd, label: forkLabel(session.title ?? (basename(cwd) || cwd)) }
+    return { ptyId, cwd, label: forkLabel(sessionTitle({ title: session.title, firstPrompt: null }, basename(cwd) || cwd)), provider: adapter.id, sessionId: null }
   }
 
   /**
@@ -311,30 +394,27 @@ export class TerminalService {
    * id yet). Also sets the project's `auto_import` flag so the session the watcher discovers, and
    * later ones in this folder, show up in the sidebar.
    */
-  private startNewSession(cwd: string): Promise<NewSessionInfo> {
+  private startNewSession(cwd: string, start?: SessionStart): Promise<NewSessionInfo> {
     // One at a time, in the order asked: the playbook lookup before each spawn can take seconds on
     // a busy machine, and the window shows the newest pending session, so a later one must never
     // finish first.
-    const turn = this.newSessionTurn.then(() => this.spawnNewSession(cwd))
+    const turn = this.newSessionTurn.then(() => this.spawnNewSession(cwd, start))
+    // A chat can take as long as its program does to answer, so it holds up none after it.
+    if (start?.surface === 'chat') return turn
     this.newSessionTurn = ignoreErrorsAsync(() => turn, 'its caller hears the failure; the next start only waits for it to end')
     return turn
   }
 
-  private async spawnNewSession(cwd: string): Promise<NewSessionInfo> {
+  private async spawnNewSession(cwd: string, start?: SessionStart): Promise<NewSessionInfo> {
     if (!existsSync(cwd)) throw new Error(`Working directory does not exist: ${cwd}`)
+    const adapter = this.providers.forStart(start)
     this.store.setAutoImport(cwd, true)
+    if (start?.surface === 'chat') return this.startChat(cwd, adapter.id)
     const ptyId = newPendingPtyId(randomUUID())
-    const account = this.accounts.defaultId()
-    const extra = await this.playbooks.prepare(cwd, ptyId)
-    this.pty.spawn({
-      id: ptyId,
-      cwd,
-      command: buildNewSessionCommand({ claudeBin: this.claudeBin }, withExtra(extra)),
-      tui: true,
-      account,
-      env: this.claudeEnv(account),
-    })
-    return { ptyId, cwd, label: basename(cwd) || cwd }
+    this.conversations.terminalStarting(ptyId, cwd, adapter.id)
+    const account = adapter.accounts === null ? null : this.accounts.defaultId()
+    await this.startProgram(adapter, { id: ptyId, cwd, account, intent: { kind: 'new' }, restrict: () => Promise.resolve(null) })
+    return { ptyId, cwd, label: basename(cwd) || cwd, provider: adapter.id, sessionId: null }
   }
 
   /**

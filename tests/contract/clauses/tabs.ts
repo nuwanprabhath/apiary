@@ -22,8 +22,8 @@ export function defineTabClauses(ctx: Ctx): void {
       expect(await ctx.api.activeTabs()).toEqual([])
       ctx.api.reportTabs([tab(STD.csv.id), tab('new:pending', { view: 'terminal', label: 'Pending session' })])
       expect(await ctx.api.activeTabs()).toEqual([
-        { windowNumber: THIS_WINDOW.number, key: STD.csv.id, view: 'transcript', status: 'stopped', label: null },
-        { windowNumber: THIS_WINDOW.number, key: 'new:pending', view: 'terminal', status: 'stopped', label: 'Pending session' },
+        { windowNumber: THIS_WINDOW.number, key: STD.csv.id, view: 'transcript', status: 'stopped', provider: 'claude', label: null },
+        { windowNumber: THIS_WINDOW.number, key: 'new:pending', view: 'terminal', status: 'stopped', provider: 'claude', label: 'Pending session' },
       ])
       expect(ctx.heard.count('activeTabsChanged')).toBe(1)
     })

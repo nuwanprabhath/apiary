@@ -65,6 +65,8 @@ At launch, `src/main/index.ts` reads the stored record, recreates each window at
 and seeds its layout, tabs and shells from it. `src/main/windows/sessionLayoutRestore.ts`'s
 `pruneStaleLive` drops any `live` session id that no longer resolves — a deleted transcript, a
 missing cwd — but keeps the tab itself so it shows closed rather than vanishing outright.
+`pruneEndedStarts` drops the tab of a new terminal that ended before it had a session (its key is
+the `new:` pty id): nothing is left behind it to show or resume.
 
 A window comes back on its monitor, at its size, maximised or full screen if it was:
 

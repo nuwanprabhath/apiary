@@ -134,6 +134,7 @@ describe('declining the usage prompt through the plugin service', () => {
       git: {} as unknown as PluginServiceDeps['git'],
       builtins: {
         enabled: undefined, settings: undefined, glabPath: undefined, configRoot: '/nowhere', useKeychain: false, accounts: null,
+      providerSelectable: () => false, antigravityUsage: { isOn: () => false, read: () => Promise.reject(new Error('unused')), onChanged: () => () => {} },
         consent: storage, persistEnabled: (id, enabled) => { persisted.push([id, enabled]) },
       },
     })

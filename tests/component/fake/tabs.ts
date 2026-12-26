@@ -24,7 +24,7 @@ export function tabsApi(env: Env): TabsApi {
 
   /** Files a moved tab under `windowNumber` right away, ahead of that window's own report. */
   const handOver = (tab: TabTransfer, windowNumber: number): void => {
-    const moved: ActiveTabPayload = { windowNumber, key: tab.key, view: tab.view, status: 'stopped', label: null }
+    const moved: ActiveTabPayload = { windowNumber, key: tab.key, view: tab.view, status: 'stopped', provider: 'claude', label: null }
     state.tabs = [...state.tabs.filter((t) => t.key !== tab.key), moved]
     emit('activeTabsChanged')
   }
@@ -36,7 +36,7 @@ export function tabsApi(env: Env): TabsApi {
   return {
     reportLayout: async () => {},
     reportTabs: (tabs) => {
-      const mine = tabs.map((t): ActiveTabPayload => ({ windowNumber: THIS_WINDOW.number, key: t.key, view: t.view, status: 'stopped', label: t.label }))
+      const mine = tabs.map((t): ActiveTabPayload => ({ windowNumber: THIS_WINDOW.number, key: t.key, view: t.view, status: 'stopped', provider: 'claude', label: t.label }))
       state.tabs = [...mine, ...state.tabs.filter((t) => t.windowNumber !== THIS_WINDOW.number)]
       emit('activeTabsChanged')
     },

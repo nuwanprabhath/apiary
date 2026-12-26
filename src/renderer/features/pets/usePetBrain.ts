@@ -225,7 +225,9 @@ function useVoiceChecks(pets: PetRecord[], tabs: ActiveTabPayload[], titleOf: (k
   useEffect(() => {
     const ask = async (): Promise<void> => {
       if (document.visibilityState === 'hidden') return
-      const { pets: list, tabs: open, titleOf: title } = voiceInputs.current
+      const { pets: list, tabs: all, titleOf: title } = voiceInputs.current
+      // The lines are written by a model, so only Claude's sessions are told to it.
+      const open = all.filter((t) => t.provider === 'claude')
       const { working, waiting } = claudeCounts(open)
       const titles = [...new Set(open.map((t) => title(t.key)).filter((t): t is string => t !== null && t !== ''))].slice(0, 8)
       const ctx: VoiceContext = { working, waiting, finished: 0, titles, hour: new Date().getHours() }

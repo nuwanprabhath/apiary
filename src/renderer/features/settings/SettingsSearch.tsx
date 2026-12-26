@@ -3,6 +3,8 @@ import { CloseIcon } from '../../ui/icons'
 import { focusAskedFor } from '../../ui/focusUnlessTyping'
 import { highlightRuns, type SectionHits } from './searchSettings'
 import type { SettingEntry } from './settingsIndex'
+import { ResultControl } from './controls/ResultControl'
+import type { SettingsView } from './controls/ownControls'
 
 /** The search field above the section list. Escape and Enter are the dialog's to handle: it knows the results. */
 export function SettingsSearchField(
@@ -57,11 +59,13 @@ export function Highlighted({ text, words }: { text: string; words: readonly str
 }
 
 export function SettingsResults(
-  { groups, words, query, onOpen }: {
+  { groups, words, query, onOpen, view }: {
     groups: SectionHits[]
     words: readonly string[]
     query: string
     onOpen: (entry: SettingEntry) => void
+    /** What the controls read and change; null until the settings have loaded, when only going there works. */
+    view: SettingsView | null
   },
 ): JSX.Element {
   if (groups.length === 0) {
@@ -74,17 +78,17 @@ export function SettingsResults(
           <h4 className="settings-group-title settings-result-heading">{section.label}</h4>
           <div className="settings-card">
             {hits.map((e) => (
-              <button
-                key={e.id}
-                className="settings-row settings-result"
-                data-testid={`settings-result-${e.id}`}
-                onClick={() => { onOpen(e) }}
-              >
-                <span className="settings-row-text">
-                  <strong className="settings-label"><Highlighted text={e.label} words={words} /></strong>
-                  <span className="settings-help"><Highlighted text={e.description} words={words} /></span>
-                </span>
-              </button>
+              <div key={e.id} className="settings-row settings-result">
+                <div className="settings-row-main">
+                  <button className="settings-result-open" data-testid={`settings-result-${e.id}`} onClick={() => { onOpen(e) }}>
+                    <span className="settings-row-text">
+                      <strong className="settings-label"><Highlighted text={e.label} words={words} /></strong>
+                      <span className="settings-help"><Highlighted text={e.description} words={words} /></span>
+                    </span>
+                  </button>
+                  {view !== null && <ResultControl entry={e} view={view} />}
+                </div>
+              </div>
             ))}
           </div>
         </section>

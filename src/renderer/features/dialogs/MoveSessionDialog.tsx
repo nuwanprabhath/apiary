@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 import { ErrorBoundary } from '../../ui/ErrorBoundary'
 import { Modal } from '../../ui/Modal'
+import { NameText } from '../../ui/NameText'
 interface Props {
   sessionTitle: string
   fromPath: string
@@ -20,12 +21,10 @@ export function MoveSessionDialog({ sessionTitle, fromPath, toPath, onCancel, on
     <ErrorBoundary label="This dialog">
       <Modal testId="move-session-dialog" titleId="move-session-title" onClose={onCancel}>
         <h2 id="move-session-title">Move this session?</h2>
-        <p>
-          <strong>{sessionTitle}</strong> will move from
-          <br /><code>{fromPath}</code>
-          <br />to
-          <br /><code>{toPath}</code>
-        </p>
+        <p><strong><NameText text={sessionTitle} /></strong> will move from</p>
+        <p><code><NameText text={fromPath} /></code></p>
+        <p>to</p>
+        <p><code><NameText text={toPath} /></code></p>
         <div className="modal-actions">
           <button className="btn" data-testid="move-session-cancel" onClick={onCancel}>Cancel</button>
           <button className="btn primary" data-testid="move-session-confirm" onClick={onConfirm}>Move</button>

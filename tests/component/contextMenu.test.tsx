@@ -91,7 +91,7 @@ describe('a context menu mixing toggles, actions and a submenu', () => {
     await until(() => document.querySelector('[data-testid="mixed-menu"]') !== null)
     const labelLeft = (id: string): number => {
       const button = document.querySelector(`[data-testid="context-menu-${id}"]`)!
-      const text = [...button.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!
+      const text = button.querySelector('.name-text')!.firstChild!
       const range = document.createRange()
       range.selectNodeContents(text)
       return Math.round(range.getBoundingClientRect().left)

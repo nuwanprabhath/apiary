@@ -12,6 +12,9 @@ import { sessionIdOfTabKey } from '../workspace'
 import { useMrStatuses } from '../../state/useMrStatuses'
 import { SectionHeader } from './SectionHeader'
 import { windowNumber } from '../../state/windowParams'
+import { useSeveralProviders } from '../../state/providersStore'
+import { ProviderBadge } from '../../ui/ProviderBadge'
+import { tooltip } from '@shared/text'
 
 /** Its own component because the lookup is a hook and the rows are produced in a `map`. */
 function ActiveTabTitle({ sessionId, title }: { sessionId: SessionId; title: string }): JSX.Element {
@@ -51,6 +54,7 @@ export function ActiveSection({ activeTabs, sessionsById, collapsed, onCollapsed
   onEditNote: (session: SessionNode) => void
 }): JSX.Element {
   const [legendAnchor, setLegendAnchor] = useState<DOMRect | null>(null)
+  const several = useSeveralProviders()
   // Its own flat WAI-ARIA tree: no expand/collapse, and Enter raises the tab's window like a click.
   const rows = useMemo(() => groupActiveTabs(activeTabs), [activeTabs])
   const working = rows.filter((r) => r.status === 'running').length
@@ -100,6 +104,8 @@ export function ActiveSection({ activeTabs, sessionsById, collapsed, onCollapsed
       {rows.map((t) => {
         const session = sessionsById.get(t.key)
         const key = activeKeyOf(t)
+        const inWindows = t.windows.length === 1 ? `Window ${String(t.windowNumber)}` : `Windows ${t.windows.join(', ')}`
+        const title = session?.title ?? t.label ?? UNTITLED_SESSION
         return (
           // A wrapper, like a session row's: the row is a <button>, and a button cannot hold the
           // note button beside it.
@@ -118,7 +124,8 @@ export function ActiveSection({ activeTabs, sessionsById, collapsed, onCollapsed
               className="session-row active-tab-row"
               data-testid="active-tab-row"
               onClick={() => { onFocusTab(targetWindow(t, own), t.key) }}
-              title={t.windows.length === 1 ? `Window ${String(t.windowNumber)}` : `Windows ${t.windows.join(', ')}`}
+              // Beside a badge less of the title shows, so the tooltip carries it.
+              title={several ? `${tooltip(title)}\n${inWindows}` : inWindows}
               // The wrap above is the treeitem; Enter on it already raises this tab's
               // window, so this stays clickable but is not a second Tab stop.
               tabIndex={-1}
@@ -130,6 +137,7 @@ export function ActiveSection({ activeTabs, sessionsById, collapsed, onCollapsed
                 role="img"
                 aria-label={describeActivityStatus(t.status)}
               />
+              {several && <ProviderBadge provider={t.provider} />}
               <ActiveTabTitle sessionId={sessionIdOfTabKey(t.key)} title={session?.title ?? t.label ?? UNTITLED_SESSION} />
               <span className="active-window-number">{t.windows.map((n) => `W${String(n)}`).join(' ')}</span>
             </button>

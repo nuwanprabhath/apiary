@@ -27,6 +27,13 @@ export interface OneShotRequest {
   tag: string
 }
 
+/** A run that did not answer; `message` is fit to show. */
+export class OneShotError extends Error {
+  constructor(message: string, readonly reason: 'timeout' | 'cancelled' | 'exit', /** What claude printed before it failed. */ readonly stdout = '') {
+    super(message)
+  }
+}
+
 /**
  * Asks the user's own `claude` one question — and gives it nothing to do but answer. Shared by the
  * theme designer and the pets.
@@ -94,9 +101,9 @@ export class ClaudeOneShot {
         let err = ''
         let settled = false
         const finish = (fn: () => void): void => { if (!settled) { settled = true; clearTimeout(timer); fn() } }
-        this.abort = () => { finish(() => { reject(new Error('Cancelled.')) }) }
+        this.abort = () => { finish(() => { reject(new OneShotError('Cancelled.', 'cancelled')) }) }
         const timer = setTimeout(() => {
-          finish(() => { reject(new Error('Claude took too long to answer. Try again, or a shorter description.')) })
+          finish(() => { reject(new OneShotError('Claude took too long to answer. Try again, or a shorter description.', 'timeout')) })
           proc.signal()
         }, req.timeoutMs)
         child.stdout.on('data', (d: Buffer) => {
@@ -110,8 +117,8 @@ export class ClaudeOneShot {
         void proc.exited.then(({ code, error }) => {
           finish(() => {
             if (error !== undefined) reject(new Error(`Claude could not be run: ${error.message}`))
-            else if (this.cancelled) reject(new Error('Cancelled.'))
-            else if (code !== 0) reject(new Error(`Claude could not be run (exit ${String(code)}). ${err.trim().split('\n').slice(-1)[0] ?? ''}`.trim()))
+            else if (this.cancelled) reject(new OneShotError('Cancelled.', 'cancelled'))
+            else if (code !== 0) reject(new OneShotError(`Claude could not be run (exit ${String(code)}). ${err.trim().split('\n').slice(-1)[0] ?? ''}`.trim(), 'exit', out))
             else resolve(out)
           })
         })

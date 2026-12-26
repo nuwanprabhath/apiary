@@ -3,6 +3,8 @@ import type { WorktreeConflict } from '@shared/types'
 import { ErrorBoundary } from '../../ui/ErrorBoundary'
 import { Listbox, useListboxNav } from '../../ui/Listbox'
 import { Modal } from '../../ui/Modal'
+import { NameText } from '../../ui/NameText'
+import { tooltip } from '@shared/text'
 
 interface Props {
   conflict: WorktreeConflict
@@ -31,12 +33,12 @@ export function WorktreeConflictDialog(
         // With a list to search, typing is what comes next; without one, the buttons are all.
         {...(hasChoices ? { initialFocusSelector: '[data-testid="worktree-conflict-search"]' } : {})}
       >
-        <h2 id="worktree-conflict-title">{conflict.branch} is checked out in another worktree</h2>
+        <h2 id="worktree-conflict-title"><NameText text={conflict.branch} /> is checked out in another worktree</h2>
         <p>
           Git will not check it out twice. It is in{' '}
-          <strong data-testid="worktree-conflict-label">{conflict.label}</strong>.
+          <strong data-testid="worktree-conflict-label"><NameText text={conflict.label} /></strong>.
         </p>
-        <p className="muted" data-testid="worktree-conflict-path">{conflict.worktreePath}</p>
+        <p className="muted" data-testid="worktree-conflict-path"><NameText text={conflict.worktreePath} /></p>
         {hasChoices && <OtherBranchPicker conflict={conflict} busy={busy} onMoveOther={onMoveOther} />}
         <div className="modal-actions">
           <button className="btn" data-testid="worktree-conflict-cancel" disabled={busy} onClick={onCancel}>
@@ -100,7 +102,7 @@ function OtherBranchPicker(
 
   return (
     <div className="worktree-conflict-move">
-      <label htmlFor="worktree-conflict-search">To have it here, switch {conflict.label} to</label>
+      <label htmlFor="worktree-conflict-search">To have it here, switch <NameText text={conflict.label} /> to</label>
       <input
         id="worktree-conflict-search"
         className="search"
@@ -139,22 +141,22 @@ function OtherBranchPicker(
               onClick={() => { setPicked(b) }}
               onDoubleClick={() => { if (!busy) onMoveOther(b) }}
             >
-              <span className="branch-switcher-row-name">{b}</span>
+              <span className="branch-switcher-row-name" title={tooltip(b)}>{b}</span>
               {b === conflict.current && <span className="worktree-conflict-swap">swap with this one</span>}
             </button>
           </li>
         ))}
       </Listbox>
       <div className="worktree-conflict-move-row">
-        {/* One line per worktree, wrapping rather than clipped: the end of a long branch name is
+        {/* A line per worktree, wrapping before it is clipped: the end of a long branch name is
             usually the part that tells two apart. */}
         <div className="muted worktree-conflict-summary" data-testid="worktree-conflict-summary">
           {chosen === null
             ? <span>Pick a branch for it</span>
             : (
                 <>
-                  <span>{conflict.label} → <strong>{chosen}</strong></span>
-                  <span>here → <strong>{conflict.branch}</strong></span>
+                  <span><NameText text={conflict.label} /> → <strong><NameText text={chosen} /></strong></span>
+                  <span>here → <strong><NameText text={conflict.branch} /></strong></span>
                 </>
               )}
         </div>

@@ -14,6 +14,7 @@ import { useTranscriptView } from './transcriptView'
 import { useTerminalBusy } from '../../state/sessionBusy'
 import { useTerminalQuestion } from '../../state/activeTabsStore'
 import { noteSessionModel } from '../../state/sessionModel'
+import { PROVIDER_TEXT } from '@shared/domain/provider'
 import { followingCalls, latestSessionModel } from '@shared/chatTimeline'
 
 interface TranscriptProps {
@@ -54,6 +55,8 @@ export function Transcript({
   const { visibleMessages, items, queued, status } = useTranscriptView({
     sessionId: session.sessionId, messages, hasEarlier: cursor !== null, showSidechain, chatMode, chat, terminalRunning, terminalBusy,
   })
+  // Only Claude's file is written while its terminal runs; another agent's text is loaded when the chat takes over.
+  const inTerminal = terminalRunning && session.provider !== 'claude'
   // The transcript view draws a call and its result apart; a playbook's `following` pair is one row.
   const following = useMemo(() => (chatMode ? null : followingCalls(visibleMessages)), [chatMode, visibleMessages])
   const drawFollowing = useCallback((toolUseId: string) => {
@@ -131,7 +134,12 @@ export function Transcript({
           </FollowingCallContext>
         )}
 
-      {!loading && visibleMessages.length === 0 && (chat?.live.length ?? 0) === 0 && (
+      {inTerminal && (
+        <p className="empty" data-testid="transcript-in-terminal">
+          What is said in the {PROVIDER_TEXT[session.provider].label} terminal shows here after each answer.
+        </p>
+      )}
+      {!loading && !inTerminal && visibleMessages.length === 0 && (chat?.live.length ?? 0) === 0 && (
         <p className="empty" data-testid="transcript-empty">This session has no messages yet.</p>
       )}
 

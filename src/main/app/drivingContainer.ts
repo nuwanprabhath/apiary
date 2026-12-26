@@ -5,6 +5,7 @@ import type { PtySessionInfo } from '@shared/api'
 import { INTERRUPTED } from '@shared/chatTimeline'
 import type { SessionId } from '@shared/domain/ids'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
+import { sessionTitle } from '@shared/sessionTitle'
 import type { TranscriptPage } from '@shared/types'
 import type { ChatService } from '../chat/chatService'
 import { ptyInfoOf, sessionFilesIn } from '../claude/claudeSessionFile'
@@ -91,9 +92,11 @@ export function createDriving(o: {
       if (terminal === undefined || o.pty === undefined) throw new Error('The session has no terminal running.')
       o.pty.write(terminal, keys)
     },
+    providerOf: (id) => o.store.providers.providerOf(id),
+    requireEnabled: (id) => { o.chat.requireEnabled(id) },
     session: (id) => {
       const found = o.store.getSession(id)
-      return found === null || found.archived ? null : { title: found.title ?? found.firstPrompt ?? 'Untitled session' }
+      return found === null || found.archived ? null : { title: sessionTitle(found) }
     },
     folders: (): FolderSource[] => o.store.allProjects().filter((p) => p.exists).map((p) => ({
       path: p.path, name: nameOf(p.path), branch: p.branch, isRepo: p.repoRoot !== null,

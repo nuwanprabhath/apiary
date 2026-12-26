@@ -15,10 +15,10 @@ export { type ThemeModel } from '@shared/theme/models'
  * Whatever comes back is only ever passed on through `validateTheme`.
  */
 export class ThemeGenerator {
-  private readonly runner: ClaudeOneShot
+  private readonly runner: Pick<ClaudeOneShot, 'busy' | 'cancel' | 'run'>
 
   /** `runner` is built in the container, over the configured `claude`. */
-  constructor(private readonly opts: { runner: ClaudeOneShot; timeoutMs?: number }) {
+  constructor(private readonly opts: { runner: Pick<ClaudeOneShot, 'busy' | 'cancel' | 'run'>; timeoutMs?: number }) {
     this.runner = opts.runner
   }
 

@@ -7,6 +7,7 @@ import { stubAccounts } from '../fixtures/launchAccounts'
 import {
   canUseTool, delta, INTERRUPTED, messageStart, replayOf, NOTICE_RESULT, RESULT, ScriptedClaude, settled, spawning,
 } from '../fixtures/scriptedClaude'
+import { claudeChatOf } from '../fixtures/claudeChatOf'
 
 const SESSION = asSessionId('11111111-2222-3333-4444-555555555555')
 
@@ -16,8 +17,8 @@ function start(claude = new ScriptedClaude()): { claude: ScriptedClaude; manager
   const states: ChatState[] = []
   const limits: ReportedLimits[] = []
   const manager = new ChatManager({
-    claudeBin: () => 'claude', accounts: stubAccounts(), spawn: spawning(claude).spawn,
-    onChange: (s) => { states.push(s) }, onLimits: (_account, l) => { limits.push(l) },
+    chatOf: claudeChatOf({ claudeBin: () => 'claude', accounts: stubAccounts(), spawn: spawning(claude).spawn, onLimits: (_account, l) => { limits.push(l) } }),
+    accounts: stubAccounts(), onChange: (s) => { states.push(s) },
   })
   manager.start(SESSION, '/')
   const now = (): ChatState => {

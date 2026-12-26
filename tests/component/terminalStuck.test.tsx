@@ -74,11 +74,14 @@ describe('a terminal that stops drawing', () => {
     fake.emit('ptyData', asPtyId(ptyId), 'BEFORE\r\n')
     await until(() => screen().includes('BEFORE'))
 
+    const views = fake.callsTo('ptySnapshot').length
     wedgeTheViewOnScreen()
     fake.emit('ptyData', asPtyId(ptyId), 'NEVER_DRAWN\r\n')
 
     // Three timers in a row, which a machine with little processor time to give stretches past the default wait.
     await until(() => logged(fake).includes('terminal stopped drawing; rebuilt it'), 8000)
+    // The log line comes before the new view exists; output sent until it listens goes to the wedged one.
+    await until(() => fake.callsTo('ptySnapshot').length > views, 8000)
     // The rebuilt view is a fresh xterm on the same pty, and it draws.
     fake.emit('ptyData', asPtyId(ptyId), 'AFTER_REBUILD\r\n')
     await until(() => screen().includes('AFTER_REBUILD'), 8000)

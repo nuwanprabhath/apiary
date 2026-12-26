@@ -1,13 +1,15 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import type { ChildProcess } from 'node:child_process'
-import { mkdtempSync, mkdirSync, rmSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { makeSession, type FixtureOptions } from '../fixtures/makeSession'
 import { git, makeRepoWithWorktree } from '../fixtures/gitRepo'
+import { FAKE_PROVIDER_SETTINGS } from '../fixtures/fakeProviders'
 import { STANDARD_SESSIONS as STD } from '../fixtures/standard'
 import { launchElectron } from './launchElectron'
+import { checkFakePrograms, processTable, type ProcessRow } from './providerPrograms'
 import type { PrivacyConsents, PrivacyFeature } from '@shared/domain/privacy'
 
 export interface Harness {
@@ -156,6 +158,18 @@ async function closeApp(app: ElectronApplication): Promise<void> {
   console.warn(`[e2e] Apiary (pid ${String(proc.pid)}) was still running 5s after quitting, in ${where}; killing it`)
   proc.kill('SIGKILL')
   await exitedWithin(proc, 5000)
+}
+
+/** The processes the app started, read while it still runs; `undefined` when it has no pid. */
+function runningPrograms(app: ElectronApplication): { root: number; rows: ProcessRow[] } | undefined {
+  const root = app.process().pid
+  return root === undefined ? undefined : { root, rows: processTable() }
+}
+
+/** The `providers` the app saved in a profile's settings file, or `undefined` when it saved none. */
+function savedProviders(settingsFile: string): unknown {
+  if (!existsSync(settingsFile)) return undefined
+  return (JSON.parse(readFileSync(settingsFile, 'utf8')) as { providers?: unknown }).providers
 }
 
 /**
@@ -430,10 +444,15 @@ export async function launchApiary(
   // The Claude usage plugin asks for consent in a dialog on first launch (ADR-0019); left on, that
   // dialog would sit over every spec's window. Only statusBar.spec turns it on, to test the question.
   mkdirSync(userDataDir, { recursive: true })
-  writeFileSync(
-    join(userDataDir, 'settings.json'),
-    JSON.stringify({ ...(claudeBin !== null ? { claudeBin } : {}), plugins: { 'claude-usage': false }, ...opts.settings }),
-  )
+  const seeded = { ...(claudeBin !== null ? { claudeBin } : {}), plugins: { 'claude-usage': false }, providers: FAKE_PROVIDER_SETTINGS, ...opts.settings }
+  // Before the app starts: a spec may seed no program but the fakes (tests/e2e/providerPrograms.ts).
+  try {
+    checkFakePrograms(seeded.providers)
+  } catch (e) {
+    rmSync(home, { recursive: true, force: true })
+    throw e
+  }
+  writeFileSync(join(userDataDir, 'settings.json'), JSON.stringify(seeded))
   for (const [name, content] of Object.entries(opts.userDataFiles ?? {})) {
     mkdirSync(dirname(join(userDataDir, name)), { recursive: true })
     writeFileSync(join(userDataDir, name), content)
@@ -458,6 +477,7 @@ export async function launchApiary(
     APIARY_CODE_PATH: opts.codePath ?? '',
     // No Tailscale: under the fake HOME the macOS app's binary hangs with a Dock icon.
     APIARY_TAILSCALE_PATH: '',
+    APIARY_NO_PATH_PROVIDERS: '1',
     ...(opts.pickFolder !== undefined ? { APIARY_PICK_FOLDER: opts.pickFolder } : {}),
     ...(opts.sshConfig !== undefined ? { APIARY_SSH_CONFIG: opts.sshConfig } : {}),
     ...(opts.windowChrome !== undefined ? { APIARY_WINDOW_CHROME: opts.windowChrome } : {}),
@@ -514,12 +534,17 @@ export async function launchApiary(
     async close(this: Harness) {
       // Capture a trace/screenshot before the app that could still produce them goes away.
       await stopTracingAndScreenshot(this.app, this.page)
+      // What the app started, and the providers it saved, are read while it runs and checked after
+      // it is gone: no spec reaches a real agy (tests/e2e/providerPrograms.ts).
+      const started = runningPrograms(this.app)
+      const providers = savedProviders(join(home, 'userdata', 'settings.json'))
       // Likewise the current app: closing the one captured at launch left every relaunched
       // instance running until the worker exited.
       await closeApp(this.app)
       rmSync(home, { recursive: true, force: true })
       rmSync(workdir, { recursive: true, force: true })
       rmSync(workdirB, { recursive: true, force: true })
+      checkFakePrograms(providers, started)
     },
   }
 }

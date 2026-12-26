@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto'
 import { sentByRegent, type ChatDecision, type ChatPermissionRequest, type ChatState, type SendResult } from '@shared/domain/chat'
 import type { WorktreeCreateRequest } from '@shared/domain/git'
-import type { SessionId } from '@shared/domain/ids'
-import { classifyActivity } from '@shared/activity'
+import type { ProviderId, SessionId } from '@shared/domain/ids'
 import { errorMessage } from '@shared/errors'
 import { forkLabel } from '@shared/forkLabel'
+import { SCREEN_PROFILES } from '@shared/screenProfiles'
 import type { ChatService } from '../chat/chatService'
 import { SessionOpenElsewhereError } from '../chat/openElsewhere'
 import { log } from '../log/logger'
@@ -44,7 +44,7 @@ export interface FolderSource {
 }
 
 export interface SessionDriverDeps {
-  chat: Pick<ChatService, 'start' | 'startNew' | 'startFork' | 'send' | 'interrupt' | 'respond' | 'state' | 'terminalBusy' | 'onState'>
+  chat: Pick<ChatService, 'start' | 'startNew' | 'startIn' | 'startFork' | 'send' | 'interrupt' | 'respond' | 'state' | 'terminalBusy' | 'onState'>
   /** Pastes the text into the session's terminal and sends it (`TerminalService.sendPrompt`), as the chat box does for a terminal tab. */
   typeIntoTerminal: (sessionId: SessionId, text: string) => Promise<void>
   /** The session the store knows (not archived), with the title the sidebar shows; null otherwise. */
@@ -65,6 +65,10 @@ export interface SessionDriverDeps {
   nudged?: (sessionId: SessionId) => void
   /** Told how each message went, with Regent's own text (no label): to a known session, whether it went or not. */
   sent?: (sessionId: SessionId, text: string, how: SendResult | { failed: string }) => void
+  /** The session's provider; Claude when not given or not known. */
+  providerOf?: (sessionId: SessionId) => ProviderId | null
+  /** Throws, naming the provider, when the session's is switched off. */
+  requireEnabled?: (sessionId: SessionId) => void
   /** The rendered screen of the session's terminal; null when it has none. Without it terminals are not read. */
   terminalScreen?: (sessionId: SessionId) => string | null
   /** Writes keys to the session's terminal as typed (no Enter), for a menu's digit. */
@@ -142,6 +146,7 @@ export class SessionDriver {
   }
 
   private async deliver(sessionId: SessionId, text: string): Promise<SendResult> {
+    this.deps.requireEnabled?.(sessionId)
     const live = this.liveChat(sessionId)
     if (live !== null) {
       this.deps.nudged?.(sessionId)
@@ -173,15 +178,13 @@ export class SessionDriver {
 
   async startSession(
     folderId_: string, raw: string, worktree?: WorktreeCreateRequest,
-    opts?: { investigate?: boolean; onSessionId?: (sessionId: SessionId) => void; title?: string },
+    opts?: { investigate?: boolean; onSessionId?: (sessionId: SessionId) => void; title?: string; provider?: ProviderId },
   ): Promise<{ sessionId: SessionId; folder: DriveFolder }> {
     checkText(raw)
     const text = sentByRegent(raw)
     const base = this.findFolder(folderId_)
     const target = worktree === undefined ? base : this.deps.describeFolder(await this.deps.createWorktree(base.path, worktree), base.name)
-    const { sessionId } = opts?.investigate === true
-      ? await this.deps.chat.startNew(target.path, { investigate: true, ...(opts.onSessionId !== undefined ? { onSessionId: opts.onSessionId } : {}) })
-      : await this.deps.chat.startNew(target.path)
+    const sessionId = await this.startChatIn(target.path, opts)
     // Watched before the first message goes, so a first turn that ends before the store knows the session is still heard.
     this.track(sessionId)
     this.deps.nudged?.(sessionId)
@@ -192,6 +195,24 @@ export class SessionDriver {
     this.open(sessionId)
     log.info('driving', 'session started', { sessionId, worktree: worktree !== undefined })
     return { sessionId, folder: this.toDrive(target) }
+  }
+
+  /** A new chat in `path`: Claude's unless a provider is named. */
+  private async startChatIn(
+    path: string, opts?: { investigate?: boolean; onSessionId?: (sessionId: SessionId) => void; provider?: ProviderId },
+  ): Promise<SessionId> {
+    const { chat } = this.deps
+    if (opts?.provider !== undefined && opts.provider !== 'claude') {
+      // An investigation's restrictions are Claude Code's own.
+      if (opts.investigate === true) throw new Error('Only Claude can run an investigation.')
+      const { sessionId } = await chat.startIn(path, opts.provider)
+      if (sessionId === null) throw new Error('The new chat has no session.')
+      return sessionId
+    }
+    const started = opts?.investigate === true
+      ? await chat.startNew(path, { investigate: true, ...(opts.onSessionId !== undefined ? { onSessionId: opts.onSessionId } : {}) })
+      : await chat.startNew(path)
+    return started.sessionId
   }
 
   /** Sends to a chat on a fork of the session, which stays as it is wherever it runs; the fork is watched and its tab opened. */
@@ -258,7 +279,8 @@ export class SessionDriver {
   private promptOn(sessionId: SessionId): string | null {
     if (this.liveChat(sessionId) !== null) return null
     const screen = this.deps.terminalScreen?.(sessionId) ?? null
-    if (screen === null || classifyActivity(screen, 0, this.deps.now(), true) !== 'waiting') return null
+    const profile = SCREEN_PROFILES[this.deps.providerOf?.(sessionId) ?? 'claude']
+    if (screen === null || profile.explain(screen, 0, this.deps.now(), true).status !== 'waiting') return null
     return promptLines(screen)
   }
 

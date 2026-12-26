@@ -1,4 +1,4 @@
-import { type JSX, useEffect, useMemo, useRef, useState } from 'react'
+import { type JSX, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import type { GitRefEntry, GitRefs, WorktreeConflict } from '@shared/types'
 import type { GitTarget } from '@shared/domain/git'
 import { exactRefMatch } from './branchSelection'
@@ -30,7 +30,7 @@ interface Props {
   /** A branch moved (the pull button): the toolbar's ahead/behind is out of date. */
   onBranchUpdated?: () => void
   /** Said above the search box; a sidebar folder's picker says which folder it changes. */
-  heading?: string
+  heading?: ReactNode
 }
 
 type Step =

@@ -2,7 +2,12 @@ import { type JSX, useMemo, useState } from 'react'
 import {
   worktreeNameProblem, type WorktreeBranchChoice,
 } from '@shared/domain/git'
+import type { ProviderId } from '@shared/domain/ids'
+import { PROVIDER_TEXT, type SessionStart } from '@shared/domain/provider'
 import type { NewSessionInfo } from '@shared/types'
+import { useProviders } from '../../state/providersStore'
+import { providerChoices } from '../../state/providerSwitchStore'
+import { AgentChoice } from './AgentChoice'
 import { describeError } from '../../ui/errors'
 import { Modal } from '../../ui/Modal'
 import { WorktreeBranchStep } from './WorktreeBranchStep'
@@ -12,6 +17,7 @@ import { WorktreeExistingStep } from './WorktreeExistingStep'
 import { useWorktreeFacts } from './useWorktreeFacts'
 import { createWorktree } from '../../state/git'
 import { startSessionInProject } from '../../state/sessions'
+import { NameText } from '../../ui/NameText'
 
 interface Props {
   /** The sidebar folder the "+" belonged to. Main resolves the repository from it. */
@@ -45,6 +51,12 @@ export function NewWorktreeDialog({ folderPath, folderLabel, startOn = 'name', o
   const [actionError, setActionError] = useState<string | null>(null)
   const error = actionError ?? loadError
   const [busy, setBusy] = useState(false)
+  const providers = useProviders()
+  const choices = providerChoices(providers)
+  const [picked, setPicked] = useState<ProviderId>()
+  const provider = picked ?? providers.defaultProvider
+  // With one agent the choice is main's, and nothing about it is sent.
+  const starting: [start?: SessionStart] = choices.length > 0 ? [{ provider }] : []
 
   // The typed name is a worktree that already exists: offer to open it rather than only refuse.
   const sameName = options === null ? undefined : worktrees?.find((w) => w.path === `${options.parentDir}/${name.trim()}`)
@@ -71,16 +83,16 @@ export function NewWorktreeDialog({ folderPath, folderLabel, startOn = 'name', o
     }
   }
   const create = (branch: WorktreeBranchChoice): Promise<void> =>
-    start(true, () => createWorktree(folderPath, { name: name.trim(), branch }))
-  const openExisting = (path: string): Promise<void> => start(false, () => startSessionInProject(path))
+    start(true, () => createWorktree(folderPath, { name: name.trim(), branch }, ...starting))
+  const openExisting = (path: string): Promise<void> => start(false, () => startSessionInProject(path, ...starting))
 
   const go = (next: Step): void => { setActionError(null); setQuery(''); setStep(next) }
 
   const heading = step.kind === 'existing'
-    ? `Open a worktree of ${folderLabel}`
+    ? <>Open a worktree of <NameText text={folderLabel} /></>
     : step.kind === 'name'
-    ? `New worktree for ${folderLabel}`
-    : step.kind === 'branch' ? `New worktree — ${name.trim()}`
+    ? <>New worktree for <NameText text={folderLabel} /></>
+    : step.kind === 'branch' ? <>New worktree — <NameText text={name.trim()} /></>
       : step.kind === 'base' ? 'Create the new branch from…' : 'New branch name'
 
   return (
@@ -96,11 +108,14 @@ export function NewWorktreeDialog({ folderPath, folderLabel, startOn = 'name', o
       <h2 id="new-worktree-title" className="new-worktree-title">{heading}</h2>
       {error !== null && <p className="error-banner" data-testid="new-worktree-error">{error}</p>}
 
+      {choices.length > 0 && <AgentChoice choices={choices} chosen={provider} onChoose={setPicked} />}
+
       {step.kind === 'name' && (
         <WorktreeNameStep
           name={name}
           options={options}
           nameProblem={nameProblem}
+          agent={PROVIDER_TEXT[choices.length > 0 ? provider : providers.defaultProvider].label}
           onName={(n) => { setName(n); setActionError(null) }}
           onNext={() => { go({ kind: 'branch' }) }}
           onClose={onClose}

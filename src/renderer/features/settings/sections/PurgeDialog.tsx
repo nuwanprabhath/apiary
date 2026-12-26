@@ -1,5 +1,6 @@
 import { type JSX, useState } from 'react'
 import type { PurgeItem, PurgeRequest, PurgeResult } from '@shared/domain/privacy'
+import { useProviderInUse } from '../providerPresence'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Modal } from '../../../ui/Modal'
 import { focusAskedFor } from '../../../ui/focusUnlessTyping'
@@ -16,6 +17,7 @@ const ITEMS: { key: PurgeItem; label: string }[] = [
   { key: 'scheduledLogs', label: 'Scheduled-message logs' },
   { key: 'sessionMetadata', label: 'Session names and notes' },
   { key: 'proactiveData', label: 'Proactive mode: offers, goals, activity, learned rules, routines, status commands and the GitLab token' },
+  { key: 'providerJournals', label: 'Apiary’s copies of Antigravity chats. Messages Antigravity has lost are gone for good.' },
 ]
 
 const DEFAULTS: PurgeRequest = {
@@ -37,7 +39,9 @@ export function PurgeDialog({ onClose, initialResult }: { onClose: () => void; i
   const [result, setResult] = useState<PurgeResult | null>(initialResult ?? null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const anyChecked = ITEMS.some((i) => request[i.key])
+  const antigravity = useProviderInUse('antigravity')
+  const items = ITEMS.filter((i) => i.key !== 'providerJournals' || antigravity)
+  const anyChecked = items.some((i) => request[i.key])
 
   const confirm = (): void => {
     setBusy(true)
@@ -52,10 +56,10 @@ export function PurgeDialog({ onClose, initialResult }: { onClose: () => void; i
         {result === null ? (
           <>
             <div className="privacy-purge-items">
-              {ITEMS.map((i) => (
+              {items.map((i) => (
                 <label key={i.key} className="privacy-check">
                   <input
-                    type="checkbox" data-testid={`privacy-purge-${i.key}`} checked={request[i.key]}
+                    type="checkbox" data-testid={`privacy-purge-${i.key}`} checked={request[i.key] ?? false}
                     onChange={(e) => { setRequest((r) => ({ ...r, [i.key]: e.target.checked })) }}
                   />
                   <span>{i.label}</span>

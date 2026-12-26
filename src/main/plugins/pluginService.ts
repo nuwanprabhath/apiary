@@ -1,4 +1,5 @@
-import type { TerminalRef } from '@shared/domain/ids'
+import type { ProviderId, TerminalRef } from '@shared/domain/ids'
+import type { AntigravityUsagePluginDeps } from '../statusBar/antigravityUsage/plugin'
 import type { StatusBarItem, StatusBarPanel } from '@shared/domain/statusBar'
 import type { GitService } from '../git/gitService'
 import type { SessionResolver } from '../sessions/sessionResolver'
@@ -38,6 +39,9 @@ interface BuiltinPluginConfig {
   remoteClients?: RemoteClientsFeed
   /** What the GitLab plugin asks before it looks a branch up. Omitted in a test without settings. */
   privacyGate?: PrivacyGate
+  /** A status-bar plugin of a provider that cannot be switched on is not registered, so Settings does not list it. */
+  providerSelectable: (id: ProviderId) => boolean
+  antigravityUsage: AntigravityUsagePluginDeps
 }
 
 export interface PluginServiceDeps {
@@ -89,7 +93,10 @@ export class PluginService {
         consent: new ConsentStore(config.fakeUsage !== undefined ? memoryConsentStorage('granted') : config.consent ?? memoryConsentStorage()),
         remoteClients: config.remoteClients,
         feed: this.usage,
+        antigravityUsage: config.antigravityUsage,
       })
+      // Claude can always be switched on; its meter is never left out.
+      if (plugin.provider !== undefined && plugin.provider !== 'claude' && !config.providerSelectable(plugin.provider)) continue
       this.statusBar.register(plugin, config.enabled?.[plugin.id] ?? plugin.defaultEnabled ?? true)
     }
     for (const [id, values] of Object.entries(config.settings ?? {})) this.setSettings(id, values)

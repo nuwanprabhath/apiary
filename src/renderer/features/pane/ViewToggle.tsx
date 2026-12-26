@@ -1,6 +1,8 @@
 import type { JSX } from 'react'
+import { PROVIDER_TEXT } from '@shared/domain/provider'
 import type { TabView } from '@shared/domain/tabs'
 import type { SessionNode } from '@shared/types'
+import { AGENT_PRODUCT } from '../../state/providerSwitchStore'
 
 interface Props {
   session: SessionNode
@@ -48,7 +50,7 @@ export function ViewToggle({ session, view, hasTerminal, onView: setView, handof
           title={!session.cwdExists
             ? 'This folder no longer exists'
             : chatRunning
-              ? 'Carry on this conversation in Claude Code’s own terminal — once Claude is done with what it is doing'
+              ? `Carry on this conversation in ${AGENT_PRODUCT[session.provider]}’s own terminal — once ${PROVIDER_TEXT[session.provider].label} is done with what it is doing`
               : 'Resume in an embedded terminal'}
           onClick={onResume}
         >

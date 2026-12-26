@@ -15,6 +15,13 @@ filesystem scan after a move would quietly revert it back to the original folder
 
 **The schema is versioned by `PRAGMA user_version`.** A change to an existing table is a numbered
 step appended to `MIGRATIONS` in `sessionStore.ts`; version 0 is a database from before versions.
-`removeMissing(existingPaths)` deletes the rows of transcripts that are gone (and their
-`session_account` rows, and projects left empty that are not `auto_import`), but keeps a row with a
-note or custom title and returns it in `kept`.
+`removeMissing(provider, existingPaths)` deletes the rows of that provider's transcripts that are
+gone (and their `session_account`, `session_link` and `session_engine` rows, and projects left empty
+that are not `auto_import`), but keeps a row with a note or custom title and returns it in `kept`.
+
+**Providers.** `session.provider` comes from migration step 2, never from `schema.ts`. Every prune,
+file stamp and upsert is scoped by it, so an empty scan of one source cannot touch another's rows.
+A value this build does not know (a newer Apiary wrote it) stays in the column: the row is listed as
+`codex`, which has no terminal or chat, and `providerStore.ts`'s `isUnknownProvider` is what
+`app/servicesContainer.ts` refuses a start on. The other provider reads and tables are in
+`providerStore.ts`.

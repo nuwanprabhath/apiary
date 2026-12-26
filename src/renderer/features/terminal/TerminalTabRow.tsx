@@ -1,5 +1,6 @@
 import { type JSX } from 'react'
 import { PencilIcon, TrashIcon } from '../../ui/icons'
+import { SESSION_NAME_MAX } from '@shared/sessionTitle'
 import { focusAskedFor } from '../../ui/focusUnlessTyping'
 
 interface Props {
@@ -63,6 +64,7 @@ export function TerminalTabRow(
           className="terminal-tab-rename-input"
           data-testid="terminal-tab-rename-input"
           value={draft}
+          maxLength={SESSION_NAME_MAX}
           onChange={(e) => onDraft(e.target.value)}
           onBlur={onCommit}
           onKeyDown={(e) => {

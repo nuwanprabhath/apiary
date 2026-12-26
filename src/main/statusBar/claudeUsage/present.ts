@@ -41,13 +41,19 @@ export function statusText(limits: Limits): string {
   return parts.join(' · ') || 'Claude'
 }
 
-function toneFor(percent: number, t: Thresholds): StatusTone {
+export function toneFor(percent: number, t: Thresholds): StatusTone {
   return percent >= t.danger ? 'danger' : percent >= t.warn ? 'warning' : 'normal'
 }
 
+const worstPercent = (limits: Limits): number =>
+  Math.round(Math.max(limits.fiveHour?.utilization ?? 0, limits.sevenDay?.utilization ?? 0))
+
 export function statusTone(limits: Limits, t: Thresholds): StatusTone {
-  const worst = Math.max(limits.fiveHour?.utilization ?? 0, limits.sevenDay?.utilization ?? 0)
-  return toneFor(Math.round(worst), t)
+  return toneFor(worstPercent(limits), t)
+}
+
+export function statusShort(limits: Limits): string {
+  return `${String(worstPercent(limits))}%`
 }
 
 export function relativeTime(fromMs: number, nowMs: number): string {

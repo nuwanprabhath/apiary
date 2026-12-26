@@ -7,6 +7,10 @@ import { bestEffort } from './policy'
 export const loadTranscript = (sessionId: SessionId, beforeIndex?: number): Promise<TranscriptPage> =>
   window.apiary.transcript(sessionId, beforeIndex)
 
+/** The newest page for a person who opened the session: text only its agent has is loaded first. */
+export const openTranscript = (sessionId: SessionId): Promise<TranscriptPage> =>
+  window.apiary.transcript(sessionId, undefined, true)
+
 /** What follows `afterIndex`: the newest page after a burst, or with `limit` the next page, for a view reading forward through history. */
 export const loadTranscriptAfter = (sessionId: SessionId, afterIndex: number, limit?: boolean): Promise<TranscriptPage> =>
   window.apiary.transcriptAfter(sessionId, afterIndex, limit)

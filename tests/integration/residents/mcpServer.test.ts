@@ -41,6 +41,7 @@ let server: McpServer
 let url: string
 let opened: string[]
 let controlCalls: unknown[][]
+let otherAgents: boolean
 const CAPS: Record<string, readonly ResidentCapability[]> = {
   regent: ['sessions.read', 'workspace.read', 'workspace.open', 'space.notes', 'apiary.status', 'resident.attention'],
   reader: ['sessions.read'],
@@ -50,6 +51,7 @@ beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'apiary-mcp-'))
   opened = []
   controlCalls = []
+  otherAgents = false
   server = new McpServer({
     version: '0.0.0',
     capabilitiesOf: (id) => CAPS[id] ?? null,
@@ -60,6 +62,7 @@ beforeEach(async () => {
       session: (id) => (id === SESSION ? { title: 'API auth' } : null),
       openSession: (id) => { opened.push(id) },
       openTabs: () => [],
+      providers: { several: () => otherAgents, defaultProvider: () => 'claude', mayRead: () => true, withheld: () => [] },
       focusedWindow: () => null,
       residents: {
         statusText: (id) => `status of ${id}`,
@@ -83,6 +86,14 @@ const as = (token: string): Record<string, string> => ({ Authorization: `Bearer 
 const resultOf = (reply: Reply): Record<string, unknown> => (JSON.parse(reply.body) as { result: Record<string, unknown> }).result
 
 describe('the MCP server', () => {
+  it('lists a provider argument only while a second agent is switched on', async () => {
+    const token = server.issueToken('regent')
+    const listed = async (): Promise<string> => JSON.stringify(resultOf(await post(url, rpc('tools/list'), as(token))))
+    expect(await listed()).not.toContain('"provider"')
+    otherAgents = true
+    expect(await listed()).toContain('"provider"')
+  })
+
   it('answers initialize with the client\'s protocol version and a tools capability', async () => {
     const token = server.issueToken('regent')
     const reply = await post(url, rpc('initialize', { protocolVersion: '2025-03-26' }), as(token))

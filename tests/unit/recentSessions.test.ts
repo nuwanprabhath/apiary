@@ -8,7 +8,7 @@ const HOUR = 3600_000
 function session(id: string, lastActiveAtMs: number | null): SessionNode {
   return {
     kind: 'session', sessionId: asSessionId(id), title: id, cwd: '/x', gitBranch: null,
-    lastActiveAtMs, messageCount: 1, isLive: false, cwdExists: true, note: null,
+    lastActiveAtMs, messageCount: 1, isLive: false, cwdExists: true, note: null, provider: 'claude', continuedFrom: null,
   }
 }
 

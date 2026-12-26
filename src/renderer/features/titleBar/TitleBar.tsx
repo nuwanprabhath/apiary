@@ -5,6 +5,7 @@ import { MenuBar } from './MenuBar'
 import { setTitleBarColors } from '../../state/windowChrome'
 import { remoteHost } from '../../state/windowParams'
 import { RemoteBadge } from '../remote'
+import { tooltip } from '@shared/text'
 
 /** A computed CSS colour (`rgb(…)`/`rgba(…)`) as `#rrggbb`, alpha dropped — the overlay is opaque. */
 export function cssColorToHex(value: string): string | null {
@@ -52,7 +53,7 @@ export function TitleBar({ chrome, title }: { chrome: WindowChrome; title: strin
       {chrome === 'custom' && <MenuBar />}
       <div className="title-bar-title" data-testid="title-bar-title">
         {host !== null && <RemoteBadge host={host} />}
-        <span className="title-bar-title-text" title={title}>{title}</span>
+        <span className="title-bar-title-text" title={tooltip(title)}>{title}</span>
       </div>
     </header>
   )

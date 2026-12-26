@@ -33,6 +33,8 @@ export interface SentMessagesDeps {
   /** The newest page of the session's transcript; rejects when there is none. */
   transcript: (sessionId: string) => Promise<Pick<TranscriptPage, 'messages'>>
   titleOf: (sessionId: string) => string | null
+  /** Whether the helpers may read the session: none of a withheld one reaches Regent. The person still sees it. */
+  mayRead: (sessionId: string) => boolean
   /** A message was added or changed. */
   changed: () => void
   now?: () => number
@@ -127,10 +129,13 @@ export class SentMessages {
   /** One line per message no claude has taken in, for `list_tasks`. */
   unreceived(): string[] {
     const from = this.now() - LISTED_MS
-    return this.all().filter((m) => m.state === 'sent' || (m.state === 'notReceived' && m.at >= from)).map((m) => {
+    const pending = this.all().filter((m) => m.state === 'sent' || (m.state === 'notReceived' && m.at >= from))
+    const lines = pending.filter((m) => this.deps.mayRead(m.sessionId)).map((m) => {
       const title = fenceLine(titleShown(this.deps.titleOf(m.sessionId) ?? 'no longer in Apiary'), 80)
       return `${agentTime(m.at)} to ${title} (id: ${m.sessionId}) · ${m.state === 'sent' ? 'waiting: not taken in yet' : 'never received: its claude ended first'} · ${fenceLine(m.text, 80)}`
     })
+    const hidden = pending.length - lines.length
+    return hidden === 0 ? lines : [...lines, `${String(hidden)} more to sessions not shown to you.`]
   }
 
   pruneOlderThan(cutoffMs: number): number {
@@ -144,7 +149,7 @@ export class SentMessages {
 
   private all(): readonly SentMessage[] { return this.deps.store.read().messages }
   private get(id: string): SentMessage | undefined { return this.all().find((m) => m.id === id) }
-  private untold(): SentMessage[] { return this.all().filter((m) => m.state === 'notReceived' && !m.told) }
+  private untold(): SentMessage[] { return this.all().filter((m) => m.state === 'notReceived' && !m.told && this.deps.mayRead(m.sessionId)) }
 
   private save(messages: readonly SentMessage[]): void {
     this.deps.store.update({ messages: [...messages] })
@@ -210,7 +215,8 @@ export class SentMessages {
 
   /** A run that ended between claude taking a message in and Apiary hearing of it left it `sent`: the transcript decides. */
   private async settleLeft(): Promise<void> {
-    const left = this.left.flatMap((id) => this.get(id) ?? [])
+    // A withheld session's transcript is not read: its messages stay `sent` for a later start.
+    const left = this.left.flatMap((id) => this.get(id) ?? []).filter((m) => this.deps.mayRead(m.sessionId))
     this.left = []
     for (const sessionId of new Set(left.map((m) => m.sessionId))) {
       const taken = await this.takenInBy(sessionId)
@@ -224,6 +230,7 @@ export class SentMessages {
     this.looking = true
     try {
       const held = [...this.open].flatMap(([id, o]) => (o.via === 'terminal' ? this.get(id) ?? [] : []))
+        .filter((m) => this.deps.mayRead(m.sessionId))
       for (const sessionId of new Set(held.map((m) => m.sessionId))) {
         await this.lookAt(sessionId, held.filter((m) => m.sessionId === sessionId))
       }

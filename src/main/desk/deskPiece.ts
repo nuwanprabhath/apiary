@@ -77,7 +77,15 @@ export interface DeskAntLogin {
 /** What the desk keeps across a restart (`app/regentRecordContainer.ts`). */
 export interface RegentRecord { watches: AloneWatches; messages: SentMessages }
 
+/** Which sessions the helpers may read (`providers/helperAccess.ts`). */
+export interface DeskReading {
+  may(sessionId: string): boolean
+  /** Called when what may be read can have changed. */
+  onChange(listener: () => void): () => void
+}
+
 export interface DeskParts {
+  reading: DeskReading
   bridge: SlackBridge
   driver: SessionDriver
   residents: ResidentService

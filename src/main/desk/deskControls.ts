@@ -1,9 +1,7 @@
 import type { SessionId } from '@shared/domain/ids'
 import { agentTime } from '@shared/time'
 import type { DeskControls } from '../residents/mcp/deskControl'
-import type { SessionDriver } from '../driving/sessionDriver'
-import type { SlackBridge } from '../slack/slackBridge'
-import type { RegentRecord } from './deskPiece'
+import type { DeskParts } from './deskPiece'
 import { ANT_OFFER } from './signIns'
 
 const TASK_TEXT_SHOWN = 80
@@ -23,7 +21,7 @@ export interface DeskControlHooks {
 }
 
 /** The tools' view of the session driver and Slack: what `ResidentService.setDesk` is handed. */
-export function createDeskControls({ bridge, driver, record }: { bridge: SlackBridge; driver: SessionDriver; record: RegentRecord }, hooks: DeskControlHooks): DeskControls {
+export function createDeskControls({ bridge, driver, record, reading }: Pick<DeskParts, 'bridge' | 'driver' | 'record' | 'reading'>, hooks: DeskControlHooks): DeskControls {
   const tasks = bridge.tasks
   /** When each task's thread last got the ant offer; in memory, so a restart may offer again. */
   const antOffered = new Map<string, number>()
@@ -64,8 +62,9 @@ export function createDeskControls({ bridge, driver, record }: { bridge: SlackBr
       },
       sendToFork: (sessionId, text, task) => startFor(task, () => driver.sendToFork(sessionId, text), (id) => id),
       isWatched: (sessionId) => driver.watched().includes(sessionId),
-      start: async (folderId, text, worktree, task, title = null) => {
-        const started = await startFor(task, () => driver.startSession(folderId, text, worktree ?? undefined, title === null ? undefined : { title }), (s) => s.sessionId)
+      start: async (folderId, text, worktree, task, title = null, provider) => {
+        const opts = { ...(title === null ? {} : { title }), ...(provider === undefined ? {} : { provider }) }
+        const started = await startFor(task, () => driver.startSession(folderId, text, worktree ?? undefined, Object.keys(opts).length === 0 ? undefined : opts), (s) => s.sessionId)
         return { sessionId: started.sessionId, folderName: started.folder.name }
       },
       interrupt: (sessionId) => { driver.interrupt(sessionId) },
@@ -85,7 +84,7 @@ export function createDeskControls({ bridge, driver, record }: { bridge: SlackBr
         if (task !== null) tasks.removeSession(task.thread, sessionId)
       },
       waitingOn: (sessionId) => driver.waitingOn(sessionId),
-      watching: () => driver.watched().map((id: SessionId) => {
+      watching: () => driver.watched().filter((id) => reading.may(id)).map((id: SessionId) => {
         const s = driver.stateOf(id)
         return `${s.title} (id: ${id}) · ${s.status}${s.since === null ? '' : ` since ${agentTime(s.since)}`}${watchedFor(id)}`
       }),
@@ -122,8 +121,10 @@ export function createDeskControls({ bridge, driver, record }: { bridge: SlackBr
         }
         await bridge.finish(task)
       },
-      openTasks: () => tasks.list().filter((t) => t.state === 'open')
-        .map((t) => `${t.thread} · ${t.text.slice(0, TASK_TEXT_SHOWN)} · sessions: ${t.sessions.length === 0 ? 'none' : t.sessions.join(', ')}`),
+      openTasks: () => tasks.list().filter((t) => t.state === 'open').map((t) => {
+        const shown = t.sessions.filter((id) => reading.may(id))
+        return `${t.thread} · ${t.text.slice(0, TASK_TEXT_SHOWN)} · sessions: ${shown.length === 0 ? 'none' : shown.join(', ')}`
+      }),
       addResident: (task, residentId) => { tasks.addResident(task, residentId) },
       servesOpenTask: (residentId) => tasks.taskOfResident(residentId) !== null,
       servesTask: (task, residentId) => { const t = tasks.get(task); return t?.state === 'open' && t.residents.includes(residentId) },

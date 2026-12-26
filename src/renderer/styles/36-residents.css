@@ -469,7 +469,7 @@
 /* The badge's hover card: a muted blurb under the name, then labelled lines. The blurb wraps
    rather than clipping: the card is the only place the whole of it shows. */
 .resident-hover-blurb { color: var(--muted); }
-.resident-hover-text { min-width: 0; overflow-wrap: anywhere; }
+.resident-hover-text { --name-lines: 5; }
 .resident-session-chip {
   display: inline-block;
   max-width: min(32ch, 100%);

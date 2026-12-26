@@ -132,7 +132,7 @@ export interface ResidentKind {
   programData?: ResidentProgramData
   capabilities: readonly ResidentCapability[]
   /** Appended to claude's own system prompt; `name` is what the user calls it, `cycleMinutes` how often its cycle runs. */
-  systemPrompt: (name: string, cycleMinutes?: number) => string
+  systemPrompt: (name: string, cycleMinutes?: number, otherAgents?: boolean) => string
   /** Whether it drives the background digest (`DigestJob`) while on duty. */
   digests: boolean
   /** Its own settings, stored in `ResidentConfig.options` by key. */

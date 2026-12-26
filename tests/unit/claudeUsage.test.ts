@@ -179,6 +179,15 @@ describe('the Claude usage plugin', () => {
     expect(h.timers).toHaveLength(0)
   })
 
+  it('says whose meter it is and gives the highest limit as its short text, its text as it was', async () => {
+    const fetchImpl = (async () => new Response(JSON.stringify({ five_hour: { utilization: 42 }, seven_day: { utilization: 63.4 } }), { status: 200 })) as unknown as typeof fetch
+    const h = harness({ credentials: '{"claudeAiOauth":{"accessToken":"t"}}', fetch: fetchImpl })
+    expect(h.plugin.provider).toBe('claude')
+    await h.plugin.refresh()
+    expect(h.plugin.items()[0]).toMatchObject({ text: '5h 42% · 7d 63%', short: '63%', title: 'Claude usage' })
+    h.plugin.stop()
+  })
+
   it('a turned-away endpoint shows the limits a running claude reported, and a later failure keeps them, stale', async () => {
     const feed = new UsageFeed()
     const h = harness({ credentials: '{"claudeAiOauth":{"accessToken":"t"}}', fetch: async () => new Response('', { status: 429 }), feed })

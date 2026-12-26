@@ -1,6 +1,6 @@
 import { type JSX, useState } from 'react'
 import type { AppSettingsPayload } from '@shared/api'
-import { PRIVACY_FEATURES, PRIVACY_DISCLOSURES, type PrivacyFeature, type PrivacyStatus } from '@shared/domain/privacy'
+import { HELPERS_READ_CONSENT, PRIVACY_FEATURES, PRIVACY_DISCLOSURES, type PrivacyFeature, type PrivacyStatus } from '@shared/domain/privacy'
 import { errorMessage } from '@shared/errors'
 import { formatDay } from '@shared/time'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
@@ -10,6 +10,7 @@ import { SettingGroup, SettingRow } from '../../../ui/SettingRows'
 import { NumberRow } from '../fields/NumberSetting'
 import { saveInstantSetting } from '../../../state/settingsStore'
 import { exportPrivacyData, grantPrivacy, revokePrivacy, setStrictMode, usePrivacy } from '../../../state/privacyStore'
+import { useProviderInUse } from '../providerPresence'
 import { Modal } from '../../../ui/Modal'
 import { PrivacyConsentDialog } from './PrivacyConsentDialog'
 import { labelOf, PurgeDialog } from './PurgeDialog'
@@ -98,7 +99,11 @@ export function PrivacySection(
   const [dialog, setDialog] = useState<Dialog>(null)
   const [exported, setExported] = useState<string | null>(null)
   const close = (): void => { setDialog(null) }
-  const notAllowed = PRIVACY_FEATURES.filter((f) => status.consents[f] === undefined)
+  // A consent about a provider that is off and has no sessions has nothing to be about; one already
+  // given stays listed, so it can be withdrawn.
+  const antigravity = useProviderInUse('antigravity')
+  const features = PRIVACY_FEATURES.filter((f) => f !== HELPERS_READ_CONSENT.antigravity || antigravity || status.consents[f] !== undefined)
+  const notAllowed = features.filter((f) => status.consents[f] === undefined)
   const usage = status.usageConsent === 'allowed' ? 'Allowed' : status.usageConsent === 'denied' ? 'Not allowed' : 'Not asked yet'
 
   return (
@@ -120,7 +125,7 @@ export function PrivacySection(
         </SettingGroup>
 
         <SettingGroup title="What leaves this machine" testId="privacy-recipients">
-          {PRIVACY_FEATURES.map((f) => {
+          {features.map((f) => {
             const d = status.disclosures[f]
             const allowed = status.consents[f] !== undefined
             return (

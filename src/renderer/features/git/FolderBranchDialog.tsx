@@ -5,6 +5,7 @@ import { useNotifications } from '../../ui/notifications'
 import { BranchSwitcher } from './BranchSwitcher'
 import { WorktreeConflictDialog } from './WorktreeConflictDialog'
 import { useWorktreeConflict } from './useWorktreeConflict'
+import { NameText } from '../../ui/NameText'
 
 /**
  * A sidebar folder's "Change branch…": the pane toolbar's branch switcher, pointed at the folder
@@ -35,7 +36,7 @@ export function FolderBranchDialog({ path, label, onClose, onSessionStarted }: {
     return (
       <BranchSwitcher
         terminal={target}
-        heading={`Change the branch of ${label}`}
+        heading={<>Change the branch of <NameText text={label} /></>}
         onClose={() => { setPicking(false) }}
         onCheckedOut={() => {}}
         onError={(message) => { notify({ kind: 'error', message }) }}

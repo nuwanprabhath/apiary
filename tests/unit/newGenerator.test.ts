@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { generate, parseArgs, validateName } from '../../scripts/new.mjs'
+import { areaFiles, contractFiles } from './architecture/contractText'
 
 /**
  * `npm run new -- <kind> <name>` (scripts/new.mjs) is the canonical example an agent copies, so it
@@ -11,7 +12,7 @@ import { generate, parseArgs, validateName } from '../../scripts/new.mjs'
  */
 const REPO = join(__dirname, '..', '..')
 const ANCHOR_FILES = [
-  'src/shared/ipc/contract.ts',
+  ...contractFiles().map((file) => file.rel),
   'src/main/ipc/index.ts',
   'tests/component/fakeApiary.ts',
   'tests/contract/bridgeContract.ts',
@@ -54,8 +55,8 @@ describe('ipc', () => {
   it('declares the channel and stubs the handler, the fake and the contract clause, all failing until written', () => {
     const { created, edited } = generate({ kind: 'ipc', name: 'recentFolders', root })
     expect(created.sort()).toEqual(['src/main/ipc/handlers/recentFolders.ts', 'tests/contract/clauses/recentFolders.ts'])
-    expect(edited.sort()).toEqual([...ANCHOR_FILES].sort())
-    expect(read('src/shared/ipc/contract.ts')).toContain("recentFolders: invoke<[], void>('apiary:recent-folders', tuple()),")
+    expect(edited.sort()).toEqual(['src/main/ipc/index.ts', 'src/shared/ipc/contract/app.ts', 'tests/component/fakeApiary.ts', 'tests/contract/bridgeContract.ts'])
+    expect(read('src/shared/ipc/contract/app.ts')).toContain("recentFolders: invoke<[], void>('apiary:recent-folders', tuple()),")
     const index = read('src/main/ipc/index.ts')
     expect(index).toContain("import { recentFoldersHandlers } from './handlers/recentFolders'")
     expect(index).toContain('const recentFoldersIpc = recentFoldersHandlers()')
@@ -66,6 +67,22 @@ describe('ipc', () => {
     expect(bridge).toContain('defineRecentFoldersClauses(ctx)')
     expect(read('tests/contract/clauses/recentFolders.ts')).toContain("describe('recentFolders'")
     expect(read('src/main/ipc/handlers/recentFolders.ts')).toContain('throw new Error')
+  })
+
+  it('adds a channel to the right group file', () => {
+    const { edited } = generate({ kind: 'ipc', name: 'recentFolders', flags: { group: 'sessions' }, root })
+    expect(edited).toContain('src/shared/ipc/contract/sessions.ts')
+    expect(edited).not.toContain('src/shared/ipc/contract/app.ts')
+    expect(read('src/shared/ipc/contract/sessions.ts')).toContain("recentFolders: invoke<[], void>('apiary:recent-folders', tuple()),")
+    for (const file of areaFiles(contractFiles(root)).filter((f) => f.rel !== 'src/shared/ipc/contract/sessions.ts')) {
+      expect(file.text.includes('recentFolders'), `${file.rel} mentions the channel`).toBe(false)
+    }
+    expect(read('src/shared/ipc/contract.ts')).not.toContain('recentFolders')
+  })
+
+  it('refuses a group that does not exist, and edits no file', () => {
+    expect(() => generate({ kind: 'ipc', name: 'recentFolders', flags: { group: 'nope' }, root })).toThrow(/no contract group "nope"/)
+    expect(read('src/shared/ipc/contract/app.ts')).not.toContain('recentFolders')
   })
 
   it('does not mention the call by name in the contract clause, so the coverage test cannot be satisfied by the stub', () => {
@@ -83,7 +100,7 @@ describe('ipc', () => {
     writeFileSync(join(root, 'src/main/ipc/index.ts'), 'export {}\n')
     expect(() => generate({ kind: 'ipc', name: 'recentFolders', root })).toThrow(/generator|anchor|handler imports/)
     expect(existsSync(join(root, 'src/main/ipc/handlers/recentFolders.ts'))).toBe(false)
-    expect(read('src/shared/ipc/contract.ts')).not.toContain('recentFolders')
+    expect(read('src/shared/ipc/contract/app.ts')).not.toContain('recentFolders')
   })
 })
 

@@ -31,7 +31,10 @@ first.
   - `low-contrast`: text under 3:1 against its background;
   - `unnamed-control`: an icon-only control with no name;
   - `touching-rows`: two rounded rows of a list with under 2px between them, whose fills run together;
-  - `ring-on-words`: a words-only button whose focus ring would run through its words.
+  - `ring-on-words`: a words-only button whose focus ring would run through its words;
+  - `runaway-text`: in a popup, dialog or notification: chrome text past 6 lines, a non-modal popup
+    over 640px wide, anything outside the window, a dialog's buttons scrolled away; and any tooltip
+    over 600 characters.
 - **`classesDefined`** (architecture test): every class a component uses exists in a stylesheet.
 - **The Stop hook:**
   - a branch that changes `src/renderer/**/*.{tsx,css}` must add or change a UI scenario;

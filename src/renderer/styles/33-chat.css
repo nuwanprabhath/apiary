@@ -222,6 +222,7 @@
 
 .chat-interrupted, .chat-error { padding-left: var(--chat-gutter); color: var(--muted); font-style: italic; }
 .chat-error { color: var(--danger); font-style: normal; }
+.chat-interrupted .btn { font-style: normal; }
 
 .chat-working { display: flex; gap: var(--space-md); align-items: baseline; }
 .chat-working-glyph { flex: none; width: var(--chat-glyph-size); margin-left: var(--chat-rail-offset); color: var(--accent); text-align: center; }

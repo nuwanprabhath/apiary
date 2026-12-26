@@ -4,9 +4,9 @@ import type { McpServer, McpServerStatus, McpSignIn } from '@shared/domain/mcp'
 import { closeMcp, refreshMcp, runMcp, useMcpCard } from '../../state/chatMcp'
 import { reloadSession } from '../../state/sessions'
 import { surface } from '../../state/policy'
-import { useAppSettings } from '../../state/settingsStore'
-import { BusyGlyph } from '../../ui/BusyGlyph'
 import { RefreshIcon } from '../../ui/icons'
+import { AgentBusyGlyph } from './AgentBusyGlyph'
+import { tooltip } from '@shared/text'
 
 const STATUS_LABEL: Record<McpServerStatus, string> = {
   connected: 'Connected',
@@ -96,15 +96,14 @@ function ServerRow({ sessionId, server, busy, signIn, actionError }: {
   actionError: string | null
 }): JSX.Element {
   const [showTools, setShowTools] = useState(false)
-  const { busyAnimation, busyAnimationColor } = useAppSettings()
   const meta = [server.transport, server.version === null ? '' : `v${server.version}`].filter((m) => m !== '').join(' · ')
   return (
     <li className="chat-mcp-server" data-testid="chat-mcp-server" data-status={server.status} data-name={server.name}>
       <div className="chat-mcp-server-line">
         <span className="chat-mcp-dot" aria-hidden="true" />
-        <span className="chat-mcp-name" title={server.name}>{server.name}</span>
+        <span className="chat-mcp-name" title={tooltip(server.name)}>{server.name}</span>
         <span className="chat-mcp-status" data-testid="chat-mcp-status">
-          {busy ? <BusyGlyph animation={busyAnimation} color={busyAnimationColor} /> : STATUS_LABEL[server.status]}
+          {busy ? <AgentBusyGlyph /> : STATUS_LABEL[server.status]}
         </span>
         {meta !== '' && <span className="chat-mcp-meta">{meta}</span>}
         {server.tools.length > 0 && (
@@ -179,7 +178,6 @@ function SignInNote({ sessionId, signIn }: { sessionId: SessionId; signIn: McpSi
  */
 export function McpCard({ sessionId }: { sessionId: SessionId }): JSX.Element | null {
   const card = useMcpCard(sessionId)
-  const { busyAnimation, busyAnimationColor } = useAppSettings()
   const signIn = card.answer?.signIn ?? null
   const signingIn = card.open && signIn !== null
   // Back from the browser: the sign-in may have finished.
@@ -205,7 +203,7 @@ export function McpCard({ sessionId }: { sessionId: SessionId }): JSX.Element | 
     >
       <header className="chat-aside-head">
         <span className="chat-aside-label">MCP servers</span>
-        <span className="chat-aside-hint" data-testid="chat-mcp-summary" title={summaryText}>{summaryText}</span>
+        <span className="chat-aside-hint" data-testid="chat-mcp-summary" title={tooltip(summaryText)}>{summaryText}</span>
         <button
           type="button"
           className="chat-aside-button"
@@ -226,7 +224,7 @@ export function McpCard({ sessionId }: { sessionId: SessionId }): JSX.Element | 
         {card.error !== null && !rowNames.has(card.errorServer ?? '') && <p className="chat-aside-error" role="alert" data-testid="chat-mcp-error">{card.error}</p>}
         {signIn !== null && !rowNames.has(signIn.server) && <SignInNote sessionId={sessionId} signIn={signIn} />}
         {card.answer === null && reading && (
-          <span className="chat-aside-asking" role="status"><BusyGlyph animation={busyAnimation} color={busyAnimationColor} />Reading the servers…</span>
+          <span className="chat-aside-asking" role="status"><AgentBusyGlyph />Reading the servers…</span>
         )}
         {card.answer !== null && servers.length === 0 && <p className="chat-aside-empty">No MCP servers are configured for this session.</p>}
         {groups(servers).map(([label, list]) => (

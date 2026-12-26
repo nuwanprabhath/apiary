@@ -1,6 +1,8 @@
 import { type JSX, type RefObject, useEffect, useId, useRef } from 'react'
 import { useComposerCollapsed } from '../../state/composerCollapsed'
+import { useAgentName } from '../../ui/message/MessageRow'
 import { ChevronIcon } from '../../ui/icons/ChevronIcon'
+import { tooltip } from '@shared/text'
 
 export interface ComposerFold {
   collapsed: boolean
@@ -48,15 +50,16 @@ export function FoldButton({ fold }: { fold: ComposerFold }): JSX.Element {
 /** While folded, in the hint's place: unfolds the box, and shows the draft's first line if any. */
 export function PeekButton({ fold, draft }: { fold: ComposerFold, draft: string }): JSX.Element {
   const firstLine = draft.trim().split('\n')[0] ?? ''
+  const empty = `Message ${useAgentName()}…`
   return (
     <button
       className="btn composer-peek"
       data-testid="composer-peek"
       // The room is whatever the row leaves, which in a narrow pane is little: the words stay reachable.
-      title={firstLine === '' ? 'Message Claude…' : firstLine}
+      title={tooltip(firstLine === '' ? empty : firstLine)}
       onClick={fold.toggle}
     >
-      {firstLine === '' ? 'Message Claude…' : firstLine}
+      {firstLine === '' ? empty : firstLine}
     </button>
   )
 }

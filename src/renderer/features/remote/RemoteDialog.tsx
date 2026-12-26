@@ -9,6 +9,7 @@ import { StartRemoteOffer, isUnreachableText, offerShows } from './StartRemoteOf
 import { background } from '../../state/policy'
 import { connectRemote, forgetRemoteHost, loadRemoteHosts, onRemoteHostsChanged, remoteFailureText, surfaceLateRemoteFailure } from '../../state/remote'
 import { useStillOpen } from './useStillOpen'
+import { tooltip } from '@shared/text'
 
 const SOURCE_TAGS: Record<RemoteHostSource, string> = { recent: 'recent', 'ssh-config': 'ssh config', tailscale: 'Tailscale' }
 
@@ -189,7 +190,7 @@ function HostRow(
     className="remote-host-row"
     data-testid="remote-host-row"
     data-status={h.status}
-    title={h.detail}
+    title={h.detail === undefined ? undefined : tooltip(h.detail)}
     disabled={busy}
     onClick={() => { onPick(h.name) }}
     onDoubleClick={() => { onConnect(h.name) }}

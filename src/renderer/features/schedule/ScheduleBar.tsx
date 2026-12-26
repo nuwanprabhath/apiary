@@ -7,6 +7,7 @@ import { AlertIcon, CheckIcon, ClockIcon, CloseIcon } from '../../ui/icons'
 import { cancelSchedule, openScheduleDialog, sendScheduleNow, useSessionSchedules } from '../../state/scheduleStore'
 import { useSecondsClock } from '../../state/secondsClock'
 import { quoted, whenWords } from './scheduleTime'
+import { tooltip } from '@shared/text'
 
 function actionsFor(sessionId: SessionId, m: ScheduledMessage, prefix = ''): ContextMenuItem[] {
   return [
@@ -29,7 +30,7 @@ function NoticeRow({ notice, now }: { notice: ScheduleNotice; now: number }): JS
   return (
     <div className="schedule-notice" data-testid="schedule-notice" data-ok={notice.ok} role="status">
       {notice.ok ? <CheckIcon className="schedule-notice-icon" on /> : <AlertIcon className="schedule-notice-icon" />}
-      <span className="schedule-notice-text" title={notice.detail === null ? text : `${text}\n\n${notice.detail}`}>{text}</span>
+      <span className="schedule-notice-text" title={tooltip(notice.detail === null ? text : `${text}\n\n${notice.detail}`)}>{text}</span>
       <button className="icon-button quiet schedule-notice-dismiss" data-testid="schedule-notice-dismiss" aria-label="Dismiss" title="Dismiss" onClick={() => { cancelSchedule(notice.id) }}>
         <CloseIcon />
       </button>
@@ -68,7 +69,7 @@ function Bar({ sessionId, messages, notices, osJobs }: { sessionId: SessionId; m
           data-testid="schedule-chip"
           data-missed={only?.missed === true}
           aria-haspopup="menu"
-          title={osJobs ? label : `${label}. Sends only while Apiary is open.`}
+          title={tooltip(osJobs ? label : `${label}. Sends only while Apiary is open.`)}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect()
             setMenuAt({ x: r.left, y: r.bottom + 2 })

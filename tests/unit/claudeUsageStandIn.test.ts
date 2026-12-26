@@ -18,7 +18,8 @@ describe('APIARY_FAKE_USAGE', () => {
     const service = new PluginService({
       plugins: new PluginRegistry({ onChanged: () => {} }), statusBar,
       resolver: {} as never, git: {} as never,
-      builtins: { enabled: undefined, settings: undefined, glabPath: undefined, configRoot: '/nonexistent', useKeychain: false, accounts: null, fakeUsage: json },
+      builtins: { enabled: undefined, settings: undefined, glabPath: undefined, configRoot: '/nonexistent', useKeychain: false, accounts: null,
+      providerSelectable: () => false, antigravityUsage: { isOn: () => false, read: () => Promise.reject(new Error('unused')), onChanged: () => () => {} }, fakeUsage: json },
     })
     service.startStatusBar()
     await expect.poll(() => statusBar.items().map((i) => i.text).join('|')).toMatch(/5h 37% · 7d 12%/)

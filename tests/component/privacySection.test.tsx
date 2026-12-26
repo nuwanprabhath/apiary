@@ -38,6 +38,23 @@ describe('Settings → Privacy', () => {
     await until(() => q('privacy-allow-slackBridge') === null)
   })
 
+  it('offers nothing about a provider that is not released, in the list or when turning privacy mode off', async () => {
+    await openPrivacy()
+    await until(() => q('privacy-row-slackBridge') !== null)
+    expect(q('privacy-row-helpersReadAntigravity')).toBeNull()
+    await userEvent.click(page.getByTestId('privacy-strict'))
+    await until(() => q('privacy-consent-dialog') !== null)
+    expect(q('privacy-consent-dialog')?.textContent).not.toContain('Antigravity')
+  })
+
+  it('lists the helpers’ consent once its provider is switched on', async () => {
+    const fake = await openPrivacy()
+    const state = await fake.providersState()
+    fake.emit('providersChanged', { ...state, providers: state.providers.map((p) => (p.id === 'antigravity' ? { ...p, enabled: true, readiness: 'ready' as const } : p)) })
+    await until(() => q('privacy-row-helpersReadAntigravity') !== null)
+    expect(q('privacy-row-helpersReadAntigravity')?.textContent).toContain('Anthropic')
+  })
+
   it('Allow on a row grants that feature after the dialog', async () => {
     const fake = await openPrivacy()
     await userEvent.click(page.getByTestId('privacy-allow-slackBridge'))

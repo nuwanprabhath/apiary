@@ -68,6 +68,8 @@
 .composer-send:disabled,
 .btn:disabled,
 .icon-button:disabled { cursor: default; opacity: 0.5; }
+/* A button waiting on its own press: it keeps the focus, which `disabled` would drop. */
+.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 
 /*
  * On a control filled with the accent (or danger) colour the ring of 01-base.css would not show, so

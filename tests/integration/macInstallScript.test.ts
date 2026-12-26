@@ -70,6 +70,8 @@ describe.runIf(process.platform === 'darwin')('the macOS install helper', () => 
 
   afterEach(async () => {
     await quit()
+    // The helper still tidies up after the swap a test waited for, and would write into a folder being removed.
+    await helperGone()
     vi.unstubAllEnvs()
     chmodSync(apps, 0o755)
     rmSync(root, { recursive: true, force: true })
@@ -86,6 +88,9 @@ describe.runIf(process.platform === 'darwin')('the macOS install helper', () => 
     apiary.kill('SIGKILL')
     await gone
   }
+  const helperGone = (): Promise<void> => vi.waitFor(() => {
+    expect(execFileSync('/bin/ps', ['-axo', 'command'], { encoding: 'utf8' })).not.toContain(join(root, 'apiary-install-'))
+  }, LONG)
   /** Puts the disk image in Downloads. */
   function image(): void { copyFileSync(join(imageDir, 'Apiary.dmg'), dmg) }
   const staged = (): string[] => readdirSync(apps).filter((n) => n !== 'Apiary.app')
@@ -146,9 +151,6 @@ describe.runIf(process.platform === 'darwin')('the macOS install helper', () => 
     writeFileSync(join(root, 'bin', 'ditto'), '#!/bin/sh\n/usr/bin/ditto "$@"\nexec /bin/sleep 300\n', { mode: 0o755 })
     vi.stubEnv('PATH', `${join(root, 'bin')}:${process.env.PATH ?? ''}`)
   }
-  const helperGone = (): Promise<void> => vi.waitFor(() => {
-    expect(execFileSync('/bin/ps', ['-axo', 'command'], { encoding: 'utf8' })).not.toContain(join(root, 'apiary-install-'))
-  }, LONG)
 
   it('a copy that takes too long is called off, and what it had copied is removed', async () => {
     image()

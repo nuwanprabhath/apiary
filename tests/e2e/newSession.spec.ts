@@ -116,22 +116,6 @@ test('File > New Session in Folder... exists and starts a session in the picked 
 // open a plain shell in that same folder until the session had resolved into a real one. The
 // shell toggle now shows for a pending session too, spawning via `openShellForPty` (the pty has
 // no session id yet) rather than `openShell`.
-test('a pending new session also offers a shell toggle in the same folder', async () => {
-  const workA = groupLabelled(h.page, 'work-a')
-  await workA.getByTestId('new-session-button').click()
-  await expect(h.page.getByTestId('terminal-session')).toBeVisible()
-
-  await h.page.getByTestId('shell-toggle').click()
-  await expect(h.page.getByTestId('terminal-shell')).toBeVisible()
-
-  // eslint-disable-next-line playwright/no-force-option -- xterm mounts its own internal DOM layers inside this host div, so Playwright's actionability hit-test can land on a different xterm-internal element than expected; force is needed to focus the terminal for the keyboard input that follows
-  await h.page.getByTestId('terminal-shell').click({ force: true })
-  await h.page.keyboard.type('echo APIARY_PENDING_SHELL_$(basename "$PWD")\n')
-  await expect(h.page.getByTestId('terminal-shell')).toContainText('APIARY_PENDING_SHELL_work-a', {
-    timeout: 20000,
-  })
-})
-
 // Regression test for a FitAddon/padding mismatch: `.terminal-host`'s own CSS padding is invisible
 // to FitAddon.proposeDimensions(), which only ever subtracts the padding of `terminal.element`
 // (the "terminal xterm" div xterm creates one level in) from `.terminal-host`'s own box height —
@@ -142,7 +126,7 @@ test('a pending new session also offers a shell toggle in the same folder', asyn
 // `overflow: hidden`, and reading as a shell that never visibly started at all. Asserted without
 // any click/typing, which (by forcing a resize/refit as a side effect) could otherwise mask
 // exactly this failure.
-test('opening a pending session\'s shell shows its prompt immediately, without needing to interact with it first', async () => {
+test('a pending new session offers a shell toggle in the same folder, and its shell shows the prompt before anything is typed', async () => {
   const workA = groupLabelled(h.page, 'work-a')
   await workA.getByTestId('new-session-button').click()
   await expect(h.page.getByTestId('terminal-session')).toBeVisible()
@@ -150,7 +134,15 @@ test('opening a pending session\'s shell shows its prompt immediately, without n
   await h.page.getByTestId('shell-toggle').click()
   const shell = h.page.getByTestId('terminal-shell')
   await expect(shell).toBeVisible()
+  // Before any click or keystroke reaches the shell, its prompt is already on screen.
   await expect(shell).not.toBeEmpty({ timeout: 10000 })
+
+  // eslint-disable-next-line playwright/no-force-option -- xterm mounts its own internal DOM layers inside this host div, so Playwright's actionability hit-test can land on a different xterm-internal element than expected; force is needed to focus the terminal for the keyboard input that follows
+  await shell.click({ force: true })
+  await h.page.keyboard.type('echo APIARY_PENDING_SHELL_$(basename "$PWD")\n')
+  await expect(shell).toContainText('APIARY_PENDING_SHELL_work-a', {
+    timeout: 20000,
+  })
 })
 
 // Finding 1 (Critical): a second "+" click before the first pending session resolves used to

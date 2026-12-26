@@ -7,7 +7,7 @@ import { windowHeld } from '../../state/transcriptWindow'
 import { charsIn, holdsMemory } from '../../state/heldMemory'
 import { treeStore } from '../../state/treeStore'
 import { describeError, type DescribedError } from '../../ui/errors'
-import { loadTranscript, loadTranscriptAfter } from '../../state/transcript'
+import { loadTranscript, loadTranscriptAfter, openTranscript } from '../../state/transcript'
 import { logBackgroundFailure } from '../../ui/fireAndForget'
 import type { TailRefs } from './useTranscriptScroll'
 
@@ -43,6 +43,8 @@ export function useTranscriptPages(
   const [loadingEarlier, setLoadingEarlier] = useState(false)
   // Bumped by "Try again"; the initial-load effect keys off it as well as the session id.
   const [reloadNonce, setReloadNonce] = useState(0)
+  // Set when the next initial load is a rewrite's doing, not a person's: it must not bring erased text back.
+  const unaskedRef = useRef(false)
 
   // Bumped once per initial-load run (once per "visit" to a session). A paging response that lands
   // after the user navigated away recognises itself as stale. A session-id comparison is not
@@ -85,7 +87,9 @@ export function useTranscriptPages(
     loadingRef.current = true
     setError(null)
     commit([], null, null)
-    loadTranscript(sessionId)
+    const unasked = unaskedRef.current
+    unaskedRef.current = false
+    ;(unasked ? loadTranscript(sessionId) : openTranscript(sessionId))
       .then((page) => {
         if (cancelled) return
         // Set before the commit so it is armed when the layout effect in useTranscriptScroll runs.
@@ -100,7 +104,12 @@ export function useTranscriptPages(
 
   useEffect(() => holdsMemory(() => ({ transcripts: 1, transcriptMessages: messagesRef.current.length, transcriptChars: charsIn(messagesRef.current) })), [])
 
-  useTailOnTreeChange({ sessionId, stickToBottomRef, forceScrollRef, findOpenRef, commit, loadingRef, refreshingRef, laterRef, generationRef, messagesRef, cursorRef })
+  const retry = useCallback(() => { setReloadNonce((n) => n + 1) }, [])
+  const reload = useCallback(() => {
+    unaskedRef.current = true
+    retry()
+  }, [retry])
+  useTailOnTreeChange({ sessionId, stickToBottomRef, forceScrollRef, findOpenRef, commit, reload, loadingRef, refreshingRef, laterRef, generationRef, messagesRef, cursorRef })
 
   const loadEarlier = useCallback(() => {
     // The ref, not the render's `cursor`: a second call before the re-render would ask for the same
@@ -146,7 +155,6 @@ export function useTranscriptPages(
     if (before !== null && el !== null) el.scrollTop = el.scrollHeight - before
   }, [messages, tail.containerRef])
 
-  const retry = useCallback(() => { setReloadNonce((n) => n + 1) }, [])
   return { messages, cursor, skipped, error, loading, loadingEarlier, loadEarlier, retry, jumpTo }
 }
 
@@ -156,6 +164,8 @@ interface TailDeps {
   forceScrollRef: RefObject<boolean>
   findOpenRef: RefObject<boolean>
   commit: (next: TranscriptMessage[], nextCursor: number | null, later?: number | null) => void
+  /** Runs the initial load again, for no person. */
+  reload: () => void
   loadingRef: RefObject<boolean>
   refreshingRef: RefObject<boolean>
   laterRef: RefObject<number | null>
@@ -166,23 +176,32 @@ interface TailDeps {
 
 /** Follows the file: what was written after the last held message, each time the tree says it changed. */
 function useTailOnTreeChange(d: TailDeps): void {
-  const { sessionId, stickToBottomRef, forceScrollRef, findOpenRef, commit, loadingRef, refreshingRef, laterRef, generationRef, messagesRef, cursorRef } = d
+  const { sessionId, stickToBottomRef, forceScrollRef, findOpenRef, commit, reload, loadingRef, refreshingRef, laterRef, generationRef, messagesRef, cursorRef } = d
   // A tree change that may concern this session (debounced ~1s in main) re-fetches its latest
   // page and merges it; one naming only other sessions is ignored.
   useEffect(() => {
     // A change that lands while the tail is being read may be what that read missed; it is read
     // again once the read lands, or a session that then goes quiet stays a write behind.
     let again = false
+    // Set by a rewrite until a read that began after it lands: the held lines are no longer the file's.
+    let whole = false
     let subscribed = true
     const readTail = (): void => {
+      const rewritten = whole
+      whole = false
       // Captured per firing, not at setup, so it reflects the current visit.
       const requestedGeneration = generationRef.current
       refreshingRef.current = true
       // Only what follows the last held message, when it has a line index to ask after.
       const lastIndex = messagesRef.current.at(-1)?.index
-      ;(lastIndex === undefined ? loadTranscript(sessionId) : loadTranscriptAfter(sessionId, lastIndex))
+      ;(rewritten || lastIndex === undefined ? loadTranscript(sessionId) : loadTranscriptAfter(sessionId, lastIndex))
         .then((page) => {
           if (generationRef.current !== requestedGeneration) return
+          if (rewritten) {
+            if (stickToBottomRef.current) forceScrollRef.current = true
+            commit(page.messages, page.earlierCursor, null)
+            return
+          }
           if (page.messages.length === 0) return
           // Decided before merging: appending does not move the scroll position, so this still
           // reflects whether they were reading history or watching the tail.
@@ -202,7 +221,10 @@ function useTailOnTreeChange(d: TailDeps): void {
           // `skipped` stays: a tail-only refresh does not know the earlier boundary.
         })
         // A transient read error mid-write is logged, not shown: the next tree change retries.
-        .catch((e: unknown) => { logBackgroundFailure(e, 'refresh') })
+        .catch((e: unknown) => {
+          whole ||= rewritten
+          logBackgroundFailure(e, 'refresh')
+        })
         .finally(() => {
           refreshingRef.current = false
           if (again && subscribed && generationRef.current === requestedGeneration) { again = false; readTail() }
@@ -210,13 +232,18 @@ function useTailOnTreeChange(d: TailDeps): void {
     }
     const unsubscribe = treeStore.onChanged((change) => {
       if (!treeChangeConcerns(change, sessionId)) return
+      if (change.rewritten === true) {
+        // The first page may have been read before the rewrite.
+        if (loadingRef.current) { reload(); return }
+        whole = true
+      }
       // The initial load's own response already has the freshest tail.
-      if (loadingRef.current || laterRef.current !== null) return
+      if (loadingRef.current || (laterRef.current !== null && !whole)) return
       if (refreshingRef.current) { again = true; return }
       readTail()
     })
     return () => { subscribed = false; unsubscribe() }
-  }, [sessionId, stickToBottomRef, forceScrollRef, findOpenRef, commit, loadingRef, refreshingRef, laterRef, generationRef, messagesRef, cursorRef])
+  }, [sessionId, stickToBottomRef, forceScrollRef, findOpenRef, commit, reload, loadingRef, refreshingRef, laterRef, generationRef, messagesRef, cursorRef])
 }
 
 /** A find hit outside the held messages: hold the page around its line instead, reading history

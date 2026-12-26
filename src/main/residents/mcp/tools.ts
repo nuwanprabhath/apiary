@@ -1,5 +1,5 @@
 import { errorMessage } from '@shared/errors'
-import { asSessionId, type SessionId } from '@shared/domain/ids'
+import { asSessionId, isProviderId, PROVIDER_IDS, type ProviderId, type SessionId } from '@shared/domain/ids'
 import type { ResidentAttention } from '@shared/domain/residents'
 import type { ResidentCapability } from '../kinds'
 import { ATTENTION_COUNT_MAX, ATTENTION_SUMMARY_MAX, NOTE_KEY_MAX, NOTE_TEXT_MAX } from '../residentSpace'
@@ -9,7 +9,7 @@ import { ESCALATION_TOOLS } from './escalationTools'
 import { GITLAB_TOOLS } from './gitlabTools'
 import { PROACTIVE_TOOLS } from './proactiveTools'
 import { jobsText } from './jobsText'
-import { hitLines, readHeading } from './resumeLine'
+import { agentName, hitLines, readHeading, withheldNote } from './resumeLine'
 import { fail, intIn, ok, text, tool, type Tool, type ToolDeps } from './toolKit'
 
 const NO_INDEX = 'The session index is not available.'
@@ -30,26 +30,37 @@ function knownSession(args: Record<string, unknown>, deps: ToolDeps): { id: Sess
 
 const sessionIdSchema = { sessionId: { type: 'string', description: 'A session id from find_sessions.' } }
 
+const FIND_BY = 'by a reference (!123, #45, ABC-12, an MR or issue URL), a topic, words in the conversation, or a title, branch or folder. Ranked, best first, each with its age, size and branch.'
+const findSchema = (more: Record<string, unknown>): Record<string, unknown> => ({
+  type: 'object',
+  properties: { query: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: FIND_LIMIT }, ...more },
+  required: ['query'],
+})
+
 const SESSION_TOOLS: Tool[] = [
-  tool<{ query: string; limit: number }>({
+  tool<{ query: string; limit: number; provider: ProviderId | null }>({
     name: 'find_sessions',
     capability: 'sessions.read',
-    description: 'Find the user\'s Claude Code sessions by a reference (!123, #45, ABC-12, an MR or issue URL), a topic, words in the conversation, or a title, branch or folder. Ranked, best first, each with its age, size and branch.',
-    inputSchema: {
-      type: 'object',
-      properties: { query: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: FIND_LIMIT } },
-      required: ['query'],
+    description: `Find the user's Claude Code sessions ${FIND_BY}`,
+    inputSchema: findSchema({}),
+    otherAgents: {
+      description: `Find the user's agent sessions ${FIND_BY} provider: only that agent's sessions.`,
+      inputSchema: findSchema({ provider: { type: 'string', enum: [...PROVIDER_IDS] } }),
     },
     parse: (a) => {
       const query = text(a.query, QUERY_MAX)
       const limit = a.limit === undefined ? 10 : intIn(a.limit, 1, FIND_LIMIT)
       if (query === null) return `query is 1 to ${String(QUERY_MAX)} characters.`
-      return limit === null ? `limit is 1 to ${String(FIND_LIMIT)}.` : { query, limit }
+      const provider = a.provider ?? null
+      if (provider !== null && !isProviderId(provider)) return `provider is one of ${PROVIDER_IDS.join(', ')}.`
+      return limit === null ? `limit is 1 to ${String(FIND_LIMIT)}.` : { query, limit, provider }
     },
-    run: async ({ query, limit }, _call, deps) => {
+    run: async ({ query, limit, provider }, _call, deps) => {
       if (deps.knowledge === null) return fail(NO_INDEX)
-      const hits = await deps.knowledge.find(query, limit)
-      return ok(hits.length === 0 ? 'No sessions matched.' : await hitLines(hits, deps))
+      // With a filter, search wide and cut after, so one provider's hits are not crowded out.
+      const found = await deps.knowledge.find(query, provider === null ? limit : FIND_LIMIT)
+      const hits = provider === null ? found : found.filter((h) => (deps.session(h.sessionId)?.provider ?? 'claude') === provider).slice(0, limit)
+      return ok(`${hits.length === 0 ? 'No sessions matched.' : await hitLines(hits, deps)}${withheldNote(deps)}`)
     },
   }),
   tool<{ id: SessionId }>({
@@ -155,17 +166,21 @@ const WORKSPACE_TOOLS: Tool[] = [
     inputSchema: { type: 'object', properties: {} },
     parse: () => ({}),
     run: (_args, _call, deps) => {
-      const tabs = deps.openTabs()
-      if (tabs.length === 0) return ok('No tabs are open.')
+      // A tab of a withheld agent goes by the tab's own provider: a pending one has a label and no session.
+      const tabs = deps.openTabs().filter((t) => t.provider === undefined || deps.providers?.mayRead(t.provider) !== false)
+      if (tabs.length === 0) return ok(`No tabs are open.${withheldNote(deps)}`)
       const focused = deps.focusedWindow()
       const windows = [...new Set(tabs.map((t) => t.windowNumber))].sort((a, b) => a - b)
-      return ok(windows.map((w) => [
+      return ok(`${windows.map((w) => [
         `Window ${String(w)}${w === focused ? ' (in front)' : ''}:`,
         ...tabs.filter((t) => t.windowNumber === w).map((t) => {
-          const title = deps.session(t.key)?.title ?? t.label ?? 'New session'
-          return deps.session(t.key) !== null ? `- ${title} (id: ${t.key}, ${t.view})` : `- ${title} (${t.view})`
+          const session = deps.session(t.key)
+          const title = session?.title ?? t.label ?? 'New session'
+          const agent = agentName(deps, t.provider ?? session?.provider)
+          const about = `${agent === '' ? '' : `${agent}, `}${t.view}`
+          return session !== null ? `- ${title} (id: ${t.key}, ${about})` : `- ${title} (${about})`
         }),
-      ].join('\n')).join('\n'))
+      ].join('\n')).join('\n')}${withheldNote(deps)}`)
     },
   }),
 ]
@@ -287,6 +302,7 @@ const SELF_TOOLS: Tool[] = [
 const APIARY_TOOLS: readonly Tool[] = [...SESSION_TOOLS, ...WORKSPACE_TOOLS, ...NOTE_TOOLS, ...SELF_TOOLS, ...GITLAB_TOOLS, ...DESK_TOOLS, ...NOTIFY_TOOLS, ...ESCALATION_TOOLS, ...PROACTIVE_TOOLS]
 
 /** The tools a kind with `capabilities` may see and call. */
-export function toolsFor(capabilities: readonly ResidentCapability[]): Tool[] {
+export function toolsFor(capabilities: readonly ResidentCapability[], otherAgents = false): Tool[] {
   return APIARY_TOOLS.filter((t) => capabilities.includes(t.capability))
+    .map((t) => (otherAgents && t.otherAgents !== undefined ? { ...t, ...t.otherAgents } : t))
 }

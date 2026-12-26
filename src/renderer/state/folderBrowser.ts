@@ -1,4 +1,5 @@
 import type { BrowseView } from '@shared/domain/folders'
+import type { SessionStart } from '@shared/domain/provider'
 import type { NewSessionInfo } from '@shared/domain/session'
 
 /**
@@ -11,4 +12,5 @@ export const enterBrowsedFolder = (id: string, name: string): Promise<BrowseView
 export const upBrowsedFolder = (id: string): Promise<BrowseView> => window.apiary.folderBrowseUp(id)
 export const jumpToBrowsedCrumb = (id: string, index: number): Promise<BrowseView> => window.apiary.folderBrowseCrumb(id, index)
 export const closeFolderBrowse = (id: string): void => { window.apiary.folderBrowseClose(id) }
-export const startSessionInBrowsedFolder = (id: string): Promise<NewSessionInfo> => window.apiary.newSessionInBrowsedFolder(id)
+export const startSessionInBrowsedFolder = (id: string, ...start: [start?: SessionStart]): Promise<NewSessionInfo> =>
+  window.apiary.newSessionInBrowsedFolder(id, ...start)

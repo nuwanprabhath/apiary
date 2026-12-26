@@ -82,6 +82,10 @@ export interface RuntimeEnv {
   slackApi: string | undefined
   /** `APIARY_PROACTIVE_TICK_MS`: how often the pipeline watcher loops and how long the engine batches signals, in ms (default 30000 each) — test-only, so a spec need not wait out half a minute twice; never set when packaged. */
   proactiveTickMs: number | undefined
+  /** `APIARY_PREVIEW_PROVIDERS=1`: providers not released yet can be switched on — development and test only; never when packaged. */
+  previewProviders: boolean
+  /** `APIARY_NO_PATH_PROVIDERS=1`: a provider with no program path set is "not found", with no search of `PATH` — test-only; never when packaged. */
+  noPathProviders: boolean
   /** `--background`: services and remote server with no window (`app/launchMode.ts`). A launch flag, honoured when packaged. */
   background: boolean
   /** `--update`: the command-line update (`app/launchMode.ts`). A launch flag, honoured when packaged. */
@@ -128,6 +132,8 @@ export function parseRuntimeEnv(env: NodeJS.ProcessEnv, argv: string[], isPackag
     scheduleModel: test('APIARY_SCHEDULE_MODEL'),
     slackApi: test('APIARY_SLACK_API'),
     proactiveTickMs: positiveInt(test('APIARY_PROACTIVE_TICK_MS')),
+    previewProviders: test('APIARY_PREVIEW_PROVIDERS') === '1',
+    noPathProviders: test('APIARY_NO_PATH_PROVIDERS') === '1',
     background: parseLaunchMode(argv).background,
     update: parseLaunchMode(argv).update,
     service: parseLaunchMode(argv).service,

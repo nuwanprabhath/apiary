@@ -21,11 +21,11 @@ export function pluginEntries(plugins: readonly PluginInfoPayload[]): SettingEnt
   return plugins.flatMap((p): SettingEntry[] => [
     {
       id: `plugin-${p.id}`, section: 'plugins', label: p.name, description: p.description ?? '',
-      keywords: ['plugin', 'bar', 'button'], testIds: [`setting-plugin-${p.id}`],
+      keywords: ['plugin', 'bar', 'button'], testIds: [`setting-plugin-${p.id}`], control: { plugin: p.id },
     },
     ...p.fields.map((f): SettingEntry => ({
       id: `plugin-${p.id}-${f.key}`, section: 'plugins', label: f.label, description: f.help ?? '',
-      keywords: [p.name], testIds: [`plugin-setting-${p.id}-${f.key}`],
+      keywords: [p.name], testIds: [`plugin-setting-${p.id}-${f.key}`], control: { plugin: p.id, field: f.key },
     })),
   ])
 }

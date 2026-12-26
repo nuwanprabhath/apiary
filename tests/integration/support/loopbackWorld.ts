@@ -26,6 +26,7 @@ import { createPlaybooks } from '../../../src/main/app/playbooksContainer'
 import { createAppPrivacy } from '../../../src/main/app/privacyContainer'
 import { fakeSlack } from '../../fixtures/fakeSlack'
 import { memoryCipher } from '../../fixtures/memoryCipher'
+import { FAKE_PROVIDER_SETTINGS } from '../../fixtures/fakeProviders'
 import { resolveResourcesDir } from '../../../src/main/app/resourcesDir'
 import type { CallRouter, Dispatcher } from '../../../src/main/ipc/registrar'
 import { UNCHECKED_SENDERS } from '../../../src/main/ipc/ipcSenderGuard'
@@ -203,6 +204,10 @@ export async function buildLoopbackWorld(
     answerConsent: () => { asked = false },
   }, true)
 
+  // Patched in, not written beforehand: a profile that already has a settings file is not a new one.
+  const settings = new SettingsService(join(home, 'settings.json'))
+  settings.patch({ providers: FAKE_PROVIDER_SETTINGS })
+
   const tabRegistry = new TabRegistry()
   // Wired as the app wires it: built before the services, which ask it at every claude start.
   const playbooks = createPlaybooks({
@@ -229,11 +234,12 @@ export async function buildLoopbackWorld(
       activityChanged: () => { broadcast(IPC.activeTabsChanged) },
     },
     deps: { plugins, statusBar },
+    // As the app reads them, so a provider a clause switches on is the fake program.
+    providers: { settings: () => settings.get(), onSettingsChanged: (listener) => settings.onChange(() => { listener() }), preview: false, searchPath: false },
   })
   const service = built.service
   service.plugins.startStatusBar()
 
-  const settings = new SettingsService(join(home, 'settings.json'))
   const { accounts } = built
   const petStore = new PetStore(join(home, 'pets.json'))
   const petService = new PetService({

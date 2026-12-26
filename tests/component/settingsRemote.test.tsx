@@ -101,4 +101,18 @@ describe('settings in a remote window', () => {
     await expect.element(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
     expect(document.querySelector('[data-testid="settings-machine-switch"]')).toBeNull()
   })
+
+  it('its search results offer the work machine\'s settings, never the switches its sections leave out', async () => {
+    const { fake } = await renderRemote('work-box')
+    await openSettings(fake)
+    await userEvent.fill(page.getByTestId('settings-search'), 'recent')
+    await expect.element(page.getByTestId('setting-recent-hours')).toHaveValue(5)
+    await userEvent.fill(page.getByTestId('settings-search'), 'ssh')
+    await expect.element(page.getByTestId('settings-result-remote-access')).toBeVisible()
+    expect(document.querySelector('[data-testid="setting-remote-access"]')).toBeNull()
+    expect(document.querySelector('[data-testid="setting-remote-pairing"]')).toBeNull()
+    await userEvent.fill(page.getByTestId('settings-search'), 'log in')
+    await expect.element(page.getByTestId('settings-result-open-at-login')).toBeVisible()
+    expect(document.querySelector('[data-testid="setting-open-at-login"]')).toBeNull()
+  })
 })

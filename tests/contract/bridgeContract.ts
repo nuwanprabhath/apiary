@@ -57,6 +57,7 @@ import { defineSlackClauses } from './clauses/slack'
 import { defineProactiveClauses } from './clauses/proactive'
 import { definePlaybooksClauses } from './clauses/playbooks'
 import { definePrivacyClauses } from './clauses/privacy'
+import { defineProviderClauses } from './clauses/providers'
 
 export { LONG_SESSION, STANDARD_TITLES }
 export type { Bridge, BridgeOptions, MakeBridge }
@@ -96,6 +97,7 @@ const AREAS: readonly { clauses: string; define: (ctx: Ctx) => void; part: 1 | 2
   { clauses: 'proactive', define: defineProactiveClauses, part: 1 },
   { clauses: 'playbooks', define: definePlaybooksClauses, part: 1 },
   { clauses: 'privacy', define: definePrivacyClauses, part: 2 },
+  { clauses: 'providers', define: defineProviderClauses, part: 1 },
 ]
 
 /** The clause areas, by file name in `clauses/`: the remote run checks every file there is one. */

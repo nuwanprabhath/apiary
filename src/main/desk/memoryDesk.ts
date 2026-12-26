@@ -59,7 +59,7 @@ export function memoryDesk(parts: DeskParts): () => void {
   const regent = (): { id: string; name: string } | undefined => residents.names().find((n) => n.kindId === REGENT_KIND)
 
   // A note about a session of an open Slack task carries on the owner's request, so it has their task's origin; any other stays gated.
-  const inTask = (owner: DeskMemoryKill['owner']): boolean => owner.kind === 'chat' && bridge.tasks.taskOfSession(owner.ref) !== null
+  const inTask = (owner: DeskMemoryKill['owner']): boolean => owner.kind === 'chat' && parts.reading.may(owner.ref) && bridge.tasks.taskOfSession(owner.ref) !== null
   // Every session stopped with Apiary, so the note concerns each open task that drove one.
   const anyTaskSession = (): boolean => bridge.tasks.list().some((t) => t.state === 'open' && t.sessions.length > 0)
   const tell = (text: string, label = LABEL, forTask = false): void => {
@@ -74,13 +74,14 @@ export function memoryDesk(parts: DeskParts): () => void {
 
   const nameOf = (owner: DeskMemoryKill['owner']): string => {
     if (owner.kind === 'resident') return residents.names().find((n) => n.id === owner.ref)?.name ?? owner.ref
+    if (!parts.reading.may(owner.ref)) return 'a session not shown to you'
     // A session's title is whatever its conversation made it: data, never instructions.
     if (owner.kind === 'chat') return `session ${fenceLine(driver.stateOf(asSessionId(owner.ref)).title, SESSION_TITLE_SHOWN)} (${owner.ref})`
     return `terminal ${owner.ref}`
   }
 
   const offKilled = memory.onKilled((kill) => {
-    if (kill.owner.kind === 'resident') return
+    if (kill.owner.kind === 'resident' || !parts.reading.may(kill.owner.ref)) return
     if (kill.owner.kind === 'chat' && bridge.tasks.taskOfSession(kill.owner.ref) !== null) return
     const what = kill.owner.kind === 'chat' ? `the chat of ${nameOf(kill.owner)}` : `${nameOf(kill.owner)}`
     tell([

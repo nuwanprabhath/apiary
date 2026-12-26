@@ -70,26 +70,41 @@ test('the scrollbar has arrow buttons that step by a line, not a page', async ()
       last = now
       return settled
     }).toBe(true)
-    await list.evaluate((el) => { el.scrollTop = 300 })
+    // An arrow scrolls smoothly, so a press made while the last one still moves the list is lost.
+    const scrolled = async (scroll: () => Promise<void>): Promise<number> => {
+      const from = await list.evaluate((el) => {
+        delete el.dataset.ended
+        el.addEventListener('scrollend', () => { el.dataset.ended = '' }, { once: true })
+        return el.scrollTop
+      })
+      await scroll()
+      await expect(list).toHaveAttribute('data-ended')
+      return await list.evaluate((el) => el.scrollTop) - from
+    }
+    expect(await scrolled(() => list.evaluate((el) => { el.scrollTop = 300 }))).toBe(300)
     const box = (await list.boundingBox())!
-    const before = await list.evaluate((el) => el.scrollTop)
-    expect(before).toBe(300)
 
-    // The up arrow sits in the scrollbar gutter at the very top of the element. A move before the
-    // click matters now: Electron 44's much newer Chromium no longer hit-tests a synthetic click
-    // on a custom `::-webkit-scrollbar-button` correctly unless a real pointer move landed there
-    // first (a bare `mouse.click()` used to be enough).
-    await h.page.mouse.move(box.x + box.width - 6, box.y + 6)
-    await h.page.mouse.click(box.x + box.width - 6, box.y + 6)
-    await expect.poll(async () => list.evaluate((el) => el.scrollTop)).toBeLessThan(before)
-    const afterUp = await list.evaluate((el) => el.scrollTop)
-    // A step, not a page: paging would have travelled the list's whole visible height.
-    expect(before - afterUp).toBeLessThan(box.height / 2)
+    // Chromium ignores a click on a custom `::-webkit-scrollbar-button` unless a pointer move landed
+    // there first, handles moves once a frame, and on a busy machine still drops a click now and then,
+    // so an arrow that moved nothing is pressed again.
+    const press = (y: number): Promise<number> => scrolled(async () => {
+      const x = box.x + box.width - 6
+      await h.page.mouse.move(x, y)
+      await h.page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => { requestAnimationFrame(done) }) }))
+      await expect(async () => {
+        await h.page.mouse.click(x, y)
+        await expect(list).toHaveAttribute('data-ended', { timeout: 2000 })
+      }).toPass()
+    })
 
-    // ...and the down arrow at the bottom steps back the other way.
-    await h.page.mouse.move(box.x + box.width - 6, box.y + box.height - 6)
-    await h.page.mouse.click(box.x + box.width - 6, box.y + box.height - 6)
-    await expect.poll(async () => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(afterUp)
+    // The up arrow sits in the scrollbar gutter at the very top of the element, the down arrow at the bottom.
+    const up = await press(box.y + 6)
+    expect(up).toBeLessThan(0)
+    const down = await press(box.y + box.height - 6)
+    expect(down).toBeGreaterThan(0)
+    // A step, not a page, which would have been the list's whole visible height both times. One may
+    // be longer: an arrow repeats while it is held, and a busy machine can hold it.
+    expect(Math.min(-up, down)).toBeLessThan(box.height / 2)
   } finally {
     await h.close()
   }

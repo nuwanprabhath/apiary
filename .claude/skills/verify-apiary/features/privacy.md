@@ -9,7 +9,7 @@ ADR-0024.
 ## Sub-features
 
 - Privacy mode, `privacy-strict` (a switch), on by default. Turning it off opens
-  `privacy-consent-dialog` listing every feature not yet allowed (`privacy-disclosure-<feature>`);
+  `privacy-consent-dialog` listing every listed feature not yet allowed (`privacy-disclosure-<feature>`);
   `privacy-consent-cancel` is the default and keeps it on, `privacy-consent-allow` turns it off.
   Turning it on asks nothing.
 - What leaves this machine, `privacy-recipients`: one `privacy-row-<feature>` per feature in
@@ -40,6 +40,10 @@ ADR-0024.
 - Elsewhere: a resident card's `resident-digest-paused-<id>` ([residents.md](residents.md)), the
   Slack section's waiting line ([slack.md](slack.md)), and Diagnostics' "Privacy mode keeps logs at
   most 7 days."
+- With Antigravity in use there are also the consent `helpersReadAntigravity` (Regent and the other Claude
+  helpers reading its sessions; listed too once given) and the purge box `privacy-purge-providerJournals`
+  (Apiary's copies of its chats; the sessions stay listed, an open chat is left and counted in the result).
+  Retention trims those copies and an export holds them, under `journals/<agent>/`.
 
 ## How to get to it (user POV)
 

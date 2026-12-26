@@ -4,6 +4,7 @@ import { Listbox, optionId } from '../../ui/Listbox'
 import { Modal } from '../../ui/Modal'
 import { collapseCrumbs } from './crumbs'
 import { useFolderBrowse, type FolderBrowse } from './useFolderBrowse'
+import { tooltip } from '@shared/text'
 
 interface Props {
   /** The work machine's name, for the title. */
@@ -112,7 +113,7 @@ export function FolderBrowserDialog({ host, verb, choose, onClose }: Props): JSX
           className="btn primary folder-start"
           data-testid="folder-start"
           disabled={b.view === null || b.busy}
-          title={b.view === null ? undefined : `${verb} ${b.here}`}
+          title={b.view === null ? undefined : tooltip(`${verb} ${b.here}`)}
           onClick={b.start}
         >
           <span className="folder-start-label">{verb} {b.here === '' ? 'this folder' : b.here}</span>

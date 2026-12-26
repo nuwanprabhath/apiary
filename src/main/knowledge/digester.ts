@@ -50,6 +50,8 @@ export interface DigesterDeps {
   residentsDir: string
   /** Asked before every window: false while the person has not agreed to the background digest. A throw counts as false. */
   gateAllows?: () => boolean
+  /** Whether the helpers may read a session, asked before its file is opened and again before each window is sent. */
+  mayRead: (sessionId: string) => boolean
   now?: () => number
   /** Waits between pause re-checks; tests make it instant. */
   wait?: (ms: number) => Promise<void>
@@ -248,6 +250,12 @@ export class Digester implements DigestJob {
     this.total = 0
   }
 
+  /** Erases the digest of every session that may no longer be read, a hidden one's topics included. */
+  forgetWithheld(): void {
+    const ids = [...this.deps.sessions().map((s) => s.sessionId), ...this.deps.store.allTopics().map((t) => t.sessionId)]
+    for (const id of new Set(ids)) if (!this.deps.mayRead(id)) this.deps.store.forget(id)
+  }
+
   progress(): DigestProgress {
     return { done: this.done, total: this.total }
   }
@@ -271,7 +279,7 @@ export class Digester implements DigestJob {
       const since = lookbackStart(this.lookback, this.now())
       for (const s of [...this.deps.sessions()].sort((a, b) => b.lastActive - a.lastActive)) {
         if (since !== null && s.lastActive < since) break
-        if (!(await this.isResident(s))) queue.push(s)
+        if (this.deps.mayRead(s.sessionId) && !(await this.isResident(s))) queue.push(s)
       }
       this.done = 0
       this.total = queue.length
@@ -305,6 +313,7 @@ export class Digester implements DigestJob {
 
   private async digestSession(session: DigestableSession): Promise<void> {
     const { store } = this.deps
+    if (!this.deps.mayRead(session.sessionId)) return
     let size: number
     try {
       size = (await stat(session.file)).size
@@ -319,8 +328,10 @@ export class Digester implements DigestJob {
     try {
       const { windows, totalLines } = await readWindows(session.file, state?.lastLine ?? 0)
       for (const window of windows) {
-        if (!(await this.mayProceed())) return
+        if (!(await this.mayProceed()) || !this.deps.mayRead(session.sessionId)) return
         const topics = await this.digestWindow(window, session.accountId)
+        // Withdrawn while the model read it: nothing of the answer is kept.
+        if (!this.deps.mayRead(session.sessionId)) return
         // The size is recorded only when the file is done, so an interrupted session is read again from its last window.
         store.record(session.sessionId, topics, { lastLine: window.lastLine, size: 0, model: this.model, at: this.now() })
         await yieldToLoop()

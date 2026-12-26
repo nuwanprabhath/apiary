@@ -4,8 +4,6 @@ import type { SessionId } from '@shared/domain/ids'
 import { modelLabel } from '@shared/domain/chat'
 import { formatDuration } from '@shared/time'
 import { useSecondsClock, useTaskModel, useTaskOutput } from '../../state/secondsClock'
-import { BusyGlyph } from '../../ui/BusyGlyph'
-import { useAppSettings } from '../../state/settingsStore'
 import { stopChatTask } from '../../state/chatStore'
 import { ChevronIcon } from '../../ui/icons/ChevronIcon'
 import { StopIcon } from '../../ui/icons/StopIcon'
@@ -13,6 +11,8 @@ import { Listbox, optionId, useListboxNav } from '../../ui/Listbox'
 import { Popover } from '../../ui/Popover'
 import { focusUnlessTyping } from '../../ui/focusUnlessTyping'
 import { usePopover } from './usePopover'
+import { AgentBusyGlyph } from './AgentBusyGlyph'
+import { tooltip } from '@shared/text'
 
 const LIST_ID = 'chat-tasks'
 
@@ -37,7 +37,7 @@ export function BackgroundTasksLine({ sessionId, tasks }: { sessionId: SessionId
         data-testid="chat-status-tasks"
         aria-haspopup="dialog"
         aria-expanded={open}
-        title={tasks.map((t) => t.description || t.taskId).join('\n')}
+        title={tooltip(tasks.map((t) => t.description || t.taskId).join('\n'))}
         onClick={() => { setOpen(!open) }}
       >
         <span className="chat-status-glyph" aria-hidden="true"><span className="chat-status-pulse" /></span>
@@ -45,7 +45,7 @@ export function BackgroundTasksLine({ sessionId, tasks }: { sessionId: SessionId
         {first !== undefined && (
           <>
             <span className="chat-status-sep" aria-hidden="true">·{' '}</span>
-            <span className="chat-status-detail" title={first.description || first.taskId}>{first.description || first.taskId}</span>
+            <span className="chat-status-detail" title={tooltip(first.description || first.taskId)}>{first.description || first.taskId}</span>
           </>
         )}
         <span className="chat-status-chevron" aria-hidden="true"><ChevronIcon expanded={open} /></span>
@@ -117,7 +117,6 @@ interface RowProps {
 
 function TaskRow({ id, sessionId, task, now, current, expanded, onToggle }: RowProps): JSX.Element {
   // Every task listed is running, so each shows the working animation; the title says which kind.
-  const { busyAnimation, busyAnimationColor } = useAppSettings()
   const running = useTaskModel(sessionId, task.kind === 'agent' ? task.taskId : null)
   const named = running?.model ?? null
   const runs = named === null ? null : [modelLabel(named, null), running?.effort ?? null].filter((p) => p !== null).join(' · ')
@@ -132,12 +131,12 @@ function TaskRow({ id, sessionId, task, now, current, expanded, onToggle }: RowP
       data-task-id={task.taskId}
     >
       <div className="chat-task-head" onClick={onToggle}>
-        <span className="chat-menu-icon chat-task-glyph" title={task.kind === 'agent' ? 'Agent' : 'Shell'}><BusyGlyph animation={busyAnimation} color={busyAnimationColor} /></span>
+        <span className="chat-menu-icon chat-task-glyph" title={task.kind === 'agent' ? 'Agent' : 'Shell'}><AgentBusyGlyph /></span>
         <span className="chat-task-text">
-          <span className="chat-task-desc" title={task.description}>{task.description || task.taskId}</span>
+          <span className="chat-task-desc" title={tooltip(task.description)}>{task.description || task.taskId}</span>
           {runs !== null && <span className="chat-task-model" data-testid="chat-task-model" title={runs}>{runs}</span>}
           {task.command !== null && task.command !== task.description && (
-            <span className="chat-task-command" title={task.command}>{task.command}</span>
+            <span className="chat-task-command" title={tooltip(task.command)}>{task.command}</span>
           )}
         </span>
         <span className="chat-task-meta">

@@ -34,6 +34,7 @@ export function startBackgroundWork(container: Container): () => Promise<void> {
       mrDesk: () => mrDeskRepo(container.settingsService.get().residents),
     },
     record: container.regentRecord,
+    reading: container.reading,
     escalated: (id) => container.escalations.takeRecent(id),
     proactive: container.proactiveRuntime.desk,
     login: {

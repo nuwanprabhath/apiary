@@ -24,6 +24,8 @@ carry it: `tests/unit/architecture/noTestBuildMarker.test.ts` fails if `package.
 | `APIARY_PET_EXPORT_PATH` | test harness | answers the pet export save dialog with this path |
 | `APIARY_PET_IMPORT_PATH` | test harness | answers the pet import open dialog with this path |
 | `APIARY_WINDOW_CHROME` | test harness | forces a window's title bar: `custom` (Windows/Linux themed bar and menus), `mac` or `system` |
+| `APIARY_PREVIEW_PROVIDERS` | development and test harness | `1` lets every provider with a chat or terminal be switched on before it is released. Ignored when packaged |
+| `APIARY_NO_PATH_PROVIDERS` | test harness | `1` makes a provider with no program path set "not found" instead of searching `PATH`, so no test reaches a real CLI. Ignored when packaged |
 | `APIARY_PROACTIVE_TICK_MS` | test harness | how often the pipeline watcher loops and how long the engine batches signals before waking Regent, in ms (default 30000 for each). Unset when packaged |
 | `APIARY_CLOSE_GRACE_MS` | test harness | how long a window closed while others stay open keeps its layout, in ms (default a minute; 3 s on a Mac) |
 | `APIARY_SSH_CONFIG` | test harness | A file passed to ssh as `-F` for every remote connection (`src/main/remote/sshCommand.ts`): the Docker SSH test bed's host aliases and keys. Unset when packaged. Host-key checking stays strict |
@@ -95,6 +97,7 @@ carry it: `tests/unit/architecture/noTestBuildMarker.test.ts` fails if `package.
 | `investigation-guard/` | `main/app/proactiveContainer.ts` — `claude-settings.json` (the PreToolUse shell guard) and `turn.json` (origin `user`, so the guard always applies), rewritten before each investigation session launches (mode 0600) |
 | `slack-files/<thread>/` | `main/slack/slackFiles.ts` — files attached to the owner's Slack messages (mode 0600, at most 50 MB each), removed a week after a thread's last file and by Settings → Privacy's purge of Slack messages |
 | `pasted-images/` | `main/` `ImageStore` (chat image attachments) |
+| `journals/<provider>/<folder>/` | `main/providers/journal/journal.ts` — Apiary's own copy of each non-Claude conversation, one `<session id>.jsonl` (mode 0600): your messages, the replies, thinking and tool calls with their results. No provider reads it; trimming one leaves its title and folder |
 | `logs/` | `main/log/` — only exists once Diagnostics is switched on. In privacy mode it keeps content keys out, cuts values at 200 characters and holds at most 7 days |
 | the salt file in `logs/` (`.salt`) | `main/log/logger.ts` — mode 0600, the salt of the host pseudonyms in a strict-mode log; removed when the logs are cleared |
 | `heap-snapshots/` | `main/exec/heapSnapshots.ts`: the last heap snapshots of main and its worker threads, saved from Settings → Diagnostics (folder 0700). Each save replaces them; they hold whatever was in memory, conversation text included, and "Delete my data" removes them with the logs |

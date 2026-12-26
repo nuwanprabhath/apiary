@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import { UNTRUSTED_CLOSE, UNTRUSTED_OPEN } from '@shared/text'
 import {
-  classifyChat, classifyResident, classifyTerminal, decideStart,
+  classifyChat, classifyResident, classifyTerminal, claudeJobsOnly, decideStart,
   type InterruptedEntry, type StartInput, type StoppedJob,
 } from '../../../src/main/continuity/interruptedWork'
 import { resumeNote } from '../../../src/main/continuity/resumeNote'
@@ -11,6 +12,9 @@ import { agentTime } from '@shared/time'
 const NOW = 1_800_000_000_000
 const QUIET = NOW - 60_000
 const PROMPT = ['Bash command', '  rm -rf build', ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No', '', ' esc to cancel'].join('\n')
+/** As `agy` drew it, recorded. */
+const AGY_PERMISSION = /^=== \S*permission\b.*\n([\s\S]*?)(?=^=== |$(?![\s\S]))/m
+  .exec(readFileSync(new URL('../../fixtures/agy/terminal-idle-working-permission.txt', import.meta.url), 'utf8'))?.[1] ?? ''
 const task = (over: Partial<BackgroundTask> = {}): BackgroundTask => ({
   taskId: 't1', description: 'npm run build', kind: 'shell', command: 'npm run build -- --watch', startedAtMs: null, ...over,
 })
@@ -51,6 +55,9 @@ describe('interrupted work', () => {
       { kind: 'shell', description: 'npm run build', command: 'npm run build -- --watch' },
       { kind: 'agent', description: 'review', command: null },
     ])
+    // Another agent's screen is read by its own marks: Claude's prompt on it is only text.
+    expect((await classifyTerminal({ id: 'e', provider: 'antigravity', screen: AGY_PERMISSION, lastOutputAt: QUIET, now: NOW, alive: true, tasks: none, jobs: noJobs }))?.question).toBe('')
+    expect(await classifyTerminal({ id: 'f', provider: 'antigravity', screen: PROMPT, lastOutputAt: QUIET, now: NOW, alive: true, tasks: none, jobs: noJobs })).toBeNull()
     expect(await classifyTerminal({ id: 'd', screen: '', lastOutputAt: NOW, now: NOW, alive: false, tasks: none, jobs: noJobs })).toBeNull()
   })
 
@@ -192,5 +199,16 @@ describe('interrupted work', () => {
     expect(note).toContain('- bd3e8adc · Every hour at :17')
     expect(note).toContain('CronList')
     expect(note.match(/\[Apiary update\]/g)).toHaveLength(1)
+  })
+})
+
+describe('scheduled jobs after a restart', () => {
+  it('are Claude’s own, so the note leaves them out for a session of another provider', async () => {
+    const source = { read: async () => [JOB], lastKnown: () => [JOB] }
+    const jobs = claudeJobsOnly((id) => (id === 'ag' ? 'antigravity' : null), source)
+    expect(await jobs.read('ag', NOW)).toEqual([])
+    expect(jobs.lastKnown('ag', NOW)).toEqual([])
+    expect(await jobs.read('cc', NOW)).toEqual([JOB])
+    expect(jobs.lastKnown('cc', NOW)).toEqual([JOB])
   })
 })

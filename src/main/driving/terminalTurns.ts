@@ -1,5 +1,5 @@
 import type { SessionId } from '@shared/domain/ids'
-import { isAtPrompt, type PtySessionInfo } from '@shared/domain/pty'
+import { isAtPrompt, isReplying, type PtySessionInfo } from '@shared/domain/pty'
 import { errorMessage } from '@shared/errors'
 import { log } from '../log/logger'
 
@@ -9,7 +9,7 @@ export type TurnStatus = 'busy' | 'idle' | null
 /** A terminal's status as its turn's: `shell` is a turn that ended with a background command still
  *  running, which `EndedTurn.backgroundTasks` then counts. */
 export function turnStatusOf(status: PtySessionInfo['status']): TurnStatus {
-  return status === null ? null : isAtPrompt(status) ? 'idle' : 'busy'
+  return isReplying(status) ? 'busy' : isAtPrompt(status) ? 'idle' : null
 }
 
 export interface EndedTurn { text: string; backgroundTasks: number; interrupted: boolean }

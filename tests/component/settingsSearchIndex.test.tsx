@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { renderApp } from './renderApp'
 import { until } from './helpers'
+import { AGY_ON, arrangeProviders } from './providersKit'
 import { SECTIONS } from '../../src/renderer/features/settings/registry'
 import { entryOwns, SEARCH_ENTRIES } from '../../src/renderer/features/settings/settingsIndex'
 import { pluginEntries } from '../../src/renderer/features/settings/searchSettings'
@@ -28,7 +29,8 @@ describe('every setting is searchable', () => {
   })
 
   it('has an entry for every control a section draws, and each label is on its section', async () => {
-    const { fake } = await renderApp()
+    // Providers is a section only once there is a second one to choose.
+    const { fake } = await renderApp({}, (f) => { arrangeProviders(f, { antigravity: AGY_ON }) })
     // Everything on, so the controls that appear only with another setting are drawn too.
     for (const [key, def] of Object.entries(SETTINGS)) {
       if (typeof def.default === 'boolean') (fake.state.settings as unknown as Record<string, unknown>)[key] = true

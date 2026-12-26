@@ -64,7 +64,7 @@ const purgeAll = (): ReturnType<ReturnType<typeof createPurgeService>['purge']> 
   roots: [dir],
   targets: {
     searchIndex: null, digests: null, logs: null, residentHistory: null, slackMessages: null, pastedImages: null,
-    scheduledLogs: null, sessionMetadata: null, proactiveData: purgeTarget(),
+    scheduledLogs: null, sessionMetadata: null, proactiveData: purgeTarget(), providerJournals: null,
   },
 }).purge({
   searchIndex: false, digests: false, logs: false, residentHistory: false, slackMessages: false, pastedImages: false,
@@ -111,7 +111,7 @@ describe('exporting the proactive data', () => {
     const parent = join(dir, 'out')
     mkdirSync(parent)
     const exporter = createExportService({
-      pickFolder: async () => parent, now: () => NOW, digests: null, residents: () => [], settings: () => ({}),
+      pickFolder: async () => parent, now: () => NOW, digests: null, journals: null, residents: () => [], settings: () => ({}),
       proactive: () => service.exportable(),
     })
     const target = await exporter.export()
@@ -155,7 +155,7 @@ describe('withdrawing a proactive consent', () => {
       presence: () => ({ kind: 'inApiary', idleSeconds: 0 }), seenAt: () => null, settings: () => settings,
       wake: async (text) => { woken.push(text) },
       deliver: { inApp: () => {}, slack: async () => {}, slackBatch: async () => {}, brief: async () => {}, awayCard: () => {}, report: async () => {} },
-      itemStates: () => [], sessions: () => [], allows: () => true, usagePaused: () => false, now: () => NOW,
+      itemStates: () => [], sessions: () => [], allows: () => true, usagePaused: () => false, now: () => NOW, mayRead: () => true,
       setTimer: (fn, ms) => { const t = { fn, at: ms }; timers.push(t); return t },
       clearTimer: (h) => { const i = timers.indexOf(h as { fn: () => void; at: number }); if (i >= 0) timers.splice(i, 1) },
     })
@@ -237,7 +237,7 @@ describe('the retention sweep', () => {
       settings: () => ({ dataRetentionDays: appSettings.get().dataRetentionDays, residents: [] }), knowledge: null, liveSessionIds: () => new Set(),
       images: { pruneOlderThan: async () => 0 }, referencedImages: async () => new Set(), scheduled: { pruneFinished: () => 0 },
       residentsDir: dir, residentSpace: { pruneHistoryOlderThan: () => 0, removeOrphans: async () => [] },
-      residentPrograms: { pruneOlderThanDays: async () => 0 }, slackAwaiting: null,
+      residentPrograms: { pruneOlderThanDays: async () => 0 }, slackAwaiting: null, journals: null,
       proactive: { compact: () => built.service.compactNow() },
       escalations: null, regentSessions: null,
       now: () => now, setTimer: () => 0, clearTimer: () => {},

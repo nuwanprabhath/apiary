@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { renderApp } from './renderApp'
-import { sidebarSession } from './helpers'
+import { sidebarSession, until } from './helpers'
+import { STANDARD_SESSIONS as STD } from '../fixtures/standard'
+import { must } from './must'
+import { withProviders } from './providerFixtures'
 
 /** A project's folder row in the tree, by its own label. */
 function folderRow(label: string): HTMLElement {
@@ -27,6 +30,17 @@ describe('moving a session by drag', () => {
     await expect.element(page.getByTestId('move-session-dialog')).toBeVisible()
     await userEvent.click(page.getByTestId('move-session-confirm'))
     await expect.element(page.getByText(/still running/i)).toBeVisible()
+  })
+
+  it('a session of an agent that cannot move one is not picked up, and Claude\'s beside it still is', async () => {
+    await renderApp({}, withProviders({}, { antigravity: [STD.switcher.id] }))
+    const row = (title: string): Element => must(sidebarSession(title).element().closest('.session-row-wrap'))
+    await until(() => row(STD.switcher.title).querySelector('.provider-badge') !== null)
+    expect(row(STD.switcher.title).getAttribute('draggable')).toBe('false')
+    await userEvent.dragAndDrop(sidebarSession(STD.switcher.title), page.elementLocator(folderRow('repo-c-wt')))
+    await expect.element(page.getByTestId('move-session-dialog')).not.toBeInTheDocument()
+    await userEvent.dragAndDrop(sidebarSession(STD.csv.title), page.elementLocator(folderRow('repo-c-wt')))
+    await expect.element(page.getByTestId('move-session-dialog')).toBeVisible()
   })
 
   it('Escape cancels the move confirmation (UI-25 — this dialog had no Escape handler at all)', async () => {

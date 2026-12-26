@@ -18,8 +18,9 @@ import { imagesNamedIn } from '../media/referencedImages'
 import { clearHeapSnapshots } from '../exec/heapSnapshots'
 import { ResidentSpace } from '../residents/residentSpace'
 import { log } from '../log/logger'
+import { isProviderId } from '@shared/domain/ids'
 import { errorMessage } from '@shared/errors'
-import { createRetentionSweeper } from '../privacy/retentionSweeper'
+import { createRetentionSweeper, journalPurgeTarget, journalRetention, type TrimmableJournals } from '../privacy/retentionSweeper'
 import { createPurgeService } from '../privacy/purgeService'
 import { createExportService } from '../privacy/exportService'
 
@@ -46,6 +47,20 @@ function clearSessionMetadata(store: SessionStore): void {
   }
 }
 
+/** The journals as the sweeper and the erase item trim them. A chat Apiary holds, or a terminal on it, is open. */
+function trimmableJournals(c: PrivacyTargetsHost): TrimmableJournals {
+  const { conversations } = c.service
+  return {
+    dir: c.paths.journalsDir,
+    isOpen: (id) => {
+      const state = c.service.chat.state(id)
+      return (state !== null && state.status !== 'exited') || c.service.chat.terminalsOf(id).length > 0 || c.service.pty.has(id)
+    },
+    isLoading: (id) => conversations.isLoading(id),
+    trim: async ({ id, provider }) => { if (isProviderId(provider)) await conversations.trim(id, provider) },
+  }
+}
+
 /**
  * Builds the purge, export and retention sweeper over the container's own stores and hands them to
  * `privacy`. Pure: the sweeper's timer starts only from `privacy.startSweeper()` in `index.ts`.
@@ -56,6 +71,8 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
   const images = new ImageStore({ dir: join(paths.userData, 'pasted-images') })
   const space = (id: string): ResidentSpace => new ResidentSpace(paths.residentsDir, id)
   const residentIds = (): string[] => c.settingsService.get().residents.map((r) => r.id)
+  const journals = trimmableJournals(c)
+  const reindex = (): Promise<void> => c.service.rebuildSearchIndex()
   const sweeper = createRetentionSweeper({
     settings: () => c.settingsService.get(),
     knowledge: knowledge.store,
@@ -74,6 +91,7 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
     proactive: { compact: () => proactive.service.compactNow() },
     escalations: { pruneOlderThan: (cutoff) => c.escalations.privacy.pruneOlderThan(cutoff) },
     regentSessions: { pruneOlderThan: (cutoff) => c.regentRecord.privacy.pruneOlderThan(cutoff) },
+    journals: journalRetention(journals, reindex),
     now: Date.now,
     setTimer: (fn, ms) => setTimeout(fn, ms).unref(),
     clearTimer: (t) => { clearTimeout(t as NodeJS.Timeout) },
@@ -106,6 +124,7 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
       pastedImages: { paths: [join(paths.userData, 'pasted-images')], run: async () => { await images.clear() } },
       scheduledLogs: { paths: [join(paths.userData, 'scheduled')], run: async () => { schedules.jobs.clearLogs() } },
       sessionMetadata: { paths: [], run: async () => { clearSessionMetadata(store) } },
+      providerJournals: journalPurgeTarget(journals, reindex),
     },
   })
   const exporter = createExportService({
@@ -114,6 +133,7 @@ export function withPrivacyTargets<T extends PrivacyTargetsHost>(c: T, store: Se
       return result.canceled ? null : result.filePaths[0] ?? null
     },
     now: Date.now,
+    journals: paths.journalsDir,
     digests: () => knowledge.store.allTopics(),
     residents: () => residentIds().map((id) => ({
       id, history: () => space(id).loadHistory(), notes: () => space(id).notes(), waitingNotes: () => space(id).waitingNotes.list(), programData: () => residents.programData.exportOf(id),

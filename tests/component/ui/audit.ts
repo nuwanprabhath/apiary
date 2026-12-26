@@ -14,6 +14,9 @@
  * `data-ui-allow="clipped-text: a session title, full text in its tooltip"`. The reason is required.
  */
 
+import { clipBox, describe, ownPanel, ownText, POPUP, PROSE, visible } from './auditDom'
+import { runawayText } from './auditRunaway'
+
 export type UiRule =
   | 'clipped-text'
   | 'cut-off'
@@ -27,6 +30,7 @@ export type UiRule =
   | 'popup-over-modal'
   | 'touching-rows'
   | 'ring-on-words'
+  | 'runaway-text'
 
 export interface UiViolation {
   rule: UiRule
@@ -36,35 +40,6 @@ export interface UiViolation {
 }
 
 const INTERACTIVE = 'button, a[href], input, select, textarea, [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="tab"], [role="switch"], [role="checkbox"]'
-const POPUP = '[role="menu"], [role="listbox"], [role="dialog"], [role="tooltip"], [role="alertdialog"], [data-popup]'
-/** Content, not chrome: prose the user or Claude wrote, where lists and long lines are content. */
-const PROSE = '.markdown, [data-prose]'
-
-/** Drawn over the page rather than laid out in it: something of its own (or a wrapper it sits in) is
- *  taken out of the flow. A listbox that is a panel of its own, the shell's terminal list, has
- *  nothing behind it to show through. */
-function floats(el: Element): boolean {
-  if (el.matches('[data-popup], :modal, :popover-open')) return true
-  for (let cur: Element | null = el; cur !== null && cur !== document.body; cur = cur.parentElement) {
-    const position = getComputedStyle(cur).position
-    if (position === 'absolute' || position === 'fixed') return true
-  }
-  return false
-}
-
-export function describe(el: Element): string {
-  const parts: string[] = []
-  let cur: Element | null = el
-  for (let i = 0; cur !== null && cur !== document.body && i < 3; i++, cur = cur.parentElement) {
-    const id = cur.getAttribute('data-testid')
-    const role = cur.getAttribute('role')
-    const cls = [...cur.classList].slice(0, 2).join('.')
-    parts.unshift(id !== null ? `[${id}]` : `${cur.tagName.toLowerCase()}${role !== null ? `[role=${role}]` : ''}${cls !== '' ? `.${cls}` : ''}`)
-    if (id !== null) break
-  }
-  const text = (el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40)
-  return `${parts.join(' > ')}${text !== '' ? ` "${text}"` : ''}`
-}
 
 function allowed(el: Element, rule: UiRule): boolean {
   for (let cur: Element | null = el; cur !== null; cur = cur.parentElement) {
@@ -78,39 +53,6 @@ function allowed(el: Element, rule: UiRule): boolean {
   return false
 }
 
-export function visible(el: Element): boolean {
-  if (!(el instanceof HTMLElement || el instanceof SVGElement)) return false
-  if (el.closest('[aria-hidden="true"], [inert], [hidden]') !== null) return false
-  const r = el.getBoundingClientRect()
-  if (r.width < 1 || r.height < 1) return false
-  for (let cur: Element | null = el; cur !== null; cur = cur.parentElement) {
-    const s = getComputedStyle(cur)
-    if (s.display === 'none' || s.visibility === 'hidden' || s.visibility === 'collapse' || parseFloat(s.opacity) === 0) return false
-  }
-  // Clipped wholly out of view by an ancestor (a hint dropped to a hidden second line) is not seen.
-  const c = clipBox(el)
-  return r.right > c.left && r.left < c.right && r.bottom > c.top && r.top < c.bottom
-}
-
-/** The nearest ancestor that clips its content, and the box it clips to. */
-function clipBox(el: Element): DOMRect {
-  let box = new DOMRect(0, 0, window.innerWidth, window.innerHeight)
-  for (let cur = el.parentElement; cur !== null; cur = cur.parentElement) {
-    const s = getComputedStyle(cur)
-    if (s.position === 'fixed') break
-    const clipsX = s.overflowX !== 'visible'
-    const clipsY = s.overflowY !== 'visible'
-    if (!clipsX && !clipsY) continue
-    const r = cur.getBoundingClientRect()
-    const left = clipsX ? Math.max(box.left, r.left) : box.left
-    const right = clipsX ? Math.min(box.right, r.right) : box.right
-    const top = clipsY ? Math.max(box.top, r.top) : box.top
-    const bottom = clipsY ? Math.min(box.bottom, r.bottom) : box.bottom
-    box = new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top))
-  }
-  return box
-}
-
 /** Inside a scrolling list, being partly scrolled out of view is normal, not a defect. */
 function inScroller(el: Element): boolean {
   for (let cur = el.parentElement; cur !== null; cur = cur.parentElement) {
@@ -119,12 +61,6 @@ function inScroller(el: Element): boolean {
     if ((s.overflowX === 'auto' || s.overflowX === 'scroll') && cur.scrollWidth > cur.clientWidth + 1) return true
   }
   return false
-}
-
-function ownText(el: Element): string {
-  let t = ''
-  for (const n of el.childNodes) if (n.nodeType === Node.TEXT_NODE) t += n.textContent ?? ''
-  return t.trim()
 }
 
 function rgba(color: string): [number, number, number, number] {
@@ -239,7 +175,7 @@ export function auditUi(root: Element = document.body): UiViolation[] {
     }
 
     // A popup the page shows through: transcript text bleeding across menu items.
-    if (el.matches(POPUP) && floats(el)) {
+    if (el.matches(POPUP) && ownPanel(el)) {
       const bg = rgba(s.backgroundColor)
       const blurred = /blur\(\s*([\d.]+)px/.exec(s.backdropFilter)
       const opaqueEnough = bg[3] >= 0.9 || (blurred !== null && parseFloat(blurred[1] ?? '0') >= 8 && bg[3] >= 0.55)
@@ -255,6 +191,8 @@ export function auditUi(root: Element = document.body): UiViolation[] {
       if (ratio < 3) add('low-contrast', el, `contrast ${ratio.toFixed(2)}:1 against its background (needs 3:1)`)
     }
   }
+
+  runawayText(root, (el, detail) => { add('runaway-text', el, detail) })
 
   // While a modal is open, nothing of the page outside it floats: a hover card or tooltip left over
   // from the row that opened the dialog drew on top of it (the folder browser's screenshots).
@@ -294,13 +232,15 @@ export function auditUi(root: Element = document.body): UiViolation[] {
     }
     return false
   }
+  /** A cell of a grid laid out by named areas: a small picture of a layout, whose cells are not a row. */
+  const inPicture = (el: Element): boolean => el.parentElement !== null && getComputedStyle(el.parentElement).gridTemplateAreas !== 'none'
   for (let i = 0; i < controls.length; i++) {
     const a = controls[i]
     if (a === undefined) continue
     const ra = a.getBoundingClientRect()
     for (let j = 0; j < controls.length; j++) {
       const b = controls[j]
-      if (b === undefined || i === j || a.contains(b) || b.contains(a) || !sameRow(a, b) || a.closest(POPUP) !== b.closest(POPUP)) continue
+      if (b === undefined || i === j || (inPicture(a) && inPicture(b)) || a.contains(b) || b.contains(a) || !sameRow(a, b) || a.closest(POPUP) !== b.closest(POPUP)) continue
       const rb = b.getBoundingClientRect()
       const gap = rb.left - ra.right
       const oneLine = Math.max(ra.height, rb.height) <= 48

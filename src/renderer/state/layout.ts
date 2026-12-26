@@ -136,6 +136,11 @@ const UP: Record<PresetId, PresetId> = {
 export function stepDown(id: PresetId): PresetId { return DOWN[id] }
 export function stepUp(id: PresetId): PresetId { return UP[id] }
 
+/** `preset`, or the nearest smaller one that `count` panes fill: main drops a pane it cannot bring back. */
+export function presetFilledBy(preset: PresetId, count: number): PresetId {
+  return capacity(preset) <= Math.max(count, 1) ? preset : presetFilledBy(DOWN[preset], count)
+}
+
 /**
  * Removes a pane and steps the layout down.
  *

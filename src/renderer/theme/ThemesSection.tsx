@@ -7,7 +7,7 @@ import { describeError } from '../ui/errors'
 import { ThemeCurrent, type Naming } from './ThemeCurrent'
 import { ThemeDescribe } from './ThemeDescribe'
 import { ThemeGrid, type ThemeEntry } from './ThemeGrid'
-import { ThemeModelRow, ThemeOptionsRows } from './ThemeOptionsRows'
+import { hasDaylight, ThemeModelRow, ThemeOptionsRows } from './ThemeOptionsRows'
 import { BusyAnimationRows } from './BusyAnimationRows'
 import { ThemePreviewBar, type Preview } from './ThemePreviewBar'
 import { activateTheme, generateTheme, renameTheme, saveTheme } from '../state/theme'
@@ -105,7 +105,7 @@ export function ThemesSection(): JSX.Element {
           onRequest={setRequest}
           onGenerate={() => { setPreview(null); generate(request, null) }}
         />
-        <ThemeModelRow model={theme.options.model} />
+        <ThemeModelRow options={theme.options} />
       </SettingGroup>
 
       {preview !== null && shown !== null && (
@@ -141,7 +141,7 @@ export function ThemesSection(): JSX.Element {
         onRename={(spec) => { setName(spec.name); setNaming('rename') }}
       />
 
-      <ThemeOptionsRows options={theme.options} daylight={theme.active?.effects.some((e) => e.kind === 'daylight') ?? false} />
+      <ThemeOptionsRows options={theme.options} daylight={hasDaylight(theme)} />
       <BusyAnimationRows />
       <p className="settings-help settings-note">
         If a theme ever makes Apiary hard to use, View → Reset Theme (Cmd/Ctrl+Alt+Shift+T) always

@@ -1,8 +1,12 @@
+import { PROVIDER_BUSY } from '@shared/domain/busyAnimation'
+import { PROVIDER_TEXT } from '@shared/domain/provider'
 import { lastPathSegment } from '@shared/text'
 import { type JSX, useState } from 'react'
 import { sendPrompt } from '../../state/terminals'
+import { WorkingGlyph } from '../../ui/WorkingGlyph'
 import { describeError } from '../../ui/errors'
 import { focusAskedFor } from '../../ui/focusUnlessTyping'
+import { useWorkspaceSelector } from '../workspace'
 import type { PendingTabInfo } from './paneTypes'
 
 /**
@@ -15,6 +19,8 @@ export function PendingChat({ info, onShowTerminal }: { info: PendingTabInfo; on
   const [sent, setSent] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const folder = lastPathSegment(info.cwd) || info.cwd
+  const provider = useWorkspaceSelector((s) => s.pending.get(info.ptyId)?.provider) ?? 'claude'
+  const agent = PROVIDER_TEXT[provider].label
   const send = async (): Promise<void> => {
     const message = text.trim()
     if (message === '' || sent) return
@@ -34,8 +40,8 @@ export function PendingChat({ info, onShowTerminal }: { info: PendingTabInfo; on
         <h2 className="pending-chat-title">New session in {folder}</h2>
         <p className="pending-chat-help" data-testid="pending-chat-help">
           {sent
-            ? 'Sent. Claude is starting the conversation, and it will show here.'
-            : 'Write your first message to start it. If Claude asks something first, such as whether to trust this folder, answer it in the terminal.'}
+            ? <><WorkingGlyph glyph={PROVIDER_BUSY[provider].glyph} />{` Sent. ${agent} is starting the conversation, and it will show here.`}</>
+            : `Write your first message to start it. If ${agent} asks something first, such as whether to trust this folder, answer it in the terminal.`}
         </p>
         <button type="button" className="btn small" data-testid="pending-chat-terminal" onClick={onShowTerminal}>
           Show the terminal
@@ -50,8 +56,8 @@ export function PendingChat({ info, onShowTerminal }: { info: PendingTabInfo; on
           ref={focusAskedFor}
           className="composer-input"
           data-testid="pending-chat-input"
-          aria-label="First message to Claude"
-          placeholder="Message Claude — Enter to send, Shift+Enter for a new line"
+          aria-label={`First message to ${agent}`}
+          placeholder={`Message ${agent} — Enter to send, Shift+Enter for a new line`}
           value={text}
           disabled={sent}
           onChange={(e) => { setText(e.target.value) }}

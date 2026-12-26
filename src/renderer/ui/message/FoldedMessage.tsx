@@ -1,6 +1,7 @@
 import { type JSX, useState } from 'react'
 import { ChevronIcon } from '../icons/ChevronIcon'
 import { MarkdownText } from './MarkdownText'
+import { tooltip } from '@shared/text'
 
 /** Longer than this, a message starts folded to its first line: a subagent's report or a skill's
  *  instructions can run to pages, and scrolling back past a few of them to find what you asked
@@ -48,7 +49,7 @@ function FoldedMessage({ label, text, skip = null, testId, foldAlways = false, p
         >
           <span className="folded-message-chevron" aria-hidden="true"><ChevronIcon expanded={open} /></span>
           <span className="folded-message-label">{label}</span>
-          {!open && preview && <span className="folded-message-first" title={first}>{first}</span>}
+          {!open && preview && <span className="folded-message-first" title={tooltip(first)}>{first}</span>}
         </button>
       ) : (
         <div className="folded-message-head"><span className="folded-message-label">{label}</span></div>
@@ -67,6 +68,11 @@ export function PeerMessage({ from, text }: { from: string | null; text: string 
  *  comes back on every firing. */
 export function ScheduledMessage({ text }: { text: string }): JSX.Element {
   return <FoldedMessage label="Scheduled prompt" text={text} testId="scheduled-message" foldAlways />
+}
+
+/** The note another agent left when this session took over from it: long, and read once. */
+export function HandoverMessage({ from, text }: { from: string; text: string }): JSX.Element {
+  return <FoldedMessage label={`Handover from ${from}`} text={text} testId="handover-message" foldAlways preview={false} />
 }
 
 /** Text a tool loaded into the conversation, a skill's instructions above all. */

@@ -1,6 +1,7 @@
 import { type JSX, useRef, useState } from 'react'
 import { ErrorBoundary } from '../../ui/ErrorBoundary'
 import { Modal } from '../../ui/Modal'
+import { NameText } from '../../ui/NameText'
 
 /** Writing a note on a session. Free text on purpose; Cmd/Ctrl+Enter saves, Escape cancels. */
 interface Props {
@@ -27,7 +28,7 @@ export function NoteDialog({ sessionTitle, initial, onSave, onClose }: Props): J
         closeOnBackdropClick
       >
         <h2 id="note-dialog-title">Note</h2>
-        <p className="note-dialog-session" data-testid="note-dialog-session">{sessionTitle}</p>
+        <p className="note-dialog-session" data-testid="note-dialog-session"><NameText text={sessionTitle} /></p>
 
         <textarea
           ref={areaRef}

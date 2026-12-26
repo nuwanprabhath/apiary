@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createExportService, type ExportServiceDeps } from '../../../src/main/privacy/exportService'
@@ -10,6 +10,7 @@ const NOW = Date.UTC(2026, 10, 25, 12)
 const deps = (over: Partial<ExportServiceDeps> = {}): ExportServiceDeps => ({
   pickFolder: async () => root,
   now: () => NOW,
+  journals: null,
   digests: () => [{ sessionId: 's1', topic: { title: 'Auth' } }],
   residents: () => [{ id: 'regent', history: () => [{ id: '1', role: 'user', text: 'hi', at: 1, streaming: false }], notes: () => ({ k: 'v' }), waitingNotes: () => [{ id: 'n1', text: 'news', label: 'News', at: 1 }], programData: async () => null }],
   settings: () => ({ theme: 'x', gdprStrictMode: true }),
@@ -63,5 +64,23 @@ describe('the export', () => {
   it('does nothing when the person cancels the dialog', async () => {
     expect(await createExportService(deps({ pickFolder: async () => null })).export()).toBeNull()
     expect(readdirSync(root)).toEqual([])
+  })
+})
+
+describe('exporting the journals', () => {
+  it('copies each journal, private, never following a link, and the README says so', async () => {
+    const journals = join(root, 'journals')
+    mkdirSync(join(journals, 'antigravity', '-w'), { recursive: true })
+    writeFileSync(join(journals, 'antigravity', '-w', 'a1.jsonl'), 'wombat\n')
+    writeFileSync(join(root, 'elsewhere'), 'secret')
+    symlinkSync(join(root, 'elsewhere'), join(journals, 'antigravity', '-w', 'b2.jsonl'))
+
+    const dir = await createExportService(deps({ journals })).export()
+
+    const out = join(dir ?? '', 'journals', 'antigravity', '-w')
+    expect(readdirSync(out)).toEqual(['a1.jsonl'])
+    expect(readFileSync(join(out, 'a1.jsonl'), 'utf8')).toBe('wombat\n')
+    expect(mode(join(out, 'a1.jsonl'))).toBe(0o600)
+    expect(readFileSync(join(dir ?? '', 'README.txt'), 'utf8')).toContain('journals/')
   })
 })

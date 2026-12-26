@@ -5,7 +5,7 @@ import {
 import type { PtyId } from '@shared/domain/ids'
 import type { TabTransfer, WindowLayoutReport } from '@shared/types'
 import { newColumn } from '../../state/columns'
-import { initialLayout, PRESETS, validFolds, validRails, type PresetId } from '../../state/layout'
+import { initialLayout, presetFilledBy, PRESETS, validFolds, validRails, type PresetId } from '../../state/layout'
 import { type TerminalTab, type WorkspaceState } from './workspaceReducer'
 import { createWorkspaceStore } from './workspaceStore'
 import { StoreContext, useWorkspaceDispatch } from './workspaceContext'
@@ -48,7 +48,7 @@ function initWorkspaceState(
     ...(pane.rail === true ? { rail: true } : {}),
   }))
   const knownPreset = PRESETS.some((p) => p.id === restored.layout.preset)
-  const preset = (knownPreset ? restored.layout.preset : 'single') as PresetId
+  const preset = presetFilledBy((knownPreset ? restored.layout.preset : 'single') as PresetId, panes.length)
   // A fold the restored layout cannot hold (an edited record) is dropped.
   return { ...base, layout: validRails(validFolds({ preset, panes })), activeColumnId: panes[0]?.id ?? null }
 }

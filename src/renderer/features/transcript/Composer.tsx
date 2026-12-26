@@ -1,8 +1,10 @@
 import type { PtyId, SessionId } from '@shared/domain/ids'
-import { type JSX, type KeyboardEvent, type RefObject, useCallback, useRef, useState } from 'react'
+import { type JSX, type KeyboardEvent, type RefObject, use, useCallback, useRef, useState } from 'react'
 import type { ChatState } from '@shared/domain/chat'
 import type { NewSessionInfo, SessionNode } from '@shared/types'
-import { AccountPill, ContextRing, ModelPicker, ModeMenu, CommandPalette } from '../chat'
+import { AccountPill, AgentChip, ContextRing, ModelPicker, ModeMenu, CommandPalette } from '../chat'
+import { useProviderInfo } from '../../state/providersStore'
+import { AgentContext, useAgentName } from '../../ui/message/MessageRow'
 import { AutoContinueBar, ScheduleBar } from '../schedule'
 import { interruptChat } from '../../state/chatStore'
 import { readDraft, writeDraft } from '../../state/uiState'
@@ -57,6 +59,7 @@ function ChatControls(p: ChatControlsProps): JSX.Element {
   const { chat, choices, text } = p
   // Before the chat runs, the choices made for its start show.
   const live = p.chatRunning ? chat : null
+  const { accounts } = useProviderInfo(use(AgentContext).provider).capabilities
   return (
     <>
       <CommandPalette
@@ -78,6 +81,7 @@ function ChatControls(p: ChatControlsProps): JSX.Element {
       {chat !== null && chat.contextUsed !== null && chat.contextWindow !== null && chat.contextWindow > 0 && (
         <ContextRing used={chat.contextUsed} window={chat.contextWindow} />
       )}
+      <AgentChip sessionId={chat?.sessionId ?? p.sessionId} />
       <ModelPicker
         model={live !== null ? live.model : (choices.startModel === 'default' ? choices.terminalModel?.model ?? null : choices.startModel)}
         effort={live !== null ? live.effort : choices.startEffort ?? (choices.startModel === 'default' ? choices.terminalModel?.effort ?? null : null)}
@@ -85,17 +89,30 @@ function ChatControls(p: ChatControlsProps): JSX.Element {
         onModel={choices.chooseChatModel}
         onEffort={choices.chooseEffort}
       />
-      <AccountPill sessionId={p.sessionId} />
+      {accounts.customConfigDir && <AccountPill sessionId={p.sessionId} />}
     </>
   )
 }
 
 /** What the empty message box says: why it cannot take a message, or claude's suggestion, or how to use it. */
-function placeholderFor(folderExists: boolean, busy: boolean, suggestion: string | null): string {
+function placeholderFor(agent: string, folderExists: boolean, busy: boolean, suggestion: string | null): string {
   if (!folderExists) return 'This session’s folder no longer exists'
   if (busy) return 'Queue another message… (Esc to interrupt)'
   if (suggestion !== null) return `${suggestion}   (Tab to use)`
-  return 'Message Claude — paste an image, Enter to send, Shift+Enter for a new line'
+  return `Message ${agent} — paste an image, Enter to send, Shift+Enter for a new line`
+}
+
+/** The line beside Send: where a message goes when that is not plain from what is on screen. */
+function hintFor(agent: string, chatMode: boolean, chatRunning: boolean, running: boolean): string {
+  if (!chatMode) return running ? 'Goes to the running session' : 'Sending will resume this session first'
+  if (chatRunning) return ''
+  return running ? `Running in its terminal — sending moves it here once ${agent} is idle` : 'Sending resumes this session as a chat'
+}
+
+/** Whether playbooks reach the pane's agent in the surface messages go to. */
+function useHasPlaybooks(chatMode: boolean): boolean {
+  const caps = useProviderInfo(use(AgentContext).provider).capabilities
+  return (chatMode ? caps.chat?.playbooks : caps.terminal?.playbooks) === true
 }
 
 /**
@@ -115,6 +132,8 @@ export function Composer({
   }, [session.sessionId])
   const chatRunning = chat !== null && chat.status !== 'exited'
   const busy = chat?.status === 'busy'
+  const agent = useAgentName()
+  const playbooks = useHasPlaybooks(chatMode)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   useTakeCarriedDraft(session.sessionId, setText, textareaRef)
   const fold = useComposerFold(textareaRef, columnId)
@@ -141,13 +160,7 @@ export function Composer({
     interruptChat(chat?.sessionId ?? session.sessionId)
   }, [chat?.sessionId, session.sessionId])
 
-  const hint = !chatMode
-    ? (running ? 'Goes to the running session' : 'Sending will resume this session first')
-    : chatRunning
-      ? ''
-      : running
-        ? 'Running in its terminal — sending moves it here once Claude is idle'
-        : 'Sending resumes this session as a chat'
+  const hint = hintFor(agent, chatMode, chatRunning, running)
 
   return (
     <div className="composer" data-testid="composer">
@@ -173,7 +186,7 @@ export function Composer({
         className="composer-input"
         data-testid="composer-input"
         style={boxStyle}
-        placeholder={placeholderFor(session.cwdExists, busy, suggestion)}
+        placeholder={placeholderFor(agent, session.cwdExists, busy, suggestion)}
         data-suggestion={suggestion ?? undefined}
         disabled={!session.cwdExists || sending}
         value={text}
@@ -224,7 +237,7 @@ export function Composer({
             send={send}
           />
         )}
-        playbooks={<PlaybooksChip sessionId={session.sessionId} running={chatRunning || running} send={send} />}
+        playbooks={playbooks && <PlaybooksChip sessionId={session.sessionId} running={chatRunning || running} send={send} />}
         modeMenu={chatMode && <ModeMenu mode={choices.mode} onMode={choices.chooseMode} />}
         sendDisabled={!session.cwdExists || sending || (text.trim() === '' && attachments.length === 0)}
         sending={sending}

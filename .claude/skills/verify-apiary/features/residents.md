@@ -103,6 +103,9 @@ the bundled `tka` (kinds in `src/main/residents/kinds.ts`, ids `regent`, `mr-des
   `resident-note`; after 3 kills in 30 minutes it stays stopped and its attention (`resident-count`,
   `resident-hover-needs`) says why (`src/main/residents/residentRecovery.ts`). Needs a real kill:
   unit and integration tests only.
+- With Antigravity on, residents read its sessions only after the Privacy consent `helpersReadAntigravity`;
+  until then a list ends "N Antigravity sessions are not shown to you…". Regent then takes a `provider` when it
+  finds or starts a session; what it starts by itself is always Claude.
 
 ## How to get to it (user POV)
 

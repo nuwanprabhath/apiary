@@ -1,3 +1,4 @@
+import { isPendingPtyId } from '@shared/domain/ptyId'
 import type { WindowLayoutRecord } from './sessionLayoutStore'
 
 /** A record a launch reopens: one with a tab. A window that never reported its layout, or was emptied, is not. */
@@ -26,4 +27,20 @@ export function pruneStaleLive(
 ): WindowLayoutRecord {
   const live = record.live.filter(isResumable)
   return live.length === record.live.length ? record : { ...record, live }
+}
+
+/**
+ * Drops the tabs of new terminals that ended before they had a session. Such a tab is keyed by its
+ * pty, so with the process gone there is nothing behind it to show or start again. A pane left
+ * without tabs goes with them.
+ */
+export function pruneEndedStarts(record: WindowLayoutRecord, isRunning: (ptyId: string) => boolean): WindowLayoutRecord {
+  const ended = (key: string): boolean => isPendingPtyId(key) && !isRunning(key)
+  const panes = record.layout.panes.flatMap((pane) => {
+    const tabs = pane.tabs.filter((t) => !ended(t.key))
+    if (tabs.length === pane.tabs.length) return [pane]
+    const activeTab = pane.activeTab !== null && ended(pane.activeTab) ? tabs[0]?.key ?? null : pane.activeTab
+    return tabs.length === 0 ? [] : [{ ...pane, tabs, activeTab }]
+  })
+  return { ...record, layout: { ...record.layout, panes } }
 }

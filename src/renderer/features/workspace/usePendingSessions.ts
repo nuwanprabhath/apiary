@@ -1,6 +1,8 @@
 import type { PtyId } from '@shared/domain/ids'
 import { useCallback, useEffect } from 'react'
-import type { NewSessionInfo, ProjectNode } from '@shared/types'
+import type { NewSessionInfo, ProjectNode, SessionNode } from '@shared/types'
+import { findSessionById } from '@shared/treeWalk'
+import { onceListed } from '../../state/sessionArrival'
 import { treeStore } from '../../state/treeStore'
 import { fireAndForget } from '../../ui/fireAndForget'
 import { useWorkspaceDispatch } from './workspaceContext'
@@ -9,7 +11,7 @@ import { onNewSessionStarted } from '../../state/sessions'
 
 /** Resolving a pending entry is `useSessionFollowing`'s job. */
 export function usePendingSessions(): {
-  addPending: (info: NewSessionInfo, nodes: ProjectNode[], opts?: { titleOverride?: string; after?: string; inChat?: boolean }) => void
+  addPending: (info: NewSessionInfo, nodes: ProjectNode[], opts?: { titleOverride?: string; after?: string; inChat?: boolean; opened?: () => void }) => void
   setPendingTitle: (ptyId: PtyId, title: string) => void
 } {
   const dispatch = useWorkspaceDispatch()
@@ -18,9 +20,16 @@ export function usePendingSessions(): {
     info: NewSessionInfo,
     nodes: ProjectNode[],
     // A fork arrives with a title to keep and the tab it belongs next to; a fresh session has neither.
-    opts: { titleOverride?: string; after?: string; inChat?: boolean } = {},
+    // `opened` is told once there is a tab.
+    { opened, ...opts }: { titleOverride?: string; after?: string; inChat?: boolean; opened?: () => void } = {},
   ) => {
-    dispatch({ type: 'pending/add', info, nodes, ...opts })
+    const id = info.sessionId
+    if (id === null) { dispatch({ type: 'pending/add', info, nodes, ...opts }); opened?.(); return }
+    // The session is known already, so there is no new one to look out for: its tab opens as soon as it is listed.
+    const open = (session: SessionNode): void => { dispatch({ type: 'session/open', session, split: false }); opened?.() }
+    const session = findSessionById(nodes, id)
+    if (session !== null) open(session)
+    else onceListed(id, open)
   }, [dispatch])
 
   // `File > New Session in Folder...` picks its folder in main (never the renderer) and pushes the

@@ -2,6 +2,7 @@ import type { JSX } from 'react'
 import { SidebarIcon } from '../../ui/icons'
 import type { RailState } from '../../state/layout'
 import type { SessionTabView } from './paneTypes'
+import { tooltip } from '@shared/text'
 
 /** Tabs a rail lists one by one; past this it says how many more there are. */
 const RAIL_TABS = 10
@@ -62,7 +63,7 @@ export function PaneRail({ tabs, activeKey, onExpand, onActivate }: {
           data-key={tab.key}
           data-active={tab.key === activeKey}
           aria-label={tab.label}
-          title={tab.label}
+          title={tooltip(tab.label)}
           onClick={() => { onActivate(tab.key); onExpand() }}
         >
           <span className="status-dot" data-status={tab.activity} />

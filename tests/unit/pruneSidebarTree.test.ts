@@ -7,7 +7,7 @@ const DAY = 86_400_000
 const session = (id: string, ageDays: number, extra: Partial<SessionNode> = {}): SessionNode => ({
   kind: 'session', sessionId: id as SessionNode['sessionId'], title: id, cwd: '/p', gitBranch: null,
   lastActiveAtMs: NOW - ageDays * DAY, messageCount: 1, isLive: false, cwdExists: true,
-  note: null, ...extra,
+  note: null, provider: 'claude', continuedFrom: null, ...extra,
 })
 const folder = (path: string, sessions: SessionNode[], children: ProjectNode[] = []): ProjectNode => ({
   kind: 'project', path, label: path, branch: null, isWorktree: false, children, sessions,

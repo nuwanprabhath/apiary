@@ -1,21 +1,19 @@
 import { type JSX, type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { SessionId } from '@shared/domain/ids'
 import { askAside, clearAside, closeAside, useAsideThread, type AsideTurn } from '../../state/chatAside'
-import { useAppSettings } from '../../state/settingsStore'
-import { BusyGlyph } from '../../ui/BusyGlyph'
 import { TrashIcon } from '../../ui/icons'
 import { focusAskedFor } from '../../ui/focusUnlessTyping'
 import { MarkdownText } from '../../ui/message/MarkdownText'
+import { AgentBusyGlyph } from './AgentBusyGlyph'
 
 function Turn({ turn }: { turn: AsideTurn }): JSX.Element {
-  const { busyAnimation, busyAnimationColor } = useAppSettings()
   return (
     <div className="chat-aside-turn" data-testid="chat-aside-turn" data-status={turn.status}>
       <div className="chat-aside-question" data-testid="chat-aside-question">{turn.question}</div>
       <div className="chat-aside-answer" data-testid="chat-aside-answer">
         {turn.status === 'asking' && (
           <span className="chat-aside-asking" role="status">
-            <BusyGlyph animation={busyAnimation} color={busyAnimationColor} />
+            <AgentBusyGlyph />
             Answering, without interrupting Claude…
           </span>
         )}

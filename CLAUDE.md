@@ -12,7 +12,7 @@ span main and renderer. Index at the end.
   (`createContainer`, `createServices`) builds every long-lived object; `appService.ts` is a facade.
 - `src/renderer/`: React, no Node. Stores and commands in `state/` are the only code that touches
   `window.apiary`; stores are built with `createIpcStore`.
-- `src/shared/`: types, guards and pure helpers for both sides. `shared/ipc/contract.ts` declares
+- `src/shared/`: types, guards and pure helpers for both sides. `shared/ipc/contract/<area>.ts` declares
   every channel; `ApiaryApi`, the preload bridge and main's handler types derive from it.
 - Tests: `tests/unit`, `tests/integration`, `tests/component` (Chromium, `fakeApiary.ts`),
   `tests/contract` (one spec run on the fake and on real main), `tests/e2e`. See [`tests/CLAUDE.md`](tests/CLAUDE.md).
@@ -28,6 +28,7 @@ span main and renderer. Index at the end.
 | Knowledge (refs, topic digests) | `main/knowledge/` ([CLAUDE.md](src/main/knowledge/CLAUDE.md)) | `shared/domain/residents.ts` | none | `unit/knowledge/`, `integration/knowledge/`, `integration/searchRefs.test.ts` |
 | Chat mode | `main/chat/` ([CLAUDE.md](src/main/chat/CLAUDE.md)) | `shared/domain/chat.ts`, `shared/chatTimeline.ts` | `features/chat/` ([CLAUDE.md](src/renderer/features/chat/CLAUDE.md)), `state/chatStore.ts` | `unit/chat*`, `e2e/transcriptChat.spec.ts`; doc: [chat](docs/architecture/chat.md) |
 | Driving sessions (send, start, watch) | `main/driving/` ([CLAUDE.md](src/main/driving/CLAUDE.md)), `app/drivingContainer.ts` | none | none | `unit/driving/`, `integration/driving/` |
+| Providers (Claude, Antigravity, Codex behind one adapter; their journals) | `main/providers/` ([CLAUDE.md](src/main/providers/CLAUDE.md)), `main/sessions/providerSwitch.ts`, `app/providersContainer.ts` | `shared/domain/provider.ts`, `shared/settings/providers.ts` | `state/providersStore.ts`, `state/providerSwitchStore.ts`, `features/dialogs/ProviderSwitchDialog.tsx`, the agent chip in `features/chat/AgentChip.tsx` | `unit/providers/`, `integration/providerWiring.test.ts`, `e2e/providers.spec.ts`, `tests/agy-compat/` (live, opt-in); doc: [providers](docs/architecture/providers.md) |
 | Claude accounts | `main/accounts/` ([CLAUDE.md](src/main/accounts/CLAUDE.md)) | `shared/domain/accounts.ts` | `state/accountsStore.ts`, `state/accountSwitch.ts`, `features/settings/sections/AccountsSection.tsx` | `unit/accounts/`, `integration/accountLaunch.test.ts`, `e2e/accounts.spec.ts`; [ADR-0020](docs/adr/0020-per-session-accounts-are-linked-config-folders.md) |
 | Locked login keyring (Linux, no display) | `main/keyring/` ([CLAUDE.md](src/main/keyring/CLAUDE.md)), `app/keyringContainer.ts`, `main/remote/safeStorageCipher.ts` | none | none | `unit/keyring/`, `unit/accounts/signIn.test.ts`, `unit/slack/slackStore.test.ts` |
 | Resident agents | `main/residents/` ([CLAUDE.md](src/main/residents/CLAUDE.md)), `main/residents/residentTickets.ts` | `shared/domain/residents.ts` | `state/residentsStore.ts`, `state/residentChat.ts`, `state/residentSettings.ts`, `state/residentPopup.ts`, `features/residents/` ([CLAUDE.md](src/renderer/features/residents/CLAUDE.md)), `features/residents/scout/`, `features/workspace/useOpenSessionRequests.ts` | `unit/residents/`, `integration/residents/`, `component/openSessionRequested.test.tsx`, `component/residentBadge.test.tsx`, `component/residentPopup.test.tsx`; [ADR-0021](docs/adr/0021-resident-agents-get-tools-over-a-token-scoped-local-mcp-server.md) |
@@ -171,8 +172,11 @@ When a check fires, its message names the replacement. The `apiary/*` rules are 
 | A source comment carries a fact that still holds, never history (an Apiary version, a review id); narration and apologies go, the code that needed them is renamed or reshaped | `tests/unit/architecture/commentHistory.test.ts`; the `trim-comments` skill on every agent branch before it merges (`agent-orchestration` review step) | keep the fact, drop the history; `CHANGELOG.md` and git hold the rest |
 | Renderer-only packages are `devDependencies`; one `@keyframes` name; no raw control bytes | `dependencyPlacement`, `cssKeyframes`, `noControlBytes` tests | move the package; rename the animation; write `\u001b` |
 | What a person sees is not broken: no clipped labels, cut-off controls, overlaps, controls side by side off each other's centre line, filled rows that touch, see-through popups, browser-default controls, bullets in chrome; every class used is styled | UI audit (`tests/component/ui/audit.ts`) in every UI scenario; `classesDefined` test; Stop hook (a renderer change needs a scenario) | a scenario in `tests/component/ui/` with `reviewUi`; `npm run ui:review`; `.claude/skills/ui-review/SKILL.md` |
+| Text of any length leaves a popup a sane size, its buttons in reach (an unnamed session's title was its whole first prompt: the layout picker spanned the window, Remove pushed its buttons off the screen) | `title-via-session-title`; UI audit `runaway-text`; `tests/component/longText.test.tsx` and `tests/component/ui/longText.ui.test.tsx` (a new popup that names something joins `LONG_STATES`) | `sessionTitle` from `@shared/sessionTitle`; `NameText` (`ui/NameText.tsx`) for a name in a popup; `tooltip()` from `@shared/text` for a free-text `title=` |
 | An animation that never ends has a still counterpart: no continuous motion when Apiary draws without the GPU (`<html data-motion>`, `src/renderer/state/motion.ts`) | `tests/unit/architecture/reducedMotionCss.test.ts` | a `:root[data-motion="reduced"] <selector> { animation: none; … }` rule beside the animation, keeping a still cue; never a `prefers-reduced-motion` copy |
 | An animation never changes a CSS custom property, which restyles the page on every frame (the orbit animations, a folded pane's glow) | `tests/unit/architecture/compositedAnimations.test.ts` | animate `translate`, `rotate`, `scale` or `opacity`; `BorderGlow` is the pattern for a turning ring |
+| A capability a provider declares is read by the code it should stop (Fork and moving a session were both offered for an agent declared unable to) | `tests/unit/architecture/capabilitiesAreRead.test.ts` | read it where it stops something, in main and on screen, or delete it |
+| Apiary's journals of other agents' conversations have one writer | `one-journal-writer` | `service.conversations` (`trim`, `ensureText`), which also stops a load under way |
 | What a terminal's status means is decided once, for every status (`shell` was read as busy, so a finished session kept spinning) | types: `MEANS` in `shared/domain/pty.ts` is a `Record` of every status; `terminal-status-by-question` | `isReplying`, `isAtPrompt`, `isCutOffByStop` |
 | Each `apiary/*` rule still fires | `tests/unit/architecture/sanctionedRules.test.ts` | add a case for a new rule |
 | A CSS variable a stylesheet uses is defined (by a stylesheet, a theme or code) | `tests/unit/architecture/cssVarsDefined.test.ts` | a token from `styles/00-tokens.css` (`--muted`, `--text`, …) |
@@ -245,8 +249,8 @@ debt, and only shrink.
 
 Generators write stubs that fail until finished, never ones that are green and wrong.
 
-- **An IPC call.** `npm run new -- ipc <name>` adds the contract entry, handler, fake and contract
-  clause stubs. Then fill each: guard and result in `shared/ipc/contract.ts`, the handler (validate,
+- **An IPC call.** `npm run new -- ipc <name> --group <area>` adds the contract entry, handler, fake and contract
+  clause stubs. Then fill each: guard and result in `shared/ipc/contract/<area>.ts`, the handler (validate,
   delegate to a service), the fake (mirror every event main emits), the clause in
   `tests/contract/clauses/<area>.ts`, and a command in `state/`.
 - **A store.** `npm run new -- store <name> --fetch <call> [--event <onCall>]`: `state/<name>Store.ts`
@@ -256,8 +260,9 @@ Generators write stubs that fail until finished, never ones that are green and w
 - **A main service.** `npm run new -- service <name>`: `main/<name>/<name>Service.ts` with injected
   deps. Build it in `createContainer`; add its class to `construct-in-container`.
 - **A setting.** One entry in `SETTINGS` (`shared/settings/schema.ts`): guard, default, range. The
-  type, defaults, merge and fake derive from it. Add the control in `features/settings/`. Changing
-  an existing default also needs a migration ([`src/main/CLAUDE.md`](src/main/CLAUDE.md)).
+  type, defaults, merge and fake derive from it. Add the control in `features/settings/`
+  and its `SettingEntry`, whose `control` the search results draw too. Changing an existing default
+  also needs a migration ([`src/main/CLAUDE.md`](src/main/CLAUDE.md)).
 - **A mirrored (library) preference.** Something that describes the sessions (how they are arranged
   or read) rather than the screen: one entry in `LIBRARY_STATE` (`shared/libraryState.ts`), read with
   `useLibraryState`, written with `updateLibraryState`. A remote window then shows the work

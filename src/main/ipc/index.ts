@@ -42,6 +42,7 @@ import type { ProactiveService } from '../proactive/proactiveService'
 import { slackHandlers } from './handlers/slack'
 import { playbooksHandlers, type PlaybooksIpc } from './handlers/playbooks'
 import { privacyHandlers, type PrivacyIpc } from './handlers/privacy'
+import { providersHandlers } from './handlers/providers'
 import type { SlackBridge } from '../slack/slackBridge'
 import type { ScheduleService } from '../schedule/scheduleService'
 import type { ResidentService } from '../residents/residentService'
@@ -164,6 +165,7 @@ export function registerIpc(
   const proactiveIpc = proactiveHandlers(deps.proactive)
   const playbooksIpc = playbooksHandlers(deps.playbooks)
   const privacyIpc = privacyHandlers(deps.privacy)
+  const providersIpc = providersHandlers({ service })
 
   const handlers: Handlers = {
     ...sessions,
@@ -192,6 +194,7 @@ export function registerIpc(
     ...proactiveIpc,
     ...playbooksIpc,
     ...privacyIpc,
+    ...providersIpc,
   }
   const listeners: Listeners = {
     ...terminals.listeners,

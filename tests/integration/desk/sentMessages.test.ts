@@ -47,7 +47,7 @@ afterEach(async () => {
 /** One run of the driver and its record; a second one reads the same file, as after a restart. */
 function run() {
   const { driving, regentRecord } = createRecordedDriving({
-    paths: { regentSessionsFile: join(home, 'regent-sessions.json') }, proactive: null, service: built.service,
+    paths: { regentSessionsFile: join(home, 'regent-sessions.json') }, proactive: null, service: built.service, mayRead: () => true,
     store: built.store, git: built.git, catalog: built.catalog,
     tabMover: { recentFirst: () => [] }, virtualContents: { list: () => [] },
   })

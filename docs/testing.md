@@ -23,6 +23,18 @@ check whether a dependency bump dropped N-API support before reaching for these.
 See also [tests/CLAUDE.md](../tests/CLAUDE.md) for the current test layers and how to run a single
 test in each, and root CLAUDE.md's "Commands" table for the day-to-day command list.
 
+## Provider checks
+
+- `tests/e2e/providers.spec.ts` drives the built app against `fake-agy.mjs`: a Claude terminal beside an
+  Antigravity chat, and a chat switched with an edited note. Run it with
+  `npm run build && npx playwright test tests/e2e/providers.spec.ts --project=parallel --no-deps`.
+- Every e2e launch writes the fake's path for each provider. `tests/e2e/providerPrograms.ts` checks the
+  settings the launch wrote and the processes it started; a spec that starts a program that is not its fake
+  fails at close, and `tests/unit/providers/providerPrograms.test.ts` proves the check fails on a wrong path.
+- `npm run test:agy-compat` (`tests/agy-compat/`, opt-in, `APIARY_LIVE_AGY=1`): Apiary's readers against the
+  installed `agy`, two short prompts in a scratch folder. It skips, and starts nothing, without the
+  variable. See [providers.md](architecture/providers.md#live-check-testsagy-compat).
+
 ## Test time
 
 Measured with `.claude/skills/prune-tests/measure.mjs` on an M-series Mac (4 performance and 6

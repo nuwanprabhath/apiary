@@ -91,7 +91,7 @@ export class StatusBarRegistry {
     for (const p of this.plugins) {
       if (!this.running.has(p.id)) continue
       try {
-        for (const item of p.items()) out.push({ ...item, pluginId: p.id })
+        for (const item of p.items()) out.push({ ...item, ...(p.provider === undefined ? {} : { provider: p.provider }), pluginId: p.id })
       } catch (e) {
         this.fail(p, 'items', e)
       }

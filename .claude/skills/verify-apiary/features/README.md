@@ -24,3 +24,4 @@ named in each file; when one stops matching, that spec is the place to look firs
 | Proactive Regent | [proactive.md](proactive.md) | `proactive.spec.ts` | `proactive` (consent with all five, an offer answered from the Offers tab), `features-1-113` (the holiday range), `features-1-121` (status commands) |
 | Updates | [updates.md](updates.md) | `update.spec.ts` | `features-1-121` (the banner, the resume switches) |
 | Diagnostics | [diagnostics.md](diagnostics.md) | `settings.spec.ts` | `features-1-121` (logging on, a heap snapshot), `features-1-125` (a window's memory line) |
+| Agent providers | [providers.md](providers.md) | `providers.spec.ts`, `tests/agy-compat/` (opt-in, live) | `features-1-127` (switched on in Settings, a new Antigravity terminal, a restart) |

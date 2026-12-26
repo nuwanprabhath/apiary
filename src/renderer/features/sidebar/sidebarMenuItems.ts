@@ -1,4 +1,5 @@
 import type { SessionId } from '@shared/domain/ids'
+import { canFork } from '@shared/domain/provider'
 import type { ProjectNode, SessionNode } from '@shared/types'
 import type { ContextMenuItem } from '../../ui/contextMenuItem'
 import { flattenTree } from '@shared/treeWalk'
@@ -44,11 +45,11 @@ export function sessionMenuItems(
   // The keyboard-reachable equivalent of dragging it in the Pinned section.
   const pinnedIndex = pinned.indexOf(menu.id)
   return [
-    {
+    ...(session !== undefined && !canFork(session.provider) ? [] : [{
       id: 'fork-session',
       label: 'Fork session',
       run: () => d.onForkSession(menu.id),
-    },
+    }]),
     scheduleMenuItem(menu.id),
     {
       id: 'arrange',

@@ -4,6 +4,8 @@ import { MrRefText, type MrState } from './mrRefText'
 import { createPortal } from 'react-dom'
 import { copyText } from '../state/clipboard'
 import { clampLeft, clampTop, fitsHorizontally, POPOVER_MARGIN } from './popoverPlacement'
+import { NameText } from './NameText'
+import { tooltip } from '@shared/text'
 
 /**
  * A hover card for a sidebar row. Not a `title` attribute: the OS tooltip is slow, system-styled
@@ -120,14 +122,14 @@ export function HoverCard(
       // would unmount the card before a click on its button landed.
       onMouseDown={(e) => { e.stopPropagation() }}
     >
-      <div className="hover-card-title">{title}</div>
+      <NameText className="hover-card-title" text={title} />
       {note !== null && note !== undefined && note !== '' && (
-        <div className="hover-card-note" data-testid="hover-card-note">
+        <div className="hover-card-note" data-testid="hover-card-note" title={tooltip(note)}>
           <MrRefText text={note} statuses={noteMrStatuses ?? {}} />
         </div>
       )}
       <div className="hover-card-row hover-card-path-row">
-        <span className="hover-card-path" data-testid="hover-card-path">{path}</span>
+        <NameText className="hover-card-path" testId="hover-card-path" text={path} />
         <button
           className="hover-card-copy"
           data-testid="hover-card-copy-path"
@@ -144,7 +146,7 @@ export function HoverCard(
       {branch !== null && (
         <div className="hover-card-row">
           <span className="hover-card-label">Branch</span>
-          <span className="hover-card-branch">{branch}</span>
+          <NameText className="hover-card-branch" text={branch} />
           <button
             className="hover-card-copy"
             data-testid="hover-card-copy-branch"
@@ -160,7 +162,7 @@ export function HoverCard(
             <button
               className="hover-card-copy"
               data-testid="hover-card-pull-branch"
-              title={pulling ? 'Pulling…' : `Pull the latest ${branch} (fast-forward only)`}
+              title={pulling ? 'Pulling…' : tooltip(`Pull the latest ${branch} (fast-forward only)`)}
               aria-label={`Pull the latest ${branch}`}
               aria-busy={pulling}
               disabled={pulling}
@@ -177,7 +179,7 @@ export function HoverCard(
       {recordedBranch !== null && recordedBranch !== undefined && (
         <div className="hover-card-row">
           <span className="hover-card-label">Ran on</span>
-          <span className="hover-card-branch hover-card-stale">{recordedBranch}</span>
+          <NameText className="hover-card-branch hover-card-stale" text={recordedBranch} />
         </div>
       )}
       {lastActive !== null && (

@@ -23,6 +23,8 @@ import { usePaneLayout } from './usePaneLayout'
 import { useOpenTabKeys } from './useOpenTabKeys'
 import { useResumeCommands } from './useResumeCommands'
 import { useSessionStarters } from './useSessionStarters'
+import { useProviderSwitching } from './useProviderSwitching'
+import { ProviderSwitchHost } from '../features/dialogs/ProviderSwitchDialog'
 import { useWindowResizers } from './useWindowResizers'
 import { ThemeEffectsLayer, WindowFooter, WindowHeader } from './windowRegions'
 import { dialogHandlers } from './dialogHandlers'
@@ -45,8 +47,14 @@ export function App(): JSX.Element {
     <WorkspaceProvider restored={restored} arrival={arrival}>
       <AppWindow detached={detached} arrival={arrival} restored={restored} />
       <ReferencesRoot />
+      <ProviderSwitching />
     </WorkspaceProvider>
   )
+}
+
+/** The popup that carries a conversation to another agent, and where the new chat then goes. */
+function ProviderSwitching(): JSX.Element {
+  return <ProviderSwitchHost onContinue={useProviderSwitching()} />
 }
 
 /**

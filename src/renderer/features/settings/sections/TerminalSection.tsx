@@ -1,10 +1,9 @@
 import type { JSX } from 'react'
-import type { AppSettingsPayload } from '@shared/api'
-import { SETTINGS } from '@shared/settings/schema'
 import { previewPrompt } from '@shared/promptPreview'
 import { SettingGroup } from '../../../ui/SettingRows'
 import { CheckboxSetting } from '../fields/CheckboxSetting'
 import { NumberSetting } from '../fields/NumberSetting'
+import { type DraftEdit, draftNumber, draftSwitch } from '../controls/draftFields'
 
 /**
  * The path the preview is shown against: a real worktree layout, not the user's own directory.
@@ -13,17 +12,13 @@ import { NumberSetting } from '../fields/NumberSetting'
  */
 const EXAMPLE_PATH = '~/projects/paratoo-fdcp.worktrees/pipeline-issues'
 
-export function TerminalSection(
-  { draft, patch }: { draft: AppSettingsPayload; patch: (fields: Partial<AppSettingsPayload>) => void },
-): JSX.Element {
+export function TerminalSection({ draft, patch }: DraftEdit): JSX.Element {
   const shortens = draft.terminalShortenPath && !draft.terminalMinimalPrompt
   return (
     <>
       <SettingGroup title="Prompt">
         <CheckboxSetting
-          testId="setting-terminal-minimal-prompt"
-          checked={draft.terminalMinimalPrompt}
-          onChange={(checked) => { patch({ terminalMinimalPrompt: checked }) }}
+          {...draftSwitch('terminalMinimalPrompt', { draft, patch })}
           label={<>Minimal prompt: just <code>$</code></>}
           help={(
             <>
@@ -34,22 +29,14 @@ export function TerminalSection(
           )}
         />
         <CheckboxSetting
-          testId="setting-terminal-shorten-path"
-          checked={draft.terminalShortenPath}
-          onChange={(checked) => { patch({ terminalShortenPath: checked }) }}
-          disabled={draft.terminalMinimalPrompt}
+          {...draftSwitch('terminalShortenPath', { draft, patch })}
           label="Shorten the path in the prompt"
           help="A worktree path fills most of a narrow terminal&rsquo;s first line. This keeps only its last few folders and leaves the rest of your prompt alone. One is usually enough."
           dependent={shortens && (
             <>
               <NumberSetting
-                testId="setting-terminal-path-segments"
+                {...draftNumber('terminalPathSegments', { draft, patch })}
                 label="Keep the last"
-                unit="folders"
-                min={SETTINGS.terminalPathSegments.range.min}
-                max={SETTINGS.terminalPathSegments.range.max}
-                value={draft.terminalPathSegments}
-                onChange={(n) => { patch({ terminalPathSegments: n }) }}
               />
               <div className="settings-help settings-preview" data-testid="terminal-path-preview">
                 <code>{previewPrompt(EXAMPLE_PATH, { enabled: draft.terminalShortenPath, segments: draft.terminalPathSegments })}</code>

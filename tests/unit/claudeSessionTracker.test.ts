@@ -169,6 +169,22 @@ describe('ClaudeSessionTracker', () => {
     expect(calls).toBe(1)
   })
 
+  it('carries the other providers’ terminals too, and says when one of them changes', async () => {
+    let status: PtySessionInfo['status'] = 'busy'
+    const changes: string[] = []
+    const tracker = new ClaudeSessionTracker({
+      processes: () => new Map(),
+      others: () => ({ 'new:ag': { sessionId: 'cccccccc-0a4c-485e-ae6c-f3d8719c2ed0', name: null, nameIsUser: false, status } }),
+      onChange: (sessions) => { changes.push(String(sessions['new:ag']?.status)) },
+    })
+    await tracker.poll()
+    await tracker.poll()
+    status = 'idle'
+    await tracker.poll()
+    expect(changes).toEqual(['busy', 'idle'])
+    expect(tracker.current()['new:ag']?.sessionId).toBe('cccccccc-0a4c-485e-ae6c-f3d8719c2ed0')
+  })
+
   it("reads each pty's pid file from its own account's sessions folder", async () => {
     const other = mkdtempSync(join(tmpdir(), 'apiary-sessions-other-'))
     try {

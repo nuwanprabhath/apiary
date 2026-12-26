@@ -38,6 +38,8 @@ const UNREADABLE_LIMIT = 5
 export interface TrackerOptions {
   /** pty id → pid and the `sessions` folder of the account it runs under, for every live TUI pty. */
   processes: () => Map<string, { pid: number; sessionsDir: string }>
+  /** The terminals of other providers whose conversation is known; they have no pid file. */
+  others?: () => Record<string, PtySessionInfo>
   /** Called when any pty's session, name or status changes: the chat view's working line for a
    *  session that runs in its terminal reads the status (`useTerminalBusy`). */
   onChange: (sessions: Record<string, PtySessionInfo>) => void
@@ -84,7 +86,7 @@ export class ClaudeSessionTracker {
   }
 
   private async pollOnce(): Promise<void> {
-    const next: Record<string, PtySessionInfo> = {}
+    const next: Record<string, PtySessionInfo> = { ...this.opts.others?.() }
     const procs = [...this.opts.processes()]
     const reads = await Promise.all(procs.map(([, { pid, sessionsDir }]) => readClaudeSessionState(sessionsDir, pid)))
     const stillUnreadable = new Map<string, number>()

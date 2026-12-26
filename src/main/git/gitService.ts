@@ -13,6 +13,7 @@ import { parseForgeRefUrl, type ForgeRefDetails } from '@shared/domain/forgeRef'
 import { log } from '../log/logger'
 import type { SessionResolver } from '../sessions/sessionResolver'
 import type { TerminalRef } from '@shared/domain/ids'
+import type { SessionStart } from '@shared/domain/provider'
 import type { GitStatus, GitRefs, CheckoutOutcome, FolderWorktree, NewSessionInfo } from '@shared/types'
 import {
   worktreeNameProblem, type GitTarget, type WorktreeCreateOptions, type WorktreeCreateRequest,
@@ -28,8 +29,8 @@ export interface GitServiceDeps {
   forgeRefs: ForgeRefDetailsCache
   /** Re-resolves one folder's project row through git (`SessionCatalog.refreshProject`). */
   refreshProject: (cwd: string) => Promise<void>
-  /** Starts a Claude session in a folder this service derived itself (`TerminalService.newSessionInFolder`). */
-  startSessionIn: (folder: string) => Promise<NewSessionInfo>
+  /** Starts a session in a folder this service derived itself (`TerminalService.newSessionInFolder`). */
+  startSessionIn: (folder: string, start?: SessionStart) => Promise<NewSessionInfo>
   /** How `git` is run to read a folder's remote; tests count the calls. */
   remoteExec?: RemoteExec
   /** Path to the `glab` executable, for anyone whose install is not on PATH (and for tests). */
@@ -47,7 +48,7 @@ export class GitService {
   private readonly forgeRefs: ForgeRefDetailsCache
   private readonly glabPath: string | undefined
   private readonly refreshProject: (cwd: string) => Promise<void>
-  private readonly startSessionIn: (folder: string) => Promise<NewSessionInfo>
+  private readonly startSessionIn: GitServiceDeps['startSessionIn']
   /** Each folder's branch as last seen by `status()`, so plugins need no `git` call of their own. */
   private readonly lastBranch = new Map<string, string | null>()
   private readonly remoteExec: RemoteExec
@@ -254,15 +255,14 @@ export class GitService {
     await this.refreshProject(this.cwdOf(target))
   }
 
-  /** Starts a new Claude session in the worktree that has `branch`. */
-  async newSessionInWorktree(target: GitTarget, branch: string): Promise<NewSessionInfo> {
-    return this.startSessionIn(await this.requireWorktreeFor(target, branch))
+  async newSessionInWorktree(target: GitTarget, branch: string, start?: SessionStart): Promise<NewSessionInfo> {
+    return this.startSessionIn(await this.requireWorktreeFor(target, branch), start)
   }
 
   /** New worktree, then a Claude session in it — Apiary's "open" for a fresh worktree. The path
    *  comes back from git, never from the renderer, which is what makes starting a session in it safe. */
-  async createWorktreeSession(path: string, request: WorktreeCreateRequest): Promise<NewSessionInfo> {
-    return this.startSessionIn(await this.createWorktree(path, request))
+  async createWorktreeSession(path: string, request: WorktreeCreateRequest, start?: SessionStart): Promise<NewSessionInfo> {
+    return this.startSessionIn(await this.createWorktree(path, request), start)
   }
 
   /** What `WorktreeConflict.choices` offers, for a checkout refused in `cwd`. */
@@ -359,7 +359,8 @@ export class GitService {
   }
 }
 
-function realPathOrSelf(path: string): string {
+/** The path with its links followed, or as it is written when nothing is there. */
+export function realPathOrSelf(path: string): string {
   try {
     return realpathSync(path)
   } catch {

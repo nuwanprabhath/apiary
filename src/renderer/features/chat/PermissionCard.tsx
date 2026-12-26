@@ -4,6 +4,7 @@ import { describeTool } from '@shared/chatTimeline'
 import { ASK_USER_QUESTION, isAskInput } from '@shared/askQuestion'
 import { focusAskedFor, focusUnlessTyping } from '../../ui/focusUnlessTyping'
 import { QuestionCard } from './QuestionCard'
+import { useAgentName } from '../../ui/message/MessageRow'
 
 /**
  * Claude asking to use a tool, in the conversation where it asked — the extension's permission
@@ -22,6 +23,7 @@ export function PermissionCard(
 function ToolPermissionCard(
   { request, onDecide }: { request: ChatPermissionRequest; onDecide: (decision: ChatDecision) => void },
 ): JSX.Element {
+  const agent = useAgentName()
   const described = describeTool(request.toolName, request.input)
   const [denying, setDenying] = useState(false)
   const [reason, setReason] = useState('')
@@ -43,7 +45,7 @@ function ToolPermissionCard(
             className="chat-permission-reason"
             data-testid="chat-permission-reason"
             ref={focusAskedFor}
-            placeholder="Tell Claude what to do instead (optional)"
+            placeholder={`Tell ${agent} what to do instead (optional)`}
             value={reason}
             onChange={(e) => { setReason(e.target.value) }}
           />

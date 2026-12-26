@@ -70,7 +70,7 @@ const claudeActionsStore = createIpcStore<ReadonlyMap<string, string>>({
   initial: new Map(),
   equal: sameActions,
   fetch: async () => {
-    const running = (await currentActiveTabs()).filter((t) => t.status === 'running').map((t) => t.key)
+    const running = (await currentActiveTabs()).filter((t) => t.status === 'running' && t.provider === 'claude').map((t) => t.key)
     if (running.length === 0) return new Map()
     return new Map((await window.apiary.petClaudeActions(running)).map((a) => [a.key, a.action]))
   },

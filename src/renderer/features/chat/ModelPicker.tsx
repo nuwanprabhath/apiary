@@ -1,12 +1,18 @@
-import { type JSX, useLayoutEffect } from 'react'
+import { type JSX, use, useLayoutEffect } from 'react'
 import {
-  CHAT_EFFORTS, CHAT_EFFORT_LABELS, CHAT_MODELS, modelLabel, runningModelEntry,
+  CHAT_EFFORT_LABELS, CHAT_MODELS, modelLabel, runningModelEntry,
   type ChatEffort, type ChatModelInfo,
 } from '@shared/domain/chat'
+import type { ProviderId } from '@shared/domain/ids'
+import { useProviderInfo } from '../../state/providersStore'
 import { CheckIcon, ContextRingIcon } from '../../ui/icons'
 import { Menu } from '../../ui/Menu'
+import { AgentContext } from '../../ui/message/MessageRow'
 import { POPOVER_MARGIN } from '../../ui/popoverPlacement'
 import { usePopover } from './usePopover'
+
+/** What the picker lists before the chat has said: the names every claude knows. Another agent's list comes from it. */
+const ALIASES: Record<ProviderId, readonly ChatModelInfo[] | null> = { claude: CHAT_MODELS, antigravity: null, codex: null }
 
 interface Props {
   /** The model running (or, before the chat starts, the one picked to start with). */
@@ -26,10 +32,12 @@ interface Props {
  */
 export function ModelPicker({ model, effort, models, onModel, onEffort }: Props): JSX.Element {
   const { open, setOpen, root } = usePopover()
-  const list = models ?? CHAT_MODELS
+  const { provider } = use(AgentContext)
+  const info = useProviderInfo(provider)
+  const list = models ?? ALIASES[provider] ?? info.models ?? []
   const current = model === null ? undefined : runningModelEntry(model, list)
-  // Effort levels: the running model's own, or every level before claude has said.
-  const efforts: readonly ChatEffort[] = models === null ? CHAT_EFFORTS : current?.efforts ?? []
+  // Effort levels: the running model's own, or every level the agent has before it has said.
+  const efforts: readonly ChatEffort[] = models === null ? info.capabilities.chat?.efforts ?? [] : current?.efforts ?? []
   // The menu opens from the button's left edge and the pane clips it, so once open it slides left
   // by just what keeps it inside the pane (its width is capped at the message box's in CSS).
   useLayoutEffect(() => {

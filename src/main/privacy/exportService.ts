@@ -1,13 +1,17 @@
+import { readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { errorMessage } from '@shared/errors'
 import type { ResidentMessage } from '@shared/domain/residents'
 import { ensurePrivateDir, writePrivateText } from '../fs/atomicWrite'
 import { log } from '../log/logger'
+import { journalFilesIn } from './retentionSweeper'
 
 export interface ExportServiceDeps {
   /** Main's folder dialog; null when the person cancelled. */
   pickFolder: () => Promise<string | null>
   now: () => number
+  /** Where Apiary's journals of non-Claude chats are; null where this build keeps none. */
+  journals: string | null
   /** Every digest topic; null when this build has no digests. */
   digests: (() => { sessionId: string; topic: unknown }[]) | null
   residents: () => {
@@ -40,12 +44,25 @@ escalations.json    What your sessions escalated to Regent, with the answers.
 regent-sessions.json  The sessions Regent watches on its own, and the start of each message it sent
                     to a session with what became of it.
 settings.json       Your Apiary settings.
+journals/<agent>/   Apiary's own copies of your chats with agents other than Claude Code: your
+                    messages, the replies, thinking and tool calls with their results.
 
 Not included: your Claude Code transcripts (they are Claude Code's, under ~/.claude), the search
 index (rebuilt from those transcripts), and any token or password.
 `
 
 const asJsonText = (data: unknown): string => `${JSON.stringify(data, null, 2)}\n`
+
+function copyJournals(from: string, to: string): void {
+  for (const { provider, slug, name, file } of journalFilesIn(from)) {
+    let folder = to
+    for (const part of ['journals', provider, slug]) {
+      folder = join(folder, part)
+      ensurePrivateDir(folder)
+    }
+    writePrivateText(join(folder, name), readFileSync(file, 'utf8'))
+  }
+}
 
 /** Writes `apiary-export-<date>/` where the person chooses; files 0600, folders 0700. */
 export function createExportService(deps: ExportServiceDeps): { export(): Promise<string | null> } {
@@ -56,6 +73,7 @@ export function createExportService(deps: ExportServiceDeps): { export(): Promis
       const dir = join(parent, `apiary-export-${new Date(deps.now()).toISOString().slice(0, 10)}`)
       ensurePrivateDir(dir)
       writePrivateText(join(dir, 'digests.json'), asJsonText(deps.digests?.() ?? []))
+      if (deps.journals !== null) copyJournals(deps.journals, dir)
       const residents = deps.residents()
       for (const r of residents) {
         const space = join(dir, 'residents', r.id)

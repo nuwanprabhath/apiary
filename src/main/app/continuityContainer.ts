@@ -6,6 +6,7 @@ import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { ChatService } from '../chat/chatService'
 import type { ClaudeSessionTracker } from '../claude/claudeSessionTracker'
 import { ContinuityService } from '../continuity/continuityService'
+import { claudeJobsOnly } from '../continuity/interruptedWork'
 export { cliContinuity } from '../continuity/continuityFiles'
 import type { KnowledgeService } from '../knowledge/knowledgeService'
 import type { PtyManager } from '../pty/ptyManager'
@@ -48,6 +49,7 @@ export function createContinuity(o: {
       has: (id) => pty.has(id),
       screen: (id) => pty.screen(id),
       lastOutputAt: (id) => pty.lastOutputAt(id),
+      providerOf: (id) => pty.providerOf(id),
     },
     sessionOf: (ptyId) => o.tracker.current()[ptyId]?.sessionId ?? null,
     isSession: (id) => o.store.getSession(id) !== null,
@@ -57,10 +59,10 @@ export function createContinuity(o: {
       return folder !== null && existsSync(folder)
     },
     backgroundTasks: o.backgroundTasks,
-    scheduledJobs: {
+    scheduledJobs: claudeJobsOnly((id) => o.store.providers.providerOf(asSessionId(id)), {
       read: (id, now) => o.knowledge.liveJobs(id, now),
       lastKnown: (id, now) => o.knowledge.lastKnownJobs(id, now),
-    },
+    }),
     chats: () => chat.runningStates(),
     residents: () => o.residents().inFlight(),
     settings: () => {

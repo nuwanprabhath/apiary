@@ -20,7 +20,7 @@ function setup(o: { chat?: boolean } = {}) {
   const deps = {
     chat: {
       state: vi.fn((id: typeof S) => (o.chat === true ? { ...emptyChatState(id), status: 'idle' as const } : null)),
-      start: vi.fn(), startNew: vi.fn(), startFork: vi.fn(), send: vi.fn(), interrupt: vi.fn(), respond: vi.fn(),
+      start: vi.fn(), startNew: vi.fn(), startIn: vi.fn(), startFork: vi.fn(), send: vi.fn(), interrupt: vi.fn(), respond: vi.fn(),
       terminalBusy: vi.fn(async () => ({ busy: false, backgroundTasks: 0 })), onState: vi.fn(() => () => {}),
     },
     typeIntoTerminal: vi.fn(async () => {}), typeKey: vi.fn((_id: string, _keys: string) => {}),

@@ -22,6 +22,18 @@ export function oneLine(s: string, max: number): string {
   return s.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/>/g, '›').slice(0, max)
 }
 
+/** At most `max` characters, the last an ellipsis when something was cut; never half of a two-part character. */
+export function clip(text: string, max: number): string {
+  if (text.length <= max) return text
+  return `${text.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '').trimEnd()}…`
+}
+
+/** The longest text a native tooltip carries: past this it is a wall over the window that nothing can scroll. */
+export const TOOLTIP_MAX = 500
+
+/** Free text (a prompt, a command, a summary) for a `title=` attribute, its line breaks kept. */
+export const tooltip = (text: string): string => clip(text, TOOLTIP_MAX)
+
 /** A session title as a tool answer names it: its first line, cut to 80 characters with `…`. A title can be a whole prompt. */
 export function titleShown(title: string): string {
   const first = title.split(/\r?\n/).find((l) => l.trim() !== '')?.trim() ?? ''

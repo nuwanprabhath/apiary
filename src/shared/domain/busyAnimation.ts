@@ -1,4 +1,5 @@
 import type { Guard } from '../ipc/guards'
+import type { ProviderId } from './ids'
 
 /**
  * The animation beside "Claude is working", and its colour: the choices, declared once.
@@ -41,4 +42,29 @@ export const isBusyColorId: Guard<BusyColorId> = (v): v is BusyColorId => BUSY_C
 export function busyColorFor(animation: BusyAnimationId, color: BusyColorId): BusyColorId {
   const offered = BUSY_ANIMATIONS[animation].colors
   return offered.includes(color) ? color : offered[0]
+}
+
+/** How a provider's chat looks at work, in the manner of its own CLI. */
+export interface ProviderBusy {
+  /** `chosen` draws the person's animation; any other glyph is the agent's own, whatever they chose. */
+  glyph: 'chosen' | 'braille'
+  /** While it works, one picked per few seconds. */
+  workingWords: readonly [string, ...string[]]
+  /** Over a finished turn ("Brewed for 33s"). */
+  doneWords: readonly [string, ...string[]]
+}
+
+const CLAUDE_BUSY: ProviderBusy = {
+  glyph: 'chosen',
+  workingWords: [
+    'Thinking', 'Pondering', 'Noodling', 'Percolating', 'Mulling', 'Brewing', 'Tinkering', 'Puzzling',
+    'Wrangling', 'Conjuring', 'Simmering', 'Musing', 'Cogitating', 'Churning', 'Spelunking', 'Whirring',
+  ],
+  doneWords: ['Brewed', 'Baked', 'Churned', 'Cogitated', 'Cooked', 'Crunched', 'Mulled', 'Percolated', 'Simmered', 'Worked'],
+}
+
+export const PROVIDER_BUSY: Record<ProviderId, ProviderBusy> = {
+  claude: CLAUDE_BUSY,
+  antigravity: { glyph: 'braille', workingWords: ['Generating'], doneWords: ['Worked'] },
+  codex: CLAUDE_BUSY,
 }

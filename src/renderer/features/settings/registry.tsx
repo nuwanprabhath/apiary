@@ -1,8 +1,8 @@
 import type { JSX } from 'react'
-import type { PluginInfoPayload, UpdateStatusPayload } from '@shared/api'
 import type { NewSessionInfo } from '@shared/types'
 import { AccountsSection } from './sections/AccountsSection'
-import type { SettingsDraft } from '../../state/settingsStore'
+import { ProvidersSection } from './sections/ProvidersSection'
+import type { SettingsView } from './controls/ownControls'
 import { SessionsSection } from './sections/SessionsSection'
 import { SearchSection } from './sections/SearchSection'
 import { SidebarSection } from './sections/SidebarSection'
@@ -24,19 +24,11 @@ import { DiagnosticsSection } from './sections/DiagnosticsSection'
  * props — and `registry.ts` wires the full bag down to it, rather than every section's signature
  * having to agree on one shape.
  */
-interface SectionProps {
-  draft: SettingsDraft
-  patch: (fields: Partial<SettingsDraft>) => void
-  update: UpdateStatusPayload | null
-  plugins: PluginInfoPayload[]
+interface SectionProps extends SettingsView {
   indexed: number | null
   notesIndexed: number
-  rebuilding: boolean
-  onRebuild: () => void
   /** A login session an account started: the window opens it as a tab. */
   onLoginStarted: (info: NewSessionInfo) => void
-  /** The work machine's name while the dialog edits its settings from a remote window; null on this machine's. */
-  machineHost: string | null
   onOpenSection: (id: string) => void
   /** The playbook whose editor Playbooks opens on arrival, or null. */
   openPlaybook: string | null
@@ -66,6 +58,8 @@ export interface Section {
    * and badge) are the work machine's, so this machine's are managed from one of its own windows.
    */
   machineOnly?: true
+  /** Only where more than one provider can be switched on: with one there is nothing to choose. */
+  needsProviderChoice?: true
 }
 
 export const SECTIONS: Section[] = [
@@ -162,6 +156,16 @@ export const SECTIONS: Section[] = [
     label: 'General',
     blurb: 'The claude it runs, how chats behave, its windows, and remote access.',
     Component: ({ draft, patch, machineHost }) => <GeneralSection draft={draft} patch={patch} machineHost={machineHost} />,
+  },
+  {
+    id: 'providers',
+    group: 'app',
+    // Main's provider calls are `remote`: a remote window shows and edits the work machine's.
+    machineOnly: true,
+    needsProviderChoice: true,
+    label: 'Providers',
+    blurb: 'The agents Apiary runs, and which one new sessions use.',
+    Component: ({ draft, patch, onOpenSection }) => <ProvidersSection draft={draft} patch={patch} onOpenSection={onOpenSection} />,
   },
   {
     id: 'accounts',

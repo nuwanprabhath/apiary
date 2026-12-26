@@ -5,7 +5,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stubAccounts, WORK } from '../fixtures/launchAccounts'
-import { TerminalService } from '../../src/main/terminals/terminalService'
+import type { NewSessionInfo } from '@shared/types'
+import { TerminalService, type TerminalServiceDeps } from '../../src/main/terminals/terminalService'
+import { claudeAdapterStub } from '../fixtures/claudeAdapterStub'
 import { WorktreeResolver } from '../../src/main/git/worktreeResolver'
 import { SessionResolver } from '../../src/main/sessions/sessionResolver'
 import type { PtyManager, SpawnOptions } from '../../src/main/pty/ptyManager'
@@ -17,6 +19,17 @@ const worktrees = new WorktreeResolver({ exec: async () => { throw new Error('no
 const SID = '11111111-1111-1111-1111-111111111111'
 const NO_PLAYBOOKS = { prepare: () => Promise.resolve(null) }
 
+/** Every session and start here is Claude's. */
+function claudeOnly(claudeBin?: () => string | null): Pick<TerminalServiceDeps, 'providers' | 'conversations' | 'startChat' | 'chatOpening'> {
+  const claude = claudeAdapterStub(claudeBin)
+  return {
+    providers: { forStart: () => claude, ofSession: () => claude, requireEnabled: () => {} },
+    conversations: { terminalStarting: () => {}, requireFree: async () => {}, markUsedInTerminal: () => {}, terminalSession: () => null },
+    startChat: async () => { throw new Error('no chat here') },
+    chatOpening: () => false,
+  }
+}
+
 /** A narrow fake of just the `PtyManager` surface `TerminalService` calls. `write` is returned
  *  alongside rather than left on the `PtyManager`-typed object, so a caller that wants to assert
  *  on it does not trigger eslint's `unbound-method` check for pulling a method off a typed value. */
@@ -27,6 +40,7 @@ function fakePty(running: Set<string> = new Set()): { pty: PtyManager; spawned: 
   const pty = {
     has: (id: string) => running.has(id),
     getCwd: () => undefined,
+    tuiProcesses: () => new Map(),
     spawn: (opts: SpawnOptions) => { spawned.push(opts); running.add(opts.id) },
     killAndWait: async (id: string) => { running.delete(id); killed.push(id) },
     sizeOf: () => ({ cols: 132, rows: 40 }),
@@ -63,7 +77,7 @@ describe('TerminalService', () => {
     it('attaches instead of spawning when the pty is already live', async () => {
       const { pty, spawned } = fakePty(new Set([SID]))
       const store = fakeStore({ sessions: { [SID]: { sessionId: SID, cwd: realDir } as StoredSession } })
-      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS })
+      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS, ...claudeOnly() })
       await terminals.resume(SID)
       expect(spawned).toHaveLength(0)
     })
@@ -72,7 +86,7 @@ describe('TerminalService', () => {
       const { pty, spawned } = fakePty()
       const session = { sessionId: SID, cwd: realDir } as StoredSession
       const store = fakeStore({ sessions: { [SID]: session } })
-      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS })
+      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS, ...claudeOnly() })
       await terminals.resume(SID)
       expect(spawned).toHaveLength(1)
       expect(spawned[0]).toMatchObject({ id: SID, cwd: realDir, tui: true })
@@ -82,7 +96,7 @@ describe('TerminalService', () => {
     it('resumes a session started from "+" under the new-session pty its tabs still show, and refuses any other id', async () => {
       const { pty, spawned } = fakePty()
       const store = fakeStore({ sessions: { [SID]: { sessionId: SID, cwd: realDir } as StoredSession } })
-      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS })
+      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS, ...claudeOnly() })
       const pending = asPtyId('new:22222222-2222-2222-2222-222222222222')
       await terminals.resume(SID, pending)
       expect(spawned).toHaveLength(1)
@@ -95,7 +109,7 @@ describe('TerminalService', () => {
     it('throws when the session cwd no longer exists', async () => {
       const store = fakeStore({ sessions: { [SID]: { sessionId: SID, cwd: '/not/a/real/path' } as StoredSession } })
       const { pty } = fakePty()
-      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS })
+      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS, ...claudeOnly() })
       await expect(terminals.resume(SID)).rejects.toThrow('no longer exists')
     })
   })
@@ -104,7 +118,7 @@ describe('TerminalService', () => {
     it('attaches instead of spawning when the shell pty already exists', async () => {
       const store = fakeStore({ sessions: { [SID]: { sessionId: SID, cwd: realDir } as StoredSession } })
       const { pty, spawned } = fakePty(new Set([`shell:${SID}:1`]))
-      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS })
+      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS, ...claudeOnly() })
       await terminals.openShell(asSessionId(SID), '1')
       expect(spawned).toHaveLength(0)
     })
@@ -112,7 +126,7 @@ describe('TerminalService', () => {
     it('spawns a login shell in the resolved cwd', async () => {
       const store = fakeStore({ sessions: { [SID]: { sessionId: SID, cwd: realDir } as StoredSession } })
       const { pty, spawned } = fakePty()
-      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS })
+      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS, ...claudeOnly() })
       await terminals.openShell(asSessionId(SID), '1')
       expect(spawned[0]).toMatchObject({ id: `shell:${SID}:1`, cwd: realDir, command: 'exec "$SHELL" -l' })
     })
@@ -122,7 +136,7 @@ describe('TerminalService', () => {
     it('spawns a fork under a new pending pty id, labelled from the original', async () => {
       const store = fakeStore({ sessions: { [SID]: { sessionId: SID, cwd: realDir, title: 'My Session' } as StoredSession } })
       const { pty, spawned } = fakePty()
-      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS })
+      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS, ...claudeOnly() })
       const info = await terminals.forkSession(SID)
       expect(info.cwd).toBe(realDir)
       expect(info.ptyId.startsWith('new:')).toBe(true)
@@ -132,7 +146,7 @@ describe('TerminalService', () => {
     it('throws when the original session cwd no longer exists', async () => {
       const store = fakeStore({ sessions: { [SID]: { sessionId: SID, cwd: '/gone' } as StoredSession } })
       const { pty } = fakePty()
-      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS })
+      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS, ...claudeOnly() })
       await expect(terminals.forkSession(SID)).rejects.toThrow('no longer exists')
     })
   })
@@ -142,7 +156,7 @@ describe('TerminalService', () => {
       const store = fakeStore({ sessions: { [SID]: { sessionId: SID, cwd: realDir } as StoredSession } })
       const fake = fakePty(running)
       const terminals = new TerminalService({
-        pty: fake.pty, resolver: new SessionResolver({ store, pty: fake.pty }), store, worktrees, accounts, homeDir: realDir, playbooks,
+        pty: fake.pty, resolver: new SessionResolver({ store, pty: fake.pty }), store, worktrees, accounts, homeDir: realDir, playbooks, ...claudeOnly(),
       })
       return { terminals, accounts, ...fake }
     }
@@ -166,7 +180,7 @@ describe('TerminalService', () => {
       const forked = vi.fn()
       const terminals = new TerminalService({
         pty: fake.pty, resolver: new SessionResolver({ store, pty: fake.pty }), store, worktrees, accounts: stubAccounts(), homeDir: realDir,
-        playbooks: NO_PLAYBOOKS, launchPolicy: (id) => launchPolicy(id), forked,
+        playbooks: NO_PLAYBOOKS, launchPolicy: (id) => launchPolicy(id), forked, ...claudeOnly(),
       })
       await terminals.resume(SID)
       await terminals.respawn(asSessionId(SID))
@@ -223,7 +237,7 @@ describe('TerminalService', () => {
       const fake = fakePty(running)
       const terminals = new TerminalService({
         pty: fake.pty, resolver: new SessionResolver({ store, pty: fake.pty }), store, worktrees, accounts: stubAccounts(), homeDir: realDir,
-        playbooks: { prepare: (cwd, key) => playbooks.prepare(cwd, key) },
+        playbooks: { prepare: (cwd, key) => playbooks.prepare(cwd, key) }, ...claudeOnly(),
       })
       return { terminals, ...fake }
     }
@@ -279,7 +293,7 @@ describe('TerminalService', () => {
     it('throws when the folder does not exist', async () => {
       const store = fakeStore({})
       const { pty } = fakePty()
-      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS })
+      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS, ...claudeOnly() })
       await expect(terminals.newSessionInFolder('/definitely/not/real')).rejects.toThrow('does not exist')
     })
   })
@@ -288,7 +302,7 @@ describe('TerminalService', () => {
     it('defaults to null, and setClaudeBin changes what resume() spawns', async () => {
       const store = fakeStore({ sessions: { [SID]: { sessionId: SID, cwd: realDir } as StoredSession } })
       const { pty, spawned } = fakePty()
-      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS })
+      const terminals: TerminalService = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS, ...claudeOnly(() => terminals.getClaudeBin()) })
       expect(terminals.getClaudeBin()).toBeNull()
       terminals.setClaudeBin('/opt/claude')
       expect(terminals.getClaudeBin()).toBe('/opt/claude')
@@ -301,14 +315,14 @@ describe('TerminalService', () => {
     it('throws when the pty is not running', async () => {
       const { pty } = fakePty()
       const store = fakeStore({})
-      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS })
+      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS, ...claudeOnly() })
       await expect(terminals.sendPrompt('nope', 'hello')).rejects.toThrow('not running')
     })
 
     it('writes a bracketed paste followed by a carriage return', async () => {
       const { pty, write } = fakePty(new Set(['p1']))
       const store = fakeStore({})
-      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS })
+      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS, ...claudeOnly() })
       await terminals.sendPrompt('p1', 'hello world')
       expect(write).toHaveBeenCalledWith('p1', '\x1b[200~hello world\x1b[201~')
       expect(write).toHaveBeenCalledWith('p1', '\r')
@@ -317,9 +331,66 @@ describe('TerminalService', () => {
     it('does nothing for an empty (whitespace-only) prompt', async () => {
       const { pty, write } = fakePty(new Set(['p1']))
       const store = fakeStore({})
-      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS })
+      const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS, ...claudeOnly() })
       await terminals.sendPrompt('p1', '   \n  ')
       expect(write).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('one live surface', () => {
+  let folder: string
+  beforeEach(() => { folder = mkdtempSync(join(tmpdir(), 'apiary-surface-')) })
+  afterEach(() => { rmSync(folder, { recursive: true, force: true }) })
+
+  function service(over: Partial<TerminalServiceDeps>) {
+    const { pty, spawned, killed } = fakePty()
+    const store = fakeStore({ sessions: { [SID]: { sessionId: SID, cwd: folder } as StoredSession } })
+    const terminals = new TerminalService({
+      pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: folder, playbooks: NO_PLAYBOOKS,
+      ...claudeOnly(), ...over,
+    })
+    return { terminals, spawned, killed }
+  }
+
+  it('no terminal starts on a session whose chat is opening', async () => {
+    const { terminals, spawned, killed } = service({ chatOpening: (id) => id === SID })
+    await expect(terminals.resume(SID)).rejects.toThrow('chat is being opened')
+    await expect(terminals.respawn(asSessionId(SID))).rejects.toThrow('chat is being opened')
+    expect([spawned, killed]).toEqual([[], []])
+  })
+
+  it('a new chat waits for the starts asked for before it, and holds up none after it', async () => {
+    const lookups: Array<() => void> = []
+    const answered: string[] = []
+    const startChat = vi.fn(() => new Promise<NewSessionInfo>(() => {}))
+    const inOrder = Object.assign(Object.create(worktrees) as WorktreeResolver, {
+      resolveProject: async () => ({ path: folder, repoRoot: null, isWorktree: false, branch: null, exists: true }),
+    })
+    const { terminals } = service({
+      worktrees: inOrder, startChat, playbooks: { prepare: () => new Promise((resolve) => { lookups.push(() => { resolve(null) }) }) },
+    })
+    const first = terminals.newSessionInFolder(folder).then(() => { answered.push('first') })
+    void terminals.newSessionInFolder(folder, { surface: 'chat' })
+    const last = terminals.newSessionInFolder(folder).then(() => { answered.push('last') })
+    await vi.waitFor(() => { expect(lookups).toHaveLength(1) })
+    expect(startChat).not.toHaveBeenCalled()
+    lookups[0]?.()
+    await vi.waitFor(() => { expect(lookups).toHaveLength(2) })
+    expect(startChat).toHaveBeenCalledTimes(1)
+    lookups[1]?.()
+    await Promise.all([first, last])
+    expect(answered).toEqual(['first', 'last'])
+  })
+
+  it('known conversations are noted before the process starts', async () => {
+    const order: string[] = []
+    let running = (): number => 0
+    const conversations = { ...claudeOnly().conversations, terminalStarting: () => { order.push(`noted with ${String(running())} running`) } }
+    const { terminals, spawned } = service({ conversations })
+    running = () => spawned.length
+    await terminals.newSessionInFolder(folder)
+    expect(order).toEqual(['noted with 0 running'])
+    expect(spawned).toHaveLength(1)
   })
 })

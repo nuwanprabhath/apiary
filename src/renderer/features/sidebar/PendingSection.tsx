@@ -1,6 +1,10 @@
 import type { PtyId } from '@shared/domain/ids'
 import type { JSX } from 'react'
 import { CloseIcon } from '../../ui/icons'
+import { useSeveralProviders } from '../../state/providersStore'
+import { ProviderBadge } from '../../ui/ProviderBadge'
+import { useWorkspaceSelector } from '../workspace'
+import { tooltip } from '@shared/text'
 
 /** A new-session pty still awaiting its first JSONL, listed so it stays reachable while it resolves. */
 export interface PendingSessionSummary {
@@ -20,6 +24,8 @@ export function PendingSection({ pending, onSelect, onStop }: {
   /** The row's stop button. */
   onStop?: (ptyId: PtyId) => void
 }): JSX.Element {
+  const several = useSeveralProviders()
+  const starting = useWorkspaceSelector((s) => s.pending)
   return (
     <section className="pending-section" data-testid="pending-section">
       <div
@@ -36,9 +42,10 @@ export function PendingSection({ pending, onSelect, onStop }: {
               className="session-row"
               data-testid="pending-session-item"
               onClick={() => onSelect(p.ptyId)}
-              title={p.cwd}
+              title={tooltip(p.cwd)}
             >
               <span className="live-dot" aria-label="running" />
+              {several && <ProviderBadge provider={starting.get(p.ptyId)?.provider ?? 'claude'} />}
               <span className="session-title">New session &middot; {p.label}</span>
             </button>
             {onStop !== undefined && (

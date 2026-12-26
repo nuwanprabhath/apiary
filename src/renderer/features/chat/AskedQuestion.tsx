@@ -1,5 +1,6 @@
 import { type JSX, memo, useMemo } from 'react'
 import { answersInResult, askQuestionsOf, type AskInput } from '@shared/askQuestion'
+import { useAgentName } from '../../ui/message/MessageRow'
 
 /**
  * A question Claude asked, as the conversation records it. While the session's own chat is asking,
@@ -14,6 +15,7 @@ export const AskedQuestion = memo(function AskedQuestion({ input, result, onShow
   /** The session's chat is asking it now, with its own card. */
   asking: boolean
 }): JSX.Element | null {
+  const agent = useAgentName()
   const questions = useMemo(() => askQuestionsOf(input), [input])
   const answers = useMemo(() => (result === null ? {} : answersInResult(input, result.content)), [input, result])
   if (result === null && asking) return null
@@ -45,7 +47,7 @@ export const AskedQuestion = memo(function AskedQuestion({ input, result, onShow
         })}
         {result === null && onShowTerminal !== null && (
           <div className="chat-asked-foot">
-            <span className="muted">Claude is waiting for your answer in the terminal.</span>
+            <span className="muted">{agent} is waiting for your answer in the terminal.</span>
             <button type="button" className="btn primary small" data-testid="chat-asked-open" onClick={onShowTerminal}>
               Answer in the terminal
             </button>

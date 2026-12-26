@@ -13,7 +13,7 @@ import { askForKeyring, createKeyring } from './app/keyringContainer'
 import { joinBackground, openRemoteHost } from './app/openRemote'
 import { handOverToInstalled } from './app/handOver'
 import { restoreWindows } from './app/restoreWindows'
-import { createAutoImport } from './app/autoImport'
+import { createAutoImport, rescanProviders } from './app/autoImport'
 import { readsClaudeKeychain, resolveConfigRoot } from './app/config'
 import { createContainer } from './app/container'
 import { startBackgroundWork } from './app/backgroundWork'
@@ -188,8 +188,13 @@ let petService: PetService | null = null
 let resetTheme: (route: string) => void = () => {}
 // Every window, so a background window's sidebar is not stale.
 const setAutoImportInterval = createAutoImport(() => {
-  const refresh = service?.refresh().then(() => broadcast(IPC.treeChanged, { sessions: null }))
-  if (refresh) fireAndForget(refresh, 'auto-import')
+  const from = service
+  if (from === null) return
+  rescanProviders({
+    refresh: () => from.refresh(),
+    discover: () => from.conversations.discover(),
+    changed: () => { broadcast(IPC.treeChanged, { sessions: null }) },
+  })
 })
 
 /**

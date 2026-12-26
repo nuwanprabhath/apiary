@@ -21,13 +21,14 @@ export function createRegentRecord(o: {
   store: Pick<SessionStore, 'getSession'>
   chat: SentMessagesDeps['chat']
   transcript: SentMessagesDeps['transcript']
+  mayRead: SentMessagesDeps['mayRead']
   /** Shows the messages on Regent's Activity tab, with the rest of what every window hears of Regent; null in a test without it. */
   proactive: Pick<ProactiveService, 'setSentMessages' | 'changed'> | null
 }): RegentRecordParts {
   const store = new RegentRecordStore(o.paths.regentSessionsFile)
   const watches = new AloneWatches(store)
   const messages = new SentMessages({
-    store, chat: o.chat, transcript: o.transcript, titleOf: sessionTitleFrom(o.store), changed: () => { o.proactive?.changed() },
+    store, chat: o.chat, transcript: o.transcript, titleOf: sessionTitleFrom(o.store), mayRead: o.mayRead, changed: () => { o.proactive?.changed() },
   })
   o.proactive?.setSentMessages(() => messages.shown())
   return {
@@ -49,7 +50,7 @@ export interface RecordedDriving {
 /** The session driver with the record of what became of each message it sends. */
 export function createRecordedDriving(
   o: Omit<Parameters<typeof createDriving>[0], 'sent' | 'chat' | 'sendPrompt' | 'pty' | 'turns'>
-    & Pick<Parameters<typeof createRegentRecord>[0], 'paths' | 'proactive'>
+    & Pick<Parameters<typeof createRegentRecord>[0], 'paths' | 'proactive' | 'mayRead'>
     & { service: Pick<AppService, 'chat' | 'pty' | 'sendPrompt' | 'transcript'>; turns?: Omit<TerminalTurnSources, 'transcript'> },
 ): RecordedDriving {
   const { service, turns, ...rest } = o

@@ -66,14 +66,14 @@ export function SettingRow(
   )
 }
 
-/** A native checkbox drawn as the app's switch. */
+/** A native checkbox drawn as the app's switch. `name` is for one outside its setting's `<label>`. */
 export function SwitchBox(
-  { testId, checked, disabled, onChange }: { testId: string; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void },
+  { testId, checked, disabled, onChange, name }: { testId: string; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void; name?: string },
 ): JSX.Element {
   return (
     <input
       type="checkbox" className="ui-switch" data-checked={checked}
-      data-testid={testId} checked={checked} disabled={disabled}
+      data-testid={testId} aria-label={name} checked={checked} disabled={disabled}
       onChange={(e) => { onChange(e.target.checked) }}
     />
   )

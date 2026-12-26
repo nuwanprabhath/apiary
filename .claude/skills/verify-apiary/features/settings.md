@@ -17,7 +17,7 @@ says which.
   `setting-interval-preset-15`).
 - Search (`setting-search-chat-content`, `search-index-status`, `search-rebuild`).
 - Themes, pets, accounts, residents, Slack, Privacy, [updates](updates.md) and
-  [diagnostics](diagnostics.md) have their own feature files; plugins has none (its one plugin is in
+  [diagnostics](diagnostics.md) have their own feature files; plugins has none (its plugins are in
   [status-bar.md](status-bar.md)).
 - General also holds remote access (`setting-remote-access`, `setting-remote-pairing`, see
   [remote.md](remote.md)), the claude path, the proofing language, the system title bar, chat mode
@@ -36,7 +36,12 @@ says which.
   (`library-state.json`), never `settings.json`; in a remote window it edits the work machine's.
 - Settings search (`settings-search`): matching settings listed under their section headings
   (`settings-results`, a count per section in `settings-nav-count-<section>`); Enter jumps to the
-  first match's section and highlights it.
+  first match's section and highlights it. A result whose setting has one simple control draws it at
+  the end of its row, with the test id it has in its section (`setting-update-prerelease`), and it
+  saves as it does there: with Save, or at once. The rest of the row (`settings-result-<id>`) goes to
+  the setting. Whole areas (playbooks, residents, Slack, Privacy) have no control.
+- `providers` ([providers.md](providers.md)), after `general`: applies at once, and in a remote window edits the
+  work machine's. Plugins lists three: Claude usage, Antigravity usage and remote clients.
 
 ## How to get to it (user POV)
 

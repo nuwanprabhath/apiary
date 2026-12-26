@@ -1,4 +1,3 @@
-import { webContents } from 'electron'
 import type { CodeCipher } from '../remote/savedPairingCodes'
 import { type AppService } from '../appService'
 import { PtyManager, type LinkHelper } from '../pty/ptyManager'
@@ -8,8 +7,8 @@ import { type ActiveTabsService } from '../terminals/activeTabsService'
 import { createContinuity } from './continuityContainer'
 import { sessionTitleFrom } from './sessionTitle'
 import { type ChatService } from '../chat/chatService'
-import { ClaudeOneShot } from '../claude/claudeOneShot'
-import { type KnowledgeParts } from './knowledgeContainer'
+import type { OneShot } from '../providers/types'
+import { proactiveHistory, utilityRunner, type KnowledgeParts } from './knowledgeContainer'
 import { type PluginService } from '../plugins/pluginService'
 import { asSessionId } from '@shared/domain/ids'
 import { closeGraceMs } from '../windows/closeGrace'
@@ -28,7 +27,6 @@ import { petWindowing } from '../pets/petWindows'
 import { createUpdater } from '../update/createUpdater'
 import type { UpdateService } from '../update/updateService'
 import { broadcast } from '../windows/broadcast'
-import { WindowAttachments } from '../windows/windowAttachments'
 import type { PairingStore } from '../remote/pairingStore'
 import type { RemoteServer } from '../remote/remoteServer'
 import type { RemoteWindows } from '../remote/remoteWindows'
@@ -37,17 +35,15 @@ import type { HostDirectory } from '../remote/hostDirectory'
 import { createRemoteConnecting, createRemoteServing, realConnectingOutside } from './remoteContainer'
 import { createRecordedDriving, type RecordedDriving } from './regentRecordContainer'
 import { createNodeProbe, createResidents } from './residentsContainer'
-import { createAppPrivacy,  type PrivacyParts } from './privacyContainer'
+import { createAppPrivacy, createHelperReading, type HelperReading, type PrivacyParts } from './privacyContainer'
 import { withPrivacyTargets } from './privacyTargetsContainer'
 import { createAppSlack } from './slackContainer'
 import { autoContinueSlot, createAutoContinue, createSchedules, osJobsWanted, type ScheduleParts } from './scheduleContainer'
 import type { ProactiveControlParts } from './proactiveControl'
 import { createProactive, createProactiveRuntime, wireInvestigations, type ProactiveParts, type ProactiveRuntime } from './proactiveContainer'
 import { frontSessionOf, investigationStarter, lateProactive } from './proactiveStarts'
-import { scanHistory, withoutResidentSessions } from '../proactive/historyScan'
 import { createEscalations } from './escalationsContainer'
 import { createPlaybooks, type PlaybooksParts } from './playbooksContainer'
-import type { SessionStore } from '../store/sessionStore'
 import { ptysOnSession } from '../claude/trackerAccounts'
 import type { VirtualContentsRegistry } from '../remote/virtualContents'
 import { IPC } from '@shared/api'
@@ -59,7 +55,8 @@ import { type AccountService } from '../accounts/accountService'
 import type { ContainerPaths } from './containerPaths'
 import { createServices } from './servicesContainer'
 import { createIpcState } from './ipcStateContainer'
-import { watchSessions } from './watcherContainer'
+import { watchSessions, windowChats } from './watcherContainer'
+import { providerOptions, watchedDirs } from './providersContainer'
 
 /**
  * The composition root: every long-lived main-process object and what it is built from.
@@ -146,6 +143,8 @@ export interface Container {
   driving: RecordedDriving['driving']
   /** Regent's watches and sent messages, kept across a restart (`regentRecordContainer.ts`). */
   regentRecord: RecordedDriving['regentRecord']
+  /** Which sessions Regent's helpers may read (`helperReading.ts`). */
+  reading: HelperReading['reading']
   /** The work log kept across an update, and the start-time resume (`continuityContainer.ts`). */
   continuity: ReturnType<typeof createContinuity>
   /** Playbooks (`playbooksContainer.ts`). */
@@ -191,11 +190,15 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   // Built below, once the history scan's inputs exist; the services only ask it when a claude starts.
   const later = lateProactive()
   const autoSlot = autoContinueSlot()
-  const { service, source, activeTabs, vscode, accounts, configRoots, knowledge, store, git, catalog, terminals, backgroundTasks } = createServices({
+  // Set by `createHelperReading`, which needs the services; until then nothing is read.
+  const helpers = { may: (_sessionId: string): boolean => false }
+  const makeRunner = (): OneShot => utilityRunner({ get: (id) => providers.get(id) }, () => accounts.defaultEnv())
+  const { service, activeTabs, vscode, accounts, configRoots, providers, knowledge, store, git, catalog, terminals, backgroundTasks } = createServices({
+    ...providerOptions(paths, settingsService, env),
     onSessionRemoved: autoSlot.sessionRemoved,
     remoteClients: remoteServer, configRoot: paths.configRoot, playbooks: playbooks.launch,
     launchPolicy: (sessionId) => later.investigations().launchPolicy(sessionId), continues: (parent, child) => { later.investigations().follow(parent, child) }, forked: (pty, parent) => later.investigations().noteFork(pty, parent), dbPath: paths.dbPath, claudeBin: settings.claudeBin ?? undefined,
-    accountsFile: paths.accountsFile, accountsDir: paths.accountsDir, accountsCipher: inputs.cipher, homeDir: inputs.homeDir, knowledge: paths,
+    accountsFile: paths.accountsFile, accountsDir: paths.accountsDir, accountsCipher: inputs.cipher, homeDir: inputs.homeDir, knowledge: { ...paths, mayRead: (id) => helpers.may(id), digestRunner: makeRunner() },
     onAccountsChanged: () => { broadcast(IPC.accountsChanged, accounts.list()) },
     onSessionAccountsChanged: () => { broadcast(IPC.sessionAccountsChanged, service.chat.liveSessionAccounts()) },
     autoImportAll: settings.autoImportAll, searchChatContent: settings.searchChatContent, searchSessionNotes: settings.searchSessionNotes,
@@ -207,19 +210,16 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     glabPath: env.glabPath === '' ? undefined : env.glabPath,
     vsCodePath: inputs.vsCodePath, onPluginsChanged: () => { broadcast(IPC.pluginsChanged) }, onStatusBarChanged: () => { broadcast(IPC.statusBarChanged) },
     tabs: tabRegistry,
-    chat: {
-      attachments: new WindowAttachments((id) => webContents.fromId(id) ?? virtualContents.get(id)),
-      announce: (change) => { broadcast(IPC.chatLifecycle, change) }, activityChanged: () => { broadcast(IPC.activeTabsChanged) },
-    },
+    chat: windowChats(virtualContents),
     statusBarKeychain: inputs.statusBarKeychain, fakeUsage: env.fakeUsage,
     claudeUsageConsent: usageConsent, privacyGate,
     persistPluginEnabled: (pluginId, enabled) => { settingsService.patch({ plugins: { ...settingsService.get().plugins, [pluginId]: enabled } }) },
     onIndexUpdated: () => { broadcast(IPC.treeChanged, { sessions: null }) }, onLiveChanged: () => { broadcast(IPC.treeChanged, { sessions: null }) },
     detectLive: fakeLive !== undefined && fakeLive !== '' ? async () => new Map([[fakeLive, 4242]]) : undefined,
   })
-  const sessionWatcher = watchSessions(source.watchDir, service, autoSlot.filesChanged)
+  const sessionWatcher = watchSessions(watchedDirs(providers, paths.configRoot), service, autoSlot.filesChanged)
   const ipcState = createIpcState({
-    pty: service.pty, configRoot: paths.configRoot, tabRegistry, virtualContents, accounts,
+    pty: service.pty, configRoot: paths.configRoot, tabRegistry, virtualContents, accounts, providers, conversations: service.conversations,
     openDetachedWindow: (tab, at) => windowManager.create({ detach: tab, at }),
     windowNumberFor: (id) => windowManager.windowNumberFor(id),
   })
@@ -229,28 +229,18 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     sshConfig: env.sshConfig, tailscalePath: env.tailscalePath, hostsFile: paths.remoteHostsFile, pairingCodesFile: paths.remotePairingCodesFile, windowManager,
   }, realConnectingOutside(inputs.host, inputs.cipher))
   const updater = createUpdater(settingsService, env, inputs.macSigned, (from, to) => { continuity.markUpdateRestart(from, to) })
-  // One runner per kind of call, over whichever `claude` is configured at the time it runs.
-  const makeRunner = (): ClaudeOneShot => new ClaudeOneShot({ claudeBin: () => service.claudeBin, env: () => accounts.defaultEnv() })
   const themeGenerator = new ThemeGenerator({ runner: makeRunner() })
   // APIARY_DEFAULT_THEME=original is test-only: the E2E suite is written against that look.
   const themeStore = new ThemeStore(paths.themesFile, env.defaultThemeOriginal ? null : DEFAULT_THEME_ID)
-  const petStore = new PetStore(paths.petsFile)
-  const petsChanged = (): void => { broadcast(IPC.petsChanged, petService.state()) }
-  const petService: PetService = new PetService({ store: petStore, makeRunner, onChanged: petsChanged })
-  const petPlacement = new PetPlacement({
-    store: petStore,
-    ...petWindowing(windowManager, ipcState.tabMover),
-    arrive: (arrival) => { petService.arrive(arrival) },
-    changed: petsChanged,
-    graceMs: env.closeGraceMs ?? closeGraceMs(process.platform),
-  })
-  windowManager.onWindowClosed((number, quitting) => { petPlacement.windowClosed(number, { quitting }) })
+  const { petStore, petService, petPlacement } = createPets({ paths, env, windowManager, tabMover: ipcState.tabMover, makeRunner })
   const spelling = new SpellingService({ privacyGate })
   const folderBrowser = new FolderBrowser({ home: inputs.homeDir })
   const library = createLibraryState(paths, settingsService)
   const proactiveSlot: { control: ProactiveControlParts | null; agentEnv: () => Promise<Record<string, string>> } = { control: null, agentEnv: () => Promise.resolve({}) }
   const node = createNodeProbe()
+  const { access, reading } = createHelperReading({ providers, gate: privacyGate, service, store, settings: settingsService, slot: helpers, forget: () => { knowledge.digester.forgetWithheld() } })
   const residents = createResidents({
+    access, providers,
     // The runtime is built below; a tool runs only once the app has started, after it.
     node, escalations, proactive: () => proactiveSlot.control, ciJobs: () => proactiveRuntime.ciJobs, agentEnv: () => proactiveSlot.agentEnv(),
     settingsService, paths, store, accounts, knowledge, tabRegistry, service, ipcState, windowManager, virtualContents,
@@ -258,12 +248,12 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   })
   const proactive = createProactive({
     paths, settings: settingsService, resourcesDir: inputs.resourcesDir, node, cipher: inputs.cipher,
-    ...proactiveHistory({ runner: makeRunner(), allows: () => privacyGate.allows('backgroundDigest'), store, residentsDir: paths.residentsDir, knowledge: knowledge.service, env: () => accounts.defaultEnv() }),
+    ...proactiveHistory({ runner: makeRunner(), allows: () => privacyGate.allows('backgroundDigest'), store, residentsDir: paths.residentsDir, knowledge: knowledge.service, mayRead: reading.may, env: () => accounts.defaultEnv() }),
   })
   later.set(proactive)
   proactiveSlot.agentEnv = () => proactive.agentToken.env()
   const { nudged } = wireInvestigations({ investigations: proactive.investigations, chat: service.chat, tracker: ipcState.sessionTracker, store, library })
-  const { driving, regentRecord } = createRecordedDriving({ paths, proactive: proactive.service, service, store, git, catalog, tabMover: ipcState.tabMover, virtualContents, nudged, turns: { tracker: ipcState.sessionTracker, configRoots, backgroundTasks } })
+  const { driving, regentRecord } = createRecordedDriving({ paths, proactive: proactive.service, service, store, git, catalog, mayRead: reading.may, tabMover: ipcState.tabMover, virtualContents, nudged, turns: { tracker: ipcState.sessionTracker, configRoots, backgroundTasks } })
   const schedules = createSchedules({
     paths, os: osJobsWanted(env) ? { homeDir: inputs.homeDir } : null, store, accounts, chat: service.chat, service,
     model: env.scheduleModel, isRestricted: (id) => proactive.investigations.isInvestigation(id),
@@ -271,7 +261,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   autoSlot.attach(createAutoContinue({ schedules: schedules.service, settings: settingsService, library }))
   const slack = createAppSlack(paths, env, inputs.cipher, privacyGate)
   const proactiveRuntime = createProactiveRuntime(proactive, {
-    ...(env.proactiveTickMs === undefined ? {} : { tickMs: env.proactiveTickMs }), settings: settingsService, privacyGate, residents, setControl: (c) => { proactiveSlot.control = c }, driver: driving, bridge: slack, chat: service.chat, sessions: store,
+    ...(env.proactiveTickMs === undefined ? {} : { tickMs: env.proactiveTickMs }), settings: settingsService, privacyGate, residents, setControl: (c) => { proactiveSlot.control = c }, driver: driving, bridge: slack, chat: service.chat, sessions: store, mayRead: reading.may,
     investigations: investigationStarter(driving, proactive.investigations),
     frontSession: () => frontSessionOf(ipcState.tabMover, windowManager, sessionLayoutStore),
     usagePercent: () => service.plugins.usage.fiveHourPercent(accounts.defaultId()), glabPath: env.glabPath === '' ? undefined : env.glabPath,
@@ -284,7 +274,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     chat: service.chat, plugins: service.plugins, spelling, folderBrowser, ipcState, sessionWatcher, updater,
     themeStore, themeGenerator, petStore, petService, petPlacement, activeTabs, remoteServer, remotePairing,
     virtualContents, remoteWindows, remoteClient, hostDirectory, library, accounts, knowledge, privacy,
-    residents, driving, regentRecord, schedules, slack, proactive, proactiveRuntime, memory, playbooks, escalations, continuity,
+    residents, driving, regentRecord, reading, schedules, slack, proactive, proactiveRuntime, memory, playbooks, escalations, continuity,
     sessionTitle: sessionTitleFrom(store),
   }, store)
 }
@@ -298,25 +288,23 @@ function createLibraryState(paths: ContainerPaths, settingsService: SettingsServ
   })
 }
 
-type HistoryDeps = Parameters<typeof scanHistory>[0]
-
-/** The "Learn from my history" scan's wiring: one runner, so Cancel stops the call in flight. */
-function proactiveHistory(o: {
-  runner: HistoryDeps['runner'] & { cancel(): void }
-  allows: () => boolean
-  store: Pick<SessionStore, 'visibleSessions'>
-  residentsDir: string
-  knowledge: HistoryDeps['knowledge']
-  env: () => HistoryDeps['env']
-}): Pick<Parameters<typeof createProactive>[0], 'history' | 'cancelHistory'> {
-  return {
-    history: (cancelled) => scanHistory({
-      cancelled,
-      allows: o.allows,
-      sessions: async () => (await withoutResidentSessions(o.store.visibleSessions(), o.residentsDir))
-        .map((s) => ({ sessionId: s.sessionId, lastActive: s.lastActiveAtMs ?? s.fileMtimeMs })),
-      knowledge: o.knowledge, runner: o.runner, env: o.env(), model: 'haiku',
-    }),
-    cancelHistory: () => { o.runner.cancel() },
-  }
+function createPets({ paths, env, windowManager, tabMover, makeRunner }: {
+  paths: ContainerPaths
+  env: RuntimeEnv
+  windowManager: WindowManager
+  tabMover: Parameters<typeof petWindowing>[1]
+  makeRunner: () => OneShot
+}): { petStore: PetStore; petService: PetService; petPlacement: PetPlacement } {
+  const petStore = new PetStore(paths.petsFile)
+  const petsChanged = (): void => { broadcast(IPC.petsChanged, petService.state()) }
+  const petService: PetService = new PetService({ store: petStore, makeRunner, onChanged: petsChanged })
+  const petPlacement = new PetPlacement({
+    store: petStore,
+    ...petWindowing(windowManager, tabMover),
+    arrive: (arrival) => { petService.arrive(arrival) },
+    changed: petsChanged,
+    graceMs: env.closeGraceMs ?? closeGraceMs(process.platform),
+  })
+  windowManager.onWindowClosed((number, quitting) => { petPlacement.windowClosed(number, { quitting }) })
+  return { petStore, petService, petPlacement }
 }

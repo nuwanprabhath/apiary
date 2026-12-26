@@ -7,7 +7,7 @@ each one. Windows and tabs
 because that topic spans main and renderer.
 
 `src/main/ipc/registrar.ts` wires every handler in `ipc/handlers/*.ts` against
-`shared/ipc/contract.ts`; see root CLAUDE.md's "How to add… an IPC call" recipe before adding one.
+`shared/ipc/contract/`; see root CLAUDE.md's "How to add… an IPC call" recipe before adding one.
 
 ## Which folder may import which
 

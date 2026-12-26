@@ -29,7 +29,7 @@ export class McpServer {
       version: deps.version,
       toolsOf: (residentId) => {
         const capabilities = deps.capabilitiesOf(residentId)
-        return capabilities === null ? null : toolsFor(capabilities)
+        return capabilities === null ? null : toolsFor(capabilities, deps.tools.providers?.several() === true)
       },
       callTool: (call) => this.call(call),
     })

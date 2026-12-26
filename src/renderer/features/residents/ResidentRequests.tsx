@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 import type { ResidentPermissionRequest } from '@shared/domain/residents'
 import { answerPermission } from '../../state/residentChat'
+import { tooltip } from '@shared/text'
 
 /**
  * The tool uses the resident waits on, pinned above the composer, oldest first (main's order). Each
@@ -14,7 +15,7 @@ export function PermissionCards({ residentId, requests }: { residentId: string; 
         <div key={r.requestId} className="resident-permission" data-testid="resident-permission">
           <span className="resident-permission-text">
             <strong>{r.tool}</strong>
-            <span className="resident-permission-summary" title={r.summary}>{r.summary}</span>
+            <span className="resident-permission-summary" title={tooltip(r.summary)}>{r.summary}</span>
           </span>
           <button type="button" className="btn small" data-testid="resident-permission-deny" onClick={() => { answerPermission(residentId, r.requestId, false) }}>
             Deny

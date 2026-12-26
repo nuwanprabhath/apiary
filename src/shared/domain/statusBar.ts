@@ -6,6 +6,7 @@
  * is data: hover detail and dashboards are typed sections (tables, gauges, charts, notes), never
  * markup, so a plugin cannot put arbitrary content in the window.
  */
+import type { ProviderId } from './ids'
 
 /** Colours an item or a gauge: the plugin says how urgent, the theme says what colour that is. */
 export type StatusTone = 'normal' | 'warning' | 'danger'
@@ -55,6 +56,10 @@ export type StatusAction =
 
 export interface StatusBarItem {
   pluginId: string
+  /** Whose meter this is; absent for an item that belongs to no provider. */
+  provider?: ProviderId
+  /** The text for a narrow bar. */
+  short?: string
   /** Unique within the plugin. */
   id: string
   icon?: StatusIcon

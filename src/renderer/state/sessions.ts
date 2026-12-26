@@ -1,4 +1,5 @@
 import type { PtyId, SessionId, TerminalRef } from '@shared/domain/ids'
+import type { SessionStart } from '@shared/domain/provider'
 import type { DiscoveredSession, NewSessionInfo, ResumeConflict } from '@shared/domain/session'
 import { attempt, bestEffort, surface } from './policy'
 
@@ -8,9 +9,11 @@ import { attempt, bestEffort, surface } from './policy'
  * itself (a busy spinner, a toast naming what it was doing, an inline line); the rest are wrapped.
  */
 
-export const startSessionInProject = (path: string): Promise<NewSessionInfo> => window.apiary.newSessionInProject(path)
+export const startSessionInProject = (path: string, ...start: [start?: SessionStart]): Promise<NewSessionInfo> =>
+  window.apiary.newSessionInProject(path, ...start)
 /** Asks for a folder with the native picker; null when cancelled. */
-export const startSessionInPickedFolder = (): Promise<NewSessionInfo | null> => window.apiary.newSessionInPickedFolder()
+export const startSessionInPickedFolder = (...start: [start?: SessionStart]): Promise<NewSessionInfo | null> =>
+  window.apiary.newSessionInPickedFolder(...start)
 export const forkSession = (sessionId: SessionId): Promise<NewSessionInfo> => window.apiary.forkSession(sessionId)
 /** `ptyId`: the `new:` pty a session started from "+" is still known by in this window (`ptyOverrides`). */
 /** Starts the session's claude again on the same conversation (chat or terminal), so it loads new

@@ -379,7 +379,7 @@ export function ContextRingIcon({ pct }: { pct: number }): JSX.Element {
 }
 
 /** One glyph per kind, so a failure reads as "error" without colour. */
-export function NotificationKindIcon({ kind }: { kind: NotificationKind }): JSX.Element {
+export function NotificationKindIcon({ kind }: { kind: Exclude<NotificationKind, 'progress'> }): JSX.Element {
   const common = { viewBox: '0 0 16 16', fill: 'none', xmlns: 'http://www.w3.org/2000/svg', 'aria-hidden': true } as const
   if (kind === 'error') {
     return (

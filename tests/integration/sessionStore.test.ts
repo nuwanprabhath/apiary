@@ -257,7 +257,7 @@ describe('SessionStore', () => {
       store.syncSessions('/home/nuwan/app', [
         meta('s1', '/home/nuwan/app', { filePath: '/home/nuwan/app/.jsonl/s1.jsonl', fileSize: 111, fileMtimeMs: 222 }),
       ])
-      const stamps = store.fileStamps()
+      const stamps = store.fileStamps('claude')
       expect(stamps.get('/home/nuwan/app/.jsonl/s1.jsonl')).toEqual({ size: 111, mtimeMs: 222 })
     })
 
@@ -282,7 +282,7 @@ describe('SessionStore', () => {
       store.setNote(asSessionId('s3'), 'keep me')
       store.setCustomTitle(asSessionId('s4'), 'mine')
       store.setSessionAccount(asSessionId('s2'), 'acc')
-      const res = store.removeMissing(new Set([meta('s1', '/home/nuwan/app').filePath]))
+      const res = store.removeMissing('claude', new Set([meta('s1', '/home/nuwan/app').filePath]))
       expect(res.removed).toEqual(['s2'])
       expect(res.kept.sort()).toEqual(['s3', 's4'])
       expect(store.getSession(asSessionId('s2'))).toBeNull()
@@ -306,9 +306,90 @@ describe('SessionStore', () => {
       store.setNote(asSessionId('old'), 'n')
       store.close()
       const check = new Database(path)
-      expect(check.pragma('user_version', { simple: true })).toBe(1)
+      expect(check.pragma('user_version', { simple: true })).toBe(2)
       check.close()
       store = new SessionStore(path)
     })
   })
+
+  describe('providers', () => {
+    it('migrates a version 1 database: every row is claude, and opening it again changes nothing', () => {
+      const path = join(dir, 'v1.db')
+      makeV1(path)
+      const first = new SessionStore(path)
+      expect(first.allSessions().map((s) => [s.sessionId, s.provider, s.continuedFrom, s.note]).sort()).toEqual(
+        [['s1', 'claude', null, 'mine'], ['s2', 'claude', null, null]],
+      )
+      first.close()
+      const once = dump(path)
+      new SessionStore(path).close()
+      expect(dump(path)).toEqual(once)
+    })
+
+    it('finishes a migration that stopped after the column was added', () => {
+      const whole = join(dir, 'whole.db')
+      const half = join(dir, 'half.db')
+      makeV1(whole)
+      makeV1(half)
+      const db = new Database(half)
+      db.exec("ALTER TABLE session ADD COLUMN provider TEXT NOT NULL DEFAULT 'claude'")
+      db.close()
+      new SessionStore(whole).close()
+      new SessionStore(half).close()
+      expect(dump(half)).toEqual(dump(whole))
+    })
+
+    it("a scan of one provider keeps the other's rows", () => {
+      store.syncProject(project('/p'))
+      store.syncSessions('/p', [meta('c1', '/p'), { ...meta('a1', '/p'), provider: 'antigravity' }])
+      expect([...store.fileStamps('claude').keys()]).toEqual([meta('c1', '/p').filePath])
+      expect([...store.fileStamps('antigravity').keys()]).toEqual([meta('a1', '/p').filePath])
+      expect(store.removeMissing('claude', new Set()).removed).toEqual(['c1'])
+      expect(store.allSessions().map((s) => s.sessionId)).toEqual(['a1'])
+      expect(store.removeMissing('antigravity', new Set()).removed).toEqual(['a1'])
+    })
+
+    it("an upsert never changes a row's provider", () => {
+      store.syncProject(project('/p'))
+      store.syncSessions('/p', [{ ...meta('x', '/p'), provider: 'antigravity' }])
+      store.syncSessions('/p', [meta('x', '/p', { title: 'Claude took it' })])
+      expect(store.getSession('x')).toMatchObject({ provider: 'antigravity', title: 'Title x' })
+      store.syncAll([{ info: project('/p'), metas: [{ ...meta('x', '/p', { title: 'mine' }), provider: 'antigravity' }] }])
+      expect(store.getSession('x')?.title).toBe('mine')
+    })
+  })
 })
+
+/** The schema of version 1, frozen: what a database on a person's disk holds today. */
+const V1_SCHEMA = `
+  CREATE TABLE project (path TEXT PRIMARY KEY, repo_root TEXT, is_worktree INTEGER NOT NULL DEFAULT 0, branch TEXT,
+    exists_flag INTEGER NOT NULL DEFAULT 1, auto_import INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE session (session_id TEXT PRIMARY KEY, project_path TEXT NOT NULL REFERENCES project(path), title TEXT,
+    custom_title TEXT, note TEXT, cwd_override TEXT, first_prompt TEXT, cwd TEXT, git_branch TEXT, started_at_ms INTEGER,
+    last_active_ms INTEGER, message_count INTEGER, file_path TEXT NOT NULL, file_mtime_ms INTEGER NOT NULL,
+    file_size INTEGER NOT NULL, imported INTEGER NOT NULL DEFAULT 0, archived INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE session_account (session_id TEXT PRIMARY KEY, account_id TEXT NOT NULL);
+  PRAGMA user_version = 1;
+`
+
+function makeV1(path: string): void {
+  const db = new Database(path)
+  db.exec(V1_SCHEMA)
+  db.prepare('INSERT INTO project (path) VALUES (?)').run('/p')
+  const add = db.prepare("INSERT INTO session (session_id, project_path, note, file_path, file_mtime_ms, file_size, imported) VALUES (?, '/p', ?, ?, 1, 1, 1)")
+  add.run('s1', 'mine', '/p/s1.jsonl')
+  add.run('s2', null, '/p/s2.jsonl')
+  db.close()
+}
+
+function dump(path: string): unknown {
+  const db = new Database(path)
+  const out = {
+    version: db.pragma('user_version', { simple: true }),
+    columns: db.prepare('PRAGMA table_info(session)').all(),
+    rows: db.prepare('SELECT * FROM session ORDER BY session_id').all(),
+    tables: db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all(),
+  }
+  db.close()
+  return out
+}

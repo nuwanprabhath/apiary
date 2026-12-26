@@ -1,7 +1,9 @@
 import { askAside, asideQuestion, openAside } from '../../state/chatAside'
 import { isMcpCommand, openMcp } from '../../state/chatMcp'
 import { ptyIdOfSession, type PtyId } from '@shared/domain/ids'
-import { useCallback, useState } from 'react'
+import { use, useCallback, useState } from 'react'
+import { useProviderInfo } from '../../state/providersStore'
+import { AgentContext } from '../../ui/message/MessageRow'
 import type { ChatState } from '@shared/domain/chat'
 import type { NewSessionInfo, SessionNode } from '@shared/types'
 import { isLoginCommand, startSessionLogin } from '../../state/accountsStore'
@@ -52,6 +54,7 @@ export function useComposerSend(d: SendDeps): { sending: boolean, send: (command
   const { notifyError } = useNotifications()
   const [sending, setSending] = useState(false)
   const { session, ptyId, running, onResume, onShowSession, chatMode, chat, chatRunning, choices, text, attachments, onSent, onSessionStarted } = d
+  const answers = useProviderInfo(use(AgentContext).provider).capabilities.chat
 
   const send = useCallback(async (command?: string): Promise<void> => {
     const body = command ?? text.trim()
@@ -67,7 +70,8 @@ export function useComposerSend(d: SendDeps): { sending: boolean, send: (command
         // has Claude Code's own `/btw`; there the message goes to it, below.)
         // `/btw` alone opens the thread as it was left, to carry on with it.
         const aside = asideQuestion(body)
-        if (aside !== null) {
+        // `/btw`, `/login` and `/mcp` are Apiary's own only where the agent can do them; else they are its own commands.
+        if (aside !== null && answers?.aside === true) {
           const asideSession = chat?.sessionId ?? session.sessionId
           if (aside === '') openAside(asideSession)
           else askAside(asideSession, aside)
@@ -77,7 +81,7 @@ export function useComposerSend(d: SendDeps): { sending: boolean, send: (command
         // `/login`: Claude Code's own is not available in stream-json mode ("isn't available in this
         // environment"), so it opens a terminal under the session's account that runs it there. The
         // sign-in link in it opens in this machine's browser, a remote window's too.
-        if (isLoginCommand(body) && onSessionStarted !== undefined) {
+        if (answers?.login === true && isLoginCommand(body) && onSessionStarted !== undefined) {
           const info = await startSessionLogin(chat?.sessionId ?? session.sessionId)
           onSessionStarted(info)
           if (command === undefined) onSent()
@@ -85,7 +89,7 @@ export function useComposerSend(d: SendDeps): { sending: boolean, send: (command
         }
         // `/mcp`: the card that reads and drives the chat's MCP servers, as the terminal's `/mcp`
         // dialog does. It needs a chat to ask, which it starts as a message would.
-        if (isMcpCommand(body)) {
+        if (answers?.mcpCard === true && isMcpCommand(body)) {
           const mcpSession = chat?.sessionId ?? session.sessionId
           void openMcp(mcpSession, async () => {
             if (chatRunning) return null
@@ -142,7 +146,7 @@ export function useComposerSend(d: SendDeps): { sending: boolean, send: (command
     } finally {
       setSending(false)
     }
-  }, [text, attachments, ptyId, running, onResume, onShowSession, session.sessionId, notifyError, chatMode, chatRunning, chat?.sessionId, choices, onSent, onSessionStarted])
+  }, [text, attachments, ptyId, running, onResume, onShowSession, session.sessionId, notifyError, chatMode, chatRunning, chat?.sessionId, choices, onSent, onSessionStarted, answers])
 
   return { sending, send }
 }

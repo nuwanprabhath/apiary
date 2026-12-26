@@ -10,7 +10,7 @@ import {
 function session(id: string, cwd = '/repo'): SessionNode {
   return {
     kind: 'session', sessionId: asSessionId(id), title: id, cwd, cwdExists: true, isLive: false,
-    gitBranch: null, lastActiveAtMs: null, messageCount: null, note: null,
+    gitBranch: null, lastActiveAtMs: null, messageCount: null, note: null, provider: 'claude', continuedFrom: null,
   }
 }
 
@@ -131,7 +131,7 @@ describe('workspaceReducer: pending/add', () => {
     const state = baseState()
     const next = workspaceReducer(state, {
       type: 'pending/add',
-      info: { ptyId: asPtyId('new:1'), cwd: '/repo', label: 'new session' },
+      info: { ptyId: asPtyId('new:1'), cwd: '/repo', label: 'new session', provider: 'claude', sessionId: null },
       nodes: [],
     })
     expect(next.pending.get('new:1')?.titleOverride).toBeNull()
@@ -147,7 +147,7 @@ describe('workspaceReducer: pending/add', () => {
     state = { ...state, activeColumnId: second }
     const next = workspaceReducer(state, {
       type: 'pending/add',
-      info: { ptyId: asPtyId('new:fork'), cwd: '/repo', label: 'fork' },
+      info: { ptyId: asPtyId('new:fork'), cwd: '/repo', label: 'fork', provider: 'claude', sessionId: null },
       nodes: [],
       titleOverride: 'fork: orig',
       after: 'orig',
@@ -164,7 +164,7 @@ describe('workspaceReducer: pending/add', () => {
       children: [], sessions: [session('existing')],
     }]
     const next = workspaceReducer(state, {
-      type: 'pending/add', info: { ptyId: asPtyId('new:1'), cwd: '/repo', label: 'x' }, nodes,
+      type: 'pending/add', info: { ptyId: asPtyId('new:1'), cwd: '/repo', label: 'x', provider: 'claude', sessionId: null }, nodes,
     })
     expect(next.pending.get('new:1')?.knownSessionIds.has('existing')).toBe(true)
   })
@@ -174,7 +174,7 @@ describe('workspaceReducer: pending/title', () => {
   it('records a title override for a still-pending session', () => {
     let state = baseState()
     state = workspaceReducer(state, {
-      type: 'pending/add', info: { ptyId: asPtyId('new:1'), cwd: '/repo', label: 'x' }, nodes: [],
+      type: 'pending/add', info: { ptyId: asPtyId('new:1'), cwd: '/repo', label: 'x', provider: 'claude', sessionId: null }, nodes: [],
     })
     const next = workspaceReducer(state, { type: 'pending/title', ptyId: asPtyId('new:1'), title: 'renamed' })
     expect(next.pending.get('new:1')?.titleOverride).toBe('renamed')
@@ -191,7 +191,7 @@ describe('workspaceReducer: session/follow (reconcile + rekey)', () => {
   it('folds a resolved pending session into the normal bookkeeping, keeping the tab on terminal view', () => {
     let state = baseState()
     state = workspaceReducer(state, {
-      type: 'pending/add', info: { ptyId: asPtyId('new:1'), cwd: '/repo', label: 'x' }, nodes: [],
+      type: 'pending/add', info: { ptyId: asPtyId('new:1'), cwd: '/repo', label: 'x', provider: 'claude', sessionId: null }, nodes: [],
     })
     const found = session('real-1')
     const next = workspaceReducer(state, {
@@ -208,7 +208,7 @@ describe('workspaceReducer: session/follow (reconcile + rekey)', () => {
   it('a session that opened in the chat lands on its Chat tab once it resolves', () => {
     let state = baseState()
     state = workspaceReducer(state, {
-      type: 'pending/add', info: { ptyId: asPtyId('new:1'), cwd: '/repo', label: 'x' }, nodes: [], inChat: true,
+      type: 'pending/add', info: { ptyId: asPtyId('new:1'), cwd: '/repo', label: 'x', provider: 'claude', sessionId: null }, nodes: [], inChat: true,
     })
     expect(state.pending.get('new:1')?.inChat).toBe(true)
     const next = workspaceReducer(state, {
@@ -223,7 +223,7 @@ describe('workspaceReducer: session/follow (reconcile + rekey)', () => {
   it('applies a title override typed in while still pending', () => {
     let state = baseState()
     state = workspaceReducer(state, {
-      type: 'pending/add', info: { ptyId: asPtyId('new:1'), cwd: '/repo', label: 'x' }, nodes: [],
+      type: 'pending/add', info: { ptyId: asPtyId('new:1'), cwd: '/repo', label: 'x', provider: 'claude', sessionId: null }, nodes: [],
     })
     const found = session('real-1')
     const next = workspaceReducer(state, {
@@ -263,7 +263,7 @@ describe('workspaceReducer: pty/exited', () => {
   it('drops a pending entry whose pty exited before ever resolving', () => {
     let state = baseState()
     state = workspaceReducer(state, {
-      type: 'pending/add', info: { ptyId: asPtyId('new:1'), cwd: '/repo', label: 'x' }, nodes: [],
+      type: 'pending/add', info: { ptyId: asPtyId('new:1'), cwd: '/repo', label: 'x', provider: 'claude', sessionId: null }, nodes: [],
     })
     const next = workspaceReducer(state, { type: 'pty/exited', id: 'new:1' })
     expect(next.pending.has('new:1')).toBe(false)

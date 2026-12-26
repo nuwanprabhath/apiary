@@ -1,8 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createRetentionSweeper, FIRST_SWEEP_MS, SWEEP_EVERY_MS, type RetentionSweeperDeps } from '../../../src/main/privacy/retentionSweeper'
+import { asSessionId } from '@shared/domain/ids'
+import {
+  createRetentionSweeper, FIRST_SWEEP_MS, journalFilesIn, SWEEP_EVERY_MS, trimJournals, type RetentionSweeperDeps, type TrimmableJournals,
+} from '../../../src/main/privacy/retentionSweeper'
+import { createSessionJournal } from '../../../src/main/providers/journal/journal'
 import { ImageStore } from '../../../src/main/media/imageStore'
 import { ScheduledJobs } from '../../../src/main/schedule/scheduledJobs'
 import { ResidentSpace } from '../../../src/main/residents/residentSpace'
@@ -47,6 +51,7 @@ const world = (over: Partial<RetentionSweeperDeps> = {}): RetentionSweeperDeps &
     },
     residentPrograms: { pruneOlderThanDays: async (days) => { forgotten.push(`programs:${String(days)}`); return 4 } },
     slackAwaiting: null,
+    journals: null,
     proactive: null,
     escalations: { pruneOlderThan: (cutoff) => { forgotten.push(`escalations:${String(NOW - cutoff)}`); return 3 } },
     regentSessions: { pruneOlderThan: (cutoff) => { forgotten.push(`regentSessions:${String(NOW - cutoff)}`); return 2 } },
@@ -179,5 +184,40 @@ describe('the retention sweeper', () => {
     fns[0]?.()
     await expect.poll(() => delays).toEqual([FIRST_SWEEP_MS, SWEEP_EVERY_MS])
     sweeper.stop()
+  })
+})
+
+describe('the journals of non-Claude chats', () => {
+  const OLD = asSessionId('44444444-4444-4444-8444-444444444444')
+  const FRESH = asSessionId('55555555-5555-4555-8555-555555555555')
+  const OPEN = asSessionId('66666666-6666-4666-8666-666666666666')
+
+  it('an unused journal is trimmed and stays listed', async () => {
+    const dir = join(root, 'journals')
+    const journal = createSessionJournal({ root: join(dir, 'antigravity'), now: () => NOW, textReplaced: () => {}, updateEngine: () => {} })
+    for (const sessionId of [OLD, FRESH, OPEN]) {
+      await journal.create({ sessionId, cwd: '/w', title: 'Zebra', startedAtMs: NOW - 90 * DAY })
+      await journal.append(sessionId, [{ uuid: 'u1', role: 'user', timestampMs: NOW - 90 * DAY, isSidechain: false, blocks: [{ type: 'text', text: 'quokka' }] }])
+    }
+    const file = (id: string): string => {
+      const found = journalFilesIn(dir).find((f) => f.id === id)
+      if (found === undefined) throw new Error('no journal')
+      return found.file
+    }
+    stampedNow(dir)
+    aged(file(OLD), 40)
+    aged(file(OPEN), 40)
+    const trimmable: TrimmableJournals = { dir, isOpen: (id) => id === OPEN, isLoading: () => false, trim: ({ id }) => journal.trim(id) }
+    const w = world({ journals: { trimUnusedSince: async (cutoff) => (await trimJournals(trimmable, cutoff)).trimmed.length } })
+
+    const report = await createRetentionSweeper(w).runOnce()
+
+    expect(report.providerJournals).toBe(1)
+    expect(readFileSync(file(OLD), 'utf8')).not.toContain('quokka')
+    expect(readFileSync(file(OLD), 'utf8')).toContain('Zebra')
+    expect(readFileSync(file(FRESH), 'utf8')).toContain('quokka')
+    expect(readFileSync(file(OPEN), 'utf8')).toContain('quokka')
+    // A trimmed journal holds nothing to trim again, and an erase reports the open one.
+    expect(await trimJournals(trimmable, null)).toEqual({ trimmed: [FRESH], open: 1 })
   })
 })

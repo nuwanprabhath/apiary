@@ -4,6 +4,7 @@ import type { LoginShellSpawn } from '../exec/spawnLoginShell'
 import type { DeathCause, ProcessIsolation } from '../exec/processIsolation'
 import type { ResidentKind } from './kinds'
 import type { McpServer } from './mcp/server'
+import type { ToolDeps } from './mcp/toolKit'
 import { ResidentChat } from './residentChat'
 import { residentLaunch } from './residentLaunch'
 import { ResidentSpace } from './residentSpace'
@@ -20,7 +21,8 @@ export interface ResidentHost {
   server: McpServer
   claudeBin: () => string | undefined
   launchEnv: () => Record<string, string>
-  titleOf: (sessionId: string) => string | null
+  /** For a session's title, and whether a provider besides Claude is switched on. */
+  tools: Pick<ToolDeps, 'session' | 'providers'>
   now: () => Date
   spawn: LoginShellSpawn | undefined
   isolation: ProcessIsolation | undefined
@@ -49,13 +51,13 @@ export function createResident(config: ResidentConfig, host: ResidentHost): Resi
     name: () => resident.config.name,
     claudeBin: host.claudeBin,
     env: async () => ({ ...host.launchEnv(), ...((await kind.env?.(resident.config, space.dir)) ?? {}) }),
-    titleOf: host.titleOf,
+    titleOf: (sessionId) => host.tools.session(sessionId)?.title ?? null,
     launch: async () => {
       await resident.ready
       const url = await server.start()
       resident.launchedAs = launchKey(resident.config)
       const mcpConfig = space.writeMcpConfig(url, server.issueToken(config.id))
-      const started = residentLaunch(kind, resident.config, space.dir, mcpConfig, host.now())
+      const started = residentLaunch(kind, resident.config, space.dir, mcpConfig, host.now(), host.tools.providers?.several() === true)
       resident.permissions = started.permissions
       return started.launch
     },

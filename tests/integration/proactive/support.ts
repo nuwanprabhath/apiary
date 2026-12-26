@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { vi } from 'vitest'
 import { asSessionId } from '@shared/domain/ids'
+import { sessionTitle } from '@shared/sessionTitle'
 import { PRIVACY_FEATURES, type PrivacyFeature } from '@shared/domain/privacy'
 import { REGENT_KIND } from '@shared/domain/residents'
 import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
@@ -141,7 +142,7 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
     root: join(home, 'residents'), knowledge: built.knowledge.service, digest: null, usagePercent: () => null, weeklyUsagePercent: () => null,
     writeTurnOrigin: () => undefined, claudeBin: () => bin, launchEnv: () => ({ FAKE_RESIDENT_SCENARIOS: scenarioFile }),
     tools: {
-      session: (id) => { const s = built.store.getSession(id); return s === null || s.archived ? null : { title: s.title ?? s.firstPrompt ?? 'Untitled session' } },
+      session: (id) => { const s = built.store.getSession(id); return s === null || s.archived ? null : { title: sessionTitle(s) } },
       openSession: () => {}, openTabs: () => [], focusedWindow: () => null, proactive: () => control, ciJobs: () => runtime.ciJobs,
       escalations: () => escalations.control,
     },
@@ -168,7 +169,7 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
     library: { snapshot: () => ({ state: parseLibraryState({}), seeded: true }), set: () => ({ state: parseLibraryState({}), seeded: true }) },
   })
   const runtime = createProactiveRuntime(proactive, {
-    settings, privacyGate: gate, residents, setControl: (c) => { control = c }, driver, bridge, chat: built.service.chat, sessions: built.store,
+    settings, privacyGate: gate, residents, setControl: (c) => { control = c }, driver, bridge, chat: built.service.chat, sessions: built.store, mayRead: () => true,
     investigations: investigationStarter(driver, proactive.investigations),
     frontSession: () => null, usagePercent: () => null, glabPath: glab, now: () => NIGHT.getTime(),
     // The batch waits 30 s in the app; here it waits 50 ms, and the 60 s tick is left alone.
@@ -179,8 +180,9 @@ export async function buildWorld(o: { revoke?: PrivacyFeature[]; shadow?: boolea
     repos: { ofSession: () => Promise.resolve(null), mrDesk: () => null },
     record: createRegentRecord({
       paths: { regentSessionsFile: join(home, 'regent-sessions.json') }, store: built.store, chat: built.service.chat,
-      transcript: (id) => built.service.transcript(id), proactive: null,
+      transcript: (id) => built.service.transcript(id), proactive: null, mayRead: () => true,
     }),
+    reading: { may: () => true, onChange: () => () => {} },
     escalated: (id) => escalations.takeRecent(id),
     proactive: runtime.desk,
     login: null, antLogin: null,

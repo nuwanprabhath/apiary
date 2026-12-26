@@ -1,13 +1,15 @@
 import { existsSync } from 'node:fs'
 import * as pty from 'node-pty'
 import { ignoreErrors } from '@shared/ignoreErrors'
-import { loginShellInvocation } from '../exec/loginShell'
+import { loginShellInvocation, type LoginShellCommand } from '../exec/loginShell'
 import { reapRule, unscopedIsolation, type ProcessIsolation, type ProcessOwner, type ReapRule } from '../exec/processIsolation'
 import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
-import type { AccountId } from '@shared/domain/ids'
+import type { AccountId, ProviderId } from '@shared/domain/ids'
+import { PROVIDER_CAPABILITIES } from '@shared/domain/provider'
+import { within } from '@shared/within'
 import { ScreenBuffers, type ScreenSnapshot } from './screen'
-import { strippedMarkers } from '../exec/childEnv'
+import { strippedMarkers, withoutClaudeValues } from '../exec/childEnv'
 import { REPLY_WINDOW_MS, asksTerminal, isTerminalReply } from './terminalReplies'
 import { linkHelperEnv, takeLinks, type LinkHelper } from './linkHelper'
 
@@ -16,11 +18,13 @@ export type { LinkHelper }
 export interface SpawnOptions {
   id: string
   cwd: string
-  /** Payload passed to `$SHELL -l -c`. */
-  command: string
+  /** Payload passed to `$SHELL -l -c`, or a program with its arguments. */
+  command: LoginShellCommand
+  /** Whose program this is; a `tui` one is Claude's when not said. */
+  provider?: ProviderId
   cols?: number
   rows?: number
-  /** A full-screen program that reads keys itself (Claude Code), not a plain shell: see `whenQuiet()`. Set only when the command starts claude, so it also picks what a kill ends (`reapRule`). */
+  /** A full-screen program that reads keys itself (Claude Code), not a plain shell: see `whenQuiet()`. Set only when the command starts an agent. */
   tui?: boolean
   /** Extra environment for this child, merged over the inherited environment. */
   env?: Record<string, string>
@@ -55,13 +59,6 @@ const PTY_KILL_TIMEOUT_MS = 1500
  * is sent inside `killAll`'s bound: main exits right after, and a pending timer dies with it.
  */
 const QUIT_REAP_GRACE_MS = 500
-
-/** Waits for `work`, or `ms`, whichever is first. */
-async function within(work: Promise<unknown>, ms: number): Promise<void> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  await Promise.race([work, new Promise<void>((r) => { timer = setTimeout(r, ms) })])
-  clearTimeout(timer)
-}
 
 /** Switch to the alternate screen: a full-screen program emits it once the tty is in raw mode, so input written now arrives as keystrokes. */
 const ALT_SCREEN = '\x1b[?1049h'
@@ -112,6 +109,8 @@ interface PtyEntry {
   outputCount: number
   /** The account the process was started under; null for a plain shell. */
   accountId: AccountId | null
+  /** Whose program it is; null for a plain shell. */
+  provider: ProviderId | null
   /** The program in front when output last asked the terminal something (`terminalReplies.ts`), and when. */
   asked: { by: string; at: number } | null
   /** The start of a link sequence (`linkHelper.ts`) the last chunk ended in. */
@@ -171,6 +170,12 @@ export class PtyManager {
     return entry !== undefined && entry.child !== null ? entry.accountId : null
   }
 
+  /** The provider whose program a live pty runs; null for a plain shell. */
+  providerOf(id: string): ProviderId | null {
+    const entry = this.entries.get(id)
+    return entry !== undefined && entry.child !== null ? entry.provider : null
+  }
+
   /** When the live process in this pty started (epoch ms); 0 when there is none. */
   startedAt(id: string): number {
     const entry = this.entries.get(id)
@@ -190,7 +195,10 @@ export class PtyManager {
 
     const extraEnv = this.links === null ? opts.env : { ...linkHelperEnv(this.links), ...opts.env }
     const owner = opts.owner ?? { kind: 'terminal', ref: opts.id }
-    const shell = this.isolation.launch(loginShellInvocation(opts.command, { extraEnv }), owner)
+    const provider = opts.provider ?? (opts.tui === true ? 'claude' : null)
+    const invocation = loginShellInvocation(opts.command, { extraEnv })
+    const other = provider !== null && provider !== 'claude'
+    const shell = this.isolation.launch(other ? { ...invocation, env: withoutClaudeValues(invocation.env) } : invocation, owner)
     const child = pty.spawn(shell.file, shell.args, {
       name: 'xterm-256color',
       cwd: opts.cwd,
@@ -209,9 +217,10 @@ export class PtyManager {
       lastDataAt: Date.now(),
       outputCount: 0,
       accountId: opts.account ?? null,
+      provider,
       asked: null,
       linkHeld: '',
-      life: { unit: shell.unit, own: false, reap: reapRule(owner, opts.tui ?? false) },
+      life: { unit: shell.unit, own: false, reap: reapRule(owner, provider !== null) },
     }
     const life = entry.life
     this.isolation.started(child.pid, owner, shell.unit)
@@ -410,10 +419,14 @@ export class PtyManager {
    *
    * The group, not just the pid: the process is the session leader, so its pid is the group id
    * and anything it started (a tool call's shell) is continued too.
+   *
+   * A provider's program without that guard is left alone.
    */
   resume(id: string): void {
-    const child = this.entries.get(id)?.child
+    const entry = this.entries.get(id)
+    const child = entry?.child
     if (!child) return
+    if (entry.provider !== null && PROVIDER_CAPABILITIES[entry.provider].terminal?.suspendGuard !== true) return
     log.info('pty', 'resuming', { id })
     try {
       process.kill(-child.pid, 'SIGCONT')

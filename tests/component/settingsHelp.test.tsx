@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { renderApp } from './renderApp'
 import { until } from './helpers'
+import { AGY_ON, arrangeProviders } from './providersKit'
 import { asLinux } from './platform'
 import { SECTIONS } from '../../src/renderer/features/settings/registry'
 import { entryOwns, SEARCH_ENTRIES } from '../../src/renderer/features/settings/settingsIndex'
@@ -40,7 +41,8 @@ const rowOf = (pane: HTMLElement, control: HTMLElement, ownId: string, section: 
 describe('every setting says what it does', () => {
   it('has a help line in the row or card of every control', async () => {
     asLinux()
-    const { fake } = await renderApp()
+    // Providers is a section only once there is a second one to choose.
+    const { fake } = await renderApp({}, (f) => { arrangeProviders(f, { antigravity: AGY_ON }) })
     for (const [key, def] of Object.entries(SETTINGS)) {
       if (typeof def.default === 'boolean') (fake.state.settings as unknown as Record<string, unknown>)[key] = true
     }

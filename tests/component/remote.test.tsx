@@ -490,7 +490,7 @@ describe('a remote window', () => {
 })
 
 describe('the Active section in a remote window', () => {
-  const OTHER = { windowNumber: 2, key: 'other-window-tab', view: 'terminal', status: 'stopped', label: 'Other window tab' } as const
+  const OTHER = { windowNumber: 2, key: 'other-window-tab', view: 'terminal', status: 'stopped', provider: 'claude', label: 'Other window tab' } as const
   const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[data-testid="active-tab-row"]')]
   const rowFor = (text: string): HTMLElement | undefined => rows().find((r) => r.textContent?.includes(text) === true)
   const selectedTab = (): string => document.querySelector('[role="tab"][aria-selected="true"]')?.textContent ?? ''
@@ -509,7 +509,7 @@ describe('the Active section in a remote window', () => {
     // The Active section lists "#14 … W12" in the copy of window 15: the click used to do nothing,
     // so the session was opened from the sidebar instead, a second copy that then fell behind.
     const csv = STANDARD_SESSIONS.csv.id
-    const IN_12 = { windowNumber: 12, key: csv, view: 'transcript', status: 'running', label: null } as const
+    const IN_12 = { windowNumber: 12, key: csv, view: 'transcript', status: 'running', provider: 'claude', label: null } as const
     const { fake } = await renderRemote('work-box', (f) => { f.state.tabs = [IN_12] })
     fake.override('focusTab', async () => true)
     await until(() => rowFor('Fix CSV export bug') !== undefined)

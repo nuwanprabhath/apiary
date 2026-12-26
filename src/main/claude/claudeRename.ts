@@ -1,5 +1,8 @@
 import { isAtPrompt, type PtySessionInfo } from '@shared/domain/pty'
+import type { ProviderId } from '@shared/domain/ids'
+import { PROVIDER_CAPABILITIES, PROVIDER_TEXT } from '@shared/domain/provider'
 import { flattenText } from '@shared/text'
+import { SESSION_NAME_MAX } from '@shared/sessionTitle'
 import { log } from '../log/logger'
 
 /**
@@ -41,7 +44,7 @@ export function composerIsEmpty(screen: string): boolean {
 /** One line, no control characters, bounded — a title is typed as keystrokes, so a newline in it
  *  would submit early and an escape would be interpreted by the terminal. */
 export function sanitizeTitle(title: string): string {
-  return flattenText(title).slice(0, 200)
+  return flattenText(title).slice(0, SESSION_NAME_MAX)
 }
 
 export interface RenameDeps {
@@ -50,10 +53,12 @@ export interface RenameDeps {
   screen: (ptyId: string) => string
   write: (ptyId: string, data: string) => void
   isAlive: (ptyId: string) => boolean
+  /** Whose program the pty runs: not every provider has a `/rename`. */
+  providerOf: (ptyId: string) => ProviderId | null
   sleep?: (ms: number) => Promise<void>
 }
 
-export type RenameOutcome = 'renamed' | 'not-running' | 'never-idle' | 'already-named'
+export type RenameOutcome = 'renamed' | 'not-running' | 'never-idle' | 'already-named' | 'unsupported'
 
 interface Timing { timeoutMs: number; pollMs: number; sleep: (ms: number) => Promise<void> }
 
@@ -61,11 +66,20 @@ function timing(deps: RenameDeps, timeoutMs: number, pollMs: number): Timing {
   return { timeoutMs, pollMs, sleep: deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))) }
 }
 
+/** Whether the pty's program cannot be renamed by typing into it; says so in the log. */
+function refused(deps: RenameDeps, ptyId: string): boolean {
+  const provider = deps.providerOf(ptyId)
+  if (provider === null || PROVIDER_CAPABILITIES[provider].terminal?.rename === true) return false
+  log.info('rename', `${PROVIDER_TEXT[provider].label} cannot be renamed from Apiary`, { ptyId })
+  return true
+}
+
 /**
  * Types `/rename <clean>` into one pty once it is idle with an empty composer, as long as it stays
  * on `sessionId`. Resolves whether it was sent.
  */
 async function sendRename(deps: RenameDeps, ptyId: string, sessionId: string, clean: string, t: Timing): Promise<RenameOutcome> {
+  if (refused(deps, ptyId)) return 'unsupported'
   const current = deps.sessions()[ptyId]
   if (current?.name === clean && current.nameIsUser) return 'already-named'
   let sent = false
@@ -106,7 +120,7 @@ export async function renameInClaude(
   let outcome: RenameOutcome = 'renamed'
   for (const ptyId of targets) {
     const one = await sendRename(deps, ptyId, sessionId, clean, t)
-    if (one === 'never-idle') outcome = 'never-idle'
+    if (one === 'never-idle' || one === 'unsupported') outcome = one
     else if (one === 'already-named' && outcome === 'renamed') outcome = 'already-named'
   }
   return outcome
@@ -124,6 +138,7 @@ export async function renameTerminalInClaude(
   timeoutMs = 60_000,
   pollMs = 500,
 ): Promise<RenameOutcome> {
+  if (refused(deps, ptyId)) return 'unsupported'
   const clean = sanitizeTitle(title)
   const sessionId = deps.sessions()[ptyId]?.sessionId
   if (clean === '' || sessionId === undefined || !deps.isAlive(ptyId)) {

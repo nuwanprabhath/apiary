@@ -51,6 +51,7 @@ describe('containerPaths', () => {
       libraryStateFile: '/u/library-state.json',
       accountsFile: '/u/accounts.json',
       accountsDir: '/u/accounts',
+      journalsDir: '/u/journals',
       knowledgeDbPath: '/u/knowledge.db',
       residentsDir: '/u/residents',
       userData: '/u',

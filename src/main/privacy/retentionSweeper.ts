@@ -1,5 +1,77 @@
+import { readdirSync, readFileSync, statSync, type Dirent } from 'node:fs'
+import { join } from 'node:path'
+import { asSessionId, type SessionId } from '@shared/domain/ids'
 import { errorMessage } from '@shared/errors'
 import { log } from '../log/logger'
+import type { PurgeTarget } from './purgeService'
+
+/** One journal of a non-Claude chat: `<journals>/<provider>/<folder slug>/<session id>.jsonl`. */
+export interface JournalFile { id: SessionId; provider: string; slug: string; name: string; file: string }
+
+export interface TrimmableJournals {
+  /** `<userData>/journals`. */
+  dir: string
+  isOpen: (id: SessionId) => boolean
+  /** Whether text is still being written to it, so that erasing must stop that even when it holds none yet. */
+  isLoading: (id: SessionId) => boolean
+  /** Cuts the journal to its head; the session stays listed. */
+  trim: (journal: Pick<JournalFile, 'id' | 'provider'>) => Promise<void>
+}
+
+function entriesOf(dir: string): Dirent[] {
+  try { return readdirSync(dir, { withFileTypes: true }) } catch { return [] }
+}
+
+const foldersOf = (dir: string): string[] => entriesOf(dir).filter((e) => e.isDirectory()).map((e) => e.name)
+
+/** Real files and folders only, so a link planted in there leads nowhere. */
+export function journalFilesIn(dir: string): JournalFile[] {
+  return foldersOf(dir).flatMap((provider) => foldersOf(join(dir, provider)).flatMap((slug) => entriesOf(join(dir, provider, slug))
+    .filter((e) => e.isFile() && e.name.endsWith('.jsonl'))
+    .map((e) => ({ id: asSessionId(e.name.slice(0, -'.jsonl'.length)), provider, slug, name: e.name, file: join(dir, provider, slug, e.name) }))))
+}
+
+/** Anything but the title lines a journal keeps after a trim. */
+const holdsText = (file: string): boolean =>
+  readFileSync(file, 'utf8').split('\n').some((line) => line !== '' && !line.startsWith('{"type":"ai-title"'))
+
+/** Trims the journals not written since `unusedSince` (all of them when null); an open chat's is left and counted. */
+export async function trimJournals(journals: TrimmableJournals, unusedSince: number | null): Promise<{ trimmed: SessionId[]; open: number }> {
+  const trimmed: SessionId[] = []
+  let open = 0
+  for (const { id, provider, file } of journalFilesIn(journals.dir)) {
+    if (unusedSince !== null && statSync(file).mtimeMs >= unusedSince) continue
+    if (!holdsText(file) && !journals.isLoading(id)) continue
+    if (journals.isOpen(id)) { open++; continue }
+    await journals.trim({ id, provider })
+    trimmed.push(id)
+  }
+  return { trimmed, open }
+}
+
+/** The sweeper's step; `after` runs when something was trimmed. */
+export function journalRetention(journals: TrimmableJournals, after: () => Promise<void>): { trimUnusedSince(cutoffMs: number): Promise<number> } {
+  return {
+    trimUnusedSince: async (cutoffMs) => {
+      const { trimmed, open } = await trimJournals(journals, cutoffMs)
+      if (open > 0) log.info('privacy', 'open chats kept their journals', { open })
+      if (trimmed.length > 0) await after()
+      return trimmed.length
+    },
+  }
+}
+
+/** The erase item: trims every journal, and fails naming how many open chats were left. */
+export function journalPurgeTarget(journals: TrimmableJournals, after: () => Promise<void>): PurgeTarget {
+  return {
+    paths: [journals.dir],
+    run: async () => {
+      const { trimmed, open } = await trimJournals(journals, null)
+      if (trimmed.length > 0) await after()
+      if (open > 0) throw new Error(`${String(open)} open ${open === 1 ? 'chat was' : 'chats were'} left alone. Close ${open === 1 ? 'it' : 'them'} and erase again.`)
+    },
+  }
+}
 
 const RETENTION_DAY_MS = 24 * 60 * 60 * 1000
 export const FIRST_SWEEP_MS = 60_000
@@ -9,7 +81,7 @@ const AWAITING_KEPT_MS = RETENTION_DAY_MS
 const ORPHAN_GRACE_MS = 7 * RETENTION_DAY_MS
 
 export const SWEEP_STEPS = [
-  'missingDigests', 'oldDigests', 'pastedImages', 'scheduledLogs', 'residentHistory', 'residentProgramData', 'slackAwaiting', 'orphanResidents', 'proactiveData', 'escalations', 'regentSessions',
+  'missingDigests', 'oldDigests', 'pastedImages', 'scheduledLogs', 'residentHistory', 'residentProgramData', 'slackAwaiting', 'orphanResidents', 'proactiveData', 'escalations', 'regentSessions', 'providerJournals',
 ] as const
 export type SweepStep = (typeof SWEEP_STEPS)[number]
 /** How many things each step removed; `failed` and `skipped` steps removed nothing. */
@@ -39,6 +111,8 @@ export interface RetentionSweeperDeps {
   escalations: { pruneOlderThan(cutoffMs: number): number } | null
   /** The sessions Regent watches with no task and the messages it sent; a watch goes when it had no news since the cutoff. */
   regentSessions: { pruneOlderThan(cutoffMs: number): number } | null
+  /** Journals of non-Claude chats not written within the retention lose their text. */
+  journals: { trimUnusedSince(cutoffMs: number): Promise<number> } | null
   now: () => number
   setTimer: (fn: () => void, ms: number) => unknown
   clearTimer: (timer: unknown) => void
@@ -70,6 +144,7 @@ export function createRetentionSweeper(deps: RetentionSweeperDeps): RetentionSwe
     proactiveData: deps.proactive === null ? null : async () => deps.proactive?.compact() ?? 0,
     escalations: deps.escalations === null ? null : async () => deps.escalations?.pruneOlderThan(cutoff) ?? 0,
     regentSessions: deps.regentSessions === null ? null : async () => deps.regentSessions?.pruneOlderThan(cutoff) ?? 0,
+    providerJournals: deps.journals === null ? null : async () => deps.journals?.trimUnusedSince(cutoff) ?? 0,
     orphanResidents: async () => (await deps.residentSpace.removeOrphans(
       deps.residentsDir, new Set(deps.settings().residents.map((r) => r.id)), deps.now() - ORPHAN_GRACE_MS,
     )).length,

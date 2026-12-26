@@ -1,5 +1,6 @@
 import { isRecord } from '../guards'
 import type { Guard } from '../ipc/guards'
+import type { ProviderId } from './ids'
 
 /** Each automatic processing that strict mode holds until the user agrees to it. */
 export const PRIVACY_FEATURES = [
@@ -13,6 +14,7 @@ export const PRIVACY_FEATURES = [
   'gitlabWatching',
   'presenceDetection',
   'learningFromActions',
+  'helpersReadAntigravity',
 ] as const
 export type PrivacyFeature = (typeof PRIVACY_FEATURES)[number]
 
@@ -93,6 +95,18 @@ export const PRIVACY_DISCLOSURES: Record<PrivacyFeature, PrivacyDisclosure> = {
     sends: 'nothing; keeps a log of actions (what, when, which item, never text), whose labels reach Anthropic only under Proactive Regent',
     when: 'as you act in Apiary or on a watched pipeline',
   },
+  helpersReadAntigravity: {
+    label: 'Claude helpers reading Antigravity chats',
+    recipient: 'Anthropic',
+    sends: 'the text and titles of your Antigravity sessions',
+    when: 'when you ask Regent about them, when a resident checks on its own, and in background summaries',
+  },
+}
+
+/** The consent Claude helpers need before they read a provider's sessions; null: they never may. */
+export const HELPERS_READ_CONSENT: Record<Exclude<ProviderId, 'claude'>, PrivacyFeature | null> = {
+  antigravity: 'helpersReadAntigravity',
+  codex: null,
 }
 
 export const isPrivacyFeature: Guard<PrivacyFeature> = (v): v is PrivacyFeature =>
@@ -143,6 +157,11 @@ export interface PurgeRequest {
   sessionMetadata: boolean
   /** proactive.json and proactive-actions.json emptied, learned rules, routines and status commands reset, the agent token removed. */
   proactiveData: boolean
+  /**
+   * The text in Apiary's copies of non-Claude conversations (the sessions stay listed). Offered only
+   * when another agent is in use, so a request may leave it out.
+   */
+  providerJournals?: boolean
   /** Also delete the posts Regent made to Slack recently (main fixes how far back). Not an item: it has no target of its own. */
   deleteRecentSlackPosts?: boolean
 }
@@ -160,12 +179,15 @@ export interface PurgeResult {
   failed: { item: PurgeItem | 'slackPosts'; reason: string }[]
 }
 
+/** The keys a request may leave out. */
+const OPTIONAL_PURGE = ['providerJournals', 'deleteRecentSlackPosts'] as const satisfies readonly (keyof PurgeRequest)[]
+
 /** Every item a boolean, and nothing else. */
 export const isPurgeRequest: Guard<PurgeRequest> = (v): v is PurgeRequest =>
   isRecord(v)
-  && Object.keys(v).every((k) => k === 'deleteRecentSlackPosts' || (PURGE_ITEMS as readonly string[]).includes(k))
+  && Object.keys(v).every((k) => ([...PURGE_ITEMS, ...OPTIONAL_PURGE] as readonly string[]).includes(k))
   && PURGE_ITEMS.every((k) => typeof v[k] === 'boolean')
-  && (v.deleteRecentSlackPosts === undefined || typeof v.deleteRecentSlackPosts === 'boolean')
+  && OPTIONAL_PURGE.every((k) => v[k] === undefined || typeof v[k] === 'boolean')
 
 /** A request for nothing, to set the items one feature produced on. */
 const NO_PURGE: PurgeRequest = Object.freeze({

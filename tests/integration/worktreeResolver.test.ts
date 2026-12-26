@@ -3,7 +3,11 @@ import { mkdtempSync, rmSync, mkdirSync, realpathSync, symlinkSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { git, initRepo } from '../fixtures/gitRepo'
-import { WorktreeResolver, createResolverExec } from '../../src/main/git/worktreeResolver'
+import { createExec, type ExecFn } from '../../src/main/exec/run'
+import { WorktreeResolver } from '../../src/main/git/worktreeResolver'
+
+/** The app stops a slow `git` after 5 s; these tests are about its answers, and a busy machine can take longer. */
+const patientGit = createExec({ timeoutMs: 60_000 })
 
 let base: string
 let resolver: WorktreeResolver
@@ -14,7 +18,7 @@ beforeEach(() => {
   // resolves absolute paths (--show-toplevel, and --git-common-dir for worktrees) to the
   // real path. Canonicalizing here keeps our expectations and git's output comparable.
   base = realpathSync(mkdtempSync(join(tmpdir(), 'apiary-git-')))
-  resolver = new WorktreeResolver({ exec: createResolverExec() })
+  resolver = new WorktreeResolver({ exec: patientGit })
 })
 afterEach(() => { rmSync(base, { recursive: true, force: true }) })
 
@@ -140,5 +144,26 @@ describe('the cache is keyed by the folder\'s HEAD (MAIN-1)', () => {
     await resolveProject(repo)
     await resolveProject(repo)
     expect(resolver.spawnCount()).toBe(0)
+  })
+})
+
+describe('a git that did not answer in time', () => {
+  /** Real `git`, except that a call whose arguments include `slow` is stopped at a 1 ms limit while `on` is set. */
+  function sometimesSlow(slow: string): { exec: ExecFn; on: boolean } {
+    const hasty = createExec({ timeoutMs: 1 })
+    const it: { exec: ExecFn; on: boolean } = {
+      on: true,
+      exec: (file, args, cwd) => (it.on && args.includes(slow) ? hasty('/bin/sleep', ['5'], cwd) : patientGit(file, args, cwd)),
+    }
+    return it
+  }
+
+  it.each(['symbolic-ref', 'rev-parse'])('is asked again at the next resolve (%s), rather than remembered as "no"', async (slow) => {
+    const repo = makeRepo()
+    const slowGit = sometimesSlow(slow)
+    resolver = new WorktreeResolver({ exec: slowGit.exec })
+    expect((await resolveProject(repo)).branch).toBeNull()
+    slowGit.on = false
+    expect(await resolveProject(repo)).toMatchObject({ repoRoot: repo, branch: 'main' })
   })
 })

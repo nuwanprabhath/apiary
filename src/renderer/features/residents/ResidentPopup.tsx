@@ -16,6 +16,7 @@ import { ResidentConversation } from './ResidentConversation'
 import { PermissionCards, SetupBanner } from './ResidentRequests'
 import { PopupTabs } from './proactive/PopupTabs'
 import { usePopupRect } from './usePopupRect'
+import { tooltip } from '@shared/text'
 
 const CONFIRM_MS = 4000
 
@@ -88,7 +89,7 @@ function Header({ resident, onPointerDown }: { resident: ResidentStatus; onPoint
       <ResidentOrb state={resident.state} appearance={resident.appearance} phase={resident.phase} small />
       <span className="resident-popup-title">
         <strong>{resident.name}</strong>
-        <span className="resident-popup-doing" title={doing}>{doing}</span>
+        <span className="resident-popup-doing" title={tooltip(doing)}>{doing}</span>
       </span>
       {resident.state === 'working' && (
         <button type="button" className="resident-icon-btn" data-testid="resident-popup-stop" title="Stop" aria-label={`Stop ${resident.name}`} onClick={() => { stopResident(resident.id) }}>

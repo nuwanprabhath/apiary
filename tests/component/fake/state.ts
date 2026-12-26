@@ -26,7 +26,7 @@ import type { ResidentAttention, ResidentMessage, ResidentPending, ResidentProgr
 import type { TicketList } from '@shared/domain/residentTickets'
 import type { PetSpec } from '@shared/pets/spec'
 import type { PetsState } from '@shared/pets/state'
-import type { TerminalRef } from '@shared/domain/ids'
+import type { ProviderId, TerminalRef } from '@shared/domain/ids'
 import type { FolderWorktree, GitRefs, NewSessionInfo, TranscriptMessage } from '@shared/types'
 
 export interface FakeSession {
@@ -41,6 +41,12 @@ export interface FakeSession {
   note?: string | null
   /** Oldest first. Defaults to a two-message exchange like the e2e fixture's. */
   messages?: TranscriptMessage[]
+  /** Text only its agent has, as after an erase: a person opening the session loads it. */
+  agentKeeps?: TranscriptMessage[]
+  /** Claude when not said. */
+  provider?: ProviderId
+  /** The session this one was switched from. */
+  continuedFrom?: string
 }
 
 export interface FakeProject {

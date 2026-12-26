@@ -1,3 +1,4 @@
+import type { ProviderId } from '@shared/domain/ids'
 import type { PluginSettingField, PluginSettingValues } from '@shared/domain/plugins'
 import type { StatusBarItem, StatusBarPanel } from '@shared/domain/statusBar'
 
@@ -16,6 +17,8 @@ export interface StatusBarPluginContext {
  */
 export interface StatusBarPlugin {
   id: string
+  /** Whose meter this is, stamped on each of its items; absent for a plugin that belongs to no provider. */
+  provider?: ProviderId
   name: string
   description?: string
   defaultEnabled?: boolean

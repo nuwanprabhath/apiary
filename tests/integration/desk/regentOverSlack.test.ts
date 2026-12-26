@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { asSessionId } from '@shared/domain/ids'
+import { sessionTitle } from '@shared/sessionTitle'
 import { MR_DESK_KIND, REGENT_KIND, type ResidentConfig } from '@shared/domain/residents'
 import { createDriving } from '../../../src/main/app/drivingContainer'
 import { createRegentRecord } from '../../../src/main/app/regentRecordContainer'
@@ -89,7 +90,7 @@ beforeEach(async () => {
     settings, root: join(home, 'residents'), knowledge: built.knowledge.service, digest: null, usagePercent: () => null, weeklyUsagePercent: () => null,
     writeTurnOrigin: () => undefined, claudeBin: () => bin, launchEnv: () => ({ FAKE_RESIDENT_SCENARIOS: scenarioFile }),
     tools: {
-      session: (id) => { const s = built.store.getSession(id); return s === null || s.archived ? null : { title: s.title ?? s.firstPrompt ?? 'Untitled session' } },
+      session: (id) => { const s = built.store.getSession(id); return s === null || s.archived ? null : { title: sessionTitle(s) } },
       openSession: () => {}, openTabs: () => [], focusedWindow: () => null,
     },
     onChanged: () => {}, onMessage: () => {}, version: '0.0.0', now: () => OFF_DUTY,
@@ -107,8 +108,9 @@ beforeEach(async () => {
     repos: { ofSession: (id) => built.service.repoWebLocation({ kind: 'session', id }), mrDesk: () => mrDeskRepo(list) },
     record: createRegentRecord({
       paths: { regentSessionsFile: join(home, 'regent-sessions.json') }, store: built.store, chat: built.service.chat,
-      transcript: (id) => built.service.transcript(id), proactive: null,
+      transcript: (id) => built.service.transcript(id), proactive: null, mayRead: () => true,
     }),
+    reading: { may: () => true, onChange: () => () => {} },
     escalated: () => false,
     proactive: null,
     login: null, antLogin: null,

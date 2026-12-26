@@ -1,11 +1,13 @@
 import { type JSX, createContext, useCallback, use, useEffect, useMemo, useRef, useState } from 'react'
+import type { ProviderId } from '@shared/domain/ids'
 import { describeError } from './errors'
 import { errorMessage } from '@shared/errors'
 import { logLine } from '../state/log'
 import { setFailureSink } from '../state/policy'
 import { isLostWithConnection } from '../state/remote'
 
-export type NotificationKind = 'error' | 'warning' | 'info' | 'success'
+/** `progress` is something still under way: it stays, with a moving glyph, until whoever raised it dismisses it. */
+export type NotificationKind = 'error' | 'warning' | 'info' | 'success' | 'progress'
 
 export interface Notification {
   id: string
@@ -16,6 +18,8 @@ export interface Notification {
   detail: string | null
   /** Optional single action, e.g. "Reload". */
   action: { label: string; run: () => void } | null
+  /** Whose glyph a `progress` one shows. */
+  agent: ProviderId
 }
 
 interface NotifyInput {
@@ -23,6 +27,7 @@ interface NotifyInput {
   message: string
   detail?: string | null
   action?: { label: string; run: () => void } | null
+  agent?: ProviderId
   /** Overrides the default dwell time. `null` pins it open until dismissed. */
   timeoutMs?: number | null
 }
@@ -33,6 +38,7 @@ const DEFAULT_TIMEOUT_MS: Record<NotificationKind, number | null> = {
   warning: 12000,
   info: 6000,
   success: 4000,
+  progress: null,
 }
 
 const MAX_VISIBLE = 4
@@ -80,6 +86,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       message: input.message,
       detail: input.detail ?? null,
       action: input.action ?? null,
+      agent: input.agent ?? 'claude',
     }
     setItems((prev) => {
       // Live-refresh loops can fire the same failure several times a second.

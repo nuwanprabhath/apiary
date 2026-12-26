@@ -5,6 +5,7 @@ import { accountById, useAccounts } from '../../state/accountsStore'
 import { useSessionBusy } from '../../state/sessionBusy'
 import { ErrorBoundary } from '../../ui/ErrorBoundary'
 import { Modal } from '../../ui/Modal'
+import { NameText } from '../../ui/NameText'
 
 /**
  * Asked when the person picks another account for a session that is mid-reply: switching restarts
@@ -22,7 +23,7 @@ function AccountSwitchPrompt({ accountId }: { accountId: AccountId }): JSX.Eleme
         initialFocusSelector='[data-testid="account-switch-now"]'
       >
         <h2 id="account-switch-title">Claude is still replying</h2>
-        <p>Switching to <strong>{label}</strong> restarts this session. What should happen to the current reply?</p>
+        <p>Switching to <strong><NameText text={label} /></strong> restarts this session. What should happen to the current reply?</p>
         <div className="modal-actions">
           <button className="btn primary" data-testid="account-switch-now" onClick={() => { answerSwitchQuestion('now') }}>
             Stop and switch

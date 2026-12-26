@@ -8,6 +8,10 @@ import { reloadSession } from '../../state/sessions'
 import { useWorkspaceSelector } from '../workspace'
 import { scheduleMenuItem } from '../../state/scheduleStore'
 import { requestTitleEdit } from '../../state/titleEdit'
+import { canFork, canStart, PROVIDER_CAPABILITIES, PROVIDER_TEXT } from '@shared/domain/provider'
+import { useProviders } from '../../state/providersStore'
+import { notReadyReason, providerChoices, requestProviderSwitch, signInHint } from '../../state/providerSwitchStore'
+import { tabProvider } from './paneTypes'
 
 interface Props {
   /** The tab the menu was opened on and where; null: closed. */
@@ -37,7 +41,22 @@ export function TabContextMenu(
   // A session tab's key is its session id; a new session has none yet, so it has nothing to switch.
   const sessionId = menu === null || isPending(menu.key) ? null : sessionOfTabKey(menu.key)
   const currentId = useSessionAccount(sessionId)
-  const accountItem: ContextMenuItem[] = sessionId === null || !hasSeveralAccounts(accounts) ? [] : [{
+  const provider = useWorkspaceSelector((s) => (menu === null ? 'claude' : tabProvider(s, menu.key)))
+  const { label } = PROVIDER_TEXT[provider]
+  const can = PROVIDER_CAPABILITIES[provider]
+  const choices = providerChoices(useProviders())
+  const switchItems: ContextMenuItem[] = sessionId === null ? [] : choices
+    .filter((p) => p.id !== provider && p.capabilities.chat !== null)
+    .map((p, i) => ({
+      id: `switch-${p.id}`,
+      label: `Continue in ${PROVIDER_TEXT[p.id].label}…`,
+      separator: i === 0,
+      detail: signInHint(p),
+      disabled: !canStart(p.readiness),
+      disabledReason: notReadyReason(p),
+      run: () => { requestProviderSwitch(sessionId, p.id) },
+    }))
+  const accountItem: ContextMenuItem[] = sessionId === null || !can.accounts.customConfigDir || !hasSeveralAccounts(accounts) ? [] : [{
     id: 'account',
     label: 'Account',
     submenu: accounts.accounts.map((a) => ({
@@ -58,7 +77,7 @@ export function TabContextMenu(
           label: 'Rename…',
           run: () => { onActivate(menu.key); requestTitleEdit(menu.key) },
         },
-        {
+        ...(!canFork(provider) ? [] : [{
           id: 'fork',
           label: 'Fork session',
           // A session that has not written its JSONL yet has no id to fork from — Claude mints
@@ -66,7 +85,7 @@ export function TabContextMenu(
           disabled: isPending(menu.key),
           disabledReason: 'Available once the session has started — send it a message first',
           run: () => onFork(menu.key),
-        },
+        }]),
         {
           id: 'reload',
           label: 'Reload session',
@@ -81,13 +100,14 @@ export function TabContextMenu(
               notify({
                 kind: what === 'none' ? 'info' : 'success',
                 message: what === 'none'
-                  ? 'Claude is not running for this session. It loads your MCP servers and settings when it next starts.'
-                  : 'Session reloaded: Claude started again on the same conversation, with your current MCP servers and settings.',
+                  ? `${label} is not running for this session. It loads your MCP servers and settings when it next starts.`
+                  : `Session reloaded: ${label} started again on the same conversation, with your current MCP servers and settings.`,
               })
             }, (e: unknown) => { notifyError(e, 'Could not reload this session') })
           },
         },
         ...accountItem,
+        ...switchItems,
         scheduleMenuItem(sessionId),
         {
           id: 'detach',

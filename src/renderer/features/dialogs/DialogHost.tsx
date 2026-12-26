@@ -68,7 +68,7 @@ export function DialogHost({
 
       {conflict !== null && (
         <ConflictDialog
-          conflict={conflict.conflict}
+          {...conflict}
           onCancel={() => { close('conflict') }}
           onFork={() => {
             close('conflict')
@@ -103,7 +103,7 @@ export function DialogHost({
       )}
       {deleteTarget !== null && (
         <DeleteSessionDialog
-          title={deleteTarget.title}
+          session={deleteTarget}
           onCancel={() => { close('delete') }}
           onConfirm={() => { close('delete'); onConfirmDelete(deleteTarget) }}
         />

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PROVIDER_TEXT } from '@shared/domain/provider'
 import type { SessionNode } from '@shared/types'
 import { useChat } from '../../state/chatStore'
 
@@ -38,7 +39,7 @@ export function useTerminalHandoff(
       ? {
           waitingFor: tasks > 0 && chat?.status !== 'busy'
             ? `${String(tasks)} background ${tasks === 1 ? 'task' : 'tasks'}`
-            : 'Claude to finish',
+            : `${PROVIDER_TEXT[session.provider].label} to finish`,
           onSwitchNow: () => { setWaiting(null); onResume(session) },
           onCancel: () => { setWaiting(null) },
         }

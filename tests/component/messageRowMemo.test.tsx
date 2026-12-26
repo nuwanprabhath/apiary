@@ -58,7 +58,7 @@ describe('MessageRow memoisation (UI-4 step 3)', () => {
     // without touching this session's messages or the `onOpenImage` callback at all.
     for (let i = 0; i < 10; i++) {
       fake.state.tabs = [{
-        windowNumber: 1, key: `probe-${i}`, view: 'transcript', status: i % 2 === 0 ? 'idle' : 'running', label: null,
+        windowNumber: 1, key: `probe-${i}`, view: 'transcript', status: i % 2 === 0 ? 'idle' : 'running', provider: 'claude', label: null,
       }]
       fake.emit('activeTabsChanged')
       await nextFrames(1)

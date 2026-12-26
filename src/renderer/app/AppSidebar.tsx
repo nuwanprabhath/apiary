@@ -1,6 +1,7 @@
 import { type Dispatch, type HTMLAttributes, type JSX, useCallback, useEffect, useMemo } from 'react'
 import type { PtyId, SessionId } from '@shared/domain/ids'
 import type { SessionNode } from '@shared/types'
+import type { SessionStart } from '@shared/domain/provider'
 import { Sidebar } from '../features/sidebar/Sidebar'
 import { useOpenSession } from '../features/workspace'
 import type { PendingSession, WorkspaceAction } from '../features/workspace/workspaceReducer'
@@ -27,8 +28,8 @@ interface Props {
   pending: Map<string, PendingSession>
   openKeys: Set<string>
   forkSession: (sessionId: SessionId) => Promise<void>
-  onNewSession: (path: string) => Promise<void>
-  onNewSessionInPickedFolder: () => Promise<string | null>
+  onNewSession: (path: string, start?: SessionStart) => Promise<void>
+  onNewSessionInPickedFolder: (start?: SessionStart) => Promise<string | null>
   resizerProps: HTMLAttributes<HTMLDivElement>
 }
 
@@ -73,7 +74,7 @@ export function AppSidebar({
   const onSelect = useCallback((session: SessionNode) => { openSessionTab(session, false) }, [openSessionTab])
   const onSplitSession = useCallback((session: SessionNode) => { openSessionTab(session, true) }, [openSessionTab])
   const onFork = useCallback((sessionId: SessionId) => { void forkSession(sessionId) }, [forkSession])
-  const onNew = useCallback((path: string) => { void onNewSession(path) }, [onNewSession])
+  const onNew = useCallback((path: string, start?: SessionStart) => { void onNewSession(path, start) }, [onNewSession])
   const onStopPending = useCallback((ptyId: PtyId) => { killPty(ptyId) }, [])
   const onSelectPending = useCallback((ptyId: PtyId) => {
     dispatch({ type: 'tab/open', key: ptyId })

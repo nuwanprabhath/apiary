@@ -15,10 +15,27 @@
   display: grid;
   place-items: center;
 }
-.modal { background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--dialog-padding-y) var(--dialog-padding); max-width: 460px; }
+.modal { background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--dialog-padding-y) var(--dialog-padding); max-width: min(460px, 90vw); max-height: calc(100vh - 2 * var(--space-xl)); overflow: hidden auto; overflow-wrap: break-word; }
 .modal h2 { margin: 0 0 var(--space-md); font-size: 15px; }
 .modal p { line-height: 1.55; margin: 0 0 var(--space-md); }
-.modal-actions { display: flex; gap: var(--space-md); justify-content: flex-end; margin-top: var(--space-lg); }
+.modal-actions {
+  /* The dialog scrolls; its answers hold still at its bottom edge, over its padding there. */
+  position: sticky;
+  bottom: calc(-1 * var(--dialog-padding-y));
+  z-index: var(--z-base);
+  display: flex;
+  gap: var(--space-md);
+  justify-content: flex-end;
+  margin: var(--space-xs) 0 calc(-1 * var(--dialog-padding-y));
+  padding: var(--space-md) 0 var(--dialog-padding-y);
+}
+/* What went wrong, in a program's own words: six lines, then it scrolls. */
+.modal :is(.error-banner, .crash-message, .folder-browser-error, .provider-switch-error, .remote-error > span, .remote-pairing-error, .schedule-error, .privacy-error, .privacy-failures) {
+  display: block;
+  max-height: 6lh;
+  overflow: hidden auto;
+  overflow-wrap: anywhere;
+}
 /* Sizing and colour come from the control layer at the top of this file; a dialog footer only
    decides the arrangement. */
 
@@ -139,12 +156,13 @@
   border-radius: var(--radius-control);
   cursor: pointer;
   font: inherit;
+  overflow-wrap: anywhere;
 }
 .branch-switcher-row:hover { background: var(--selected); }
 .branch-switcher-row[data-active="true"] { background: var(--selected); }
 .branch-switcher-row-meta { color: var(--muted); font-size: 11px; }
 .branch-switcher-item { position: relative; }
-.branch-switcher-item + .branch-switcher-item { margin-top: var(--row-gap); }
+.branch-switcher-list > li + li { margin-top: var(--row-gap); }
 /* Room on the right for the copy button, so a long name or subject never runs under it. */
 /* stylelint-disable-next-line declaration-property-value-disallowed-list -- room reserved for the absolutely positioned row buttons */
 .branch-switcher-item .branch-switcher-row { padding-right: 36px; }
@@ -456,6 +474,8 @@ body:has(.status-bar[data-size="tall"]) .notification-stack { bottom: calc(16px 
 :root[data-motion="reduced"] .notification { animation: none; }
 
 .notification-icon { flex: none; display: block; margin-top: 1px; }
+/* As wide as the other kinds' icons, which its orbiting dots reach past. */
+.notification[data-kind="progress"] .notification-icon { width: var(--icon-size-lg); text-align: center; }
 .notification-icon svg { width: var(--icon-size-lg); height: var(--icon-size-lg); display: block; }
 .notification[data-kind="error"] .notification-icon { color: var(--danger); }
 .notification[data-kind="warning"] .notification-icon { color: var(--warning); }
@@ -568,6 +588,8 @@ body:has(.status-bar[data-size="tall"]) .notification-stack { bottom: calc(16px 
   margin: 0;
   padding: var(--space-xs);
   min-width: 190px;
+  max-width: min(420px, calc(100vw - 16px));
+  overflow-wrap: anywhere;
   background: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);

@@ -1,11 +1,9 @@
 import { type CSSProperties, type JSX, useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import type { StatusBarItem, StatusBarPanel, StatusIcon } from '@shared/domain/statusBar'
-import { AlertIcon, GaugeIcon, HistoryIcon, LinkIcon, RefreshIcon } from '../../ui/icons'
+import type { StatusBarItem, StatusBarPanel } from '@shared/domain/statusBar'
 import { answerStatusBarConsent, onStatusBarChanged, refreshStatusBarItem, statusBarPanel, useStatusBar } from '../../state/statusBarStore'
 import { reportFailure } from '../../state/policy'
 import { logBackgroundFailure } from '../../ui/fireAndForget'
-import { StatusSections } from './StatusSections'
+import { StatusBarItemButton, useNarrowBar } from './StatusBarItemButton'
 import { StatusPanelDialog } from './StatusPanelDialog'
 import { ConsentDialog } from './ConsentDialog'
 import { ActivityIndicator } from './ActivityIndicator'
@@ -13,7 +11,6 @@ import { WindowButtons } from './WindowButtons'
 import { useAppWindows } from '../../state/appWindowsStore'
 import { useAccountUsageItems } from './useAccountUsageItems'
 import { useActivities } from '../../state/activityStore'
-import { HOVER_DELAY_MS } from '../../ui/HoverCard'
 import { ResidentBadges, useHasResidents, useResidentBarMenuItems } from '../residents'
 import { type StatusBarTier, useStatusBarSize } from '../../state/statusBarSize'
 import { LARGE_TEXT_FROM, residentSizesFor } from '../../state/residentSizes'
@@ -32,17 +29,6 @@ function barStyle(height: number, tier: StatusBarTier): CSSProperties {
     '--resident-pot-size-live': px(s.pot),
     '--resident-badge-height-live': px(s.badge),
   } as CSSProperties
-}
-
-function Icon({ icon, busy }: { icon: StatusIcon; busy: boolean }): JSX.Element {
-  const cls = busy ? 'spinner' : undefined
-  switch (icon) {
-    case 'refresh': return <RefreshIcon className={cls} />
-    case 'alert': return <AlertIcon />
-    case 'history': return <HistoryIcon />
-    case 'gauge': return <GaugeIcon />
-    case 'link': return <LinkIcon />
-  }
 }
 
 interface Props {
@@ -67,7 +53,7 @@ export function StatusBar({ onOpenSettings, keep = false }: Props): JSX.Element 
   // Plugins whose consent prompt was closed without an answer. The prompt opens by itself the first
   // time an item asks, once; clicking the item brings it back.
   const [later, setLater] = useState<ReadonlySet<string>>(() => new Set())
-  const asking = items.find((i) => i.action.kind === 'consent' && !later.has(i.pluginId))
+  const asking = items.find(({ item }) => item.action.kind === 'consent' && !later.has(item.pluginId))?.item
   const { height, tier } = useStatusBarSize()
   const footer = useRef<HTMLElement | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
@@ -95,7 +81,10 @@ export function StatusBar({ onOpenSettings, keep = false }: Props): JSX.Element 
     return off
   }, [panel])
 
-  if (items.length === 0 && !keep && !busy && !residents && !severalWindows) return null
+  const drawn = items.length > 0 || keep || busy || residents || severalWindows
+  // Only meters that share the bar give up their long text.
+  const narrow = useNarrowBar(footer, drawn) && items.some((i) => i.badge !== null)
+  if (!drawn) return null
   return (
     <footer
       ref={footer}
@@ -115,11 +104,13 @@ export function StatusBar({ onOpenSettings, keep = false }: Props): JSX.Element 
       {/* The free stretch left of the items: the floor pets walk on (features/pets). */}
       <span className="status-bar-spacer" data-testid="status-bar-floor" />
       <ResidentBadges onOpenSettings={onOpenSettings} />
-      {items.map((item) => (
-        <StatusBarButton
+      {items.map(({ item, badge }) => (
+        <StatusBarItemButton
           key={`${item.pluginId}:${item.id}`}
           item={item}
           tier={tier}
+          badge={badge}
+          short={narrow && badge !== null}
           onClick={() => {
             if (item.action.kind === 'consent') setLater((cur) => new Set([...cur].filter((id) => id !== item.pluginId)))
             else if (item.action.kind === 'refresh') refreshStatusBarItem(item.pluginId)
@@ -156,64 +147,4 @@ export function StatusBar({ onOpenSettings, keep = false }: Props): JSX.Element 
 
 function itemTitle(item: StatusBarItem): string {
   return item.title !== '' ? item.title : item.text
-}
-
-/** In the tall bar an item's text reads as a headline over the rest: split on its " · " separators. */
-function ItemText({ text, tier }: { text: string; tier: StatusBarTier }): JSX.Element {
-  const [first, ...rest] = text.split(' · ')
-  if (tier !== 'tall' || rest.length === 0) return <span className="status-item-text">{text}</span>
-  return (
-    <span className="status-item-text status-item-lines">
-      <span className="status-item-line1">{first}</span>
-      <span className="status-item-line2">{rest.join(' · ')}</span>
-    </span>
-  )
-}
-
-function StatusBarButton({ item, tier, onClick }: { item: StatusBarItem; tier: StatusBarTier; onClick: () => void }): JSX.Element {
-  const ref = useRef<HTMLButtonElement | null>(null)
-  const [anchor, setAnchor] = useState<DOMRect | null>(null)
-  const timer = useRef<number | null>(null)
-  const clear = (): void => { if (timer.current !== null) window.clearTimeout(timer.current); timer.current = null }
-  useEffect(() => clear, [])
-  const hasDetail = item.detail.length > 0
-  return (
-    <>
-      <button
-        ref={ref}
-        type="button"
-        className="status-item"
-        data-testid={`status-item-${item.pluginId}-${item.id}`}
-        data-tone={item.tone}
-        data-stale={item.stale === true}
-        aria-label={item.text !== '' ? `${item.title}: ${item.text}` : item.title}
-        title={hasDetail ? undefined : item.title}
-        disabled={item.action.kind === 'none'}
-        onClick={() => { clear(); setAnchor(null); onClick() }}
-        onMouseEnter={() => {
-          if (!hasDetail) return
-          clear()
-          timer.current = window.setTimeout(() => { setAnchor(ref.current?.getBoundingClientRect() ?? null) }, HOVER_DELAY_MS)
-        }}
-        onMouseLeave={() => { clear(); setAnchor(null) }}
-        onFocus={() => { if (hasDetail) setAnchor(ref.current?.getBoundingClientRect() ?? null) }}
-        onBlur={() => { setAnchor(null) }}
-      >
-        {item.icon !== undefined && <Icon icon={item.icon} busy={item.busy === true} />}
-        {item.text !== '' && <ItemText text={item.text} tier={tier} />}
-        {item.stale === true && <HistoryIcon />}
-      </button>
-      {anchor !== null && createPortal(
-        <div
-          className="status-hover"
-          data-testid="status-hover"
-          role="tooltip"
-          style={{ right: Math.max(8, window.innerWidth - anchor.right), bottom: window.innerHeight - anchor.top + 6 }}
-        >
-          <StatusSections sections={item.detail} />
-        </div>,
-        document.body,
-      )}
-    </>
-  )
 }

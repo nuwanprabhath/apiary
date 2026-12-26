@@ -1,7 +1,17 @@
+import { isAbsolute } from 'node:path'
+import { isProviderId } from '@shared/domain/ids'
 import type { AppSettingsPayload } from '@shared/domain/settings'
 import type { LibraryPatch } from '@shared/libraryState'
+import { cleanProviderPrefs } from '@shared/settings/providers'
 import type { JsonStore } from '../fs/jsonStore'
 import { type AppSettings, createSettingsStore, saveSettings, mergeSettingsPayload } from '../settings'
+
+/** A broken provider entry is repaired alone; a default provider that is off is Claude. */
+function repairProviders(settings: AppSettings): AppSettings {
+  const providers = cleanProviderPrefs(settings.providers, isAbsolute)
+  const chosen = settings.defaultProvider
+  return { ...settings, providers, defaultProvider: isProviderId(chosen) && providers[chosen].enabled ? chosen : 'claude' }
+}
 
 /**
  * Owns the in-memory `AppSettings` for the whole app. It reads the file once at construction
@@ -20,7 +30,7 @@ export class SettingsService {
 
   constructor(file: string) {
     this.store = createSettingsStore(file, (moved) => { this.moved = moved })
-    const loaded = this.store.load()
+    const loaded = repairProviders(this.store.load())
     this.current = loaded
     // Written straight back, so a migration applied on read is recorded; otherwise it would be
     // re-applied on every launch, undoing a later deliberate change.
@@ -57,7 +67,7 @@ export class SettingsService {
    */
   applyPayload(next: Partial<AppSettingsPayload>, knownPluginIds: ReadonlySet<string>): AppSettings {
     const prev = this.current
-    this.current = mergeSettingsPayload(prev, next, knownPluginIds)
+    this.current = repairProviders(mergeSettingsPayload(prev, next, knownPluginIds))
     saveSettings(this.store, this.current)
     for (const fn of this.listeners) fn(this.current, prev)
     return this.current

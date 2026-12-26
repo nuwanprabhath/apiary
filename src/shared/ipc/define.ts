@@ -1,5 +1,5 @@
 /**
- * The constructors a contract entry is declared with (`shared/ipc/contract.ts`), kept apart from
+ * The constructors a contract entry is declared with (`shared/ipc/contract/`), kept apart from
  * the channel list so the strictness they enforce can be tested on its own
  * (`tests/unit/ipcTypes.test.ts`). Pure, like the contract: nothing here may import `electron`
  * or `node:*`.

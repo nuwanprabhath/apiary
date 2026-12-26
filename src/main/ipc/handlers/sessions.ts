@@ -1,6 +1,6 @@
 import { clipboard, ClipboardItem, shell, type WebContents } from 'electron'
 import { IPC } from '@shared/api'
-import { UNTITLED_SESSION } from '@shared/types'
+import { sessionTitle } from '@shared/sessionTitle'
 import type { AppService } from '../../appService'
 import { renameInClaude, type RenameDeps } from '../../claude/claudeRename'
 import { fireAndForget } from '../../log/fireAndForget'
@@ -40,21 +40,32 @@ export function sessionsHandlers(deps: SessionsDeps): Pick<Handlers, HandledKeys
     tree: () => service.tree(),
     // The path comes from the OS dialog, never from the renderer — which is what makes
     // `newSessionInFolder` (any folder, even one new to Apiary) safe to call with it.
-    newSessionInPickedFolder: async (e) => {
+    newSessionInPickedFolder: async (e, start) => {
       const folder = deps.pickFolder === null ? null : await deps.pickFolder(e.sender)
-      return folder === null ? null : service.newSessionInFolder(folder)
+      return folder === null ? null : service.newSessionInFolder(folder, start)
     },
     searchContent: (_e, query) => service.searchSessions(query),
-    discovered: async () =>
-      (await service.discovered()).map((s) => ({
+    discovered: async () => {
+      // The import dialog is waiting: a slow provider's list arrives later.
+      await service.conversations.discoverWithin(5000)
+      return (await service.discovered()).map((s) => ({
         sessionId: s.sessionId,
         projectPath: s.projectPath,
-        title: s.title ?? s.firstPrompt ?? UNTITLED_SESSION,
+        title: sessionTitle(s),
         lastActiveAtMs: s.lastActiveAtMs,
         imported: s.imported,
-      })),
-    importSessions: (_e, ids, projects) => service.importSessions(ids, projects),
-    transcript: (_e, id, beforeIndex) => service.transcript(id, beforeIndex),
+        provider: s.provider,
+      }))
+    },
+    importSessions: async (_e, ids, projects) => {
+      await service.importSessions(ids, projects)
+      fireAndForget(service.conversations.importText(ids), 'auto-import')
+    },
+    transcript: async (_e, id, beforeIndex, opened) => {
+      // A tab reads again by itself after an erase, which must not bring the text back.
+      if (opened === true) await service.conversations.loadForView(id)
+      return service.transcript(id, beforeIndex)
+    },
     transcriptAfter: (_e, id, afterIndex, limit) => service.transcriptAfter(id, afterIndex, limit),
     transcriptFind: (_e, id, query, before) => service.transcriptFind(id, query, before),
     backgroundTaskOutput: (_e, id, taskId) => service.backgroundTaskOutput(id, taskId),
@@ -95,7 +106,7 @@ export function sessionsHandlers(deps: SessionsDeps): Pick<Handlers, HandledKeys
     }),
     saveImage: (_e, base64, mediaType) => service.saveImage(base64, mediaType),
     readImage: (_e, path) => service.readImage(path),
-    newSessionInProject: (_e, path) => service.newSessionInProject(path),
+    newSessionInProject: (_e, path, start) => service.newSessionInProject(path, start),
     forkSession: (_e, id) => service.forkSession(id),
     // Electron 44 made `clipboard.writeText` async (it now follows the W3C `navigator.clipboard`
     // shape); returning it here lets the registrar await and log a rejection instead of the

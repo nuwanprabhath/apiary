@@ -28,6 +28,7 @@ remembers its account; new sessions start in the default one.
   `CLAUDE_CODE_OAUTH_TOKEN`. `account-sign-in-<id>` says "Signs in with a token until <date>" (a
   year), and in the last 14 days how many days are left; a system notification then comes at most
   once a day (`src/main/accounts/signInWarnings.ts`). With no keychain, saving says so.
+- Accounts are Claude's: an Antigravity session has no account pill, Account action or Account submenu.
 
 ## How to get to it (user POV)
 

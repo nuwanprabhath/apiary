@@ -4,10 +4,9 @@ import type { SessionId } from '@shared/domain/ids'
 import { formatDuration } from '@shared/time'
 import { usePendingSwitch } from '../../state/accountSwitch'
 import { accountById, useAccounts } from '../../state/accountsStore'
+import { BrailleGlyph } from '../../ui/BusyGlyph'
+import { useAgentBusy } from '../../ui/message/MessageRow'
 import { BackgroundTasksLine } from './BackgroundTasks'
-
-/** The past tense Claude Code's terminal picks for a finished turn ("✻ Brewed for 33s"). */
-const DONE_VERBS = ['Brewed', 'Baked', 'Churned', 'Cogitated', 'Cooked', 'Crunched', 'Mulled', 'Percolated', 'Simmered', 'Worked']
 
 function clock(ms: number): string {
   return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase()
@@ -30,13 +29,14 @@ export interface ChatStatusInfo {
  */
 export function ChatStatus({ sessionId, tasks, turn, recap }: ChatStatusInfo & { sessionId: SessionId }): JSX.Element | null {
   const waitingFor = accountById(useAccounts(), usePendingSwitch(sessionId))
+  const { glyph, doneWords } = useAgentBusy()
   if (tasks.length === 0 && turn === null && recap === null && waitingFor === null) return null
-  const verb = turn !== null ? DONE_VERBS[Math.floor((turn.endedAtMs ?? turn.durationMs) / 1000) % DONE_VERBS.length] : ''
+  const verb = turn !== null ? doneWords[Math.floor((turn.endedAtMs ?? turn.durationMs) / 1000) % doneWords.length] : ''
   return (
     <div className="chat-status" data-testid="chat-status">
       {turn !== null && (
         <div className="chat-status-line" data-testid="chat-status-turn">
-          <span className="chat-status-glyph" aria-hidden="true">✻</span>
+          <span className="chat-status-glyph" aria-hidden="true">{glyph === 'braille' ? <BrailleGlyph still /> : '✻'}</span>
           {verb} for {formatDuration(turn.durationMs)}
           {turn.endedAtMs !== null && <> · done {clock(turn.endedAtMs)}</>}
         </div>

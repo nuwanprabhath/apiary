@@ -66,6 +66,11 @@ const CASES: Record<string, Case> = {
     bad: { file: 'src/renderer/state/residentSettings.ts', code: 'declare const window: { apiary: { settingsSet(x: object): Promise<void> } }\nvoid window.apiary.settingsSet({})' },
     allowed: { file: 'src/renderer/state/settingsStore.ts', code: 'declare const window: { apiary: { settingsSet(x: object): Promise<void> } }\nvoid window.apiary.settingsSet({})' },
   },
+  'agy-acp-via-acp-process': {
+    bad: { file: 'src/main/chat/x.ts', code: "const c = { bin: 'agy', flags: ['acp'] }\nvoid c" },
+    alsoBad: [{ file: 'src/main/chat/y.ts', code: "const c = 'exec agy acp'\nvoid c" }],
+    allowed: { file: 'src/main/providers/acp/acpProcess.ts', code: "const c = { bin: 'agy', flags: ['acp'] }\nvoid c" },
+  },
   'construct-in-container': {
     bad: { file: 'src/main/pets/petService.ts', code: 'declare class ClaudeOneShot {}\nnew ClaudeOneShot()' },
     // A subsystem's own composition file beside container.ts (as knowledgeContainer.ts and residentsContainer.ts are)
@@ -210,6 +215,21 @@ const CASES: Record<string, Case> = {
   'no-cast-through-unknown': {
     bad: { file: 'src/main/ipc/handlers/pets.ts', code: 'declare const patch: object\nconst r = patch as unknown as Record<string, unknown>' },
     outside: { file: 'src/main/x.ts', code: 'declare const v: unknown\nconst r = v as Record<string, unknown>' },
+  },
+  'one-journal-writer': {
+    bad: { file: 'src/main/app/privacyTargetsContainer.ts', code: "const journal = createSessionJournal({ root: 'antigravity' })" },
+    allowed: { file: 'src/main/app/providersContainer.ts', code: "const journal = createSessionJournal({ root: 'antigravity' })" },
+    outside: { file: 'src/main/x.ts', code: 'conversations.trim(id)' },
+  },
+  'title-via-session-title': {
+    bad: { file: 'src/main/tree/buildTree.ts', code: "const node = { title: s.title ?? s.firstPrompt ?? 'New session' }" },
+    alsoBad: [
+      { file: 'src/main/app/sessionTitle.ts', code: 'const title = (found) => found === null ? null : found.title ?? found.firstPrompt ?? null' },
+      { file: 'src/main/sessions/providerSwitch.ts', code: 'const { cwd, title, firstPrompt } = session(id)\nname(title ?? firstPrompt)' },
+      { file: 'src/renderer/features/sidebar/SessionRow.tsx', code: 'const heading = `Move ${session.firstPrompt} here`' },
+    ],
+    allowed: { file: 'src/shared/sessionTitle.ts', code: "const asked = session.firstPrompt ?? ''" },
+    outside: { file: 'src/main/store/sessionStore.ts', code: 'const row = { firstPrompt: m.firstPrompt }' },
   },
   'terminal-status-by-question': {
     bad: { file: 'src/renderer/state/sessionBusy.ts', code: "declare const p: { status: string }\nconst busy = p.status === 'busy' || p.status === 'shell'" },

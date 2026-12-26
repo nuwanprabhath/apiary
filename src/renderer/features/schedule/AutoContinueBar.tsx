@@ -1,4 +1,6 @@
-import type { JSX } from 'react'
+import { type JSX, use } from 'react'
+import { useProviderInfo } from '../../state/providersStore'
+import { AgentContext } from '../../ui/message/MessageRow'
 import type { SessionId } from '@shared/domain/ids'
 import { AUTO_CONTINUE_KEY } from '@shared/autoContinue'
 import type { ScheduledMessage } from '@shared/domain/schedule'
@@ -8,6 +10,7 @@ import { cancelSchedule, useSessionSchedules } from '../../state/scheduleStore'
 import { useAppSettings } from '../../state/settingsStore'
 import { useSecondsClock } from '../../state/secondsClock'
 import { whenWords } from './scheduleTime'
+import { tooltip } from '@shared/text'
 
 const PILL_TITLE = 'This chat continues by itself when a usage limit resets. Turn it off in chat settings.'
 
@@ -20,9 +23,10 @@ export function AutoContinueBar({ sessionId }: { sessionId: SessionId }): JSX.El
   const { messages } = useSessionSchedules(sessionId)
   const value = useAutoContinue(sessionId)
   const { autoContinue: global } = useAppSettings()
+  const { limitReset } = useProviderInfo(use(AgentContext).provider).capabilities.accounts
   const pending = messages.find((m) => m.auto === true && m.missed !== true)
   if (pending !== undefined) return <Pending message={pending} />
-  if (!value.on || value.source !== 'chat' || global) return null
+  if (!limitReset || !value.on || value.source !== 'chat' || global) return null
   return (
     <div className="auto-continue-bar">
       <button
@@ -47,7 +51,7 @@ function Pending({ message }: { message: ScheduledMessage }): JSX.Element {
     <div className="auto-continue-bar">
       <div className="auto-continue-pending" data-testid="auto-continue-pending" role="status">
         <RefreshIcon className="auto-continue-icon" />
-        <span className="auto-continue-text" title={text}>{text}</span>
+        <span className="auto-continue-text" title={tooltip(text)}>{text}</span>
         <button type="button" className="auto-continue-cancel" data-testid="auto-continue-cancel" onClick={() => { cancelSchedule(message.id) }}>
           Cancel
         </button>

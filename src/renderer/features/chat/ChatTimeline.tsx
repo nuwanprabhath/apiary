@@ -1,9 +1,13 @@
-import { Fragment, type JSX, memo, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, type JSX, memo, use, useCallback, useEffect, useRef, useState } from 'react'
 import { textFromRegent, type ChatDecision, type ChatState, type QueuedMessage } from '@shared/domain/chat'
 import type { SessionId } from '@shared/domain/ids'
+import { PROVIDER_CAPABILITIES } from '@shared/domain/provider'
 import { lastPrompt, type ChatItem } from '@shared/chatTimeline'
 import { formatDuration } from '@shared/time'
-import { TextBlock } from '../../ui/message/MessageRow'
+import { AgentContext, TextBlock, useAgentName, useHandoverFrom, UserText } from '../../ui/message/MessageRow'
+import { TurnEnding } from './TurnEnding'
+import { QuietNotice } from './QuietNotice'
+import { ChatError } from './ChatError'
 import { ImageThumbnail } from '../../ui/message/TranscriptImage'
 import { CompactSummaryMessage, LoadedMessage, PeerMessage, ScheduledMessage } from '../../ui/message/FoldedMessage'
 import { ChevronIcon } from '../../ui/icons/ChevronIcon'
@@ -17,6 +21,7 @@ import { ElicitationCard } from './ElicitationCard'
 import { FollowingRow } from './FollowingRow'
 import { WorkingLine } from './WorkingLine'
 import { sendChatNow } from '../../state/chatStore'
+import { tooltip } from '@shared/text'
 
 interface Props {
   /** The session the conversation is of: where a "Following" row sends a playbook's new version. */
@@ -36,12 +41,15 @@ interface Props {
   terminalAsking?: boolean
 }
 
-function QueuedSendButton({ sessionId, queuedId }: { sessionId: SessionId; queuedId: string }): JSX.Element {
+function QueuedSendButton({ sessionId, queuedId }: { sessionId: SessionId; queuedId: string }): JSX.Element | null {
+  const agent = useAgentName()
+  // Where a message sent mid-turn joins that turn, there is nothing to send sooner.
+  if (PROVIDER_CAPABILITIES[use(AgentContext).provider].chat?.sendNow !== true) return null
   return (
     <button
       className="chat-queued-send-btn"
       onClick={() => { sendChatNow(sessionId, queuedId) }}
-      title="Send now, stopping the current turn first if Claude is still working"
+      title={`Send now, stopping the current turn first if ${agent} is still working`}
       data-testid="chat-queued-send-btn"
     >
       Send now
@@ -115,7 +123,7 @@ function Notice({ text, status }: { text: string; status: string | null }): JSX.
               className="chat-notice-toggle"
               data-testid="chat-notice-toggle"
               aria-expanded={open}
-              title={open ? undefined : first}
+              title={open ? undefined : tooltip(first)}
               onClick={() => { setOpen(!open) }}
             >
               <span className="chat-notice-first">{first}</span>
@@ -132,6 +140,11 @@ function Notice({ text, status }: { text: string; status: string | null }): JSX.
 /** How an unanswered question gets its answer: the chat's own card, or the session's terminal. */
 interface Answering { asking: boolean; onShowTerminal: (() => void) | null }
 
+function Interrupted(): JSX.Element {
+  const agent = useAgentName()
+  return <div className="chat-interrupted" data-testid="chat-interrupted">Interrupted — tell {agent} what to do instead.</div>
+}
+
 const Item = memo(function Item(
   { sessionId, item, timing, onOpenImage, answering }: { sessionId: SessionId; item: ChatItem; timing: Timing; onOpenImage: (src: string) => void; answering: Answering },
 ): JSX.Element | null {
@@ -142,7 +155,7 @@ const Item = memo(function Item(
           <MessageTime ms={item.timestampMs} />
           <div className="chat-user" data-testid="chat-user" data-key={item.key} data-from-regent={textFromRegent(item.text) !== null ? 'true' : undefined}>
             {textFromRegent(item.text) !== null && <div className="chat-from-regent" data-testid="from-regent">From Regent</div>}
-            <TextBlock text={textFromRegent(item.text) ?? item.text} onOpenImage={onOpenImage} />
+            <UserText text={textFromRegent(item.text) ?? item.text} onOpenImage={onOpenImage} />
             {item.images.map((src) => <ImageThumbnail key={src.slice(-32)} src={src} onOpen={onOpenImage} />)}
           </div>
         </>
@@ -164,7 +177,7 @@ const Item = memo(function Item(
       }
       return <ToolCall name={item.name} input={item.input} result={item.result} />
     case 'interrupted':
-      return <div className="chat-interrupted" data-testid="chat-interrupted">Interrupted — tell Claude what to do instead.</div>
+      return <Interrupted />
     case 'notice':
       return <Notice text={item.text} status={item.status} />
     case 'peer':
@@ -246,10 +259,23 @@ function useOpenedMidTurn(busy: boolean): boolean {
   return midTurn
 }
 
+/** A note the engine adds to the running chat, which no file holds. Claude Code's recaps come
+ *  from its file instead, and `ChatStatus` draws them. */
+function LiveNotes({ live }: { live: ChatState['live'] | undefined }): JSX.Element {
+  return (
+    <>
+      {live?.map((m) => m.blocks[0]?.type === 'recap'
+        ? <div key={m.uuid} className="chat-interrupted" role="status" data-testid="chat-note">{m.blocks[0].text}</div>
+        : null)}
+    </>
+  )
+}
+
 /** Everything above the live part comes from the session's JSONL; the live part (streamed reply,
  *  permission prompts, working line) comes from the chat process. */
 export function ChatTimeline({ sessionId, items, chat, queued, onOpenImage, onDecide, terminalBusy = false, onShowTerminal = null, terminalAsking = false }: Props): JSX.Element {
   const prompt = lastPrompt(items)
+  const handoverFrom = useHandoverFrom(prompt?.text ?? '')
   const streaming = chat?.streaming ?? null
   const busy = chat?.status === 'busy'
   const chatRunning = chat !== null && chat.status !== 'exited'
@@ -257,8 +283,9 @@ export function ChatTimeline({ sessionId, items, chat, queued, onOpenImage, onDe
   const answering = useAnswering(terminalAsking || (chat?.permissions.some((p) => p.toolName === ASK_USER_QUESTION) ?? false), chatRunning ? null : onShowTerminal)
   return (
     <div className="chat-timeline" data-testid="chat-timeline">
-      {prompt !== null && <StickyPrompt prompt={prompt} />}
+      {prompt !== null && <StickyPrompt prompt={handoverFrom === null ? prompt : { ...prompt, text: `Handover from ${handoverFrom}` }} />}
       {items.map((item) => <Item key={item.key} sessionId={sessionId} item={item} timing={item.kind === 'thinking' ? chat?.thoughts[item.uuid] : undefined} onOpenImage={onOpenImage} answering={answering} />)}
+      <LiveNotes live={chat?.live} />
       {streaming !== null && streaming.text !== '' && (
         <div className="chat-row chat-streaming" data-testid="chat-streaming">
           <span className="chat-dot" aria-hidden="true" />
@@ -287,6 +314,7 @@ export function ChatTimeline({ sessionId, items, chat, queued, onOpenImage, onDe
       {chat?.elicitations.map((e) => (
         <ElicitationCard key={e.requestId} sessionId={chat.sessionId} form={e} />
       ))}
+      {busy && chat.quietSince !== null && <QuietNotice sessionId={chat.sessionId} since={chat.quietSince} />}
       {busy && chat.permissions.length === 0 && chat.elicitations.length === 0 && (
         <WorkingLine
           since={chat.turnStartedAt}
@@ -298,9 +326,8 @@ export function ChatTimeline({ sessionId, items, chat, queued, onOpenImage, onDe
         // prompt that began the turn.
         <WorkingLine since={openedMidTurn ? prompt?.timestampMs ?? null : null} thinkingTokens={null} interruptible={false} />
       )}
-      {chat?.status === 'exited' && chat.error !== null && (
-        <div className="chat-error" data-testid="chat-error">Claude stopped: {chat.error}</div>
-      )}
+      {chat !== null && !busy && chat.ended !== null && !(chat.status === 'exited' && chat.error !== null) && <TurnEnding ended={chat.ended} />}
+      {chat?.status === 'exited' && chat.error !== null && <ChatError error={chat.error} />}
     </div>
   )
 }

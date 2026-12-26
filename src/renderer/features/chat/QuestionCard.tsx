@@ -3,6 +3,7 @@ import type { ChatDecision, ChatPermissionRequest } from '@shared/domain/chat'
 import { askQuestionsOf, isAskInput, joinLabels, type AskQuestion } from '@shared/askQuestion'
 import { Listbox, optionId, useListboxNav } from '../../ui/Listbox'
 import { focusUnlessTyping } from '../../ui/focusUnlessTyping'
+import { useAgentName } from '../../ui/message/MessageRow'
 
 /** What a person has chosen for one question: option indexes (`options.length` is "Other…") and the typed text. */
 interface Pick { chosen: number[]; other: string }
@@ -77,7 +78,7 @@ function QuestionBlock(
   useEffect(() => { if (otherChosen) otherRef.current?.focus() }, [otherChosen])
   return (
     <div className="chat-question" data-testid="chat-question">
-      <span className="chat-question-header">{q.header}</span>
+      {q.header !== '' && <span className="chat-question-header">{q.header}</span>}
       <div className="chat-question-ask">{q.question}</div>
       <Listbox
         label={q.question}
@@ -100,7 +101,7 @@ function QuestionBlock(
           className="chat-question-other"
           data-testid="chat-question-other"
           ref={otherRef}
-          aria-label={`Your answer: ${q.header}`}
+          aria-label={`Your answer: ${q.header === '' ? q.question : q.header}`}
           placeholder="Type your answer"
           value={pick.other}
           onChange={(e) => { onChange({ ...pick, other: e.target.value }) }}
@@ -120,6 +121,7 @@ function QuestionBlock(
 export function QuestionCard(
   { request, onDecide }: { request: ChatPermissionRequest; onDecide: (decision: ChatDecision) => void },
 ): JSX.Element | null {
+  const agent = useAgentName()
   const questions = isAskInput(request.input) ? askQuestionsOf(request.input) : []
   const [picks, setPicks] = useState<Pick[]>(() => questions.map(() => ({ chosen: [], other: '' })))
   const firstList = useRef<HTMLElement | null>(null)
@@ -134,7 +136,7 @@ export function QuestionCard(
     onDecide({ behavior: 'allow', answers: Object.fromEntries(questions.map((q, i) => [q.question, answers[i] ?? ''])) })
   }
   return (
-    <div className="chat-permission"data-testid="chat-question-card" role="alert" aria-label="Claude has a question">
+    <div className="chat-permission"data-testid="chat-question-card" role="alert" aria-label={`${agent} has a question`}>
       {questions.map((q, i) => (
         <QuestionBlock
           key={q.question}

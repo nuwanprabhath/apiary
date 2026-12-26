@@ -1,13 +1,16 @@
 import { createContext, type JSX, memo, use, useMemo, useState } from 'react'
 import type { TranscriptMessage } from '@shared/types'
 import { textFromRegent } from '@shared/domain/chat'
+import type { ProviderId } from '@shared/domain/ids'
+import { PROVIDER_BUSY, type ProviderBusy } from '@shared/domain/busyAnimation'
+import { HANDOVER_CLOSING_LINE, PROVIDER_TEXT } from '@shared/domain/provider'
 import { carryOnNoteShown } from '@shared/carryOnNote'
 import { imagePathOf } from '@shared/imagePath'
 import { FOLLOWING_TOOL, parseFollowingHeader } from '@shared/playbooks/followingHeader'
 import { MessageTime } from '../MessageTime'
 import { ToolBlock } from './ToolBlock'
 import { MarkdownText } from './MarkdownText'
-import { CompactSummaryMessage, LoadedMessage, PeerMessage, ScheduledMessage } from './FoldedMessage'
+import { CompactSummaryMessage, HandoverMessage, LoadedMessage, PeerMessage, ScheduledMessage } from './FoldedMessage'
 import { ImageThumbnail, TranscriptImageFile } from './TranscriptImage'
 
 /**
@@ -41,6 +44,53 @@ export function TextBlock(
         : seg.value.trim() === '' ? null : <MarkdownText key={i} text={seg.value} />))}
     </>
   )
+}
+
+/** Whose conversation a pane shows. Claude alone, for anything drawn outside a pane. */
+export interface AgentPane {
+  provider: ProviderId
+  /** The agent this session was switched from, when it carries on another; null when it does not. */
+  handoverFrom: string | null
+  /** Starts a new session of the same agent in the same folder. */
+  continueInNew: () => void
+}
+
+export const AgentContext = createContext<AgentPane>({ provider: 'claude', handoverFrom: null, continueInNew: () => {} })
+
+/** The name the pane's agent goes by, for any sentence about it. */
+export function useAgentName(): string {
+  return PROVIDER_TEXT[use(AgentContext).provider].label
+}
+
+/** The glyph and words of the pane's agent at work. */
+export function useAgentBusy(): ProviderBusy {
+  return PROVIDER_BUSY[use(AgentContext).provider]
+}
+
+/** How Apiary's own draft note opens (`main/sessions/handover.ts`); an agent's note ends with the closing line. */
+const DRAFT_OPENING = 'This work was started with '
+
+/** The previous agent's name when `text` is the handover note this session began with, else null. */
+export function useHandoverFrom(text: string): string | null {
+  const { handoverFrom } = use(AgentContext)
+  return text.includes(HANDOVER_CLOSING_LINE) || text.startsWith(DRAFT_OPENING) ? handoverFrom : null
+}
+
+/** A person's text: a handover note folded, anything else as it is. */
+export function UserText({ text, onOpenImage }: { text: string; onOpenImage: (src: string) => void }): JSX.Element {
+  const from = useHandoverFrom(text)
+  return from === null ? <TextBlock text={text} onOpenImage={onOpenImage} /> : <HandoverMessage from={from} text={text} />
+}
+
+/** One text block of a message: yours may be a handover note, or relayed by Regent. */
+function SaidText({ role, first, text, onOpenImage }: {
+  role: TranscriptMessage['role']
+  first: boolean
+  text: string
+  onOpenImage: (src: string) => void
+}): JSX.Element {
+  if (role !== 'user') return <TextBlock text={text} onOpenImage={onOpenImage} />
+  return <UserText text={(first ? textFromRegent(text) : null) ?? text} onOpenImage={onOpenImage} />
 }
 
 function summarise(input: unknown): string {
@@ -91,6 +141,7 @@ export const MessageRow = memo(function MessageRowContent(
   { message, onOpenImage }: { message: TranscriptMessage; onOpenImage: (src: string) => void },
 ): JSX.Element | null {
   const [showThinking, setShowThinking] = useState(false)
+  const agentName = useAgentName()
   // A turn's end and a recap are the chat view's (ChatStatus); this view has no place for them.
   if (message.blocks.every((b) => b.type === 'turn_end' || b.type === 'recap' || b.type === 'task_ended')) return null
   // A message that only carried playbook `following` results: the calls' rows already show them.
@@ -109,14 +160,14 @@ export const MessageRow = memo(function MessageRowContent(
       data-index={message.index}
     >
       {message.role === 'user' && <MessageTime ms={message.timestampMs} />}
-      <div className="message-role">{message.role === 'user' ? (fromRegent ? 'From Regent' : 'You') : 'Claude'}</div>
+      <div className="message-role">{message.role === 'user' ? (fromRegent ? 'From Regent' : 'You') : agentName}</div>
       <div className="message-body">
         {message.role !== 'user' && message.blocks.some((b) => b.type === 'text') && <MessageTime ms={message.timestampMs} inline />}
         {message.blocks.map((block, i) => {
           switch (block.type) {
             case 'text':
               // eslint-disable-next-line @eslint-react/no-array-index-key -- blocks have no identity; this message's block order is fixed
-              return <TextBlock key={i} text={(message.role === 'user' && i === 0 ? textFromRegent(block.text) : null) ?? block.text} onOpenImage={onOpenImage} />
+              return <SaidText key={i} role={message.role} first={i === 0} text={block.text} onOpenImage={onOpenImage} />
             case 'image':
               // eslint-disable-next-line @eslint-react/no-array-index-key -- blocks have no identity; this message's block order is fixed
               return <ImageThumbnail key={i} src={block.dataUrl} onOpen={onOpenImage} />

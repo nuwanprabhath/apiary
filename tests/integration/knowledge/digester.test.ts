@@ -67,6 +67,7 @@ describe('Digester', () => {
       },
       accounts: { launchEnv: (id) => ({ CLAUDE_CONFIG_DIR: `/acct/${id}` }) },
       residentsDir: join(dir, 'residents'),
+      mayRead: () => true,
       now: () => clock,
       wait: async () => { waits += 1 },
     })

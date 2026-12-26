@@ -1,4 +1,4 @@
-import { describe, it, expect, onTestFinished } from 'vitest'
+import { describe, it, expect, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { renderApp } from './renderApp'
 import { fakePet, type FakeApiary } from './fakeApiary'
@@ -215,7 +215,7 @@ describe('pets', () => {
     const { fake } = await renderApp()
     out(fake)
     await expect.element(page.getByTestId('pet')).toBeVisible()
-    const running: ActiveTabPayload = { windowNumber: 1, key: 'session-a', view: 'terminal', status: 'running', label: null }
+    const running: ActiveTabPayload = { windowNumber: 1, key: 'session-a', view: 'terminal', status: 'running', provider: 'claude', label: null }
     fake.state.tabs = [running]
     fake.emit('activeTabsChanged')
     await expect.element(page.getByTestId('pet-bubble')).toBeVisible()
@@ -245,7 +245,7 @@ describe('pets', () => {
 
   /** The session's status as every window reports it — fixed, since the app reports its own tabs too. */
   function claudeIs(fake: FakeApiary, key: string, status: ActiveTabPayload['status']): void {
-    fake.override('activeTabs', async () => [{ windowNumber: 1, key, view: 'transcript', status, label: null }])
+    fake.override('activeTabs', async () => [{ windowNumber: 1, key, view: 'transcript', status, provider: 'claude', label: null }])
     fake.emit('activeTabsChanged')
   }
 
@@ -264,6 +264,29 @@ describe('pets', () => {
     const at = (pane.left + pane.width / 2 - 80) / document.documentElement.clientWidth
     out(fake, { pets: [fakePet('pip', { size: 64, place: { region: 'bar', at } })] })
   }
+
+  it('an Antigravity title is not sent', async () => {
+    const { fake } = await renderApp()
+    const claude = must(fake.state.sessions.find((s) => s.title === 'Fix CSV export bug'), 'the Claude session')
+    const other = must(fake.state.sessions.find((s) => s.sessionId !== claude.sessionId), 'another session')
+    // Both open, so both tabs have a title here.
+    for (const s of [claude, other]) {
+      await userEvent.click(sidebarSession(s.title))
+      await expect.poll(() => document.querySelector(`[data-testid="session-column"][data-session-key="${s.sessionId}"]`)).not.toBeNull()
+    }
+    const tab = { windowNumber: 1, view: 'transcript' as const, status: 'running' as const, label: null }
+    fake.override('activeTabs', async () => [
+      { ...tab, key: claude.sessionId, provider: 'claude' as const },
+      { ...tab, key: other.sessionId, provider: 'antigravity' as const },
+    ])
+    fake.emit('activeTabsChanged')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    onTestFinished(() => { vi.useRealTimers() })
+    out(fake)
+    await vi.waitFor(() => { expect(document.querySelector('[data-testid="pet"]')).not.toBeNull() })
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(fake.callsTo('petVoice')[0]?.[1]).toMatchObject({ titles: [claude.title], working: 1 })
+  })
 
   it('while a session works, a pet goes under it, looks, and says what it makes of what Claude is doing', { timeout: 30_000 }, async () => {
     quickBrain({ commentEveryMs: [800, 1000] })

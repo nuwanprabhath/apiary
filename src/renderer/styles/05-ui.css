@@ -134,3 +134,16 @@
   animation: none;
   background: var(--status-running);
 }
+
+/* A name inside a popup (NameText.tsx): inline like a word while it fits, two lines of it at most. */
+.name-text {
+  display: -webkit-inline-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--name-lines, 2);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  vertical-align: bottom;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

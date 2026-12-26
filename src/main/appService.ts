@@ -8,6 +8,10 @@ import type { BackgroundTaskModel, BackgroundTaskOutput } from '@shared/backgrou
 import type { GitService } from './git/gitService'
 import type { SearchService } from './search/searchService'
 import type { TerminalService } from './terminals/terminalService'
+import type { ProviderRegistry } from './providers/registry'
+import type { ConversationSync } from './providers/conversationSync'
+import type { ProviderSwitchService } from './sessions/providerSwitch'
+import type { SessionStart } from '@shared/domain/provider'
 import type { VsCodeService } from './vscode/vscodeService'
 import type { ImageStore } from './media/imageStore'
 import type { ChatService } from './chat/chatService'
@@ -44,6 +48,9 @@ export interface AppServiceParts {
   transcripts: TranscriptService
   chat: ChatService
   plugins: PluginService
+  providers: ProviderRegistry
+  providerSwitch: ProviderSwitchService
+  conversations: ConversationSync
   disposed: DisposedFlag
 }
 
@@ -54,12 +61,15 @@ export interface AppServiceParts {
  * container constructs the parts (`createServices`).
  *
  * Chat (`chat`) and plugins (`plugins`) are not fronted here: their handlers take the services
- * directly. `pty` is public for the same reason.
+ * directly. `pty` is public for the same reason, and so are the provider parts.
  */
 export class AppService {
   readonly pty: PtyManager
   readonly chat: ChatService
   readonly plugins: PluginService
+  readonly providers: ProviderRegistry
+  readonly providerSwitch: ProviderSwitchService
+  readonly conversations: ConversationSync
   private readonly store: SessionStore
   private readonly git: GitService
   private readonly vscode: VsCodeService
@@ -75,6 +85,9 @@ export class AppService {
     this.pty = parts.pty
     this.chat = parts.chat
     this.plugins = parts.plugins
+    this.providers = parts.providers
+    this.providerSwitch = parts.providerSwitch
+    this.conversations = parts.conversations
     this.store = parts.store
     this.git = parts.git
     this.vscode = parts.vscode
@@ -225,8 +238,8 @@ export class AppService {
     return this.terminals.openShellForPty(ptyId, tabId)
   }
 
-  async newSessionInProject(path: string): Promise<NewSessionInfo> {
-    return this.terminals.newSessionInProject(path)
+  async newSessionInProject(path: string, start?: SessionStart): Promise<NewSessionInfo> {
+    return this.terminals.newSessionInProject(path, start)
   }
 
   /**
@@ -234,8 +247,8 @@ export class AppService {
    * process obtained itself (the native folder-picker dialog) — never with a string handed in
    * by the renderer.
    */
-  async newSessionInFolder(path: string): Promise<NewSessionInfo> {
-    return this.terminals.newSessionInFolder(path)
+  async newSessionInFolder(path: string, start?: SessionStart): Promise<NewSessionInfo> {
+    return this.terminals.newSessionInFolder(path, start)
   }
 
   forkSession(sessionId: string): Promise<NewSessionInfo> {
@@ -342,9 +355,9 @@ export class AppService {
 
   /** Starts a new Claude session in the worktree that has `branch`. */
   async newSessionInWorktree(
-    target: GitTarget, branch: string,
+    target: GitTarget, branch: string, start?: SessionStart,
   ): Promise<NewSessionInfo> {
-    return this.git.newSessionInWorktree(target, branch)
+    return this.git.newSessionInWorktree(target, branch, start)
   }
 
   async gitCheckoutRemote(target: GitTarget, remoteRef: string, localName: string): Promise<void> {
@@ -377,8 +390,8 @@ export class AppService {
   }
 
   /** New worktree, then a Claude session in it — Apiary's "open" for a fresh worktree. */
-  async createWorktree(path: string, request: WorktreeCreateRequest): Promise<NewSessionInfo> {
-    return this.git.createWorktreeSession(path, request)
+  async createWorktree(path: string, request: WorktreeCreateRequest, start?: SessionStart): Promise<NewSessionInfo> {
+    return this.git.createWorktreeSession(path, request, start)
   }
 
   async forgeRefDetails(url: string): Promise<ForgeRefDetails | null> {
@@ -407,7 +420,8 @@ export class AppService {
     // scheduling further passes, so no fire-and-forget rerun can start after this point.
     this.state.set()
     this.plugins.stopStatusBar()
-    await this.chat.stopAll()
+    // Before the terminals: one that ends has its provider asked which conversation it was on.
+    await Promise.all([this.chat.stopAll(), this.providers.close()])
     await this.pty.killAll()
     // Let any refresh already in flight (or its already-chained rerun) finish before closing
     // the database — otherwise it could try to write through a closed better-sqlite3 handle.

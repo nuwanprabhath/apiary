@@ -1,12 +1,11 @@
-import { type JSX, useState } from 'react'
-import type { AppSettingsPayload, UpdateStatusPayload } from '@shared/api'
-import { SETTINGS } from '@shared/settings/schema'
-import { formatVersion, formatChecked, describeCheck } from '../../update'
+import type { JSX } from 'react'
+import type { UpdateStatusPayload } from '@shared/api'
+import { formatVersion, formatChecked } from '../../update'
 import { SettingGroup, SettingRow } from '../../../ui/SettingRows'
 import { CheckboxSetting } from '../fields/CheckboxSetting'
 import { NumberSetting } from '../fields/NumberSetting'
-import { checkForUpdate } from '../../../state/updateStore'
-import { describeError } from '../../../ui/errors'
+import { type DraftEdit, draftNumber, draftSwitch } from '../controls/draftFields'
+import { CheckNowButton, useUpdateCheck } from '../controls/updateCheck'
 
 /** Check-interval presets, in hours. */
 const UPDATE_INTERVAL_PRESETS = [1, 6, 12, 24]
@@ -16,19 +15,9 @@ const UPDATE_INTERVAL_PRESETS = [1, 6, 12, 24]
  * banner reads, so the two never disagree.
  */
 export function UpdatesSection(
-  { draft, patch, update }: {
-    draft: AppSettingsPayload
-    patch: (fields: Partial<AppSettingsPayload>) => void
-    update: UpdateStatusPayload | null
-  },
+  { draft, patch, update }: DraftEdit & { update: UpdateStatusPayload | null },
 ): JSX.Element {
-  /** Set while a check the user pressed for is running, so the button can say so. */
-  const [checking, setChecking] = useState(false)
-  /** What the last check the user pressed for came back with, said next to the button. */
-  const [checkResult, setCheckResult] = useState<string | null>(null)
-
-  /** False where this build has no updater to ask — a dev run, or a platform without one. */
-  const canCheck = update !== null && update.capability.kind !== 'unsupported'
+  const { checking, result, check } = useUpdateCheck()
 
   return (
     <>
@@ -43,54 +32,22 @@ export function UpdatesSection(
               {update?.skippedVersion !== null && update?.skippedVersion !== undefined && (
                 <><br />Skipping {formatVersion(update.skippedVersion)}. A newer release than that is still offered.</>
               )}
-              {checkResult !== null && <><br /><span data-testid="update-check-result">{checkResult}</span></>}
+              {result !== null && <><br /><span data-testid="update-check-result">{result}</span></>}
             </>
           )}
-          control={(
-            <button
-              className="btn"
-              data-testid="update-check-now"
-              // A check that cannot run is not offered; the reason is already spelled out above.
-              disabled={
-                canCheck === false
-                || checking || update?.phase === 'checking' || update?.phase === 'downloading'
-              }
-              title={canCheck === false ? update?.capability.reason : undefined}
-              onClick={() => {
-                setChecking(true)
-                setCheckResult(null)
-                // The answer comes from what this call resolves with, not from the pushed
-                // status: see describeCheck for why the push is not enough here.
-                void checkForUpdate()
-                  .then((status) => { setCheckResult(describeCheck(status)) })
-                  .catch((e: unknown) => {
-                    setCheckResult(`Could not check — ${describeError(e).message}`)
-                  })
-                  .finally(() => { setChecking(false) })
-              }}
-            >
-              {checking || update?.phase === 'checking' ? 'Checking…' : 'Check now'}
-            </button>
-          )}
+          control={<CheckNowButton update={update} checking={checking} check={check} />}
         />
       </SettingGroup>
 
       <SettingGroup title="New versions">
         <CheckboxSetting
-          testId="setting-update-automatic"
-          checked={draft.updateAutomaticChecks}
-          onChange={(checked) => { patch({ updateAutomaticChecks: checked }) }}
+          {...draftSwitch('updateAutomaticChecks', { draft, patch })}
           label="Check for updates automatically"
           help="Apiary asks GitHub for a newer release and tells you if there is one. Nothing is downloaded or installed without you saying so."
           dependent={draft.updateAutomaticChecks && (
             <NumberSetting
-              testId="setting-update-interval"
+              {...draftNumber('updateCheckIntervalHours', { draft, patch })}
               label="Every"
-              unit="hours"
-              min={SETTINGS.updateCheckIntervalHours.range.min}
-              max={SETTINGS.updateCheckIntervalHours.range.max}
-              value={draft.updateCheckIntervalHours}
-              onChange={(n) => { patch({ updateCheckIntervalHours: n }) }}
               presets={UPDATE_INTERVAL_PRESETS.map((hrs) => ({
                 value: hrs, testId: `setting-update-preset-${String(hrs)}`, label: `${String(hrs)}h`,
               }))}
@@ -98,18 +55,14 @@ export function UpdatesSection(
           )}
         />
         <CheckboxSetting
-          testId="setting-update-auto-download"
-          checked={draft.updateAutoDownload}
-          onChange={(checked) => { patch({ updateAutoDownload: checked }) }}
+          {...draftSwitch('updateAutoDownload', { draft, patch })}
           label="Download updates as soon as they are found"
           help={update?.capability.kind === 'assisted'
             ? 'The installer is fetched in the background and opened when it is ready, without waiting for you to press Download.'
             : 'The update is fetched in the background, so installing it is just a restart. Nothing restarts on its own.'}
         />
         <CheckboxSetting
-          testId="setting-update-prerelease"
-          checked={draft.updateAllowPrerelease}
-          onChange={(checked) => { patch({ updateAllowPrerelease: checked }) }}
+          {...draftSwitch('updateAllowPrerelease', { draft, patch })}
           label="Include pre-release versions"
           help="Offers beta builds as well as finished releases, to test what is coming next."
         />
@@ -121,26 +74,17 @@ export function UpdatesSection(
 }
 
 /** The two switches for sessions carrying on after an update. Neither disables the other. */
-function ResumeAfterUpdateSwitches(
-  { draft, patch }: {
-    draft: AppSettingsPayload
-    patch: (fields: Partial<AppSettingsPayload>) => void
-  },
-): JSX.Element {
+function ResumeAfterUpdateSwitches({ draft, patch }: DraftEdit): JSX.Element {
   return (
     <SettingGroup title="Interrupted sessions">
       <CheckboxSetting
-        testId="setting-update-resume-interrupted"
-        checked={draft.updateResumeInterrupted}
-        onChange={(checked) => { patch({ updateResumeInterrupted: checked }) }}
+        {...draftSwitch('updateResumeInterrupted', { draft, patch })}
         label="Carry on interrupted sessions after an update"
         help="Sessions that were working, running background tasks, holding scheduled jobs or waiting on you are resumed and told what stopped. Idle ones are left alone."
       />
 
       <CheckboxSetting
-        testId="setting-update-resume-after-crash"
-        checked={draft.updateResumeAfterCrash}
-        onChange={(checked) => { patch({ updateResumeAfterCrash: checked }) }}
+        {...draftSwitch('updateResumeAfterCrash', { draft, patch })}
         label="Carry on interrupted sessions after Apiary stops unexpectedly"
         help="Off by default: if a session's own work made Apiary stop, resuming it could stop Apiary again."
       />

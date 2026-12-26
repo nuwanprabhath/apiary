@@ -6,7 +6,7 @@
 
 /** Main-process folders by layer. An arrow only points down: app → ipc → services → infra. */
 const MAIN_INFRA = '^src/main/(exec|fs|log|util|pty|store|scanner|tree|transcript|search|windows)/'
-const MAIN_SERVICES = '^src/main/(claude|git|plugins|chat|pets|theme|terminals|sessions|statusBar|update|vscode|media|sources|settings|schedule)/|^src/main/(settings|appService)\\.ts$'
+const MAIN_SERVICES = '^src/main/(claude|git|plugins|chat|pets|theme|terminals|sessions|statusBar|update|vscode|media|sources|settings|schedule|providers)/|^src/main/(settings|appService)\\.ts$'
 const MAIN_IPC = '^src/main/ipc/'
 const MAIN_APP = '^src/main/app/|^src/main/index\\.ts$'
 
@@ -17,8 +17,8 @@ const MAIN_APP = '^src/main/app/|^src/main/index\\.ts$'
  */
 const MAIN_EDGES = {
   accounts: ['exec', 'fs', 'log'],
-  app: ['accounts', 'chat', 'claude', 'continuity', 'desk', 'driving', 'escalations', 'exec', 'folders', 'git', 'ipc', 'keyring', 'knowledge', 'library', 'log', 'media', 'pets', 'playbooks', 'plugins', 'privacy', 'proactive', 'pty', 'remote', 'residents', 'schedule', 'search', 'sessions', 'settings', 'slack', 'sources', 'spelling', 'statusBar', 'store', 'terminals', 'theme', 'transcript', 'update', 'vscode', 'windows'],
-  chat: ['accounts', 'claude', 'exec', 'log', 'pty', 'sessions', 'store', 'terminals', 'transcript', 'windows'],
+  app: ['accounts', 'chat', 'claude', 'continuity', 'desk', 'driving', 'escalations', 'exec', 'folders', 'git', 'ipc', 'keyring', 'knowledge', 'library', 'log', 'media', 'pets', 'playbooks', 'plugins', 'privacy', 'proactive', 'providers', 'pty', 'remote', 'residents', 'schedule', 'search', 'sessions', 'settings', 'slack', 'sources', 'spelling', 'statusBar', 'store', 'terminals', 'theme', 'transcript', 'update', 'vscode', 'windows'],
+  chat: ['accounts', 'claude', 'exec', 'log', 'providers', 'pty', 'sessions', 'store', 'terminals', 'transcript', 'windows'],
   continuity: ['fs', 'log'],
   claude: ['accounts', 'exec', 'log', 'pty'],
   escalations: ['fs', 'log'],
@@ -28,7 +28,7 @@ const MAIN_EDGES = {
   folders: ['fs'],
   fs: [],
   git: ['exec', 'log', 'plugins', 'sessions'],
-  ipc: ['accounts', 'chat', 'claude', 'folders', 'library', 'log', 'pets', 'playbooks', 'plugins', 'privacy', 'proactive', 'remote', 'residents', 'schedule', 'settings', 'slack', 'spelling', 'terminals', 'theme', 'update', 'windows'],
+  ipc: ['accounts', 'chat', 'claude', 'folders', 'library', 'log', 'pets', 'playbooks', 'plugins', 'privacy', 'proactive', 'providers', 'remote', 'residents', 'schedule', 'settings', 'slack', 'spelling', 'terminals', 'theme', 'update', 'windows'],
   keyring: ['exec', 'log'],
   knowledge: ['accounts', 'claude', 'fs', 'log', 'search', 'store', 'transcript', 'util'],
   library: ['fs', 'log'],
@@ -40,6 +40,8 @@ const MAIN_EDGES = {
   playbooks: ['fs', 'git', 'log', 'mcp', 'plugins', 'util'],
   plugins: ['exec', 'git', 'privacy', 'sessions', 'statusBar'],
   privacy: ['fs', 'log'],
+  // The adapters; parts from chat, sessions and store are passed in by app/.
+  providers: ['accounts', 'claude', 'exec', 'fs', 'log', 'pty', 'sources', 'transcript'],
   // Offers and their store; the rest of main is reached through `proactive/ports.ts`.
   proactive: ['exec', 'fs', 'log'],
   pty: ['exec', 'log'],
@@ -49,13 +51,13 @@ const MAIN_EDGES = {
   schedule: ['exec', 'fs', 'log', 'transcript'],
   slack: ['fs', 'log'],
   search: ['exec', 'log', 'store', 'transcript', 'util'],
-  sessions: ['claude', 'fs', 'git', 'log', 'pty', 'scanner', 'search', 'sources', 'store', 'transcript', 'tree', 'util'],
+  sessions: ['claude', 'fs', 'git', 'log', 'providers', 'pty', 'scanner', 'search', 'sources', 'store', 'transcript', 'tree', 'util'],
   settings: ['fs'],
   sources: ['scanner'],
   spelling: [],
   statusBar: ['accounts', 'exec', 'log', 'plugins'],
   store: [],
-  terminals: ['accounts', 'chat', 'git', 'log', 'pty', 'sessions', 'store', 'windows'],
+  terminals: ['accounts', 'chat', 'git', 'log', 'providers', 'pty', 'sessions', 'store', 'windows'],
   theme: ['claude', 'fs', 'log'],
   transcript: [],
   tree: ['store'],

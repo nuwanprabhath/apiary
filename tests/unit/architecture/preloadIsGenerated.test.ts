@@ -20,7 +20,7 @@ describe('the preload is generated from the contract', () => {
       .filter(ts.isVariableStatement)
       .filter((s) => (s.declarationList.flags & ts.NodeFlags.Let) !== 0)
       .map((s) => s.getText().split('\n')[0])
-    expect(lets, 'Add the call to src/shared/ipc/contract.ts (npm run new -- ipc <name>); the preload derives it.').toEqual([])
+    expect(lets, 'Add the call to src/shared/ipc/contract/ (npm run new -- ipc <name> --group <area>); the preload derives it.').toEqual([])
   })
 
   it('hand-writes no entry but initialTheme', () => {

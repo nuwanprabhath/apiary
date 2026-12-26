@@ -1,7 +1,9 @@
 import { BrowserWindow, webContents } from 'electron'
 import { type PtyManager } from '../pty/ptyManager'
 import { ClaudeSessionTracker } from '../claude/claudeSessionTracker'
-import { rememberAccounts, trackedProcesses, type TrackerAccounts } from '../claude/trackerAccounts'
+import { otherProviderSessions, rememberAccounts, trackedProcesses, type TrackerAccounts } from '../claude/trackerAccounts'
+import type { ConversationSync } from '../providers/conversationSync'
+import type { ProviderRegistry } from '../providers/registry'
 import { PtyDataCoalescer } from '../terminals/ptyDataCoalescer'
 import { ActivityBroadcaster } from '../terminals/activityBroadcaster'
 import { TabMover } from '../windows/tabMover'
@@ -26,6 +28,9 @@ export interface IpcStateInputs {
   virtualContents?: VirtualContentsRegistry
   /** Where each account's pid files are, and where a resolved session's account is recorded. */
   accounts: TrackerAccounts
+  /** Who says which conversation another provider's terminal is on; Claude's terminals only when left out. */
+  providers?: Pick<ProviderRegistry, 'get'>
+  conversations?: Pick<ConversationSync, 'terminalSession'>
 }
 
 export function createIpcState(inputs: IpcStateInputs): IpcState {
@@ -34,6 +39,10 @@ export function createIpcState(inputs: IpcStateInputs): IpcState {
     sessionTracker: new ClaudeSessionTracker({
       // Each `claude` writes its pid file under its own account's config folder.
       processes: () => trackedProcesses(inputs.pty, inputs.configRoot, inputs.accounts),
+      others: () => otherProviderSessions(inputs.pty, {
+        sessionOf: (provider, pty) => inputs.providers?.get(provider).launch?.sessionOf(pty) ?? null,
+        matched: (ptyId) => inputs.conversations?.terminalSession(ptyId) ?? null,
+      }),
       onChange: (sessions) => {
         rememberAccounts(sessions, inputs.pty, inputs.accounts)
         broadcast(IPC.ptySessionsChanged, sessions)

@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { newColumn, type Column } from '../../src/renderer/state/columns'
 import {
   PRESETS, capacity, applyPreset, placeInZone, initialLayout, type Layout, type PresetId,
-  closePane, tidyLayout, openBeside, stepDown, stepUp, swapPanes,
+  closePane, presetFilledBy, tidyLayout, openBeside, stepDown, stepUp, swapPanes,
   dragTracks, trackTemplate, boundaryAt, defaultTracks,
 } from '../../src/renderer/state/layout'
 
@@ -362,5 +362,13 @@ describe('dragging a divider', () => {
   it('starts every preset with equal tracks', () => {
     expect(defaultTracks('grid')).toEqual({ cols: [1, 1], rows: [1, 1] })
     expect(defaultTracks('thirds-h')).toEqual({ cols: [1, 1, 1], rows: [1] })
+  })
+})
+
+describe('presetFilledBy', () => {
+  it.each([
+    ['grid', 4, 'grid'], ['grid', 2, 'halves-h'], ['top-bottom2', 2, 'halves-v'], ['halves-v', 1, 'single'], ['single', 0, 'single'],
+  ] as const)('%s with %i panes comes back as %s', (preset, count, shown) => {
+    expect(presetFilledBy(preset, count)).toBe(shown)
   })
 })

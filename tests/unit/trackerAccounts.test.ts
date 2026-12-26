@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { asAccountId, asSessionId, type AccountId, type SessionId } from '@shared/domain/ids'
 import type { PtySessionInfo } from '@shared/api'
-import { ptysOnSession, rememberAccounts } from '../../src/main/claude/trackerAccounts'
+import { otherProviderSessions, ptysOnSession, rememberAccounts, trackedProcesses } from '../../src/main/claude/trackerAccounts'
 
 const WORK = asAccountId('work')
 const OLD = '11111111-1111-4111-8111-111111111111'
@@ -32,6 +32,31 @@ describe('rememberAccounts', () => {
       configRootFor: () => '/root', setAccountOf: (id, a) => { recorded.set(id, a) },
     })
     expect(recorded.get(asSessionId(CLEARED))).toBe(WORK)
+  })
+})
+
+describe('terminals of other providers', () => {
+  const running = new Map([['new:cc', { pid: 1, accountId: null }], ['new:ag', { pid: 2, accountId: null }], ['new:lost', { pid: 3, accountId: null }]])
+  const pty = {
+    tuiProcesses: () => running,
+    providerOf: (id: string) => (id === 'new:cc' ? 'claude' as const : 'antigravity' as const),
+    screen: () => '',
+    lastOutputAt: () => 0,
+  }
+  const accounts = { configRootFor: () => '/root', setAccountOf: () => {} }
+
+  it('are not looked for in Claude’s pid files', () => {
+    expect([...trackedProcesses(pty, '/main', accounts).keys()]).toEqual(['new:cc'])
+  })
+
+  it('are on the conversation their provider or Apiary says, once it is known', () => {
+    const sessions = otherProviderSessions(pty, {
+      sessionOf: () => null,
+      matched: (id) => (id === 'new:ag' ? asSessionId(CLEARED) : null),
+    })
+    expect(sessions).toEqual({ 'new:ag': info(CLEARED) })
+    expect(otherProviderSessions(pty, { sessionOf: (_provider, p) => (p.ptyId === 'new:lost' ? info(OLD) : null), matched: () => null }))
+      .toEqual({ 'new:lost': info(OLD) })
   })
 })
 

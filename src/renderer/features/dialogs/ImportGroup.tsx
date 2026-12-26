@@ -2,14 +2,17 @@ import type { JSX } from 'react'
 import type { DiscoveredSession } from '@shared/api'
 import type { SessionId } from '@shared/domain/ids'
 import { ChevronIcon } from '../../ui/icons/ChevronIcon'
+import { ProviderBadge } from '../../ui/ProviderBadge'
+import { useSeveralProviders } from '../../state/providersStore'
+import { tooltip } from '@shared/text'
 
 /** The hover tooltip: the full title (the visible one is ellipsized) and the last activity, relative and absolute. */
 function describeSession(s: DiscoveredSession): string {
-  if (s.lastActiveAtMs === null) return s.title
+  if (s.lastActiveAtMs === null) return tooltip(s.title)
   const when = new Date(s.lastActiveAtMs)
   const days = Math.floor((Date.now() - s.lastActiveAtMs) / 86400000)
   const ago = days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${String(days)} days ago`
-  return `${s.title}\n\nLast active ${ago} — ${when.toLocaleString()}`
+  return `${tooltip(s.title)}\n\nLast active ${ago} — ${when.toLocaleString()}`
 }
 
 interface Props {
@@ -26,6 +29,7 @@ interface Props {
 export function ImportGroup(
   { path, sessions, picked, collapsed, onToggleCollapsed, onToggleGroup, onToggleSession }: Props,
 ): JSX.Element {
+  const several = useSeveralProviders()
   const selectable = sessions.filter((s) => !s.imported)
   // "In" means in the sidebar once confirmed: already imported or just ticked. Counting only the
   // ticked would show an unchecked header for a folder that is fully imported.
@@ -69,6 +73,7 @@ export function ImportGroup(
             disabled={s.imported}
             onChange={() => { onToggleSession(s.sessionId) }}
           />
+          {several && <ProviderBadge provider={s.provider} />}
           <span className="session-title">{s.title}</span>
           {s.imported && <span className="muted">already imported</span>}
         </label>

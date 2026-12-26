@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { asSessionId, type SessionId } from '@shared/domain/ids'
+import { asSessionId, type ProviderId, type SessionId } from '@shared/domain/ids'
 import type { SchedulesState } from '@shared/domain/schedule'
 import { MAX_TIMER_MS, MISSED_AFTER_MS, ScheduleService, type ScheduleServiceDeps } from '../../../src/main/schedule/scheduleService'
 import type { OsScheduler } from '../../../src/main/schedule/osScheduler'
@@ -10,7 +10,7 @@ const MINUTE = 60_000
 const START = Date.parse('2026-11-16T10:00:00Z')
 const SESSION = asSessionId('11111111-1111-1111-1111-111111111111')
 
-function world(o: { file?: ScheduleFile; osJobs?: boolean; kind?: OsScheduler['kind']; deliver?: (id: SessionId, text: string) => Promise<void>; reset?: ReturnType<ScheduleServiceDeps['limitResetsAt']> } = {}) {
+function world(o: { file?: ScheduleFile; osJobs?: boolean; kind?: OsScheduler['kind']; deliver?: (id: SessionId, text: string) => Promise<void>; reset?: ReturnType<ScheduleServiceDeps['limitResetsAt']>; provider?: ProviderId } = {}) {
   let saved: ScheduleFile = o.file ?? { messages: [], notices: [] }
   const os = { registered: new Map<string, number>(), removed: [] as string[] }
   const files = { written: new Map<string, JobLaunch>(), results: new Map<string, JobResult>(), running: new Map<string, number>(), removed: [] as string[] }
@@ -34,7 +34,7 @@ function world(o: { file?: ScheduleFile; osJobs?: boolean; kind?: OsScheduler['k
     },
     session: (id) => {
       if (id !== SESSION) throw new Error(`Unknown session: ${id}`)
-      return { cwd: '/work/a', account: 'main' }
+      return { cwd: '/work/a', account: 'main', provider: o.provider ?? 'claude' }
     },
     launch: () => ({ claudeBin: 'claude', shell: '/bin/zsh', env: {} }),
     deliver: o.deliver ?? (async (id, text) => { sent.push([id, text]) }),
@@ -65,6 +65,7 @@ describe('ScheduleService', () => {
     const typed = await w.service.set({ id: null, sessionId: SESSION, text: 'hello', at: START + 10 * MINUTE })
     const first = await w.service.setAuto(SESSION, 'continue', START + 30 * MINUTE)
     const second = await w.service.setAuto(SESSION, 'continue', START + 90 * MINUTE)
+    if (first === null || second === null) throw new Error('auto continue was not armed')
     expect(second.id).toBe(first.id)
     expect(w.saved().messages.map((m) => [m.id, m.at, m.auto])).toEqual([[typed.id, START + 10 * MINUTE, undefined], [first.id, START + 90 * MINUTE, true]])
     await w.service.cancelAuto(SESSION)
@@ -76,6 +77,7 @@ describe('ScheduleService', () => {
     await mac.service.start()
     const waiting = await mac.service.setAuto(SESSION, 'continue', START + 30 * MINUTE)
     expect(mac.os.registered.size).toBe(0)
+    if (waiting === null) throw new Error('auto continue was not armed')
     mac.service.dispose()
     await mac.service.registerForQuit()
     expect([...mac.os.registered]).toEqual([[waiting.id, START + 30 * MINUTE]])
@@ -84,7 +86,7 @@ describe('ScheduleService', () => {
     const linux = world({ kind: 'systemd' })
     await linux.service.start()
     const armed = await linux.service.setAuto(SESSION, 'continue', START + 30 * MINUTE)
-    expect(linux.os.registered.has(armed.id)).toBe(true)
+    expect([...linux.os.registered.keys()]).toEqual([armed?.id])
   })
 
   it('at quit adds no job for a cancelled auto continue, and leaves a typed message\'s alone', async () => {
@@ -268,5 +270,37 @@ describe('ScheduleService', () => {
       expect(world().service.defaultFor(SESSION)).toEqual({ at: START + 65 * MINUTE, source: 'hour', resetsAt: null })
       expect(world({ reset: { at: START - 60 * MINUTE, source: 'transcript' } }).service.defaultFor(SESSION).source).toBe('hour')
     })
+  })
+})
+
+describe('a schedule for a provider that sends only while Apiary is open', () => {
+  it('writes no OS job, is sent while Apiary runs, and a long-missed one becomes the usual notice', async () => {
+    const w = world({ provider: 'antigravity' })
+    await w.service.start()
+    await w.service.set({ id: null, sessionId: SESSION, text: 'go on', at: START + MINUTE })
+    expect(w.files.written.size).toBe(0)
+    expect(w.os.registered.size).toBe(0)
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    expect(w.sent).toEqual([[SESSION, 'go on']])
+
+    const old = { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', sessionId: SESSION, text: 'old', at: START - MISSED_AFTER_MS - MINUTE, createdAt: START - MISSED_AFTER_MS - 120 * MINUTE }
+    const later = world({ provider: 'antigravity', file: { messages: [old], notices: [] } })
+    await later.service.start()
+    expect(later.saved().messages).toEqual([{ ...old, missed: true }])
+    expect(later.sent).toEqual([])
+  })
+
+  it('auto continue is not armed where the provider says nothing about limit resets', async () => {
+    const w = world({ provider: 'antigravity' })
+    await w.service.start()
+    expect(await w.service.setAuto(SESSION, 'continue', START + 30 * MINUTE)).toBeNull()
+    expect(w.saved().messages).toEqual([])
+  })
+
+  it('a provider that takes no scheduled message is refused by name', async () => {
+    const w = world({ provider: 'codex' })
+    await w.service.start()
+    await expect(w.service.set({ id: null, sessionId: SESSION, text: 'x', at: START + MINUTE })).rejects.toThrow('Codex')
+    expect(w.saved().messages).toEqual([])
   })
 })

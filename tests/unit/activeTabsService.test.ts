@@ -3,7 +3,7 @@ import { ActiveTabsService, type ActiveTabsDeps } from '../../src/main/terminals
 import { log } from '../../src/main/log/logger'
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import { emptyChatState, type ChatState } from '@shared/domain/chat'
-import { asPtyId, asSessionId } from '@shared/domain/ids'
+import { asPtyId, asSessionId, type ProviderId } from '@shared/domain/ids'
 import type { OpenTab } from '@shared/domain/tabs'
 
 const NOW = 1_000_000
@@ -22,10 +22,14 @@ interface World {
   startedAt?: number
   chats?: ChatState[]
   tasks?: BackgroundTask[]
+  /** What the store has for a session, and what a pty runs. */
+  stored?: Record<string, ProviderId>
+  running?: Record<string, ProviderId>
 }
 
 function activeTabs(world: World) {
   const backgroundTaskList = vi.fn(async () => world.tasks ?? [])
+  const turnOver = vi.fn(async () => {})
   const deps: ActiveTabsDeps = {
     tabs: { list: () => world.tabs ?? [] },
     pty: {
@@ -33,14 +37,17 @@ function activeTabs(world: World) {
       screen: () => world.screen ?? '',
       lastOutputAt: () => world.lastOutputAt ?? 0,
       startedAt: () => world.startedAt ?? 0,
+      providerOf: (id) => world.running?.[id] ?? null,
     },
     chats: { state: (id) => world.chats?.find((c) => c.sessionId === id) ?? null },
     transcripts: { backgroundTaskList },
+    providerOfSession: (id) => world.stored?.[id] ?? null,
+    conversations: { terminalTurnOver: turnOver, terminalSession: () => null },
     now: () => NOW,
   }
   const service = new ActiveTabsService(deps)
   const list = () => service.list()
-  return { list, backgroundTaskList }
+  return { list, backgroundTaskList, turnOver }
 }
 
 describe('ActiveTabsService', () => {
@@ -49,7 +56,7 @@ describe('ActiveTabsService', () => {
       tabs: [{ windowNumber: 2, key: 'new:pending', view: 'transcript', ptyId: null, label: 'Fork of billing' }],
     })
     expect(await list()).toEqual([
-      { windowNumber: 2, key: 'new:pending', view: 'transcript', label: 'Fork of billing', status: 'stopped' },
+      { windowNumber: 2, key: 'new:pending', view: 'transcript', label: 'Fork of billing', status: 'stopped', provider: 'claude' },
     ])
   })
 
@@ -128,5 +135,50 @@ describe('ActiveTabsService', () => {
     const waiting = info.mock.calls.filter(([scope, msg]) => scope === 'activity' && msg === 'terminal tab is waiting')
     expect(waiting).toEqual([['activity', 'terminal tab is waiting', { ptyId: 's1', rule: 'prompt', line: 4, tasks: 0, msSinceOutput: 100 }]])
     info.mockRestore()
+  })
+})
+
+describe('the provider of an open tab', () => {
+  const PROMPT = 'Do you want to proceed?\n❯ 1. Yes\n  2. No\nEsc to cancel'
+
+  it('is its session’s, which the store keeps across a restart, or else what its pty runs', async () => {
+    const { list } = activeTabs({
+      tabs: [transcriptTab(A), terminalTab('s2'), { ...terminalTab('new:1'), ptyId: asPtyId('new:1') }, transcriptTab('s4')],
+      stored: { [A]: 'antigravity', s2: 'antigravity' },
+      running: { 'new:1': 'antigravity' },
+    })
+    expect((await list()).map((t) => t.provider)).toEqual(['antigravity', 'antigravity', 'antigravity', 'claude'])
+  })
+
+  it('reads its terminal with that provider’s screen profile', async () => {
+    const { list } = activeTabs({ tabs: [terminalTab('s1')], screen: PROMPT, running: { s1: 'codex' } })
+    const [tab] = await list()
+    expect(tab?.status).toBe('idle')
+    expect(tab?.question).toBeUndefined()
+  })
+
+  it('looks for a new terminal’s conversation after its first turn and when it ends', async () => {
+    const world: World = { tabs: [terminalTab('new:1')], lastOutputAt: NOW - 100, running: { 'new:1': 'antigravity' } }
+    const { list, turnOver } = activeTabs(world)
+    await list()
+    expect(turnOver).not.toHaveBeenCalled()
+    world.lastOutputAt = 0
+    await list()
+    expect(turnOver).toHaveBeenCalledTimes(1)
+    expect(turnOver).toHaveBeenLastCalledWith('new:1', 'new:1', false)
+    await list()
+    expect(turnOver).toHaveBeenCalledTimes(1)
+    world.alive = false
+    await list()
+    expect(turnOver).toHaveBeenCalledTimes(2)
+  })
+
+  it('says when a turn ends in a terminal whose tab shows the chat', async () => {
+    const world: World = { tabs: [{ ...terminalTab(A), view: 'transcript' }], lastOutputAt: NOW - 100, running: { [A]: 'antigravity' } }
+    const { list, turnOver } = activeTabs(world)
+    await list()
+    world.lastOutputAt = 0
+    await list()
+    expect(turnOver).toHaveBeenLastCalledWith(A, A, true)
   })
 })

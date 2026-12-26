@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { AlertIcon, CheckIcon, RefreshIcon } from '../../ui/icons'
 import { type Activity, useActivities } from '../../state/activityStore'
 import { reportFailure } from '../../state/policy'
+import { NameText } from '../../ui/NameText'
+import { tooltip } from '@shared/text'
 
 function StateIcon({ activity }: { activity: Activity }): JSX.Element {
   if (activity.state === 'running') return <RefreshIcon className="spinner" />
@@ -39,7 +41,7 @@ export function ActivityIndicator(): JSX.Element | null {
     className: 'activity-indicator',
     'data-testid': 'activity-indicator',
     'data-state': main.state,
-    title: main.message,
+    title: tooltip(main.message),
     onMouseEnter: (e: React.MouseEvent<HTMLElement>) => { if (more > 0) setAnchor(e.currentTarget.getBoundingClientRect()) },
     onMouseLeave: () => { setAnchor(null) },
   }
@@ -63,7 +65,7 @@ export function ActivityIndicator(): JSX.Element | null {
             {[...all].reverse().map((a) => (
               <li key={a.id} className="activity-row" data-state={a.state}>
                 <StateIcon activity={a} />
-                <span>{a.message}</span>
+                <NameText text={a.message} />
               </li>
             ))}
           </ul>

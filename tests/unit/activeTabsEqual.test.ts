@@ -8,6 +8,7 @@ const tab = (over: Partial<ActiveTabPayload> = {}): ActiveTabPayload => ({
   view: 'transcript',
   status: 'idle',
   label: null,
+  provider: 'claude',
   ...over,
 })
 

@@ -8,7 +8,7 @@ import { workspaceReducer, type WorkspaceState } from '../../src/renderer/featur
 function session(id: string): SessionNode {
   return {
     kind: 'session', sessionId: asSessionId(id), title: id, cwd: '/repo', cwdExists: true, isLive: false,
-    gitBranch: null, lastActiveAtMs: null, messageCount: null, note: null,
+    gitBranch: null, lastActiveAtMs: null, messageCount: null, note: null, provider: 'claude', continuedFrom: null,
   }
 }
 

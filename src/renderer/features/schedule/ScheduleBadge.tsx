@@ -3,6 +3,7 @@ import { ClockIcon } from '../../ui/icons'
 import { useNextSchedule } from '../../state/scheduleStore'
 import { useSecondsClock } from '../../state/secondsClock'
 import { quoted, whenWords } from './scheduleTime'
+import { tooltip } from '@shared/text'
 
 /** A sidebar row's clock: the session has a scheduled message; its tooltip says which and when. */
 export function ScheduleBadge({ sessionId }: { sessionId: string }): JSX.Element | null {
@@ -16,7 +17,7 @@ function Mark({ text, at }: { text: string; at: number }): JSX.Element {
   const now = useSecondsClock()
   const label = `Scheduled: ${quoted(text)} at ${whenWords(at, now)}`
   return (
-    <span className="session-schedule-mark" data-testid="session-schedule-mark" title={label} aria-label={label}>
+    <span className="session-schedule-mark" data-testid="session-schedule-mark" title={tooltip(label)} aria-label={label}>
       <ClockIcon />
     </span>
   )

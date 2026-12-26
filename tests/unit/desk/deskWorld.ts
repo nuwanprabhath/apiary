@@ -61,12 +61,15 @@ export async function deskWorld() {
     names: () => [{ ...regent }],
   }
   const proactive = { onHoliday: () => away.holiday }
-  const parts = { bridge, driver, residents, memory, proactive, escalated: () => false } as unknown as DeskParts
+  /** Sessions the helpers may not read. */
+  const withheld = new Set<string>()
+  const reading = { may: (id: string) => !withheld.has(id), onChange: () => () => {} }
+  const parts = { bridge, driver, residents, memory, proactive, reading, escalated: () => false } as unknown as DeskParts
   const handlers: { order: number; fn: (m: SlackInbound) => boolean | Promise<boolean> }[] = []
   const realHandle = bridge.handle.bind(bridge)
   vi.spyOn(bridge, 'handle').mockImplementation((order, fn) => { handlers.push({ order, fn }); return realHandle(order, fn) })
   return {
-    slack, bridge, parts, regent, away, answers, residentAnswers, interrupted, stopped, restarted, states, notes, memoryState,
+    slack, bridge, parts, withheld, regent, away, answers, residentAnswers, interrupted, stopped, restarted, states, notes, memoryState,
     turnEnded: (e: { residentId: string; text: string; origin: string; loginRefused?: boolean }) => { for (const l of [...turnListeners]) l(e) },
     refused: (e: ResidentRefused) => { for (const l of [...refusalListeners]) l(e) },
     kill: (k: DeskMemoryKill) => { for (const l of [...killListeners]) l(k) },

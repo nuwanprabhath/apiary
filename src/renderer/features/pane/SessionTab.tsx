@@ -6,8 +6,15 @@ import { MrRefText, mrRefPlainText } from '../../ui/mrRefText'
 import { useLibraryState } from '../../state/libraryStateStore'
 import { useMrStatuses } from '../../state/useMrStatuses'
 import type { TabTransfer } from '@shared/types'
-import type { SessionTabView } from './paneTypes'
+import { useSeveralProviders } from '../../state/providersStore'
+import { ProviderBadge } from '../../ui/ProviderBadge'
+import { PROVIDER_TEXT } from '@shared/domain/provider'
+import { useWorkspaceSelector } from '../workspace'
+import { type SessionTabView, tabProvider } from './paneTypes'
 import { TAB_MIME, TRANSFER_MIME, readTransfer } from './tabDrag'
+import { tooltip } from '@shared/text'
+
+const TAB_STATE = { running: 'running', waiting: 'waiting for you', background: 'background command running' } as const
 
 interface Props {
   tab: SessionTabView
@@ -41,12 +48,17 @@ export function SessionTab(p: Props): JSX.Element {
   const sessionId = sessionOfTabKey(tab.key)
   const account = accountById(accounts, useSessionAccount(sessionId))
   const mrStatuses = useMrStatuses(sessionId, tab.label)
+  const several = useSeveralProviders()
+  const provider = useWorkspaceSelector((s) => tabProvider(s, tab.key))
   // What the tab shows, MR states and all, since a tab too narrow for its title ellipsizes it.
   const shown = mrRefPlainText(tab.label, mrStatuses)
+  // With several agents the tab's name starts with its own, then says what it shows and is doing.
+  const doing = tab.activity === 'idle' || tab.activity === 'stopped' ? [] : [TAB_STATE[tab.activity]]
+  const name = several ? [PROVIDER_TEXT[provider].label, shown, ...doing].join(', ') : undefined
   const nudgedAt = useLibraryState().regentNudged[tab.key]
   const nudgedTime = nudgedAt === undefined ? '' : new Date(nudgedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   const nudgeNote = nudgedAt === undefined ? '' : `\nRegent nudged · ${nudgedTime}`
-  const tooltip = `${hasSeveralAccounts(accounts) && account !== null ? `${shown}\nAccount: ${account.label}` : shown}${nudgeNote}`
+  const hint = `${hasSeveralAccounts(accounts) && account !== null ? `${shown}\nAccount: ${account.label}` : shown}${nudgeNote}`
   return (
     <div
       ref={isActive ? p.activeRef : null}
@@ -113,13 +125,15 @@ export function SessionTab(p: Props): JSX.Element {
         aria-controls={isActive ? `session-tabpanel-${columnId}` : undefined}
         // Roving tabindex: only the active tab is a Tab stop.
         tabIndex={isActive ? 0 : -1}
-        title={tooltip}
+        title={tooltip(hint)}
+        aria-label={name}
         onClick={() => p.onActivate(tab.key)}
       >
         {tab.activity === 'running' && <span className="session-tab-ring" role="img" aria-label="running" />}
         {tab.activity === 'waiting' && <span className="status-dot" data-status="waiting" role="img" aria-label="waiting for you" />}
         {tab.activity === 'background' && <span className="status-dot" data-status="background" role="img" aria-label="background command running" />}
         {tab.isPending && tab.activity !== 'running' && tab.activity !== 'background' && <span className="live-dot" aria-label="running" />}
+        {several && <ProviderBadge provider={provider} />}
         <span className="session-tab-text"><MrRefText text={tab.label} statuses={mrStatuses} /></span>
         {nudgedAt !== undefined && (
           <span className="session-tab-nudge" data-testid="tab-regent-nudged" role="img" aria-label={`Regent nudged · ${nudgedTime}`}>

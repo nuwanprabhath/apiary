@@ -9,11 +9,16 @@ import { ChatManager } from '../../src/main/chat/chatManager'
 import { ChatService, type ChatServiceDeps } from '../../src/main/chat/chatService'
 import { WindowAttachments, type SendTarget } from '../../src/main/windows/windowAttachments'
 import type { ChatLifecycle, ChatPush, ChatState } from '@shared/domain/chat'
-import { asAccountId, asPtyId, asSessionId } from '@shared/domain/ids'
+import { asAccountId, asPtyId, asSessionId, type ProviderId } from '@shared/domain/ids'
 import { stubAccounts, WORK } from '../fixtures/launchAccounts'
 import type { LiveClaude } from '../../src/main/claude/live/liveSessionDetector'
 import { SessionOpenElsewhereError } from '../../src/main/chat/openElsewhere'
 import type { ClaudeOneShot, OneShotRequest } from '../../src/main/claude/claudeOneShot'
+import { claudeChatOf } from '../fixtures/claudeChatOf'
+import { claudeAdapterStub } from '../fixtures/claudeAdapterStub'
+import { PROVIDER_CAPABILITIES } from '@shared/domain/provider'
+import { ConversationSync } from '../../src/main/providers/conversationSync'
+import type { ProviderAdapter } from '../../src/main/providers/types'
 
 const A = asSessionId('11111111-1111-4111-8111-111111111111')
 const B = asSessionId('22222222-2222-4222-8222-222222222222')
@@ -57,13 +62,13 @@ function setup(overrides: Partial<ChatServiceDeps> = {}) {
   const attachments = new WindowAttachments((id) => windows.get(id) ?? null)
   const announced: ChatLifecycle[] = []
   const chats = new ChatManager({
-    claudeBin: () => 'claude',
+    chatOf: claudeChatOf({ claudeBin: () => 'claude', accounts, spawn: child.spawn }),
     accounts,
     onChange: (state) => { service.onChanged(state) },
-    spawn: child.spawn,
   })
   const pty = {
     has: vi.fn((_id: string) => false), killAndWait: vi.fn(async () => {}), screen: vi.fn(() => ''), lastOutputAt: vi.fn(() => 0), startedAt: vi.fn(() => 0),
+    providerOf: vi.fn((): ProviderId | null => null),
     tuiProcesses: vi.fn(() => new Map()),
   }
   const sessionAccountsChanged = vi.fn()
@@ -79,12 +84,16 @@ function setup(overrides: Partial<ChatServiceDeps> = {}) {
   const continues = vi.fn()
   const activityChanged = vi.fn()
   const prepare = vi.fn((_cwd: string, _key: string): Promise<{ mcpConfigPath: string; playbooks: boolean } | null> => Promise.resolve(null))
+  const claudeAdapter = claudeAdapterStub()
   const deps = {
     playbooks: { prepare },
+    providers: { ofSession: () => claudeAdapter, get: () => claudeAdapter, requireEnabled: () => {}, state: () => ({ providers: [] }), defaultModel: () => null },
+    conversations: { requireFree: async () => {}, terminalSession: () => null },
+    scan: async () => {},
     launchPolicy: () => Promise.resolve(null),
     chats, pty, resolver, store, attachments, configRoot: dir, activityChanged, accounts, sessionAccountsChanged,
     announce: (c: ChatLifecycle) => { announced.push(c) },
-    terminals: { resume, respawn },
+    terminals: { resume, respawn, refuseResume: async () => {} },
     elsewhere, continues,
     transcripts: { runningBackgroundTasks: async () => 0 },
     terminalsOn: () => [],
@@ -361,6 +370,14 @@ describe('ChatService.start', () => {
     pty.lastOutputAt.mockReturnValue(Date.now())
     expect((await service.terminalBusy(A)).busy).toBe(true)
     expect(pty.screen).toHaveBeenCalledWith('new:f2117735')
+  })
+
+  it('reads a terminal by its own agent\'s screen, so Claude\'s question in agy\'s text is only text', async () => {
+    const { service, pty } = setup({ terminalsOn: (id) => (id === A ? ['new:f2117735'] : []) })
+    pty.screen.mockReturnValue([' Do you want to proceed?', ' ❯ 1. Yes', '   2. No', '', ' esc to cancel'].join('\n'))
+    expect((await service.terminalBusy(A)).busy).toBe(true)
+    pty.providerOf.mockReturnValue('antigravity')
+    expect((await service.terminalBusy(A)).busy).toBe(false)
   })
 
   it('says so when the session folder is gone', async () => {
@@ -672,5 +689,67 @@ describe('ChatService.startNew and onState', () => {
     off()
     service.onChanged({ ...must(chats.state(A)), status: 'idle' })
     expect(heard).toHaveLength(before + 1)
+  })
+})
+
+describe('a conversation a new terminal may be on', () => {
+  it('a chat does not open on an unmatched terminal\'s candidate', async () => {
+    // What the program lists cannot be read, so any conversation unknown at the start may be its own.
+    const adapter = {
+      id: 'antigravity', capabilities: PROVIDER_CAPABILITIES.antigravity, accounts: null, chat: { create: null },
+      conversations: { list: async () => { throw new Error('unreadable') }, load: async () => [] },
+    } as unknown as ProviderAdapter
+    const registry = { all: () => [adapter], isEnabled: () => true, ofSession: () => adapter, get: () => adapter, requireEnabled: () => {}, state: () => ({ providers: [] }) }
+    const conversations = new ConversationSync({
+      registry, journalOf: () => null,
+      rows: { get: () => ({ cwd: dir, lastActiveAtMs: 0 }), of: () => [] },
+      engine: { of: () => null, update: () => {} },
+      surfaces: { chat: () => false, madeByChat: () => false, terminal: () => false, opening: () => false, alive: () => true },
+      added: async () => {}, now: () => 0, realFolder: (cwd) => cwd,
+    })
+    const { service, child } = setup({ providers: registry as unknown as ChatServiceDeps['providers'], conversations })
+    conversations.terminalStarting(asPtyId('new:a'), dir, 'antigravity')
+    await expect(service.start(A, { takeOver: true })).rejects.toThrow('may be open in the Antigravity terminal')
+    expect(child.argv).toEqual([])
+  })
+})
+
+describe('a new chat\'s model', () => {
+  const withDefault = (model: string | null): Partial<ChatServiceDeps> => {
+    const adapter = claudeAdapterStub()
+    const providers = { ofSession: () => adapter, get: () => adapter, requireEnabled: () => {}, state: () => ({ providers: [] }), defaultModel: () => model }
+    return { providers: providers as unknown as ChatServiceDeps['providers'] }
+  }
+  const command = (args: string[] | undefined, sessionId: string): string => must(args).join(' ').replace(sessionId, 'ID')
+
+  it('with no default, starts claude with the arguments it always did', async () => {
+    const { service, child } = setup(withDefault(null))
+    const { sessionId } = await service.startNew(dir)
+    const run = command(child.argv[0], sessionId)
+    expect(run.slice(run.indexOf('exec '))).toBe(
+      "exec 'claude' --output-format stream-json --verbose --input-format stream-json --include-partial-messages"
+      + ' --replay-user-messages --permission-prompt-tool stdio --permission-mode auto --session-id ID',
+    )
+  })
+
+  it.each([
+    ['the person\'s default', 'opus', {}, "--model 'opus'"],
+    ['the model picked for this chat over the default', 'opus', { model: 'haiku' }, "--model 'haiku'"],
+  ])('is %s', async (_name, fallback, opts, flag) => {
+    const { service, child } = setup(withDefault(fallback))
+    await service.startNew(dir, opts)
+    expect(must(child.argv[0]).join(' ')).toContain(flag)
+  })
+
+  it('is left to claude when the default is one it does not offer', async () => {
+    const { service, child } = setup(withDefault('gemini-3-pro'))
+    await service.startNew(dir)
+    expect(must(child.argv[0]).join(' ')).not.toContain('--model')
+  })
+
+  it('is not put on a session that already exists', async () => {
+    const { service, child } = setup(withDefault('opus'))
+    await service.start(A, { takeOver: false })
+    expect(must(child.argv[0]).join(' ')).not.toContain('--model')
   })
 })

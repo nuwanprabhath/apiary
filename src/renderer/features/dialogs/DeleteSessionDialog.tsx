@@ -1,13 +1,25 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
+import type { ProviderId } from '@shared/domain/ids'
+import { PROVIDER_TEXT } from '@shared/domain/provider'
+import type { SessionNode } from '@shared/types'
 import { ErrorBoundary } from '../../ui/ErrorBoundary'
 import { Modal } from '../../ui/Modal'
+import { NameText } from '../../ui/NameText'
+
+/** Where the conversation stays on disk, in words that follow "it stays on disk". */
+const WHERE_KEPT: Record<ProviderId, ReactNode> = {
+  claude: <>in <code>~/.claude/projects</code></>,
+  antigravity: `where ${PROVIDER_TEXT.antigravity.label} keeps its conversations`,
+  codex: `where ${PROVIDER_TEXT.codex.label} keeps its conversations`,
+}
+
 interface Props {
-  title: string
+  session: SessionNode
   onCancel: () => void
   onConfirm: () => void
 }
 
-export function DeleteSessionDialog({ title, onCancel, onConfirm }: Props): JSX.Element {
+export function DeleteSessionDialog({ session, onCancel, onConfirm }: Props): JSX.Element {
   return (
     // Without this a render crash falls through to the root boundary, which replaces the whole
     // window — panes and terminals included. Every other dialog wraps itself the same way.
@@ -23,8 +35,8 @@ export function DeleteSessionDialog({ title, onCancel, onConfirm }: Props): JSX.
       >
         <h2 id="delete-session-title">Remove this session?</h2>
         <p>
-          <strong>{title}</strong> will no longer appear in Apiary. The conversation itself is
-          not deleted — it stays on disk in <code>~/.claude/projects</code>, and this session can
+          <strong><NameText text={session.title} /></strong> will no longer appear in Apiary. The conversation itself is
+          not deleted — it stays on disk {WHERE_KEPT[session.provider]}, and this session can
           be brought back later from <strong>File &gt; Import Claude Sessions</strong>.
         </p>
         <div className="modal-actions">

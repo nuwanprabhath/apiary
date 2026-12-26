@@ -34,6 +34,7 @@ export function terminalsHandlers(deps: TerminalsDeps): {
     screen: (ptyId) => service.pty.screen(ptyId),
     write: (ptyId, data) => { service.pty.write(ptyId, data) },
     isAlive: (ptyId) => service.pty.has(ptyId),
+    providerOf: (ptyId) => service.pty.providerOf(ptyId),
   })
 
   // Which session each Claude terminal is on, followed through /clear, /resume and /rename. The

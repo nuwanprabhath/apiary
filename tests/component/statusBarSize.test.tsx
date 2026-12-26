@@ -180,7 +180,7 @@ describe('the status bar height', () => {
     await openMenu()
     const labelLeft = (id: string): number => {
       const el = menu()!.querySelector<HTMLElement>(`[data-testid="context-menu-${id}"]`)!
-      const text = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!
+      const text = el.querySelector('.name-text')!.firstChild!
       const range = document.createRange()
       range.selectNodeContents(text)
       return range.getBoundingClientRect().left

@@ -6,6 +6,7 @@ import { MachineSwitch, ScreenSettingsNote } from './MachineSwitch'
 import { useNotifications } from '../../ui/notifications'
 import { ErrorBoundary } from '../../ui/ErrorBoundary'
 import { Modal } from '../../ui/Modal'
+import { useProvidersOffered } from './providerPresence'
 import { useSearchIndexStatus } from './useSearchIndexStatus'
 import { SettingsResults } from './SettingsSearch'
 import { SettingsHead } from './SettingsHead'
@@ -52,7 +53,9 @@ export function SettingsDialog(
   const host = remoteHost()
   const target = useSettingsTarget()
   const machineHost = host !== null && target === 'machine' ? host : null
-  const sections = host === null ? SECTIONS : SECTIONS.filter((s) => (machineHost === null ? s.machineOnly !== true : s.screen !== true))
+  const choice = useProvidersOffered()
+  const onThisView = host === null ? SECTIONS : SECTIONS.filter((s) => (machineHost === null ? s.machineOnly !== true : s.screen !== true))
+  const sections = choice ? onThisView : onThisView.filter((s) => s.needsProviderChoice !== true)
   // The next opening starts on the machine the window shows again, with no section's edit left over.
   const onClose = (): void => { setSettingsTarget('machine'); close() }
   useEffect(() => () => { setSettingsTarget('machine'); discardOpenEdits() }, [])
@@ -118,6 +121,7 @@ export function SettingsDialog(
     query, setQuery, words, searching, groups, searchRef, paneRef, open,
   } = useSettingsSearch({ plugins, sections, machineHost, ready: draft !== null, setSection })
 
+  const view = draft === null ? null : { draft, patch, update, plugins, rebuilding, onRebuild, machineHost }
   const active = sections.find((s) => s.id === section) ?? sections[0]
   const title = host === null ? 'Settings' : `Settings — ${machineHost ?? thisComputerName()}`
 
@@ -135,20 +139,19 @@ export function SettingsDialog(
         <div className="settings-main">
           {host !== null && <MachineSwitch host={host} target={target} onChange={setSettingsTarget} />}
           {searching
-            ? <SettingsHead title="Search results" blurb="Choose a setting to go to it." />
+            ? <SettingsHead title="Search results" blurb="Change a setting here, or choose one to go to it." />
             : <SettingsHead title={active?.label ?? ''} blurb={active?.blurb ?? ''} />}
 
           {/* A pane per section, so the next one starts at its top. */}
           <div className="settings-pane" data-testid="settings-pane" key={searching ? 'search' : active?.id} ref={paneRef}>
             {searching ? (
-              <SettingsResults groups={groups} words={words} query={query} onOpen={open} />
-            ) : draft === null || active === undefined ? (
+              <SettingsResults groups={groups} words={words} query={query} onOpen={open} view={view} />
+            ) : view === null || active === undefined ? (
               <p className="empty">Loading settings…</p>
             ) : (
               <active.Component
-                draft={draft} patch={patch} update={update} plugins={plugins}
-                indexed={indexed} notesIndexed={notesIndexed} rebuilding={rebuilding}
-                onRebuild={onRebuild} machineHost={machineHost} onOpenSection={setSection} openPlaybook={initialPlaybook}
+                {...view} indexed={indexed} notesIndexed={notesIndexed}
+                onOpenSection={setSection} openPlaybook={initialPlaybook}
                 // Closed so the login tab is what the person sees; accounts apply at once, not on Save.
                 onLoginStarted={(info) => { onSessionStarted(info); onClose() }}
               />

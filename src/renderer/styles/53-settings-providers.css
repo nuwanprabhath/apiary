@@ -1,0 +1,8 @@
+/* Settings → Providers, and the status bar's several provider meters. */
+
+.provider-setting-name { display: inline-flex; align-items: center; gap: var(--space-sm); vertical-align: middle; }
+.provider-path-line { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.provider-path-line .search { flex: 1 1 200px; min-width: 0; }
+
+/* A meter showing its short text is never cut: it is already as small as it gets. */
+.status-item[data-short] { flex: none; }

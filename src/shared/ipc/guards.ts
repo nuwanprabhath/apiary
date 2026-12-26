@@ -1,5 +1,5 @@
 /**
- * Dependency-free runtime guards for IPC arguments. Each channel in `shared/ipc/contract.ts`
+ * Dependency-free runtime guards for IPC arguments. Each channel in `shared/ipc/contract/`
  * carries one, so `main/ipc/registrar.ts` rejects a malformed call before a handler sees it.
  *
  * Permissive on purpose for payloads that have their own structural validator (`isTabTransfer`,

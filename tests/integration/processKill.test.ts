@@ -13,6 +13,7 @@ import { spawnLoginShell } from '../../src/main/exec/spawnLoginShell'
 import { PtyManager } from '../../src/main/pty/ptyManager'
 import { stubAccounts } from '../fixtures/launchAccounts'
 import { stays } from '../fixtures/stays'
+import { claudeChatOf } from '../fixtures/claudeChatOf'
 
 /**
  * Real processes killed the way systemd-oomd kills them (SIGKILL from outside): the exit says so,
@@ -75,7 +76,7 @@ describe('a process killed from outside', () => {
     const isolation = unscopedIsolation()
     const session = asSessionId('11111111-2222-3333-4444-555555555555')
     let last: ChatState | null = null
-    const chats = new ChatManager({ claudeBin: () => FAKE_CLAUDE, accounts: stubAccounts(), onChange: (s) => { last = s }, isolation })
+    const chats = new ChatManager({ chatOf: claudeChatOf({ claudeBin: () => FAKE_CLAUDE, accounts: stubAccounts(), isolation }), accounts: stubAccounts(), onChange: (s) => { last = s } })
     cleanups.push(() => chats.stopAll())
     chats.start(session, tempDir())
     await expect.poll(() => isolation.live().length).toBe(1)

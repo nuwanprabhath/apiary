@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { emptyChatState, type ChatPermissionRequest, type ChatState } from '@shared/domain/chat'
 import type { WorktreeCreateRequest } from '@shared/domain/git'
-import { asSessionId, type SessionId } from '@shared/domain/ids'
+import { asSessionId, type ProviderId, type SessionId } from '@shared/domain/ids'
 import { SessionOpenElsewhereError } from '../../../src/main/chat/openElsewhere'
 import { SessionDriver, type FolderSource, type SessionEvent } from '../../../src/main/driving/sessionDriver'
 import { TURN_POLL_MS, type TurnStatus } from '../../../src/main/driving/terminalTurns'
@@ -16,7 +16,10 @@ const assistantSaying = (text: string): ChatState['live'][number] => ({
   uuid: text, role: 'assistant', timestampMs: null, isSidechain: false, blocks: [{ type: 'text', text }],
 })
 
-function setup(opts: { known?: SessionId[]; terminalBusy?: () => boolean } = {}) {
+function setup(opts: {
+  known?: SessionId[]; terminalBusy?: () => boolean
+  provider?: ProviderId; off?: boolean; screen?: string
+} = {}) {
   let now = 1_000_000
   const sleepers: { at: number; resolve: () => void }[] = []
   const known = new Set<SessionId>(opts.known ?? [S])
@@ -25,7 +28,8 @@ function setup(opts: { known?: SessionId[]; terminalBusy?: () => boolean } = {})
   const chat = {
     state: vi.fn((id: SessionId) => states.get(id) ?? null),
     start: vi.fn(async (id: SessionId) => { const state = { ...emptyChatState(id), status: 'idle' as const }; states.set(id, state); return state }),
-    startNew: vi.fn(async () => { known.add(NEW); const state = { ...emptyChatState(NEW), status: 'idle' as const }; states.set(NEW, state); return state }),
+    startIn: vi.fn(),
+    startNew: vi.fn(async () => { known.add(NEW);const state = { ...emptyChatState(NEW), status: 'idle' as const }; states.set(NEW, state); return state }),
     startFork: vi.fn(async (_parent: SessionId) => { known.add(NEW); const state = { ...emptyChatState(NEW), status: 'idle' as const }; states.set(NEW, state); return state }),
     send: vi.fn(), interrupt: vi.fn(), respond: vi.fn(),
     terminalBusy: vi.fn(async () => ({ busy: opts.terminalBusy?.() ?? false, backgroundTasks: 0 })),
@@ -41,6 +45,9 @@ function setup(opts: { known?: SessionId[]; terminalBusy?: () => boolean } = {})
     openSession: vi.fn(), refresh: vi.fn(async () => {}), nudged: vi.fn(), sent: vi.fn(), setTitle: vi.fn(),
     now: () => now,
     sleep: (ms: number) => new Promise<void>((resolve) => { sleepers.push({ at: now + ms, resolve }) }),
+    providerOf: () => opts.provider ?? 'claude',
+    requireEnabled: () => { if (opts.off === true) throw new Error('Antigravity is switched off in Settings → Providers') },
+    ...(opts.screen === undefined ? {} : { terminalScreen: () => opts.screen ?? null }),
   }
   const status = new Map<SessionId, TurnStatus>()
   const ticks: (() => void)[] = []
@@ -269,6 +276,26 @@ describe('SessionDriver', () => {
     expect(deps.openSession).toHaveBeenCalledWith(NEW)
   })
 
+  it('a named provider\'s session starts through its own chat, and Claude\'s as before', async () => {
+    const { driver, chat, known } = setup()
+    const [folder] = driver.folders()
+    await driver.startSession(folder!.id, 'as claude', undefined, { provider: 'claude' })
+    expect(chat.startNew).toHaveBeenCalledWith('/secret/place/repo')
+    expect(chat.startIn).not.toHaveBeenCalled()
+
+    chat.startIn.mockImplementationOnce(async () => { known.add(NEW); return { sessionId: NEW } })
+    await driver.startSession(folder!.id, 'as another', undefined, { provider: 'antigravity' })
+    expect(chat.startIn).toHaveBeenCalledWith('/secret/place/repo', 'antigravity')
+    expect(chat.startNew).toHaveBeenCalledTimes(1)
+  })
+
+  it('only Claude runs an investigation', async () => {
+    const { driver, chat } = setup()
+    const [folder] = driver.folders()
+    await expect(driver.startSession(folder!.id, 'look', undefined, { provider: 'codex', investigate: true })).rejects.toThrow('Only Claude')
+    expect(chat.startIn).not.toHaveBeenCalled()
+  })
+
   it('a new session is watched from its first message, so a first turn that ends before the store knows it is still reported', async () => {
     const { driver, chat, events, push, known, advance } = setup()
     chat.startNew.mockImplementationOnce(async () => {
@@ -329,5 +356,31 @@ describe('SessionDriver', () => {
     deps.sent.mockClear()
     await expect(driver.send(MOVED, 'hello')).rejects.toThrow()
     expect(deps.sent).not.toHaveBeenCalled()
+  })
+})
+
+describe('SessionDriver over another provider', () => {
+  const PROMPT = ['Bash command', '  rm -rf build', ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No', '', ' esc to cancel'].join('\n')
+
+  it('refuses to message a session whose provider is off, by name, in a chat or a terminal', async () => {
+    const { driver, chat, typeIntoTerminal, push } = setup({ provider: 'antigravity', off: true, terminalBusy: () => true })
+    await expect(driver.send(S, 'hello')).rejects.toThrow('Antigravity is switched off')
+    push(S, { status: 'idle' })
+    await expect(driver.send(S, 'hello')).rejects.toThrow('Antigravity is switched off')
+    expect(chat.send).not.toHaveBeenCalled()
+    expect(typeIntoTerminal).not.toHaveBeenCalled()
+  })
+
+  it('reads a terminal’s prompt with its own provider’s screen profile', () => {
+    expect(setup({ screen: PROMPT }).driver.waitingOn(S)).toContain('Do you want to proceed?')
+    expect(setup({ screen: PROMPT, provider: 'codex' }).driver.waitingOn(S)).toBeNull()
+  })
+
+  it('starts a session of the named provider as a chat', async () => {
+    const { driver, chat, known } = setup()
+    chat.startIn.mockImplementation(async () => { known.add(NEW); return { sessionId: NEW } })
+    const [folder] = driver.folders()
+    expect((await driver.startSession(folder?.id ?? '', 'go', undefined, { provider: 'antigravity' })).sessionId).toBe(NEW)
+    expect(chat.startIn).toHaveBeenCalledWith(REPO.path, 'antigravity')
   })
 })

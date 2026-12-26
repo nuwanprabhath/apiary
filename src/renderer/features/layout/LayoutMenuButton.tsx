@@ -1,5 +1,5 @@
 import { type JSX, useEffect, useRef, type ReactNode } from 'react'
-import { LayoutPicker } from './LayoutPicker'
+import { LayoutPicker, type PickerHeading } from './LayoutPicker'
 import { useHoverCard } from '../../ui/useHoverCard'
 import { focusUnlessTyping } from '../../ui/focusUnlessTyping'
 import { useLayoutState } from './layoutContext'
@@ -14,7 +14,7 @@ interface Props {
   /** Called as the picker appears, so whatever else the pointer opened on the way (the row's
    *  hover card) gets out of its way. */
   onOpen?: () => void
-  heading: string
+  heading: PickerHeading
   mode?: 'place' | 'layout'
   onPick: (preset: PresetId, zone: number) => void
   children: ReactNode

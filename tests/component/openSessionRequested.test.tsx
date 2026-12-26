@@ -22,7 +22,7 @@ describe('a resident opening a session', () => {
 
   it('a session open in another window is focused there', async () => {
     const { fake } = await renderApp()
-    fake.state.tabs = [{ windowNumber: DETACHED_WINDOW_NUMBER, key: STANDARD_SESSIONS.switcher.id, view: 'transcript', status: 'stopped', label: null }]
+    fake.state.tabs = [{ windowNumber: DETACHED_WINDOW_NUMBER, key: STANDARD_SESSIONS.switcher.id, view: 'transcript', status: 'stopped', provider: 'claude', label: null }]
     fake.emit('openSessionRequested', STANDARD_SESSIONS.switcher.id)
     await until(() => fake.callsTo('focusTab').length === 1)
     expect(fake.callsTo('focusTab')[0]).toEqual([DETACHED_WINDOW_NUMBER, STANDARD_SESSIONS.switcher.id])

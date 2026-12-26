@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { WorktreeResolver } from '../../src/main/git/worktreeResolver'
 import { SessionCatalog } from '../../src/main/sessions/sessionCatalog'
 import type { SessionStore } from '../../src/main/store/sessionStore'
-import type { SessionSource } from '../../src/main/sources/claudeProjects'
+import type { SessionSource } from '../../src/main/sources/sessionSource'
+import { extractMeta } from '../../src/main/scanner/sessionScanner'
 
 /** A store that knows nothing, so a pass resolves no folders and spawns no processes. */
 function fakeStore(): SessionStore {
@@ -38,6 +39,8 @@ function harness(opts: { failFirst?: boolean; liveMinIntervalMs?: number } = {})
   let liveChanged = 0
   const live = new Map<string, number>()
   const source = {
+    id: 'claude',
+    owns: () => false,
     scan: () => {
       passes += 1
       const n = passes
@@ -48,7 +51,7 @@ function harness(opts: { failFirst?: boolean; liveMinIntervalMs?: number } = {})
   } as unknown as SessionSource
   const catalog = new SessionCatalog({
     store: fakeStore(),
-    source,
+    sources: [source],
     worktrees: new WorktreeResolver({ exec: async () => { throw new Error('no git in this test') } }),
     detectLive: async () => { detects += 1; return new Map(live) },
     liveMinIntervalMs: opts.liveMinIntervalMs,
@@ -193,7 +196,7 @@ describe('SessionCatalog live-session detection is throttled (MAIN-1)', () => {
 describe('SessionCatalog scoped and full passes', () => {
   type ScanArg = { isUnchanged?: (p: string, s: number, m: number) => boolean; stats?: { filesSeen: number; filesParsed: number } }
   function pruneHarness(stored: string[], seenByScan: string[], scanSeen = seenByScan.length) {
-    const removeMissing = vi.fn((_seen: ReadonlySet<string>) => ({ removed: ['gone'], kept: [] as string[] }))
+    const removeMissing = vi.fn((_provider: string, _seen: ReadonlySet<string>) => ({ removed: ['gone'], kept: [] as string[] }))
     const store = {
       fileStamps: () => new Map(stored.map((p) => [p, { size: 1, mtimeMs: 1 }])),
       distinctCwds: () => [], syncAll: () => {}, allSessions: () => [], getSession: () => null,
@@ -201,6 +204,9 @@ describe('SessionCatalog scoped and full passes', () => {
     } as unknown as SessionStore
     const updates: Array<{ sessionIds: string[] | null }> = []
     const source = {
+      id: 'claude',
+      owns: () => true,
+      readMeta: async (path: string) => ({ ...await extractMeta(path), provider: 'claude' }),
       scan: async (o?: ScanArg) => {
         for (const p of seenByScan) o?.isUnchanged?.(p, 1, 1)
         if (o?.stats) o.stats.filesSeen = scanSeen
@@ -208,7 +214,7 @@ describe('SessionCatalog scoped and full passes', () => {
       },
     } as unknown as SessionSource
     const catalog = new SessionCatalog({
-      store, source,
+      store, sources: [source],
       worktrees: new WorktreeResolver({ exec: async () => { throw new Error('no git') } }),
       detectLive: async () => new Map(), isDisposed: () => false,
       updateSearchIndex: async (scope) => { updates.push(scope) },
@@ -220,7 +226,7 @@ describe('SessionCatalog scoped and full passes', () => {
     const h = pruneHarness(['/a.jsonl', '/gone.jsonl'], ['/a.jsonl'])
     await h.catalog.refresh()
     expect(h.removeMissing).toHaveBeenCalledTimes(1)
-    const seen = must(h.removeMissing.mock.calls[0])[0]
+    const seen = must(h.removeMissing.mock.calls[0])[1]
     expect(seen.has('/a.jsonl')).toBe(true)
     expect(seen.has('/gone.jsonl')).toBe(false)
     expect(h.updates).toEqual([{ sessionIds: null }])
@@ -245,5 +251,56 @@ describe('SessionCatalog scoped and full passes', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('SessionCatalog over several sources', () => {
+  type ScanArg = { stats?: { filesSeen: number; filesParsed: number } }
+
+  function several(other: { seen: number; fails?: boolean }) {
+    const pruned: string[] = []
+    const read: string[] = []
+    const store = {
+      fileStamps: (provider: string) => new Map([[`/${provider}/a.jsonl`, { size: 1, mtimeMs: 1 }]]),
+      distinctCwds: () => [], syncAll: () => {}, allSessions: () => [], getSession: () => null,
+      removeMissing: (provider: string) => { pruned.push(provider); return { removed: [], kept: [] } },
+    } as unknown as SessionStore
+    const source = (id: string, seen: number, fails = false) => ({
+      id,
+      owns: (path: string) => path.startsWith(`/${id}/`),
+      readMeta: async (path: string) => { read.push(`${id}:${path}`); return null },
+      scan: async (o?: ScanArg) => {
+        if (fails) throw new Error('unreadable')
+        if (o?.stats) o.stats.filesSeen = seen
+        return []
+      },
+    } as unknown as SessionSource)
+    const catalog = new SessionCatalog({
+      store, sources: [source('claude', 3), source('antigravity', other.seen, other.fails)],
+      worktrees: new WorktreeResolver({ exec: async () => { throw new Error('no git') } }),
+      detectLive: async () => new Map(), isDisposed: () => false, updateSearchIndex: async () => {},
+    })
+    return { catalog, pruned, read }
+  }
+
+  it('prunes each source on its own, and one that found nothing prunes nothing', async () => {
+    const both = several({ seen: 2 })
+    await both.catalog.refresh()
+    expect(both.pruned).toEqual(['claude', 'antigravity'])
+    const empty = several({ seen: 0 })
+    await empty.catalog.refresh()
+    expect(empty.pruned).toEqual(['claude'])
+  })
+
+  it('a source whose scan fails keeps its rows and does not stop the others', async () => {
+    const h = several({ seen: 0, fails: true })
+    await h.catalog.refresh()
+    expect(h.pruned).toEqual(['claude'])
+  })
+
+  it('a scoped pass reads each file through the source that owns it, and skips one nobody owns', async () => {
+    const h = several({ seen: 0 })
+    await h.catalog.refresh({ paths: ['/antigravity/s.jsonl', '/claude/t.jsonl', '/elsewhere/u.jsonl'] })
+    expect(h.read).toEqual(['antigravity:/antigravity/s.jsonl', 'claude:/claude/t.jsonl'])
   })
 })

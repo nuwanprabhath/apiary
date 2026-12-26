@@ -1,4 +1,5 @@
 import { type JSX, type ReactNode, useEffect, useRef, useState } from 'react'
+import { SESSION_NAME_MAX } from '@shared/sessionTitle'
 import { RenameIcon } from '../../ui/icons'
 import { focusAskedFor } from '../../ui/focusUnlessTyping'
 import { useTitleEditRequest } from '../../state/titleEdit'
@@ -45,6 +46,7 @@ export function EditableSessionTitle({ title, shown, tabKey = '', onRename }: Pr
         className="title-edit-input"
         data-testid="session-title-input"
         value={draft}
+        maxLength={SESSION_NAME_MAX}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {

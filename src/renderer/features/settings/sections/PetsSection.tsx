@@ -1,14 +1,14 @@
 import { type JSX, useState } from 'react'
 import { MAX_ACTIVE_PETS, PET_MODELS, type PetModel, type PetRecord } from '@shared/pets/state'
 import { PetSprite } from '../../pets'
-import { cancelPetGeneration, deletePet, exportPet, generatePet, importPet, setPetsEnabled, updatePet, usePets } from '../../../state/petsStore'
+import { cancelPetGeneration, deletePet, exportPet, generatePet, importPet, updatePet, usePets } from '../../../state/petsStore'
 import { useActiveTabs } from '../../../state/activeTabsStore'
 import { windowNumber } from '../../../state/windowParams'
-import { describeError } from '../../../ui/errors'
 import { TrashIcon } from '../../../ui/icons'
 import { PET_MODEL_LABELS } from '../../../ui/modelLabels'
 import { SettingGroup, SettingRow, SwitchBox } from '../../../ui/SettingRows'
 import { CheckboxSetting } from '../fields/CheckboxSetting'
+import { usePetCommands, usePetsSwitch } from '../controls/petsSwitch'
 import { useHeldText } from '../openEdits'
 
 /**
@@ -20,18 +20,11 @@ export function PetsSection(): JSX.Element {
   const tabs = useActiveTabs()
   const [description, setDescription] = useState('')
   const [model, setModel] = useState<PetModel>('haiku')
-  const [error, setError] = useState<string | null>(null)
+  const { error, run } = usePetCommands()
+  const toggle = usePetsSwitch(run)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
 
-  const run = (p: Promise<unknown>): void => {
-    setError(null)
-    p.catch((e: unknown) => {
-      const message = describeError(e).message
-      if (message !== 'Cancelled.') setError(message)
-    })
-  }
-
-  if (state === null) return <p className="settings-help">Loading…</p>
+  if (state === null || toggle === null) return <p className="settings-help">Loading…</p>
   const busy = state.generating
   const outCount = state.pets.filter((p) => p.active).length
   // The windows known to be open: this one, every one with tabs, every one a pet is out in.
@@ -44,10 +37,7 @@ export function PetsSection(): JSX.Element {
     <div className="settings-groups" data-testid="pets-section">
       <SettingGroup>
         <CheckboxSetting
-          testId="setting-pets-enabled"
-          checked={state.enabled}
-          disabled={busy && !state.enabled}
-          onChange={(on) => { run(setPetsEnabled(on)) }}
+          {...toggle}
           label="Show pets"
           help="They live on the status bar, and up the sidebar&rsquo;s rail when it is collapsed. Drag one to move it, click it to chat, right-click for more. Their lines come from the model you pick for each, about once an hour and whenever you talk to one."
         />

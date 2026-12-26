@@ -1,5 +1,6 @@
 import { basename } from 'node:path'
-import { UNTITLED_SESSION, type ProjectNode, type SessionNode } from '@shared/types'
+import { sessionTitle } from '@shared/sessionTitle'
+import type { ProjectNode, SessionNode } from '@shared/types'
 import type { StoredProject, StoredSession } from '../store/sessionStore'
 
 function toSessionNode(
@@ -11,7 +12,7 @@ function toSessionNode(
   return {
     kind: 'session',
     sessionId: s.sessionId,
-    title: s.title ?? s.firstPrompt ?? UNTITLED_SESSION,
+    title: sessionTitle(s),
     cwd,
     gitBranch: s.gitBranch,
     lastActiveAtMs: s.lastActiveAtMs,
@@ -19,6 +20,8 @@ function toSessionNode(
     isLive: liveIds.has(s.sessionId),
     cwdExists: cwd !== '' && cwdExists(cwd),
     note: s.note,
+    provider: s.provider,
+    continuedFrom: s.continuedFrom,
   }
 }
 

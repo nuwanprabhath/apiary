@@ -10,6 +10,7 @@ import { BestWindows, countNewlines, forwardLines, readTranscriptTail, withSourc
 import type { ReadOptions, ResumeFacts, SessionJobs, SessionKnowledge, SessionTopic } from './types'
 import { resumeFacts, type ProjectLookup } from './resumeFacts'
 import type { BackgroundTask } from '@shared/backgroundTasks'
+import { sessionTitle } from '@shared/sessionTitle'
 import { liveJobs, type ScheduledJob, type ScheduledJobReader } from './scheduledJobs'
 import { readLastAnswer } from './lastAnswer'
 
@@ -139,7 +140,7 @@ function shortTitle(raw: string): string {
 
 const toHit = (s: StoredSession, reason: SessionHitReason, topic: string | null, snippet: string | null): SessionHit => ({
   sessionId: s.sessionId,
-  title: shortTitle(s.title ?? s.firstPrompt ?? s.sessionId),
+  title: shortTitle(sessionTitle(s, s.sessionId)),
   folder: s.cwd ?? s.projectPath,
   branch: s.gitBranch,
   lastActive: s.lastActiveAtMs ?? s.fileMtimeMs,

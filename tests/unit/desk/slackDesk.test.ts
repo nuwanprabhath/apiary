@@ -24,6 +24,8 @@ const PICK_UP = 60_000
 
 type TurnListener =(e: { residentId: string; text: string; origin: string }) => void
 
+const READ_ALL = { may: () => true, onChange: () => () => {} }
+
 async function world(o: { regent?: boolean; sendThrows?: string; recordFile?: string } = {}) {
   const slack = fakeSlack({ now: Date.now })
   const home = mkdtempSync(join(tmpdir(), 'apiary-desk-'))
@@ -60,11 +62,14 @@ async function world(o: { regent?: boolean; sendThrows?: string; recordFile?: st
   const escalated = (id: string): boolean => escalations.delete(id)
   const kept = recordWorld({ file: o.recordFile ?? join(home, 'regent-sessions.json'), now: Date.now })
   const { record } = kept
-  const stop = slackDesk({ bridge, driver, residents, escalated, record } as unknown as DeskParts)
+  /** Sessions the helpers may not read. */
+  const withheld = new Set<string>()
+  const reading = { may: (id: string) => !withheld.has(id), onChange: () => () => {} }
+  const stop = slackDesk({ bridge, driver, residents, escalated, record, reading } as unknown as DeskParts)
   const stopBridge = bridge.start()
   await vi.advanceTimersByTimeAsync(1)
   return {
-    slack, bridge, driver, residents, escalations, holds, stop, stopBridge, kept,
+    slack, bridge, driver, residents, escalations, holds, stop, stopBridge, kept, withheld,
     desk: () => desk as unknown as DeskControls,
     emit: (e: SessionEvent) => { for (const l of driverListeners) l(e) },
     turn: (e: { residentId: string; text: string; origin: string }) => { for (const l of turnListeners) l(e) },
@@ -258,7 +263,7 @@ describe('slackDesk', () => {
     const quietTurn = (sessionId: SessionId): void => { w.emit({ kind: 'turn-ended', sessionId, title: 'Relay', text: 'Relay check: all quiet', backgroundTasks: 0, interrupted: false }) }
     w.desk().drive.watch(S1, ts, 'Relay check: all quiet')
     w.stop()
-    slackDesk({ bridge: w.bridge, driver: w.driver, residents: w.residents, escalated: () => false, record: w.kept.record } as unknown as DeskParts)
+    slackDesk({ bridge: w.bridge, driver: w.driver, residents: w.residents, escalated: () => false, reading: READ_ALL, record: w.kept.record } as unknown as DeskParts)
     quietTurn(S1)
     await w.desk().drive.send(S1, 'carry on', ts)
     quietTurn(S1)
@@ -278,7 +283,7 @@ describe('slackDesk', () => {
     w.stop()
     w.driver.watch.mockClear()
     const { record } = recordWorld({ file: w.kept.file, now: Date.now })
-    const stop = slackDesk({ bridge: w.bridge, driver: w.driver, residents: w.residents, escalated: () => false, record } as unknown as DeskParts)
+    const stop = slackDesk({ bridge: w.bridge, driver: w.driver, residents: w.residents, escalated: () => false, reading: READ_ALL, record } as unknown as DeskParts)
     expect(w.driver.watch.mock.calls.map(([id]) => id)).toEqual([S1, 'unknown'])
     expect(record.watches.list().map((x) => x.sessionId)).toEqual([S1])
     quiet(S1)
@@ -383,10 +388,27 @@ describe('slackDesk', () => {
     w.bridge.tasks.addSession(ts, S1)
     w.bridge.tasks.addSession(ts, 'unknown')
     w.driver.watch.mockClear()
-    const stop2 = slackDesk({ bridge: w.bridge, driver: w.driver, residents: w.residents, escalated: () => false, record: w.kept.record } as unknown as DeskParts)
+    const stop2 = slackDesk({ bridge: w.bridge, driver: w.driver, residents: w.residents, escalated: () => false, reading: READ_ALL, record: w.kept.record } as unknown as DeskParts)
     expect(w.driver.watch).toHaveBeenCalledWith(S1)
     expect(w.bridge.tasks.get(ts)?.sessions).toEqual([S1])
     stop2()
+  })
+
+  it("a withheld session's words and title stay out", async () => {
+    const w = await boot()
+    const ts = w.slack.ownerSays('x')
+    await w.tick(PICK_UP)
+    w.bridge.tasks.addSession(ts, S1)
+    w.withheld.add(S1)
+    w.driver.watched.mockReturnValue([S1])
+    w.residents.note.mockClear()
+    const about = { sessionId: S1, title: 'Secret title' }
+    w.emit({ kind: 'turn-ended', ...about, text: 'Secret words', interrupted: false, backgroundTasks: 0 })
+    w.emit({ kind: 'prompt', ...about, screen: 'Secret screen' })
+    w.emit({ kind: 'stopped', ...about, reason: 'Secret reason' })
+    expect(w.residents.note).not.toHaveBeenCalled()
+    expect(w.desk().drive.watching()).toEqual([])
+    expect(w.desk().slack.openTasks().join()).not.toContain(S1)
   })
 
   it('finish_task posts the summary, unwatches its sessions and closes the task', async () => {

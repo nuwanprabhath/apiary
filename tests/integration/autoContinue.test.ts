@@ -12,6 +12,7 @@ import { NO_OS_SCHEDULER } from '../../src/main/schedule/osScheduler'
 import { ScheduleService } from '../../src/main/schedule/scheduleService'
 import type { ScheduleFile } from '../../src/main/schedule/scheduleStore'
 import { stubAccounts } from '../fixtures/launchAccounts'
+import { claudeChatOf } from '../fixtures/claudeChatOf'
 
 /**
  * The real chat (a login shell running tests/fixtures/fake-claude-chat.mjs) stops at a usage limit
@@ -49,9 +50,10 @@ describe('auto continue over a real chat', () => {
     dir = work
     const root = join(work, 'config')
     const log = join(work, 'received.jsonl')
+    const accounts = { ...stubAccounts(), launchEnv: () => ({ CLAUDE_CONFIG_DIR: root, APIARY_FAKE_CLAUDE_LOG: log }) }
     manager = new ChatManager({
-      claudeBin: () => FAKE,
-      accounts: { ...stubAccounts(), launchEnv: () => ({ CLAUDE_CONFIG_DIR: root, APIARY_FAKE_CLAUDE_LOG: log }) },
+      chatOf: claudeChatOf({ claudeBin: () => FAKE, accounts }),
+      accounts,
       onChange: () => undefined,
     })
     manager.start(SESSION, work)

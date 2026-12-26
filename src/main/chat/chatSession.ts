@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { asSessionId, UUID_RE, type AccountId, type SessionId } from '@shared/domain/ids'
+import { asSessionId, UUID_RE, type AccountId, type ProviderId, type SessionId } from '@shared/domain/ids'
 import {
   emptyChatState, type ChatDecision, type ChatEffort, type ChatElicitationAnswer, type ChatModel, type ChatPermissionMode, type ChatState,
 } from '@shared/domain/chat'
@@ -22,7 +22,9 @@ export interface ChatLaunch {
   cwd: string
   /** `extra`: the playbook flags it was started with (`PlaybookLaunch.prepare`). */
   opts: { model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort; fresh?: true; forkOf?: SessionId; extra?: LaunchExtra; policy?: LaunchPolicy }
-  account: AccountId
+  /** Null for a provider without accounts. */
+  account: AccountId | null
+  provider: ProviderId
 }
 
 /** The reason in a control request's error answer. */
@@ -35,8 +37,6 @@ function errorOf(answer: Line): string {
  * reading) and the window's actions into lines for it.
  */
 export class ChatSession {
-  /** Set by `ChatManager.start`, which owns what a process was launched with. */
-  launch: ChatLaunch | null = null
   private state: ChatState
   private readonly pending = new Map<string, PendingPermission>()
   private readonly claude: ClaudeProcess

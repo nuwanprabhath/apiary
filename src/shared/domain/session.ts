@@ -1,5 +1,5 @@
 /** Session and project-tree types shared by main (the source of truth) and the renderer (the sidebar). */
-import { asSessionId, UUID_RE, type PtyId, type SessionId } from './ids'
+import { asSessionId, UUID_RE, type ProviderId, type PtyId, type SessionId } from './ids'
 
 /** Metadata extracted from a session JSONL without parsing the whole file. */
 export interface SessionMeta {
@@ -38,6 +38,9 @@ export interface SessionNode {
   cwdExists: boolean
   /** The user's own note about this session; null when there is none. Searched alongside titles and transcripts. */
   note: string | null
+  provider: ProviderId
+  /** The session this one was switched from, carrying a handover note; null when it was not. */
+  continuedFrom: SessionId | null
 }
 
 export interface ProjectNode {
@@ -57,6 +60,7 @@ export interface DiscoveredSession {
   title: string
   lastActiveAtMs: number | null
   imported: boolean
+  provider: ProviderId
 }
 
 export interface ResumeConflict {
@@ -73,6 +77,9 @@ export interface NewSessionInfo {
   ptyId: PtyId
   cwd: string
   label: string
+  provider: ProviderId
+  /** Set when the session's row exists already, so its tab opens at once with no pending `new:` step. */
+  sessionId: SessionId | null
 }
 
 /**
@@ -87,6 +94,8 @@ export const UNTITLED_SESSION = 'New session'
  */
 export interface TreeChange {
   sessions: SessionId[] | null
+  /** Lines already read changed or went, so what follows the last one held is not enough: read the text again. */
+  rewritten?: true
 }
 
 /** Whether `change` may concern `sessionId` (an unknown or missing change concerns every session). */

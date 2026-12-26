@@ -7,7 +7,9 @@ import { focusAskedFor } from '../../ui/focusUnlessTyping'
 import {
   cancelSchedule, saveSchedule, suggestScheduleTime, useSchedules, type ScheduleDialogRequest,
 } from '../../state/scheduleStore'
+import { useProviderInfo } from '../../state/providersStore'
 import { useSecondsClock } from '../../state/secondsClock'
+import { treeStore } from '../../state/treeStore'
 import { dateField, fromFields, timeField, tomorrowNine, whenWords } from './scheduleTime'
 
 /** What an empty message sends: the word the field shows as its placeholder. */
@@ -39,6 +41,9 @@ export function ScheduleDialog({ request, onClose }: Props): JSX.Element {
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const { osJobs } = useSchedules()
+  // An agent with no OS job to send for it, or a system with none at all, needs Apiary running.
+  const { schedule } = useProviderInfo(treeStore.findSessionById(request.sessionId)?.provider ?? 'claude').capabilities.sessions
+  const openOnly = !osJobs || schedule === 'while-open'
   const now = useSecondsClock()
 
   useEffect(() => {
@@ -112,7 +117,7 @@ export function ScheduleDialog({ request, onClose }: Props): JSX.Element {
         </div>
         {at !== null && <p className="schedule-when-summary" data-testid="schedule-summary">Sends {whenWords(at, now)}</p>}
         {editing === null && <p className="schedule-source" data-testid="schedule-source">{sourceLine(suggested, now)}</p>}
-        {!osJobs && <p className="schedule-hint" data-testid="schedule-open-only">Sends only while Apiary is open.</p>}
+        {openOnly && <p className="schedule-hint" data-testid="schedule-open-only">Sends only while Apiary is open.</p>}
         {error !== null && <p className="schedule-error" role="alert" data-testid="schedule-error">{error}</p>}
         <div className="modal-actions">
           {editing !== null && (

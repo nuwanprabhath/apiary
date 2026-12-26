@@ -34,8 +34,13 @@ conversation as the VS Code extension does; it holds no chat state of its own.
   the model button is `features/transcript/PlaybooksChip.tsx`.
 - `ModeMenu.tsx` (permission mode), `ModelPicker.tsx` (model, effort scale, context ring),
   `CommandPalette.tsx` (the "/" menu), `usePopover.ts` (open and close for those three).
-- `WorkingLine.tsx` (the line under the conversation while Claude works; its animation is
-  `src/renderer/ui/BusyGlyph.tsx`, chosen in Settings → Themes), `ChatStatus.tsx` (background
+- `AgentChip.tsx`: the agent chip in the message box (which provider the chat runs on; its menu offers the
+  switch). `QuietNotice.tsx`: a provider's quiet period, shown in place of the working line. `TurnEnding.tsx`:
+  how a turn ended (done, interrupted, a limit, a refusal, a failure). `ChatError.tsx`: a chat's error with its
+  retry. Providers are in [`docs/architecture/providers.md`](../../../../docs/architecture/providers.md).
+- `WorkingLine.tsx` (the line under the conversation while the agent works), `AgentBusyGlyph.tsx` (the
+  glyph it and the cards draw: `src/renderer/ui/BusyGlyph.tsx`'s animation chosen in Settings → Themes,
+  or the agent's own; per provider in `PROVIDER_BUSY`, with its words), `ChatStatus.tsx` (background
   tasks, last turn, recap), `useCopyOnSelect.ts`.
 
 - `AccountSwitchPrompt.tsx` (`AccountSwitchHost`, mounted by `DialogHost`): the "Claude is still

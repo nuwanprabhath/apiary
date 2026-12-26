@@ -8,7 +8,7 @@ import type { ProjectNode, SessionNode } from '@shared/types'
 const session = (over: Partial<SessionNode>): SessionNode => ({
   kind: 'session', sessionId: asSessionId(over.sessionId ?? 's'), title: 'untitled', cwd: '/p',
   gitBranch: null, lastActiveAtMs: 0, messageCount: null, isLive: false, cwdExists: true,
-  note: null, ...over,
+  note: null, provider: 'claude', continuedFrom: null, ...over,
 })
 
 const project = (sessions: SessionNode[], over: Partial<ProjectNode> = {}): ProjectNode => ({

@@ -20,6 +20,8 @@ const HISTORY_MODES = ['act', 'ask', 'off']
 export interface HistoryScanDeps {
   /** Whether the background digest consent is given: the scan sends the same summaries on. */
   allows: () => boolean
+  /** Whether the helpers may read a session: asked before its summaries are read. */
+  mayRead?: (sessionId: string) => boolean
   sessions: () => { sessionId: string; lastActive: number }[] | Promise<{ sessionId: string; lastActive: number }[]>
   now?: () => number
   /** True once the person has cancelled: nothing more is read and nothing is sent. */
@@ -63,6 +65,7 @@ async function promptFor(deps: HistoryScanDeps): Promise<{ prompt: string; ids: 
   const recent = [...(await deps.sessions())].filter((s) => s.lastActive >= since).sort((a, b) => b.lastActive - a.lastActive).slice(0, HISTORY_MAX_SESSIONS)
   for (const s of recent) {
     if (deps.cancelled?.() === true) throw new Error('Cancelled.')
+    if (deps.mayRead?.(s.sessionId) === false) continue
     const topics = await deps.knowledge.topics(s.sessionId)
     if (topics.length === 0) continue
     const lines = topics.map((t) => `- ${oneLine(`${t.title}: ${t.summary}`, TOPIC_LINE_MAX)}`).join('\n')

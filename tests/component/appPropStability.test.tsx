@@ -99,7 +99,7 @@ describe('App prop stability and memoisation (UI-1 step 1, UI-4)', () => {
 
     // The ~500 ms activity broadcast: it changes Sidebar's own `activeTabs` prop (so the Sidebar
     // genuinely re-renders) while leaving every row's props alone.
-    fake.state.tabs = [{ windowNumber: 1, key: 'some-session', view: 'transcript', status: 'running', label: null }]
+    fake.state.tabs = [{ windowNumber: 1, key: 'some-session', view: 'transcript', status: 'running', provider: 'claude', label: null }]
     fake.emit('activeTabsChanged')
     await until(() => propsOfAncestor(sidebarEl, 'SidebarShell') !== before.sidebar)
     await nextFrames(1)

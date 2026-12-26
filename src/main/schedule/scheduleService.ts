@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { errorMessage } from '@shared/errors'
-import type { SessionId } from '@shared/domain/ids'
+import type { ProviderId, SessionId } from '@shared/domain/ids'
+import { PROVIDER_CAPABILITIES, PROVIDER_TEXT } from '@shared/domain/provider'
 import {
   SCHEDULE_MAX_AHEAD_MS, SCHEDULE_TEXT_MAX, anHourFromNow,
   type ScheduleDefault, type ScheduledMessage, type ScheduleNotice, type ScheduleRequest, type SchedulesState,
@@ -29,8 +30,8 @@ export interface ScheduleServiceDeps {
     runningSince(id: string): number | null
     logTail(id: string): string
   }
-  /** The session's folder and account, from main's own store (throws for an unknown session). */
-  session: (sessionId: SessionId) => { cwd: string; account: string }
+  /** The session's folder, account and provider, from main's own store (throws for an unknown session). */
+  session: (sessionId: SessionId) => { cwd: string; account: string; provider?: ProviderId }
   /** What the OS job runs `claude` with, under the account: its environment comes from `AccountService.launchEnv`. */
   launch: (account: string) => Pick<JobLaunch, 'claudeBin' | 'shell' | 'env' | 'model'>
   /** Sends into the session's live chat or terminal, or starts its chat headlessly and sends. */
@@ -99,12 +100,15 @@ export class ScheduleService {
     if (request.at <= now) throw new Error('Pick a time in the future')
     if (request.at > now + SCHEDULE_MAX_AHEAD_MS) throw new Error('Pick a time within 30 days')
     if (request.id !== null && !this.file.messages.some((m) => m.id === request.id)) throw new Error('That schedule is gone')
-    const { cwd, account } = this.deps.session(request.sessionId)
+    const { cwd, account, provider = 'claude' } = this.deps.session(request.sessionId)
+    const { schedule } = PROVIDER_CAPABILITIES[provider].sessions
+    if (schedule === 'never') throw new Error(`${PROVIDER_TEXT[provider].label} takes no scheduled messages`)
     if (request.id !== null) await this.dropJob(request.id)
     const message: ScheduledMessage = { id: request.id ?? randomUUID(), sessionId: request.sessionId, text, at: request.at, createdAt: now, account, ...(options.auto === true ? { auto: true as const } : {}) }
     this.file = { ...this.file, messages: [...this.file.messages.filter((m) => m.id !== message.id), message] }
     this.save()
-    if (!this.waitsForQuit(message)) await this.registerJob(message, cwd)
+    // A provider sent only while Apiary is open gets no OS job: nothing could run it closed.
+    if (schedule === 'always' && !this.waitsForQuit(message)) await this.registerJob(message, cwd)
     this.arm()
     this.changed()
     return message
@@ -140,8 +144,9 @@ export class ScheduleService {
     return this.file.messages.filter((m) => m.auto === true).map((m) => m.sessionId)
   }
 
-  /** Arms the session's one auto continue at `at`, replacing the one it had. */
-  async setAuto(sessionId: SessionId, text: string, at: number): Promise<ScheduledMessage> {
+  /** Arms the session's one auto continue at `at`, replacing the one it had; null for a provider that reports no limit reset. */
+  async setAuto(sessionId: SessionId, text: string, at: number): Promise<ScheduledMessage | null> {
+    if (!PROVIDER_CAPABILITIES[this.deps.session(sessionId).provider ?? 'claude'].accounts.limitReset) return null
     const existing = this.autoFor(sessionId)
     if (existing?.at === at) return existing
     return this.set({ id: existing?.id ?? null, sessionId, text, at }, { auto: true })

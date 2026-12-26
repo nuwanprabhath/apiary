@@ -5,7 +5,7 @@ import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import { awayCardEmpty, awayCardText } from './awayCard'
 import { mayActAlone } from './engineAutonomy'
-import type { Deliver, EngineDeps } from './engineTypes'
+import { isGone, readableBy, type Deliver, type EngineDeps } from './engineTypes'
 import { checkBacksWake, editWake, highestReach, reviewWake, routineWake, signalsWake, type WakeLogged } from './engineWake'
 import { backOff, suggest } from './learning'
 import { BASE_IMPORTANCE, decide } from './policy'
@@ -29,8 +29,6 @@ const REPORT_POSTS_MAX = 3
 const ENGINE_TICK_MS = 60_000
 const KEPT_MAX = 50
 const BRIEF_SUBJECT: SubjectRef = { type: 'routine', id: 'brief' }
-
-const isGone = (p: Presence): boolean => p.kind === 'away' || p.kind === 'outsideHours'
 
 /** Turns signals into wakes, offers into deliveries and approvals into runs. */
 export class Engine {
@@ -232,7 +230,7 @@ export class Engine {
   }
 
   private async flush(): Promise<void> {
-    const items = [...this.kept, ...this.batch]
+    const items = [...this.kept, ...this.batch].filter(readableBy(this.d.mayRead))
     this.kept = []
     this.batch = []
     if (items.length === 0) return

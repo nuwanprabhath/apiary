@@ -1,4 +1,5 @@
 import type { TerminalRef } from '@shared/domain/ids'
+import type { SessionStart } from '@shared/domain/provider'
 import type {
   CheckoutOutcome, FolderWorktree, GitRefs, GitStatus, GitTarget, WorktreeCreateOptions, WorktreeCreateRequest,
 } from '@shared/domain/git'
@@ -42,11 +43,11 @@ export const mergeRef = (target: GitTarget, ref: string): Promise<void> => windo
 /** The worktree-conflict dialog's three follow-ups. */
 export const pullBranchInWorktree = (target: GitTarget, branch: string): Promise<{ path: string; commits: number }> =>
   window.apiary.gitPullWorktree(target, branch)
-export const startSessionInWorktree = (target: GitTarget, branch: string): Promise<NewSessionInfo> =>
-  window.apiary.newSessionInWorktree(target, branch)
+export const startSessionInWorktree = (target: GitTarget, branch: string, ...start: [start?: SessionStart]): Promise<NewSessionInfo> =>
+  window.apiary.newSessionInWorktree(target, branch, ...start)
 export const checkoutBranchMovingOther = (target: GitTarget, branch: string, otherTo: string): Promise<void> =>
   window.apiary.gitCheckoutBranchMovingOther(target, branch, otherTo)
 
 export const worktreeCreateOptions = (path: string): Promise<WorktreeCreateOptions> => window.apiary.worktreeCreateOptions(path)
-export const createWorktree = (path: string, request: WorktreeCreateRequest): Promise<NewSessionInfo> =>
-  window.apiary.worktreeCreate(path, request)
+export const createWorktree = (path: string, request: WorktreeCreateRequest, ...start: [start?: SessionStart]): Promise<NewSessionInfo> =>
+  window.apiary.worktreeCreate(path, request, ...start)

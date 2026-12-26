@@ -44,7 +44,7 @@ function createRegent(deps: KindDeps): ResidentKind {
   bins: {},
   instantMatches: true,
   setup: () => (deps.node?.path() === null ? NODE_MISSING : null),
-  systemPrompt: regentPrompt,
+  systemPrompt: (name, _cycleMinutes, otherAgents) => regentPrompt(name, otherAgents),
   }
 }
 

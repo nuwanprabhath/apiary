@@ -385,7 +385,7 @@ export class ResidentService {
         this.refused.emit({ residentId: r.config.id, ...e })
         this.statusChanged()
       },
-      titleOf: (sessionId) => this.deps.tools.session(sessionId)?.title ?? null,
+      tools: this.deps.tools,
       now: this.now,
       spawn: this.deps.spawn,
       isolation: this.deps.isolation,

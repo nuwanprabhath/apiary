@@ -1,5 +1,7 @@
 import type { PtyId } from '@shared/domain/ids'
-import { type JSX, type ReactNode, useCallback, useState } from 'react'
+import { type JSX, type ReactNode, use, useCallback, useState } from 'react'
+import { useProviderInfo } from '../../state/providersStore'
+import { AgentContext, useAgentName } from '../../ui/message/MessageRow'
 import { useNotifications } from '../../ui/notifications'
 import { sendPrompt } from '../../state/terminals'
 
@@ -33,16 +35,19 @@ interface Props {
 /** The row under the box: the chat's pickers or the model switch, the hint, and Send or Stop. */
 export function ComposerActions(p: Props): JSX.Element {
   const { running, chatMode, busy, hint, sending } = p
+  const agent = useAgentName()
+  // Apiary picks a terminal's model by typing Claude Code's command into it, which only holds where it can type commands.
+  const typesCommands = useProviderInfo(use(AgentContext).provider).capabilities.terminal?.rename === true
   return (
     <div className="composer-actions">
       {p.leading}
       {p.chatControls}
-      {!chatMode && <TerminalModelSelect ptyId={p.ptyId} running={running} />}
+      {!chatMode && typesCommands && <TerminalModelSelect ptyId={p.ptyId} running={running} />}
       {p.playbooks}
       {p.peek ?? <span className="composer-hint muted" data-testid="composer-hint"><span className="composer-hint-text">{hint}</span></span>}
       {p.modeMenu}
       {busy ? (
-        <button className="btn composer-send" data-testid="composer-stop" title="Stop Claude (Esc)" onClick={p.interrupt}>
+        <button className="btn composer-send" data-testid="composer-stop" title={`Stop ${agent} (Esc)`} onClick={p.interrupt}>
           Stop
         </button>
       ) : (

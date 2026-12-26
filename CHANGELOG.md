@@ -4,6 +4,327 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [2.0.0] - 2026-12-26
+
+### Added
+
+- Apiary works with a second agent, Google Antigravity, beside Claude Code. It is off until you switch
+  it on in Settings → Providers, and Apiary runs the `agy` you installed and signed in to. With only
+  Claude in use, chats and sessions work as before.
+  - Its chats and terminals sit beside Claude's, with its own models, permission modes and working
+    animation. A badge shows which agent each session runs, and its limits are on the status bar.
+  - Switch a conversation from one agent to the other. The whole conversation goes with it in a note
+    you can edit first, and the old session stays as it was.
+  - Regent and the other helpers read its sessions only after you allow it.
+- Settings search results show each setting's own control, so it can be changed there.
+- A notice at the bottom right says when a session or the other agent is starting, until its chat opens.
+
+### Fixed
+
+- A very long session title, branch, path or error no longer fills a popup. A session with no name of its
+  own was called by its whole first message, so the layout picker spanned the window and "Remove this
+  session?" pushed its buttons off the screen. Names now take a few lines at most, with more in the
+  tooltip. Dialogs scroll with their buttons in view, and a long error is under Details.
+
+## [1.131.0] - 2026-12-26
+
+### Changed
+
+- Starting a session, a fork or the other agent now says so. A notice at the bottom right, with the
+  agent's own working animation, stays until the chat opens. A start that is quick shows nothing.
+- Continue in the switch popup closes it at once, so the app stays usable while the other agent
+  starts. If you go to another tab meanwhile, that tab stays in front.
+- A switch that fails says why in a notice, and "Back to the note" reopens the popup with your text.
+- A first message sent to a new session shows the working animation while the agent starts.
+
+## [1.130.0] - 2026-12-26
+
+### Added
+
+- Settings: a search result shows the setting's own control, a switch, list, number or button, so it can be changed there without going to its section. Choosing the row still goes to the setting. Searching for "Antigravity" finds the switch that turns it on.
+
+## [1.129.1] - 2026-12-26
+
+### Fixed
+
+- Antigravity: a session running in its terminal shows what was said there in its chat view, and reads on after each answer. It showed nothing until a message was sent from the chat. A handover to another agent carries the terminal text too.
+
+## [1.129.0] - 2026-12-26
+
+### Added
+
+- Antigravity has its own working animation: the dotted spinner of its terminal in the colours of its logo, with "Generating…". It used the animation chosen for Claude, so the two were hard to tell apart.
+
+## [1.128.1] - 2026-12-26
+
+### Fixed
+
+- A chat switched to Claude opens even when Claude is slow to start. It said "The new chat is not in the list", and the tab stayed on the old chat. Now Apiary says the agent is starting and moves the tab once the chat is there. A new session in a chat waits the same way.
+
+## [1.128.0] - 2026-12-26
+
+### Changed
+
+- Switching a chat to another agent hands over the whole conversation, not only the first and last messages. One too long to carry goes with its newest messages whole and every earlier request shortened. The popup says which.
+- A switched chat is named after the one it came from, for example "AG to CC switch: Fix the export".
+
+## [1.127.5] - 2026-12-25
+
+### Fixed
+
+- The message for an Antigravity conversation that is open outside Apiary reads as a sentence: "open in Antigravity outside Apiary", not "in a Antigravity".
+
+## [1.127.4] - 2026-12-25
+
+### Fixed
+
+- Antigravity: the chat of a session that is running in its terminal says that what was said there shows once you send a message. It said the session had no messages.
+
+## [1.127.3] - 2026-12-25
+
+### Fixed
+
+- Antigravity: a new terminal's tab is told its conversation only once Apiary has the session. Told a moment sooner, the tab could name a session that did not open.
+
+## [1.127.2] - 2026-12-25
+
+### Fixed
+
+- A new terminal closed with the app before anything was typed no longer comes back as an empty tab named `new:…`. A pane that held only such tabs goes too.
+
+## [1.127.1] - 2026-12-25
+
+### Fixed
+
+- Antigravity: a change to a file is a row named Edit with the file, as Claude's are, not a block of raw JSON holding the whole file twice.
+
+## [1.127.0] - 2026-12-25
+
+### Added
+
+- Google Antigravity beside Claude Code. Switch it on in Settings → Providers; it is off until you do,
+  and Apiary runs the `agy` you installed and signed in to.
+  - Start an Antigravity chat or terminal from any "+", or import the conversations it already has. Badges
+    show which agent each session runs, once a second agent is on.
+  - Its chats have Antigravity's own models, thinking levels and permission modes, and ask before they act.
+  - Switch a chat between Claude and Antigravity from the agent's name in the message box. The agent you
+    leave writes a handover note, which you can edit before it is sent, and the old session stays as it was.
+  - Its limits show on the status bar beside Claude's.
+  - Regent and the other helpers read Antigravity sessions only after you allow it.
+- Codex is listed in Settings → Providers as not available yet.
+
+## [1.126.24] - 2026-12-25
+
+### Security
+
+- An Antigravity chat no longer starts if agy refuses its permission mode: left to itself agy acts
+  without asking, so a chat shown as Manual could have run commands unasked.
+
+## [1.126.23] - 2026-12-25
+
+### Fixed
+
+- An Antigravity conversation whose folder has been deleted can be read again, instead of saying that
+  agy was not found.
+- An Antigravity question no longer shows agy's own name for it ("q1") above it.
+
+## [1.126.22] - 2026-12-25
+
+### Fixed
+
+- A new Claude terminal no longer turns into the Antigravity conversation just started in the same
+  folder, or the other way round.
+
+## [1.126.21] - 2026-12-25
+
+### Fixed
+
+- Reopening an Antigravity chat, or opening its terminal, waits until the agy that had it is gone, so
+  two never run on one conversation.
+- Quitting Apiary leaves no agy behind: a chat still starting, a list, a load, a limits check and a
+  version check are all ended.
+- A new chat that is slow to start no longer holds up the next new session.
+- A chat that could not be started again after an account change says so as its own agent's.
+
+## [1.126.20] - 2026-12-25
+
+### Fixed
+
+- Erased Antigravity text no longer comes back by itself while its tab is open. It is loaded again
+  only when a person opens the session.
+- Opening an Antigravity chat never drops messages Apiary holds and agy has lost. They stay, what is
+  new is added after them, and the chat says so.
+- "Continue in Claude" reads the whole conversation before it drafts the note, and says when words
+  typed in a terminal may be missing.
+- One Antigravity conversation that cannot be saved, or a slow agy, no longer holds up the refresh of
+  Claude's sessions.
+- A folder reached through a link counts as the same folder when Antigravity's conversations are
+  matched to it, and a late update of a finished tool call is not written twice.
+
+## [1.126.19] - 2026-12-25
+
+### Fixed
+
+- A new chat now starts in the default model chosen for its agent in Settings → Providers. The
+  setting was saved but not used.
+- An agent last seen signed out can be started again: the menus say that it will ask you to sign in,
+  where before they were disabled until Apiary noticed the sign-in.
+- Regent is told about other agents only while one is switched on. With Claude alone, its
+  instructions and tools are the same as before other agents were supported.
+
+## [1.126.18] - 2026-12-25
+
+### Changed
+
+- Internal: what an agent can do is declared only where something asks it, and Apiary's copies of
+  other agents' chats have a single writer. Both are now checked.
+
+## [1.126.17] - 2026-12-25
+
+### Fixed
+
+- Erasing Apiary's copies of Antigravity chats while one is still being loaded now stops that load.
+  Before, the text could be written back just after it was erased.
+
+## [1.126.16] - 2026-12-25
+
+### Fixed
+
+- A session of an agent that keeps its own conversations (Antigravity) can no longer be dragged to
+  another folder, which would have moved Apiary's copy of it into Claude's folder. Claude's sessions
+  move as before.
+
+## [1.126.15] - 2026-12-25
+
+### Added
+
+- With a second agent switched on, tabs, session rows and lists show a badge for the agent each
+  session belongs to, and the "+" menus and the worktree dialog let you choose the agent.
+- "Continue in Antigravity…" (or Claude) carries a conversation over with a note you can read and
+  edit first. The popup says who receives it, and the two sessions link to each other.
+- Fork is offered only for an agent that can fork.
+- With only Claude in use, nothing looks or works differently.
+
+## [1.126.14] - 2026-12-25
+
+### Added
+
+- A chat box, its menus and its messages follow the session's agent: they name it, offer its own
+  modes and models, and leave out what it cannot do.
+- With two agents switched on, a chip beside the model shows whose chat it is and offers to carry on
+  in the other one.
+- A chat says why a turn stopped short, when the agent has gone quiet (with a Stop button), and when
+  the agent no longer has the conversation. A handover note from another agent is folded.
+- With only Claude in use, chats look and work as before.
+
+## [1.126.13] - 2026-12-25
+
+### Added
+
+- Settings has a Providers section once a second agent can be used: switch an agent on, see whether
+  its program was found and signed in, set its path, pick its default model, and choose the agent
+  new sessions start with. It says who receives what you type.
+- The status bar shows each agent's usage meter with its badge, in a fixed order, and shortens the
+  text in a narrow window instead of dropping a meter.
+- Settings → Privacy can erase Apiary's copies of Antigravity chats.
+
+## [1.126.12] - 2026-12-25
+
+### Fixed
+
+- An open transcript shows the new text when an agent's record of the chat was rewritten rather than added to, and goes
+  empty at once when its text is erased.
+- Reading a chat the other agent lost messages of keeps the messages Apiary has, instead of dropping them without a word.
+  Neither can happen with Claude, and no other agent can be switched on yet.
+
+## [1.126.11] - 2026-12-25
+
+### Added
+
+- Regent and the other residents can list, read and start another agent's sessions, only with the owner's consent; exports,
+  erasing and the retention sweep cover Apiary's own copies of those chats. No other agent can be switched on yet, so
+  nothing looks or works differently.
+
+## [1.126.10] - 2026-12-25
+
+### Added
+
+- Moving a conversation to another agent with a note about where it stands, and tabs, schedules and Regent's messages that
+  know which agent a session belongs to. No other agent can be switched on yet, so nothing looks or works differently.
+
+## [1.126.9] - 2026-12-25
+
+### Added
+
+- Antigravity's chats: messages, its thinking, tool calls, permission cards and questions, with a copy of the conversation
+  kept by Apiary. Antigravity cannot be switched on yet, so nothing looks or works differently.
+
+## [1.126.8] - 2026-12-24
+
+### Added
+
+- Antigravity's terminal can be started, its screen read (waiting, working, idle), and its limits shown in the status bar.
+  Antigravity cannot be switched on yet, so nothing looks or works differently.
+
+## [1.126.7] - 2026-12-24
+
+### Changed
+
+- Claude's terminals, chats and one-time questions now start through the same place another tool's will, with the command
+  and environment they always had. What another tool cannot do (`/btw`, `/rename`, `/login`, `/mcp`, playbooks, a restricted
+  session) is refused in a plain sentence. Nothing looks or works differently.
+
+## [1.126.6] - 2026-12-24
+
+### Added
+
+- The channels, stores and start options for sessions of another command-line tool, and the code that matches such a
+  tool's own conversations to the session list. No other tool can be switched on yet, so nothing looks or works differently.
+
+## [1.126.5] - 2026-12-24
+
+### Added
+
+- The connection to an agent that speaks the Agent Client Protocol, with no Claude value in its environment, and the badge that says which agent a session belongs to. Nothing uses them yet.
+- Tests run against a stand-in for Antigravity that replays recorded conversations, so none can reach the real program.
+
+## [1.126.4] - 2026-12-24
+
+### Changed
+
+- Apiary has one place that knows each command-line tool, whether it is switched on and what it can do. Only Claude can be
+  used; settings for others are kept in the file and have no controls yet. Nothing looks or works differently.
+
+## [1.126.3] - 2026-12-24
+
+### Changed
+
+- The session list can hold sessions of more than one command-line tool, and Apiary can keep its own copy of a
+  conversation for a tool that has no readable one. Existing databases get one new column the first time this version
+  opens them; every session in them stays Claude's. An older Apiary can still open the database.
+- A session from a tool this version does not know is listed but cannot be started, and says why.
+
+## [1.126.2] - 2026-12-24
+
+### Fixed
+
+- **A project keeps its branch on a busy computer.** When `git` took more than five seconds to answer, Apiary noted the
+  folder as having no branch, or as not being a repository, and kept that until the next checkout. It now asks again.
+
+## [1.126.1] - 2026-12-24
+
+### Changed
+
+- Sessions, tabs and chats now carry which command-line tool they belong to, and there is one shared description of what
+  each tool can do. Everything still belongs to Claude, so nothing looks or works differently.
+
+## [1.126.0] - 2026-12-23
+
+### Changed
+
+- The list of channels between the window and the main process is split into one file per area, so several pieces of work
+  can add to it at once. `npm run new -- ipc <name>` takes `--group <area>`. Nothing looks or works differently.
+
 ## [1.125.14] - 2026-12-25
 
 ### Fixed

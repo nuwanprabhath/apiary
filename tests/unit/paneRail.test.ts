@@ -91,7 +91,7 @@ describe('a rail persists', () => {
   it('does not take a session shown elsewhere', () => {
     const one: SessionNode = {
       kind: 'session', sessionId: asSessionId('s0'), title: 's0', cwd: '/r', cwdExists: true, isLive: false,
-      gitBranch: null, lastActiveAtMs: null, messageCount: null, note: null,
+      gitBranch: null, lastActiveAtMs: null, messageCount: null, note: null, provider: 'claude', continuedFrom: null,
     }
     const s = rail(state(layoutOf('halves-h', 2)), 1)
     expect(must(workspaceReducer(s, { type: 'session/open', session: one, split: false }).layout.panes[1]).rail).toBe(true)

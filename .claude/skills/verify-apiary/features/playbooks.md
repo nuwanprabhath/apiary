@@ -28,7 +28,7 @@ the follow. Source: `src/main/playbooks/` (its `CLAUDE.md`), `src/shared/playboo
   `playbook-uses-defaults-<id>`, or `playbook-no-project-<id>` when there are no defaults either.
 - Reorder: the grip `playbook-move-<id>` (two or more playbooks) dragged onto another card, or
   Alt+ArrowUp/Down on the focused card.
-- The Playbooks button beside the model button (`playbooks-chip`, "Playbooks N") on a session whose
+- The Playbooks button beside the model button (`playbooks-chip`, "Playbooks N") on a Claude session whose
   folder's `origin` is a GitLab project with an enabled playbook. Its menu `playbooks-menu`:
   `playbooks-menu-row` per playbook (a pencil `playbooks-edit-<id>` opens it in Settings),
   `playbooks-refresh`, `playbooks-pause` (this session, in memory), `playbooks-start` (a submenu that

@@ -1,4 +1,7 @@
-import { type JSX, type KeyboardEvent, type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { type JSX, type KeyboardEvent, type RefObject, use, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { AUTO_CONTINUE_KEY } from '@shared/autoContinue'
+import { useProviderInfo } from '../../state/providersStore'
+import { AgentContext, useAgentName } from '../../ui/message/MessageRow'
 import { focusUnlessTyping } from '../../ui/focusUnlessTyping'
 import type { ChatCommand } from '@shared/domain/chat'
 import type { SessionId } from '@shared/domain/ids'
@@ -52,12 +55,11 @@ type Action = ActionItem | SettingItem | RegistryItem
 /** Commands Apiary answers itself, in place of Claude's own: Claude Code's `/btw`, `/mcp` and
  *  `/login` are not available in a chat's stream-json mode, so the message box answers them
  *  (`state/chatAside.ts`, `state/chatMcp.ts`, `startSessionLogin` in `state/accountsStore.ts`). */
-const APIARY_COMMANDS: readonly ChatCommand[] = [
-  { name: 'btw', description: 'Ask a side question without interrupting Claude', argumentHint: '<question>' },
-  { name: 'mcp', description: 'See the MCP servers: sign in, reconnect, turn one off', argumentHint: '' },
-  { name: 'login', description: 'Sign in again, in a terminal under this session\'s account', argumentHint: '' },
+const APIARY_COMMANDS: readonly (ChatCommand & { needs: 'aside' | 'mcpCard' | 'login' })[] = [
+  { name: 'btw', needs: 'aside', description: 'Ask a side question without interrupting Claude', argumentHint: '<question>' },
+  { name: 'mcp', needs: 'mcpCard', description: 'See the MCP servers: sign in, reconnect, turn one off', argumentHint: '' },
+  { name: 'login', needs: 'login', description: 'Sign in again, in a terminal under this session\'s account', argumentHint: '' },
 ]
-const answeredHere = new Set(APIARY_COMMANDS.map((c) => c.name))
 /** Chosen from the menu, these run as they are rather than waiting for their argument: `/btw` opens
  *  the side thread, whose own box takes the question. */
 const RUNS_BARE: ReadonlySet<string> = new Set(['btw'])
@@ -195,9 +197,10 @@ function MenuFooter({ row, onReset }: { row: Action | undefined; onReset: (setti
 }
 
 function EmptyNote({ started }: { started: boolean }): JSX.Element {
+  const agent = useAgentName()
   return (
     <p className="chat-command-empty">
-      {started ? 'No matching actions' : 'Claude lists its commands once the chat has started. Type one and press Enter to run it.'}
+      {started ? 'No matching actions' : `${agent} lists its commands once the chat has started. Type one and press Enter to run it.`}
     </p>
   )
 }
@@ -214,26 +217,32 @@ function useShownRows({ sessionId, commands, query, folderExists, accountList }:
   const vsCodeAvailable = useVsCodeAvailable()
   const { values: perChatSettings } = useChatSettings(sessionId)
   const { accounts, account } = accountList
+  const { provider } = use(AgentContext)
+  const { capabilities } = useProviderInfo(provider)
   return useMemo(() => {
     const q = query.trim().replace(/^\//, '')
     const read = (setting: ChatSetting): boolean => chatSettingValue(setting, perChatSettings, chatDefaults)
-    const settings: Action[] = chatSettingRows(CHAT_SETTINGS_REGISTRY, q, read)
+    // Nothing continues by itself where a usage limit's reset cannot be read.
+    const registry = CHAT_SETTINGS_REGISTRY.filter((s) => s.id !== AUTO_CONTINUE_KEY || capabilities.accounts.limitReset)
+    const settings: Action[] = chatSettingRows(registry, q, read)
       .map(({ setting, value }) => {
         const own = perChatSettings[setting.id] !== undefined
         const footer = setting.footer?.(value, own) ?? `${setting.label}: ${value ? 'On' : 'Off'} — this chat only`
         return { kind: 'setting', settingId: setting.id, label: setting.label, value, footer, resettable: own && setting.footer !== undefined }
       })
-    const ctx = sessionId === null ? null : { sessionId, vsCodeAvailable, folderExists, accounts, account }
+    const ctx = sessionId === null ? null : { sessionId, vsCodeAvailable, folderExists, accounts, account, provider, capabilities }
+    const apiary = APIARY_COMMANDS.filter((c) => capabilities.chat?.[c.needs] === true)
+    const answeredHere = new Set(apiary.map((c) => c.name))
     const actions: Action[] = ctx === null ? [] : paletteActionRows(PALETTE_ACTIONS, q, ctx)
       .map((action) => ({ kind: 'action', action, label: action.label(ctx), description: action.description(ctx) }))
-    const matched = matchActions([...(commands ?? []).filter((c) => !answeredHere.has(c.name)), ...APIARY_COMMANDS], query)
+    const matched = matchActions([...(commands ?? []).filter((c) => !answeredHere.has(c.name)), ...apiary], query)
     // A command typed in full comes first: Enter on `/mcp` is `/mcp`, not an action that mentions MCP.
     // One whose name starts with what is typed comes before a setting that matches it, so Enter on
     // `/cont` runs `/context` rather than switching "Auto continue".
     const exact = matched.filter((a) => a.kind === 'command' && q !== '' && (a.command.name === q || (settings.length > 0 && a.command.name.startsWith(q))))
     const rest = matched.filter((a) => !exact.includes(a))
     return { shown: [...exact, ...settings, ...actions, ...rest].slice(0, MAX_SHOWN), ctx }
-  }, [commands, query, perChatSettings, chatDefaults, sessionId, vsCodeAvailable, folderExists, accounts, account])
+  }, [commands, query, perChatSettings, chatDefaults, sessionId, vsCodeAvailable, folderExists, accounts, account, provider, capabilities])
 }
 
 export function CommandPalette({ sessionId, commands, folderExists, onFocusBox, composerText, keyHandler, onRun, onInsert }: Props): JSX.Element {

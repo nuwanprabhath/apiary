@@ -213,7 +213,7 @@ export function SessionTabBar(
               testId="session-tab-layout"
               title="Arrange"
               ariaLabel={`Arrange ${tab.label}`}
-              heading={`Move “${tab.label}” here`}
+              heading={{ verb: 'Move', name: tab.label }}
               onPick={(preset, zone) => { place({ kind: 'tab', key: tab.key, paneId: columnId }, preset, zone) }}
             >
               <LayoutIcon />

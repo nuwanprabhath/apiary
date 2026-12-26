@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { PurgeRequest } from '@shared/domain/privacy'
+import { isPurgeRequest, type PurgeRequest } from '@shared/domain/privacy'
 import { createPurgeService, type PurgeTarget } from '../../../src/main/privacy/purgeService'
 import { ImageStore } from '../../../src/main/media/imageStore'
 import { ScheduledJobs } from '../../../src/main/schedule/scheduledJobs'
@@ -52,6 +52,7 @@ describe('the purge', () => {
         scheduledLogs: { paths: [join(userData, 'scheduled')], run: async () => { jobs.clearLogs() } },
         sessionMetadata: { paths: [], run: async () => undefined },
         proactiveData: { paths: [], run: async () => undefined },
+        providerJournals: null,
       },
     })
     const result = await service.purge(ALL)
@@ -69,7 +70,7 @@ describe('the purge', () => {
     const result = await createPurgeService({
       roots: [userData],
       targets: {
-        searchIndex: none, digests: none, residentHistory: none, slackMessages: none, scheduledLogs: none, sessionMetadata: none, proactiveData: none,
+        searchIndex: none, digests: none, residentHistory: none, slackMessages: none, scheduledLogs: none, sessionMetadata: none, providerJournals: null,proactiveData: none,
         logs: { paths: [join(userData, 'linked')], run: async () => { ran = true } },
         pastedImages: { paths: [claudeRoot], run: async () => { ran = true } },
       },
@@ -86,7 +87,7 @@ describe('the purge', () => {
       roots: [userData],
       targets: {
         searchIndex: { paths: [], run: async () => { throw new Error('index busy') } },
-        digests: null, residentHistory: none, slackMessages: none, scheduledLogs: none, sessionMetadata: none, proactiveData: none, pastedImages: none,
+        digests: null, residentHistory: none, slackMessages: none, scheduledLogs: none, sessionMetadata: none, providerJournals: null,proactiveData: none, pastedImages: none,
         logs: emptying(join(userData, 'logs')),
       },
     }).purge(ALL)
@@ -108,7 +109,7 @@ describe('the purge', () => {
     const result = await createPurgeService({
       roots: [userData, dbDir],
       targets: {
-        digests: none, residentHistory: none, slackMessages: none, scheduledLogs: none, sessionMetadata: none, proactiveData: none, logs: none,
+        digests: none, residentHistory: none, slackMessages: none, scheduledLogs: none, sessionMetadata: none, providerJournals: null,proactiveData: none, logs: none,
         searchIndex: { paths: [join(dbDir, 'search.db')], run: async () => { rmSync(join(dbDir, 'search.db')) } },
         pastedImages: emptying(outside),
       },
@@ -125,7 +126,7 @@ describe('the purge', () => {
     const result = await createPurgeService({
       roots: [userData],
       targets: {
-        searchIndex: none, digests: none, residentHistory: none, scheduledLogs: none, sessionMetadata: none, pastedImages: none, logs: none,
+        searchIndex: none, digests: none, residentHistory: none, scheduledLogs: none, sessionMetadata: none, providerJournals: null,pastedImages: none, logs: none,
         slackMessages: { paths: [], run: async () => { ran += 1 } }, proactiveData: none,
       },
       slackPosts: async () => { throw new Error('2 of 3 posts could not be deleted: ratelimited') },
@@ -134,12 +135,28 @@ describe('the purge', () => {
     expect(ran).toBe(1)
   })
 
+  it('takes the erase item for journals, and a request that leaves it out', async () => {
+    expect(isPurgeRequest(ALL)).toBe(true)
+    expect(isPurgeRequest({ ...ALL, providerJournals: true })).toBe(true)
+    expect(isPurgeRequest({ ...ALL, providerJournals: 'yes' })).toBe(false)
+    let trimmed = 0
+    const none = { paths: [], run: async () => undefined }
+    const service = createPurgeService({
+      roots: [userData],
+      targets: { searchIndex: none, digests: none, residentHistory: none, slackMessages: none, scheduledLogs: none, sessionMetadata: none, proactiveData: none, pastedImages: none, logs: none, providerJournals: { paths: [], run: async () => { trimmed += 1 } } },
+    })
+    await service.purge(ALL)
+    expect(trimmed).toBe(0)
+    await service.purge({ ...ALL, providerJournals: true })
+    expect(trimmed).toBe(1)
+  })
+
   it('does only what was asked', async () => {
     writeFileSync(join(userData, 'logs', 'apiary.log'), 'x')
     const none = { paths: [], run: async () => undefined }
     await createPurgeService({
       roots: [userData],
-      targets: { searchIndex: none, digests: none, residentHistory: none, slackMessages: none, scheduledLogs: none, sessionMetadata: none, proactiveData: none, pastedImages: none, logs: emptying(join(userData, 'logs')) },
+      targets: { searchIndex: none, digests: none, residentHistory: none, slackMessages: none, scheduledLogs: none, sessionMetadata: none, providerJournals: null,proactiveData: none, pastedImages: none, logs: emptying(join(userData, 'logs')) },
     }).purge({ ...ALL, logs: false })
     expect(readdirSync(join(userData, 'logs'))).toEqual(['apiary.log'])
   })

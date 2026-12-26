@@ -21,10 +21,11 @@ import { SearchIndex } from '../search/searchIndex'
 import { SearchClient } from '../search/searchClient'
 import { SearchService } from '../search/searchService'
 import { TerminalService } from '../terminals/terminalService'
-import { ActiveTabsService } from '../terminals/activeTabsService'
+import type { ActiveTabsService } from '../terminals/activeTabsService'
 import { VsCodeService } from '../vscode/vscodeService'
 import { ImageStore } from '../media/imageStore'
-import { ChatManager, type SpawnChat } from '../chat/chatManager'
+import { ChatManager } from '../chat/chatManager'
+import type { ClaudeChatDeps } from '../chat/claudeChat'
 import { ChatService, type ChatServiceDeps } from '../chat/chatService'
 import { ClaudeOneShot } from '../claude/claudeOneShot'
 import { createKnowledge, type KnowledgeParts, type KnowledgePaths } from './knowledgeContainer'
@@ -45,6 +46,8 @@ import { AccountService, createAccountsStore } from '../accounts/accountService'
 import { SignInTokens, type CodeCipher } from '../accounts/signInTokens'
 import { createExec, type ExecFn } from '../exec/run'
 import type { PlaybookLauncher } from '../playbooks/playbookLaunch'
+import { CLAUDE_ONLY, createActiveTabs, createProviders, createProviderSwitch, providerMeters, type ProviderChoices, type ProvidersInput } from './providersContainer'
+import type { ProviderRegistry } from '../providers/registry'
 
 /** What the session-side services are built from; optional fields default to the app's, so a test names only what it needs. */
 /** What the session side needs of the playbook launch: asked before each start, told of each exit and `/clear` move. */
@@ -68,6 +71,12 @@ export interface ServicesOptions {
   /** Where the Claude accounts live: the list file and the folders. Default: beside the database. */
   accountsFile?: string
   accountsDir?: string
+  /** Where Apiary's journals of non-Claude conversations are. Default: beside the database. */
+  journalsDir?: string
+  /** The provider settings and the preview flag; Claude only when left out. */
+  providers?: ProviderChoices
+  /** A journal's text was rewritten or removed, after its search index was cleared: reload what shows it. */
+  onTextReplaced?: (sessionId: SessionId) => void
   /** The user's home folder: where the main account's Claude JSON sits, and where a login session runs. */
   homeDir: string
   /** Test-only: the command runner and platform removing an account's Keychain item goes through. */
@@ -112,7 +121,7 @@ export interface ServicesOptions {
   /** The open tabs the Active section reads. Defaults to none, so a test that shows no tabs needs no registry. */
   tabs?: Pick<TabRegistry, 'list'>
   /** Test-only: starts chat processes instead of a login shell running `claude`. */
-  chatSpawn?: SpawnChat
+  chatSpawn?: ClaudeChatDeps['spawn']
   /** Runs each chat apart from Apiary (`exec/processIsolation.ts`); none in tests. */
   isolation?: ProcessIsolation
   /** Let the Claude usage plugin read the macOS Keychain: only against the real `~/.claude`,
@@ -154,6 +163,7 @@ export interface Services {
   accounts: AccountService
   knowledge: KnowledgeParts
   configRoots: () => string[]
+  providers: ProviderRegistry
   /** What the session driver creates worktrees and asks for scans through. */
   git: GitService
   catalog: SessionCatalog
@@ -166,6 +176,54 @@ export interface Services {
 function liveSource(fake: ServicesOptions['detectLive'], configRoots: () => string[]): () => Promise<LiveClaude[]> {
   if (fake === undefined) return () => detectLiveClaudes({ configRoots })
   return async () => [...await fake()].map(([sessionId, pid]) => ({ sessionId, pid, entrypoint: null, status: null, own: false }))
+}
+
+/** What the providers need of this run for Claude alone. `usage` is read late: the plugins are built after. */
+function claudeWorld(
+  spawn: ServicesOptions['chatSpawn'], accounts: Pick<AccountService, 'configRootFor'>,
+  elsewhere: (sessionId: SessionId) => Promise<LiveClaude | null>, usage: () => Pick<PluginService['usage'], 'reported'>,
+): ProvidersInput['claude'] {
+  return {
+    spawn, onLimits: (account, limits) => { usage().reported(account, limits) },
+    configRootFor: (account) => accounts.configRootFor(account), elsewhere: async (id) => await elsewhere(id) !== null,
+  }
+}
+
+/**
+ * The reader keeps a file's line offsets and reads on from them when it grew. A journal is also
+ * rewritten (`providers/journal/`), often longer, so nothing about one is carried between reads.
+ */
+function transcriptReader(journalsDir: string): TranscriptReader {
+  return new class extends TranscriptReader {
+    override indexTranscript(filePath: string): ReturnType<TranscriptReader['indexTranscript']> {
+      // <journals>/<provider>/<folder slug>/<id>.jsonl
+      const journal = dirname(dirname(dirname(filePath))) === journalsDir
+      return journal ? new TranscriptReader().indexTranscript(filePath) : super.indexTranscript(filePath)
+    }
+  }()
+}
+
+/** The launch policy is asked before every start of an existing session, so it is also where one nobody here can run is refused. */
+function refusingUnknownProviders(store: SessionStore, policy: ServicesOptions['launchPolicy']): ChatServiceDeps['launchPolicy'] {
+  return async (sessionId) => {
+    if (store.providers.isUnknownProvider(sessionId)) {
+      throw new Error('This session is from a provider this Apiary does not know. Update Apiary to start it.')
+    }
+    return await policy?.(sessionId) ?? null
+  }
+}
+
+function searchService(options: ServicesOptions, store: SessionStore, disposed: DisposedFlag): SearchService {
+  const searchDbPath = options.searchDbPath ?? join(dirname(options.dbPath), 'search.db')
+  return new SearchService({
+    store,
+    createIndex: () => new SearchIndex(searchDbPath),
+    createClient: () => new SearchClient(searchDbPath),
+    searchChatContent: options.searchChatContent,
+    searchSessionNotes: options.searchSessionNotes,
+    onIndexUpdated: options.onIndexUpdated,
+    isDisposed: () => disposed.disposed,
+  })
 }
 
 /**
@@ -182,16 +240,7 @@ export function createServices(options: ServicesOptions): Services {
   const worktrees = new WorktreeResolver({ exec: createResolverExec() })
   const vscode = new VsCodeService({ resolver, vsCodePath: options.vsCodePath ?? null, homeDir: options.homeDir })
   const images = new ImageStore({ dir: options.imagesDir ?? join(dataDir, 'pasted-images') })
-  const searchDbPath = options.searchDbPath ?? join(dataDir, 'search.db')
-  const search = new SearchService({
-    store,
-    createIndex: () => new SearchIndex(searchDbPath),
-    createClient: () => new SearchClient(searchDbPath),
-    searchChatContent: options.searchChatContent,
-    searchSessionNotes: options.searchSessionNotes,
-    onIndexUpdated: options.onIndexUpdated,
-    isDisposed: () => disposed.disposed,
-  })
+  const search = searchService(options, store, disposed)
   const homeDir = options.homeDir
   const accounts = new AccountService({
     mainRoot: options.configRoot, accountsDir: options.accountsDir ?? join(dataDir, 'accounts'), homeDir,
@@ -204,24 +253,35 @@ export function createServices(options: ServicesOptions): Services {
   const configRoots = (): string[] => [options.configRoot, ...accounts.list().accounts.map((a) => accounts.configRootFor(a.id))]
   const liveClaudes = liveSource(options.detectLive, configRoots)
   const playbooks = options.playbooks ?? NO_PLAYBOOKS
+  const launchPolicy = refusingUnknownProviders(store, options.launchPolicy)
+  const journalsDir = options.journalsDir ?? join(dataDir, 'journals')
+  const choices = options.providers ?? CLAUDE_ONLY
+  const claudeElsewhere = async (sessionId: SessionId): Promise<LiveClaude | null> =>
+    (await liveClaudes()).find((l) => l.sessionId === sessionId && !l.own) ?? null
+  const { registry: providers, conversations } = createProviders({
+    choices, claudeSource: source, accounts, claudeBin: () => terminals.getClaudeBin(), store, journalsDir, isolation: options.isolation ?? null,
+    claude: claudeWorld(options.chatSpawn, accounts, claudeElsewhere, () => plugins.usage),
+    textReplaced: async (id) => { await search.forget(id); options.onTextReplaced?.(id) },
+    world: { pty, chat: () => chat, terminals: () => terminals, added: () => catalog.refresh() },
+  })
   // A terminal's token goes when its process does; a respawned id was prepared again before it started.
   pty.onExit((id) => { playbooks.release(id) })
   const terminals = new TerminalService({
-    pty, resolver, store, worktrees, accounts, homeDir, playbooks,
-    ...(options.launchPolicy !== undefined ? { launchPolicy: options.launchPolicy } : {}),
+    pty, resolver, store, worktrees, accounts, homeDir, playbooks, launchPolicy,
+    providers, conversations, startChat: (cwd, provider) => chat.startIn(cwd, provider), chatOpening: (id) => chat.isOpening(id),
     ...(options.forked !== undefined ? { forked: options.forked } : {}),
     claudeBin: options.claudeBin,
     promptPath: options.promptPath,
     zshPromptShim: options.zshPromptShim,
   })
   const catalog = new SessionCatalog({
-    store, source, worktrees,
+    store, sources: providers.all().flatMap((a) => a.source ?? []), worktrees,
     detectLive: async () => new Map((await liveClaudes()).map((l) => [l.sessionId, l.pid])),
     onLiveChanged: options.onLiveChanged,
     autoImportAll: options.autoImportAll,
     isDisposed: () => disposed.disposed,
     updateSearchIndex: (scope) => search.update(scope),
-    afterRefresh: () => { chat.adoptSessions() },
+    afterRefresh: () => { chat.adoptSessions(); providerSwitch.applyTitles() },
   })
   const git = new GitService({
     resolver,
@@ -230,30 +290,27 @@ export function createServices(options: ServicesOptions): Services {
     mrStatus: new MrStatusCache({ exec: createMrExec() }),
     forgeRefs: new ForgeRefDetailsCache({ exec: createForgeExec(), ...(options.glabPath !== undefined ? { glabPath: options.glabPath } : {}) }),
     refreshProject: (cwd) => catalog.refreshProject(cwd),
-    startSessionIn: (folder) => terminals.newSessionInFolder(folder),
+    startSessionIn: (folder, start) => terminals.newSessionInFolder(folder, start),
   })
-  const actions = new SessionActions({ store, source, resolver, catalog, search, pty, worktrees, forgetDerived: async (id) => { options.onSessionRemoved?.(id); await search.forget(id); knowledge.store.forget(id) } })
+  const actions = new SessionActions({ store, source, resolver, catalog, search, pty, worktrees, trimJournal: (id) => conversations.trim(id), forgetDerived: async (id) => { options.onSessionRemoved?.(id); await search.forget(id); knowledge.store.forget(id) } })
   const transcripts = new TranscriptService({
-    resolver, store, reader: new TranscriptReader(), readFrom: forEachMessageFrom, taskOutputRoots: claudeTaskRoots(source.watchDir),
+    resolver, store, reader: transcriptReader(journalsDir), readFrom: forEachMessageFrom, taskOutputRoots: claudeTaskRoots(source.watchDir),
   })
   const chats: ChatManager = new ChatManager({
-    claudeBin: () => terminals.getClaudeBin() ?? undefined,
+    chatOf: (id) => providers.get(id).chat,
     accounts,
     onChange: (state) => { chat.onChanged(state) },
-    onLimits: (account, limits) => { plugins.usage.reported(account, limits) },
-    spawn: options.chatSpawn,
-    ...(options.isolation !== undefined ? { isolation: options.isolation } : {}),
   })
   const chat: ChatService = new ChatService({
-    chats, pty, resolver, store, terminals, transcripts, accounts, aside: () => new ClaudeOneShot({ claudeBin: () => terminals.getClaudeBin() }),
+    chats, pty, resolver, store, terminals, transcripts, accounts, providers, conversations, aside: () => new ClaudeOneShot({ claudeBin: () => terminals.getClaudeBin() }),
     sessionAccountsChanged: () => { options.onSessionAccountsChanged?.() },
     configRoot: options.configRoot, terminalsOn: (sessionId) => ptysOnSession(pty, options.configRoot, accounts, sessionId),
     attachments: options.chat?.attachments ?? new WindowAttachments(() => null),
     announce: options.chat?.announce ?? (() => {}),
     activityChanged: options.chat?.activityChanged ?? (() => {}),
     playbooks,
-    elsewhere: async (sessionId) => (await liveClaudes()).find((l) => l.sessionId === sessionId && !l.own) ?? null,
-    launchPolicy: options.launchPolicy ?? (() => Promise.resolve(null)), continues: options.continues ?? (() => {}),
+    elsewhere: claudeElsewhere, scan: () => catalog.refresh(),
+    launchPolicy, continues: options.continues ?? (() => {}),
   })
   chat.onState((state) => {
     if (state.previousSessionId !== null) playbooks.rekey(state.previousSessionId, state.sessionId)
@@ -275,20 +332,17 @@ export function createServices(options: ServicesOptions): Services {
           useKeychain: options.statusBarKeychain ?? false, accounts, fakeUsage: options.fakeUsage,
           consent: options.claudeUsageConsent, privacyGate: options.privacyGate, remoteClients: options.remoteClients,
           persistEnabled: options.persistPluginEnabled,
+          ...providerMeters(providers, choices),
         },
       }
       : {}),
   })
-  const activeTabs = new ActiveTabsService({
-    tabs: options.tabs ?? { list: () => [] },
-    pty,
-    chats: chat,
-    transcripts,
-    now: () => Date.now(),
-  })
+  const activeTabs = createActiveTabs({ tabs: options.tabs, pty, chats: chat, transcripts, store, conversations })
+  const providerSwitch = createProviderSwitch({ registry: providers, store, chat, pty, terminals, accounts, usage: plugins.usage, linked: options.onIndexUpdated, conversations })
   const service = new AppService({
-    pty, store, git, vscode, images, search, terminals, catalog, actions, transcripts, chat, plugins, disposed,
+    pty, store, git, vscode, images, search, terminals, catalog, actions, transcripts, chat, plugins, disposed, providers, conversations,
+    providerSwitch,
   })
   const knowledge = createKnowledge({ ...options.knowledge, dataDir, store, search, accounts, claudeBin: () => terminals.getClaudeBin(), privacyGate: options.privacyGate, backgroundTasks: (id) => transcripts.backgroundTaskList(id), project: (path) => worktrees.resolveProject(path) })
-  return { service, source, activeTabs, vscode, store, accounts, configRoots, knowledge, git, catalog, terminals, backgroundTasks: (id: string) => transcripts.backgroundTaskList(id) }
+  return { service, source, activeTabs, vscode, store, accounts, configRoots, providers, knowledge, git, catalog, terminals, backgroundTasks: (id: string) => transcripts.backgroundTaskList(id) }
 }

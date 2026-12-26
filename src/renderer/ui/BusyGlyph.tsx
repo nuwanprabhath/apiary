@@ -35,3 +35,17 @@ export function BusyGlyph({ animation, color }: { animation: BusyAnimationId; co
     </span>
   )
 }
+
+const BRAILLE_DOTS = [1, 2, 3, 4, 5, 6, 7, 8] as const
+
+/**
+ * Antigravity's own: the eight dots of a braille cell, its CLI's spinner, in its logo's colours.
+ * `still` is the whole cell in the text's colour, for a turn that is over.
+ */
+export function BrailleGlyph({ still = false }: { still?: boolean }): JSX.Element {
+  return (
+    <span className="busy-glyph" data-busy-animation="braille" data-still={still || undefined} aria-hidden="true">
+      {BRAILLE_DOTS.map((dot) => <span key={dot} className="busy-braille-dot" data-dot={dot} />)}
+    </span>
+  )
+}

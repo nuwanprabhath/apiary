@@ -15,6 +15,7 @@ import { usePlaybookReorder, type ReorderProps } from './usePlaybookReorder'
 import { useOpenEdit } from '../openEdits'
 import { draftToSave, EMPTY_DRAFT, openEditor, PlaybookEditor, type EditorState } from './PlaybookEditor'
 import { DefaultProjects } from './PlaybookDefaultProjects'
+import { NameText } from '../../../ui/NameText'
 
 const MINUTE = 60_000
 
@@ -53,7 +54,7 @@ function DeleteDialog({ name, onCancel, onConfirm }: { name: string; onCancel: (
         onClose={onCancel}
         initialFocusSelector='[data-testid="playbook-delete-cancel"]'
       >
-        <h2 id="playbook-delete-title">Delete the playbook &apos;{name}&apos;?</h2>
+        <h2 id="playbook-delete-title">Delete the playbook &apos;<NameText text={name} />&apos;?</h2>
         <p>Sessions stop seeing it. Rows that show it was followed stay in their sessions.</p>
         <div className="modal-actions">
           <button className="btn" data-testid="playbook-delete-cancel" onClick={onCancel}>Cancel</button>

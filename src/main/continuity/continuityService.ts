@@ -10,6 +10,7 @@ import {
 import { resumeNote } from './resumeNote'
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { ChatState } from '@shared/domain/chat'
+import type { ProviderId } from '@shared/domain/ids'
 
 export const SNAPSHOT_INTERVAL_MS = 10_000
 export const RESUME_STAGGER_MS = 3_000
@@ -25,6 +26,8 @@ export interface ContinuityDeps {
     has: (id: string) => boolean
     screen: (id: string) => string
     lastOutputAt: (id: string) => number
+    /** Whose program it runs; Claude for every pty when left out. */
+    providerOf?: (id: string) => ProviderId | null
   }
   /**
    * The session a pty's claude is on, as last known (the session tracker); null when claude has not
@@ -98,7 +101,7 @@ export class ContinuityService {
     const at = this.now()
     const live = [...pty.ids()].map((ptyId) => ({ ptyId, id: sessionOf(ptyId) ?? ptyId })).filter(({ id }) => isSession(id))
     const terminals = await Promise.all(live.map(({ ptyId, id }) => classifyTerminal({
-      id, screen: pty.screen(ptyId), lastOutputAt: pty.lastOutputAt(ptyId), now: at, alive: pty.has(ptyId),
+      id, screen: pty.screen(ptyId), lastOutputAt: pty.lastOutputAt(ptyId), now: at, alive: pty.has(ptyId), provider: pty.providerOf?.(ptyId) ?? 'claude',
       tasks: () => backgroundTasks(id), jobs: () => jobsOf(id),
     })))
     const chats = await Promise.all(this.deps.chats().map(async (chat) => classifyChat(chat, await jobsOf(chat.sessionId))))

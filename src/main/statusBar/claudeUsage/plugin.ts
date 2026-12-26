@@ -11,7 +11,7 @@ import { fetchLimits, HttpError, type Limits } from './limits'
 import { withLimitHits, type LimitHit } from './limitHits'
 import type { UsageFeed } from './usageFeed'
 import { TokenAggregator, type TokenStats } from './tokens'
-import { dashboard, detailSections, statusText, statusTone, type Thresholds } from './present'
+import { dashboard, detailSections, statusShort, statusText, statusTone, type Thresholds } from './present'
 
 /** What the usage plugin needs of `AccountService`: who to poll, where each one's sign-in is, and when that changes. */
 export interface UsageAccounts {
@@ -59,6 +59,10 @@ const USAGE_SETTINGS: StatusBarPlugin['settings'] = [
   },
 ]
 
+const IDENTITY = {
+  id: 'claude-usage', provider: 'claude', name: 'Claude usage', description: DESCRIPTION, defaultEnabled: true, settings: USAGE_SETTINGS,
+} satisfies Partial<StatusBarPlugin>
+
 /** Not an error and not a sign-in problem: nothing has been asked of the user's credentials yet. */
 const CONSENT_ITEM: Omit<StatusBarItem, 'pluginId'> = {
   id: 'usage', icon: 'gauge', text: 'Claude usage: allow access?', title: 'Claude usage: allow access?',
@@ -97,7 +101,7 @@ function usageItem(
 ): Omit<StatusBarItem, 'pluginId'> {
   if (limits !== undefined) {
     return {
-      id, icon: 'gauge', text: statusText(limits), title: 'Claude usage',
+      id, icon: 'gauge', text: statusText(limits), short: statusShort(limits), title: 'Claude usage',
       tone: statusTone(limits, thresholds), stale: error !== undefined, action: { kind: 'panel' }, detail,
     }
   }
@@ -305,11 +309,7 @@ export function createClaudeUsagePlugin(deps: ClaudeUsageDeps): StatusBarPlugin 
   const eachState = (fn: (acc: AccountState) => void): void => { for (const acc of states.values()) fn(acc) }
 
   return {
-    id: 'claude-usage',
-    name: 'Claude usage',
-    description: DESCRIPTION,
-    defaultEnabled: true,
-    settings: USAGE_SETTINGS,
+    ...IDENTITY,
     start(c) {
       ctx = c
       // Switched back on after declining: ask again, as the prompt promised.

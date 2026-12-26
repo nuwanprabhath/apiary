@@ -12,7 +12,7 @@ export const prompt = (text: string, at: number | null): TranscriptMessage =>
   ({ uuid: `p${String(++ids)}`, role: 'user', timestampMs: at, isSidechain: false, blocks: [{ type: 'text', text }] })
 
 /** Regent's kept watches and messages over `file`, with chats, terminals and transcripts the test plays. A second one over the same file is a restart. */
-export function recordWorld(o: { file: string; now: () => number; titleOf?: (id: string) => string | null }) {
+export function recordWorld(o: { file: string; now: () => number; titleOf?: (id: string) => string | null; mayRead?: (id: string) => boolean }) {
   const states = new Map<SessionId, ChatState>()
   const listeners = new Set<(s: ChatState) => void>()
   /** Each session with a terminal, and whether its claude is mid-turn. */
@@ -23,7 +23,7 @@ export function recordWorld(o: { file: string; now: () => number; titleOf?: (id:
   const store = new RegentRecordStore(o.file)
   const watches = new AloneWatches(store, o.now)
   const messages = new SentMessages({
-    store, now: o.now, titleOf: o.titleOf ?? ((id) => `title ${id.slice(0, 2)}`), changed: () => { changes += 1 },
+    store, now: o.now, titleOf: o.titleOf ?? ((id) => `title ${id.slice(0, 2)}`), changed: () => { changes += 1 }, mayRead: o.mayRead ?? (() => true),
     chat: {
       onState: (l) => { listeners.add(l); return () => { listeners.delete(l) } },
       state: (id) => states.get(id) ?? null,

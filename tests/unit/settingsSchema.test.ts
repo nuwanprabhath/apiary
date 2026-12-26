@@ -3,6 +3,7 @@ import { isAbsolute } from 'node:path'
 import {
   SETTINGS, mergePayload, pickPayload, settingsDefaults, type SettingContext, type SettingKey,
 } from '@shared/settings/schema'
+import { DEFAULT_PROVIDER_PREFS } from '@shared/settings/providers'
 import { PROACTIVE_DEFAULTS } from '@shared/settings/proactiveSettings'
 import { DEFAULT_SETTINGS_PAYLOAD } from '@shared/settingsDefaults'
 import { DEFAULT_SETTINGS, mergeSettingsPayload } from '../../src/main/settings'
@@ -22,6 +23,8 @@ function alternate(key: SettingKey): unknown {
   if (typeof d === 'boolean') return !d
   if (range) return d === range.min ? range.max : range.min
   if (key === 'claudeBin') return '/opt/claude'
+  if (key === 'providers') return { ...DEFAULT_PROVIDER_PREFS, antigravity: { enabled: true, binary: '/opt/agy', defaultModel: null } }
+  if (key === 'defaultProvider') return 'antigravity'
   if (key === 'proofingLanguage') return 'fr-FR'
   if (key === 'motion') return 'reduced'
   if (key === 'busyAnimation') return 'orbit'

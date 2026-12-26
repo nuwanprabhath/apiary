@@ -1,7 +1,8 @@
 import type { JSX } from 'react'
-import type { AppSettingsPayload } from '@shared/api'
 import { SettingGroup, SettingRow } from '../../../ui/SettingRows'
 import { CheckboxSetting } from '../fields/CheckboxSetting'
+import { type DraftEdit, draftSwitch } from '../controls/draftFields'
+import { RebuildIndexButton } from '../controls/RebuildIndexButton'
 
 /**
  * The indexed/notesIndexed/rebuilding state is owned by the dialog shell, not this section, even
@@ -11,9 +12,7 @@ import { CheckboxSetting } from '../fields/CheckboxSetting'
  * a behaviour change the registry split is not meant to make.
  */
 export function SearchSection(
-  { draft, patch, indexed, notesIndexed, rebuilding, onRebuild }: {
-    draft: AppSettingsPayload
-    patch: (fields: Partial<AppSettingsPayload>) => void
+  { draft, patch, indexed, notesIndexed, rebuilding, onRebuild }: DraftEdit & {
     indexed: number | null
     notesIndexed: number
     rebuilding: boolean
@@ -24,16 +23,12 @@ export function SearchSection(
     <>
       <SettingGroup>
         <CheckboxSetting
-          testId="setting-search-chat-content"
-          checked={draft.searchChatContent}
-          onChange={(checked) => { patch({ searchChatContent: checked }) }}
+          {...draftSwitch('searchChatContent', { draft, patch })}
           label="Search inside conversations"
           help="Matches what was said in a session (ticket numbers, branch names, pipeline ids, any phrase), not just its title. Off searches titles alone and stops updating the index."
         />
         <CheckboxSetting
-          testId="setting-search-session-notes"
-          checked={draft.searchSessionNotes}
-          onChange={(checked) => { patch({ searchSessionNotes: checked }) }}
+          {...draftSwitch('searchSessionNotes', { draft, patch })}
           label="Search session notes"
           help="Matches the notes you write on sessions too. Off empties the note index; the notes are kept and still show when you hover a session."
         />
@@ -53,16 +48,7 @@ export function SearchSection(
               {' '}Apiary keeps this up to date on its own, reading only what has changed. Rebuild it if results look stale.
             </>
           )}
-          control={(
-            <button
-              className="btn"
-              data-testid="search-rebuild"
-              disabled={rebuilding || (!draft.searchChatContent && !draft.searchSessionNotes)}
-              onClick={onRebuild}
-            >
-              {rebuilding ? 'Rebuilding…' : 'Rebuild index'}
-            </button>
-          )}
+          control={<RebuildIndexButton draft={draft} rebuilding={rebuilding} onRebuild={onRebuild} />}
         />
       </SettingGroup>
     </>

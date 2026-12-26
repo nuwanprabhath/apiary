@@ -4,7 +4,7 @@
  *
  * Brand at the boundaries, not at the use sites: ids are *minted* (`newPendingPtyId`,
  * `shellPtyId`, a session row read from the store), *parsed* (`parseShellPtyId`) or *received*
- * from IPC (the `sessionIdArg`/`ptyIdArg`/`terminalRefArg` guards in `shared/ipc/contract.ts`).
+ * from IPC (the `sessionIdArg`/`ptyIdArg`/`terminalRefArg` guards in `shared/ipc/argGuards.ts`).
  * Everything past one of those carries the brand and needs no cast.
  */
 
@@ -14,6 +14,13 @@ declare const brand: unique symbol
 export const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
 /** The same shape unanchored, so a pattern can embed it (`--resume <id>`). */
 export const UUID_PATTERN = UUID_RE.source.slice(1, -1)
+
+export const PROVIDER_IDS = ['claude', 'antigravity', 'codex'] as const
+/** Closed on purpose: a new provider does not compile until every table keyed by it has its entry. */
+export type ProviderId = (typeof PROVIDER_IDS)[number]
+export function isProviderId(v: unknown): v is ProviderId {
+  return PROVIDER_IDS.some((id) => id === v)
+}
 
 /** A Claude session's id (a UUID), as the sidebar, the store and the transcript know it. */
 export type SessionId = string & { readonly [brand]: 'SessionId' }

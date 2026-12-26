@@ -2,7 +2,8 @@ import Database from 'better-sqlite3'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { ProjectInfo, SessionMeta } from '@shared/types'
-import { asSessionId } from '@shared/domain/ids'
+import { asSessionId, isProviderId, type ProviderId, type SessionId } from '@shared/domain/ids'
+import { ProviderStore } from './providerStore'
 import { SCHEMA } from './schema'
 
 export interface StoredProject extends ProjectInfo {
@@ -15,7 +16,16 @@ export interface StoredSession extends SessionMeta {
   archived: boolean
   /** The user's own note about the session. Null when they have not written one. */
   note: string | null
+  provider: ProviderId
+  /** The session this one was switched from; null when it began on its own. */
+  continuedFrom: SessionId | null
 }
+
+/** What a scan hands in; a meta that names no provider is Claude's. */
+export type ScannedMeta = SessionMeta & { provider?: ProviderId }
+
+/** A provider a newer Apiary wrote reads as the one with no terminal or chat, so nothing takes it for Claude. */
+const UNSTARTABLE: ProviderId = 'codex'
 
 interface ProjectRow {
   path: string; repo_root: string | null; is_worktree: number
@@ -31,6 +41,7 @@ interface SessionRow {
   started_at_ms: number | null; last_active_ms: number | null
   message_count: number | null; file_path: string; file_mtime_ms: number
   file_size: number; imported: number; archived: number
+  provider: string; from_session_id: string | null
 }
 
 const toProject = (r: ProjectRow): StoredProject => ({
@@ -60,7 +71,11 @@ const toSession = (r: SessionRow): StoredSession => ({
   imported: r.imported === 1,
   archived: r.archived === 1,
   note: r.note,
+  provider: isProviderId(r.provider) ? r.provider : UNSTARTABLE,
+  continuedFrom: r.from_session_id === null ? null : asSessionId(r.from_session_id),
 })
+
+const SELECT_SESSIONS = 'SELECT session.*, session_link.from_session_id FROM session LEFT JOIN session_link USING (session_id)'
 
 const MIGRATIONS: ((db: Database.Database) => void)[] = [
   // Version 0 is a database from before versions: add each column it may lack.
@@ -70,16 +85,22 @@ const MIGRATIONS: ((db: Database.Database) => void)[] = [
       if (!columns.some((c) => c.name === col)) db.exec(`ALTER TABLE session ADD COLUMN ${col} TEXT`)
     }
   },
+  // Every row from before providers is Claude's.
+  (db) => {
+    const columns = db.prepare<[], { name: string }>('PRAGMA table_info(session)').all()
+    if (!columns.some((c) => c.name === 'provider')) db.exec("ALTER TABLE session ADD COLUMN provider TEXT NOT NULL DEFAULT 'claude'")
+  },
 ]
 
 export class SessionStore {
   private db: Database.Database
+  readonly providers: ProviderStore
   // Prepared once, after `migrate()` has settled the schema; `getSession` sits behind `requireSession`, which most IPC handlers call.
   private readonly stmtUpsertProject: Database.Statement
   private readonly stmtUpsertSession: Database.Statement
   private readonly stmtGetSession: Database.Statement
   private readonly stmtGetProject: Database.Statement
-  private readonly stmtFileStamps: Database.Statement<[], { file_path: string; file_size: number; file_mtime_ms: number }>
+  private readonly stmtFileStamps: Database.Statement<[ProviderId], { file_path: string; file_size: number; file_mtime_ms: number }>
   private readonly stmtDistinctCwds: Database.Statement<[], { cwd: string }>
   private readonly stmtVisibleSessions: Database.Statement<[], SessionRow>
   private readonly stmtVisibleProjects: Database.Statement<[], ProjectRow>
@@ -89,6 +110,7 @@ export class SessionStore {
     this.db = new Database(dbPath)
     this.db.exec(SCHEMA)
     this.migrate()
+    this.providers = new ProviderStore(this.db)
 
     this.stmtUpsertProject = this.db.prepare(`
       INSERT INTO project (path, repo_root, is_worktree, branch, exists_flag)
@@ -103,11 +125,11 @@ export class SessionStore {
       INSERT INTO session (
         session_id, project_path, title, first_prompt, cwd, git_branch,
         started_at_ms, last_active_ms, message_count,
-        file_path, file_mtime_ms, file_size, imported
+        file_path, file_mtime_ms, file_size, imported, provider
       ) VALUES (
         @sessionId, @projectPath, @title, @firstPrompt, @cwd, @gitBranch,
         @startedAtMs, @lastActiveAtMs, @messageCount,
-        @filePath, @fileMtimeMs, @fileSize, @imported
+        @filePath, @fileMtimeMs, @fileSize, @imported, @provider
       )
       ON CONFLICT(session_id) DO UPDATE SET
         title = excluded.title,
@@ -119,13 +141,14 @@ export class SessionStore {
         file_path = excluded.file_path,
         file_mtime_ms = excluded.file_mtime_ms,
         file_size = excluded.file_size
+      WHERE session.provider = excluded.provider
     `)
-    this.stmtGetSession = this.db.prepare('SELECT * FROM session WHERE session_id = ?')
+    this.stmtGetSession = this.db.prepare(`${SELECT_SESSIONS} WHERE session_id = ?`)
     this.stmtGetProject = this.db.prepare('SELECT * FROM project WHERE path = ?')
-    this.stmtFileStamps = this.db.prepare('SELECT file_path, file_size, file_mtime_ms FROM session')
+    this.stmtFileStamps = this.db.prepare('SELECT file_path, file_size, file_mtime_ms FROM session WHERE provider = ?')
     this.stmtDistinctCwds = this.db.prepare('SELECT DISTINCT cwd FROM session WHERE cwd IS NOT NULL')
     this.stmtVisibleSessions = this.db.prepare(
-      'SELECT * FROM session WHERE imported = 1 AND archived = 0 ORDER BY last_active_ms DESC',
+      `${SELECT_SESSIONS} WHERE imported = 1 AND archived = 0 ORDER BY last_active_ms DESC`,
     )
     this.stmtVisibleProjects = this.db.prepare(`
       SELECT p.* FROM project p
@@ -154,18 +177,19 @@ export class SessionStore {
   }
 
   /**
-   * Drops the rows of transcripts no longer on disk. A row with a note or a custom title is kept
-   * and reported in `kept`. Then drops project rows left with no session unless auto-imported.
+   * Drops the rows of `provider` whose transcripts are no longer on disk; another provider's rows
+   * are never looked at. A row with a note or a custom title is kept and reported in `kept`. Then
+   * drops project rows left with no session unless auto-imported.
    */
-  removeMissing(existingPaths: ReadonlySet<string>): { removed: string[]; kept: string[] } {
+  removeMissing(provider: ProviderId, existingPaths: ReadonlySet<string>): { removed: string[]; kept: string[] } {
     return this.db.transaction(() => {
       const removed: string[] = []
       const kept: string[] = []
       const rows = this.db
-        .prepare<[], { session_id: string; file_path: string; custom_title: string | null; note: string | null }>(
-          'SELECT session_id, file_path, custom_title, note FROM session',
+        .prepare<[ProviderId], { session_id: string; file_path: string; custom_title: string | null; note: string | null }>(
+          'SELECT session_id, file_path, custom_title, note FROM session WHERE provider = ?',
         )
-        .all()
+        .all(provider)
       const delSession = this.db.prepare('DELETE FROM session WHERE session_id = ?')
       const delAccount = this.db.prepare('DELETE FROM session_account WHERE session_id = ?')
       for (const r of rows) {
@@ -176,6 +200,7 @@ export class SessionStore {
         }
         delSession.run(r.session_id)
         delAccount.run(r.session_id)
+        this.providers.forget(r.session_id)
         removed.push(r.session_id)
       }
       this.db.exec(`DELETE FROM project WHERE auto_import = 0
@@ -194,7 +219,7 @@ export class SessionStore {
     })
   }
 
-  private upsertSessionRows(projectPath: string, metas: SessionMeta[]): void {
+  private upsertSessionRows(projectPath: string, metas: ScannedMeta[]): void {
     const auto = this.db
       .prepare<[string], { auto_import: number }>('SELECT auto_import FROM project WHERE path = ?')
       .get(projectPath)?.auto_import ?? 0
@@ -213,12 +238,13 @@ export class SessionStore {
         fileMtimeMs: m.fileMtimeMs,
         fileSize: m.fileSize,
         imported: auto,
+        provider: m.provider ?? 'claude',
       })
     }
   }
 
   /** Upserts metadata. Never clobbers `imported`; honours the project's auto-import flag for new rows. */
-  syncSessions(projectPath: string, metas: SessionMeta[]): void {
+  syncSessions(projectPath: string, metas: ScannedMeta[]): void {
     this.db.transaction(() => this.upsertSessionRows(projectPath, metas))()
   }
 
@@ -228,7 +254,7 @@ export class SessionStore {
    * `syncProject`/`syncSessions` each open their own transaction (2P fsyncing commits for P
    * projects); one commit is faster, and a refresh that throws partway leaves no partial rows.
    */
-  syncAll(entries: { info: ProjectInfo; metas: SessionMeta[] }[]): void {
+  syncAll(entries: { info: ProjectInfo; metas: ScannedMeta[] }[]): void {
     this.db.transaction(() => {
       for (const { info, metas } of entries) {
         this.syncProject(info)
@@ -238,11 +264,11 @@ export class SessionStore {
   }
 
   /**
-   * Every known session's file size and mtime, keyed by transcript path; a scoped refresh checks
-   * a freshly-`stat`ed file against it.
+   * The file size and mtime of every session of `provider`, keyed by transcript path; a refresh
+   * checks a freshly-`stat`ed file against it.
    */
-  fileStamps(): Map<string, { size: number; mtimeMs: number }> {
-    const rows = this.stmtFileStamps.all()
+  fileStamps(provider: ProviderId): Map<string, { size: number; mtimeMs: number }> {
+    const rows = this.stmtFileStamps.all(provider)
     const out = new Map<string, { size: number; mtimeMs: number }>()
     for (const r of rows) out.set(r.file_path, { size: r.file_size, mtimeMs: r.file_mtime_ms })
     return out
@@ -259,7 +285,7 @@ export class SessionStore {
 
   allSessions(): StoredSession[] {
     return this.db
-      .prepare<[], SessionRow>('SELECT * FROM session ORDER BY last_active_ms DESC')
+      .prepare<[], SessionRow>(`${SELECT_SESSIONS} ORDER BY last_active_ms DESC`)
       .all()
       .map(toSession)
   }

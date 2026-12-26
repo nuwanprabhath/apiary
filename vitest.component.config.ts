@@ -5,7 +5,7 @@ import { playwright } from '@vitest/browser-playwright'
 import { resolve } from 'node:path'
 import { realpathSync } from 'node:fs'
 import { searchForWorkspaceRoot } from 'vite'
-import { mouse, emulateMedia } from './tests/component/commands'
+import { mouse, emulateMedia, ownFrame } from './tests/component/commands'
 
 /**
  * Component tests: the renderer in real Chromium (Vitest browser mode, Playwright provider)
@@ -55,7 +55,7 @@ export default defineConfig({
       headless: true,
       viewport: { width: 1400, height: 900 },
       screenshotFailures: false,
-      commands: { mouse, emulateMedia },
+      commands: { mouse, emulateMedia, ownFrame },
     },
   },
 })

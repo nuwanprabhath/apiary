@@ -41,6 +41,7 @@ import { playbooksApi } from './fake/playbooks'
 import { slackApi } from './fake/slack'
 import { EMPTY_PROACTIVE, proactiveApi, withTargets } from './fake/proactive'
 import { privacyApi } from './fake/privacy'
+import { providersApi } from './fake/providers'
 import { remoteApi } from './fake/remote'
 import type { Env, FakeApiary, FakeCall, FakeEvent, FakeOptions, FakeProject, FakeSession, FakeState } from './fake/state'
 import { initialThemeState, themesApi } from './fake/themes'
@@ -234,7 +235,7 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     nextPty += 1
     const ptyId = asPtyId(`new:fake-${String(nextPty)}`)
     pendingPtys.set(ptyId, cwd)
-    return { ptyId, cwd, label: cwd.split('/').pop() ?? cwd }
+    return { ptyId, cwd, label: cwd.split('/').pop() ?? cwd, provider: 'claude', sessionId: null }
   }
   const projectOf: Env['projectOf'] = (target) => {
     if (target.kind === 'folder') return state.projects.find((p) => p.path === target.path)
@@ -309,6 +310,8 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     ...proactiveApi(env),
     onProactiveChanged: on('proactiveChanged'),
     ...privacyApi(env),
+    ...providersApi(env),
+    onProvidersChanged: on('providersChanged'),
     onPrivacyChanged: on('privacyChanged'),
   }
 

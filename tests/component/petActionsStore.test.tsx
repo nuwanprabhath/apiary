@@ -6,7 +6,7 @@ import { latestClaudeAction, onPetVoiceCheck, watchClaudeActions } from '../../s
  * What the pets know of Claude's work, and the one timer behind their hourly voice check, live in
  * `state/petsStore.ts`. Main pushes every change of the tabs; nothing polls.
  */
-const TAB = { windowNumber: 1, key: 'k1', view: 'transcript', status: 'running', label: null } as const
+const TAB = { windowNumber: 1, key: 'k1', view: 'transcript', status: 'running', provider: 'claude', label: null } as const
 
 describe('claude actions for the pets', () => {
   afterEach(() => { vi.useRealTimers() })

@@ -4,6 +4,7 @@ import { emptyChatState } from '@shared/domain/chat'
 import { asSessionId } from '@shared/domain/ids'
 import type { MotionSetting } from '@shared/settings/schema'
 import { BUSY_ANIMATION_IDS, BUSY_COLOR_IDS } from '@shared/domain/busyAnimation'
+import { openAgentChat } from './agentWorld'
 import { renderApp } from './renderApp'
 import { sidebarSession, until } from './helpers'
 
@@ -131,4 +132,14 @@ describe('reduced motion has no infinite animation in the chrome', () => {
       expect(marks.length).toBeGreaterThan(0)
     },
   )
+
+  it('Reduced mode stops Antigravity\'s own glyph too, on ⣷', async () => {
+    const { play } = await openAgentChat({ settings: { motion: 'reduced' } })
+    play({ status: 'busy', turnStartedAt: Date.now() })
+    await expect.element(page.getByTestId('chat-working')).toBeVisible()
+    await expect.poll(motionOf).toBe('reduced')
+    expect(infiniteAnimations().map((a) => (a as CSSAnimation).animationName)).toEqual([])
+    const dots = [...document.querySelectorAll<HTMLElement>('[data-testid="chat-working"] .busy-braille-dot')]
+    expect(dots.filter((d) => getComputedStyle(d).opacity === '0').map((d) => d.dataset.dot)).toEqual(['4'])
+  })
 })

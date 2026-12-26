@@ -19,6 +19,8 @@ async function openChat(): Promise<{ fake: FakeApiary; sessionId: string }> {
   const { fake } = await renderApp({ settings: { transcriptChat: true } })
   await userEvent.click(sidebarSession(TITLE))
   await expect.element(page.getByTestId('chat-timeline')).toBeVisible()
+  // Left on the row, the pointer opens its hover card over the chat, which takes a test's next click.
+  await userEvent.hover(page.getByTestId('chat-timeline'))
   const sessionId = fake.state.sessions.find((s) => s.title === TITLE)!.sessionId
   return { fake, sessionId }
 }

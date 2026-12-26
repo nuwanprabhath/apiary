@@ -1,7 +1,19 @@
 import { type JSX, useState } from 'react'
-import { useNotifications, useNotificationItems } from './notifications'
+import { type Notification, useNotifications, useNotificationItems } from './notifications'
 import { CloseIcon, NotificationKindIcon } from './icons'
+import { PROVIDER_BUSY } from '@shared/domain/busyAnimation'
+import { WorkingGlyph } from './WorkingGlyph'
 import { copyText } from '../state/clipboard'
+import { clip } from '@shared/text'
+
+/** The longest headline a notification shows, about five lines; the rest is under its Details. */
+const HEADLINE_MAX = 240
+
+/** A message too long to be a headline (a git command's whole output) is cut, and heads the details in full. */
+function headlined(n: Notification): Notification & { whole: string } {
+  const whole = n.detail === null ? n.message : `${n.message}\n\n${n.detail}`
+  return n.message.length <= HEADLINE_MAX ? { ...n, whole } : { ...n, whole, message: clip(n.message, HEADLINE_MAX), detail: whole }
+}
 
 /**
  * The stack of live notifications, bottom-right, over everything else.
@@ -29,9 +41,11 @@ export function NotificationCenter(): JSX.Element | null {
 
   return (
     <div className="notification-stack" data-testid="notification-stack" aria-live="polite">
-      {items.map((n) => (
-        <div key={n.id} className="notification" data-kind={n.kind} data-testid="notification" role={n.kind === 'error' ? 'alert' : 'status'}>
-          <span className="notification-icon" data-testid="notification-icon"><NotificationKindIcon kind={n.kind} /></span>
+      {items.map(headlined).map((n) => (
+        <div key={n.id} className="notification" data-popup="" data-kind={n.kind} data-testid="notification" role={n.kind === 'error' ? 'alert' : 'status'}>
+          <span className="notification-icon" data-testid="notification-icon">
+            {n.kind === 'progress' ? <WorkingGlyph glyph={PROVIDER_BUSY[n.agent].glyph} /> : <NotificationKindIcon kind={n.kind} />}
+          </span>
           <div className="notification-body">
             <p className="notification-message" data-testid="notification-message">{n.message}</p>
             {n.detail !== null && expanded.has(n.id) && (
@@ -61,7 +75,7 @@ export function NotificationCenter(): JSX.Element | null {
                     <button
                       className="btn small"
                       data-testid="notification-copy"
-                      onClick={() => { void copyText(`${n.message}\n\n${n.detail ?? ''}`) }}
+                      onClick={() => { void copyText(n.whole) }}
                     >
                       Copy
                     </button>

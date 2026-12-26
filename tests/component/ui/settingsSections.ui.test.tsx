@@ -4,6 +4,7 @@ import type { PluginInfoPayload } from '@shared/api'
 import { SECTIONS } from '../../../src/renderer/features/settings/registry'
 import { renderApp } from '../renderApp'
 import { nextFrames, until } from '../helpers'
+import { AGY_ON, arrangeProviders } from '../providersKit'
 import { reviewUi } from './review'
 
 const PLUGINS: PluginInfoPayload[] = [
@@ -25,7 +26,7 @@ const toEnd = async (): Promise<void> => {
 describe('UI: every section of Settings', () => {
   for (const { id } of SECTIONS) {
     it(`settings section: ${id}`, async () => {
-      const { fake } = await renderApp({ plugins: PLUGINS })
+      const { fake } = await renderApp({ plugins: PLUGINS }, (f) => { arrangeProviders(f, { antigravity: AGY_ON }) })
       fake.emit('openSettingsDialog')
       await until(() => document.querySelector('[data-testid="settings-dialog"]') !== null)
       await userEvent.click(page.getByTestId(`settings-nav-${id}`))

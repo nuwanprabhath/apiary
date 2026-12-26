@@ -1,5 +1,10 @@
-import type { PtyId } from '@shared/domain/ids'
-import { type JSX, useCallback } from 'react'
+import type { ProviderId, PtyId } from '@shared/domain/ids'
+import { PROVIDER_CAPABILITIES, PROVIDER_TEXT } from '@shared/domain/provider'
+import { type JSX, useCallback, useEffect, useMemo, useRef } from 'react'
+import { surface } from '../../state/policy'
+import { startSessionInProject } from '../../state/sessions'
+import { treeStore } from '../../state/treeStore'
+import { AgentContext, type AgentPane } from '../../ui/message/MessageRow'
 import type { ChatDecision } from '@shared/domain/chat'
 import { useChat, useChatMode, answerChatRequest } from '../../state/chatStore'
 import type { NewSessionInfo, SessionNode } from '@shared/types'
@@ -10,6 +15,22 @@ import { AsideCard, McpCard, TerminalNoticeCard, TerminalQuestionCard } from '..
 import { PendingChat } from './PendingChat'
 import { useCarryTypedInput } from './useCarryTypedInput'
 import type { PendingTabInfo } from './paneTypes'
+
+/** Whose conversation the pane shows: the chat's agent once it runs, else the session's. */
+function useAgentPane(session: SessionNode | null, chatProvider: ProviderId | null, onSessionStarted: (info: NewSessionInfo) => void): AgentPane {
+  const provider = chatProvider ?? session?.provider ?? 'claude'
+  const cwd = session?.cwd ?? null
+  const from = session?.continuedFrom ?? null
+  const previous = from === null ? null : treeStore.findSessionById(from)?.provider ?? null
+  const handoverFrom = from === null ? null : previous === null ? 'the previous chat' : PROVIDER_TEXT[previous].label
+  const latest = useRef(onSessionStarted)
+  useEffect(() => { latest.current = onSessionStarted })
+  const continueInNew = useCallback((): void => {
+    if (cwd === null) return
+    surface(startSessionInProject(cwd, { provider, surface: 'chat' }).then((info) => { latest.current(info) }), 'Could not start a new session')
+  }, [cwd, provider])
+  return useMemo(() => ({ provider, handoverFrom, continueInNew }), [provider, handoverFrom, continueInNew])
+}
 
 /** The session's centre pane: its transcript with the composer, and every tab's claude terminal. */
 export function SessionBody({
@@ -44,7 +65,10 @@ export function SessionBody({
     answerChatRequest(sessionId, requestId, decision)
   }, [sessionId])
   const activeId = isPending ? null : activeSession?.sessionId ?? null
-  useCarryTypedInput(activeId, activeView, activeId === null ? null : keyFor(activeId), running)
+  const pane = useAgentPane(activeSession, chat?.provider ?? null, onSessionStarted)
+  // Reading what was typed in the terminal means knowing the agent's input box, as typing into it does.
+  const typesCommands = PROVIDER_CAPABILITIES[pane.provider].terminal?.rename === true
+  useCarryTypedInput(activeId, activeView, activeId === null || !typesCommands ? null : keyFor(activeId), running)
   return (
     <div
       className="centre-pane"
@@ -56,6 +80,7 @@ export function SessionBody({
        *  message on mount anyway, so keeping the others alive would buy nothing and would
        *  multiply the live-update refetches by the number of open tabs. */}
       {!isPending && activeSession !== null && (
+        <AgentContext value={pane}>
         <div hidden={activeView !== 'transcript'} className="pane-fill">
           <Transcript
             session={activeSession}
@@ -88,6 +113,7 @@ export function SessionBody({
             onSessionStarted={onSessionStarted}
           />
         </div>
+        </AgentContext>
       )}
       {activePending !== null && activePending.inChat && activeView === 'transcript' && (
         <PendingChat
@@ -111,7 +137,7 @@ export function SessionBody({
               ptyId={keyFor(tab.key)}
               testId={visible ? 'terminal-session' : `terminal-session-${tab.key}`}
               visible={visible}
-              claude
+              claude={PROVIDER_CAPABILITIES[treeStore.findSessionById(tab.key)?.provider ?? 'claude'].terminal?.suspendGuard === true}
             />
           </div>
         )

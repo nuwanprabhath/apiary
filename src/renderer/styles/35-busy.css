@@ -191,3 +191,45 @@
   opacity: 0.45;
   z-index: 10;
 }
+
+/*
+ * Braille: Antigravity's CLI spinner, a cell of two dots by four with one out, the gap going down the
+ * left and up the right (⣾ ⣽ ⣻ ⢿ ⡿ ⣟ ⣯ ⣷). Dots, not the characters: a font's braille is thin, has
+ * one colour, and differs by machine.
+ */
+.busy-braille-dot {
+  --dot: 0.22em;
+  position: absolute;
+  top: calc(var(--row) * 0.3em - 0.06em);
+  left: calc(50% - 0.3em + var(--column, 0) * 0.36em);
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: var(--dot-color);
+  animation: busy-braille 0.8s steps(1) infinite;
+  animation-delay: calc(var(--step) * 0.1s - 0.8s);
+}
+@keyframes busy-braille {
+  0% { opacity: 0; }
+  12.5%, 100% { opacity: 1; }
+}
+.busy-braille-dot:is([data-dot="1"], [data-dot="4"]) { --row: 0; }
+.busy-braille-dot:is([data-dot="2"], [data-dot="5"]) { --row: 1; }
+.busy-braille-dot:is([data-dot="3"], [data-dot="6"]) { --row: 2; }
+.busy-braille-dot:is([data-dot="7"], [data-dot="8"]) { --row: 3; }
+.busy-braille-dot:is([data-dot="4"], [data-dot="5"], [data-dot="6"], [data-dot="8"]) { --column: 1; }
+.busy-braille-dot[data-dot="1"] { --step: 0; --dot-color: var(--braille-orange); }
+.busy-braille-dot[data-dot="2"] { --step: 1; --dot-color: var(--braille-yellow); }
+.busy-braille-dot[data-dot="3"] { --step: 2; --dot-color: var(--braille-green); }
+.busy-braille-dot[data-dot="7"] { --step: 3; --dot-color: var(--braille-blue); }
+.busy-braille-dot[data-dot="8"] { --step: 4; --dot-color: var(--braille-blue); }
+.busy-braille-dot[data-dot="6"] { --step: 5; --dot-color: var(--braille-purple); }
+.busy-braille-dot[data-dot="5"] { --step: 6; --dot-color: var(--braille-purple); }
+.busy-braille-dot[data-dot="4"] { --step: 7; --dot-color: var(--braille-red); }
+/* Its words are steady text, as the CLI prints them. */
+[data-busy-color="braille"] { --busy-tint: var(--text); }
+[data-still] .busy-braille-dot { animation: none; background: currentColor; }
+.busy-glyph[data-still] { color: inherit; }
+:root[data-motion="reduced"] .busy-braille-dot { animation: none; }
+/* Still, it is ⣷. */
+:root[data-motion="reduced"] .busy-glyph:not([data-still]) .busy-braille-dot[data-dot="4"] { opacity: 0; }

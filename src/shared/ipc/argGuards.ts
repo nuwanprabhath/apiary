@@ -1,4 +1,5 @@
-import type { Guard } from './guards'
+import { opt, type Guard } from './guards'
+import { isSessionStart, type SessionStart } from '../domain/provider'
 import { isTerminalRef, type PtyId, type SessionId, type TerminalRef } from '../domain/ids'
 import type { ReportedTab } from '../domain/tabs'
 import { isGitTarget, type GitTarget } from '../domain/git'
@@ -20,6 +21,8 @@ export const sessionIdArg: Guard<SessionId> = (v): v is SessionId => typeof v ==
 export const ptyIdArg: Guard<PtyId> = (v): v is PtyId => typeof v === 'string'
 export const byteCountArg: Guard<number> = (v): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
 export const terminalRefArg: Guard<TerminalRef> = isTerminalRef
+/** The optional last argument of every call that starts a new session. */
+export const sessionStartArg: Guard<SessionStart | undefined> = opt(isSessionStart)
 export const gitTargetArg: Guard<GitTarget> = isGitTarget
 export const residentIdArg: Guard<string> = (v): v is string => typeof v === 'string' && RESIDENT_ID_RE.test(v)
 export const residentKindArg: Guard<ResidentKindId> = isResidentKindId

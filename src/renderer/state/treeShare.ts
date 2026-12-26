@@ -5,6 +5,7 @@ function sameSession(a: SessionNode, b: SessionNode): boolean {
     && a.gitBranch === b.gitBranch && a.lastActiveAtMs === b.lastActiveAtMs
     && a.messageCount === b.messageCount && a.isLive === b.isLive
     && a.cwdExists === b.cwdExists && a.note === b.note
+    && a.provider === b.provider && a.continuedFrom === b.continuedFrom
 }
 
 /** `next`'s elements, each replaced by `prev`'s object when it came out identical; `prev` when all did. */

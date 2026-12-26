@@ -2,7 +2,7 @@
 // The generators behind CLAUDE.md's "How to add…" recipes: `npm run new -- <kind> <name> [flags]`.
 //
 // Kinds:
-//   ipc <name>                       a contract channel and every place it must appear
+//   ipc <name> [--group <area>]      a contract channel in that area's file (default app) and every place it must appear
 //   store <name> --fetch <call> [--event <onCall>]   a renderer store on createIpcStore
 //   feature <name>                   a renderer feature folder
 //   service <name>                   a main-process service
@@ -15,6 +15,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { contractFiles, contractText, groupFiles } from '../tests/unit/architecture/contractText.ts'
 
 const KINDS = ['ipc', 'store', 'feature', 'service']
 
@@ -98,8 +99,14 @@ class Out {
 const IPC_KEYS = /^ {2}(\w+): (invoke|invokeLoose|send|sendLoose|event|sync)\b/gm
 
 // ── ipc ──────────────────────────────────────────────────────────────────────────────────────────
-function genIpc(out, name) {
-  const CONTRACT = 'src/shared/ipc/contract.ts'
+function genIpc(out, name, flags) {
+  const area = flags.group ?? 'app'
+  const CONTRACT = `src/shared/ipc/contract/${area}.ts`
+  const areas = groupFiles(out.root).map((file) => file.rel)
+  if (!areas.includes(CONTRACT)) {
+    const known = areas.map((rel) => rel.slice(rel.lastIndexOf('/') + 1, -'.ts'.length))
+    fail(`--group ${area}: no contract group "${area}" (the groups are ${known.join(', ')}; src/shared/ipc/contract/).`)
+  }
   const INDEX = 'src/main/ipc/index.ts'
   const FAKE = 'tests/component/fakeApiary.ts'
   const BRIDGE = 'tests/contract/bridgeContract.ts'
@@ -108,15 +115,15 @@ function genIpc(out, name) {
   const Name = pascal(name)
 
   let contract = out.read(CONTRACT)
-  if ([...contract.matchAll(IPC_KEYS)].some((m) => m[1] === name)) fail(`${CONTRACT} already declares "${name}".`)
+  if ([...contractText(contractFiles(out.root)).matchAll(IPC_KEYS)].some((m) => m[1] === name)) fail(`the contract already declares "${name}" (src/shared/ipc/contract/).`)
   out.assertFree(handlerFile)
   out.assertFree(clauseFile)
   let index = out.read(INDEX)
   let fake = out.read(FAKE)
   let bridge = out.read(BRIDGE)
 
-  contract = out.edit(CONTRACT, contract, '\n} as const\n\ntype Spec',
-    `\n  // Declare the real arguments (a Guard each) and the result, and move the entry next to its neighbours.\n  ${name}: invoke<[], void>('apiary:${kebab(name)}', tuple()),\n} as const\n\ntype Spec`)
+  contract = out.edit(CONTRACT, contract, '\n} as const\n',
+    `\n  // Declare the real arguments (a Guard each) and the result, and move the entry next to its neighbours.\n  ${name}: invoke<[], void>('apiary:${kebab(name)}', tuple()),\n} as const\n`)
 
   const lastHandlerImport = [...index.matchAll(/^import \{[^}]*\} from '\.\/handlers\/[^']+'\n/gm)].pop()
   if (lastHandlerImport === undefined) fail(`${INDEX}: no handler imports found, so the generator cannot edit this file.`)
@@ -183,8 +190,8 @@ Then: npm run typecheck && npm run lint && npm test && npm run test:component`
 function genStore(out, name, flags) {
   const Name = pascal(name)
   const fetchCall = flags.fetch
-  if (fetchCall === undefined) fail('store needs --fetch <apiMethod>: the window.apiary call that reads the value (see src/shared/ipc/contract.ts).')
-  const contract = out.read('src/shared/ipc/contract.ts')
+  if (fetchCall === undefined) fail('store needs --fetch <apiMethod>: the window.apiary call that reads the value (see src/shared/ipc/contract/).')
+  const contract = contractText(contractFiles(out.root))
   const keys = new Map([...contract.matchAll(IPC_KEYS)].map((m) => [m[1], m[2]]))
   const kindOf = keys.get(fetchCall)
   if (kindOf !== 'invoke' && kindOf !== 'invokeLoose') fail(`--fetch ${fetchCall}: not an invoke channel in the IPC contract.`)
@@ -348,7 +355,7 @@ The file compiles and lints as generated; nothing runs it until the container bu
 /** Runs one generator. Returns the files touched and the follow-up text. */
 export function generate({ kind, name, flags = {}, root }) {
   const out = new Out(root)
-  const next = kind === 'ipc' ? genIpc(out, name)
+  const next = kind === 'ipc' ? genIpc(out, name, flags)
     : kind === 'store' ? genStore(out, name, flags)
       : kind === 'feature' ? genFeature(out, name)
         : genService(out, name)

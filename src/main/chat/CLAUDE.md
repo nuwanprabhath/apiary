@@ -9,9 +9,15 @@ message sent mid-turn, subagent messages) are in [`src/main/CLAUDE.md`](../CLAUD
 
 - `chatService.ts`: `ChatService`. Decides whether and how a chat starts (take-over, folder check,
   permission default), the actions, `terminalBusy`, `reload` (start the session's claude again for
-  new MCP servers), `/clear` adoption, per-window delivery and pruning of exited chats.
-- `chatManager.ts`: `ChatManager`. The chats by session id. Holds processes; decides nothing.
-- `chatSession.ts`: `ChatSession`. One chat: what claude prints to `ChatState`, actions to lines for it.
+  new MCP servers) and `/clear` adoption.
+- `chatDelivery.ts`: `ChatDelivery`, per-window delivery, the lifecycle announcements and pruning of exited chats.
+- `chatManager.ts`: `ChatManager`. The chats by session id, each a `ChatEngine` its provider opened
+  ([`src/main/providers/`](../providers/CLAUDE.md)). Holds processes; decides nothing.
+- `chatLaunch.ts`: what a chat of a given provider is started with (model, account, mode, playbooks).
+- `chatRestart.ts`: `restartChatOn`, a running chat started again on the same conversation.
+- `liveSessions.ts`: which terminals and accounts are in use.
+- `claudeChat.ts`, `claudeHandover.ts`: Claude's `ProviderChat` and its note for another agent.
+- `chatSession.ts`: `ChatSession`, Claude's `ChatEngine`. One chat: what claude prints to `ChatState`, actions to lines for it.
 - `claudeProcess.ts`: `ClaudeProcess`, the one owner of a long-lived stream-json `claude`, under chats and
   residents (`ResidentChat`) alike: spawn, lines (`lineBuffer.ts`), stderr, control requests and their
   answers, interrupt, limits, stop, one `onExit`. It decides nothing, and has no mode for either owner:
@@ -42,7 +48,7 @@ message sent mid-turn, subagent messages) are in [`src/main/CLAUDE.md`](../CLAUD
 - **`[From Regent]` is added in one place, `SessionDriver`**, and a person's text has a leading one
   neutralised (`neutraliseFromRegent`) in the `chatSend`, `sendPrompt` and `ptyWrite` handlers.
 - **Starting the process**: only `new ClaudeProcess` (the `one-claude-process` rule in `.dependency-cruiser.cjs`).
-- **Who hears a state**: `ChatService.onChanged` sends `chatChanged` to attached windows and
+- **Who hears a state**: `ChatService.onChanged`, through `ChatDelivery`, sends `chatChanged` to attached windows and
   announces `chatLifecycle` to all. Do not call `broadcast` for chat state.
 - **Construction**: `ChatManager` and `ChatService` are built in `createContainer` only.
 
@@ -74,6 +80,9 @@ message sent mid-turn, subagent messages) are in [`src/main/CLAUDE.md`](../CLAUD
   Apiary's own is stopped. Only a person's "Open anyway" passes it (`anyway`), and then only that
   person's own sends (`person`) keep passing. A failed look refuses nothing. A new start path on an
   existing session goes through one of these two.
+- **`exited` can come before the process has gone** (agy, up to 3 s when it ignores SIGTERM; claude never).
+  `ChatManager.ended` waits for it, and a start on an existing session asks that last. Nothing starts after
+  `stopAll`, which also aborts a `create` under way (`tests/integration/providers/agyProcesses.test.ts`).
 - **A `/clear` changes the session id mid-chat.** The manager re-files the chat; both keys receive
   the state until the tab follows. Mint the new id once, after the UUID check, with `asSessionId`.
 - **A turn can start with nothing sent** (a background task finished), so busy starts at the first

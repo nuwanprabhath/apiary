@@ -5,14 +5,19 @@ import { PRESETS, capacity, type PresetId } from '../../state/layout'
 import { useEscape } from '../../ui/useEscape'
 import { focusUnlessTyping } from '../../ui/focusUnlessTyping'
 import { clampTop, fitsHorizontally, POPOVER_GAP, POPOVER_MARGIN } from '../../ui/popoverPlacement'
+import { NameText } from '../../ui/NameText'
+import { clip } from '@shared/text'
 
 const PER_ROW = 4
+
+/** What the picker says it does: plain words, or a verb and the session it is done to. */
+export type PickerHeading = string | { verb: 'Move' | 'Open'; name: string }
 
 interface Props {
   anchor: DOMRect
   /** `place`: each zone is a target. `layout`: each thumbnail is one. */
   mode: 'place' | 'layout'
-  heading: string
+  heading: PickerHeading
   current: PresetId
   onPick: (preset: PresetId, zone: number) => void
   onClose: () => void
@@ -96,7 +101,7 @@ export function LayoutPicker({
       className="layout-picker"
       testId="layout-picker"
       data-mode={mode}
-      label={heading}
+      label={typeof heading === 'string' ? heading : `${heading.verb} “${clip(heading.name, 80)}” here`}
       // It moves focus itself, and a hover-opened picker has no focused control to return to.
       restoreFocus={false}
       style={pos ?? { visibility: 'hidden', left: 0, top: 0 }}
@@ -107,7 +112,9 @@ export function LayoutPicker({
       onMouseDown={(e) => { e.stopPropagation() }}
       onKeyDown={onKeyDown}
     >
-      <div className="layout-picker-heading">{heading}</div>
+      <div className="layout-picker-heading">
+        {typeof heading === 'string' ? heading : <>{heading.verb} <NameText text={`“${heading.name}”`} /> here</>}
+      </div>
       <div className="layout-picker-grid">
         {PRESETS.map((p) => {
           const zones = Array.from({ length: capacity(p.id) }, (_, i) => i)

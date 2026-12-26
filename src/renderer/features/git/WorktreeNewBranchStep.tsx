@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
 import { focusAskedFor } from '../../ui/focusUnlessTyping'
+import { NameText } from '../../ui/NameText'
 
 interface Props {
   branchName: string
@@ -33,7 +34,7 @@ export function WorktreeNewBranchStep(
         onChange={(e) => { onBranchName(e.target.value) }}
       />
       <p className="new-worktree-hint">
-        {branchProblem ?? `From ${from ?? 'the current HEAD'}`}
+        {branchProblem ?? <>From <NameText text={from ?? 'the current HEAD'} /></>}
       </p>
       <div className="modal-actions">
         <button type="button" className="btn" onClick={onBack}>Back</button>

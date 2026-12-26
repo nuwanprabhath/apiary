@@ -40,6 +40,6 @@ export async function collapse(pane: HTMLElement): Promise<void> {
 /** Says the tab `key` is `status`, as main's activity broadcast would. */
 export function markStatus(fake: FakeApiary, key: string, status: 'running' | 'waiting'): void {
   const others = fake.state.tabs.filter((t) => t.key !== key)
-  fake.state.tabs = [...others, { windowNumber: THIS_WINDOW.number, key, view: 'transcript', status, label: null }]
+  fake.state.tabs = [...others, { windowNumber: THIS_WINDOW.number, key, view: 'transcript', status, provider: 'claude', label: null }]
   fake.emit('activeTabsChanged')
 }

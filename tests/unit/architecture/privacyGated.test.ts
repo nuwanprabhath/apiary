@@ -30,6 +30,7 @@ const SITES: Site[] = [
   { id: 'pipeline poll', file: 'src/main/proactive/watchers/pipelines.ts', feature: 'gitlabWatching', start: 'await this.d.queue.pipelines(', gate: 'this.d.allowed()' },
   { id: 'presence probe', file: 'src/main/app/proactiveProbes.ts', feature: 'presenceDetection', start: 'powerMonitor.getSystemIdleTime()', gate: "gate.allows('presenceDetection')" },
   { id: 'action log', file: 'src/main/proactive/actionLog.ts', feature: 'learningFromActions', start: 'this.store.updateActions(', gate: 'this.allowed()' },
+  { id: 'helpers reading Antigravity', file: 'src/main/providers/helperAccess.ts', feature: 'helpersReadAntigravity', start: 'return consented', gate: "allows('helpersReadAntigravity')" },
   { id: 'linux dictionaries', file: 'src/main/spelling/spellingService.ts', feature: 'spellDictionaries', start: 'setSpellCheckerLanguages([resolved])', gate: 'this.held()' },
 ]
 

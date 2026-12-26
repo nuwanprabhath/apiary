@@ -3,7 +3,8 @@
 The bar along the bottom of the window (`status-bar`), left to right: window buttons, the activity
 indicator, the residents' badges, and at the right end the plugins' items (`status-item-<plugin>-<id>`):
 the Claude usage item (5-hour and weekly limits) and `status-item-remote-clients-connected` ("N remote"
-while remote windows are connected; `remote-clients` is the Settings row, not the bar item).
+while remote windows are connected; `remote-clients` is the Settings row, not the bar item), and, while
+Antigravity is on, `status-item-antigravity-usage-usage`.
 
 ## Sub-features
 
@@ -29,6 +30,8 @@ while remote windows are connected; `remote-clients` is the Settings row, not th
 
 - With two windows or more, each `window-button` has `data-activity` and a `.status-dot` while a tab in
   that window runs or waits (not for a background command).
+- Antigravity's item reads "<group> N% (reset time)", or "Antigravity: unavailable", from `agy usage`: no
+  consent is asked. With two providers' meters each carries a `.provider-badge`; under 700 px they read "N%".
 
 ## How to get to it (user POV)
 

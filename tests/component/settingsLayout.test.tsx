@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser'
 import { DAYLIGHT_MODES } from '@shared/theme/state'
 import { SECTION_GROUPS, SECTIONS } from '../../src/renderer/features/settings/registry'
 import { must } from './must'
+import { AGY_ON, arrangeProviders } from './providersKit'
 import { renderApp } from './renderApp'
 import { until } from './helpers'
 import type { FakeApiary } from './fakeApiary'
@@ -11,7 +12,8 @@ const el = (testId: string): HTMLElement | null => document.querySelector<HTMLEl
 const activeSection = (): string | undefined => must(document.querySelector<HTMLElement>('.settings-nav-item[data-active="true"]')).dataset.testid
 
 async function openSettings(): Promise<FakeApiary> {
-  const { fake } = await renderApp()
+  // Providers is a section only once there is a second one to choose.
+  const { fake } = await renderApp({}, (f) => { arrangeProviders(f, { antigravity: AGY_ON }) })
   fake.emit('openSettingsDialog')
   await until(() => document.querySelector('.settings-nav-item[data-active="true"]') !== null)
   // Measured where it comes to rest, not while it arrives.

@@ -49,7 +49,7 @@ html[data-material="glass"] :is(.sidebar-frame, .sidebar-rail, .session-card)::a
 /* The status bar is part of the window, not a pane: no line, the light runs under it. */
 html[data-material="glass"] .status-bar { box-shadow: none; }
 /* Whatever floats is solid: it lies over text, which a see-through tint let show behind its own. */
-html[data-material="glass"] :is(.modal, .context-menu, .chat-command-menu, .git-menu, .hover-card, .info-card, .notification, .layout-picker, .branch-switcher, .find-bar, .chat-sticky-prompt, .chat-jump, .chat-aside, .chat-mcp, .ref-copy) {
+html[data-material="glass"] :is(.modal, .modal-actions:not(.settings-foot), .context-menu, .chat-command-menu, .git-menu, .hover-card, .info-card, .notification, .layout-picker, .branch-switcher, .find-bar, .chat-sticky-prompt, .chat-jump, .chat-aside, .chat-mcp, .ref-copy) {
   background: var(--bg-popover);
 }
 html[data-material="glass"] .chat-jump:hover { background: linear-gradient(var(--control-bg-hover), var(--control-bg-hover)), var(--bg-popover); }

@@ -5,7 +5,11 @@ import { focusAskedFor } from '../../ui/focusUnlessTyping'
 import { nextIndex } from '../../ui/useRovingList'
 import { useEscape } from '../../ui/useEscape'
 import { useOutsideDismiss } from '../../ui/useOutsideDismiss'
-import type { SessionTabView } from './paneTypes'
+import { useSeveralProviders } from '../../state/providersStore'
+import { ProviderBadge } from '../../ui/ProviderBadge'
+import { useWorkspaceSelector } from '../workspace'
+import { type SessionTabView, tabProvider } from './paneTypes'
+import { tooltip } from '@shared/text'
 
 /** More tabs than this and the menu gets a filter field. */
 const FILTER_ABOVE = 8
@@ -88,6 +92,8 @@ interface RowProps {
 
 function TabListRow(p: RowProps): JSX.Element {
   const { tab } = p
+  const several = useSeveralProviders()
+  const provider = useWorkspaceSelector((s) => tabProvider(s, tab.key))
   return (
     <div className="tab-list-item" data-testid="tab-list-item" data-highlighted={p.highlighted}>
     <button
@@ -101,7 +107,7 @@ function TabListRow(p: RowProps): JSX.Element {
       data-drop-after={p.dropAfter}
       aria-current={p.active ? 'true' : undefined}
       draggable={p.draggable}
-      title={tab.label}
+      title={tooltip(tab.label)}
       onClick={() => p.onChoose(tab.key)}
       onMouseMove={() => p.onHighlight(tab.key)}
       onDragStart={(e) => {
@@ -114,6 +120,7 @@ function TabListRow(p: RowProps): JSX.Element {
       onDragEnd={p.onDragEnd}
     >
       <span className="tab-list-mark"><StatusMark tab={tab} /></span>
+      {several && <ProviderBadge provider={provider} />}
       <span className="tab-list-title" data-testid="tab-list-title">{tab.label}</span>
       {tab.hint !== undefined && <span className="tab-list-hint">{tab.hint}</span>}
     </button>

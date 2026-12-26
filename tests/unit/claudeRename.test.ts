@@ -1,7 +1,8 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { composerIsEmpty, sanitizeTitle, renameInClaude, renameTerminalInClaude } from '../../src/main/claude/claudeRename'
+import { composerIsEmpty, sanitizeTitle, renameInClaude, renameTerminalInClaude, type RenameDeps } from '../../src/main/claude/claudeRename'
+import { log } from '../../src/main/log/logger'
 import { renderScreen } from '../../src/main/pty/screen'
 import type { PtySessionInfo } from '@shared/api'
 
@@ -57,7 +58,7 @@ describe('renameInClaude', () => {
       sessions: () => ({ 'new:a': info({ status }) }),
       screen: () => idleScreen,
       write: (_id, d) => { written.push(d) },
-      isAlive: () => true,
+      isAlive: () => true, providerOf: () => 'claude',
       sleep: async () => { polls += 1; if (polls === 3) status = atPrompt },
     }, 's1', 'fork: Parent', 10_000, 10)
     expect(outcome).toBe('renamed')
@@ -71,7 +72,7 @@ describe('renameInClaude', () => {
       sessions: () => ({ p: info() }),
       screen: () => promptScreen,
       write: (_id, d) => { written.push(d) },
-      isAlive: () => true,
+      isAlive: () => true, providerOf: () => 'claude',
       sleep: async () => {},
     }, 's1', 'New name', 50, 10)
     expect(outcome).toBe('never-idle')
@@ -81,7 +82,7 @@ describe('renameInClaude', () => {
   it('does nothing for a session with no terminal running', async () => {
     const outcome = await renameInClaude({
       sessions: () => ({ p: info({ sessionId: 'other' }) }),
-      screen: () => '', write: () => { throw new Error('must not type') }, isAlive: () => true,
+      screen: () => '', write: () => { throw new Error('must not type') }, isAlive: () => true, providerOf: () => 'claude',
     }, 's1', 'New name')
     expect(outcome).toBe('not-running')
   })
@@ -100,7 +101,7 @@ describe('renameTerminalInClaude', () => {
       sessions: () => forkPty,
       screen: () => idleScreen,
       write: (id, d) => { written.push([id, d]) },
-      isAlive: () => true,
+      isAlive: () => true, providerOf: () => 'claude',
       sleep: async () => {},
     }, 'new:4c870d2d', 'paratoo allure setup stage fixes', 50, 10)
     expect(outcome).toBe('renamed')
@@ -110,8 +111,28 @@ describe('renameTerminalInClaude', () => {
   it('does nothing for a terminal Claude has reported no session for', async () => {
     const outcome = await renameTerminalInClaude({
       sessions: () => ({}),
-      screen: () => '', write: () => { throw new Error('must not type') }, isAlive: () => true,
+      screen: () => '', write: () => { throw new Error('must not type') }, isAlive: () => true, providerOf: () => 'claude',
     }, 'new:unknown', 'Name')
     expect(outcome).toBe('not-running')
+  })
+})
+
+describe('a terminal of a provider that cannot be renamed', () => {
+  const deps = (written: string[]): RenameDeps => ({
+    sessions: () => ({ 'new:a': { sessionId: 's1', name: 'n', nameIsUser: false, status: 'idle' } }),
+    providerOf: () => 'antigravity',
+    screen: () => `${'─'.repeat(20)}\n❯ `,
+    write: (_id, data) => { written.push(data) },
+    isAlive: () => true,
+    sleep: async () => {},
+  })
+
+  it('refuses in a plain sentence and types nothing, by session and by terminal', async () => {
+    const logged = vi.spyOn(log, 'info')
+    const written: string[] = []
+    expect(await renameInClaude(deps(written), 's1', 'New name')).toBe('unsupported')
+    expect(await renameTerminalInClaude(deps(written), 'new:a', 'New name')).toBe('unsupported')
+    expect(written).toEqual([])
+    expect(logged).toHaveBeenCalledWith('rename', 'Antigravity cannot be renamed from Apiary', { ptyId: 'new:a' })
   })
 })

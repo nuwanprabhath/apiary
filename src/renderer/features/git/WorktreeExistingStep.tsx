@@ -1,6 +1,6 @@
 import { type JSX, useRef } from 'react'
 import type { FolderWorktree } from '@shared/domain/git'
-import { lastPathSegment } from '@shared/text'
+import { lastPathSegment, tooltip } from '@shared/text'
 import { BRANCH_ROW_SELECTOR } from './branchRows'
 import { useRovingList } from '../../ui/useRovingList'
 import { focusAskedFor } from '../../ui/focusUnlessTyping'
@@ -49,7 +49,7 @@ export function WorktreeExistingStep({ worktrees, total, query, busy, onQuery, o
             <button
               className="branch-switcher-row"
               data-testid="existing-worktree-row"
-              title={w.path}
+              title={tooltip(w.path)}
               disabled={busy}
               onClick={() => { onPick(w.path) }}
             >

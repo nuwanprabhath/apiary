@@ -1,11 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { asSessionId } from '@shared/domain/ids'
+import type { PurgeRequest } from '@shared/domain/privacy'
 import { buildServices } from '../../fixtures/buildService'
 import { makeSession } from '../../fixtures/makeSession'
 import type { Services } from '../../../src/main/app/servicesContainer'
+import { journalPurgeTarget, journalFilesIn } from '../../../src/main/privacy/retentionSweeper'
+import { createPurgeService } from '../../../src/main/privacy/purgeService'
+import { createSessionJournal } from '../../../src/main/providers/journal/journal'
+
+const NOTHING: PurgeRequest = {
+  searchIndex: false, digests: false, logs: false, residentHistory: false, slackMessages: false,
+  pastedImages: false, scheduledLogs: false, sessionMetadata: false, proactiveData: false,
+}
 
 const SIDS = [asSessionId('22222222-2222-4222-8222-222222222222'), asSessionId('33333333-3333-4333-8333-333333333333')]
 const topic = { title: 'Zebra', summary: 'quokka migration', keywords: ['quokka'], refs: [], startLine: 1, endLine: 2 }
@@ -54,5 +63,33 @@ describe('purging the derived stores', () => {
     }
     expect(existsSync(sentinel)).toBe(true)
     expect(existsSync(join(home, '.claude', 'projects', '-w'))).toBe(true)
+  })
+})
+
+describe('erasing the journals of non-Claude chats', () => {
+  it('erasing journals keeps Claude\'s sessions', async () => {
+    const dir = join(home, 'journals')
+    const journal = createSessionJournal({ root: join(dir, 'antigravity'), now: Date.now, textReplaced: () => {}, updateEngine: () => {} })
+    const sessionId = asSessionId('44444444-4444-4444-8444-444444444444')
+    await journal.create({ sessionId, cwd: workdir, title: 'Zebra', startedAtMs: Date.now() })
+    await journal.append(sessionId, [{ uuid: 'u1', role: 'user', timestampMs: Date.now(), isSidechain: false, blocks: [{ type: 'text', text: 'a wombat' }] }])
+    const before = await built.service.searchSessions('quokka')
+    const purge = createPurgeService({
+      roots: [home],
+      targets: {
+        searchIndex: null, digests: null, logs: null, residentHistory: null, slackMessages: null, pastedImages: null,
+        scheduledLogs: null, sessionMetadata: null, proactiveData: null,
+        providerJournals: journalPurgeTarget({ dir, isOpen: () => false, isLoading: () => false, trim: ({ id }) => journal.trim(id) }, async () => {}),
+      },
+    })
+
+    const result = await purge.purge({ ...NOTHING, providerJournals: true })
+
+    expect(result.failed).toEqual([])
+    expect(result.removedBytes).toBeGreaterThan(0)
+    const [file] = journalFilesIn(dir)
+    expect(readFileSync(file?.file ?? '', 'utf8')).not.toContain('wombat')
+    expect(await built.service.searchSessions('quokka')).toEqual(before)
+    expect(existsSync(sentinel)).toBe(true)
   })
 })

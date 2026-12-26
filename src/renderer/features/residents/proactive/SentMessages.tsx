@@ -3,6 +3,7 @@ import type { SessionId } from '@shared/domain/ids'
 import type { RegentMessage } from '@shared/domain/regentMessages'
 import { formatMessageTime } from '@shared/time'
 import { useOpenSession } from '../../workspace'
+import { tooltip } from '@shared/text'
 
 /** What became of a message, in a person's words. */
 function whatBecame({ state, why }: RegentMessage): string {
@@ -22,7 +23,7 @@ function Message({ message, open }: { message: RegentMessage; open: (sessionId: 
       <header className="proactive-entry-title">
         {title === null
           ? <span className="proactive-entry-kind">A session no longer in Apiary</span>
-          : <button type="button" className="proactive-entry-session" title={title} onClick={() => { open(sessionId) }}>{title}</button>}
+          : <button type="button" className="proactive-entry-session" title={tooltip(title)} onClick={() => { open(sessionId) }}>{title}</button>}
       </header>
       <p className="proactive-meta">
         <span className="proactive-offer-state" data-failed={message.state === 'notReceived' || message.state === 'refused'}>{whatBecame(message)}</span>

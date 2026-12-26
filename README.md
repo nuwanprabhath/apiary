@@ -24,6 +24,9 @@ pick it up where it left off, and work on several side by side, even on another 
   lists, so last month's session is a few keystrokes away.
 - **Pick up where you left off.** Resume any session in its own working directory, in a terminal or
   as a chat. Both drive the same `claude --resume`, so the transcript stays the one record.
+- **More than one agent.** Switch on Google Antigravity in Settings → Providers and its sessions sit
+  beside Claude's, in chats and terminals. Hand a conversation from one to the other with a note you
+  can edit first, for when a limit is reached.
 - **Several at once.** Tabs, layouts of up to four panes, windows of their own, and a shell beside
   every session.
 - **Your work machine, from home.** Open the Apiary on another computer over SSH or Tailscale, the

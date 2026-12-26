@@ -18,6 +18,7 @@ After an update restarts Apiary it can resume the sessions it cut off. Source: `
   with background tasks, scheduled jobs or a waiting question) and `setting-update-resume-after-crash`
   (off by default). Settings search finds the first by "resume" or "scheduled jobs".
 - An installer Apiary downloaded and no longer needs is deleted (`installerCleanup.ts`).
+- Scheduled jobs are carried on for Claude's sessions only. On a Mac an old installer's mounted image is ejected.
 
 ## How to get to it (user POV)
 

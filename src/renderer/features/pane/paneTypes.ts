@@ -1,5 +1,6 @@
-import type { PtyId } from '@shared/domain/ids'
+import type { ProviderId, PtyId } from '@shared/domain/ids'
 import type { ActivityStatus } from '@shared/activity'
+import type { WorkspaceState } from '../workspace'
 /** Everything a pending (not yet resolved) new session needs to render as a tab. */
 /** `inChat`: opens on its Chat tab, a first-message box over the terminal (`PendingSession.inChat`). */
 export interface PendingTabInfo { ptyId: PtyId; cwd: string; label: string; inChat: boolean }
@@ -14,4 +15,9 @@ export interface SessionTabView {
   activity: ActivityStatus
   /** The branch, else the folder's name, shown beside the title in the tab list; absent when unknown. */
   hint?: string
+}
+
+/** The agent behind a tab, by its key; Claude until the window knows the session. */
+export function tabProvider(state: WorkspaceState, key: string): ProviderId {
+  return state.openSessions.get(key)?.provider ?? state.pending.get(key)?.provider ?? 'claude'
 }

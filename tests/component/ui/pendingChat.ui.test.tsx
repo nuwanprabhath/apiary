@@ -1,5 +1,5 @@
-import { describe, it } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { describe, expect, it } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
 import { renderApp } from '../renderApp'
 import { until } from '../helpers'
 import { reviewUi } from './review'
@@ -20,5 +20,8 @@ describe('UI: a new session that opens in the chat', () => {
     await userEvent.click(plusOfWorkA())
     await until(() => document.querySelector('[data-testid="pending-chat"]') !== null)
     await reviewUi('pending chat first message')
+    await userEvent.type(page.getByTestId('pending-chat-input'), 'Hello there{Enter}')
+    await expect.element(page.getByTestId('pending-chat-help')).toMatchTextContent('Sent.')
+    await reviewUi('pending chat sent')
   })
 })

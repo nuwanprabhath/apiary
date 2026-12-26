@@ -43,6 +43,20 @@ export const SANCTIONED = [
       'They own the timeout, the `error` listener, process-group kill and `--` before positional text, which every hand-rolled spawn here has missed at least once.',
   },
   {
+    name: 'agy-acp-via-acp-process',
+    kind: 'syntax',
+    files: MAIN,
+    selectors: [
+      "ArrayExpression > Literal[value='acp']",
+      'Literal[value=/\\bagy acp\\b/]',
+      'TemplateElement[value.raw=/\\bagy acp\\b/]',
+    ],
+    allow: ['src/main/providers/acp/acpProcess.ts'],
+    description: '`agy acp` is started in one place.',
+    message:
+      'Start `agy acp` only through src/main/providers/acp/acpProcess.ts, which gives it the login shell, its own process scope and an environment with no Claude value in it.',
+  },
+  {
     name: 'no-raw-state-write',
     kind: 'import',
     files: MAIN,
@@ -116,7 +130,7 @@ export const SANCTIONED = [
     allow: ['src/main/ipc/registrar.ts', 'src/main/ipc/handlers/theme.ts'],
     description: 'Only the registrar touches ipcMain.',
     message:
-      'Declare the channel in src/shared/ipc/contract.ts and add its handler in src/main/ipc/handlers/<domain>.ts. ' +
+      'Declare the channel in src/shared/ipc/contract/<area>.ts (`npm run new -- ipc <name> --group <area>`) and add its handler in src/main/ipc/handlers/<domain>.ts. ' +
       'The registrar validates arguments, checks the sender and logs failures; a raw ipcMain listener skips all three.',
   },
   {
@@ -155,6 +169,17 @@ export const SANCTIONED = [
       'Build long-lived objects in `createContainer` (src/main/app/container.ts), or in your subsystem\'s own ' +
       '`src/main/app/<name>Container.ts` factory that createContainer calls (as knowledgeContainer.ts is), and inject them. ' +
       'An object built inside a service cannot be replaced in a test and gets built twice when a second caller copies the pattern (ClaudeProjectsSource was).',
+  },
+  {
+    name: 'one-journal-writer',
+    kind: 'syntax',
+    files: MAIN,
+    selectors: ["CallExpression[callee.name='createSessionJournal']"],
+    allow: ['src/main/app/providersContainer.ts'],
+    description: "Apiary's journals of other agents' conversations have one writer.",
+    message:
+      'Use `service.conversations` (`trim`, `ensureText`, src/main/providers/conversationSync.ts), which owns the one journal writer. ' +
+      'A second writer has its own queue and knows nothing of a load under way: an erase through one was undone when the load wrote its text back.',
   },
   {
     name: 'credentials-behind-consent',
@@ -488,6 +513,20 @@ export const SANCTIONED = [
     message:
       'Ask the question you mean with `isReplying`, `isAtPrompt` or `isCutOffByStop` from @shared/domain/pty. ' +
       '`shell` is a turn that is over with a command still running: read as busy, it kept the working animation going for hours and held a rename until the command ended.',
+  },
+  {
+    name: 'title-via-session-title',
+    kind: 'syntax',
+    files: SRC,
+    selectors: [
+      "MemberExpression[property.name='firstPrompt']:not(Property[key.name='firstPrompt'] > MemberExpression)",
+      "ObjectPattern > Property[key.name='firstPrompt']",
+    ],
+    allow: ['src/shared/sessionTitle.ts', 'src/main/sessions/handover.ts'],
+    description: "A session's first prompt becomes its title in one place.",
+    message:
+      'Name a session with `sessionTitle(session)` from @shared/sessionTitle, which answers one bounded line. ' +
+      'A first prompt is a whole message: used as a title it filled the window from the layout picker and pushed the Remove dialog\'s buttons off the screen.',
   },
   {
     name: 'untrusted-fence-via-helper',

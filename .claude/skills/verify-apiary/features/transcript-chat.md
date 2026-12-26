@@ -11,7 +11,7 @@ streams in with tool calls and permission prompts, without starting a terminal.
 - A message Regent sent into the session starts `[From Regent]` and is labelled `from-regent` ("From
   Regent"); a person typing that prefix gets `[From Regent?]` and no label
   (`src/shared/domain/chat.ts`). Regent's message to a session whose terminal is busy is pasted into
-  the terminal at once (Claude takes it when its turn ends). Every session's claude also has the `escalate_to_regent` tool
+  the terminal at once (Claude takes it when its turn ends). Every Claude session also has the `escalate_to_regent` tool
   ([playbooks.md](playbooks.md)); the stand-in never calls it.
 - Timeline (`chat-timeline`, `chat-user`, `chat-text`, `chat-tool` with `data-status`,
   `chat-permission`, `chat-permission-allow`, `chat-streaming`, `chat-queued`). Every message has a
@@ -19,7 +19,7 @@ streams in with tool calls and permission prompts, without starting a terminal.
 - Model and effort (`composer-model-pill` opens `composer-model-menu`, the effort row
   `composer-effort` with `composer-effort-<level>`).
 - Folding the box (`composer-collapse`, `aria-expanded`; while folded the textarea is gone and
-  `composer-peek` shows "Message Claude…" or the draft's first line, and unfolds with focus in it).
+  `composer-peek` shows "Message <agent>…" or the draft's first line, and unfolds with focus in it).
 - "Open in VS Code" in the "/" menu's Actions group (below), shown only when VS Code is available
   and the folder exists; it calls `openInVsCode` for the session.
 - History: Up on the box's first line recalls the previous message sent to the session (from its
@@ -96,6 +96,10 @@ streams in with tool calls and permission prompts, without starting a terminal.
   limit shows `auto-continue-pending` ("Limit reached — continues at …") with `auto-continue-cancel`;
   reaching that needs Claude Code's limit line (the Docker bed `npm run test:autocontinue`, or
   `tests/component/autoContinue.test.tsx`).
+- In an Antigravity chat ([providers.md](providers.md)) there is no `/btw`, `/mcp`, `/login`, account pill, auto
+  continue, playbooks chip or `chat-queued-send-btn`, and its terminal's questions and notices are not read.
+- How a turn ended when it did not end well: `chat-turn-ending`; a long silence: `chat-quiet` with
+  `chat-quiet-stop`; `chat-error` reads "<agent> stopped: …", with `chat-continue-new` when the conversation is gone.
 
 ## How to get to it (user POV)
 

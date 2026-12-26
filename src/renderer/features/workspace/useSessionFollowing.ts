@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import type { SessionNode } from '@shared/types'
 import { treeStore } from '../../state/treeStore'
 import { usePtySessions } from '../../state/ptySessionsStore'
-import { flattenTree, findNewSessionByCwd } from '@shared/treeWalk'
+import { flattenTree, findNewClaudeSessionByCwd } from '@shared/treeWalk'
 import { useWorkspace } from './useWorkspaceSelector'
 import { useWorkspaceDispatch } from './workspaceContext'
 import { background } from '../../state/policy'
@@ -46,8 +46,10 @@ export function useSessionFollowing(): void {
           // Claude says which session this pty is on; the effect below rekeys it exactly. Guessing
           // from the folder as well could pick a different session and claim it first.
           if (ptySessions[ptyId] !== undefined) continue
+          // Main matches another agent's terminal to its conversation, and answers through `ptySessions`.
+          if (info.provider !== 'claude') continue
           const exclude = new Set([...info.knownSessionIds, ...claimed, ...ptyOverrides.keys()])
-          const found = findNewSessionByCwd(nodes, info.cwd, exclude)
+          const found = findNewClaudeSessionByCwd(nodes, info.cwd, exclude)
           if (!found) continue
           claimed.add(found.sessionId)
           // A rename typed while pending (PendingSession.titleOverride) had nothing to persist

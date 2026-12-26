@@ -1,17 +1,15 @@
-import { type JSX, useEffect, useState } from 'react'
-import { spellingLanguages } from '../../../state/spelling'
-import type { SettingsDraft } from '../../../state/settingsStore'
+import type { JSX } from 'react'
 import { SettingGroup, SettingRow } from '../../../ui/SettingRows'
 import { CheckboxSetting } from '../fields/CheckboxSetting'
 import { RemoteAccessSetting } from './RemoteAccessSetting'
 import { isLinux } from '../../../ui/platform'
-import { saveInstantSetting } from '../../../state/settingsStore'
-import { surface } from '../../../state/policy'
 import { OpenAtLoginSetting } from './OpenAtLoginSetting'
 import { AutoContinueSetting } from './AutoContinueSetting'
+import { type DraftEdit, draftSwitch } from '../controls/draftFields'
+import { ProofingLanguageSelect } from '../controls/ProofingLanguageSelect'
 
 export function GeneralSection(
-  { draft, patch, machineHost }: { draft: SettingsDraft; patch: (fields: Partial<SettingsDraft>) => void; machineHost: string | null },
+  { draft, patch, machineHost }: DraftEdit & { machineHost: string | null },
 ): JSX.Element {
   return (
     <>
@@ -47,32 +45,23 @@ export function GeneralSection(
   )
 }
 
-type GroupProps = { draft: SettingsDraft; patch: (fields: Partial<SettingsDraft>) => void }
-
-function ChatGroup({ draft, patch }: GroupProps): JSX.Element {
+function ChatGroup({ draft, patch }: DraftEdit): JSX.Element {
   return (
     <SettingGroup title="Chat">
       <CheckboxSetting
-        testId="setting-transcript-chat"
-        checked={draft.transcriptChat}
-        onChange={(checked) => { patch({ transcriptChat: checked }) }}
+        {...draftSwitch('transcriptChat', { draft, patch })}
         label="Run sessions as a chat, like the VS Code extension"
         help="Messages sent from a session&apos;s Chat tab stream their replies there, and tools ask for permission there. A session runs as a chat or in its terminal, not both: opening its terminal stops the chat, and the conversation carries on where it was."
         dependent={(
           <CheckboxSetting
-            testId="setting-new-sessions-in-chat"
-            checked={draft.newSessionsInChat}
-            disabled={!draft.transcriptChat}
-            onChange={(checked) => { patch({ newSessionsInChat: checked }) }}
+            {...draftSwitch('newSessionsInChat', { draft, patch })}
             label="Open new sessions in the chat"
             help="A session started with + opens on its Chat tab instead of its terminal, and your first message starts it."
           />
         )}
       />
       <CheckboxSetting
-        testId="setting-hide-tool-call-io"
-        checked={draft.hideToolCallIo}
-        onChange={(checked) => { patch({ hideToolCallIo: checked }) }}
+        {...draftSwitch('hideToolCallIo', { draft, patch })}
         label="Hide tool calls in the chat"
         help="Leaves out the boxes showing what Claude ran and what came back. This is where each Chat tab starts; its own &quot;Hide tool calls&quot; switch changes only what you are looking at."
       />
@@ -81,54 +70,32 @@ function ChatGroup({ draft, patch }: GroupProps): JSX.Element {
   )
 }
 
-function WindowsGroup({ draft, patch }: GroupProps): JSX.Element {
+function WindowsGroup({ draft, patch }: DraftEdit): JSX.Element {
   return (
     <SettingGroup title="Windows">
       <CheckboxSetting
-        testId="setting-confirm-close-window"
-        checked={draft.confirmCloseWindowWithTabs}
-        onChange={(checked) => {
-          patch({ confirmCloseWindowWithTabs: checked })
-          surface(saveInstantSetting({ confirmCloseWindowWithTabs: checked }), 'Could not save the setting')
-        }}
+        {...draftSwitch('confirmCloseWindowWithTabs', { draft, patch })}
         label="Ask before closing a window with more than one tab"
         help="When you close it by its X, as a browser does. File → Reopen Closed Window brings it back either way."
       />
       <CheckboxSetting
-        testId="setting-system-title-bar"
-        checked={draft.systemTitleBar}
-        onChange={(checked) => { patch({ systemTitleBar: checked }) }}
+        {...draftSwitch('systemTitleBar', { draft, patch })}
         label="Use the system title bar"
         help="In place of Apiary&apos;s own title bar and menus, for a window manager that does not get on with them. Applies to windows opened after the change; restart Apiary to apply it to this one."
       />
-      {isLinux() && <XWaylandSetting checked={draft.linuxXWayland} onChange={(checked) => { patch({ linuxXWayland: checked }) }} />}
+      {isLinux() && <XWaylandSetting draft={draft} patch={patch} />}
     </SettingGroup>
   )
 }
 
-function ComputerGroup({ draft, patch }: GroupProps): JSX.Element {
-  const [languages, setLanguages] = useState<string[]>([])
-  useEffect(() => { void spellingLanguages().then(setLanguages) }, [])
-  // A saved language this machine no longer has stays listed, so the select shows what is saved.
-  const saved = draft.proofingLanguage
-  const proofingOptions = saved === 'system' || languages.includes(saved) ? languages : [...languages, saved]
+function ComputerGroup({ draft, patch }: DraftEdit): JSX.Element {
   return (
     <SettingGroup title="This computer">
-      <OpenAtLoginSetting checked={draft.openAtLogin} onChange={(checked) => { patch({ openAtLogin: checked }) }} />
+      <OpenAtLoginSetting draft={draft} patch={patch} />
       <SettingRow
         as="label" label="Proofing language"
         help="The dictionary for spelling underlines and suggestions, from when you save. No effect on macOS, which uses the languages in System Settings."
-        control={(
-          <select
-            className="theme-model"
-            data-testid="proofing-language-select"
-            value={saved}
-            onChange={(e) => { patch({ proofingLanguage: e.target.value }) }}
-          >
-            <option value="system">Follow the system language</option>
-            {proofingOptions.map((code) => <option key={code} value={code}>{code}</option>)}
-          </select>
-        )}
+        control={<ProofingLanguageSelect draft={draft} patch={patch} />}
       />
     </SettingGroup>
   )
@@ -148,12 +115,10 @@ function RemoteAccessReadOnly({ host, on }: { host: string; on: boolean }): JSX.
 }
 
 /** Linux on a Wayland desktop: run through XWayland, so windows come back on their own monitors. */
-function XWaylandSetting({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }): JSX.Element {
+function XWaylandSetting(edit: DraftEdit): JSX.Element {
   return (
     <CheckboxSetting
-      testId="setting-linux-xwayland"
-      checked={checked}
-      onChange={onChange}
+      {...draftSwitch('linuxXWayland', edit)}
       label="Bring windows back on their own monitors (XWayland)"
       help="On a Wayland desktop apps cannot place their windows, so they would all come back on one screen. Through XWayland each returns where it was, at its size, maximised if it was. Text can look slightly soft with fractional scaling, and keys can repeat on their own when the desktop is busy. Off, Apiary runs as a Wayland app. Applies the next time Apiary starts."
     />

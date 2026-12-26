@@ -120,6 +120,20 @@
   .chat-model-effort { display: none; }
   .chat-model-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+/* The agent chip keeps its badge; its name goes with the playbooks label. Its menu hangs from the
+   chip's left edge, the chip being near the row's start. */
+.chat-agent-button-badge { display: inline-flex; }
+.chat-agent-menu { left: 0; width: max-content; max-width: min(280px, 80vw); }
+@container (max-width: 520px) { .chat-agent .chat-mode-button > span { display: none; } }
+/* With the chip in it the narrowest row has no room left to give up, so there Send takes a second
+   line. A row with one agent has no chip and never wraps. */
+@container (max-width: 360px) { .composer-actions:has(> .chat-agent) > .composer-send { margin-top: var(--space-xs); } }
+.composer-actions:has(> .chat-agent) { flex-wrap: wrap; }
+/* Once it wraps, a button may stand anywhere in the row: its menu spans the box instead. */
+@container (max-width: 520px) {
+  .composer-actions:has(> .chat-agent) > .chat-mode { position: static; }
+  .composer-actions:has(> .chat-agent) .chat-menu:is(.chat-mode-menu, .chat-agent-menu) { left: 10px; right: 10px; width: auto; max-width: none; }
+}
 /* The fold button leads the row; the peek button takes the hint's place while the box is folded and
    shows the draft's first line, ending in an ellipsis. */
 .composer-collapse {
@@ -232,7 +246,10 @@
   position: fixed;
   z-index: var(--z-popover);
   min-width: 170px;
+  max-width: min(420px, calc(100vw - 16px));
 }
+/* Taller than the window it scrolls, except where a panel opens out of it, which scrolling would clip. */
+.context-menu-floating:not(:has(.context-menu-sub)) { max-height: calc(100vh - 16px); overflow-y: auto; }
 .context-menu {
   padding: var(--space-xs);
   background: var(--bg-panel);
@@ -259,7 +276,7 @@
 /* In a flyout, one line per item: a long label is cut with an ellipsis (its title has the whole of it). */
 .context-menu-flyout .context-menu-item { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* An item with a second line: the label, then what it is about, muted and on one line (its title has the whole of it). */
-.context-menu-label { display: block; }
+.context-menu-label { display: -webkit-box; }
 .context-menu-detail {
   display: block;
   max-width: 34em;
@@ -302,6 +319,9 @@
   position: fixed;
   z-index: var(--z-popover);
   max-width: 280px;
+  max-height: calc(100vh - 16px);
+  overflow: hidden;
+  overflow-wrap: anywhere;
   padding: var(--space-md) var(--space-ml);
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
@@ -392,7 +412,9 @@
 .hover-card {
   position: fixed;
   z-index: var(--z-popover);
-  max-width: 420px;
+  max-width: min(420px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow: hidden auto;
   padding: var(--space-md) var(--space-ml);
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
@@ -405,24 +427,15 @@
   flex-direction: column;
   gap: 2px;
 }
-/* A session with no title of its own is named by its first prompt, which can be a page long. */
-.hover-card-title {
-  font-weight: 600;
-  font-size: 13px;
-  display: -webkit-box;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-}
+.hover-card-title { --name-lines: 3; font-weight: 600; font-size: 13px; }
 /* The path wraps rather than ellipsizing: which worktree a session ran in is often the last
    segment, and that is precisely the end a single truncated line would drop. */
-.hover-card-path { color: var(--muted); word-break: break-all; flex: 1; min-width: 0; }
+.hover-card-path { --name-lines: 4; color: var(--muted); word-break: break-all; flex: 1; min-width: 0; }
 .hover-card-path-row { align-items: flex-start; }
 .hover-card-missing { color: var(--danger); }
 .hover-card-row { display: flex; gap: var(--space-sm); align-items: center; }
 .hover-card-label { color: var(--muted); min-width: 72px; }
-.hover-card-branch { color: var(--accent); word-break: break-all; }
+.hover-card-branch { --name-lines: 4; color: var(--accent); word-break: break-all; }
 .hover-card-open-vscode { margin-top: var(--control-gap); align-self: flex-start; }
 
 /* The note glyph beside a title, marking a session that has one. Muted rather than accented: it
@@ -439,13 +452,15 @@
 .session-note-mark svg { width: var(--icon-size-sm); height: var(--icon-size-sm); display: block; }
 .session-row[data-selected="true"] .session-note-mark { color: var(--text); }
 
-/* The note inside a hover card. Pre-wrapped so the lines someone typed survive, and capped so a
-   long note cannot grow the card past the window. */
+/* The note inside a hover card. Pre-wrapped so the lines someone typed survive, and cut
+   after six; the rest is in its tooltip and in the note's dialog. */
 .hover-card-note {
+  flex: none;
   white-space: pre-wrap;
-  max-height: 180px;
+  max-height: calc(6lh + var(--space-xs));
   overflow: hidden;
-  padding: var(--space-xs) var(--space-sm);
+  overflow-wrap: anywhere;
+  padding: var(--space-xs) var(--space-sm) 0;
   background: var(--hover);
   border-radius: var(--radius-sm);
 }
@@ -513,6 +528,8 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: 0 8px 24px var(--bg-overlay);
+  /* As wide as its pictures; the heading wraps in that. */
+  width: min-content;
 }
 .layout-picker-heading { color: var(--muted); font-size: 11px; margin: 0 2px 8px; }
 .layout-picker-grid { display: grid; grid-template-columns: repeat(4, 44px); gap: var(--control-padding-x); }

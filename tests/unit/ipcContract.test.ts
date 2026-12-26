@@ -286,6 +286,13 @@ describe('the IPC contract', () => {
       residentTickets: 'apiary:resident-tickets',
       residentTicketAction: 'apiary:resident-ticket-action',
       openSessionRequested: 'apiary:open-session-requested',
+      providersState: 'apiary:providers-state',
+      providersProbe: 'apiary:providers-probe',
+      providersChanged: 'apiary:providers-changed',
+      sessionHandover: 'apiary:session-handover',
+      sessionHandoverNote: 'apiary:session-handover-note',
+      sessionHandoverCancel: 'apiary:session-handover-cancel',
+      sessionSwitchProvider: 'apiary:session-switch-provider',
     })
   })
 

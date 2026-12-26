@@ -39,4 +39,18 @@ CREATE TABLE IF NOT EXISTS session_account (
   session_id TEXT PRIMARY KEY,
   account_id TEXT NOT NULL
 );
+
+-- The same for these two (\`store/providerStore.ts\`). \`session.provider\` is added by migration step 2, not here.
+CREATE TABLE IF NOT EXISTS session_link (
+  session_id      TEXT PRIMARY KEY,
+  from_session_id TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS session_engine (
+  session_id      TEXT PRIMARY KEY,
+  needs_load      INTEGER NOT NULL DEFAULT 1,
+  model           TEXT,
+  effort          TEXT,
+  permission_mode TEXT
+);
 `

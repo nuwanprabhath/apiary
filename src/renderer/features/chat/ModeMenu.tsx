@@ -1,14 +1,17 @@
-import type { JSX } from 'react'
-import { CHAT_PERMISSION_MODES, CHAT_PERMISSION_MODE_LABELS, type ChatPermissionMode } from '@shared/domain/chat'
+import { type JSX, use } from 'react'
+import { CHAT_PERMISSION_MODE_LABELS, type ChatPermissionMode } from '@shared/domain/chat'
+import { useProviderInfo } from '../../state/providersStore'
 import { BoltIcon, CheckIcon, CodeBracketsIcon, HandIcon, ScrollIcon } from '../../ui/icons'
 import { Menu } from '../../ui/Menu'
+import { AgentContext, useAgentName } from '../../ui/message/MessageRow'
 import { usePopover } from './usePopover'
 
+/** What each mode does, said after the agent's name. */
 const DESCRIPTIONS: Record<ChatPermissionMode, string> = {
-  manual: 'Claude will ask for approval before making each edit',
-  acceptEdits: 'Claude will make edits without asking first',
-  plan: 'Claude will explore the code and present a plan before editing',
-  auto: 'Claude will approve actions that pass a safety check and pause for anything risky',
+  manual: 'will ask for approval before making each edit',
+  acceptEdits: 'will make edits without asking first',
+  plan: 'will explore the code and present a plan before editing',
+  auto: 'will approve actions that pass a safety check and pause for anything risky',
 }
 
 /** The menu order the extension uses; `CHAT_PERMISSION_MODES` keeps its own for the protocol. */
@@ -30,6 +33,8 @@ function ModeIcon({ mode }: { mode: ChatPermissionMode | '' }): JSX.Element {
  */
 export function ModeMenu({ mode, onMode }: { mode: ChatPermissionMode | ''; onMode: (mode: ChatPermissionMode) => void }): JSX.Element {
   const { open, setOpen, root } = usePopover()
+  const agent = useAgentName()
+  const offered = useProviderInfo(use(AgentContext).provider).capabilities.chat?.permissionModes ?? []
   return (
     <div className="chat-mode" ref={root}>
       <button
@@ -39,7 +44,7 @@ export function ModeMenu({ mode, onMode }: { mode: ChatPermissionMode | ''; onMo
         data-mode={mode}
         aria-haspopup="menu"
         aria-expanded={open}
-        title={`${mode === '' ? 'Default' : CHAT_PERMISSION_MODE_LABELS[mode]}: how much Claude asks before it acts`}
+        title={`${mode === '' ? 'Default' : CHAT_PERMISSION_MODE_LABELS[mode]}: how much ${agent} asks before it acts`}
         aria-label={mode === '' ? 'Default' : CHAT_PERMISSION_MODE_LABELS[mode]}
         onClick={() => { setOpen(!open) }}
       >
@@ -49,7 +54,7 @@ export function ModeMenu({ mode, onMode }: { mode: ChatPermissionMode | ''; onMo
       {open && (
         <Menu className="chat-menu chat-mode-menu" testId="composer-mode-menu">
           <div className="chat-menu-heading">Modes</div>
-          {ORDER.filter((m) => CHAT_PERMISSION_MODES.includes(m)).map((m) => (
+          {ORDER.filter((m) => offered.includes(m)).map((m) => (
             <button
               key={m}
               type="button"
@@ -62,7 +67,7 @@ export function ModeMenu({ mode, onMode }: { mode: ChatPermissionMode | ''; onMo
               <span className="chat-menu-icon"><ModeIcon mode={m} /></span>
               <span className="chat-menu-option-text">
                 <span>{CHAT_PERMISSION_MODE_LABELS[m]}</span>
-                <span className="chat-menu-option-desc">{DESCRIPTIONS[m]}</span>
+                <span className="chat-menu-option-desc">{`${agent} ${DESCRIPTIONS[m]}`}</span>
               </span>
               {m === mode && <CheckIcon />}
             </button>

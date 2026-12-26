@@ -28,6 +28,8 @@ function buildSyntheticTree(): ProjectNode[] {
         isLive: false,
         cwdExists: true,
         note: null,
+        provider: 'claude',
+        continuedFrom: null,
       })
     }
     projects.push({

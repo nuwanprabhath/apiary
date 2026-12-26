@@ -97,6 +97,15 @@
    * recolours it. */
   --claude: #d97757;
 
+  /* Antigravity's working glyph, in its logo's hues. Each leans towards the text colour, so it
+   * darkens on a light theme and lightens on a dark one. */
+  --braille-red: color-mix(in srgb, #f4433c 80%, var(--text));
+  --braille-orange: color-mix(in srgb, #ff8a1f 78%, var(--text));
+  --braille-yellow: color-mix(in srgb, #e3a800 72%, var(--text));
+  --braille-green: color-mix(in srgb, #22a852 80%, var(--text));
+  --braille-blue: color-mix(in srgb, #2b83f6 80%, var(--text));
+  --braille-purple: color-mix(in srgb, #9a5cf0 80%, var(--text));
+
   /* Lift for anything that floats over the rest of the app (notifications, popovers). */
   --shadow-overlay: 0 1px 2px rgb(0 0 0 / 20%), 0 4px 10px rgb(0 0 0 / 20%), 0 16px 40px rgb(0 0 0 / 38%);
   --shadow-dialog: 0 2px 6px rgb(0 0 0 / 20%), 0 24px 72px rgb(0 0 0 / 48%);

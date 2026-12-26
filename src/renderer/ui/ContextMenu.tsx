@@ -8,6 +8,8 @@ import { CheckIcon, SubmenuArrowIcon } from './icons'
 import { InfoIcon } from './icons/InfoIcon'
 import { InfoCard } from './InfoCard'
 import type { ContextMenuItem } from './contextMenuItem'
+import { NameText } from './NameText'
+import { tooltip } from '@shared/text'
 
 interface Props {
   items: ContextMenuItem[]
@@ -115,12 +117,12 @@ function ContextMenuPanel({ items, onClose, testId, focusOnOpen, rootRef, style 
   )
 }
 
-function itemText(item: ContextMenuItem): JSX.Element | string {
-  if (item.detail === undefined) return item.label
+function itemText(item: ContextMenuItem): JSX.Element {
+  if (item.detail === undefined) return <NameText text={item.label} />
   return (
     <>
-      <span className="context-menu-label">{item.label}</span>
-      <span className="context-menu-detail" title={item.detail}>{item.detail}</span>
+      <NameText className="context-menu-label" text={item.label} />
+      <span className="context-menu-detail" title={tooltip(item.detail)}>{item.detail}</span>
     </>
   )
 }
@@ -176,7 +178,7 @@ function ContextMenuEntry({ item, open, onOpen, onClose, onInfo }: EntryProps): 
       aria-haspopup={submenu === null ? undefined : 'menu'}
       aria-expanded={submenu === null ? undefined : open}
       disabled={item.disabled ?? false}
-      title={item.disabled === true ? item.disabledReason : undefined}
+      title={item.disabled === true && item.disabledReason !== undefined ? tooltip(item.disabledReason) : undefined}
       onClick={() => {
         if (submenu !== null) { onOpen(item.id); return }
         item.run?.()
@@ -227,7 +229,7 @@ function ContextMenuEntry({ item, open, onOpen, onClose, onInfo }: EntryProps): 
               role={sub.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
               aria-checked={sub.checked}
               disabled={sub.disabled ?? false}
-              title={sub.disabled === true ? sub.disabledReason : sub.label}
+              title={tooltip((sub.disabled === true ? sub.disabledReason : undefined) ?? sub.label)}
               onClick={() => { sub.run?.(); onClose() }}
             >
               {sub.checked !== undefined && <CheckIcon className="context-menu-check" on={sub.checked} />}

@@ -6,6 +6,11 @@ import { CollapseAllIcon, PlusBoldIcon } from '../../ui/icons'
 import { ChevronIcon } from '../../ui/icons/ChevronIcon'
 import { useNotifications } from '../../ui/notifications'
 import { pullFolder } from '../../state/git'
+import type { SessionStart } from '@shared/domain/provider'
+import { useProviders } from '../../state/providersStore'
+import { providerChoices } from '../../state/providerSwitchStore'
+import type { ContextMenuItem } from '../../ui/contextMenuItem'
+import { ProviderStartMenu } from './ProviderStartMenu'
 
 /** A folder's hover card: its full path and branch, and a pull for the branch. */
 export function FolderHoverCard({ node, anchor, keepOpen, scheduleClose }: {
@@ -49,7 +54,7 @@ export function FolderRowControls({
   isOpen: boolean
   isGit: boolean
   onToggle: (path: string) => void
-  onNewSession: (path: string) => void
+  onNewSession: (path: string, start?: SessionStart) => void
   onNewWorktree?: (path: string, label: string, startOn?: 'name' | 'existing') => void
   /** Present only on a folder that has folders beneath it. */
   onCollapseBeneath?: () => void
@@ -58,6 +63,15 @@ export function FolderRowControls({
   // simple-worktrees extension's "+"). Anywhere else it only ever meant one thing, and still
   // starts the session straight away.
   const [plusMenu, setPlusMenu] = useState<{ x: number; y: number } | null>(null)
+  // With a second agent on, it is a choice everywhere.
+  const choices = providerChoices(useProviders())
+  const worktrees = isGit && onNewWorktree !== undefined
+  const hasMenu = worktrees || choices.length > 0
+  const title = choices.length > 0 ? `New session in ${node.label}` : `New Claude Code session in ${node.label}`
+  const worktreeItems: ContextMenuItem[] = !worktrees ? [] : [
+    { id: 'new-worktree', label: 'New worktree…', run: () => { onNewWorktree(node.path, node.label) } },
+    { id: 'open-worktree', label: 'Open existing worktree…', run: () => { onNewWorktree(node.path, node.label, 'existing') } },
+  ]
   return (
     <>
       <button
@@ -90,13 +104,13 @@ export function FolderRowControls({
       <button
         className="new-session-button"
         data-testid="new-session-button"
-        title={`New Claude Code session in ${node.label}`}
-        aria-label={`New Claude Code session in ${node.label}`}
-        aria-haspopup={isGit && onNewWorktree !== undefined ? 'menu' : undefined}
-        aria-expanded={isGit && onNewWorktree !== undefined ? plusMenu !== null : undefined}
+        title={title}
+        aria-label={title}
+        aria-haspopup={hasMenu ? 'menu' : undefined}
+        aria-expanded={hasMenu ? plusMenu !== null : undefined}
         onClick={(e) => {
           e.stopPropagation()
-          if (!isGit || onNewWorktree === undefined) {
+          if (!hasMenu) {
             onNewSession(node.path)
             return
           }
@@ -107,16 +121,24 @@ export function FolderRowControls({
         <PlusBoldIcon />
       </button>
       {/* Mounted only while open: one per folder row otherwise, each with its own hooks. */}
-      {plusMenu !== null && <ContextMenu
-        testId="new-in-folder-menu"
-        position={plusMenu}
-        onClose={() => { setPlusMenu(null) }}
-        items={[
-          { id: 'new-session', label: 'New Claude session here', run: () => { onNewSession(node.path) } },
-          { id: 'new-worktree', label: 'New worktree…', run: () => { onNewWorktree?.(node.path, node.label) } },
-          { id: 'open-worktree', label: 'Open existing worktree…', run: () => { onNewWorktree?.(node.path, node.label, 'existing') } },
-        ]}
-      />}
+      {plusMenu !== null && (choices.length > 0 ? (
+        <ProviderStartMenu
+          testId="new-in-folder-menu"
+          position={plusMenu}
+          onClose={() => { setPlusMenu(null) }}
+          choices={choices}
+          words={(agent) => `New ${agent} session here`}
+          onStart={(provider) => { onNewSession(node.path, { provider }) }}
+          extra={worktreeItems}
+        />
+      ) : (
+        <ContextMenu
+          testId="new-in-folder-menu"
+          position={plusMenu}
+          onClose={() => { setPlusMenu(null) }}
+          items={[{ id: 'new-session', label: 'New Claude session here', run: () => { onNewSession(node.path) } }, ...worktreeItems]}
+        />
+      ))}
     </>
   )
 }

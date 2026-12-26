@@ -1,5 +1,6 @@
 import { agentTime, DAY_MS } from '@shared/time'
-import type { SessionId } from '@shared/domain/ids'
+import type { ProviderId, SessionId } from '@shared/domain/ids'
+import { PROVIDER_TEXT } from '@shared/domain/provider'
 import type { SessionHit } from '@shared/domain/residents'
 import type { ResumeFacts } from '../../knowledge/types'
 import type { ToolDeps } from './toolKit'
@@ -41,6 +42,21 @@ export function factsText(f: ResumeFacts, now = Date.now()): string {
   return [active, f.size === null ? '' : conversationSize(f.size), branchText(f)].filter((s) => s !== '').join(', ')
 }
 
+/** The agent's name for a session's line; '' while only Claude is in play, so those lines name no agent. */
+export function agentName(deps: ToolDeps, provider: ProviderId | undefined): string {
+  const of = provider ?? 'claude'
+  return of !== 'claude' || deps.providers?.several() === true ? PROVIDER_TEXT[of].label : ''
+}
+
+/** What a list ends with when sessions are not shown, and where to allow it; '' when all are. */
+export function withheldNote(deps: ToolDeps): string {
+  return (deps.providers?.withheld() ?? []).filter((w) => w.count > 0).map((w) => {
+    const name = PROVIDER_TEXT[w.provider].label
+    const what = w.count === 1 ? 'session is' : 'sessions are'
+    return `\n${String(w.count)} ${name} ${what} not shown to you. The owner can allow it: ${name} switched on in Settings → Providers, and Settings → Privacy.`
+  }).join('')
+}
+
 const resumeFactsOf = async (deps: ToolDeps, id: SessionId): Promise<ResumeFacts | null> => (await deps.knowledge?.resumeFacts?.(id)) ?? null
 
 /** One `find_sessions` hit. The folder is named, never its path. */
@@ -50,7 +66,8 @@ async function hitLine(hit: SessionHit, deps: ToolDeps): Promise<string> {
   const about = factsText(facts)
   const why = hit.topic !== null ? `${hit.reason}: ${hit.topic}` : hit.reason
   const snippet = hit.snippet !== null ? ` — ${hit.snippet}` : ''
-  return `- ${hit.title} (id: ${hit.sessionId}) · ${folder === '' ? '' : `${folder} · `}${about} · ${why}${snippet}`
+  const agent = agentName(deps, deps.session(hit.sessionId)?.provider)
+  return `- ${hit.title} (id: ${hit.sessionId}) · ${agent === '' ? '' : `${agent} · `}${folder === '' ? '' : `${folder} · `}${about} · ${why}${snippet}`
 }
 
 /** Every hit's line, one at a time so that folders shared between hits are looked up once. */
@@ -63,7 +80,10 @@ export async function hitLines(hits: readonly SessionHit[], deps: ToolDeps): Pro
 /** The line `read_session` starts with, or '' when nothing is known. */
 export async function readHeading(deps: ToolDeps, id: SessionId, title: string): Promise<string> {
   const facts = await resumeFactsOf(deps, id)
-  return facts === null ? '' : `${title}: ${factsText(facts)}\n`
+  const agent = agentName(deps, deps.session(id)?.provider)
+  const name = agent === '' ? title : `${title} (${agent})`
+  if (facts === null) return agent === '' ? '' : `${name}\n`
+  return `${name}: ${factsText(facts)}\n`
 }
 
 /**
@@ -75,5 +95,6 @@ export async function resumedNote(deps: ToolDeps, id: SessionId): Promise<string
   const facts = await resumeFactsOf(deps, id)
   if (facts === null) return ''
   const size = facts.size === null ? '' : `, ${conversationSize(facts.size)}`
-  return ` (last active ${ago(Date.now() - facts.lastActive)}${size})`
+  const agent = agentName(deps, deps.session(id)?.provider)
+  return ` (${agent === '' ? '' : `${agent}, `}last active ${ago(Date.now() - facts.lastActive)}${size})`
 }

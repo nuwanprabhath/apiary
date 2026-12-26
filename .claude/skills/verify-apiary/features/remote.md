@@ -27,6 +27,7 @@ transcripts, chats and terminals. Remote windows have a coloured title bar and a
   `settings-machine-remote`, `settings-machine-this`; viewing the work machine hides this computer's
   own settings such as the close confirm and login item), and clicking an Active row raises the
   window already showing that tab. Closing a remote window never asks first, whatever its tabs.
+- A remote window's Settings → Providers shows and edits the work machine's.
 
 ## How to get to it (user POV)
 

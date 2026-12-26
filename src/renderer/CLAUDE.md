@@ -60,6 +60,10 @@ The theme data model, validation and effects live in `src/shared/theme/` — see
   can fill (hover, selected) are `--row-gap` apart, or two filled neighbours read as one shape.
   Checked by `tests/component/focusRing.test.tsx` and the UI audit's `touching-rows` and
   `ring-on-words`.
+- **A popup shows a name through `ui/NameText`** (session title, branch, path, account: two lines,
+  the rest in its tooltip), and `.modal-actions` holds still at the bottom of a dialog that scrolls.
+  Checked by the UI audit's `runaway-text`; a new popup that names something joins `LONG_STATES` in
+  `tests/component/longTextSetup.ts`.
 - **Focus is never taken from a text field, and a live region never ticks.** Something that
   appears on its own (a permission prompt) moves focus with `focusUnlessTyping`
   (`ui/focusUnlessTyping.ts`; `focus-unless-typing` flags `autoFocus` and a mount-time

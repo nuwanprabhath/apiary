@@ -1,7 +1,7 @@
 # Scheduled messages
 
 A message set to go to a session at a time, sent by Apiary while it is open or by a one-time OS job
-while it is closed (`src/main/schedule/CLAUDE.md`).
+while it is closed (Claude's sessions only) (`src/main/schedule/CLAUDE.md`).
 
 ## Sub-features
 
@@ -23,6 +23,8 @@ while it is closed (`src/main/schedule/CLAUDE.md`).
 - The OS job that sends while Apiary is closed sends nothing to a session another program has open,
   and leaves that as the notice (`src/main/schedule/scheduledJobs.ts`;
   `tests/integration/scheduledScript.test.ts`).
+- An Antigravity session's message is sent only while Apiary is open: the dialog says so
+  (`schedule-open-only`), and so does the "/" item.
 
 ## How to get to it (user POV)
 

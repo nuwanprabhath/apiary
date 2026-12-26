@@ -24,15 +24,15 @@ describe('filterTreeLocal', () => {
   it('keeps a project whose session title matches', () => {
     const tree = [proj('/p/app', [{
       kind: 'session', sessionId: asSessionId('s1'), title: 'Fix CSV export', cwd: '/p/app',
-      gitBranch: null, lastActiveAtMs: 1, messageCount: null, isLive: false, cwdExists: true, note: null,
+      gitBranch: null, lastActiveAtMs: 1, messageCount: null, isLive: false, cwdExists: true, note: null, provider: 'claude', continuedFrom: null,
     }])]
     expect(must(filterTreeLocal(tree, 'csv', new Set()).tree[0]).sessions).toHaveLength(1)
   })
 
   it('keeps a whole project when the project label matches', () => {
     const tree = [proj('/p/app', [
-      { kind: 'session', sessionId: asSessionId('s1'), title: 'Fix CSV export', cwd: '/p/app', gitBranch: null, lastActiveAtMs: 1, messageCount: null, isLive: false, cwdExists: true, note: null },
-      { kind: 'session', sessionId: asSessionId('s2'), title: 'Add worktree switcher', cwd: '/p/app', gitBranch: null, lastActiveAtMs: 1, messageCount: null, isLive: false, cwdExists: true, note: null },
+      { kind: 'session', sessionId: asSessionId('s1'), title: 'Fix CSV export', cwd: '/p/app', gitBranch: null, lastActiveAtMs: 1, messageCount: null, isLive: false, cwdExists: true, note: null, provider: 'claude', continuedFrom: null },
+      { kind: 'session', sessionId: asSessionId('s2'), title: 'Add worktree switcher', cwd: '/p/app', gitBranch: null, lastActiveAtMs: 1, messageCount: null, isLive: false, cwdExists: true, note: null, provider: 'claude', continuedFrom: null },
     ])]
     expect(must(filterTreeLocal(tree, 'app', new Set()).tree[0]).sessions).toHaveLength(2)
   })
@@ -42,7 +42,7 @@ describe('filterTreeLocal', () => {
       kind: 'project', path: '/p/wt', label: 'wt', branch: 'species-list', isWorktree: true,
       children: [], sessions: [{
         kind: 'session', sessionId: asSessionId('s3'), title: 'Bump deps', cwd: '/p/wt', gitBranch: null,
-        lastActiveAtMs: 1, messageCount: null, isLive: false, cwdExists: true, note: null,
+        lastActiveAtMs: 1, messageCount: null, isLive: false, cwdExists: true, note: null, provider: 'claude', continuedFrom: null,
       }],
     }
     const repo: ProjectNode = { ...proj('/p/repo'), children: [wt] }
@@ -60,7 +60,7 @@ describe('filterTreeLocal', () => {
   it('returns nothing when nothing matches', () => {
     const tree = [proj('/p/app', [{
       kind: 'session', sessionId: asSessionId('s1'), title: 'Fix CSV export', cwd: '/p/app',
-      gitBranch: null, lastActiveAtMs: 1, messageCount: null, isLive: false, cwdExists: true, note: null,
+      gitBranch: null, lastActiveAtMs: 1, messageCount: null, isLive: false, cwdExists: true, note: null, provider: 'claude', continuedFrom: null,
     }])]
     expect(filterTreeLocal(tree, 'zzzz', new Set()).tree).toHaveLength(0)
   })
@@ -68,7 +68,7 @@ describe('filterTreeLocal', () => {
   it('keeps a session matched only by content, not title', () => {
     const tree = [proj('/p/app', [{
       kind: 'session', sessionId: asSessionId('s1'), title: 'Bump deps', cwd: '/p/app',
-      gitBranch: null, lastActiveAtMs: 1, messageCount: null, isLive: false, cwdExists: true, note: null,
+      gitBranch: null, lastActiveAtMs: 1, messageCount: null, isLive: false, cwdExists: true, note: null, provider: 'claude', continuedFrom: null,
     }])]
     expect(must(filterTreeLocal(tree, 'csv', new Set(['s1'])).tree[0]).sessions).toHaveLength(1)
   })
@@ -77,9 +77,9 @@ describe('filterTreeLocal', () => {
     // Capping here (as this function used to) would keep whichever matches a folder walk reaches
     // first rather than the best ones; that job now belongs to the caller, after ranking. See
     // `tests/unit/sessionRank.test.ts`'s "search pipeline" tests for the ranked-then-capped case.
-    const sessions = Array.from({ length: 250 }, (_, i) => ({
+    const sessions: ProjectNode['sessions'] = Array.from({ length: 250 }, (_, i) => ({
       kind: 'session' as const, sessionId: asSessionId(`s${i}`), title: `Fix CSV ${i}`, cwd: '/p/app',
-      gitBranch: null, lastActiveAtMs: 250 - i, messageCount: null, isLive: false, cwdExists: true, note: null,
+      gitBranch: null, lastActiveAtMs: 250 - i, messageCount: null, isLive: false, cwdExists: true, note: null, provider: 'claude', continuedFrom: null,
     }))
     const { tree, totalMatches } = filterTreeLocal([proj('/p/app', sessions)], 'csv', new Set())
     expect(totalMatches).toBe(250)
@@ -90,7 +90,7 @@ describe('filterTreeLocal', () => {
 describe('a number in the search box (an MR or issue number)', () => {
   const session = (id: string, title: string, cwd: string): ProjectNode['sessions'][number] => ({
     kind: 'session', sessionId: asSessionId(id), title, cwd, gitBranch: null, lastActiveAtMs: 1,
-    messageCount: null, isLive: false, cwdExists: true, note: null,
+    messageCount: null, isLive: false, cwdExists: true, note: null, provider: 'claude', continuedFrom: null,
   })
 
   it('does not match a path whose digits merely appear in that order, as a temp folder\'s did on CI', () => {

@@ -28,7 +28,7 @@ function harness(opts: { presence?: Presence; settings?: Partial<ProactiveSettin
   const state = {
     presence: opts.presence ?? { kind: 'inApiary', idleSeconds: 0 },
     regent: true, slack: true, paused: false, wakeFails: false, slackFails: false, runFails: false,
-    seen: new Map<string, number>(), items: [] as ItemState[],
+    seen: new Map<string, number>(), items: [] as ItemState[], withheld: new Set<string>(),
     /** Set: a wake waits for it, as one does behind another turn. */
     held: null as Promise<void> | null,
   }
@@ -61,7 +61,7 @@ function harness(opts: { presence?: Presence; settings?: Partial<ProactiveSettin
     service, executor, goals: new GoalBoardImpl(store, () => t, () => {}), actions: new ActionLog(store, () => t, () => true),
     presence: () => state.presence, seenAt: (id) => state.seen.get(id) ?? null, settings: () => settings,
     wake: async (text) => { if (state.wakeFails) throw new Error('no claude'); if (state.held !== null) await state.held; woken.push(text) }, deliver, itemStates: () => state.items, sessions: () => [],
-    allows: (f) => (f === 'proactiveRegent' ? state.regent : state.slack), usagePaused: () => state.paused, now: () => t,
+    allows: (f) => (f === 'proactiveRegent' ? state.regent : state.slack), usagePaused: () => state.paused, now: () => t, mayRead: (id) => !state.withheld.has(id),
     ...(opts.batchMs === undefined ? {} : { batchMs: opts.batchMs }),
     setTimer: (fn, ms) => { nextTimer += 1; timers.push({ id: nextTimer, at: t + ms, fn }); return nextTimer },
     clearTimer: (h) => { calls.clear += 1; const i = timers.findIndex((x) => x.id === h); if (i >= 0) timers.splice(i, 1) },
@@ -123,6 +123,16 @@ describe('Engine signals', () => {
     expect(h.woken[0]).toMatch(/^\[Proactive signals slack\]/)
     expect(h.woken[0]).toContain('pipeline:g/p:1')
     expect(h.woken[0]).toContain('pipeline:g/p:2')
+  })
+
+  it('a signal waiting at withdrawal is dropped', async () => {
+    const h = harness({ presence: AWAY })
+    h.engine.ingest(h.signal({ subject: { type: 'session', id: 'kept' } }))
+    h.engine.ingest(h.signal({ subject: { type: 'session', id: 'withdrawn' } }))
+    h.state.withheld.add('withdrawn')
+    await h.advance(30_000)
+    expect(h.woken).toHaveLength(1)
+    expect([h.woken[0]?.includes('session:kept'), h.woken[0]?.includes('withdrawn')]).toEqual([true, false])
   })
 
   it('the batch window is the configured one when a test sets it', async () => {

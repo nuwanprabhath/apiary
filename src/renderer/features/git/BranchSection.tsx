@@ -2,6 +2,8 @@ import { type JSX, useEffect, useState } from 'react'
 import type { GitRefEntry } from '@shared/types'
 import { CopyIcon, CheckIcon, ArrowDownIcon } from '../../ui/icons'
 import { copyText } from '../../state/clipboard'
+import { NameText } from '../../ui/NameText'
+import { tooltip } from '@shared/text'
 
 export function BranchActions(
   { onCreate, onCreateFrom, onDetached }: { onCreate: () => void; onCreateFrom: () => void; onDetached: () => void },
@@ -50,9 +52,7 @@ export function BranchSection(
             onClick={() => onPick(r)}
           >
             <span className="branch-switcher-row-name">{r.name}</span>
-            <span className="branch-switcher-row-meta">
-              {r.relativeDate} &middot; {r.author} &middot; {r.shortSha} &middot; {r.subject}
-            </span>
+            <NameText className="branch-switcher-row-meta" text={`${r.relativeDate} · ${r.author} · ${r.shortSha} · ${r.subject}`} />
           </button>
           {onUpdate !== undefined && <PullRefButton name={r.name} onPull={onUpdate} />}
           <CopyRefButton name={r.name} />
@@ -74,7 +74,7 @@ function PullRefButton({ name, onPull }: { name: string; onPull: (name: string) 
       data-testid="branch-switcher-pull"
       data-busy={busy}
       disabled={busy}
-      title={busy ? `Pulling ${name}…` : `Pull ${name} from its upstream`}
+      title={tooltip(busy ? `Pulling ${name}…` : `Pull ${name} from its upstream`)}
       aria-label={`Pull ${name}`}
       onClick={(e) => {
         e.stopPropagation()
@@ -104,7 +104,7 @@ function CopyRefButton({ name }: { name: string }): JSX.Element {
       className="branch-switcher-copy"
       data-testid="branch-switcher-copy"
       data-copied={copied}
-      title={copied ? 'Copied' : `Copy ${name}`}
+      title={copied ? 'Copied' : tooltip(`Copy ${name}`)}
       aria-label={`Copy ${name}`}
       onClick={(e) => {
         e.stopPropagation()

@@ -54,7 +54,7 @@ export function gitHandlers(deps: GitDeps): Pick<Handlers, HandledKeys> {
       await afterGitMutation(terminal, false)
       return outcome
     },
-    newSessionInWorktree: (_e, terminal, branch) => service.newSessionInWorktree(terminal, branch),
+    newSessionInWorktree: (_e, terminal, branch, start) => service.newSessionInWorktree(terminal, branch, start),
     gitCheckoutRemote: async (_e, terminal, remoteRef, localName) => {
       await service.gitCheckoutRemote(terminal, remoteRef, localName)
       await afterGitMutation(terminal, true)
@@ -78,7 +78,7 @@ export function gitHandlers(deps: GitDeps): Pick<Handlers, HandledKeys> {
     listWorktrees: (_e, path) => service.listWorktrees(path),
     worktreeCreateOptions: (_e, path) => service.worktreeCreateOptions(path),
     forgeRefDetails: (_e, url) => service.forgeRefDetails(url),
-    worktreeCreate: (_e, path, request) => service.createWorktree(path, request),
+    worktreeCreate: (_e, path, request, start) => service.createWorktree(path, request, start),
     gitPush: (_e, terminal) => service.gitPush(terminal),
     gitMerge: async (_e, terminal, ref) => {
       await service.gitMerge(terminal, ref)

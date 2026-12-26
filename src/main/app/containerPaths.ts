@@ -16,6 +16,8 @@ export interface ContainerPaths {
   accountsFile: string
   /** One folder per added Claude account. */
   accountsDir: string
+  /** Apiary's own copy of each non-Claude conversation (`main/providers/journal/`). */
+  journalsDir: string
   /** The topic digests: costly to make, so a search rebuild leaves them be. */
   knowledgeDbPath: string
   /** One private folder per resident agent (`main/residents/residentSpace.ts`); the digester skips sessions run in it. */
@@ -63,6 +65,7 @@ export function containerPaths(
     libraryStateFile: join(userData, 'library-state.json'),
     accountsFile: join(userData, 'accounts.json'),
     accountsDir: join(userData, 'accounts'),
+    journalsDir: join(userData, 'journals'),
     knowledgeDbPath: join(userData, 'knowledge.db'),
     residentsDir: join(userData, 'residents'),
     userData,

@@ -1,9 +1,7 @@
 import { useEffect } from 'react'
 import { onChatLifecycle } from '../../state/chatStore'
-import { treeStore } from '../../state/treeStore'
+import { onceListed } from '../../state/sessionArrival'
 import { useWorkspaceDispatch } from './workspaceContext'
-import { findSessionById } from '@shared/treeWalk'
-import { background } from '../../state/policy'
 
 /**
  * Keeps this window's tabs in step with chats, wherever they were started:
@@ -20,19 +18,10 @@ export function useChatTakeover(): void {
     const following = new Map<string, () => void>()
     const follow = (from: string, to: string): void => {
       if (following.has(from)) return
-      let stop = (): void => {}
-      const attempt = (): void => {
-        background(treeStore.current().then((nodes) => {
-          const node = findSessionById(nodes, to)
-          if (node === null) return
-          stop()
-          dispatch({ type: 'chat/follow', from, to: node })
-        }), 'chat')
-      }
-      const unsubscribe = treeStore.onChanged(attempt)
-      stop = () => { unsubscribe(); following.delete(from) }
-      following.set(from, stop)
-      attempt()
+      following.set(from, onceListed(to, (node) => {
+        following.delete(from)
+        dispatch({ type: 'chat/follow', from, to: node })
+      }))
     }
     // `chatLifecycle`, not the chat's own push: a background tab shows no chat and is attached to none.
     const unsubscribe = onChatLifecycle((change) => {

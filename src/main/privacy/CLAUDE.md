@@ -7,6 +7,8 @@ Read with root CLAUDE.md. Spec: `docs/reviews/gdpr-compliance-review.md` §3.
   after 60 s, then every 24 h, strict mode or not. Each step is isolated; only counts are logged.
 - `purgeService.ts`: `PurgeRequest` item by item, each failure in `PurgeResult.failed`, bytes measured
   before and after.
+- Journals of non-Claude conversations (`journals/<provider>/`, written by `main/providers/journal/journal.ts`)
+  are one of the purge targets and are copied by the export; see [docs/architecture/providers.md](../../../docs/architecture/providers.md).
 - `exportService.ts`: `apiary-export-<date>/` in a folder main's dialog picked; files 0600, folders 0700, no token.
 - Wiring: `app/privacyContainer.ts` (gate, service) and `app/privacyTargetsContainer.ts` (builds the
   three above over the container's stores and hands them to `privacy.attach`); `index.ts` starts

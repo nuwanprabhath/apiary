@@ -1,14 +1,14 @@
 import { type JSX, useEffect, useState } from 'react'
-import type { AppSettingsPayload, LogStatusPayload } from '@shared/api'
-import type { HeapSnapshots } from '@shared/domain/log'
-import { SETTINGS } from '@shared/settings/schema'
+import type { LogStatusPayload } from '@shared/api'
 import { SettingGroup, SettingRow } from '../../../ui/SettingRows'
 import { CheckboxSetting } from '../fields/CheckboxSetting'
-import { clampInt } from '../fields/NumberSetting'
+import { NumberInput } from '../fields/NumberSetting'
+import { type DraftEdit, draftNumber, draftSwitch } from '../controls/draftFields'
+import { OpenLogFolderButton, useHeapSnapshot } from '../controls/diagnosticsControls'
 import { copyText } from '../../../state/clipboard'
 import { readLogStatus } from '../../../state/log'
 import { usePrivacy } from '../../../state/privacyStore'
-import { clearLogs, revealLogFolder, requestHeapSnapshots } from '../../../state/diagnostics'
+import { clearLogs } from '../../../state/diagnostics'
 import { logBackgroundFailure } from '../../../ui/fireAndForget'
 
 /** Log sizes, in the units a person would say them in. */
@@ -19,8 +19,7 @@ function formatBytes(bytes: number): string {
 }
 
 function HeapSnapshotRow(): JSX.Element {
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState<HeapSnapshots | null>(null)
+  const { button, saved } = useHeapSnapshot()
   return (
     <SettingGroup title="Memory">
       <SettingRow
@@ -30,26 +29,10 @@ function HeapSnapshotRow(): JSX.Element {
             When Apiary holds far more memory than it should, save what its main process and background
             threads hold and send the files on. They contain whatever was in memory, conversation text
             included, so look before you send them. Each save replaces the last.
-            {saved !== null && (
-              <span className="settings-line" data-testid="heap-snapshot-saved">
-                Saved {saved.files.length} file{saved.files.length === 1 ? '' : 's'} to <code>{saved.dir}</code>.
-              </span>
-            )}
+            {saved}
           </>
         )}
-        control={(
-          <button
-            className="btn"
-            data-testid="heap-snapshot-save"
-            disabled={saving}
-            onClick={() => {
-              setSaving(true)
-              void requestHeapSnapshots().then((result) => { if (result !== null) setSaved(result) }).finally(() => { setSaving(false) })
-            }}
-          >
-            {saving ? 'Saving…' : 'Save heap snapshot'}
-          </button>
-        )}
+        control={button}
       />
     </SettingGroup>
   )
@@ -60,9 +43,7 @@ function HeapSnapshotRow(): JSX.Element {
  * time this section became active (`[section, draft?.diagnosticsEnabled]`), which is exactly what
  * mounting/unmounting this component already does, so moving the effect here changes nothing.
  */
-export function DiagnosticsSection(
-  { draft, patch }: { draft: AppSettingsPayload; patch: (fields: Partial<AppSettingsPayload>) => void },
-): JSX.Element {
+export function DiagnosticsSection({ draft, patch }: DraftEdit): JSX.Element {
   const [logStatus, setLogStatus] = useState<LogStatusPayload | null>(null)
   const privacy = usePrivacy()
 
@@ -80,9 +61,7 @@ export function DiagnosticsSection(
     <>
       <SettingGroup title="Log">
         <CheckboxSetting
-          testId="setting-diagnostics-enabled"
-          checked={draft.diagnosticsEnabled}
-          onChange={(checked) => { patch({ diagnosticsEnabled: checked }) }}
+          {...draftSwitch('diagnosticsEnabled', { draft, patch })}
           label="Write a diagnostic log"
           help="Off means nothing is written at all: no folder, no file. Switch it on when something is going wrong, make it happen again, then send the folder below on."
           dependent={draft.diagnosticsEnabled && <LogLimits draft={draft} patch={patch} />}
@@ -107,34 +86,14 @@ export function DiagnosticsSection(
   )
 }
 
-function LogLimits({ draft, patch }: { draft: AppSettingsPayload; patch: (fields: Partial<AppSettingsPayload>) => void }): JSX.Element {
+function LogLimits({ draft, patch }: DraftEdit): JSX.Element {
   return (
     <div className="settings-field">
       <label className="settings-inline">
         <span>Keep logs for</span>
-        <input
-          className="search settings-number"
-          type="number"
-          min={SETTINGS.logRetentionDays.range.min}
-          max={SETTINGS.logRetentionDays.range.max}
-          data-testid="setting-log-retention-days"
-          value={draft.logRetentionDays}
-          onChange={(e) => {
-            patch({ logRetentionDays: clampInt(e.target.value, SETTINGS.logRetentionDays.range.min, SETTINGS.logRetentionDays.range.max) })
-          }}
-        />
+        <NumberInput {...draftNumber('logRetentionDays', { draft, patch })} />
         <span>days, using at most</span>
-        <input
-          className="search settings-number"
-          type="number"
-          min={SETTINGS.logMaxSizeMb.range.min}
-          max={SETTINGS.logMaxSizeMb.range.max}
-          data-testid="setting-log-max-size"
-          value={draft.logMaxSizeMb}
-          onChange={(e) => {
-            patch({ logMaxSizeMb: clampInt(e.target.value, SETTINGS.logMaxSizeMb.range.min, SETTINGS.logMaxSizeMb.range.max) })
-          }}
-        />
+        <NumberInput {...draftNumber('logMaxSizeMb', { draft, patch })} />
         <span>MB</span>
       </label>
       <span className="settings-help">Whichever comes first; the oldest files go until the logs fit.</span>
@@ -158,7 +117,7 @@ function LogFolder({ status, onStatus }: { status: LogStatusPayload | null; onSt
     >
       <code className="settings-path" data-testid="log-folder-path">{status === null ? 'Not written yet' : status.dir}</code>
       <div className="settings-inline">
-        <button className="btn" data-testid="log-open-folder" onClick={() => { revealLogFolder() }}>Open log folder</button>
+        <OpenLogFolderButton />
         <button className="btn" data-testid="log-copy-path" onClick={() => { void copyText(status?.dir ?? '') }}>Copy path</button>
         <button
           className="btn settings-destructive"

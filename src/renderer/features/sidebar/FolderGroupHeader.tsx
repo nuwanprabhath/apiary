@@ -1,4 +1,8 @@
-import type { JSX } from 'react'
+import { type JSX, useState } from 'react'
+import type { SessionStart } from '@shared/domain/provider'
+import { useProviders } from '../../state/providersStore'
+import { providerChoices } from '../../state/providerSwitchStore'
+import { ProviderStartMenu } from './ProviderStartMenu'
 import type { ProjectNode } from '@shared/types'
 import { CollapseAllIcon, PlusBoldIcon } from '../../ui/icons'
 import { ChevronIcon } from '../../ui/icons/ChevronIcon'
@@ -6,6 +10,7 @@ import { editableOf } from '../../ui/editableText'
 import { moveGroupBefore, type GroupState, type SessionGroup } from '../../state/groups'
 import { allFolderPaths } from './treeUtils'
 import type { GroupActions } from './useGroupActions'
+import { SESSION_NAME_MAX } from '@shared/sessionTitle'
 import { focusAskedFor } from '../../ui/focusUnlessTyping'
 
 function GroupRenameInput({ draft, onDraft, onCommit, onCancel }: {
@@ -20,6 +25,7 @@ function GroupRenameInput({ draft, onDraft, onCommit, onCancel }: {
       className="search folder-group-rename"
       data-testid="folder-group-rename"
       value={draft}
+      maxLength={SESSION_NAME_MAX}
       onChange={(e) => onDraft(e.target.value)}
       onBlur={(e) => {
         // Focus moving into a menu opened over the rename is not the rename ending.
@@ -32,6 +38,47 @@ function GroupRenameInput({ draft, onDraft, onCommit, onCancel }: {
         if (e.key === 'Escape') { e.stopPropagation(); onCancel() }
       }}
     />
+  )
+}
+
+/** A group's "+": straight to the folder picker, or first the choice of agent. */
+function GroupNewSession({ groupName, onStart }: {
+  groupName: string
+  onStart: (...start: [start?: SessionStart]) => void
+}): JSX.Element {
+  const choices = providerChoices(useProviders())
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const several = choices.length > 0
+  const title = `New ${several ? '' : 'Claude Code '}session in a folder, filed under ${groupName}`
+  return (
+    <>
+      <button
+        className="new-session-button"
+        data-testid="group-new-session-button"
+        title={title}
+        aria-label={title}
+        aria-haspopup={several ? 'menu' : undefined}
+        aria-expanded={several ? menu !== null : undefined}
+        onClick={(e) => {
+          e.stopPropagation()
+          if (!several) { onStart(); return }
+          const r = e.currentTarget.getBoundingClientRect()
+          setMenu({ x: r.left, y: r.bottom + 2 })
+        }}
+      >
+        <PlusBoldIcon />
+      </button>
+      {menu !== null && (
+        <ProviderStartMenu
+          testId="new-in-group-menu"
+          position={menu}
+          onClose={() => { setMenu(null) }}
+          choices={choices}
+          words={(agent) => `New ${agent} session in a folder…`}
+          onStart={(provider) => { onStart({ provider }) }}
+        />
+      )}
+    </>
   )
 }
 
@@ -49,7 +96,7 @@ export function FolderGroupHeader({
   tabIndex: number
   onMenu: (x: number, y: number) => void
   /** Resolves the picked folder, or null. */
-  onNewSessionInPickedFolder?: () => Promise<string | null>
+  onNewSessionInPickedFolder?: (start?: SessionStart) => Promise<string | null>
 }): JSX.Element {
   const { patchGroups, assignFolder, renamingGroup, setRenamingGroup, renameDraft, setRenameDraft, commitRename } = groups
   return (
@@ -116,22 +163,16 @@ export function FolderGroupHeader({
         </button>
       )}
       {renamingGroup !== group.id && onNewSessionInPickedFolder !== undefined && (
-        <button
-          className="new-session-button"
-          data-testid="group-new-session-button"
-          title={`New Claude Code session in a folder, filed under ${group.name}`}
-          aria-label={`New Claude Code session in a folder, filed under ${group.name}`}
-          onClick={(e) => {
-            e.stopPropagation()
-            // A group is not a folder, so its "+" asks which one (even one Apiary has never
-            // seen) and files it here once the session has started.
-            void onNewSessionInPickedFolder().then((folder) => {
+        <GroupNewSession
+          groupName={group.name}
+          // A group is not a folder, so its "+" asks which one (even one Apiary has never seen) and
+          // files it here once the session has started.
+          onStart={(...start) => {
+            void onNewSessionInPickedFolder(...start).then((folder) => {
               if (folder !== null) assignFolder(folder, group.id)
             })
           }}
-        >
-          <PlusBoldIcon />
-        </button>
+        />
       )}
       {folders.length > 0 && renamingGroup !== group.id && (
         <button

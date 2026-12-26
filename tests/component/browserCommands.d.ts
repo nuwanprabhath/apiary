@@ -6,6 +6,7 @@ import 'vitest/browser'
 // augmenting `vitest/browser` here does not reach the type `commands` is actually typed with.
 declare module 'vitest/internal/browser' {
   interface BrowserCommands {
+    ownFrame: () => Promise<void>
     mouse: (action: 'move' | 'down' | 'up' | 'wheel', x?: number, y?: number, steps?: number) => Promise<void>
     emulateMedia: (reduceMotion: 'reduce' | 'no-preference') => Promise<void>
   }

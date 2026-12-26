@@ -27,7 +27,8 @@ interface NumberProps {
   onChange: (value: number) => void
 }
 
-function NumberInput({ testId, min, max, value, onChange }: Pick<NumberProps, 'testId' | 'min' | 'max' | 'value' | 'onChange'>): JSX.Element {
+/** The field alone; `name` is for one outside its setting's `<label>`. */
+export function NumberInput({ testId, min, max, value, onChange, name }: Pick<NumberProps, 'testId' | 'min' | 'max' | 'value' | 'onChange'> & { name?: string }): JSX.Element {
   return (
     <input
       className="search settings-number"
@@ -35,6 +36,7 @@ function NumberInput({ testId, min, max, value, onChange }: Pick<NumberProps, 't
       min={min}
       max={max}
       data-testid={testId}
+      aria-label={name}
       value={value}
       onChange={(e) => { onChange(clampInt(e.target.value, min, max)) }}
     />

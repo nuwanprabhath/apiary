@@ -31,6 +31,15 @@ describe('StatusBarRegistry', () => {
     expect(changed).toBe(1)
   })
 
+  it('stamps a plugin\'s provider on each of its items, and on no other', () => {
+    const reg = new StatusBarRegistry()
+    reg.register(plugin('agy', { provider: 'antigravity' }), true)
+    reg.register(plugin('plain'), true)
+    reg.start()
+    expect(reg.items().map((i) => i.provider)).toEqual(['antigravity', undefined])
+    expect(reg.items()[1]).not.toHaveProperty('provider')
+  })
+
   it('a plugin that throws contributes nothing and disturbs nothing else', async () => {
     const reg = new StatusBarRegistry()
     reg.register(plugin('bad', { items: () => { throw new Error('boom') }, refresh: async () => { throw new Error('boom') } }), true)

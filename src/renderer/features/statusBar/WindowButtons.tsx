@@ -5,6 +5,7 @@ import { useWindowActivity } from '../../state/activeTabsStore'
 import { bringWindowToFront, useAppWindowPreview, useAppWindows, watchAppWindowPreview } from '../../state/appWindowsStore'
 import { remoteHost, windowNumber } from '../../state/windowParams'
 import { HOVER_DELAY_MS } from '../../ui/HoverCard'
+import { NameText } from '../../ui/NameText'
 
 type Activity = 'running' | 'waiting' | null
 
@@ -33,7 +34,7 @@ function WindowPreview({ win, activity, anchor }: { win: AppWindowInfo; activity
       style={{ left, bottom: window.innerHeight - anchor.top + 6 }}
     >
       <div className="window-preview-head">
-        <span className="window-preview-title">{win.title}</span>
+        <NameText className="window-preview-title" text={win.title} />
         <span className="window-preview-number">Window {win.number}</span>
       </div>
       <div className="window-preview-picture" data-testid="window-preview-picture">

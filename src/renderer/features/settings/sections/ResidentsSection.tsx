@@ -1,8 +1,7 @@
-import { type JSX, useEffect, useRef, useState } from 'react'
+import { type JSX, type ReactNode, useEffect, useRef, useState } from 'react'
 import { dutyStatusText } from '@shared/residentSchedule'
 import type { ResidentConfig, ResidentKindInfo, ResidentStatus } from '@shared/domain/residents'
-import { saveInstantSetting, useAppSettings } from '../../../state/settingsStore'
-import { hasSeveralAccounts, useAccounts } from '../../../state/accountsStore'
+import { useAppSettings } from '../../../state/settingsStore'
 import { useResidents } from '../../../state/residentsStore'
 import {
   addResident, clearRevealedResidentCard, updateResident, useResidentKinds, useRevealedResidentCard,
@@ -15,8 +14,10 @@ import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Modal } from '../../../ui/Modal'
 import { SettingGroup, SettingRow } from '../../../ui/SettingRows'
 import { Switch } from '../../../ui/Switch'
+import { ReadOtherAccountsSwitch, useReadOtherAccountsOffered } from '../controls/ReadOtherAccountsSwitch'
 import { useHeldText } from '../openEdits'
 import { DayToggles, TimeSelect } from '../fields/ScheduleControls'
+import { NameText } from '../../../ui/NameText'
 
 const MAX_NAME = 40
 const RESIDENT_MODELS: [string, string][] = [
@@ -43,10 +44,10 @@ function Options<T extends string | number>({ choices, value }: { choices: [T, s
 }
 
 /** The dialog's title, text and OK button for what is being confirmed. */
-function confirmWords(c: Confirming): { title: string; text: string; ok: string; danger: boolean } {
-  if (c.kind === 'action') return { title: `${c.label} for ${c.name}?`, text: c.question, ok: c.label, danger: true }
-  if (c.kind === 'clear') return { title: `Clear ${c.name}'s chat history?`, text: 'The conversation is deleted from this Mac. Your sessions are untouched.', ok: 'Clear history', danger: true }
-  return { title: `Re-digest everything for ${c.name}?`, text: 'Every session is read again and summarised, which uses Claude quota and can take a while.', ok: 'Re-digest', danger: false }
+function confirmWords(c: Confirming): { title: ReactNode; text: string; ok: string; danger: boolean } {
+  if (c.kind === 'action') return { title: <>{c.label} for <NameText text={c.name} />?</>, text: c.question, ok: c.label, danger: true }
+  if (c.kind === 'clear') return { title: <>Clear <NameText text={c.name} />&apos;s chat history?</>, text: 'The conversation is deleted from this Mac. Your sessions are untouched.', ok: 'Clear history', danger: true }
+  return { title: <>Re-digest everything for <NameText text={c.name} />?</>, text: 'Every session is read again and summarised, which uses Claude quota and can take a while.', ok: 'Re-digest', danger: false }
 }
 
 function ConfirmDialog({ confirming, onCancel, onOk }: { confirming: Confirming; onCancel: () => void; onOk: () => void }): JSX.Element {
@@ -274,8 +275,7 @@ export function ResidentsSection({ onOpenSection }: { onOpenSection: (id: string
   const [confirming, setConfirming] = useState<Confirming | null>(null)
   const [error, setError] = useState<string | null>(null)
   const kinds = useResidentKinds()
-  const readOthers = useAppSettings().readOtherAccounts
-  const severalAccounts = hasSeveralAccounts(useAccounts())
+  const severalAccounts = useReadOtherAccountsOffered()
   const addable = kinds.filter((k) => !configs.some((c) => c.kind === k.id))
 
   const confirmed = (): void => {
@@ -310,13 +310,7 @@ export function ResidentsSection({ onOpenSection }: { onOpenSection: (id: string
               testId="resident-read-other-accounts"
               label="Let residents read sessions from your other Claude accounts"
               help="Off: a resident sees only sessions of the account it runs under. On: residents can search and read sessions you ran under any account, and send their text to Claude under the resident&apos;s account."
-              control={(
-                <Switch
-                  checked={readOthers}
-                  label="Let residents read sessions from your other Claude accounts"
-                  onChange={(readOtherAccounts) => { saveInstantSetting({ readOtherAccounts }).catch((e: unknown) => { setError(describeError(e).message) }) }}
-                />
-              )}
+              control={<ReadOtherAccountsSwitch onError={setError} />}
             />
           )}
         </SettingGroup>

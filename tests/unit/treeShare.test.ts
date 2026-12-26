@@ -6,7 +6,7 @@ import { shareTree } from '../../src/renderer/state/treeShare'
 function session(id: string, title = 't'): SessionNode {
   return {
     kind: 'session', sessionId: id as SessionNode['sessionId'], title, cwd: '/p', gitBranch: null,
-    lastActiveAtMs: 1, messageCount: 2, isLive: false, cwdExists: true, note: null,
+    lastActiveAtMs: 1, messageCount: 2, isLive: false, cwdExists: true, note: null, provider: 'claude', continuedFrom: null,
   }
 }
 function project(path: string, sessions: SessionNode[], children: ProjectNode[] = []): ProjectNode {
@@ -18,6 +18,16 @@ describe('shareTree', () => {
   it('returns the previous tree itself when nothing changed', () => {
     const prev = [project('/a', [session('1'), session('2')], [project('/a/w', [session('3')])])]
     expect(shareTree(prev, clone(prev))).toBe(prev)
+  })
+
+  it('reports a session whose provider or source session changed', () => {
+    const prev = [project('/a', [session('1'), session('2')])]
+    const next = clone(prev)
+    must(must(next[0]).sessions[0]).provider = 'antigravity'
+    must(must(next[0]).sessions[1]).continuedFrom = session('1').sessionId
+    const out = must(shareTree(prev, next)[0]).sessions
+    expect(must(out[0]).provider).toBe('antigravity')
+    expect(must(out[1]).continuedFrom).toBe('1')
   })
 
   it('keeps identity of every node but the changed one and its ancestors', () => {

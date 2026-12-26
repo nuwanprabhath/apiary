@@ -42,6 +42,11 @@ export function childEnv(
   return { ...out, TERM: 'xterm-256color', ...extra }
 }
 
+/** An environment for a program that is not Claude: Claude's settings and keys are not its to see. */
+export function withoutClaudeValues(env: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(env).filter(([key]) => !/^(CLAUDE|ANTHROPIC)_/.test(key)))
+}
+
 /** Which markers were present and removed — logged, so a stripped launch is visible after the fact. */
 export function strippedMarkers(parent: NodeJS.ProcessEnv): string[] {
   return INHERITED_SESSION_MARKERS.filter((k) => parent[k] !== undefined)

@@ -32,8 +32,7 @@
  *   AppService.dispose() uses it so the store is not closed under a running pass.
  */
 import { existsSync } from 'node:fs'
-import { extractMeta } from '../scanner/sessionScanner'
-import type { SessionSource } from '../sources/claudeProjects'
+import type { ProvidedMeta, SessionSource } from '../sources/sessionSource'
 import type { WorktreeResolver } from '../git/worktreeResolver'
 import type { SessionStore, StoredSession } from '../store/sessionStore'
 import { buildTree } from '../tree/buildTree'
@@ -41,6 +40,7 @@ import { log } from '../log/logger'
 import { errorMessage } from '@shared/errors'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
 import { memoize } from '../util/memoize'
+import type { ProviderId } from '@shared/domain/ids'
 import type { ProjectNode, SessionMeta, ProjectInfo } from '@shared/types'
 
 interface RefreshRequest {
@@ -60,7 +60,8 @@ const RESOLVE_CONCURRENCY = 8
 
 export interface SessionCatalogOptions {
   store: SessionStore
-  source: SessionSource
+  /** One per provider; each prunes only its own rows. */
+  sources: readonly SessionSource[]
   worktrees: WorktreeResolver
   /** Every session a running claude is on, Apiary's own included, with its pid. */
   detectLive: () => Promise<Map<string, number>>
@@ -89,13 +90,11 @@ export class SessionCatalog {
   private pendingRefresh: RefreshRequest | null = null
   private autoImportAll: boolean
   private readonly store: SessionStore
-  private readonly source: SessionSource
   private readonly opts: SessionCatalogOptions
 
   constructor(options: SessionCatalogOptions) {
     this.opts = options
     this.store = options.store
-    this.source = options.source
     this.autoImportAll = options.autoImportAll ?? false
   }
 
@@ -173,41 +172,36 @@ export class SessionCatalog {
     if (req.full) this.opts.worktrees.clearCache()
     this.opts.worktrees.resetSpawnCount()
 
-    let metas: SessionMeta[]
-    let filesSeen: number
+    let metas: ProvidedMeta[] = []
+    let filesSeen = 0
     let filesParsed = 0
-    let storedMissing: Set<string> | null = null
+    /** Per source that answered: the files it has, so the rows of the rest can go. */
+    const present: [ProviderId, Set<string>][] = []
     if (req.full) {
-      // Skip re-parsing (up to 128KB of) a file whose size and mtime match the store's record.
-      const stamps = this.store.fileStamps()
-      const stats = { filesSeen: 0, filesParsed: 0 }
-      const seen = new Set<string>()
-      metas = await this.source.scan({
-        isUnchanged: (path, size, mtimeMs) => {
-          seen.add(path)
-          const stamp = stamps.get(path)
-          return stamp !== undefined && stamp.size === size && stamp.mtimeMs === mtimeMs
-        },
-        stats,
-      })
-      filesSeen = stats.filesSeen
-      filesParsed = stats.filesParsed
-      for (const m of metas) seen.add(m.filePath)
-      // A walk that found nothing while rows exist is a failed read of the projects root, not an empty library.
-      if (stats.filesSeen > 0 || stamps.size === 0) {
-        // A file in a folder the walk could not list is still there: only what is gone from disk is pruned.
-        for (const path of stamps.keys()) if (!seen.has(path) && existsSync(path)) seen.add(path)
-        storedMissing = seen
+      const failures: unknown[] = []
+      for (const source of this.opts.sources) {
+        try {
+          const scan = await this.scanSource(source)
+          metas = metas.concat(scan.metas)
+          filesSeen += scan.filesSeen
+          filesParsed += scan.filesParsed
+          if (scan.present !== null) present.push([source.id, scan.present])
+        } catch (e) {
+          failures.push(e)
+          log.warn('refresh', 'a session source could not be read', { provider: source.id, error: errorMessage(e) })
+        }
       }
+      // With no source read, the pass failed; with some, the rest carry on and keep the failed one's rows.
+      if (failures.length === this.opts.sources.length) throw failures[0]
     } else {
       // The watcher named the changed files, so each is re-read unconditionally, with no directory walk.
-      metas = []
       filesSeen = req.paths.size
       for (const path of req.paths) {
         if (this.opts.isDisposed()) return
-        if (!path.endsWith('.jsonl')) continue
-        const meta = await ignoreErrorsAsync(() => extractMeta(path), 'deleted or unreadable: the row stays as it was')
-        if (meta !== undefined) {
+        const source = this.opts.sources.find((s) => s.owns(path))
+        if (source === undefined) continue
+        const meta = await ignoreErrorsAsync(() => source.readMeta(path), 'deleted or unreadable: the row stays as it was')
+        if (meta !== undefined && meta !== null) {
           metas.push(meta)
           filesParsed += 1
         }
@@ -266,7 +260,7 @@ export class SessionCatalog {
       entries.push({ info, metas: list })
     }
     this.store.syncAll(entries)
-    if (storedMissing !== null) this.store.removeMissing(storedMissing)
+    for (const [provider, files] of present) this.store.removeMissing(provider, files)
 
     log.info('refresh', 'pass', {
       full: req.full,
@@ -287,6 +281,30 @@ export class SessionCatalog {
     }
     // Deliberately not awaited: see updateSearchIndex.
     void this.opts.updateSearchIndex({ sessionIds: req.full ? null : metas.map((m) => m.sessionId) })
+  }
+
+  /** One source's walk. `present` is null when what it found cannot be trusted to prune by. */
+  private async scanSource(source: SessionSource): Promise<{
+    metas: ProvidedMeta[]; filesSeen: number; filesParsed: number; present: Set<string> | null
+  }> {
+    // Skip re-parsing (up to 128KB of) a file whose size and mtime match the store's record.
+    const stamps = this.store.fileStamps(source.id)
+    const stats = { filesSeen: 0, filesParsed: 0 }
+    const seen = new Set<string>()
+    const metas = await source.scan({
+      isUnchanged: (path, size, mtimeMs) => {
+        seen.add(path)
+        const stamp = stamps.get(path)
+        return stamp !== undefined && stamp.size === size && stamp.mtimeMs === mtimeMs
+      },
+      stats,
+    })
+    for (const m of metas) seen.add(m.filePath)
+    // A walk that found nothing while rows exist is a failed read of the source's root, not an empty library.
+    if (stats.filesSeen === 0 && stamps.size > 0) return { metas, ...stats, present: null }
+    // A file in a folder the walk could not list is still there: only what is gone from disk is pruned.
+    for (const path of stamps.keys()) if (!seen.has(path) && existsSync(path)) seen.add(path)
+    return { metas, ...stats, present: seen }
   }
 
   private liveWindowMs(): number { return this.opts.liveMinIntervalMs ?? LIVE_MIN_INTERVAL_MS }

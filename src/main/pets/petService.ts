@@ -12,6 +12,9 @@ import { log } from '../log/logger'
 import { readTextFile, writeTextFile } from '../fs/textFile'
 import type { PetStore } from './petStore'
 
+/** What the pets need of a one-shot runner, so any provider's adapter can give one. */
+type OneShot = Pick<ClaudeOneShot, 'busy' | 'cancel' | 'run'>
+
 /** A pet's lines are written afresh at most this often. */
 export const VOICE_INTERVAL_MS = 60 * 60 * 1000
 /** At most one remark on Claude's work this often, across all pets — about 15 calls an hour, at most. */
@@ -25,7 +28,7 @@ export interface PetServiceDeps {
   store: PetStore
   /** A one-shot `claude` runner; called once per kind of call (design, voice, chat, comment) so a
    *  chat is never stuck behind a voice refresh. Built in the container, over the configured `claude`. */
-  makeRunner: () => ClaudeOneShot
+  makeRunner: () => OneShot
   /** Something about the pets changed: broadcast `petsChanged`. */
   onChanged: () => void
   now?: () => number
@@ -47,10 +50,10 @@ function cleanReply(s: string): string {
  * worked. Every answer goes through `validatePet` or the line cleaner before it is kept.
  */
 export class PetService {
-  private readonly design: ClaudeOneShot
-  private readonly voiceRunner: ClaudeOneShot
-  private readonly chatRunner: ClaudeOneShot
-  private readonly commentRunner: ClaudeOneShot
+  private readonly design: OneShot
+  private readonly voiceRunner: OneShot
+  private readonly chatRunner: OneShot
+  private readonly commentRunner: OneShot
   private lastComment = -Infinity
   private readonly now: () => number
   private generating = false

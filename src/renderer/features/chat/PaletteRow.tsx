@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { tooltip } from '@shared/text'
 
 /** One option of the "/" menu: the button every group draws its rows with. */
 export function Row({ id, selected, testId, extra, title, onEnter, onClick, children }: {
@@ -20,7 +21,7 @@ export function Row({ id, selected, testId, extra, title, onEnter, onClick, chil
       aria-selected={selected}
       className="chat-command-option"
       data-testid={testId}
-      title={title}
+      title={title === undefined ? undefined : tooltip(title)}
       onMouseEnter={onEnter}
       onClick={onClick}
       ref={(el) => { if (selected) el?.scrollIntoView?.({ block: 'nearest' }) }}

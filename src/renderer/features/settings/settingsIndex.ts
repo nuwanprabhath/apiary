@@ -1,5 +1,6 @@
 import { SETTINGS } from '@shared/settings/schema'
 import type { SettingEntry } from './settingEntry'
+import { APP_ENTRIES } from './appEntries'
 import { GENERAL_ENTRIES } from './generalEntries'
 
 export type { SettingEntry } from './settingEntry'
@@ -9,6 +10,7 @@ export const SEARCH_ENTRIES: readonly SettingEntry[] = [
     id: 'auto-import-all', section: 'sessions', label: 'Automatically import all sessions',
     description: 'Every session Apiary discovers is imported without being picked by hand, on startup and whenever it rescans. The import dialog stays available.',
     keywords: ['discover', 'add'], testIds: ['setting-auto-import-all'], keys: ['autoImportAll'],
+    control: { switch: 'autoImportAll' },
   },
   {
     id: 'auto-import-interval', section: 'sessions', label: 'Check for new sessions periodically',
@@ -16,86 +18,102 @@ export const SEARCH_ENTRIES: readonly SettingEntry[] = [
     keywords: ['rescan', 'interval', 'minutes', 'refresh'],
     testIds: ['setting-auto-import-interval-enabled', 'setting-auto-import-interval', 'setting-interval-preset-*'],
     keys: ['autoImportIntervalMinutes'],
+    control: { switch: 'autoImportInterval', number: 'autoImportIntervalMinutes' },
   },
   {
     id: 'playbooks', section: 'playbooks', label: 'Playbooks',
     description: 'Instructions you would otherwise paste into a session, kept word for word with when they apply. Sessions in a playbook\'s GitLab projects follow it, or ask you first. Fill-ins are asked each time.',
     keywords: ['prompt', 'instructions', 'template', 'fill-in', 'merge request', 'mr', 'review', 'gitlab', 'project'],
     testIds: ['playbook-*', 'playbooks-*'],
+    control: null,
   },
   {
     id: 'search-chat-content', section: 'search', label: 'Search inside conversations',
     description: 'Matches what was actually said in a session: ticket and merge-request numbers, branch names, pipeline ids, any phrase you remember, not just the session title. Off falls back to titles alone.',
     keywords: ['index', 'full text', 'content'], testIds: ['setting-search-chat-content'], keys: ['searchChatContent'],
+    control: { switch: 'searchChatContent' },
   },
   {
     id: 'search-session-notes', section: 'search', label: 'Search session notes',
     description: 'Notes you write on a session are matched by the search box too. Turning this off empties the note index; the notes are kept.',
     testIds: ['setting-search-session-notes'], keys: ['searchSessionNotes'],
+    control: { switch: 'searchSessionNotes' },
   },
   {
     id: 'search-rebuild', section: 'search', label: 'Rebuild index',
     description: 'Apiary keeps the search index up to date on its own. Rebuild it if results ever look stale. Shows how many sessions and notes are indexed.',
     keywords: ['reindex', 'stale', 'refresh'], testIds: ['search-rebuild', 'search-index-status'],
+    control: { own: 'rebuildIndex' },
   },
   {
     id: 'reveal-active', section: 'sidebar', label: 'Reveal the open session in the sidebar',
     description: 'Switching to a tab scrolls the sidebar to that session and highlights it. Turn this off to leave the sidebar where you left it.',
     keywords: ['scroll', 'follow', 'tab'], testIds: ['setting-reveal-active'], keys: ['revealActiveInSidebar'],
+    control: { switch: 'revealActiveInSidebar' },
   },
   {
     id: 'recent', section: 'sidebar', label: 'Show a Recent section',
     description: 'Lists sessions worked in recently, below Pinned, so a session you just left is one click away. Within the last N hours.',
     keywords: ['hours', 'pinned'], testIds: ['setting-recent-enabled', 'setting-recent-hours'],
     keys: ['recentSectionEnabled', 'recentSectionHours'],
+    control: { switch: 'recentSectionEnabled', number: 'recentSectionHours' },
   },
   {
     id: 'hide-old', section: 'sidebar', label: 'Hide sessions not used for a while',
     description: 'Sessions you have not worked in for longer than this drop out of the sidebar. Search still finds them, and pinned or open sessions always show. Not used in N days.',
     keywords: ['old', 'stale', 'days', 'archive'], testIds: ['setting-hide-old-enabled', 'setting-hide-old-days'],
     keys: ['hideOldSessionsEnabled', 'hideOldSessionsDays'],
+    control: { switch: 'hideOldSessionsEnabled', number: 'hideOldSessionsDays' },
   },
   {
     id: 'theme-describe', section: 'themes', label: 'Describe a theme',
     description: 'In your own words, like the Matrix movie or a calm forest at dusk. Claude designs it and you see it straight away; nothing changes until you keep it. Or pick one of the themes, rename or delete your own.',
     keywords: ['generate', 'colours', 'colors', 'dark', 'light', 'appearance', 'look', 'safe theme', 'reset'],
     testIds: ['theme-describe', 'theme-generate', 'theme-card*', 'theme-delete', 'theme-name*', 'theme-refine*', 'theme-preview*', 'theme-reset', 'theme-save-as'],
+    control: null,
   },
   {
     id: 'theme-model', section: 'themes', label: 'Designed by',
     description: 'The Claude model your own claude uses to design themes.', keywords: ['model', 'opus', 'sonnet', 'haiku'],
     testIds: ['theme-model'],
+    control: { own: 'themeModel' },
   },
   {
     id: 'theme-daylight', section: 'themes', label: 'Light',
     description: 'The light behind a theme that has one: the time it is now, or dawn, day, dusk or night held still.',
     keywords: ['daylight', 'time of day', 'dawn', 'dusk', 'night', 'glass'], testIds: ['theme-daylight'],
+    control: { own: 'daylight' },
   },
   {
     id: 'theme-animated', section: 'themes', label: 'Animated effects',
     description: 'Off shows each effect as a still picture. Effects never move while Animations is reduced.',
     keywords: ['motion', 'still'], testIds: ['theme-animated'],
+    control: { own: 'themeAnimated' },
   },
   {
     id: 'motion', section: 'themes', label: 'Animations',
     description: 'Automatic turns continuous animations off when your system asks for less motion, or when Apiary is drawing without the graphics card. Automatic, full or reduced.',
     keywords: ['motion', 'reduced', 'full', 'automatic', 'gpu', 'accessibility'], testIds: ['setting-motion'], keys: ['motion'],
+    control: { own: 'motion' },
   },
   {
     id: 'theme-intensity', section: 'themes', label: 'Effect intensity',
     description: 'Tones every effect down without changing the theme.', keywords: ['slider', 'strength'],
     testIds: ['theme-intensity'],
+    control: { own: 'themeIntensity' },
   },
   {
     id: 'busy-animation', section: 'themes', label: 'Working animation',
     description: 'Shown beside the line that says Claude is working. Choose the animation and its colour.',
     keywords: ['spinner', 'busy', 'colour', 'color', 'spark'], testIds: ['busy-animation-*', 'busy-color-*'],
     keys: ['busyAnimation', 'busyAnimationColor'],
+    control: null,
   },
   {
     id: 'terminal-minimal-prompt', section: 'terminal', label: 'Minimal prompt: just $',
     description: 'The shell prompt shows nothing but $, no user, host or path, so the whole line is yours to type in. Works in bash and zsh, after your own startup files.',
     keywords: ['shell', 'ps1', 'bash', 'zsh'], testIds: ['setting-terminal-minimal-prompt'], keys: ['terminalMinimalPrompt'],
+    control: { switch: 'terminalMinimalPrompt' },
   },
   {
     id: 'terminal-shorten-path', section: 'terminal', label: 'Shorten the path in the prompt',
@@ -103,116 +121,48 @@ export const SEARCH_ENTRIES: readonly SettingEntry[] = [
     keywords: ['folders', 'worktree', 'dirtrim', 'directory'],
     testIds: ['setting-terminal-shorten-path', 'setting-terminal-path-segments', 'terminal-shorten-note'],
     keys: ['terminalShortenPath', 'terminalPathSegments'],
+    control: { switch: 'terminalShortenPath', number: 'terminalPathSegments' },
   },
   {
     id: 'pets-enabled', section: 'pets', label: 'Show pets',
     description: 'Little characters that live on the status bar and up the sidebar rail when it is collapsed. They wander, nap, read, and cheer Claude on. Drag one to move it, click it to chat.',
     keywords: ['companion', 'character', 'mascot'], testIds: ['setting-pets-enabled'],
+    control: { own: 'petsEnabled' },
   },
   {
     id: 'pets-hatch', section: 'pets', label: 'Hatch a new pet',
     description: 'Describe how it looks and what it is like, or let Claude surprise you. Pick the model for the new pet.',
     keywords: ['create', 'new', 'generate', 'model'], testIds: ['pet-describe', 'pet-hatch*', 'pet-model*', 'pet-surprise*'],
+    control: null,
   },
   {
     id: 'residents', section: 'residents', label: 'Resident agents',
     description: 'Always-on helpers that live in Apiary. Each has its own name, hours and model. Add one, set when it works, enable or remove it.',
     keywords: ['agent', 'helper', 'hours', 'model', 'name', 'enabled', 'assistant', 'badge'],
     testIds: ['resident-*'], keys: ['residents'],
+    control: null,
   },
   {
     id: 'proactive', section: 'residents', label: 'Proactive Regent',
     description: 'Regent notices what needs you (a question, a failed pipeline, a due routine) and offers the next step. Hours, away detection, how much it may do on its own, learned rules, routines and status commands.',
     keywords: ['offers', 'status command', 'script', 'autonomy', 'away', 'quiet hours', 'routine', 'shadow', 'goals'],
     testIds: ['proactive-*'], keys: ['proactive'],
+    control: null,
   },
   {
     id: 'slack', section: 'slack', label: 'Slack',
     description: 'Talk to Regent from a Slack channel. Bot token, channel and member id for this machine, and a connection test.',
     keywords: ['token', 'channel', 'bot', 'member', 'instructions', 'connection'], testIds: ['slack-*'],
-  },
-  {
-    id: 'privacy', section: 'privacy', label: 'Privacy',
-    description: 'Strict privacy mode holds each feature that sends your data off this machine until you agree to it. What each one sends and to whom, and how many days derived data is kept.',
-    keywords: ['privacy', 'gdpr', 'consent', 'strict', 'retention', 'data', 'delete', 'purge', 'export', 'anthropic', 'slack', 'gitlab'],
-    testIds: ['privacy-strict', 'privacy-retention', 'privacy-allow-*', 'privacy-withdraw-*', 'privacy-purge', 'privacy-export', 'privacy-open-plugins', 'privacy-open-updates', 'privacy-consent-*'], keys: ['gdprStrictMode', 'privacyConsents', 'dataRetentionDays'],
+    control: null,
   },
   {
     id: 'read-other-accounts', section: 'residents', label: 'Let residents read sessions from your other Claude accounts',
     description: 'Off: a resident sees only sessions of the account it runs under. On: residents can search and read sessions you ran under any account.',
     keywords: ['account', 'privacy'], testIds: ['resident-read-other-accounts'], keys: ['readOtherAccounts'],
-  },
-  {
-    id: 'update-automatic', section: 'updates', label: 'Check for updates automatically',
-    description: 'Apiary asks GitHub whether there is a newer release, and tells you if there is. Nothing is downloaded or installed without you saying so. Every N hours.',
-    keywords: ['upgrade', 'release', 'version', 'hours', 'interval'],
-    testIds: ['setting-update-automatic', 'setting-update-interval', 'setting-update-preset-*'],
-    keys: ['updateAutomaticChecks', 'updateCheckIntervalHours'],
-  },
-  {
-    id: 'update-check-now', section: 'updates', label: 'Check now',
-    description: 'Look for a newer version of Apiary right now. Shows the current version and when it was last checked.',
-    keywords: ['version', 'upgrade', 'latest'], testIds: ['update-check-now', 'update-version-row'],
-  },
-  {
-    id: 'update-auto-download', section: 'updates', label: 'Download updates as soon as they are found',
-    description: 'The update is fetched in the background, so installing it is just a restart. Nothing restarts on its own.',
-    keywords: ['install', 'background'], testIds: ['setting-update-auto-download'], keys: ['updateAutoDownload'],
-  },
-  {
-    id: 'update-prerelease', section: 'updates', label: 'Include pre-release versions',
-    description: 'Offers beta builds as well as finished releases. Off unless you want to test what is coming next.',
-    keywords: ['prerelease', 'beta', 'preview', 'insider'], testIds: ['setting-update-prerelease'], keys: ['updateAllowPrerelease'],
-  },
-  {
-    id: 'update-resume-interrupted', section: 'updates', label: 'Carry on interrupted sessions after an update',
-    description: 'When an update restarts Apiary, sessions that were working, running background tasks, holding scheduled jobs or waiting on you are resumed and told what stopped. Other idle sessions are left alone.',
-    keywords: ['resume', 'continue', 'restart', 'background', 'interrupted', 'scheduled jobs'],
-    testIds: ['setting-update-resume-interrupted'], keys: ['updateResumeInterrupted'],
-  },
-  {
-    id: 'update-resume-after-crash', section: 'updates', label: 'Carry on interrupted sessions after Apiary stops unexpectedly',
-    description: 'Off by default: if a session\'s own work made Apiary stop, resuming it could stop Apiary again.',
-    keywords: ['resume', 'crash', 'killed', 'memory', 'interrupted'],
-    testIds: ['setting-update-resume-after-crash'], keys: ['updateResumeAfterCrash'],
+    control: { own: 'readOtherAccounts' },
   },
   ...GENERAL_ENTRIES,
-  {
-    id: 'default-account', section: 'accounts', label: 'Default account',
-    description: 'New sessions start in the default account. Run a session as another Claude account without signing out of this one.',
-    keywords: ['login', 'sign in', 'switch'], testIds: ['account-default-select'],
-  },
-  {
-    id: 'add-account', section: 'accounts', label: 'Add account',
-    description: 'Name another Claude account and sign in to it. Each account keeps its own config folder.',
-    keywords: ['new', 'login', 'sign in', 'config', 'remove'], testIds: ['account-add*', 'account-name', 'account-*'],
-  },
-  {
-    id: 'account-sign-in-token', section: 'accounts', label: 'Sign-in token',
-    description: 'Paste a token from claude setup-token so an account stays signed in for a year without a browser login.',
-    keywords: ['token', 'setup-token', 'oauth', 'expired', 'logged out', 'login'], testIds: ['account-token-*'],
-  },
-  {
-    id: 'diagnostics-enabled', section: 'diagnostics', label: 'Write a diagnostic log',
-    description: 'Off by default, and off means nothing is written at all. Switch it on when something is going wrong, reproduce it, then send the folder on. Never includes your conversations.',
-    keywords: ['debug', 'bug', 'privacy', 'logging'], testIds: ['setting-diagnostics-enabled', 'diagnostics-privacy'],
-    keys: ['diagnosticsEnabled'],
-  },
-  {
-    id: 'log-limits', section: 'diagnostics', label: 'Keep logs for',
-    description: 'Keep logs for N days, using at most N MB.', keywords: ['retention', 'size', 'days', 'megabytes', 'disk'],
-    testIds: ['setting-log-retention-days', 'setting-log-max-size'], keys: ['logRetentionDays', 'logMaxSizeMb'],
-  },
-  {
-    id: 'log-folder', section: 'diagnostics', label: 'Where the logs are',
-    description: 'The folder the diagnostic logs are written to. Open it, copy its path, or clear the logs.',
-    keywords: ['open', 'copy', 'clear', 'delete', 'path'], testIds: ['log-folder-path', 'log-open-folder', 'log-copy-path', 'log-clear'],
-  },
-  {
-    id: 'heap-snapshot', section: 'diagnostics', label: 'Save heap snapshot',
-    description: 'When Apiary holds far more memory than it should, save a snapshot of what its main process and background threads hold.',
-    keywords: ['memory', 'ram', 'leak', 'heap', 'snapshot'], testIds: ['heap-snapshot-save', 'heap-snapshot-saved'],
-  },
+  ...APP_ENTRIES,
 ]
 
 /** True where `testId` is one of the entry's ids (or under one of its prefixes). */

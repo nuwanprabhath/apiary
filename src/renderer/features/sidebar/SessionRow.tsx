@@ -1,4 +1,5 @@
 import { type JSX, memo } from 'react'
+import { PROVIDER_CAPABILITIES } from '@shared/domain/provider'
 import type { SessionNode } from '@shared/types'
 import { NoteIcon, SplitIcon } from '../../ui/icons'
 import { LayoutMenuButton, useLayoutActions } from '../layout'
@@ -11,6 +12,8 @@ import { useMrStatuses } from '../../state/useMrStatuses'
 import { relativeTime, fullTime } from '../../ui/format'
 import { openSessionInVsCode } from '../../state/sessions'
 import { ScheduleBadge } from '../schedule'
+import { useSeveralProviders } from '../../state/providersStore'
+import { ProviderBadge } from '../../ui/ProviderBadge'
 interface Props {
   session: SessionNode
   selected: boolean
@@ -60,6 +63,8 @@ function SessionRowView({
 
   const { place, isOpen } = useLayoutActions()
   const vsCodeAvailable = useVsCodeAvailable()
+  const several = useSeveralProviders()
+  const movable = !pinned && PROVIDER_CAPABILITIES[session.provider].sessions.move
   const canOpenInVsCode = vsCodeAvailable && session.cwdExists
 
   // The hover card is pure display, so the `!<iid>` references are resolved here.
@@ -85,8 +90,8 @@ function SessionRowView({
       // A pinned row is already inside a draggable div (the pin-reorder gesture); a nested
       // draggable would win the native drag and break reordering. The pinned section mirrors a
       // folder row's session and is never a move target.
-      draggable={!pinned}
-      onDragStart={pinned ? undefined : (e) => {
+      draggable={movable}
+      onDragStart={!movable ? undefined : (e) => {
         e.dataTransfer.effectAllowed = 'move'
         e.dataTransfer.setData('application/x-apiary-session', session.sessionId)
       }}
@@ -142,6 +147,7 @@ function SessionRowView({
         onClick={() => onSelect(session)}
       >
         {session.isLive && <span className="live-dot" aria-label="running" />}
+        {several && <ProviderBadge provider={session.provider} />}
         <span className="session-title">
           <MrRefText text={session.title} statuses={mrStatuses} />
         </span>
@@ -164,7 +170,7 @@ function SessionRowView({
             testId="split-session-button"
             title="Open to the side — rest here for layouts"
             ariaLabel={`Open session ${session.title} to the side`}
-            heading={isOpen(session.sessionId) ? `Move “${session.title}” here` : `Open “${session.title}” here`}
+            heading={{ verb: isOpen(session.sessionId) ? 'Move' : 'Open', name: session.title }}
             onClick={() => { onSplit(session) }}
             // The row's own hover card is still up when the pointer reaches this button — it opened on
             // the way past. Two overlapping popups from one movement is unreadable, so the card yields.

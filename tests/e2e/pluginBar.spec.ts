@@ -39,21 +39,19 @@ async function captureOpenExternal(page: Page, h: Harness): Promise<() => Promis
   return async () => h.app.evaluate(() => (globalThis as unknown as { __opened: string[] }).__opened)
 }
 
-test('a branch with a merge request gets a button showing its number', async () => {
+test('a branch with a merge request gets a button showing its number, and clicking it opens the request in a browser', async () => {
   await launch()
+  // The sidebar row just clicked opens a hover card: move the pointer off it before the bar is used.
+  await h.page.mouse.move(0, 0)
 
   const button = h.page.getByTestId('plugin-gitlab-mr-mr')
   await expect(button).toBeVisible()
   await expect(button).toContainText('!1255')
   // The tooltip carries the sentence the bar has no room for.
   await expect(button).toHaveAttribute('title', /fix\(cypress\)/)
-})
 
-test('clicking the merge-request button opens it in a browser', async () => {
-  await launch()
   const opened = await captureOpenExternal(h.page, h)
-
-  await h.page.getByTestId('plugin-gitlab-mr-mr').click()
+  await button.click()
 
   await expect.poll(opened).toEqual([
     'https://gitlab.com/ternandsparrow/paratoo-fdcp/-/merge_requests/1255',

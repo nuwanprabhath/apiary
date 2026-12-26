@@ -1,6 +1,7 @@
 // What the rest of the renderer may import from the chat feature (dependency-cruiser:
 // renderer-feature-public-face).
 export { AccountPill } from './AccountPill'
+export { AgentChip } from './AgentChip'
 export { AccountSwitchHost } from './AccountSwitchPrompt'
 export { AsideCard } from './AsideCard'
 export { TerminalNoticeCard } from './TerminalNoticeCard'

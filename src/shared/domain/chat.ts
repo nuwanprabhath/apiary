@@ -1,4 +1,4 @@
-import type { SessionId } from './ids'
+import type { ProviderId, SessionId } from './ids'
 import type { TranscriptMessage } from './transcript'
 import type { BackgroundTask } from '../backgroundTasks'
 
@@ -155,9 +155,11 @@ export function isChatElicitationAnswer(value: unknown): value is ChatElicitatio
 }
 
 export type ChatStatus = 'starting' | 'idle' | 'busy' | 'exited'
+export type ChatStopReason = 'done' | 'interrupted' | 'denied' | 'quota' | 'length' | 'refused' | 'failed'
 
 export interface ChatState {
   sessionId: SessionId
+  provider: ProviderId
   /** Rises with every state a `ChatSession` emits; a `ChatPush` delta applies only onto the state it names. */
   seq: number
   status: ChatStatus
@@ -211,6 +213,10 @@ export interface ChatState {
    * new turn starts.
    */
   promptSuggestion: string | null
+  /** Nothing heard since then, with no tool running and no card open; null otherwise. Claude's chat leaves it null. */
+  quietSince: number | null
+  /** Why the latest turn stopped. Claude's chat leaves it null. */
+  ended: { reason: ChatStopReason; error: string | null } | null
 }
 
 /**
@@ -249,9 +255,10 @@ export type ChatPush =
   | { kind: 'full'; state: ChatState }
   | { kind: 'delta'; sessionId: SessionId; previousSessionId: SessionId | null; base: number; seq: number; changes: Partial<ChatState> }
 
-export function emptyChatState(sessionId: SessionId): ChatState {
+export function emptyChatState(sessionId: SessionId, provider: ProviderId = 'claude'): ChatState {
   return {
     sessionId,
+    provider,
     seq: 0,
     status: 'starting',
     model: null,
@@ -273,6 +280,8 @@ export function emptyChatState(sessionId: SessionId): ChatState {
     backgroundTasks: null,
     lastTurn: null,
     promptSuggestion: null,
+    quietSince: null,
+    ended: null,
   }
 }
 

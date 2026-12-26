@@ -124,6 +124,12 @@ export function defineSessionClauses(ctx: Ctx): void {
       expect(page.messages.at(-1)?.role).toBe('assistant')
     })
 
+    it('answers a person opening the session as any other read, and refuses an opening that is not a yes or no', async () => {
+      const read = await ctx.api.transcript(STD.csv.id)
+      expect(await ctx.api.transcript(STD.csv.id, undefined, true)).toEqual(read)
+      await expect(ctx.api.transcript(STD.csv.id, undefined, 'yes' as never)).rejects.toThrow()
+    })
+
     it(`pages a long session ${String(TRANSCRIPT_PAGE_SIZE)} messages at a time, newest first, without overlap`, async () => {
       const total = TRANSCRIPT_PAGE_SIZE + 50
       await ctx.restart({ longSessionMessages: total })

@@ -27,19 +27,19 @@ export function flattenTree(nodes: ProjectNode[], into = new Map<string, Session
 }
 
 /**
- * Finds a session by working directory among ids not present in `excludeIds` — used to spot the
- * one session the watcher just discovered in a folder a "new session" request was made against,
+ * Finds a Claude session by working directory among ids not present in `excludeIds` — used to spot
+ * the one session the watcher just discovered in a folder a "new session" request was made against,
  * without mistaking an already-existing session in that same (possibly non-empty) folder for it.
  */
-export function findNewSessionByCwd(
+export function findNewClaudeSessionByCwd(
   nodes: ProjectNode[],
   cwd: string,
   excludeIds: Set<string>,
 ): SessionNode | null {
   for (const node of nodes) {
-    const hit = node.sessions.find((s) => s.cwd === cwd && !excludeIds.has(s.sessionId))
+    const hit = node.sessions.find((s) => s.provider === 'claude' && s.cwd === cwd && !excludeIds.has(s.sessionId))
     if (hit) return hit
-    const inChild = findNewSessionByCwd(node.children, cwd, excludeIds)
+    const inChild = findNewClaudeSessionByCwd(node.children, cwd, excludeIds)
     if (inChild) return inChild
   }
   return null
