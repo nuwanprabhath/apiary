@@ -96,7 +96,14 @@ export function antigravityDeps(...agys: ScriptedAgy[]) {
   const updateEngine = (id: SessionId, patch: Partial<EngineState>): void => {
     engines.set(id, { ...engines.get(id) ?? { needsLoad: true, model: null, effort: null, permissionMode: null }, ...patch })
   }
-  const journal = createSessionJournal({ root, updateEngine, textReplaced: () => {}, now: () => Date.now() })
+  const kept = createSessionJournal({ root, updateEngine, textReplaced: () => {}, now: () => Date.now() })
+  // A chat is idle before its last message is on disk, so `written` waits for that.
+  let appending: Promise<unknown> = Promise.resolve()
+  const journal: typeof kept = { ...kept, append: (...of) => {
+    const appended = kept.append(...of)
+    appending = Promise.allSettled([appending, appended])
+    return appended
+  } }
   const deps: AcpChatDeps = {
     binary: () => '/fake/agy', searchPath: false, journal, isolation: null, now: () => Date.now(),
     source: { transcriptPathFor: (cwd, id) => sessionFileIn(root, cwd, id) },
@@ -110,6 +117,7 @@ export function antigravityDeps(...agys: ScriptedAgy[]) {
     },
   }
   const written = async (cwd: string, id: SessionId): Promise<TranscriptMessage[]> => {
+    await appending
     const out: TranscriptMessage[] = []
     await forEachMessageFrom(sessionFileIn(root, cwd, id), 0, (m) => { out.push(m) })
     return out
