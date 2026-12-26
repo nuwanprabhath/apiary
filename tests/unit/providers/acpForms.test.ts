@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { isAskInput } from '@shared/askQuestion'
-import { readElicitation } from '../../../src/main/providers/antigravity/acpForms'
+import { AcpCards } from '../../../src/main/providers/acp/acpCards'
+import { readElicitation as read } from '../../../src/main/providers/acp/acpForms'
+import { antigravityDialect } from '../../../src/main/providers/antigravity/dialect'
+
+const readElicitation = (params: unknown) => read(params, 'Antigravity')
 
 const colour = {
   message: 'The agent has a question.',
@@ -12,6 +16,17 @@ const colour = {
     },
   },
 }
+
+describe('a card', () => {
+  it('never has the id of one an earlier run of the chat asked', () => {
+    const ids: string[] = []
+    for (let run = 0; run < 2; run += 1) {
+      const cards = new AcpCards({ dialect: antigravityDialect, emit: (e) => { if (e.type === 'permission-asked') ids.push(e.request.requestId) }, denied: () => {}, note: () => {} })
+      void cards.ask('session/request_permission', { toolCall: {}, options: [{ optionId: 'allow', kind: 'allow_once' }] })
+    }
+    expect(new Set(ids).size).toBe(2)
+  })
+})
 
 describe('agy elicitations', () => {
   it('red or blue with a typed answer: the question card, answered in agy\'s own fields', () => {

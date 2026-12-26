@@ -112,20 +112,21 @@ export class ResidentChat {
     if (this.turn !== null) this.setActivity(clipActivity(text))
   }
 
-  /** Allows or denies a waiting tool use, with the reply chat mode sends. An unknown id is ignored: it was answered or cancelled. */
-  answerPermission(requestId: string, allow: boolean): void {
+  /** Allows or denies a waiting tool use, with the reply chat mode sends. False when it no longer waits: it was answered or cancelled. */
+  answerPermission(requestId: string, allow: boolean): boolean {
     const waiting = this.waiting.get(requestId)
     if (waiting?.settle !== undefined) {
       this.waiting.delete(requestId)
       waiting.settle(allow ? 'allow' : 'deny')
       this.deps.onActivity()
-      return
+      return true
     }
-    if (waiting === undefined || this.claude === null) return
+    if (waiting === undefined || this.claude === null) return false
     const reply = permissionReply(requestId, allow ? { behavior: 'allow' } : { behavior: 'deny' }, waiting.pending)
     this.waiting.delete(requestId)
     this.claude.write(reply)
     this.deps.onActivity()
+    return true
   }
 
   /** A permission card main itself asks (`askCard`), resolving with the person's answer. */

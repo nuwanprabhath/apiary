@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import type { SessionId } from '@shared/domain/ids'
-import { PROVIDER_TEXT, type ProviderSwitch, type SwitchResult } from '@shared/domain/provider'
+import type { ProviderSwitch, SwitchResult } from '@shared/domain/provider'
+import { PROVIDERS } from '@shared/providers'
 import { useWorkspaceDispatch, useWorkspaceStore } from '../features/workspace/workspaceContext'
 import { findColumnWithTab } from '../state/columns'
 import { requestProviderSwitch, switchProvider } from '../state/providerSwitchStore'
@@ -38,7 +39,7 @@ export function useProviderSwitching(): (from: SessionId, to: ProviderSwitch) =>
     }
     const hadTab = columnOf(from) !== null
     const wasInFront = inFrontNow()
-    const agent = PROVIDER_TEXT[to.provider].label
+    const agent = PROVIDERS[to.provider].text.label
     const started = startNotice(to.provider, `Starting ${agent}. This chat moves to it once it is ready.`, 0)
 
     const place = ({ session, unsentNote, error }: SwitchResult): void => {

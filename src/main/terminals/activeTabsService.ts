@@ -1,8 +1,9 @@
 import { chatActivity, withBackgroundTasks, type ActivityStatus } from '@shared/activity'
 import { startedSince } from '@shared/backgroundTasks'
-import { asSessionId, type ProviderId, type PtyId, type SessionId } from '@shared/domain/ids'
-import { SCREEN_PROFILES, type ScreenProfile } from '@shared/screenProfiles'
+import { asSessionId, type PtyId, type SessionId, type SessionProvider } from '@shared/domain/ids'
+import type { ScreenProfile } from '@shared/screenProfiles'
 import type { ActiveTabPayload, OpenTab } from '@shared/domain/tabs'
+import { screenProfile } from '@shared/providers'
 import type { ChatService } from '../chat/chatService'
 import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
@@ -17,7 +18,7 @@ export interface ActiveTabsDeps {
   chats: Pick<ChatService, 'state'>
   transcripts: Pick<TranscriptService, 'backgroundTaskList'>
   /** A stored session's provider; Claude for every tab when left out. */
-  providerOfSession?: (sessionId: SessionId) => ProviderId | null
+  providerOfSession?: (sessionId: SessionId) => SessionProvider | null
   /** Finds a new terminal's conversation and reads what was said; nothing to find when left out. */
   conversations?: Pick<ConversationSync, 'terminalTurnOver' | 'terminalSession'>
   now: () => number
@@ -42,7 +43,7 @@ export class ActiveTabsService {
     for (const key of this.lastStatus.keys()) if (!listed.has(key)) this.lastStatus.delete(key)
     return Promise.all(tabs.map(async (tab) => {
       const provider = this.providerOf(tab)
-      const profile = SCREEN_PROFILES[provider]
+      const profile = screenProfile(provider)
       const screen = tab.ptyId === null ? null : this.deps.pty.screen(tab.ptyId)
       const notice = screen === null ? null : profile.notice(screen)
       const question = screen === null ? null : profile.question(screen)
@@ -60,7 +61,7 @@ export class ActiveTabsService {
   }
 
   /** The session's provider; a new terminal whose session is not known yet has the one its pty runs. */
-  private providerOf({ key, ptyId }: OpenTab): ProviderId {
+  private providerOf({ key, ptyId }: OpenTab): SessionProvider {
     const running = ptyId === null ? null : this.deps.pty.providerOf?.(ptyId) ?? null
     if (running !== null) return running
     const matched = ptyId === null ? null : this.deps.conversations?.terminalSession(ptyId) ?? null

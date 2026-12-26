@@ -70,7 +70,7 @@ authentication error. Apiary then posts once, at the top of the channel, that th
 `cancel` stops it; it also stops by itself after 10 minutes. The code works once and only with the
 sign-in Apiary started. Only your replies count, as everywhere else.
 
-An account with a sign-in token (Settings → Accounts) does not use the login, so for it the post says
+An account with a sign-in token (Settings → Claude → Accounts) does not use the login, so for it the post says
 to run `claude setup-token` and paste a new token there instead. A token is never sent over Slack.
 
 ## Signing in to Anthropic's `ant` from Slack

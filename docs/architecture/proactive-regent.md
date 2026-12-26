@@ -55,8 +55,8 @@ owner's to choose.
 ## Investigation sessions cannot edit, push or write to GitLab
 
 A session started to investigate an offer (`investigations.ts`) is marked in the main proactive file as
-soon as it has an id. Edit, Write and NotebookEdit are denied; it never runs in `bypassPermissions`
-or `acceptEdits`; the bash guard blocks pushes and GitLab writes, and the deny list refuses a plain `git commit`. Its shell can
+soon as it has an id. Edit, Write and NotebookEdit are denied; it runs in Manual or Plan only, whatever
+is chosen in Settings or picked in the chat, so it asks before it acts; the bash guard blocks pushes and GitLab writes, and the deny list refuses a plain `git commit`. Its shell can
 still change local files (`sed -i`, redirects, `rm`, a commit behind a wrapper). This holds on every start
 path: terminal respawn, resume, fork and reload. The mark follows the session across `/clear` and
 fork and survives archive and restore, and a scheduled message into it is refused. When the guard

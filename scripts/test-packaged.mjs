@@ -35,8 +35,8 @@ const candidates = {
 }[process.platform] ?? []
 
 if (!skipPack) {
-  run('npx', ['electron-vite', 'build'])
-  const config = load(readFileSync('electron-builder.yml', 'utf8'))
+  run('npx', ['electron-vite', 'build', '--config', 'config/build/electron.vite.config.ts'])
+  const config = load(readFileSync('config/build/electron-builder.yml', 'utf8'))
   config.directories = { ...config.directories, output: OUT }
   config.electronFuses = { ...config.electronFuses, enableNodeCliInspectArguments: true }
   const dir = mkdtempSync(join(tmpdir(), 'apiary-packaged-'))
@@ -55,4 +55,4 @@ if (target === undefined) {
   process.exit(1)
 }
 env.APIARY_PACKAGED_APP = target
-run('npx', ['playwright', 'test', '--config=playwright.packaged.config.ts'])
+run('npx', ['playwright', 'test', '--config=config/playwright/packaged.config.ts'])

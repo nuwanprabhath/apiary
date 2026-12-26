@@ -1,7 +1,7 @@
 /**
  * Privacy in the fake, modelled on `createPrivacy` (src/main/app/privacyContainer.ts): strict mode,
  * the consents and the retention live in the settings, a grant, a revoke or a strict change tells
- * every window with `privacyChanged`, and the usage meter's answer is reported, never changed.
+ * every window with `privacyChanged`.
  * Purge and export answer as main will once they exist. `tests/contract/clauses/privacy.ts` pins it.
  */
 import type { ApiaryApi } from '@shared/api'
@@ -17,7 +17,6 @@ export function privacyApi(env: Env): PrivacyApiFake {
     consents: cleanPrivacyConsents(state.settings.privacyConsents),
     disclosures: PRIVACY_DISCLOSURES,
     retentionDays: state.settings.dataRetentionDays,
-    usageConsent: state.usageConsent,
     // Nothing in the fake runs on its own, so nothing is ever held.
     held: [],
   })

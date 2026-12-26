@@ -21,11 +21,9 @@
  */
 import type { ApiaryApi } from '@shared/api'
 import { IPC, type PayloadOf } from '@shared/ipc/contract'
-import { asPtyId } from '@shared/domain/ids'
-import type { NewSessionInfo } from '@shared/types'
 import { DEFAULT_SETTINGS_PAYLOAD } from '@shared/settingsDefaults'
 import { STANDARD_SESSIONS as STD } from '../fixtures/standard'
-import { chatApi } from './fake/chat'
+import { chatArea } from './fake/chat'
 import { fakeRef, gitApi } from './fake/git'
 import { fakePet, petsApi } from './fake/pets'
 import { message, sessionsApi } from './fake/sessions'
@@ -41,7 +39,8 @@ import { playbooksApi } from './fake/playbooks'
 import { slackApi } from './fake/slack'
 import { EMPTY_PROACTIVE, proactiveApi, withTargets } from './fake/proactive'
 import { privacyApi } from './fake/privacy'
-import { providersApi } from './fake/providers'
+import { installedPrograms, lookedAt, providersApi } from './fake/providers'
+import { newSessions } from './fake/newSessions'
 import { remoteApi } from './fake/remote'
 import type { Env, FakeApiary, FakeCall, FakeEvent, FakeOptions, FakeProject, FakeSession, FakeState } from './fake/state'
 import { initialThemeState, themesApi } from './fake/themes'
@@ -156,7 +155,6 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     playbookDefaults: opts.playbookDefaults ?? [],
     playbooksPaused: new Set(),
     playbookSessions: new Map(),
-    usageConsent: 'unasked',
     slack: { enabled: false, hasToken: false, canStoreToken: true, channel: null, ownerId: null, bot: null, connection: 'off', error: null, ...opts.slack },
     proactive: withTargets({ ...EMPTY_PROACTIVE, ...opts.proactive }),
     historyScan: opts.historyScan ?? [],
@@ -196,7 +194,8 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     windowCloseConfirms: 0,
     windowsClosedAtOnce: 0,
     chatAttached: new Set(),
-    terminalBusy: new Map(), openedBeside: new Set(),
+    terminalBusy: new Map(), promptRefusal: null, resumed: new Set(), openedBeside: new Set(), unnamedPrograms: new Set(), notChecked: null,
+    programs: installedPrograms(), providerReports: lookedAt(),
     statusBarPanel: opts.statusBarPanel ?? null,
     pets: { enabled: false, pets: [], generating: false, arrival: null },
     petReply: 'Hehe, hi!',
@@ -230,26 +229,22 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
 
   const find = (id: string): FakeSession | undefined => state.sessions.find((s) => s.sessionId === id)
   const pendingPtys = new Map<string, string>()
-  let nextPty = 0
-  const newSession = (cwd: string): NewSessionInfo => {
-    nextPty += 1
-    const ptyId = asPtyId(`new:fake-${String(nextPty)}`)
-    pendingPtys.set(ptyId, cwd)
-    return { ptyId, cwd, label: cwd.split('/').pop() ?? cwd, provider: 'claude', sessionId: null }
-  }
   const projectOf: Env['projectOf'] = (target) => {
     if (target.kind === 'folder') return state.projects.find((p) => p.path === target.path)
     const path = target.kind === 'session' ? find(target.id)?.projectPath : pendingPtys.get(target.id)
     return state.projects.find((p) => p.path === path)
   }
-  const env: Env = { state, emit, find, newSession, projectOf, pendingPtys }
+  const base = { state, emit, find, projectOf, pendingPtys, ptyProviders: new Map() }
+  const env: Env = { ...base, newSession: (cwd, start) => startSession(cwd, start) }
+  const chat = chatArea(env)
+  const startSession = newSessions(base, chat.chats)
 
   const impl: ApiaryApi = {
     ...sessionsApi(env),
     ...settingsApi(env),
     ...themesApi(env),
     ...petsApi(env),
-    ...chatApi(env),
+    ...chat.api,
     ...updateApi(env),
     ...tabsApi(env),
     ...gitApi(env),
@@ -277,6 +272,7 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     onWindowCloseRequested: on('windowCloseRequested'),
     onPluginsChanged: on('pluginsChanged'),
     onMachineSettingsChanged: on('machineSettingsChanged'),
+    onLocalSettingsChanged: on('localSettingsChanged'),
     onStatusBarChanged: on('statusBarChanged'),
     onChatChanged: on('chatChanged'),
     onChatLifecycle: on('chatLifecycle'),
@@ -310,7 +306,7 @@ export function createFakeApiary(opts: FakeOptions = {}): FakeApiary {
     ...proactiveApi(env),
     onProactiveChanged: on('proactiveChanged'),
     ...privacyApi(env),
-    ...providersApi(env),
+    ...providersApi(env, chat.chats),
     onProvidersChanged: on('providersChanged'),
     onPrivacyChanged: on('privacyChanged'),
   }

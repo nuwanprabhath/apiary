@@ -12,6 +12,8 @@ import { spawnSync } from 'node:child_process'
 import { cpSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { configPath } from './configPath.mjs'
+import { runCheck } from './runCheck.mjs'
 
 /**
  * The changed src files that some commit without a `No-Red-Test-Reason:` trailer touched. A trailer
@@ -34,7 +36,7 @@ export function srcNeedingRedTest(src, base, git) {
  * check does not apply: no src/ change, no changed test, or every changed src file came only from
  * commits carrying a `No-Red-Test-Reason:` trailer).
  */
-export function testsFailOnBase({ root, base, changed, git }) {
+export async function testsFailOnBase({ root, base, changed, git }) {
   if (!base) return null
   const src = changed.filter((f) => /^src\//.test(f) && !/(^|\/)CLAUDE\.md$/.test(f))
   const nodeTests = changed.filter((f) => /^tests\/(unit|integration)\/.*\.test\.ts$/.test(f) && !/^tests\/unit\/architecture\//.test(f))
@@ -51,9 +53,16 @@ export function testsFailOnBase({ root, base, changed, git }) {
     rmSync(join(tree, 'tests'), { recursive: true, force: true })
     cpSync(join(root, 'tests'), join(tree, 'tests'), { recursive: true })
     symlinkSync(join(root, 'node_modules'), join(tree, 'node_modules'))
-    const vitest = (args) => spawnSync('npx', ['--no', '--', 'vitest', 'run', ...args], { cwd: tree, encoding: 'utf8' }).status
-    const red = (nodeTests.length > 0 && vitest(nodeTests) !== 0)
-      || (componentTests.length > 0 && vitest(['--config', 'vitest.component.config.ts', ...componentTests]) !== 0)
+    const failing = async (args) => {
+      const r = await runCheck('npx', ['--no', '--', 'vitest', 'run', ...args], { cwd: tree })
+      if (r.timedOut) throw new Error('the tests did not end by themselves on the branch base and were stopped')
+      return r.status !== 0
+    }
+    // The base may keep its configs where this branch does not.
+    const unit = configPath(tree, 'config/vitest/unit.config.ts', 'vitest.config.ts')
+    const component = configPath(tree, 'config/vitest/component.config.ts', 'vitest.component.config.ts')
+    const red = (nodeTests.length > 0 && await failing(['--config', unit, ...nodeTests]))
+      || (componentTests.length > 0 && await failing(['--config', component, ...componentTests]))
     if (red) return null
     return `── tests pass without the change ──\nThis branch changes ${String(src.length)} file(s) under src/, but every test it added or changed (${[...nodeTests, ...componentTests].slice(0, 4).join(', ')}${nodeTests.length + componentTests.length > 4 ? ', …' : ''}) also passes on the branch base's src/ (${base.slice(0, 8)}). So none of them proves the change.\nWrite a test that states the new behaviour, run it against the old code and see it fail, then make it pass. If the change truly has no observable behaviour (a pure refactor), say why in a commit trailer: \`No-Red-Test-Reason: <why>\`.`
   } finally {

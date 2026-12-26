@@ -31,6 +31,16 @@ describe('/login in a chat', () => {
     expect(fake.callsTo('chatSend')).toEqual([])
   })
 
+  it('says so when /login could not be typed into the terminal', async () => {
+    const { fake } = await renderApp({ settings: { transcriptChat: true } })
+    fake.state.promptRefusal = 'Claude is waiting for an answer in the terminal.'
+    await userEvent.click(sidebarSession(TITLE))
+    await userEvent.fill(page.getByTestId('composer-input'), '/login')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(page.getByTestId('terminal-session')).toBeVisible()
+    await expect.element(page.getByText('Could not type /login: Claude is waiting for an answer in the terminal.')).toBeVisible()
+  })
+
   it('is offered in the "/" menu as one of Apiary\'s own commands', async () => {
     await renderApp({ settings: { transcriptChat: true } })
     await userEvent.click(sidebarSession(TITLE))

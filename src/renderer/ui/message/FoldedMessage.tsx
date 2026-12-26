@@ -59,9 +59,9 @@ function FoldedMessage({ label, text, skip = null, testId, foldAlways = false, p
   )
 }
 
-/** Another Claude session's message to this one, a subagent's report back among them. */
+/** Another session's message to this one, a subagent's report back among them. */
 export function PeerMessage({ from, text }: { from: string | null; text: string }): JSX.Element {
-  return <FoldedMessage label={from === null ? 'Another Claude session' : `${from} agent`} text={text} testId="peer-message" />
+  return <FoldedMessage label={from === null ? 'Another session' : `${from} agent`} text={text} testId="peer-message" />
 }
 
 /** A recurring job's prompt Claude Code fired itself: always folded to its first line, since it

@@ -67,9 +67,9 @@ function fromPlaywright(reportPath) {
 }
 
 const LAYERS = {
-  unit: () => ['npx', ['vitest', 'run', '--project', 'unit', '--reporter=json', `--outputFile=${join(out, 'unit.json')}`], fromVitest, join(out, 'unit.json')],
-  integration: () => ['npx', ['vitest', 'run', '--project', 'integration', '--reporter=json', `--outputFile=${join(out, 'integration.json')}`], fromVitest, join(out, 'integration.json')],
-  component: () => ['npx', ['vitest', 'run', '--config', 'vitest.component.config.ts', '--reporter=json', `--outputFile=${join(out, 'component.json')}`], fromVitest, join(out, 'component.json')],
+  unit: () => ['npx', ['vitest', 'run', '--config', 'config/vitest/unit.config.ts', '--project', 'unit', '--reporter=json', `--outputFile=${join(out, 'unit.json')}`], fromVitest, join(out, 'unit.json')],
+  integration: () => ['npx', ['vitest', 'run', '--config', 'config/vitest/unit.config.ts', '--project', 'integration', '--reporter=json', `--outputFile=${join(out, 'integration.json')}`], fromVitest, join(out, 'integration.json')],
+  component: () => ['npx', ['vitest', 'run', '--config', 'config/vitest/component.config.ts', '--reporter=json', `--outputFile=${join(out, 'component.json')}`], fromVitest, join(out, 'component.json')],
 }
 
 for (const layer of layers) {
@@ -88,7 +88,7 @@ for (const layer of layers) {
     const build = run('npm', ['run', 'build'])
     if (build.status !== 0) { console.log('build failed'); console.log(build.tail); process.exit(1) }
     const report = join(out, 'e2e.json')
-    result = run('npx', ['playwright', 'test', '--reporter=json'], { PLAYWRIGHT_JSON_OUTPUT_NAME: report })
+    result = run('npx', ['playwright', 'test', '--config', 'config/playwright/e2e.config.ts', '--reporter=json'], { PLAYWRIGHT_JSON_OUTPUT_NAME: report })
     result.parsed = fromPlaywright(report)
     result.buildSeconds = build.seconds
   } else {

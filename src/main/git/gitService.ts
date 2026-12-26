@@ -340,10 +340,22 @@ export class GitService {
     }
     const target = join(options.parentDir, name)
     const normalised = choice.kind === 'new' ? { ...choice, branch: choice.branch.trim() } : choice
-    await this.branchOps.addWorktree(folder, target, normalised, options.local)
+    try {
+      await this.branchOps.addWorktree(folder, target, normalised, options.local)
+    } catch (e) {
+      // A slow or failing hook runs after the worktree is made, and a second try would be refused.
+      if (!(await this.hasWorktree(folder, target))) throw e
+      log.warn('git', 'worktree add failed, but the worktree was made', { error: errorMessage(e) })
+    }
     log.info('git', 'worktree created', { kind: choice.kind })
     this.resolver.rememberWorktree(target)
     return target
+  }
+
+  private async hasWorktree(folder: string, target: string): Promise<boolean> {
+    if (!existsSync(target)) return false // git still lists a worktree whose folder is gone
+    const all = await this.branchOps.listWorktrees(folder).catch(() => [])
+    return all.some((w) => realPathOrSelf(w.path) === realPathOrSelf(target))
   }
 
   async push(terminal: TerminalRef): Promise<{ commits: number; published: boolean }> {

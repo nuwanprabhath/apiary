@@ -7,7 +7,7 @@ import type { FakeApiary } from './fakeApiary'
 import { asLinux } from './platform'
 import { addAccount } from '../../src/renderer/state/accountsStore'
 
-/** Settings → Accounts: the rows, adding with a login tab, removing after a confirm, the default. */
+/** Settings → Claude → Accounts: the rows, adding with a login tab, removing after a confirm, the default. */
 // `arrange` runs before the app mounts: the status bar reads the accounts from the first paint, so a
 // change made afterwards without the event main would send is never seen.
 // `after` runs once it is up, for a change made through the app's own commands.
@@ -18,13 +18,13 @@ async function openAccounts(
   await after()
   fake.emit('openSettingsDialog')
   await until(() => document.querySelector('[data-testid="settings-dialog"]') !== null)
-  await userEvent.click(page.getByTestId('settings-nav-accounts'))
+  await userEvent.click(page.getByTestId('settings-nav-provider-claude'))
   await until(() => document.querySelector('[data-testid="accounts-section"]') !== null)
   return fake
 }
 const el = (id: string): Element | null => document.querySelector(`[data-testid="${id}"]`)
 
-describe('Settings → Accounts', () => {
+describe('Settings → Claude → Accounts', () => {
   it('lists main with its email', async () => {
     await openAccounts((fake) => {
       fake.state.accounts = {

@@ -93,7 +93,7 @@ describe.skipIf(!enabled)('Auto continue across a quit and a reboot on Ubuntu 26
   it('a limit hit schedules "continue", which is sent with Apiary closed after a reboot', async () => {
     const setup = await asDev([
       'mkdir -p work ud',
-      `printf '%s' '${JSON.stringify({ claudeBin: '/usr/local/bin/fake-claude', autoImportAll: true, autoContinue: true, transcriptChat: true, plugins: { 'claude-usage': false } })}' > ud/settings.json`,
+      `printf '%s' '${JSON.stringify({ providers: { claude: { binary: '/usr/local/bin/fake-claude' } }, autoImportAll: true, autoContinue: true, transcriptChat: true, plugins: { 'claude-usage': false } })}' > ud/settings.json`,
     ].join(' && '))
     expect(setup.code, setup.stderr).toBe(0)
     // The session exists before Apiary starts, as a session claude wrote earlier.

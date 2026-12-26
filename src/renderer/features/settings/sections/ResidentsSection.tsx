@@ -6,13 +6,14 @@ import { useResidents } from '../../../state/residentsStore'
 import {
   addResident, clearRevealedResidentCard, updateResident, useResidentKinds, useRevealedResidentCard,
 } from '../../../state/residentSettings'
-import { CycleRow, DigestPausedLine, LookbackField, OptionFields, PermissionModeSelect } from './ResidentCardFields'
+import { CycleRow, DigestPausedLine, LookbackField, OptionFields, Options, PauseRow, PermissionModeSelect } from './ResidentCardFields'
 import { clearResident, runConfirmedAction, redigestResident } from '../../../state/residentChat'
 import { openResidentPopup } from '../../../state/residentPopup'
 import { describeError } from '../../../ui/errors'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Modal } from '../../../ui/Modal'
 import { SettingGroup, SettingRow } from '../../../ui/SettingRows'
+import { HelperNotice } from '../../../ui/HelperNotice'
 import { Switch } from '../../../ui/Switch'
 import { ReadOtherAccountsSwitch, useReadOtherAccountsOffered } from '../controls/ReadOtherAccountsSwitch'
 import { useHeldText } from '../openEdits'
@@ -24,24 +25,9 @@ const RESIDENT_MODELS: [string, string][] = [
   ['default', 'Default'], ['sonnet', 'Sonnet'], ['opus', 'Opus'], ['haiku', 'Haiku'], ['claude-fable-5-1', 'Fable'],
 ]
 const DIGEST_MODELS: [string, string][] = [['haiku', 'Haiku (recommended)'], ['sonnet', 'Sonnet']]
-const PAUSE_LEVELS: [number, string][] = [
-  [0, 'Never'], [50, '50% of the 5-hour limit'], [60, '60% of the 5-hour limit'], [70, '70% of the 5-hour limit'],
-  [80, '80% of the 5-hour limit'], [90, '90% of the 5-hour limit'],
-]
-
 type Confirming =
   | { kind: 'clear' | 'redigest'; id: string; name: string }
   | { kind: 'action'; id: string; name: string; actionId: string; label: string; question: string }
-
-/** The preset options, plus the stored value as its own option when it is not one of them. */
-function Options<T extends string | number>({ choices, value }: { choices: [T, string][]; value: T }): JSX.Element {
-  return (
-    <>
-      {choices.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-      {!choices.some(([v]) => v === value) && <option value={value}>{String(value)}</option>}
-    </>
-  )
-}
 
 /** The dialog's title, text and OK button for what is being confirmed. */
 function confirmWords(c: Confirming): { title: ReactNode; text: string; ok: string; danger: boolean } {
@@ -244,19 +230,7 @@ function ResidentCard(
             control={<LookbackField config={config} save={save} />}
           />
           <SettingRow as="label" label="Digest model" control={model('digestModel', DIGEST_MODELS)} />
-          <SettingRow
-            as="label" label="Pause above usage" help="Background digesting pauses when your Claude usage is this high."
-            control={(
-              <select
-                className="theme-model"
-                data-testid={`resident-pause-${config.id}`}
-                value={config.pauseAboveUsagePercent}
-                onChange={(e) => { save({ pauseAboveUsagePercent: Number(e.target.value) }) }}
-              >
-                <Options choices={PAUSE_LEVELS} value={config.pauseAboveUsagePercent} />
-              </select>
-            )}
-          />
+          <PauseRow config={config} gap={status?.usageGap ?? null} save={save} />
         </SettingGroup>
       )}
       {error !== null && <span className="settings-help remote-pairing-error" role="alert">{error}</span>}
@@ -289,6 +263,7 @@ export function ResidentsSection({ onOpenSection }: { onOpenSection: (id: string
 
   return (
     <div className="settings-groups" data-testid="residents-section">
+      <HelperNotice kind="assistant" />
       {(addable.length > 0 || severalAccounts) && (
         <SettingGroup>
           {addable.map((k) => (

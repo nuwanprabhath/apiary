@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { git, commitFile as commit, copyRepoSet, initRepo, setIdentity } from '../fixtures/gitRepo'
 import { BranchOps, createBranchExec, parseWorktreeList, isWorktreeConflict } from '../../src/main/git/branchOps'
+import { GitService } from '../../src/main/git/gitService'
+import type { SessionResolver } from '../../src/main/sessions/sessionResolver'
 import type { GitStatus } from '@shared/types'
 import { at } from '../contract/must'
 
@@ -667,5 +669,20 @@ describe('addWorktree — the New worktree dialog', () => {
 
   it('refuses a ref that looks like an option', async () => {
     await expect(ops.addWorktree(repo, join(wtDir(), 'x'), { kind: 'local', branch: '--orphan=x' }, [])).rejects.toThrow(/looks like an option/)
+  })
+})
+
+describe('a new worktree whose post-checkout hook fails', () => {
+  it('is reported as made, since git kept it', async () => {
+    writeFileSync(join(repo, '.git/hooks/post-checkout'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+    const resolver = { requireFolder: (path: string) => path, rememberWorktree: () => {} } as unknown as SessionResolver
+    const service = new GitService({ resolver, branchOps: ops } as unknown as ConstructorParameters<typeof GitService>[0])
+    const made = join(`${repo}.worktrees`, 'ticket-1')
+    try {
+      await expect(service.createWorktree(repo, { name: 'ticket-1', branch: { kind: 'new', branch: 'ticket-1' } })).resolves.toBe(made)
+      expect((await ops.listWorktrees(repo)).map((w) => w.branch)).toContain('ticket-1')
+    } finally {
+      rmSync(`${repo}.worktrees`, { recursive: true, force: true })
+    }
   })
 })

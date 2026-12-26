@@ -9,6 +9,7 @@
  */
 import type { ApiaryApi } from '@shared/api'
 import { chatActivity } from '@shared/activity'
+import type { SessionProvider } from '@shared/domain/ids'
 import type { ActiveTabPayload, TabTransfer } from '@shared/domain/tabs'
 import { DETACHED_WINDOW_NUMBER, THIS_WINDOW, WINDOW_PICTURE } from '../../contract/world'
 import type { Env } from './state'
@@ -22,9 +23,13 @@ export function tabsApi(env: Env): TabsApi {
   const { x, y, width, height } = THIS_WINDOW.bounds
   const inThisWindow = (at: { x: number; y: number }): boolean => at.x >= x && at.x <= x + width && at.y >= y && at.y <= y + height
 
+  /** A new terminal's tab is its pty's provider's; any other, its session's. */
+  const providerOf = (key: string, ptyId: string | null): SessionProvider =>
+    (ptyId === null ? undefined : env.ptyProviders.get(ptyId)) ?? env.find(key)?.provider ?? 'claude'
+
   /** Files a moved tab under `windowNumber` right away, ahead of that window's own report. */
   const handOver = (tab: TabTransfer, windowNumber: number): void => {
-    const moved: ActiveTabPayload = { windowNumber, key: tab.key, view: tab.view, status: 'stopped', provider: 'claude', label: null }
+    const moved: ActiveTabPayload = { windowNumber, key: tab.key, view: tab.view, status: 'stopped', provider: providerOf(tab.key, tab.ptyId), label: null }
     state.tabs = [...state.tabs.filter((t) => t.key !== tab.key), moved]
     emit('activeTabsChanged')
   }
@@ -36,7 +41,7 @@ export function tabsApi(env: Env): TabsApi {
   return {
     reportLayout: async () => {},
     reportTabs: (tabs) => {
-      const mine = tabs.map((t): ActiveTabPayload => ({ windowNumber: THIS_WINDOW.number, key: t.key, view: t.view, status: 'stopped', provider: 'claude', label: t.label }))
+      const mine = tabs.map((t): ActiveTabPayload => ({ windowNumber: THIS_WINDOW.number, key: t.key, view: t.view, status: 'stopped', provider: providerOf(t.key, t.ptyId), label: t.label }))
       state.tabs = [...mine, ...state.tabs.filter((t) => t.windowNumber !== THIS_WINDOW.number)]
       emit('activeTabsChanged')
     },

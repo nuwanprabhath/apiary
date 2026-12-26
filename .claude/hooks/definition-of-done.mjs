@@ -10,14 +10,24 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { configArgs, configPath } from './configPath.mjs'
+import { partsWanted } from './doneParts.mjs'
+import { auditFailure, runCheck } from './runCheck.mjs'
 import { testsFailOnBase } from './testsFailOnBase.mjs'
 
 let input = {}
 try { input = JSON.parse(readFileSync(0, 'utf8')) } catch { /* no input: use the defaults */ }
 const MAX_BLOCKS = 5
+const wants = partsWanted(process.argv)
+/** One share of the UI audit's files (`--shard=1/4`), when several machines divide it. */
+const uiShare = process.argv.filter((a) => /^--shard=\d+\/\d+$/.test(a))
 
 const root = typeof input.cwd === 'string' ? input.cwd : process.env.CLAUDE_PROJECT_DIR ?? process.cwd()
 if (!existsSync(join(root, 'eslint.config.js'))) process.exit(0)
+
+const tsconfigNode = configPath(root, 'config/tsconfig.node.json', 'tsconfig.node.json')
+const unitConfig = configPath(root, 'config/vitest/unit.config.ts', 'vitest.config.ts')
+const componentConfig = configPath(root, 'config/vitest/component.config.ts', 'vitest.component.config.ts')
 
 const git = (args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' }).stdout ?? ''
 const gitDir = git(['rev-parse', '--absolute-git-dir']).trim()
@@ -43,44 +53,47 @@ const code = changed.filter((f) => /^(src|tests|eslint|scripts|resources\/reside
 if (code.length === 0) passed()
 
 const problems = []
-const run = (label, args) => {
-  const r = spawnSync('npx', ['--no', '--', ...args], { cwd: root, encoding: 'utf8' })
-  if (r.status !== 0) problems.push(`── ${label} ──\n${r.stdout}${r.stderr}`)
+const run = async (label, args) => {
+  const r = await runCheck('npx', ['--no', '--', ...args], { cwd: root })
+  if (r.status !== 0) problems.push(`── ${label} ──\n${r.output}${r.timedOut ? '\nIt did not end by itself and was stopped.\n' : ''}`)
 }
-run('typecheck (tsconfig.json)', ['tsc', '--noEmit', '-p', 'tsconfig.json'])
-run('typecheck (tsconfig.node.json)', ['tsc', '--noEmit', '-p', 'tsconfig.node.json'])
+if (wants('types')) {
+  await run('typecheck (tsconfig.json)', ['tsc', '--noEmit', '-p', 'tsconfig.json'])
+  await run('typecheck (tsconfig.node.json)', ['tsc', '--noEmit', '-p', tsconfigNode])
+}
 const js = code.filter((f) => /\.(ts|tsx|js|mjs|cjs)$/.test(f))
-if (js.length) run('eslint (changed files)', ['eslint', '--max-warnings', '0', '--no-warn-ignored', ...js])
+if (wants('lint') && js.length) await run('eslint (changed files)', ['eslint', '--max-warnings', '0', '--no-warn-ignored', ...configArgs(root, '--suppressions-location', 'config/lint/eslint-suppressions.json'), ...js])
 // The architecture tests are part of the guard layer, not of "the tests": they check the source the
 // way lint does (duplicate helpers, contract coverage, error boundaries) and take about a second.
-run('architecture tests', ['vitest', 'run', '--project', 'unit', 'tests/unit/architecture'])
+if (wants('guards')) await run('architecture tests', ['vitest', 'run', '--config', unitConfig, '--project', 'unit', 'tests/unit/architecture'])
 const css = code.filter((f) => f.endsWith('.css'))
-if (css.length) run('stylelint (changed files)', ['stylelint', '--max-warnings', '0', ...css])
+if (wants('lint') && css.length) await run('stylelint (changed files)', ['stylelint', '--max-warnings', '0', ...configArgs(root, '--suppress-location', 'config/lint/stylelint-suppressions.json'), ...css])
 // Every step of `npm run lint` has its counterpart here (tests/unit/architecture/stopHookCoversLint):
 // P3c's Docker shim finished "done" with two shellcheck warnings because this hook ran no shellcheck.
 const sh = code.filter((f) => f.endsWith('.sh'))
-if (sh.length) {
+if (wants('lint') && sh.length) {
   const r = spawnSync('node', ['scripts/lint-sh.mjs', ...sh], { cwd: root, encoding: 'utf8' })
   if (r.status !== 0) problems.push(`── shellcheck (lint:sh, changed files) ──\n${r.stdout}${r.stderr}`)
 }
 const md = code.filter((f) => f.endsWith('.md'))
-if (md.length) {
+if (wants('lint') && md.length) {
   // markdownlint-cli2 skips what its config ignores (.claude, docs/superpowers…), as `npm run lint:md` does.
-  run('markdownlint (lint:md, changed files)', ['markdownlint-cli2', ...md])
+  await run('markdownlint (lint:md, changed files)', ['markdownlint-cli2', ...configArgs(root, '--config', 'config/lint/.markdownlint-cli2.jsonc'), ...md])
   const r = spawnSync('node', ['scripts/check-doc-refs.mjs'], { cwd: root, encoding: 'utf8' })
   if (r.status !== 0) problems.push(`── doc references (lint:md) ──\n${r.stdout}${r.stderr}`)
 }
 // The bundled resident programs' Python tests (lint:residents), for the programs this branch touched.
 const residents = code.filter((f) => f.startsWith('resources/residents/'))
-if (residents.length) {
+if (wants('lint') && residents.length) {
   const r = spawnSync('node', ['scripts/test-residents.mjs', ...residents], { cwd: root, encoding: 'utf8' })
   if (r.status !== 0) problems.push(`── resident programs' Python tests (lint:residents) ──\n${r.stdout}${r.stderr}`)
 }
 // The rest of `npm run lint` that is whole-repo by nature: layer direction and dead code. "Plumbing
 // nobody uses yet" (a hook, a service, an IPC call with no caller) is what a half-built feature
 // looks like, and the knip ratchet is what notices it.
-run('layer rules (lint:arch)', ['depcruise', 'src', '--config', '.dependency-cruiser.cjs', '--ignore-known', '--output-type', 'err'])
-{
+if (wants('lint')) {
+  await run('layer rules (lint:arch)', ['depcruise', 'src', '--config', configPath(root, 'config/lint/.dependency-cruiser.cjs', '.dependency-cruiser.cjs'),
+    '--ignore-known', configPath(root, 'config/lint/.dependency-cruiser-known-violations.json', '.dependency-cruiser-known-violations.json'), '--output-type', 'err'])
   const r = spawnSync('node', ['scripts/knip-ratchet.mjs'], { cwd: root, encoding: 'utf8' })
   if (r.status !== 0) problems.push(`── dead code (lint:dead) ──\n${r.stdout}${r.stderr}`)
 }
@@ -90,7 +103,7 @@ run('layer rules (lint:arch)', ['depcruise', 'src', '--config', '.dependency-cru
 // noticed. So: a branch that changes src/ but no tests/ file is not done, unless one of its commits
 // says why in a `No-Test-Reason:` trailer (a pure move, a comment, a doc) — recorded in history,
 // where a reviewer sees it.
-{
+if (wants('rules')) {
   const src = changed.filter((f) => /^src\//.test(f) && !/(^|\/)CLAUDE\.md$/.test(f))
   const tests = changed.filter((f) => /^tests\//.test(f))
   const reasons = base ? git(['log', '--format=%(trailers:key=No-Test-Reason,valueonly)', `${base}..HEAD`]).trim() : ''
@@ -109,14 +122,14 @@ run('layer rules (lint:arch)', ['depcruise', 'src', '--config', '.dependency-cru
   const ui = changed.filter((f) => /^src\/renderer\/.*\.(tsx|css)$/.test(f))
   const scenarios = changed.filter((f) => /^tests\/component\/ui\/.*\.ui\.test\.tsx$/.test(f))
   const trailer = (key) => (base ? git(['log', `--format=%(trailers:key=${key},valueonly)`, `${base}..HEAD`]).trim() : '')
-  if (ui.length > 0 && scenarios.length === 0 && trailer('No-UI-Review-Reason') === '') {
+  if (wants('rules') && ui.length > 0 && scenarios.length === 0 && trailer('No-UI-Review-Reason') === '') {
     problems.push(`── no UI scenario ──\nThis branch changes ${String(ui.length)} renderer file(s) (${ui.slice(0, 4).join(', ')}${ui.length > 4 ? ', …' : ''}) and no UI scenario.\nAdd or extend tests/component/ui/<feature>.ui.test.tsx: open each state you built (menus open, narrow window, long text) and call reviewUi (see .claude/skills/ui-review/SKILL.md). Run \`npm run ui:review\` and look at your screenshots. If nothing visible changed, say why in a commit trailer: \`No-UI-Review-Reason: <why>\`.`)
   }
-  if (ui.length > 0 || scenarios.length > 0) {
-    const r = spawnSync('npx', ['--no', '--', 'vitest', 'run', '--config', 'vitest.component.config.ts', 'tests/component/ui/'], { cwd: root, encoding: 'utf8' })
-    if (r.status !== 0) problems.push(`── UI audit (tests/component/ui) ──\n${`${r.stdout}${r.stderr}`.split('\n').filter((l) => /^\s{2}[a-z-]+: |×|AssertionError|Fixed, so delete/.test(l)).slice(0, 60).join('\n')}\nFix what it names; the screenshots are in ui-review/shots/. Never add to knownDefects.allow.json or a data-ui-allow to pass.`)
+  if (wants('ui') && (ui.length > 0 || scenarios.length > 0)) {
+    const r = await runCheck('npx', ['--no', '--', 'vitest', 'run', '--config', componentConfig, 'tests/component/ui/', ...uiShare], { cwd: root })
+    if (r.status !== 0) problems.push(`── UI audit (tests/component/ui) ──\n${auditFailure(r)}\nFix what it names; the screenshots are in ui-review/shots/. Never add to knownDefects.allow.json or a data-ui-allow to pass.`)
   }
-  if (base) {
+  if (wants('rules') && base) {
     const keys = (f, at) => {
       const text = at === 'now' ? (existsSync(join(root, f)) ? readFileSync(join(root, f), 'utf8') : '{}') : (spawnSync('git', ['show', `${base}:${f}`], { cwd: root, encoding: 'utf8' }).stdout || '{}')
       return (text.match(/^\s*"[^"]+":/gm) ?? []).length
@@ -136,7 +149,7 @@ run('layer rules (lint:arch)', ['depcruise', 'src', '--config', '.dependency-cru
 // Done work is committed work (CLAUDE.md, Definition of done: "in a Conventional Commit"). A 1.35.0
 // agent fixed three bugs, ran every suite, said so, and left all 21 files uncommitted: work a
 // worktree reset or a stash would lose, and that no reviewer's `git log` would show.
-{
+if (wants('rules')) {
   const dirty = git(['status', '--porcelain']).split('\n')
     .filter((l) => l.trim() !== '')
     .map((l) => l.slice(3))
@@ -150,7 +163,7 @@ run('layer rules (lint:arch)', ['depcruise', 'src', '--config', '.dependency-cru
 // old feature's behaviour tests (including "a changed setting wins over an earlier use of the
 // switch") instead of carrying them over. Counted per test file the branch touched or removed, at
 // the branch base and now; fewer cases fails, unless a commit says why in `Removed-Tests-Reason:`.
-if (base) {
+if (wants('rules') && base) {
   const CASE = /\b(?:it|test)(?:\.(?:only|skip|todo|each\([^)]*\)))?\s*\(/g
   const count = (text) => (text.match(CASE) ?? []).length
   const touched = git(['diff', '--name-only', base]).split('\n').filter((f) => /^tests\/.*\.(test|spec)\.tsx?$/.test(f))
@@ -174,17 +187,17 @@ if (base) {
 // and a test written from the requirement stays binding. (A 1.35.0 agent reported "all tests
 // pass" while describing a feature that did not exist; the tests it had are what the hook can hold
 // it to.) The full suites are still the definition of done; this is the part that is cheap here.
-{
+if (wants('tests')) {
   const nodeTests = changed.filter((f) => /^tests\/(unit|integration)\/.*\.test\.ts$/.test(f))
-  if (nodeTests.length) run('changed unit/integration tests', ['vitest', 'run', ...nodeTests])
+  if (nodeTests.length) await run('changed unit/integration tests', ['vitest', 'run', '--config', unitConfig, ...nodeTests])
   const componentTests = changed.filter((f) => /^tests\/component\/.*\.test\.tsx?$/.test(f))
-  if (componentTests.length) run('changed component tests', ['vitest', 'run', '--config', 'vitest.component.config.ts', ...componentTests])
+  if (componentTests.length) await run('changed component tests', ['vitest', 'run', '--config', componentConfig, ...componentTests])
 }
 
 // The tests above pass with the change; at least one must fail without it (./testsFailOnBase.mjs).
 // Only once everything else is green: it builds a second worktree, so it is the slowest step.
-if (problems.length === 0) {
-  const red = testsFailOnBase({ root, base, changed, git })
+if (wants('red') && problems.length === 0) {
+  const red = await testsFailOnBase({ root, base, changed, git })
   if (red !== null) problems.push(red)
 }
 

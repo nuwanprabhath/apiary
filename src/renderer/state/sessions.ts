@@ -1,6 +1,6 @@
 import type { PtyId, SessionId, TerminalRef } from '@shared/domain/ids'
 import type { SessionStart } from '@shared/domain/provider'
-import type { DiscoveredSession, NewSessionInfo, ResumeConflict } from '@shared/domain/session'
+import type { DiscoveredSession, NewSessionInfo, NotChecked, ResumeConflict } from '@shared/domain/session'
 import { attempt, bestEffort, surface } from './policy'
 
 /**
@@ -25,9 +25,15 @@ export const resumeSession = (sessionId: SessionId, ptyId: PtyId | null = null, 
   anyway ? window.apiary.resume(sessionId, ptyId, true) : window.apiary.resume(sessionId, ptyId)
 /** Where else the session already runs, or null. */
 export const findResumeConflict = (sessionId: SessionId): Promise<ResumeConflict | null> => window.apiary.checkConflict(sessionId)
-export const removeSession = (sessionId: SessionId): Promise<void> => window.apiary.removeSession(sessionId)
-export const moveSession = (sessionId: SessionId, targetProjectPath: string): Promise<void> =>
-  window.apiary.moveSession(sessionId, targetProjectPath)
+/** Whether the session's agent runs somewhere without saying which conversation it has open; "no" when that could not be asked. */
+export const mayBeOpenElsewhere = (sessionId: SessionId): Promise<boolean> =>
+  bestEffort(window.apiary.mayBeOpenElsewhere(sessionId), 'app').then((may) => may === true)
+/** Null once done, or why Apiary cannot tell whether the session runs elsewhere; `anyway`: the person was told that. */
+export const removeSession = (sessionId: SessionId, anyway = false): Promise<NotChecked | null> =>
+  anyway ? window.apiary.removeSession(sessionId, true) : window.apiary.removeSession(sessionId)
+/** As `removeSession`. */
+export const moveSession = (sessionId: SessionId, targetProjectPath: string, anyway = false): Promise<NotChecked | null> =>
+  anyway ? window.apiary.moveSession(sessionId, targetProjectPath, true) : window.apiary.moveSession(sessionId, targetProjectPath)
 
 /** Renames a session. The title is already on screen, so only a failure needs telling. */
 export function renameSession(sessionId: SessionId, title: string): void {

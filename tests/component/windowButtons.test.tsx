@@ -62,7 +62,7 @@ describe('the window buttons', () => {
     await userEvent.hover(button(2))
     await expect.element(page.getByTestId('window-preview')).toBeVisible()
     await expect.poll(() => page.getByTestId('window-preview-picture').element().querySelector('img')?.getAttribute('src')).toBe(WINDOW_PICTURE)
-    await expect.element(page.getByTestId('window-preview-status')).toHaveTextContent('Claude is working')
+    await expect.element(page.getByTestId('window-preview-status')).toHaveTextContent('An agent is working')
     expect(fake.callsTo('appWindowPreview')[0]).toEqual([2])
     await userEvent.unhover(button(2))
     await expect.element(page.getByTestId('window-preview')).not.toBeInTheDocument()

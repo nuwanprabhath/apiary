@@ -56,7 +56,8 @@ import type { ContainerPaths } from './containerPaths'
 import { createServices } from './servicesContainer'
 import { createIpcState } from './ipcStateContainer'
 import { watchSessions, windowChats } from './watcherContainer'
-import { providerOptions, watchedDirs } from './providersContainer'
+import { watchedDirs } from './agents'
+import { providerOptions, type TestAdapters } from './providersContainer'
 
 /**
  * The composition root: every long-lived main-process object and what it is built from.
@@ -76,8 +77,6 @@ export interface ContainerInputs {
   linkHelper: LinkHelper
   /** The directory `index.ts` resolves its own files from, handed to `WindowManager`. */
   dirname: string
-  /** `process.platform === 'darwin'`-style gate for reading the Keychain — never for a test fixture. */
-  statusBarKeychain: boolean
   /** `hasDeveloperIdSignature()` on a packaged macOS build, else false — an async `codesign`, so asked by the caller. */
   macSigned: boolean
   /** Read lazily by `WindowManager` (the quit-deferral is installed after the container exists). */
@@ -89,6 +88,8 @@ export interface ContainerInputs {
   resourcesDir: string
   /** The keychain, behind the keyring's lock (`createKeyring`): every stored sign-in is read through it. */
   cipher: CodeCipher
+  /** Test-only, and refused when packaged. */
+  testAdapters?: TestAdapters
 }
 
 export interface Container {
@@ -173,7 +174,7 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     ...(env.closeGraceMs !== undefined ? { closeGraceMs: env.closeGraceMs } : {}),
   })
   const settings = settingsService.get()
-  const { privacy, usageConsent } = createAppPrivacy(settingsService)
+  const privacy = createAppPrivacy(settingsService)
   const privacyGate = privacy.gate
   const fakeLive = env.fakeLive
   const { virtualContents, remotePairing, remoteServer, useVsCode } = createRemoteServing({
@@ -194,10 +195,10 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
   const helpers = { may: (_sessionId: string): boolean => false }
   const makeRunner = (): OneShot => utilityRunner({ get: (id) => providers.get(id) }, () => accounts.defaultEnv())
   const { service, activeTabs, vscode, accounts, configRoots, providers, knowledge, store, git, catalog, terminals, backgroundTasks } = createServices({
-    ...providerOptions(paths, settingsService, env),
+    ...providerOptions(paths, settingsService, env), testAdapters: inputs.testAdapters,
     onSessionRemoved: autoSlot.sessionRemoved,
     remoteClients: remoteServer, configRoot: paths.configRoot, playbooks: playbooks.launch,
-    launchPolicy: (sessionId) => later.investigations().launchPolicy(sessionId), continues: (parent, child) => { later.investigations().follow(parent, child) }, forked: (pty, parent) => later.investigations().noteFork(pty, parent), dbPath: paths.dbPath, claudeBin: settings.claudeBin ?? undefined,
+    launchPolicy: (sessionId) => later.investigations().launchPolicy(sessionId), continues: (parent, child) => { later.investigations().follow(parent, child) }, forked: (pty, parent) => later.investigations().noteFork(pty, parent), dbPath: paths.dbPath, claudeBin: settings.providers.claude.binary ?? undefined,
     accountsFile: paths.accountsFile, accountsDir: paths.accountsDir, accountsCipher: inputs.cipher, homeDir: inputs.homeDir, knowledge: { ...paths, mayRead: (id) => helpers.may(id), digestRunner: makeRunner() },
     onAccountsChanged: () => { broadcast(IPC.accountsChanged, accounts.list()) },
     onSessionAccountsChanged: () => { broadcast(IPC.sessionAccountsChanged, service.chat.liveSessionAccounts()) },
@@ -211,9 +212,8 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     vsCodePath: inputs.vsCodePath, onPluginsChanged: () => { broadcast(IPC.pluginsChanged) }, onStatusBarChanged: () => { broadcast(IPC.statusBarChanged) },
     tabs: tabRegistry,
     chat: windowChats(virtualContents),
-    statusBarKeychain: inputs.statusBarKeychain, fakeUsage: env.fakeUsage,
-    claudeUsageConsent: usageConsent, privacyGate,
-    persistPluginEnabled: (pluginId, enabled) => { settingsService.patch({ plugins: { ...settingsService.get().plugins, [pluginId]: enabled } }) },
+    fakeUsage: env.fakeUsage,
+    privacyGate,
     onIndexUpdated: () => { broadcast(IPC.treeChanged, { sessions: null }) }, onLiveChanged: () => { broadcast(IPC.treeChanged, { sessions: null }) },
     detectLive: fakeLive !== undefined && fakeLive !== '' ? async () => new Map([[fakeLive, 4242]]) : undefined,
   })
@@ -258,13 +258,13 @@ export function createContainer(env: RuntimeEnv, paths: ContainerPaths, inputs: 
     paths, os: osJobsWanted(env) ? { homeDir: inputs.homeDir } : null, store, accounts, chat: service.chat, service,
     model: env.scheduleModel, isRestricted: (id) => proactive.investigations.isInvestigation(id),
   })
-  autoSlot.attach(createAutoContinue({ schedules: schedules.service, settings: settingsService, library }))
+  autoSlot.attach(createAutoContinue({ schedules: schedules.service, store, providers: service.providers, chat: service.chat, settings: settingsService, library }))
   const slack = createAppSlack(paths, env, inputs.cipher, privacyGate)
   const proactiveRuntime = createProactiveRuntime(proactive, {
     ...(env.proactiveTickMs === undefined ? {} : { tickMs: env.proactiveTickMs }), settings: settingsService, privacyGate, residents, setControl: (c) => { proactiveSlot.control = c }, driver: driving, bridge: slack, chat: service.chat, sessions: store, mayRead: reading.may,
     investigations: investigationStarter(driving, proactive.investigations),
     frontSession: () => frontSessionOf(ipcState.tabMover, windowManager, sessionLayoutStore),
-    usagePercent: () => service.plugins.usage.fiveHourPercent(accounts.defaultId()), glabPath: env.glabPath === '' ? undefined : env.glabPath,
+    usagePercent: () => service.usage.fiveHourPercent(accounts.defaultId()), glabPath: env.glabPath === '' ? undefined : env.glabPath,
   })
   const continuity = createContinuity({
     paths, version: inputs.appVersion, settings: settingsService, service, store, tracker: ipcState.sessionTracker, terminals, backgroundTasks, knowledge: knowledge.service, residents: () => residents,

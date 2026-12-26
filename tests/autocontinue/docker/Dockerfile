@@ -32,7 +32,7 @@ COPY . .
 # electron-builder ships no fpm for arm64 Linux; the gem above is used instead.
 ENV USE_SYSTEM_FPM=true
 RUN npm run build \
- && npx electron-builder --config electron-builder.yml --linux deb --arm64 --publish never -c.directories.output=/tmp/debs \
+ && npx electron-builder --config config/build/electron-builder.yml --linux deb --arm64 --publish never -c.directories.output=/tmp/debs \
  && apt-get update && apt-get install -y /tmp/debs/*.deb && rm -rf /var/lib/apt/lists/* /tmp/debs \
  && rm -rf /app/out /app/release
 

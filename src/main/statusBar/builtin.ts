@@ -1,14 +1,12 @@
-import { createAntigravityUsagePlugin, type AntigravityUsagePluginDeps } from './antigravityUsage/plugin'
-import { createClaudeUsagePlugin, type ClaudeUsageDeps } from './claudeUsage/plugin'
 import { createRemoteClientsPlugin, type RemoteClientsFeed } from './remoteClients'
 import type { StatusBarPlugin } from './types'
 
-/** What the built-in status-bar plugins are built from. */
-export type BuiltinStatusBarDeps = ClaudeUsageDeps & { remoteClients: RemoteClientsFeed | undefined; antigravityUsage: AntigravityUsagePluginDeps }
+export interface BuiltinStatusBarDeps {
+  /** One for each agent that has one (`app/meters.ts`), in the agents' order. */
+  meters: readonly StatusBarPlugin[]
+  remoteClients: RemoteClientsFeed | undefined
+}
 
 /** Every status-bar plugin Apiary ships with, in the order the bar shows them. */
-export const BUILTIN_STATUS_BAR_PLUGINS: ((deps: BuiltinStatusBarDeps) => StatusBarPlugin)[] = [
-  createClaudeUsagePlugin,
-  (deps) => createAntigravityUsagePlugin(deps.antigravityUsage),
-  (deps) => createRemoteClientsPlugin(deps.remoteClients),
-]
+export const builtinStatusBarPlugins = ({ meters, remoteClients }: BuiltinStatusBarDeps): StatusBarPlugin[] =>
+  [...meters, createRemoteClientsPlugin(remoteClients)]

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { renderApp } from '../renderApp'
-import { until } from '../helpers'
+import { clickPet, until } from '../helpers'
 import { fakePet, type FakeApiary } from '../fakeApiary'
 import type { PetRecord } from '@shared/pets/state'
 import { reviewUi } from './review'
@@ -47,7 +47,7 @@ describe('UI: pets across windows', () => {
       // Opened after each resize: the flyout measures where it fits as it opens.
       open: async () => {
         await until(() => document.querySelectorAll('[data-testid="pet"]').length === 1)
-        await userEvent.click(page.getByTestId('pet'), { button: 'right', force: true })
+        await clickPet('right')
         await userEvent.click(page.getByRole('menuitem', { name: 'Move to' }))
         await until(() => document.querySelector('[data-testid="context-submenu"]') !== null)
       },
@@ -64,7 +64,7 @@ describe('UI: pets across windows', () => {
     await until(() => document.querySelectorAll('[data-testid="pet"]').length === 1)
     await reviewUi('pet menu move to disabled', {
       open: async () => {
-        await userEvent.click(page.getByTestId('pet'), { button: 'right', force: true })
+        await clickPet('right')
         await expect.element(page.getByRole('menuitem', { name: 'Move to (no other window)' })).toBeVisible()
       },
       close: async () => {

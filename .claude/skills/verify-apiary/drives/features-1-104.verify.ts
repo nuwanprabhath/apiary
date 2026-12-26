@@ -181,7 +181,7 @@ test('chat: Rename… in the tab menu, a compaction summary, an answered questio
     await expect(p.getByTestId('chat-asked')).toHaveAttribute('data-status', 'answered')
     await expect(p.getByTestId('chat-asked-answer')).toHaveText('→ Red')
     await shot(p, '6-compact-and-answer')
-    await openSettings(h, 'general')
+    await openSettings(h, 'providers')
     await p.getByTestId('setting-hide-tool-call-io').click()
     await p.getByTestId('settings-save').click()
     await expect(p.getByTestId('settings-dialog')).toHaveCount(0)

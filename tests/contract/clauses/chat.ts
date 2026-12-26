@@ -190,15 +190,35 @@ export function defineChatClauses(ctx: Ctx): void {
       await expect(ctx.api.chatMcp(SESSION, { kind: 'status' })).rejects.toThrow()
     })
 
-    it('refuses a mode, model, effort or decision it does not know, and a session the app does not know', async () => {
+    it('refuses a mode or decision it does not know, and a session the app does not know', async () => {
       await start()
       await expect(ctx.api.chatSetPermissionMode(SESSION, 'yolo' as never)).rejects.toThrow()
-      await expect(ctx.api.chatSetEffort(SESSION, 'extreme' as never)).rejects.toThrow()
-      await expect(ctx.api.chatSetModel(SESSION, 'not a model!')).rejects.toThrow()
       await expect(ctx.api.chatRespond(SESSION, 'r', { behavior: 'maybe' } as never)).rejects.toThrow()
       await expect(ctx.api.chatRespond(SESSION, 'r', { behavior: 'allow', answers: { q: 5 } } as never)).rejects.toThrow()
       await expect(ctx.api.chatElicitationAnswer(SESSION, 'r', { action: 'accept', content: { runner: 5 } } as never)).rejects.toThrow()
       await expect(ctx.api.chatStart(asSessionId('99999999-9999-9999-9999-999999999999'), { takeOver: false })).rejects.toThrow()
+    })
+
+    it('takes a model id only of the shape Claude\'s have, and an effort only of its own, running or not', async () => {
+      await expect(ctx.api.chatStart(SESSION, { takeOver: false, model: 'vendor/model' })).rejects.toThrow('Claude does not have the model “vendor/model”.')
+      await expect(ctx.api.chatStart(SESSION, { takeOver: false, effort: 'ultra' })).rejects.toThrow('Claude does not have the effort “ultra”.')
+      expect(await ctx.api.chatState(SESSION)).toBeNull()
+      await start()
+      for (const model of ['vendor/model', 'not a model!', 'opus;reboot', '$(reboot)']) {
+        await expect(ctx.api.chatSetModel(SESSION, model)).rejects.toThrow('Claude does not have the model')
+      }
+      await expect(ctx.api.chatSetEffort(SESSION, 'ultra')).rejects.toThrow('Claude does not have the effort “ultra”.')
+    })
+
+    it('refuses an id no agent could have, before it is looked at', async () => {
+      await start()
+      for (const id of ['', '--model', 'a\nb', 'x'.repeat(201)]) {
+        await expect(ctx.api.chatSetModel(SESSION, id)).rejects.toThrow()
+        await expect(ctx.api.chatSetEffort(SESSION, id)).rejects.toThrow()
+        await expect(ctx.api.chatStart(OTHER, { takeOver: false, model: id })).rejects.toThrow()
+        await expect(ctx.api.chatStart(OTHER, { takeOver: false, effort: id })).rejects.toThrow()
+      }
+      expect(await ctx.api.chatState(OTHER)).toBeNull()
     })
 
     it('stopping ends the chat: a window that showed it keeps the ended state, one that did not finds nothing', async () => {

@@ -1,10 +1,10 @@
 import { describe, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import type { PluginInfoPayload } from '@shared/api'
-import { SECTIONS } from '../../../src/renderer/features/settings/registry'
 import { renderApp } from '../renderApp'
 import { nextFrames, until } from '../helpers'
 import { AGY_ON, arrangeProviders } from '../providersKit'
+import { listedSections } from '../settingsPages'
 import { reviewUi } from './review'
 
 const PLUGINS: PluginInfoPayload[] = [
@@ -24,7 +24,7 @@ const toEnd = async (): Promise<void> => {
 }
 
 describe('UI: every section of Settings', () => {
-  for (const { id } of SECTIONS) {
+  for (const { id } of listedSections({ antigravity: AGY_ON })) {
     it(`settings section: ${id}`, async () => {
       const { fake } = await renderApp({ plugins: PLUGINS }, (f) => { arrangeProviders(f, { antigravity: AGY_ON }) })
       fake.emit('openSettingsDialog')

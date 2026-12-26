@@ -1,10 +1,11 @@
 import { type JSX, useState } from 'react'
 import { type Notification, useNotifications, useNotificationItems } from './notifications'
 import { CloseIcon, NotificationKindIcon } from './icons'
-import { PROVIDER_BUSY } from '@shared/domain/busyAnimation'
 import { WorkingGlyph } from './WorkingGlyph'
 import { copyText } from '../state/clipboard'
 import { clip } from '@shared/text'
+import { CHOSEN_BUSY } from '@shared/domain/busyAnimation'
+import { PROVIDERS } from '@shared/providers'
 
 /** The longest headline a notification shows, about five lines; the rest is under its Details. */
 const HEADLINE_MAX = 240
@@ -44,7 +45,7 @@ export function NotificationCenter(): JSX.Element | null {
       {items.map(headlined).map((n) => (
         <div key={n.id} className="notification" data-popup="" data-kind={n.kind} data-testid="notification" role={n.kind === 'error' ? 'alert' : 'status'}>
           <span className="notification-icon" data-testid="notification-icon">
-            {n.kind === 'progress' ? <WorkingGlyph glyph={PROVIDER_BUSY[n.agent].glyph} /> : <NotificationKindIcon kind={n.kind} />}
+            {n.kind === 'progress' ? <WorkingGlyph glyph={(n.agent === null ? CHOSEN_BUSY : PROVIDERS[n.agent].busy).glyph} /> : <NotificationKindIcon kind={n.kind} />}
           </span>
           <div className="notification-body">
             <p className="notification-message" data-testid="notification-message">{n.message}</p>

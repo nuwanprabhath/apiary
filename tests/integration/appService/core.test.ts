@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildAppService } from '../../fixtures/buildService'
 import type { AppService } from '../../../src/main/appService'
+import { RunningSessions } from '../../../src/main/providers/runningSessions'
 import { makeSession } from '../../fixtures/makeSession'
 import { at } from '../../contract/must'
 import { stays } from '../../fixtures/stays'
@@ -537,16 +538,11 @@ describe('AppService', () => {
   }, 30000)
 
   it('recovers after a refresh rejects so later refreshes still run', async () => {
-    let calls = 0
-    let shouldFail = true
+    const live = vi.spyOn(RunningSessions.prototype, 'shown').mockRejectedValueOnce(new Error('boom'))
     const recoveringService = buildAppService({
       configRoot: join(home, '.claude'),
       dbPath: join(home, 'apiary-recover.db'),
-      detectLive: async () => {
-        calls++
-        if (shouldFail) throw new Error('boom')
-        return new Map()
-      },
+      detectLive: async () => new Map(),
     })
     try {
       makeSession(projects(), '-w', {
@@ -555,10 +551,10 @@ describe('AppService', () => {
         title: 'Recovers',
       })
       await expect(recoveringService.refresh()).rejects.toThrow('boom')
-      shouldFail = false
       await recoveringService.refresh()
-      expect(calls).toBe(2)
+      expect(live).toHaveBeenCalledTimes(2)
     } finally {
+      live.mockRestore()
       await recoveringService.dispose()
     }
   })

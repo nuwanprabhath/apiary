@@ -1,8 +1,7 @@
 import { homedir } from 'node:os'
 import { describe, expect, it } from 'vitest'
 import { asSessionId } from '@shared/domain/ids'
-import { createAntigravityChat } from '../../../src/main/providers/antigravity/chat'
-import { createAntigravityConversations } from '../../../src/main/providers/antigravity/conversations'
+import { createAntigravityChat, createAntigravityConversations } from '../../../src/main/providers/antigravity/chat'
 import { ShortLivedAgy } from '../../../src/main/providers/antigravity/shortLived'
 import { AGY_ID, antigravityDeps, ScriptedAgy } from '../../fixtures/scriptedAgy'
 
@@ -31,9 +30,21 @@ describe('agy\'s conversations', () => {
     })
     const world = conversations(agy)
     await expect(world.conversations.list()).resolves.toEqual([
-      { sessionId: ID, cwd: CWD, title: 'Hello', updatedAtMs: Date.parse('2026-12-23T09:08:23Z') },
+      { nativeId: AGY_ID, cwd: CWD, title: 'Hello', updatedAtMs: Date.parse('2026-12-23T09:08:23Z') },
     ])
     expect(agy.stopped).toBe(true)
+  })
+
+  it('are not asked of an agy that is too old, which is reported', async () => {
+    const old = (): ScriptedAgy => new ScriptedAgy({ initialize: (m, a) => { a.result(m, { agentInfo: { version: '1.0.0' } }) } })
+    for (const ask of ['list', 'load'] as const) {
+      const agy = old()
+      const world = conversations(agy)
+      await expect(ask === 'list' ? world.conversations.list() : world.conversations.load(ID, CWD)).rejects.toThrow('is too old')
+      expect(agy.calls(`session/${ask}`)).toEqual([])
+      expect(agy.stopped).toBe(true)
+      expect(world.reports).toContainEqual(expect.objectContaining({ readiness: 'too-old' }))
+    }
   })
 
   it('load as whole messages with no times', async () => {
@@ -52,7 +63,8 @@ describe('agy\'s conversations', () => {
     const agy = loading('load-after-lost-turn')
     const world = conversations(agy)
     await world.conversations.load(ID, CWD)
-    expect(world.starts.map((s) => s.cwd)).toEqual([homedir()])
+    // The owner is shown and logged: never the program's own id.
+    expect(world.starts.map(({ cwd, owner }) => ({ cwd, owner }))).toEqual([{ cwd: homedir(), owner: 'load' }])
     expect(agy.calls('session/load')[0]?.params).toMatchObject({ cwd: CWD })
   })
 
@@ -71,7 +83,7 @@ describe('agy\'s conversations', () => {
       { uuid: 'u2', role: 'user', timestampMs: 2, isSidechain: false, blocks: [{ type: 'text', text: 'a turn agy lost' }] },
     ])
     const engine = createAntigravityChat(world.deps).open(
-      { sessionId: ID, fresh: false, forkOf: null, cwd: CWD, account: null, policy: null, extra: null, options: {} },
+      { sessionId: ID, nativeId: ID, named: asSessionId, fresh: false, forkOf: null, cwd: CWD, account: null, policy: null, extra: null, options: {} },
       { changed: () => {}, moved: () => {} },
     )
     await expect.poll(() => engine.current.status).toBe('idle')
@@ -87,7 +99,7 @@ describe('agy\'s conversations', () => {
   it('a load that agrees with the journal adds no line', async () => {
     const world = antigravityDeps(loading('load-after-lost-turn'))
     const engine = createAntigravityChat(world.deps).open(
-      { sessionId: ID, fresh: false, forkOf: null, cwd: CWD, account: null, policy: null, extra: null, options: {} },
+      { sessionId: ID, nativeId: ID, named: asSessionId, fresh: false, forkOf: null, cwd: CWD, account: null, policy: null, extra: null, options: {} },
       { changed: () => {}, moved: () => {} },
     )
     await expect.poll(() => engine.current.status).toBe('idle')

@@ -1,15 +1,18 @@
 import { askAside, asideQuestion, openAside } from '../../state/chatAside'
 import { isMcpCommand, openMcp } from '../../state/chatMcp'
 import { ptyIdOfSession, type PtyId } from '@shared/domain/ids'
-import { use, useCallback, useState } from 'react'
-import { useProviderInfo } from '../../state/providersStore'
+import { use, useCallback } from 'react'
+import { useCapabilities } from '../../state/providersStore'
 import { AgentContext } from '../../ui/message/MessageRow'
 import type { ChatState } from '@shared/domain/chat'
+import { agentText } from '@shared/providers'
 import type { NewSessionInfo, SessionNode } from '@shared/types'
 import { isLoginCommand, startSessionLogin } from '../../state/accountsStore'
 import { useNotifications } from '../../ui/notifications'
 import { sendChat, startChat, terminalBusy } from '../../state/chatStore'
+import { isSending, useSending, whileSending } from '../../state/sendingStore'
 import { findResumeConflict } from '../../state/sessions'
+import { currentActiveTabs } from '../../state/activeTabsStore'
 import { sendPrompt } from '../../state/terminals'
 import { queueInTerminal } from '../../state/terminalQueue'
 import type { Attachment } from './composerAttachments'
@@ -33,7 +36,7 @@ interface SendDeps {
   onSessionStarted?: (info: NewSessionInfo) => void
 }
 
-const TERMINAL_KEEPS_IT = 'Claude is working in this session’s terminal, so the servers are the terminal’s until it finishes. Type /mcp in the terminal, or open this again once Claude is idle.'
+const terminalKeepsIt = (agent: string): string => `${agent} is working in this session’s terminal, so the servers are the terminal’s until it finishes. Type /mcp in the terminal, or open this again once ${agent} is idle.`
 
 /** How a chat starts from the message box: taking over an idle terminal, with what the box has picked. */
 /** A model left at its default keeps what the terminal ran on, or the take-over would quietly switch it. */
@@ -48,19 +51,28 @@ function startOptions({ startModel, startMode, startEffort, terminalModel }: Cha
   }
 }
 
+/** Types into the session's terminal, unless a question is open there: Enter would answer it. */
+async function typeIntoTerminal(session: SessionNode, ptyId: PtyId, text: string, agent: string): Promise<void> {
+  const tabs = await currentActiveTabs()
+  if (tabs.some((t) => (t.key === session.sessionId || t.key === ptyId) && t.status === 'waiting')) {
+    throw new Error(`${agent} is waiting for an answer in the terminal. Answer it there, then send this again.`)
+  }
+  await sendPrompt(ptyId, text)
+}
+
 /** Sends what is in the message box, or just `command` (from the "/" menu, the playbooks chip, a
  *  "Following" row), leaving the box as it is. */
 export function useComposerSend(d: SendDeps): { sending: boolean, send: (command?: string) => Promise<void> } {
   const { notifyError } = useNotifications()
-  const [sending, setSending] = useState(false)
   const { session, ptyId, running, onResume, onShowSession, chatMode, chat, chatRunning, choices, text, attachments, onSent, onSessionStarted } = d
-  const answers = useProviderInfo(use(AgentContext).provider).capabilities.chat
+  const sending = useSending(session.sessionId)
+  const { provider } = use(AgentContext)
+  const { chat: answers, sessions: { changeSurface } } = useCapabilities(provider)
+  const agent = agentText(provider).label
 
-  const send = useCallback(async (command?: string): Promise<void> => {
+  const deliver = useCallback(async (command?: string): Promise<void> => {
     const body = command ?? text.trim()
     const images = command === undefined ? attachments : []
-    if (body === '' && images.length === 0) return
-    setSending(true)
     try {
       // Claude reads an image from its path, so that is what the message carries, one per line under the prose.
       const lines = [body, ...images.map((a) => a.path)].filter((l) => l !== '')
@@ -95,7 +107,7 @@ export function useComposerSend(d: SendDeps): { sending: boolean, send: (command
             if (chatRunning) return null
             if (running && ptyId !== null) {
               const terminal = await terminalBusy(session.sessionId)
-              if (terminal.busy || terminal.backgroundTasks > 0) return TERMINAL_KEEPS_IT
+              if (terminal.busy || terminal.backgroundTasks > 0 || !changeSurface) return terminalKeepsIt(agent)
             }
             await startChat(mcpSession, startOptions(choices))
             return null
@@ -108,13 +120,15 @@ export function useComposerSend(d: SendDeps): { sending: boolean, send: (command
         //
         // Not when the terminal is mid-turn or has background tasks running (they die with it):
         // it keeps the session and the message is typed into it. Claude Code queues a message
-        // typed while it works, as the chat does.
+        // typed while it works, as the chat does. So does one whose agent cannot follow it into a chat.
         const sessionId = chat?.sessionId ?? session.sessionId
         if (!chatRunning && running && ptyId !== null) {
           const terminal = await terminalBusy(session.sessionId)
-          if (terminal.busy || terminal.backgroundTasks > 0) {
-            await sendPrompt(ptyId, lines.join('\n'))
-            queueInTerminal(session.sessionId, lines.join('\n'))
+          if (terminal.busy || terminal.backgroundTasks > 0 || !changeSurface) {
+            // Claude can take it in while it is still being delivered.
+            const sentAt = Date.now()
+            await typeIntoTerminal(session, ptyId, lines.join('\n'), agent)
+            queueInTerminal(session.sessionId, lines.join('\n'), sentAt)
             if (command === undefined) onSent()
             return
           }
@@ -138,15 +152,19 @@ export function useComposerSend(d: SendDeps): { sending: boolean, send: (command
         await onResume()
         target = ptyIdOfSession(session.sessionId)
       }
-      await sendPrompt(target, lines.join('\n'))
+      await typeIntoTerminal(session, target, lines.join('\n'), agent)
       if (command === undefined) onSent()
       onShowSession()
     } catch (e) {
       notifyError(e, 'Could not send that message')
-    } finally {
-      setSending(false)
     }
-  }, [text, attachments, ptyId, running, onResume, onShowSession, session.sessionId, notifyError, chatMode, chatRunning, chat?.sessionId, choices, onSent, onSessionStarted, answers])
+  }, [text, attachments, ptyId, running, onResume, onShowSession, session, agent, notifyError, chatMode, chatRunning, chat?.sessionId, choices, onSent, onSessionStarted, answers, changeSurface])
+
+  const nothingTyped = text.trim() === '' && attachments.length === 0
+  const send = useCallback(async (command?: string): Promise<void> => {
+    if (command === undefined ? nothingTyped || isSending(session.sessionId) : command === '') return
+    await whileSending(session.sessionId, () => deliver(command))
+  }, [deliver, nothingTyped, session.sessionId])
 
   return { sending, send }
 }

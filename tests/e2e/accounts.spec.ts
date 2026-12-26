@@ -37,7 +37,7 @@ test.afterEach(async () => { await h.close() })
 
 test('a chat moved to an added account restarts under its folder and keeps its conversation', async () => {
   test.setTimeout(120_000) // room for its first-start waits
-  // Settings → Accounts → Add account: the folder is made and a login session opens for it.
+  // Settings → Claude → Add account: the folder is made and a login session opens for it.
   // The menu item is main's own IPC; sent until the dialog is up (a just-loaded window can miss it).
   await expect(async () => {
     if (!(await h.page.getByTestId('settings-dialog').isVisible())) {
@@ -45,9 +45,9 @@ test('a chat moved to an added account restarts under its folder and keeps its c
         BrowserWindow.getAllWindows()[0]?.webContents.send('apiary:open-settings-dialog')
       })
     }
-    await expect(h.page.getByTestId('settings-nav-accounts')).toBeVisible({ timeout: 2000 })
+    await expect(h.page.getByTestId('settings-nav-provider-claude')).toBeVisible({ timeout: 2000 })
   }).toPass({ timeout: 20000 })
-  await h.page.getByTestId('settings-nav-accounts').click()
+  await h.page.getByTestId('settings-nav-provider-claude').click()
   await h.page.getByTestId('account-add').click()
   await h.page.getByTestId('account-name').fill('Work')
   await h.page.getByTestId('account-add-confirm').click()

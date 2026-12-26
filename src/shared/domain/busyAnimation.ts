@@ -1,5 +1,4 @@
 import type { Guard } from '../ipc/guards'
-import type { ProviderId } from './ids'
 
 /**
  * The animation beside "Claude is working", and its colour: the choices, declared once.
@@ -54,17 +53,12 @@ export interface ProviderBusy {
   doneWords: readonly [string, ...string[]]
 }
 
-const CLAUDE_BUSY: ProviderBusy = {
+/** The person's own animation, with playful words. */
+export const CHOSEN_BUSY: ProviderBusy = {
   glyph: 'chosen',
   workingWords: [
     'Thinking', 'Pondering', 'Noodling', 'Percolating', 'Mulling', 'Brewing', 'Tinkering', 'Puzzling',
     'Wrangling', 'Conjuring', 'Simmering', 'Musing', 'Cogitating', 'Churning', 'Spelunking', 'Whirring',
   ],
   doneWords: ['Brewed', 'Baked', 'Churned', 'Cogitated', 'Cooked', 'Crunched', 'Mulled', 'Percolated', 'Simmered', 'Worked'],
-}
-
-export const PROVIDER_BUSY: Record<ProviderId, ProviderBusy> = {
-  claude: CLAUDE_BUSY,
-  antigravity: { glyph: 'braille', workingWords: ['Generating'], doneWords: ['Worked'] },
-  codex: CLAUDE_BUSY,
 }

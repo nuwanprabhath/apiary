@@ -5,7 +5,7 @@
   },
   {
     "key": "relativeTime",
-    "reason": "Different functions: main/statusBar/claudeUsage/present.ts formats a (from, now) pair for the usage panel, renderer/ui/format.ts one timestamp against the clock"
+    "reason": "Different functions: main/statusBar/meterParts.ts formats a (from, now) pair for the usage panels, renderer/ui/format.ts one timestamp against the clock"
   },
   {
     "key": "num",

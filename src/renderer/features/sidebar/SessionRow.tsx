@@ -1,5 +1,4 @@
 import { type JSX, memo } from 'react'
-import { PROVIDER_CAPABILITIES } from '@shared/domain/provider'
 import type { SessionNode } from '@shared/types'
 import { NoteIcon, SplitIcon } from '../../ui/icons'
 import { LayoutMenuButton, useLayoutActions } from '../layout'
@@ -12,7 +11,7 @@ import { useMrStatuses } from '../../state/useMrStatuses'
 import { relativeTime, fullTime } from '../../ui/format'
 import { openSessionInVsCode } from '../../state/sessions'
 import { ScheduleBadge } from '../schedule'
-import { useSeveralProviders } from '../../state/providersStore'
+import { useCapabilities, useSeveralProviders } from '../../state/providersStore'
 import { ProviderBadge } from '../../ui/ProviderBadge'
 interface Props {
   session: SessionNode
@@ -64,7 +63,7 @@ function SessionRowView({
   const { place, isOpen } = useLayoutActions()
   const vsCodeAvailable = useVsCodeAvailable()
   const several = useSeveralProviders()
-  const movable = !pinned && PROVIDER_CAPABILITIES[session.provider].sessions.move
+  const movable = useCapabilities(session.provider).sessions.move && !pinned
   const canOpenInVsCode = vsCodeAvailable && session.cwdExists
 
   // The hover card is pure display, so the `!<iid>` references are resolved here.

@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { AcpClient, type AcpClientDeps, type LineTransport } from '../../../src/main/providers/acp/acpClient'
+import { AcpClient, type AcpClientDeps } from '../../../src/main/providers/acp/acpClient'
+import type { LineTransport } from '../../../src/main/providers/program/agentProgram'
 import { AcpError } from '../../../src/main/providers/acp/acpTypes'
 
 function setUp(deps: Partial<Omit<AcpClientDeps, 'transport'>> = {}) {
   const sent: unknown[] = []
   let line: (text: string) => void = () => {}
-  let closed: (reason: string) => void = () => {}
+  let closed: (reason: Error) => void = () => {}
   const transport: LineTransport = {
     send: (text) => { sent.push(JSON.parse(text)) },
     onLine: (listener) => { line = listener },
@@ -16,7 +17,7 @@ function setUp(deps: Partial<Omit<AcpClientDeps, 'transport'>> = {}) {
   return {
     client, sent, dropped,
     hear: (message: unknown) => { line(typeof message === 'string' ? message : JSON.stringify(message)) },
-    end: (reason = 'gone') => { closed(reason) },
+    end: (reason = 'gone') => { closed(new Error(reason)) },
   }
 }
 
@@ -33,6 +34,13 @@ describe('AcpClient', () => {
     hear({ jsonrpc: '2.0', id: 1, result: { ok: true } })
     await expect(second).rejects.toMatchObject({ code: -32002, message: 'no such session' })
     await expect(first).resolves.toEqual({ ok: true })
+  })
+
+  it('keeps what the agent says beside an error', async () => {
+    const { client, hear } = setUp()
+    const asked = client.request('session/prompt')
+    hear({ jsonrpc: '2.0', id: 1, error: { code: -32603, message: 'Rate limit exceeded', data: { retryAfterMs: 60_000 } } })
+    await expect(asked).rejects.toMatchObject({ code: -32603, data: { retryAfterMs: 60_000 } })
   })
 
   it("an agent's id 1 is not our id 1", async () => {
@@ -120,7 +128,7 @@ describe('AcpClient', () => {
     await expect(client.request('c')).rejects.toThrow('the process exited')
     client.notify('d')
     expect(sent).toHaveLength(2)
-    expect(onClose).toHaveBeenCalledWith('the process exited')
+    expect(onClose).toHaveBeenCalledWith(new Error('the process exited'))
   })
 
   it('sends no late answer to a request once the pipe has closed', async () => {

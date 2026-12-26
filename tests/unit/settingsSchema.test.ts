@@ -22,8 +22,8 @@ function alternate(key: SettingKey): unknown {
   const { default: d, range } = defOf(key)
   if (typeof d === 'boolean') return !d
   if (range) return d === range.min ? range.max : range.min
-  if (key === 'claudeBin') return '/opt/claude'
   if (key === 'providers') return { ...DEFAULT_PROVIDER_PREFS, antigravity: { enabled: true, binary: '/opt/agy', defaultModel: null } }
+  if (key === 'providerOptions') return { antigravity: { openAs: 'chat', showInStartMenus: false } }
   if (key === 'defaultProvider') return 'antigravity'
   if (key === 'proofingLanguage') return 'fr-FR'
   if (key === 'motion') return 'reduced'
@@ -60,7 +60,7 @@ describe('the settings schema', () => {
 
   it('AppSettings is the payload plus exactly the main-only fields', () => {
     const extra = Object.keys(DEFAULT_SETTINGS).filter((k) => !keys.includes(k as SettingKey)).sort()
-    expect(extra).toEqual(['claudeUsageConsent', 'schemaVersion', 'updateSkippedVersion', 'windowBounds'])
+    expect(extra).toEqual(['schemaVersion', 'updateSkippedVersion', 'windowBounds'])
   })
 
   it.each(keys)('%s: the default satisfies its own guard and constraint', (key) => {
@@ -124,9 +124,10 @@ describe('the settings schema', () => {
     expect(mergeSettingsPayload(current, { plugins: { a: false, b: 'yes' } as never }, new Set()).plugins).toEqual({ a: true })
   })
 
-  it('claudeBin: null is a real value, a relative path is rejected', () => {
-    const current = { ...DEFAULT_SETTINGS_PAYLOAD, claudeBin: '/opt/claude' }
-    expect(mergePayload(current, { claudeBin: null }, ctx).merged.claudeBin).toBeNull()
-    expect(mergePayload(current, { claudeBin: 'claude' }, ctx).rejected).toEqual(['claudeBin'])
+  it('a program path: null is a real value, and a relative path is never kept', () => {
+    const withPath = (binary: string | null) => ({ ...DEFAULT_PROVIDER_PREFS, claude: { ...DEFAULT_PROVIDER_PREFS.claude, binary } })
+    const current = { ...DEFAULT_SETTINGS_PAYLOAD, providers: withPath('/opt/claude') }
+    expect(mergePayload(current, { providers: withPath(null) }, ctx).merged.providers.claude.binary).toBeNull()
+    expect(mergePayload(current, { providers: withPath('claude') }, ctx).merged.providers.claude.binary).toBeNull()
   })
 })

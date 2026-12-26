@@ -3,6 +3,7 @@
 # CI has passed or is about to judge before anything is published:
 #
 # - a `release/**` branch: CI judges it, and nothing is published from it until it passes;
+# - a `ci/**` branch: a throwaway that asks CI for chosen checks (scripts/ci-tests.mjs);
 # - a `v*` tag, and `main` moving to a commit CI passed on: already judged;
 # - `main` moving to any other commit: the coverage run CI runs, first;
 # - any other branch: typecheck, lint and the unit project (fast: no native modules, parallel).
@@ -25,7 +26,7 @@ for sha in $(echo "$refs" | awk '$3 ~ /^refs\/tags\/v/ && $2 !~ /^0+$/ { print $
 done
 
 checks=none
-for sha in $(echo "$refs" | awk '$3 !~ /^refs\/(tags\/v|heads\/release\/)/ && $2 !~ /^0+$/ { print ($3 == "refs/heads/main" ? "main:" : "other:") $2 }'); do
+for sha in $(echo "$refs" | awk '$3 !~ /^refs\/(tags\/v|heads\/(release|ci)\/)/ && $2 !~ /^0+$/ { print ($3 == "refs/heads/main" ? "main:" : "other:") $2 }'); do
   case "$sha" in
     main:*)
       node scripts/quality-cadence.mjs
@@ -36,12 +37,12 @@ done
 [ "$checks" = none ] && exit 0
 
 npm run typecheck && npm run lint || exit 1
-# CI's own coverage run (unit + integration against vitest.config.ts's thresholds): three times new
+# CI's own coverage run (unit + integration against config/vitest/unit.config.ts's thresholds): three times new
 # code went under the floor and only CI saw it, after the push. It asks for a margin over the floor:
 # Linux CI skips the macOS-only tests and reads about 0.12 lower, so 79.10 here was 78.98 there.
 if [ "$checks" = main ]; then
   echo "pre-push: main — running the coverage run CI runs (npm run test:coverage)."
-  APIARY_COVERAGE_MARGIN=0.25 npm run test:coverage || { echo "pre-push: tests failed or coverage is under vitest.config.ts's thresholds plus the 0.25 margin Linux CI needs; add the missing tests, then push again."; exit 1; }
+  APIARY_COVERAGE_MARGIN=0.25 npm run test:coverage || { echo "pre-push: tests failed or coverage is under config/vitest/unit.config.ts's thresholds plus the 0.25 margin Linux CI needs; add the missing tests, then push again."; exit 1; }
 else
   npm run test:unit || exit 1
 fi

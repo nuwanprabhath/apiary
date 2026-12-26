@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { asPtyId } from '@shared/domain/ids'
 import { renderApp } from './renderApp'
 import { until } from './helpers'
 
@@ -30,6 +31,21 @@ describe('"Open new sessions in the chat"', () => {
     await userEvent.click(page.getByTestId('pending-chat-terminal'))
     await expect.element(page.getByTestId('terminal-session')).toBeVisible()
     await expect.element(page.getByTestId('pending-chat')).not.toBeInTheDocument()
+  })
+
+  it('keeps the first message and says why when the terminal refuses it', async () => {
+    const { fake } = await renderApp({ settings: { transcriptChat: true, newSessionsInChat: true } })
+    fake.state.promptRefusal = 'Claude is waiting for an answer in the terminal.'
+    await newSessionInWorkA()
+    await userEvent.type(page.getByTestId('pending-chat-input'), 'Hello there{Enter}')
+    await expect.element(page.getByRole('alert').getByText('Claude is waiting for an answer in the terminal.')).toBeVisible()
+    await expect.element(page.getByTestId('pending-chat-input')).toHaveValue('Hello there')
+  })
+
+  it('holds for a session main started from the File menu', async () => {
+    const { fake } = await renderApp({ settings: { transcriptChat: true, newSessionsInChat: true } })
+    fake.emit('newSessionStarted', { ptyId: asPtyId('new:menu'), cwd: '/fixture/work-a', label: 'work-a', provider: 'claude', sessionId: null })
+    await expect.element(page.getByTestId('pending-chat')).toBeVisible()
   })
 
   it('opens on the terminal, as before, without "Run sessions as a chat"', async () => {

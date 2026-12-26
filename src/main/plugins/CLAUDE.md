@@ -62,9 +62,7 @@ settings route to whichever registry owns the id. A new status-bar plugin is one
 `statusBar/builtin.ts`.
 
 The first is **Claude usage** (`statusBar/claudeUsage/`), a port of the claude-usage-stats VS Code
-extension: the OAuth token Claude Code keeps (macOS Keychain, then `<config>/.credentials.json`)
-is read only after the user agreed to a one-time prompt (ADR-0019), sent only to Anthropic's usage
-endpoint and never logged; token and cost totals come from the transcripts. **The Keychain is read only when Apiary uses the real config root** — a Keychain read
-can put a macOS permission prompt on screen, so the test harness's fixture home never triggers one.
+extension: the limits come from the installed Claude Code (`claude -p "/usage"`, ADR-0030), never from its
+token; token and cost totals come from the transcripts.
 `PluginService` registers the built-ins but does not start the status bar; `index.ts` calls
-`startStatusBar()`, so building the services in a test never starts a network poll.
+`startStatusBar()`, so building the services in a test never starts a poll.

@@ -9,14 +9,16 @@ const UNKNOWN = asSessionId('99999999-9999-9999-9999-999999999999')
 
 export function defineProviderClauses(ctx: Ctx): void {
   describe('providers', () => {
-    it('has only Claude switched on, and tells every window after looking for it again', async () => {
+    it('has only Claude switched on, checking until it has been looked for, and tells every window then', async () => {
       const state = await ctx.api.providersState()
       expect(state.defaultProvider).toBe('claude')
       expect(state.providers.map((p) => [p.id, p.enabled, p.readiness])).toEqual([
-        ['claude', true, 'ready'], ['antigravity', false, 'off'], ['codex', false, 'not-available'],
+        ['claude', true, 'checking'], ['antigravity', false, 'off'], ['codex', false, 'off'],
+        ['opencode', false, 'off'],
       ])
       const before = ctx.heard.count('providersChanged')
-      expect((await ctx.api.providersProbe('claude')).defaultProvider).toBe('claude')
+      const looked = await ctx.api.providersProbe('claude')
+      expect([looked.defaultProvider, looked.providers[0]?.readiness]).toEqual(['claude', 'ready'])
       await vi.waitFor(() => { expect(ctx.heard.count('providersChanged')).toBeGreaterThan(before) })
       await ctx.api.providersProbe('antigravity')
       await expect(ctx.api.providersProbe('gemini' as never)).rejects.toThrow()

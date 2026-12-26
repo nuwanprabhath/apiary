@@ -1,23 +1,23 @@
-import { type JSX, useEffect, useRef, useState } from 'react'
+import { type JSX, useEffect, useState } from 'react'
 import type { PluginInfoPayload, UpdateStatusPayload } from '@shared/api'
 import type { NewSessionInfo } from '@shared/types'
-import { SECTIONS } from './registry'
+import { SECTIONS, sectionOf } from './registry'
 import { MachineSwitch, ScreenSettingsNote } from './MachineSwitch'
-import { useNotifications } from '../../ui/notifications'
 import { ErrorBoundary } from '../../ui/ErrorBoundary'
 import { Modal } from '../../ui/Modal'
-import { useProvidersOffered } from './providerPresence'
+import { useAgentPages } from './agentPages'
 import { useSearchIndexStatus } from './useSearchIndexStatus'
 import { SettingsResults } from './SettingsSearch'
 import { SettingsHead } from './SettingsHead'
 import { SettingsNav } from './SettingsNav'
+import { useSettingsDraft } from './useSettingsDraft'
 import { useSettingsSearch } from './useSettingsSearch'
 import { commitOpenEdits, discardOpenEdits, useUnsavedSection } from './openEdits'
 import { DiscardEditsDialog } from './DiscardEditsDialog'
 import {
-  listSettingsPlugins, readSettings, saveSettingsDraft, setSettingsTarget, thisComputerName, useSettingsTarget,
-  type SettingsDraft,
+  listSettingsPlugins, saveSettingsDraft, setSettingsTarget, thisComputerName, useSettingsTarget,
 } from '../../state/settingsStore'
+import { onSetUpAsked } from '../../state/helperReady'
 import { setSpellingLanguage } from '../../state/spelling'
 import { remoteHost } from '../../state/windowParams'
 
@@ -49,13 +49,12 @@ export function SettingsDialog(
     onSessionStarted: (info: NewSessionInfo) => void
   },
 ): JSX.Element {
-  const { notifyError } = useNotifications()
   const host = remoteHost()
   const target = useSettingsTarget()
   const machineHost = host !== null && target === 'machine' ? host : null
-  const choice = useProvidersOffered()
+  const pages = useAgentPages(machineHost)
   const onThisView = host === null ? SECTIONS : SECTIONS.filter((s) => (machineHost === null ? s.machineOnly !== true : s.screen !== true))
-  const sections = choice ? onThisView : onThisView.filter((s) => s.needsProviderChoice !== true)
+  const sections = onThisView.filter((s) => s.agent === undefined || pages.some((p) => p.id === s.agent))
   // The next opening starts on the machine the window shows again, with no section's edit left over.
   const onClose = (): void => { setSettingsTarget('machine'); close() }
   useEffect(() => () => { setSettingsTarget('machine'); discardOpenEdits() }, [])
@@ -63,37 +62,16 @@ export function SettingsDialog(
   const unsavedSection = useUnsavedSection()
   const [asking, setAsking] = useState<string | null>(null)
   const requestClose = (): void => { if (unsavedSection === null) onClose(); else setAsking(unsavedSection) }
-  // An unknown id falls back to the first section.
-  const known = SECTIONS.some((s) => s.id === initialSection)
-  const [section, setSection] = useState<string>(known && initialSection !== undefined
-    ? initialSection
-    : SECTIONS[0]?.id ?? '')
-  // Null until the first load resolves; a new setting is a new key on this one object.
-  const [draft, setDraft] = useState<SettingsDraft | null>(null)
+  const [section, setSection] = useState<string>(initialSection ?? '')
+  // "Set it up" pressed inside a section moves this dialog.
+  useEffect(() => onSetUpAsked(setSection), [])
+  const { draft, read, patch } = useSettingsDraft(target)
   const [saving, setSaving] = useState(false)
-  // The proofing language as it was loaded, so Save applies the dictionary only when it changed.
-  const loadedProofing = useRef<string | null>(null)
   const { indexed, notesIndexed, rebuilding, onRebuild } = useSearchIndexStatus()
   const [plugins, setPlugins] = useState<PluginInfoPayload[]>([])
   useEffect(() => {
     void listSettingsPlugins().then(setPlugins)
   }, [target])
-
-  useEffect(() => {
-    // Switching machines reads the other one's settings; what was typed and not saved goes with it.
-    setDraft(null)
-    // A failure leaves `draft` null, indistinguishable from a slow load; the toast says it isn't coming.
-    void readSettings().then((settings) => {
-      loadedProofing.current = settings.proofingLanguage
-      setDraft(settings)
-    }).catch((e: unknown) => {
-      notifyError(e, 'Could not load settings')
-    })
-  }, [notifyError, target])
-
-  const patch = (fields: Partial<SettingsDraft>): void => {
-    setDraft((prev) => (prev === null ? prev : { ...prev, ...fields }))
-  }
 
   const save = async (): Promise<void> => {
     if (draft === null) return
@@ -106,11 +84,8 @@ export function SettingsDialog(
         setSection(refused)
         return
       }
-      await saveSettingsDraft({
-        ...draft,
-        claudeBin: draft.claudeBin?.trim() === '' ? null : draft.claudeBin,
-      })
-      if (machineHost === null && draft.proofingLanguage !== loadedProofing.current) await setSpellingLanguage(draft.proofingLanguage)
+      await saveSettingsDraft(draft)
+      if (machineHost === null && draft.proofingLanguage !== read?.proofingLanguage) await setSpellingLanguage(draft.proofingLanguage)
       onClose()
     } finally {
       setSaving(false)
@@ -119,10 +94,10 @@ export function SettingsDialog(
 
   const {
     query, setQuery, words, searching, groups, searchRef, paneRef, open,
-  } = useSettingsSearch({ plugins, sections, machineHost, ready: draft !== null, setSection })
+  } = useSettingsSearch({ plugins, sections, pages, machineHost, ready: draft !== null, setSection })
 
   const view = draft === null ? null : { draft, patch, update, plugins, rebuilding, onRebuild, machineHost }
-  const active = sections.find((s) => s.id === section) ?? sections[0]
+  const active = sectionOf(sections, section)
   const title = host === null ? 'Settings' : `Settings — ${machineHost ?? thisComputerName()}`
 
   return (

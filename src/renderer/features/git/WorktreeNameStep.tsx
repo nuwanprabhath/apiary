@@ -16,11 +16,11 @@ interface Props {
   /** Pick from the worktrees the sidebar does not list. */
   onOpenExisting: () => void
   /** The name of the agent the session would start with. */
-  agent?: string
+  agent: string
 }
 
 /** The first step of the new-worktree dialog: the folder name. */
-export function WorktreeNameStep({ name, options, nameProblem, agent = 'Claude', onName, onNext, onClose, onOpenSameName, onOpenExisting }: Props): JSX.Element {
+export function WorktreeNameStep({ name, options, nameProblem, agent, onName, onNext, onClose, onOpenSameName, onOpenExisting }: Props): JSX.Element {
   return (
     <form
       onSubmit={(e) => { e.preventDefault(); if (nameProblem === null && options !== null) onNext() }}

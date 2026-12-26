@@ -67,7 +67,7 @@ export function createResidents(o: {
   accounts: AccountService
   knowledge: Pick<KnowledgeParts, 'service' | 'digester'>
   tabRegistry: TabRegistry
-  service: { claudeBin: string | null; plugins: { usage: UsageFeed }; chat: Pick<ChatService, 'state' | 'terminalsOf'>; pty?: Pick<PtyManager, 'providerOf'> }
+  service: { claudeBin: string | null; usage: UsageFeed; chat: Pick<ChatService, 'state' | 'terminalsOf'>; pty?: Pick<PtyManager, 'providerOf'> }
   /** Whether a resident may read a session (`helpersMayRead`); a graph without one reads Claude's only. */
   access?: ReadAccess
   /** The person's providers; absent where only Claude is wired. */
@@ -134,11 +134,12 @@ export function createResidents(o: {
     writeTurnOrigin,
     knowledge: scoped.knowledge,
     digest: o.knowledge.digester,
-    usagePercent: () => o.service.plugins.usage.fiveHourPercent(o.accounts.defaultId()),
-    weeklyUsagePercent: () => o.service.plugins.usage.sevenDayPercent(o.accounts.defaultId()),
+    usagePercent: () => o.service.usage.fiveHourPercent(o.accounts.defaultId()),
+    usageGap: { now: () => o.service.usage.gapOf(o.accounts.defaultId()), onChange: (listener) => o.service.usage.onChanged(listener) },
+    weeklyUsagePercent: () => o.service.usage.sevenDayPercent(o.accounts.defaultId()),
     claudeBin: () => o.service.claudeBin ?? undefined,
     launchEnv: () => o.accounts.launchEnv(o.accounts.defaultId()),
-    reportLimits: (limits) => { o.service.plugins.usage.reported(o.accounts.defaultId(), limits) },
+    reportLimits: (limits) => { o.service.usage.reported(o.accounts.defaultId(), limits) },
     tools: {
       ...(o.proactive !== undefined ? { proactive: o.proactive } : {}),
       ...(o.ciJobs !== undefined ? { ciJobs: o.ciJobs } : {}),
@@ -152,8 +153,7 @@ export function createResidents(o: {
       openSession: (id) => { sendOpenSession(o.virtualContents.list(), front(), id) },
       openTabs: () => o.tabRegistry.list().map((tab) => {
         const running = tab.ptyId === null ? null : o.service.pty?.providerOf(tab.ptyId) ?? null
-        // A tab of a provider this build does not know goes with the one no consent ever opens.
-        return { ...tab, provider: running ?? access.providerOf(tab.key) ?? 'codex' }
+        return { ...tab, provider: running ?? access.providerOf(tab.key) }
       }),
       providers: toolProviders(access, o.providers, o.store),
       focusedWindow: () => {
@@ -178,7 +178,7 @@ function claudeOnlyAccess(store: SessionStore, chat: Pick<ChatService, 'state'>)
   return createReadAccess({
     helpersMayRead: (provider) => provider === 'claude',
     live: (id) => chat.state(id)?.provider ?? null,
-    stored: { providerOf: (id) => store.providers.providerOf(id), isUnknownProvider: (id) => store.providers.isUnknownProvider(id) },
+    stored: { providerOf: (id) => store.providers.providerOf(id) },
   })
 }
 

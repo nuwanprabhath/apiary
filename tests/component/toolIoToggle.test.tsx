@@ -85,7 +85,7 @@ const openMenu = (): Promise<void> => userEvent.click(page.getByTestId('composer
 async function flipHideDefault(fake: FakeApiary): Promise<void> {
   fake.emit('openSettingsDialog')
   await until(() => count('settings-dialog') === 1)
-  await userEvent.click(page.getByTestId('settings-nav-general'))
+  await userEvent.click(page.getByTestId('settings-nav-providers'))
   await userEvent.click(page.getByTestId('setting-hide-tool-call-io'))
   await userEvent.click(page.getByTestId('settings-save'))
 }

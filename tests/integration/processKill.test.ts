@@ -42,13 +42,13 @@ describe('a process killed from outside', () => {
     const heard: ProcessKill[] = []
     isolation.onKilled((k) => heard.push(k))
     const owner = { kind: 'resident' as const, ref: 'regent' }
-    const victim = spawnLoginShell({ command: { bin: 'sleep', flags: ['30'] }, cwd: tempDir(), stdin: 'ignore', isolate: { isolation, owner } })
+    const victim = spawnLoginShell({ command: { bin: 'sleep', flags: ['30'] }, cwd: tempDir(), stdin: 'ignore', envRules: null, isolate: { isolation, owner } })
     await expect.poll(() => isolation.live().length).toBe(1)
     process.kill(pidOf(isolation, 'regent'), 'SIGKILL')
     expect(await victim.exited).toMatchObject({ signal: 'SIGKILL', cause: 'outside' })
     expect(heard).toEqual([expect.objectContaining({ owner, cause: 'outside' })])
 
-    const stopped = spawnLoginShell({ command: { bin: 'sleep', flags: ['30'] }, cwd: tempDir(), stdin: 'ignore', isolate: { isolation, owner } })
+    const stopped = spawnLoginShell({ command: { bin: 'sleep', flags: ['30'] }, cwd: tempDir(), stdin: 'ignore', envRules: null, isolate: { isolation, owner } })
     await stopped.stop(50)
     expect((await stopped.exited).cause).toBeNull()
     expect(heard).toHaveLength(1)
@@ -200,7 +200,7 @@ describe('ending an agent ends what it started', { timeout: 20_000 }, () => {
     const dir = tempDir()
     const agent = agentIn(dir)
     const proc = spawnLoginShell({
-      command: { bin: process.execPath, flags: [agent.script, agent.pidFile] }, cwd: dir, stdin: 'ignore', detached: true,
+      command: { bin: process.execPath, flags: [agent.script, agent.pidFile] }, cwd: dir, stdin: 'ignore', detached: true, envRules: null,
       isolate: { isolation: unscopedIsolation(), owner: { kind: 'chat', ref: 'c' } },
     })
     cleanups.push(() => proc.stop(50))

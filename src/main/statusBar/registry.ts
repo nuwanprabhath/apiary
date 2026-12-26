@@ -120,20 +120,6 @@ export class StatusBarRegistry {
     }
   }
 
-  /** Hands the user's answer to the plugin that asked. False when no running plugin takes one. */
-  answerConsent(pluginId: string, allow: boolean): boolean {
-    const plugin = this.runningPlugin(pluginId)
-    if (plugin?.answerConsent === undefined) return false
-    try {
-      plugin.answerConsent(allow)
-    } catch (e) {
-      this.fail(plugin, 'consent', e)
-      return false
-    }
-    this.onChanged()
-    return true
-  }
-
   private runningPlugin(pluginId: string): StatusBarPlugin | null {
     if (!this.running.has(pluginId)) return null
     return this.plugins.find((p) => p.id === pluginId) ?? null

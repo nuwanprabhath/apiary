@@ -18,6 +18,7 @@
   .ah { fill: #6e7781; }
   .life { stroke: #d0d7de; stroke-width: 1; stroke-dasharray: 4 4; }
   .note { fill: #fff8c5; stroke: #d4a72c; }
+  .next { fill: none; stroke: #8c959f; stroke-dasharray: 5 4; }
   @media (prefers-color-scheme: dark) {
     .bg { fill: #0d1117; }
     .t { fill: #e6edf3; }
@@ -32,6 +33,7 @@
     .ah { fill: #8b949e; }
     .life { stroke: #3d444d; }
     .note { fill: #3b2e00; stroke: #9e6a03; }
+    .next { stroke: #656c76; }
   }
 </style>
 <rect class="bg" x="0" y="0" width="880" height="340" rx="12"/>

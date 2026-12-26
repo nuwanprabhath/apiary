@@ -34,7 +34,7 @@ describe('every claude Apiary starts asks for the playbook flags', () => {
   it('scans the files that start claude', () => {
     expect(files).toContain('src/main/terminals/terminalService.ts')
     expect(files).toContain('src/main/chat/chatManager.ts')
-    expect(files).toContain('src/main/chat/chatService.ts')
+    expect(files).toContain('src/main/chat/chatStarts.ts')
   })
 
   it('has no start without `prepare`, beyond the reasoned exceptions', () => {

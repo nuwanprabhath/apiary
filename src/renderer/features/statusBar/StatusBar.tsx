@@ -1,11 +1,11 @@
 import { type CSSProperties, type JSX, useEffect, useRef, useState } from 'react'
 import type { StatusBarItem, StatusBarPanel } from '@shared/domain/statusBar'
-import { answerStatusBarConsent, onStatusBarChanged, refreshStatusBarItem, statusBarPanel, useStatusBar } from '../../state/statusBarStore'
+import { onStatusBarChanged, refreshStatusBarItem, statusBarPanel, useStatusBar } from '../../state/statusBarStore'
 import { reportFailure } from '../../state/policy'
 import { logBackgroundFailure } from '../../ui/fireAndForget'
 import { StatusBarItemButton, useNarrowBar } from './StatusBarItemButton'
+import { MoreUsage } from './MoreUsage'
 import { StatusPanelDialog } from './StatusPanelDialog'
-import { ConsentDialog } from './ConsentDialog'
 import { ActivityIndicator } from './ActivityIndicator'
 import { WindowButtons } from './WindowButtons'
 import { useAppWindows } from '../../state/appWindowsStore'
@@ -44,16 +44,12 @@ interface Props {
  * for its action. Nothing here knows what any item is about.
  */
 export function StatusBar({ onOpenSettings, keep = false }: Props): JSX.Element | null {
-  const items = useAccountUsageItems(useStatusBar())
+  const { shown: items, more } = useAccountUsageItems(useStatusBar())
   const busy = useActivities().length > 0
   const residents = useHasResidents()
   const residentItems = useResidentBarMenuItems()
   const severalWindows = useAppWindows().length > 1
   const [panel, setPanel] = useState<{ item: StatusBarItem; data: StatusBarPanel | null } | null>(null)
-  // Plugins whose consent prompt was closed without an answer. The prompt opens by itself the first
-  // time an item asks, once; clicking the item brings it back.
-  const [later, setLater] = useState<ReadonlySet<string>>(() => new Set())
-  const asking = items.find(({ item }) => item.action.kind === 'consent' && !later.has(item.pluginId))?.item
   const { height, tier } = useStatusBarSize()
   const footer = useRef<HTMLElement | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
@@ -68,6 +64,12 @@ export function StatusBar({ onOpenSettings, keep = false }: Props): JSX.Element 
       setPanel(null)
       reportFailure(e, 'Could not open the dashboard')
     }
+  }
+
+  const act = (item: StatusBarItem): void => {
+    if (item.action.kind === 'refresh') refreshStatusBarItem(item.pluginId)
+    else if (item.action.kind === 'panel') void openPanel(item)
+    else if (item.action.kind === 'settings') onOpenSettings(item.action.section)
   }
 
   // Keeps an open dashboard current when the plugin's data changes (a refresh landed).
@@ -104,34 +106,23 @@ export function StatusBar({ onOpenSettings, keep = false }: Props): JSX.Element 
       {/* The free stretch left of the items: the floor pets walk on (features/pets). */}
       <span className="status-bar-spacer" data-testid="status-bar-floor" />
       <ResidentBadges onOpenSettings={onOpenSettings} />
-      {items.map(({ item, badge }) => (
+      {items.map(({ item, badge, short }) => (
         <StatusBarItemButton
           key={`${item.pluginId}:${item.id}`}
           item={item}
           tier={tier}
           badge={badge}
-          short={narrow && badge !== null}
-          onClick={() => {
-            if (item.action.kind === 'consent') setLater((cur) => new Set([...cur].filter((id) => id !== item.pluginId)))
-            else if (item.action.kind === 'refresh') refreshStatusBarItem(item.pluginId)
-            else if (item.action.kind === 'panel') void openPanel(item)
-            else if (item.action.kind === 'settings') onOpenSettings(item.action.section)
-          }}
+          short={short || (narrow && badge !== null)}
+          onClick={() => { act(item) }}
         />
       ))}
+      <MoreUsage items={more} onAct={act} />
       <ContextMenu
         items={[...statusBarMenuItems(height, resizing, () => { setResizing((on) => !on) }), ...residentItems]}
         position={menu}
         onClose={() => { setMenu(null) }}
         testId="status-bar-menu"
       />
-      {asking?.action.kind === 'consent' && (
-        <ConsentDialog
-          prompt={asking.action.prompt}
-          onAnswer={(allow) => { answerStatusBarConsent(asking.pluginId, allow) }}
-          onLater={() => { setLater((cur) => new Set(cur).add(asking.pluginId)) }}
-        />
-      )}
       {panel !== null && (
         <StatusPanelDialog
           title={panel.data?.title ?? itemTitle(panel.item)}

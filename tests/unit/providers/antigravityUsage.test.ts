@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AgyRun } from '../../../src/main/providers/antigravity/runAgy'
+import type { ProgramRun } from '../../../src/main/providers/program/programRuns'
 import { createAntigravityUsage } from '../../../src/main/providers/antigravity/usage'
 
 const RECORDED = readFileSync(new URL('../../fixtures/agy/usage.json', import.meta.url), 'utf8')
 const NOW = 5_000
 
-const usageOf = (run: AgyRun, binary: string | null = '/opt/agy', searchPath = true) =>
+const usageOf = (run: ProgramRun, binary: string | null = '/opt/agy', searchPath = true) =>
   createAntigravityUsage({ binary: () => binary, searchPath, run, now: () => NOW })
-const answering = (text: string): AgyRun => () => Promise.resolve(text)
+const answering = (text: string): ProgramRun => () => Promise.resolve(text)
 
 const answer = (buckets: unknown[], name = 'Gemini Models'): string =>
   JSON.stringify({ command: { name: 'usage', data: { groups: [{ name, buckets }] } } })
@@ -50,7 +50,7 @@ describe('agy usage', () => {
 
   it('runs one at a time', async () => {
     let release = (_: string): void => {}
-    const run = vi.fn<AgyRun>(() => new Promise((resolve) => { release = resolve }))
+    const run = vi.fn<ProgramRun>(() => new Promise((resolve) => { release = resolve }))
     const read = usageOf(run)
     const [a, b] = [read(), read()]
     await vi.waitFor(() => { expect(run).toHaveBeenCalled() })
@@ -64,7 +64,7 @@ describe('agy usage', () => {
   })
 
   it('never looks for agy when searching is off', async () => {
-    const run = vi.fn<AgyRun>()
+    const run = vi.fn<ProgramRun>()
     await expect(usageOf(run, null, false)()).rejects.toThrow(/not found/)
     expect(run).not.toHaveBeenCalled()
   })

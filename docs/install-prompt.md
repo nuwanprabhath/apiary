@@ -48,5 +48,7 @@ order, and stop to tell me if any step fails:
 7. Re-check the installed version as in step 2 and tell me what is installed
    now.
 
-Apiary needs `claude` (Claude Code) on `PATH` to open and resume sessions, but
-not to install. The prebuilt release needs no Node.js.
+Apiary needs `claude` (Claude Code) on `PATH` to run Claude's sessions and its
+own helpers, but not to install. `agy` (Google Antigravity), and `codex` and
+`opencode` as previews, are optional; each is switched on in Settings on its own
+page. The prebuilt release needs no Node.js.

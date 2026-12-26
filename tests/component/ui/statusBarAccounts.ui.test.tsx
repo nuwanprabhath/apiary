@@ -47,4 +47,14 @@ describe('the status bar with several accounts', () => {
     expect(ids()).toEqual(['usage', 'refresh'])
     await expect.element(page.getByTestId('status-item-claude-usage-usage')).toHaveTextContent('5h 10% · 7d 2%')
   })
+
+  it('held by privacy mode: one item for every account, saying where to allow it', async () => {
+    await renderApp({ statusBar: [{
+      pluginId: 'claude-usage', provider: 'claude', id: 'usage', icon: 'gauge', text: 'Claude usage: allow in Settings', short: 'Allow',
+      title: 'Privacy mode holds the Claude usage meter. Allow it in Settings → Privacy.', tone: 'normal', action: { kind: 'settings', section: 'privacy' }, detail: [],
+    }] }, (fake) => { fake.state.accounts = { ...TWO_ACCOUNTS, defaultId: asAccountId('work') } })
+    await until(() => ids().length > 0)
+    expect(ids()).toEqual(['usage'])
+    await reviewUi('status bar usage held', { widths: [620, 1000], within: () => document.querySelector('[data-testid="status-bar"]') })
+  })
 })

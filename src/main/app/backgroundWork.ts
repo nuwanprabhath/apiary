@@ -9,20 +9,27 @@ import { ANT_LOGIN, CLAUDE_LOGIN, TerminalLogin } from '../accounts/terminalLogi
 import { startSignInWarnings } from '../accounts/signInWarnings'
 import { mrDeskRepo } from '../desk/references'
 import { fireAndForget } from '../log/fireAndForget'
+import { QUIT_STEP_MS, quitStep } from '../log/quitStep'
 import { antLoginCommand, claudeLoginCommand, startLoginPty } from '../pty/loginPty'
 import type { Container } from './container'
 import { previousRun, stalePid } from './previousRun'
+import { startProviderProbes } from './providerProbes'
 import { stopInOrder } from './stopOrder'
 
 /**
- * Starts what runs on its own once a window can hear it: the residents, scheduled messages, the
- * Slack desk and the retention sweeper. Returns how to stop them all, for quit.
+ * Starts what runs on its own once a window can hear it: the look for each agent's program, the
+ * residents, scheduled messages, the Slack desk and the retention sweeper. Returns how to stop them all, for quit.
  */
 export function startBackgroundWork(container: Container): () => Promise<void> {
   // Read before the schedules rewrite `apiary.pid`: a pid left there is a run that never quit.
   const stale = stalePid(join(container.paths.userData, 'apiary.pid'))
   const { isolation, watch } = container.memory
   const stopWatch = watch.start()
+  const stopProbes = startProviderProbes({
+    registry: container.service.providers,
+    onSettingsChanged: (listener) => container.settingsService.onChange(() => { listener() }),
+    window: BrowserWindow.getAllWindows()[0]?.webContents,
+  })
   // Stops every resident's claude and the MCP server.
   const disposeResidents = container.residents.start()
   const disposeSchedules = startSchedules(container)
@@ -55,6 +62,7 @@ export function startBackgroundWork(container: Container): () => Promise<void> {
   fireAndForget(container.continuity.resumeInterrupted({ crashed: stale !== null }), 'continuity')
   return () => stopInOrder({
     proactive: () => {
+      stopProbes()
       stopProactive()
       container.proactiveRuntime.dispose()
       container.proactive.dispose()
@@ -63,14 +71,12 @@ export function startBackgroundWork(container: Container): () => Promise<void> {
       stopWatch()
       await disposeResidents()
     },
-    rest: async () => {
-      // The playbooks server stops and every session's config file goes, as the residents' does.
-      await container.playbooks.launch.dispose()
-      await disposeSchedules()
-      disposeSweeper()
-      stopSignInWarnings()
-      await disposeSlack()
-    },
+    // The playbooks server stops and every session's config file goes, as the residents' does.
+    playbooks: () => container.playbooks.launch.dispose(),
+    schedules: disposeSchedules,
+    retention: disposeSweeper,
+    signInWarnings: stopSignInWarnings,
+    slack: disposeSlack,
   })
 }
 
@@ -97,7 +103,8 @@ function startSchedules(container: Container): () => Promise<void> {
   return async () => {
     powerMonitor.off('resume', onResume)
     service.dispose()
-    await service.registerForQuit()
+    // Shorter than the step this is part of, so the pid file below is removed even when a job hangs.
+    await quitStep('scheduled jobs', () => service.registerForQuit(), QUIT_STEP_MS / 2)
     container.driving.dispose()
     jobs.uninstall()
   }

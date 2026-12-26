@@ -194,7 +194,7 @@ export function writeFixtureHome(root: string, settings: Record<string, unknown>
     { ...base, type: 'assistant', uuid: 'a1', timestamp: '2026-01-01T00:00:01.000Z', message: { role: 'assistant', content: [{ type: 'text', text: 'hi' }] } },
   ].map((l) => JSON.stringify(l)).join('\n') + '\n')
   writeFileSync(join(home, 'userdata', 'settings.json'), JSON.stringify({
-    claudeBin: '/home/dev/fixture/fake-claude.sh',
+    providers: { claude: { binary: '/home/dev/fixture/fake-claude.sh' } },
     plugins: { 'claude-usage': false },
     ...settings,
   }))

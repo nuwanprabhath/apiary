@@ -76,7 +76,7 @@ function AppWindow({ detached, arrival, restored }: {
   const { addPending, setPendingTitle } = useWorkspaceFollowing()
   // Re-read when the settings dialog closes: they change only from there. Read before `useUiState`,
   // whose dismissed-Recent prune needs `recentSectionHours`.
-  const { recentSectionHours, transcriptChat, reload: loadUiSettings } = useAppSettings()
+  const { recentSectionHours, reload: loadUiSettings } = useAppSettings()
   const uiState = useUiState(recentSectionHours)
   const { ui, updateUi: setUi, togglePin, unpin } = uiState
   const updateStatus = useUpdate()
@@ -103,7 +103,7 @@ function AppWindow({ detached, arrival, restored }: {
     addPending, notify, notifyError, requestFolder, rememberCreatedWorktree: uiState.rememberCreatedWorktree,
   })
   const { forkSession } = starters
-  const { startResume, confirmDelete, onResume, resumeAndWait } =
+  const { startResume, confirmDelete, confirmMove, onResume, resumeAndWait } =
     useResumeCommands({ dispatch, notifyError, openDialog, unpin })
   const { openKeys, openKeySet, pendingTabInfo } = useOpenTabKeys(columns, pending)
   const columnHandlers = useColumnHandlers(columns, dispatch)
@@ -119,7 +119,7 @@ function AppWindow({ detached, arrival, restored }: {
   useWindowReady()
 
   return (
-    <WindowContextProvider chat={transcriptChat} openDialog={openDialog} layoutActions={layoutActions} layoutState={layoutState}>
+    <WindowContextProvider openDialog={openDialog} layoutActions={layoutActions} layoutState={layoutState}>
     <ThemeEffectsLayer />
     <div className="app-shell">
       <WindowHeader
@@ -180,7 +180,7 @@ function AppWindow({ detached, arrival, restored }: {
           currentPreset={layout.preset}
           isTabOpen={(key) => findColumnWithTab(columns, key) !== null}
           onPlace={placeTarget}
-          {...dialogHandlers({ startResume, confirmDelete, ...starters })}
+          {...dialogHandlers({ startResume, confirmDelete, confirmMove, ...starters })}
           importWidth={ui.importDialogWidth}
           onImportWidthChange={uiState.setImportDialogWidth}
           onImported={() => { setTreeNonce((n) => n + 1) }}

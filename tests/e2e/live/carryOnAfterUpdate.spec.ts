@@ -124,7 +124,7 @@ function defineLive(): void {
     chmodSync(haiku, 0o755)
     h = await launchApiary({
       configRoot: CLAUDE_ROOT, claudeBin: null, fakeUpdate: '9.9.9', updateMode: 'installed',
-      settings: { claudeBin: haiku, diagnosticsEnabled: true },
+      settings: { providers: { claude: { binary: haiku } }, diagnosticsEnabled: true },
     })
     await importAll(h.page)
   })

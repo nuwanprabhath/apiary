@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { ChatPermissionMode } from '@shared/domain/chat'
 
 /**
- * The permission mode a chat starts in when the composer has not picked one: Auto, unless Claude
+ * The permission mode a Claude chat starts in when none was picked or chosen for Claude in Settings: Auto, unless Claude
  * Code's own settings choose one (`permissions.defaultMode` in the user's settings, the project's or
  * the project's local ones). Then nothing is passed and claude starts in that one. With neither,
  * claude started in Manual and asked before every tool call.

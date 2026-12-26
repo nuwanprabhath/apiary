@@ -18,8 +18,8 @@ export interface Notification {
   detail: string | null
   /** Optional single action, e.g. "Reload". */
   action: { label: string; run: () => void } | null
-  /** Whose glyph a `progress` one shows. */
-  agent: ProviderId
+  /** Whose glyph a `progress` one shows; null for what no agent does. */
+  agent: ProviderId | null
 }
 
 interface NotifyInput {
@@ -27,7 +27,7 @@ interface NotifyInput {
   message: string
   detail?: string | null
   action?: { label: string; run: () => void } | null
-  agent?: ProviderId
+  agent?: ProviderId | null
   /** Overrides the default dwell time. `null` pins it open until dismissed. */
   timeoutMs?: number | null
 }
@@ -86,7 +86,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       message: input.message,
       detail: input.detail ?? null,
       action: input.action ?? null,
-      agent: input.agent ?? 'claude',
+      agent: input.agent ?? null,
     }
     setItems((prev) => {
       // Live-refresh loops can fire the same failure several times a second.

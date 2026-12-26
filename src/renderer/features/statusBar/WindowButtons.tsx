@@ -10,7 +10,7 @@ import { NameText } from '../../ui/NameText'
 type Activity = 'running' | 'waiting' | null
 
 const ACTIVITY_TEXT: Record<'running' | 'waiting' | 'idle', string> = {
-  running: 'Claude is working',
+  running: 'An agent is working',
   waiting: 'Waiting for you',
   idle: 'Nothing running',
 }
@@ -92,7 +92,7 @@ function WindowButton({ win, own }: { win: AppWindowInfo; own: boolean }): JSX.E
 /**
  * One button per Apiary window on this machine, as a taskbar has: the window you are in looks
  * pressed, a click brings another to the front from under whatever covers it, and hovering shows a
- * picture of it. A window whose Claude is working or waiting for you has the sidebar's status dot
+ * picture of it. A window whose agent is working or waiting for you has the sidebar's status dot
  * before its name. Nothing with a single window.
  */
 export function WindowButtons(): JSX.Element | null {

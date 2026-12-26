@@ -17,6 +17,7 @@ import { forEachLine, MAX_LINE_CHARS } from '../../transcript/jsonlLines'
 import { forEachMessageFrom } from '../../transcript/transcriptLines'
 import { entryMessage } from '../../transcript/transcriptReader'
 import { isPlan, lacks } from './lost'
+import { underKnownIds } from './sameCalls'
 import type { EngineState, JournalHead, Reconciled, SessionJournal } from './types'
 
 export interface JournalDeps {
@@ -207,9 +208,10 @@ export function createSessionJournal(deps: JournalDeps): SessionJournal {
     await deps.textReplaced(id)
   }
 
-  async function reconcile(id: SessionId, replay: readonly TranscriptMessage[], updatedAtMs: number): Promise<Reconciled> {
+  async function reconcile(id: SessionId, given: readonly TranscriptMessage[], updatedAtMs: number): Promise<Reconciled> {
     const file = require(id)
     const known = await messagesIn(file)
+    const replay = underKnownIds(given, known)
     const read = replay.map(asRead)
     const keys = read.map(saidKey)
     const matches = matchKnown(known, keys)

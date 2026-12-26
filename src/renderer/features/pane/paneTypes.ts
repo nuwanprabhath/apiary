@@ -1,4 +1,4 @@
-import type { ProviderId, PtyId } from '@shared/domain/ids'
+import type { PtyId, SessionProvider } from '@shared/domain/ids'
 import type { ActivityStatus } from '@shared/activity'
 import type { WorkspaceState } from '../workspace'
 /** Everything a pending (not yet resolved) new session needs to render as a tab. */
@@ -18,6 +18,6 @@ export interface SessionTabView {
 }
 
 /** The agent behind a tab, by its key; Claude until the window knows the session. */
-export function tabProvider(state: WorkspaceState, key: string): ProviderId {
+export function tabProvider(state: WorkspaceState, key: string): SessionProvider {
   return state.openSessions.get(key)?.provider ?? state.pending.get(key)?.provider ?? 'claude'
 }

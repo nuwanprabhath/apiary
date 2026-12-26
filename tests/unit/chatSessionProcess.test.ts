@@ -13,11 +13,11 @@ const SESSION = asSessionId('11111111-2222-3333-4444-555555555555')
 
 afterEach(() => { vi.useRealTimers() })
 
-function start(claude = new ScriptedClaude()): { claude: ScriptedClaude; manager: ChatManager; states: ChatState[]; now: () => ChatState; limits: ReportedLimits[] } {
+function start(claude = new ScriptedClaude(), bin = 'claude'): { claude: ScriptedClaude; manager: ChatManager; states: ChatState[]; now: () => ChatState; limits: ReportedLimits[] } {
   const states: ChatState[] = []
   const limits: ReportedLimits[] = []
   const manager = new ChatManager({
-    chatOf: claudeChatOf({ claudeBin: () => 'claude', accounts: stubAccounts(), spawn: spawning(claude).spawn, onLimits: (_account, l) => { limits.push(l) } }),
+    chatOf: claudeChatOf({ claudeBin: () => bin, accounts: stubAccounts(), spawn: spawning(claude).spawn, onLimits: (_account, l) => { limits.push(l) } }),
     accounts: stubAccounts(), onChange: (s) => { states.push(s) },
   })
   manager.start(SESSION, '/')
@@ -105,6 +105,19 @@ describe('ChatSession: how its claude ends', () => {
     claude.exit(1)
     await settled()
     expect(now().error).toBe('x'.repeat(2000))
+  })
+
+  it.each([
+    [127, '/nowhere/claude', 'program-not-found'],
+    [126, '/nowhere/claude', 'program-not-found'],
+    [127, process.execPath, null],
+    [126, process.execPath, null],
+    [7, '/nowhere/claude', null],
+  ])('an exit with code %s of the program at %s is read as %s', async (code, bin, errorCode) => {
+    const { claude, now } = start(new ScriptedClaude(), bin)
+    claude.exit(code)
+    await settled()
+    expect(now()).toMatchObject({ status: 'exited', errorCode })
   })
 
   it.each([

@@ -13,7 +13,8 @@ pty belongs to across windows, and
 - Sessions are resumed as `$SHELL -l -c 'exec claude --resume <uuid>'`. The login shell is what puts
   nvm/homebrew installs of `claude` on `PATH` (`resumeCommand.ts` builds the command). The shell,
   `-l -c` argv and env are `exec/loginShell.ts`'s `loginShellInvocation`, shared with
-  `spawnLoginShell`; `ptyManager` keeps only the node-pty spawn call, so do not rebuild the recipe here.
+  `spawnLoginShell`; `ptyManager` keeps only the node-pty spawn call, so do not rebuild the recipe here. Another
+  agent's terminal is started with its adapter's `env` rules, which hold after the profile has run.
 - **Writing to a PTY is not the same as a program receiving it.** Until a full-screen program starts
   and puts the tty in raw mode, the line discipline is in canonical mode: it buffers by line and
   translates carriage return to newline. A prompt written into that window arrives mangled — this is

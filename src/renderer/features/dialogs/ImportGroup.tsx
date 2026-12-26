@@ -5,14 +5,16 @@ import { ChevronIcon } from '../../ui/icons/ChevronIcon'
 import { ProviderBadge } from '../../ui/ProviderBadge'
 import { useSeveralProviders } from '../../state/providersStore'
 import { tooltip } from '@shared/text'
+import { canPickTogether } from './useImportSelection'
 
-/** The hover tooltip: the full title (the visible one is ellipsized) and the last activity, relative and absolute. */
+/** The hover tooltip: the full title (the visible one is ellipsized), the last activity, and how a removed one comes back. */
 function describeSession(s: DiscoveredSession): string {
-  if (s.lastActiveAtMs === null) return tooltip(s.title)
+  const removed = s.removed ? '\n\nYou removed it from the sidebar. Tick it to bring it back.' : ''
+  if (s.lastActiveAtMs === null) return `${tooltip(s.title)}${removed}`
   const when = new Date(s.lastActiveAtMs)
   const days = Math.floor((Date.now() - s.lastActiveAtMs) / 86400000)
   const ago = days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${String(days)} days ago`
-  return `${tooltip(s.title)}\n\nLast active ${ago} — ${when.toLocaleString()}`
+  return `${tooltip(s.title)}\n\nLast active ${ago} — ${when.toLocaleString()}${removed}`
 }
 
 interface Props {
@@ -30,11 +32,11 @@ export function ImportGroup(
   { path, sessions, picked, collapsed, onToggleCollapsed, onToggleGroup, onToggleSession }: Props,
 ): JSX.Element {
   const several = useSeveralProviders()
-  const selectable = sessions.filter((s) => !s.imported)
+  const counted = sessions.filter((s) => !s.removed)
   // "In" means in the sidebar once confirmed: already imported or just ticked. Counting only the
   // ticked would show an unchecked header for a folder that is fully imported.
   const isIn = (s: DiscoveredSession): boolean => s.imported || picked.has(s.sessionId)
-  const allPicked = sessions.length > 0 && sessions.every(isIn)
+  const allPicked = counted.length > 0 && counted.every(isIn)
   const somePicked = !allPicked && sessions.some(isIn)
   return (
     <section data-testid="import-group">
@@ -56,11 +58,11 @@ export function ImportGroup(
             checked={allPicked}
             // `indeterminate` has no HTML attribute, so it is set on the element.
             ref={(el) => { if (el !== null) el.indeterminate = somePicked }}
-            disabled={selectable.length === 0}
+            disabled={!sessions.some(canPickTogether)}
             onChange={(e) => { onToggleGroup(e.target.checked) }}
           />
           <span className="project-label">{path}</span>
-          <span className="muted">{sessions.length}</span>
+          {counted.length > 0 && <span className="muted">{counted.length}</span>}
         </label>
       </div>
 
@@ -73,9 +75,10 @@ export function ImportGroup(
             disabled={s.imported}
             onChange={() => { onToggleSession(s.sessionId) }}
           />
-          {several && <ProviderBadge provider={s.provider} />}
+          {(several || s.provider === 'unknown') && <ProviderBadge provider={s.provider} />}
           <span className="session-title">{s.title}</span>
-          {s.imported && <span className="muted">already imported</span>}
+          {s.imported && <span className="muted">Already imported</span>}
+          {s.removed && <span className="muted">Removed</span>}
         </label>
       ))}
     </section>

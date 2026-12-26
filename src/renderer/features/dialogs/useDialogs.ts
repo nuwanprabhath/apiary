@@ -4,6 +4,8 @@ import type { PlaceTarget } from '../layout'
 import { useOutsideDismiss } from '../../ui/useOutsideDismiss'
 import { loadSessionNote, onOpenImportDialog } from '../../state/sessions'
 import { onOpenSettingsDialog } from '../../state/windowChrome'
+import { onSetUpAsked } from '../../state/helperReady'
+import type { NotCheckedRequest } from './NotCheckedDialog'
 
 /** Everything App can ask `DialogHost` to put on screen. */
 export type DialogRequest =
@@ -12,6 +14,7 @@ export type DialogRequest =
   | { kind: 'delete'; session: SessionNode }
   /** A session dropped onto a folder row, awaiting confirmation before the transcript is moved. */
   | { kind: 'move'; session: SessionNode; toPath: string }
+  | { kind: 'notChecked'; request: NotCheckedRequest }
   /** The note as it stood when the editor opened. */
   | { kind: 'note'; session: SessionNode; note: string }
   | { kind: 'newWorktree'; path: string; label: string; startOn?: 'name' | 'existing' }
@@ -27,6 +30,7 @@ interface DialogState {
   conflict: { session: SessionNode; conflict: ResumeConflict } | null
   deleteTarget: SessionNode | null
   moveTarget: { session: SessionNode; toPath: string } | null
+  notChecked: NotCheckedRequest | null
   noteTarget: { session: SessionNode; note: string } | null
   /** Named as `NewWorktreeDialog`'s props, which it is spread into. */
   newWorktreeFor: { folderPath: string; folderLabel: string; startOn: 'name' | 'existing' } | null
@@ -50,6 +54,7 @@ export function useDialogs(): DialogsApi {
   const [conflict, setConflict] = useState<DialogState['conflict']>(null)
   const [deleteTarget, setDeleteTarget] = useState<DialogState['deleteTarget']>(null)
   const [moveTarget, setMoveTarget] = useState<DialogState['moveTarget']>(null)
+  const [notChecked, setNotChecked] = useState<DialogState['notChecked']>(null)
   const [noteTarget, setNoteTarget] = useState<DialogState['noteTarget']>(null)
   const [newWorktreeFor, setNewWorktreeFor] = useState<DialogState['newWorktreeFor']>(null)
   const [changeBranchFor, setChangeBranchFor] = useState<DialogState['changeBranchFor']>(null)
@@ -63,6 +68,7 @@ export function useDialogs(): DialogsApi {
       case 'conflict': setConflict({ session: request.session, conflict: request.conflict }); break
       case 'delete': setDeleteTarget(request.session); break
       case 'move': setMoveTarget({ session: request.session, toPath: request.toPath }); break
+      case 'notChecked': setNotChecked(request.request); break
       case 'note': setNoteTarget({ session: request.session, note: request.note }); break
       case 'newWorktree': setNewWorktreeFor({ folderPath: request.path, folderLabel: request.label, startOn: request.startOn ?? 'name' }); break
       case 'changeBranch': setChangeBranchFor({ path: request.path, label: request.label }); break
@@ -79,6 +85,7 @@ export function useDialogs(): DialogsApi {
       case 'conflict': setConflict(null); break
       case 'delete': setDeleteTarget(null); break
       case 'move': setMoveTarget(null); break
+      case 'notChecked': setNotChecked(null); break
       case 'note': setNoteTarget(null); break
       case 'newWorktree': setNewWorktreeFor(null); break
       case 'changeBranch': setChangeBranchFor(null); break
@@ -90,6 +97,7 @@ export function useDialogs(): DialogsApi {
 
   useEffect(() => onOpenImportDialog(() => { setImportOpen(true) }), [])
   useEffect(() => onOpenSettingsDialog(() => { setSettingsSection('sessions'); setSettingsPlaybook(null) }), [])
+  useEffect(() => onSetUpAsked((section) => { open({ kind: 'settings', section }) }), [open])
 
   // A picker opened from a context menu has no button to anchor an outside-click handler to.
   useOutsideDismiss(() => { setRequestedPicker(null) }, {
@@ -98,8 +106,8 @@ export function useDialogs(): DialogsApi {
   })
 
   const state = useMemo<DialogState>(() => ({
-    conflict, deleteTarget, moveTarget, noteTarget, newWorktreeFor, changeBranchFor, importOpen, settingsSection, settingsPlaybook, requestedPicker,
-  }), [conflict, deleteTarget, moveTarget, noteTarget, newWorktreeFor, changeBranchFor, importOpen, settingsSection, settingsPlaybook, requestedPicker])
+    conflict, deleteTarget, moveTarget, notChecked, noteTarget, newWorktreeFor, changeBranchFor, importOpen, settingsSection, settingsPlaybook, requestedPicker,
+  }), [conflict, deleteTarget, moveTarget, notChecked, noteTarget, newWorktreeFor, changeBranchFor, importOpen, settingsSection, settingsPlaybook, requestedPicker])
 
   return useMemo(() => ({ state, open, close }), [state, open, close])
 }
@@ -116,6 +124,8 @@ export interface DialogActions {
   /** `existing` opens on the worktrees the sidebar does not list. */
   newWorktree: (path: string, label: string, startOn?: 'name' | 'existing') => void
   changeBranch: (path: string, label: string) => void
+  importSessions: () => void
+  openSettings: (section: string) => void
 }
 
 /**
@@ -140,5 +150,7 @@ export function useDialogActions(): DialogActions {
     },
     newWorktree: (path, label, startOn) => { open({ kind: 'newWorktree', path, label, ...(startOn !== undefined ? { startOn } : {}) }) },
     changeBranch: (path, label) => { open({ kind: 'changeBranch', path, label }) },
+    importSessions: () => { open({ kind: 'import' }) },
+    openSettings: (section) => { open({ kind: 'settings', section }) },
   }), [open])
 }

@@ -11,8 +11,8 @@ conversation as the VS Code extension does; it holds no chat state of its own.
   `peer_message` block and a `peer` item, drawn by `src/renderer/ui/message/FoldedMessage.tsx`, folded when long. So is a
   skill's instructions (`isMeta` with a `sourceToolUseID`): a `loaded_context` block and a `loaded` item.
 - `AsideCard.tsx`: a session's side questions (`/btw`), a thread over the message box with its own
-  box for follow-ups; the thread is kept per session in `uiState` (`readAsideThread`), so `/btw`
-  alone reopens it. Claude Code's own `/btw` is not
+  box for follow-ups, where Up and Down recall the thread's questions (`ui/useSentHistory.ts`, as in every
+  message box); the thread is kept per session in `uiState` (`readAsideThread`), so `/btw` alone reopens it. Claude Code's own `/btw` is not
   available in stream-json mode, so `/btw <question>` in a chat never reaches it: `state/chatAside.ts`
   asks main (`chatAside`), which answers from a forked, unsaved `claude -p` of the session
   (`ChatService.askAside`). Nothing is sent to the chat, so it works mid-turn. In a terminal
@@ -21,7 +21,8 @@ conversation as the VS Code extension does; it holds no chat state of its own.
   question's; its state is `state/chatMcp.ts`. The "/" menu lists `/mcp` as Apiary's own command,
   and a command typed in full is the first row, so Enter on `/mcp` is never an action that mentions MCP.
 - `ToolCall.tsx`: one tool call (status dot, IN box, OUT box). `PermissionCard.tsx`: Claude asking
-  to use a tool, in the conversation.
+  to use a tool, in the conversation. An agent that sends its own `options` has those as the buttons, in its
+  words; one of a kind Apiary does not know is shown, said to be unknown, and never focused or drawn as the main one.
 - `ElicitationCard.tsx`: an MCP server's form (`ChatState.elicitations`, any server, in form mode),
   in the permission card's place: one text field per property with its default, Accept, Decline;
   Escape declines. It leaves when main drops the form (answered, `control_cancel_request`, exit).
@@ -32,15 +33,15 @@ conversation as the VS Code extension does; it holds no chat state of its own.
   Its "Send the new version" goes through the message box's own send (`requestSend` in
   `state/sendRequests.ts`, taken by the composer's `useRequestedSend`). The playbooks chip beside
   the model button is `features/transcript/PlaybooksChip.tsx`.
-- `ModeMenu.tsx` (permission mode), `ModelPicker.tsx` (model, effort scale, context ring),
-  `CommandPalette.tsx` (the "/" menu), `usePopover.ts` (open and close for those three).
+- `ModeMenu.tsx` (permission mode), `ModelPicker.tsx` (the model button, context ring) and its
+  `ModelMenu.tsx` (models, their filter box, effort scale), `CommandPalette.tsx` (the "/" menu), `usePopover.ts` (open and close for those three).
 - `AgentChip.tsx`: the agent chip in the message box (which provider the chat runs on; its menu offers the
-  switch). `QuietNotice.tsx`: a provider's quiet period, shown in place of the working line. `TurnEnding.tsx`:
-  how a turn ended (done, interrupted, a limit, a refusal, a failure). `ChatError.tsx`: a chat's error with its
-  retry. Providers are in [`docs/architecture/providers.md`](../../../../docs/architecture/providers.md).
+  switch). `QuietNotice.tsx`: a provider's quiet period, shown in place of the working line. `WorkingLine.tsx` says when the agent will try again by itself (`ChatState.retry`). `TurnEnding.tsx`:
+  how a turn ended (done, interrupted, a limit, a refusal, a failure). `ChatError.tsx`: a chat's error, with the
+  way on its `errorCode` names (a new session, or setting the program up). Providers are in [`docs/architecture/providers.md`](../../../../docs/architecture/providers.md).
 - `WorkingLine.tsx` (the line under the conversation while the agent works), `AgentBusyGlyph.tsx` (the
   glyph it and the cards draw: `src/renderer/ui/BusyGlyph.tsx`'s animation chosen in Settings → Themes,
-  or the agent's own; per provider in `PROVIDER_BUSY`, with its words), `ChatStatus.tsx` (background
+  or the agent's own; per provider as `busy` in its `src/shared/providers/` descriptor, with its words), `ChatStatus.tsx` (background
   tasks, last turn, recap), `useCopyOnSelect.ts`.
 
 - `AccountSwitchPrompt.tsx` (`AccountSwitchHost`, mounted by `DialogHost`): the "Claude is still

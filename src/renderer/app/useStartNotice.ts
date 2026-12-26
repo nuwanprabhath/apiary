@@ -7,7 +7,7 @@ const QUIET_MS = 400
 /** Long past any real start, so the notice does not claim forever that one is under way. */
 const GIVE_UP_MS = 180_000
 
-export type StartNotice = (agent: ProviderId, message: string, quietMs?: number) => () => void
+export type StartNotice = (agent: ProviderId | null, message: string, quietMs?: number) => () => void
 
 /** Says in the corner that something is starting, until the returned function is called. */
 export function useStartNotice(): StartNotice {

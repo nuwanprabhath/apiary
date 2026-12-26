@@ -1,20 +1,26 @@
-import type { ProviderId, PtyId } from '@shared/domain/ids'
-import { PROVIDER_CAPABILITIES, PROVIDER_TEXT } from '@shared/domain/provider'
+import type { ProviderId, PtyId, SessionProvider } from '@shared/domain/ids'
+import { UNKNOWN_AGENT_TEXT } from '@shared/domain/provider'
 import { type JSX, useCallback, useEffect, useMemo, useRef } from 'react'
 import { surface } from '../../state/policy'
 import { startSessionInProject } from '../../state/sessions'
 import { treeStore } from '../../state/treeStore'
 import { AgentContext, type AgentPane } from '../../ui/message/MessageRow'
-import type { ChatDecision } from '@shared/domain/chat'
-import { useChat, useChatMode, answerChatRequest } from '../../state/chatStore'
+import type { ChatDecision, ChatState } from '@shared/domain/chat'
+import { agentText } from '@shared/providers'
+import { useEffective } from '../../state/agentSettings'
+import { useCapabilities, useOffAgent } from '../../state/providersStore'
+import { useChat, answerChatRequest } from '../../state/chatStore'
+import { endTerminalAsk, useTerminalAsked } from '../../state/terminalAsk'
 import type { NewSessionInfo, SessionNode } from '@shared/types'
 import type { Column, OpenTab } from '../../state/columns'
 import { Transcript, Composer } from '../transcript'
 import { TerminalView } from '../terminal'
 import { AsideCard, McpCard, TerminalNoticeCard, TerminalQuestionCard } from '../chat'
+import { OffAgentNote } from './OffAgentNote'
 import { PendingChat } from './PendingChat'
 import { useCarryTypedInput } from './useCarryTypedInput'
-import type { PendingTabInfo } from './paneTypes'
+import { tabProvider, type PendingTabInfo } from './paneTypes'
+import { useWorkspaceSelector } from '../workspace'
 
 /** Whose conversation the pane shows: the chat's agent once it runs, else the session's. */
 function useAgentPane(session: SessionNode | null, chatProvider: ProviderId | null, onSessionStarted: (info: NewSessionInfo) => void): AgentPane {
@@ -22,14 +28,41 @@ function useAgentPane(session: SessionNode | null, chatProvider: ProviderId | nu
   const cwd = session?.cwd ?? null
   const from = session?.continuedFrom ?? null
   const previous = from === null ? null : treeStore.findSessionById(from)?.provider ?? null
-  const handoverFrom = from === null ? null : previous === null ? 'the previous chat' : PROVIDER_TEXT[previous].label
+  const handoverFrom = from === null ? null : previous === null ? 'the previous chat' : agentText(previous).label
   const latest = useRef(onSessionStarted)
   useEffect(() => { latest.current = onSessionStarted })
   const continueInNew = useCallback((): void => {
-    if (cwd === null) return
+    if (cwd === null || provider === 'unknown') return
     surface(startSessionInProject(cwd, { provider, surface: 'chat' }).then((info) => { latest.current(info) }), 'Could not start a new session')
   }, [cwd, provider])
   return useMemo(() => ({ provider, handoverFrom, continueInNew }), [provider, handoverFrom, continueInNew])
+}
+
+/**
+ * Whether the pane draws the session as a chat. Whatever the setting says, a live chat is drawn:
+ * it asks for permission nowhere else. So is one that failed, which says why only there, until
+ * the session goes on in a terminal.
+ */
+function useShowsChat(provider: SessionProvider, chat: ChatState | null, running: boolean): boolean {
+  const setting = useEffective(provider, 'openAs') === 'chat'
+  if (setting || chat === null) return setting
+  return chat.status !== 'exited' || (chat.error !== null && !running)
+}
+
+/** A tab's agent terminal; Ctrl+Z asks first only where the tab's agent would be suspended by it. */
+function AgentTerminal({ tabKey, ptyId, testId, visible }: { tabKey: string; ptyId: PtyId; testId: string; visible: boolean }): JSX.Element {
+  const provider = useWorkspaceSelector((s) => tabProvider(s, tabKey))
+  const asked = useTerminalAsked(tabKey)
+  const taken = useCallback(() => { endTerminalAsk(tabKey) }, [tabKey])
+  return (
+    <TerminalView
+      ptyId={ptyId}
+      testId={testId}
+      visible={visible}
+      onAsked={asked ? taken : null}
+      suspendGuard={useCapabilities(provider).terminal?.suspendGuard === true}
+    />
+  )
 }
 
 /** The session's centre pane: its transcript with the composer, and every tab's claude terminal. */
@@ -56,7 +89,6 @@ export function SessionBody({
   /** Opens a terminal main started (the login `/login` starts) as a tab. */
   onSessionStarted: (info: NewSessionInfo) => void
 }): JSX.Element {
-  const chatMode = useChatMode()
   const chat = useChat(activeSession?.sessionId ?? '')
   // Answers go to the chat's own session, which `/clear` may have moved on from the tab's.
   const sessionId = chat?.sessionId ?? activeSession?.sessionId ?? null
@@ -66,9 +98,10 @@ export function SessionBody({
   }, [sessionId])
   const activeId = isPending ? null : activeSession?.sessionId ?? null
   const pane = useAgentPane(activeSession, chat?.provider ?? null, onSessionStarted)
-  // Reading what was typed in the terminal means knowing the agent's input box, as typing into it does.
-  const typesCommands = PROVIDER_CAPABILITIES[pane.provider].terminal?.rename === true
-  useCarryTypedInput(activeId, activeView, activeId === null || !typesCommands ? null : keyFor(activeId), running)
+  const chatMode = useShowsChat(pane.provider, chat, running)
+  const off = useOffAgent(pane.provider)
+  const readsInput = useCapabilities(pane.provider).terminal?.readsTypedInput === true
+  useCarryTypedInput(activeId, activeView, activeId === null || !readsInput ? null : keyFor(activeId), running)
   return (
     <div
       className="centre-pane"
@@ -99,19 +132,25 @@ export function SessionBody({
           {chatMode && <McpCard sessionId={sessionId ?? activeSession.sessionId} />}
           {running && <TerminalNoticeCard tabKey={activeSession.sessionId} onShowTerminal={() => { onSetView(activeSession.sessionId, 'terminal') }} />}
           {running && <TerminalQuestionCard tabKey={activeSession.sessionId} onShowTerminal={() => { onSetView(activeSession.sessionId, 'terminal') }} />}
-          <Composer
-            columnId={column.id}
-            key={activeSession.sessionId}
-            session={activeSession}
-            ptyId={keyFor(activeSession.sessionId)}
-            running={running}
-            onResume={() => onResumeAsync(activeSession)}
-            onShowSession={() => onSetView(activeSession.sessionId, 'terminal')}
-            onOpenImage={onOpenImage}
-            chatMode={chatMode}
-            chat={chat}
-            onSessionStarted={onSessionStarted}
-          />
+          {pane.provider === 'unknown' ? (
+            <p className="empty" data-testid="unknown-agent-note">{UNKNOWN_AGENT_TEXT}</p>
+          ) : off !== null && !running && chat?.status !== 'busy' ? (
+            <OffAgentNote agent={off} sessionId={activeSession.sessionId} />
+          ) : (
+            <Composer
+              columnId={column.id}
+              key={activeSession.sessionId}
+              session={activeSession}
+              ptyId={keyFor(activeSession.sessionId)}
+              running={running}
+              onResume={() => onResumeAsync(activeSession)}
+              onShowSession={() => onSetView(activeSession.sessionId, 'terminal')}
+              onOpenImage={onOpenImage}
+              chatMode={chatMode}
+              chat={chat}
+              onSessionStarted={onSessionStarted}
+            />
+          )}
         </div>
         </AgentContext>
       )}
@@ -133,11 +172,11 @@ export function SessionBody({
           // make React tear this subtree down and build a new one — remounting xterm and
           // discarding everything printed during the pending phase. The pty id doesn't move.
           <div key={keyFor(tab.key)} hidden={!visible} className="pane-fill">
-            <TerminalView
+            <AgentTerminal
+              tabKey={tab.key}
               ptyId={keyFor(tab.key)}
               testId={visible ? 'terminal-session' : `terminal-session-${tab.key}`}
               visible={visible}
-              claude={PROVIDER_CAPABILITIES[treeStore.findSessionById(tab.key)?.provider ?? 'claude'].terminal?.suspendGuard === true}
             />
           </div>
         )

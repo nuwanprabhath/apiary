@@ -1,37 +1,44 @@
 /*
  * SessionActions: the per-session mutations - rename, note, remove, move. Owns no
- * state. Liveness is read from SessionCatalog (`isLive`, the last scan) plus the pty manager (this
- * process's own ptys); every id goes through
- * SessionResolver.requireSession first.
+ * state. A move asks what runs now (`RunningSessions`) plus the pty manager; a removal asks `keptBy`. Every id goes through SessionResolver.requireSession first.
  */
 import { existsSync } from 'node:fs'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
-import { PROVIDER_CAPABILITIES, PROVIDER_TEXT } from '@shared/domain/provider'
+import { UNKNOWN_AGENT_TEXT } from '@shared/domain/provider'
+import type { NotChecked } from '@shared/domain/session'
+import { PROVIDERS } from '@shared/providers'
 import { errorMessage } from '@shared/errors'
+import { realPathInside } from '../fs/confine'
 import { moveFile } from '../fs/moveFile'
 import { log } from '../log/logger'
 import type { WorktreeResolver } from '../git/worktreeResolver'
 import type { SessionStore } from '../store/sessionStore'
 import type { SessionSource } from '../sources/claudeProjects'
 import type { SessionResolver } from './sessionResolver'
-import type { SessionCatalog } from './sessionCatalog'
 import type { SearchService } from '../search/searchService'
+import type { ProviderRegistry } from '../providers/registry'
+import { notCheckedText, type RunningSessions } from '../providers/runningSessions'
 import type { PtyManager } from '../pty/ptyManager'
 
 export interface SessionActionsDeps {
   store: SessionStore
   source: SessionSource
   resolver: SessionResolver
-  catalog: SessionCatalog
   search: SearchService
   pty: PtyManager
   worktrees: WorktreeResolver
+  providers: Pick<ProviderRegistry, 'capabilities'>
+  running: Pick<RunningSessions, 'look'>
   /** Erases what Apiary derived from a removed session (its search chunks, its digests). */
   forgetDerived: (id: SessionId) => Promise<void>
-  /** Removes the text of Apiary's own journal of a session; nothing for one it keeps none of. */
-  trimJournal: (id: SessionId) => Promise<void>
+  /** Removes the text of Apiary's own journal of a session; false when this build writes none for its agent. */
+  trimJournal: (id: SessionId) => Promise<boolean>
+  /** Where Apiary's own journals are. */
+  journalsDir: string
+  /** What has the conversation, `unknown` when only nobody can tell; null when nothing has. Ends a chat that only waits (`sessionInUse`). */
+  keptBy: (id: SessionId, anyway: boolean) => Promise<{ why: string; unknown: string | null } | null>
 }
 
 export class SessionActions {
@@ -69,22 +76,35 @@ export class SessionActions {
   /**
    * Removes a session from Apiary's own view without touching the JSONL file it was read from
    * (`~/.claude/projects` stays strictly read-only — see the comment on `SessionStore.setArchived`).
-   * Refuses while a live process is still attached to it: silently hiding a session that is still
-   * being written to would make it unreachable from the UI while the process outlives it.
+   * Refuses while anything has it open: silently hiding a session that is still being written to
+   * would make it unreachable from the UI while the process outlives it. Where nobody can tell, it is
+   * the person's to say: nothing is done without `anyway`.
    */
-  async removeSession(sessionId: string): Promise<void> {
-    this.deps.resolver.requireSession(sessionId)
-    if (this.deps.catalog.isLive(sessionId)) {
-      throw new Error('This session is still running — close it before removing it.')
+  async removeSession(sessionId: string, anyway = false): Promise<NotChecked | null> {
+    const { filePath } = this.deps.resolver.requireSession(sessionId)
+    const use = await this.deps.keptBy(asSessionId(sessionId), anyway)
+    if (use !== null) {
+      if (use.unknown === null) throw new Error(use.why)
+      return { notChecked: use.why }
     }
     this.deps.store.setArchived(sessionId, true)
     // The session stays removed even when erasing its derived data fails; the sweeper retries.
     try {
-      await this.deps.trimJournal(asSessionId(sessionId))
+      if (!await this.deps.trimJournal(asSessionId(sessionId))) await this.deleteUnwrittenJournal(filePath)
       await this.deps.forgetDerived(asSessionId(sessionId))
     } catch (e) {
       log.warn('privacy','could not erase a removed session\'s derived data', { error: errorMessage(e) })
     }
+    return null
+  }
+
+  /**
+   * A journal this build does not write (a newer Apiary's agent) cannot be cut to its head, so it goes
+   * whole. Only inside Apiary's journals folder: any other file is the agent's own.
+   */
+  private async deleteUnwrittenJournal(filePath: string): Promise<void> {
+    const file = await realPathInside(this.deps.journalsDir, filePath)
+    if (file !== null) await rm(file)
   }
 
   /**
@@ -92,19 +112,23 @@ export class SessionActions {
    * store at it from then on. Refused outright while the session is live: a running pty cannot be
    * asked to change the directory a whole process tree is rooted in. Refused too for an agent that
    * keeps its conversations itself: the file here is only Apiary's journal of one.
+   * `anyway` as for `removeSession`.
    */
-  async moveSession(sessionId: string, targetProjectPath: string): Promise<void> {
+  async moveSession(sessionId: string, targetProjectPath: string, anyway = false): Promise<NotChecked | null> {
     const session = this.deps.resolver.requireSession(sessionId)
-    if (!PROVIDER_CAPABILITIES[session.provider].sessions.move) {
-      throw new Error(`${PROVIDER_TEXT[session.provider].label} sessions cannot be moved to another folder.`)
+    if (session.provider === 'unknown') throw new Error(UNKNOWN_AGENT_TEXT)
+    if (!this.deps.providers.capabilities(session.provider).sessions.move) {
+      throw new Error(`${PROVIDERS[session.provider].text.label} sessions cannot be moved to another folder.`)
     }
-    // Both sources, because neither alone is current: the catalog's external process scan lags
-    // behind a session resumed *here* a moment ago, while `pty.has()` knows at once. Moving the
+    // The pty is asked too: a process started a moment ago may not name its session yet. Moving the
     // JSONL out from under a running Claude Code makes it recreate the file at the old path,
     // splitting the history.
-    if (this.deps.pty.has(sessionId) || this.deps.catalog.isLive(sessionId)) {
+    const now = await this.deps.running.look()
+    if (this.deps.pty.has(sessionId) || now.isRunning(session.sessionId)) {
       throw new Error('This session is still running — stop it before moving it to another worktree.')
     }
+    const unknown = now.whyUnknown(session.provider)
+    if (unknown !== null && !anyway) return { notChecked: notCheckedText(PROVIDERS[session.provider].text.label, unknown) }
     if (!existsSync(session.filePath)) {
       throw new Error(`This session's transcript file is no longer on disk: ${session.filePath}`)
     }
@@ -125,5 +149,6 @@ export class SessionActions {
 
     this.deps.store.syncProject(target)
     this.deps.store.recordSessionMove(sessionId, target.path, target.path, targetFile)
+    return null
   }
 }

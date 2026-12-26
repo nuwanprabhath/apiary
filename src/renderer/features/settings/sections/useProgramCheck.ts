@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage } from '@shared/errors'
 import type { ProviderId } from '@shared/domain/ids'
 import type { ProviderInfo } from '@shared/domain/provider'
+import { agentSection } from '../../../state/agentSection'
 import { probeProvider } from '../../../state/providersStore'
+import { useHeldText } from '../openEdits'
 
 export interface ProgramCheck {
   /** The path as typed. */
@@ -19,14 +21,23 @@ export interface ProgramCheck {
   lookAfter: (save: () => Promise<void>) => void
 }
 
+/** The path to save for what was typed, null for the one on the PATH; throws the words to show when it is no full path. */
+function pathOf(typed: string): string | null {
+  const path = typed.trim()
+  if (path !== '' && !path.startsWith('/')) throw new Error('Use the full path, starting with /')
+  return path === '' ? null : path
+}
+
 /**
- * The program path of one provider and what was found there. An answer counts only for the path on
- * screen: an older, slower look can finish after a newer one.
+ * The program path of one provider and what was found there. Until it is saved it is an open edit
+ * (`openEdits.ts`): the dialog's Save waits for it, or stays open on one that cannot be used.
+ * An answer counts only for the path on screen: an older, slower look can finish after a newer one.
  */
 export function useProgramCheck(
-  id: ProviderId, info: ProviderInfo, saved: string | null, savePath: (path: string | null) => Promise<void>, lookOnOpen: boolean,
+  id: ProviderId, info: ProviderInfo, saved: string, savePath: (path: string | null) => Promise<void>, lookOnOpen: boolean,
 ): ProgramCheck {
-  const [typed, setTyped] = useState(saved ?? '')
+  const save = async (text: string): Promise<void> => { await savePath(pathOf(text)) }
+  const { text: typed, setText: setTyped, error: refused, saved: settle } = useHeldText(`provider-path-${id}`, agentSection(id), saved, save)
   const [asked, setAsked] = useState<string | null>(null)
   const [answer, setAnswer] = useState<{ path: string; info: ProviderInfo } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -48,8 +59,7 @@ export function useProgramCheck(
     }
   }, [id])
 
-  // A provider that is on and has its path here is looked for as its section opens, so "Ready" is
-  // never a guess.
+  // A provider that is on is looked for as its section opens, so "Ready" is never a guess.
   const [onOpen] = useState(() => (lookOnOpen && info.enabled ? saved : null))
   useEffect(() => {
     if (onOpen !== null) void look(onOpen, () => Promise.resolve())
@@ -57,16 +67,16 @@ export function useProgramCheck(
 
   const path = typed.trim()
   const check = (): void => {
-    if (path !== '' && !path.startsWith('/')) { setError('Use the full path, starting with /'); return }
-    void look(path, () => savePath(path === '' ? null : path))
+    try { pathOf(typed) } catch (e) { setError(errorMessage(e)); return }
+    void look(path, async () => { await save(typed); settle(typed) })
   }
   let shown: ProgramCheck['shown'] = 'unchecked'
   if (asked === path) shown = 'checking'
   else if (answer?.path === path) shown = answer.info
-  else if (saved === null || path === saved) shown = info
+  else if (path === saved) shown = info
 
   return {
-    typed, setTyped, shown, error, check,
+    typed, setTyped, shown, error: error ?? refused, check,
     checkIfChanged: () => { if (path !== saved) check() },
     lookAfter: (save) => { void look(path, save) },
   }

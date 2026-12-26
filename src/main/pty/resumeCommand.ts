@@ -1,4 +1,5 @@
-import { isChatModel } from '@shared/domain/chat'
+import { claudeModelArg, CLAUDE_EFFORTS } from '@shared/domain/chat'
+import { isRecord } from '@shared/guards'
 import { UUID_RE } from '@shared/domain/ids'
 import { PLAYBOOKS_SERVER } from '@shared/playbooks/followingHeader'
 import { shellQuote } from '../exec/shellQuote'
@@ -18,10 +19,18 @@ export interface LaunchPlaybooks {
  */
 export interface LaunchPolicy { disallowedTools: readonly string[]; env: Record<string, string>; settingsFile: string }
 
-/** The permission mode a restricted session runs in: one that skips the prompts becomes `default`. */
-function restrictedMode(mode: string | undefined): string {
-  return mode === undefined || mode === 'acceptEdits' || mode === 'bypassPermissions' ? 'default' : mode
+/** A policy as Claude spells it. Throws for one it cannot read: a restriction is never dropped. */
+export function claudePolicy(policy: object): LaunchPolicy {
+  const { disallowedTools, env, settingsFile } = policy as Partial<LaunchPolicy>
+  const named = Array.isArray(disallowedTools) && disallowedTools.every((tool) => typeof tool === 'string')
+  if (!named || !isRecord(env) || Object.values(env).some((value) => typeof value !== 'string') || typeof settingsFile !== 'string' || settingsFile === '') {
+    throw new Error("Claude cannot be held to this session's restrictions, so it is not started")
+  }
+  return { disallowedTools, env, settingsFile }
 }
+
+/** The permission mode a restricted session runs in: `default`, which asks, for every mode but the one that changes nothing. */
+const restrictedMode = (mode: string | undefined): string => (mode === 'plan' ? mode : 'default')
 
 /** The flags a policy adds; every value is a constant or a path Apiary made, quoted. */
 function policyFlags(policy: LaunchPolicy): string[] {
@@ -97,12 +106,10 @@ export function buildChatCommand(
   ]
   if (opts.model !== undefined && opts.model !== 'default') {
     // Quoted as well as checked: a model id can carry `[1m]`, which a shell would glob.
-    const model: string = opts.model
-    if (!isChatModel(model)) throw new Error(`Invalid model: ${String(model)}`)
-    flags.push(`--model ${shellQuote(model)}`)
+    flags.push(`--model ${shellQuote(claudeModelArg(opts.model))}`)
   }
   if (opts.effort !== undefined) {
-    if (!SAFE.test(opts.effort)) throw new Error(`Invalid effort: ${opts.effort}`)
+    if (!CLAUDE_EFFORTS.some((e) => e.id === opts.effort)) throw new Error(`Invalid effort: ${opts.effort}`)
     flags.push(`--effort ${opts.effort}`)
   }
   const mode = opts.policy === undefined ? opts.permissionMode : restrictedMode(opts.permissionMode)

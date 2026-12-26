@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
-import { compatGap, parseVersion } from '../../scripts/claude-compat.mjs'
+import { isProviderId, PROVIDER_IDS } from '@shared/domain/ids'
+import { PROVIDERS } from '@shared/providers'
+import { liveRecord, parseVersion, PROVIDER_CHECKS, releaseGaps, verifiedVersion, type ProviderCheck } from '../../scripts/provider-compat.mjs'
 import { macNext, push, versionsToAnnotate, isTransientDownloadFailure, tagsWithoutRelease, missingAssets, outstanding, neverReachedTests, rerunLimit, awaitRun, waitForCi } from '../../scripts/release.mjs'
 
 const CHANGELOG = `# Changelog
@@ -120,20 +123,74 @@ describe('what a release still has to fold in', () => {
     expect(outstanding({ issues: [], prs: [], due: [] })).toEqual([])
   })
 
+  /** Claude Code's row, with the installed and the recorded version given. */
+  const claudeGap = (installed: string | null, checked: string | null): string[] =>
+    releaseGaps(['claude'], PROVIDER_CHECKS, () => installed, () => checked)
+
   it('waits for the live Claude Code check when Claude Code changed since it last passed', () => {
-    const compat = compatGap('2.1.342', '2.1.341')
+    const compat = claudeGap('2.1.342', '2.1.341')
     expect(compat).toEqual(['Claude Code 2.1.342 is installed but Apiary was last checked against 2.1.341: run npm run test:claude-compat (a few cents of Haiku)'])
     expect(outstanding({ issues: [], prs: [], due: [], compat })).toEqual(compat)
   })
 
   it('owes the live check nothing for the version it passed on, or with no claude installed (CI)', () => {
-    expect(compatGap('2.1.341', '2.1.341')).toEqual([])
-    expect(compatGap(null, '2.1.341')).toEqual([])
+    expect(claudeGap('2.1.341', '2.1.341')).toEqual([])
+    expect(claudeGap(null, '2.1.341')).toEqual([])
   })
 
   it('reads the version from what claude --version prints', () => {
     expect(parseVersion('2.1.341 (Claude Code)\n')).toBe('2.1.341')
     expect(parseVersion('')).toBeNull()
+  })
+})
+
+describe('the release gate for every released provider', () => {
+  const live = { program: 'x', name: 'X', file: 'x.json', key: 'x', run: 'npm run test:x' }
+  const gaps = (row: ProviderCheck | undefined, installed: string | null, checked: string | null): string[] =>
+    releaseGaps(['x'], row === undefined ? {} : { x: row }, () => installed, () => checked)
+
+  it('has a row for each, with a recorded version or the preview label', () => {
+    expect(releaseGaps(PROVIDER_IDS.filter((id) => PROVIDERS[id].status === 'released'), PROVIDER_CHECKS, () => null, verifiedVersion)).toEqual([])
+  })
+
+  it('names only providers, and only live checks that can be run', () => {
+    const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> }
+    const rows = Object.entries(PROVIDER_CHECKS)
+    expect(rows.map(([id]) => id).filter((id) => !isProviderId(id))).toEqual([])
+    const run = rows.flatMap(([, row]) => (row.live ? [/^npm run ([\w:-]+)/.exec(row.live.run)?.[1] ?? row.live.run] : []))
+    expect(run.filter((script) => !(script in scripts))).toEqual([])
+  })
+
+  it('refuses a released provider that has neither a live check nor the preview label', () => {
+    expect(gaps(undefined, null, null)).toEqual(['x is released with neither a live check nor the preview label: give it a row in scripts/provider-compat.mjs'])
+  })
+
+  it('refuses a live check that never passed, even where the program is not installed', () => {
+    expect(gaps({ live }, null, null)).toEqual(['X has never passed its live check: run npm run test:x'])
+  })
+
+  it('takes a preview with no live check and no program', () => {
+    expect(gaps({ preview: true }, null, null)).toEqual([])
+    expect(gaps({ preview: true }, '9.9.9', null)).toEqual([])
+  })
+})
+
+describe('recording a live run', () => {
+  it('records the version with the number of cases and the day, when every case passed', () => {
+    expect(liveRecord('agy', '1.6.4', ['pass', 'pass'], '2026-12-26')).toEqual({ agy: '1.6.4', cases: 2, date: '2026-12-26' })
+  })
+
+  it.each([
+    ['a case was filtered out', ['pass', 'skip']],
+    ['a case never ran', ['pass', undefined]],
+    ['a case failed', ['pass', 'fail']],
+    ['nothing ran', []],
+  ])('records nothing when %s', (_what, states) => {
+    expect(liveRecord('agy', '1.6.4', states, '2026-12-26')).toBeNull()
+  })
+
+  it('records nothing for a program that did not say its version', () => {
+    expect(liveRecord('agy', null, ['pass'], '2026-12-26')).toBeNull()
   })
 })
 

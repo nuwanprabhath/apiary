@@ -1,18 +1,29 @@
-# Agent providers (Claude Code and Google Antigravity)
+# Agent providers (Claude Code, Google Antigravity, and the previews Codex and OpenCode)
 
-Sessions of Google Antigravity (`agy`) run beside Claude's, as chats and terminals. It is off until
-switched on in Settings → Providers; Codex is listed and not available. With Claude alone, nothing
-about providers shows anywhere outside Settings.
+Sessions of Google Antigravity (`agy`), Codex (`codex`) and OpenCode (`opencode`) run beside Claude's, as
+chats and terminals. Each is off until switched on in its page of Settings. Codex and OpenCode carry a
+"Preview" tag (`.provider-preview`) wherever they can be chosen. With Claude alone, nothing about
+providers shows anywhere outside Settings.
 
 ## Sub-features
 
-- Settings → Providers (`providers-section`): a `provider-block-<id>` each, with `provider-switch-<id>`,
+- Settings → All agents (`settings-nav-providers`, `providers-section`): `provider-default` is which agent
+  new sessions use; the choices for all of them (`setting-transcript-chat`, `setting-new-sessions-in-chat`,
+  `setting-hide-tool-call-io`, `setting-auto-continue`); a row per agent (`agent-row-<id>`, `agent-state-<id>`,
+  `agent-open-<id>`).
+- Settings → one agent (`settings-nav-provider-<id>`, `provider-block-<id>`): `provider-switch-<id>`,
   `provider-state-<id>` ("Ready" and the version, "Not found", …), `provider-path-<id>` with
-  `provider-check-<id>`, `provider-model-<id>`; `provider-default` is which agent new sessions use.
-- Badges (`.provider-badge[data-provider]`: CC in a square, AG in a circle) on tabs, sidebar and
+  `provider-check-<id>`, `provider-model-<id>`, `provider-mode-<id>` (the permission mode its chats start in), its own answers (`provider-openAs-<id>`,
+  `provider-newInChat-<id>`, `provider-autoContinue-<id>`: "Same as All agents (…)" takes over the shared one),
+  `provider-startMenus-<id>`, its accounts and usage meter, and `agent-helpers-read-<id>`. Off, it shows its switch and state only.
+- Badges (`.provider-badge[data-provider]`: CC in a square, AG in a circle, CX in a hexagon, OC in a shield) on tabs, sidebar and
   Active rows, only while a second provider is on.
-- The "+" of a folder is then a menu: New Claude session here, New Antigravity session here, each as
-  a terminal or a chat.
+- The "+" of a folder is then a menu: "New <agent> session here" for each agent that is on and not hidden
+  from the start menus. Each opens as that agent's page says; OpenCode's always opens on its terminal.
+  File → New Session in Folder has the same list (`new-session-in-folder-<id>` in the app menu).
+- An agent whose program was not found starts nothing and says so. An empty sidebar lists the agents on
+  this computer (`agent-here-<id>`), and `agent-here-settings-<id>` ("Set it up") opens such an agent's page.
+- Fork in a tab's menu (`context-menu-fork`): Codex has none; OpenCode's opens a chat named "fork: …".
 - The agent chip (`composer-agent`, `composer-agent-<id>`) left of the model pill: another agent opens
   the switch popup (`provider-switch-dialog`): `handover-text` holds the note, `handover-writing` while
   Claude writes a better one, `handover-continue`, which closes it; `notification[data-kind="progress"]`
@@ -23,20 +34,23 @@ about providers shows anywhere outside Settings.
   `resume-button` goes back.
 - An Antigravity chat at work looks like `agy`: the braille glyph (`[data-busy-animation="braille"]`,
   whatever Settings → Themes says) and "Generating…"; a finished turn is "Worked for …" beside a still cell.
-- A second usage meter in the status bar, from `agy usage`.
+- Usage meters of the other agents in the status bar ([status-bar.md](status-bar.md)); what does not fit is behind `status-more-usage`.
 
 ## How to get to it (user POV)
 
-Settings → Providers → "Use Antigravity". Then "+" beside a folder, or the agent chip in any chat's
+Settings → Antigravity → "Use Antigravity". Then "+" beside a folder, or the agent chip in any chat's
 composer, or "Continue with …" in a tab's menu.
 
 ## Driving it with `launchApiary`
 
 - Seed `settings: { transcriptChat: true, providers: … }` from `FAKE_PROVIDER_SETTINGS`
-  (`tests/fixtures/fakeProviders.ts`): both programs are fakes. The harness refuses any other program.
+  (`tests/fixtures/fakeProviders.ts`): every program is a fake. The harness refuses any other program.
 - `FAKE_AGY_SAMPLE` picks which recording `tests/fixtures/fake-agy.mjs` replays; it answers by method,
   not by text. `APIARY_FAKE_AGY_LOG` keeps what it was sent: check that, not only the screen.
-- Shipped drive: `features-1-127`. e2e: `providers.spec.ts`. Against the installed `agy`:
+- For Codex and OpenCode use `drives/agents.ts`: `stage()`, `launchWithAgents(stage, ['codex', …])`, and
+  `codex.script` / `openCode.script` for what the next message makes them do; any other message is
+  answered "Heard: …". Check `complaints()` at the end: what the stand-ins would have refused.
+- Shipped drives: `features-1-127`, `features-2-1` (both previews), `features-2-1-remote` (Claude not found). e2e: `providers.spec.ts`. Against the installed `agy`:
   `npm run test:agy-compat` (spends its quota; ask first).
 
 ## Gotchas

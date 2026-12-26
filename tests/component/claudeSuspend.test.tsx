@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser'
 import { renderApp } from './renderApp'
 import { openClaudeTerminal, ptyWrites, until } from './helpers'
 import { must } from './must'
+import { withProviders } from './providerFixtures'
 
 describe('Ctrl+Z in a Claude Code terminal', () => {
   it('asks before suspending, and "don\'t suspend" is the default an Enter picks', async () => {
@@ -52,6 +53,28 @@ describe('Ctrl+Z in a Claude Code terminal', () => {
     fake.emit('ptyData', asPtyId(ptyId), 'Claude Code has been suspended. Run `fg` to bring Claude Code back.\r\n')
     await userEvent.click(page.getByTestId('terminal-resume'))
     await expect.poll(() => fake.callsTo('ptyResume')).toEqual([[ptyId]])
+  })
+})
+
+describe('Ctrl+Z in a new Antigravity terminal', () => {
+  it('goes straight through, asking nothing about Claude', async () => {
+    const { fake } = await renderApp({}, (f) => {
+      withProviders({}, {})(f)
+      f.override('newSessionInProject', async () => ({ ptyId: asPtyId('new:1'), cwd: '/fixture/work-a', label: 'work-a', provider: 'antigravity', sessionId: null }))
+    })
+    // The second agent is known once a badge is drawn: only then does "+" offer the choice.
+    await until(() => document.querySelector('.provider-badge') !== null)
+    const toggle = [...document.querySelectorAll<HTMLElement>('[data-testid="project-toggle"]')]
+      .find((t) => t.querySelector('.project-label')?.textContent === 'work-a')
+    await userEvent.click(must(toggle?.closest('[data-testid="project-group"]')?.querySelector<HTMLElement>('[data-testid="new-session-button"]')))
+    await userEvent.click(page.getByRole('menuitem', { name: 'New Antigravity session here' }))
+    await expect.element(page.getByTestId('terminal-session')).toBeVisible()
+    await until(() => fake.callsTo('ptySnapshot').length > 0)
+    await userEvent.click(page.getByTestId('terminal-session'))
+
+    await userEvent.keyboard('{Control>}z{/Control}')
+    await until(() => ptyWrites(fake).includes('\x1a'))
+    expect(document.querySelector('[data-testid="suspend-confirm-dialog"]')).toBeNull()
   })
 })
 

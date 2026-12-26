@@ -41,7 +41,9 @@ back to the task's thread.
     (`SlackControl.offerAntLogin`: main's words, once an hour per thread, gated as `slack_post`), which starts nothing.
 - `approvals.ts` (order 20): a watched session's permission prompts and questions, and a task's
   residents' approval cards, posted to the thread in main's words; `allow`, `deny`, `allow all` and
-  question answers typed back. `allow all` never covers a question or a resident's card.
+  question answers typed back. `allow all` never covers a question or a resident's card. A card goes only when its answer
+  was taken; a failed one stays, says why in the thread and can be answered again. The words are `requestText.ts`'s: an agent's
+  own choices and terms are shown, escaped, and `allow` is never wider than "this once".
 - `proactiveDesk.ts` (order 30): a reply in an offer's thread (its `slack.ts`) is that offer's answer
   (`parseAnswer`, `ProactiveDeskControl.answer`), consumed before Regent's piece; `postOffer` and `postBrief`
   post top-level with `answers: false` and record each ts; an offer has one post (an offer with a `slack` ts, or one being

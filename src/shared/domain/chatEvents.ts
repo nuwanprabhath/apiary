@@ -1,14 +1,13 @@
 import type {
-  ChatCommand, ChatEffort, ChatElicitation, ChatModelInfo, ChatPermissionMode, ChatPermissionRequest, ChatState, ChatStopReason, QueuedMessage,
+  ChatCommand, ChatElicitation, ChatErrorCode, ChatModelInfo, ChatPermissionMode, ChatPermissionRequest, ChatRetry, ChatState, EffortId,
+  QueuedMessage, TurnEnd,
 } from './chat'
 import type { TranscriptMessage } from './transcript'
-
-export type { ChatStopReason }
 
 /** What a non-Claude engine says happened. Every `at` is epoch ms, so the fold stays pure. */
 export type NormalizedChatEvent =
   | { type: 'ready' }
-  | { type: 'options'; model?: string | null; models?: readonly ChatModelInfo[]; effort?: ChatEffort | null; permissionMode?: ChatPermissionMode }
+  | { type: 'options'; model?: string | null; models?: readonly ChatModelInfo[]; effort?: EffortId | null; permissionMode?: ChatPermissionMode }
   | { type: 'commands'; commands: readonly ChatCommand[] }
   | { type: 'queued'; message: QueuedMessage }
   | { type: 'taken'; queuedId: string }
@@ -22,10 +21,12 @@ export type NormalizedChatEvent =
   | { type: 'form-asked'; form: ChatElicitation }
   | { type: 'form-closed'; requestId: string }
   | { type: 'context'; used: number; window: number }
-  | { type: 'turn-ended'; at: number; reason: ChatStopReason; error: string | null }
+  /** `stillOpen`: the cards of work that goes on without the turn. */
+  | ({ type: 'turn-ended'; at: number; stillOpen?: readonly string[] } & TurnEnd)
+  | { type: 'retrying'; retry: ChatRetry | null }
   /** Nothing heard since then, with no tool running and no card open; null once something is heard. */
   | { type: 'quiet'; since: number | null }
-  | { type: 'exited'; error: string | null }
+  | { type: 'exited'; error: string | null; code?: ChatErrorCode | null }
 
 /** Returns the same object when nothing changed. `seq` stays the engine's to raise, as in `ChatSession`. */
 export type FoldChatEvent = (state: ChatState, event: NormalizedChatEvent) => ChatState

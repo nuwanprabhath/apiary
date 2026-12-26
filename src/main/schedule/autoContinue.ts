@@ -1,5 +1,6 @@
 import { AUTO_CONTINUE_AFTER_RESET_MS, AUTO_CONTINUE_TEXT } from '@shared/autoContinue'
 import { errorMessage } from '@shared/errors'
+import type { ChatState } from '@shared/domain/chat'
 import type { SessionId } from '@shared/domain/ids'
 import { log } from '../log/logger'
 import { decodeEntry, type ClaudeEntry } from '../transcript/claudeEntry'
@@ -66,6 +67,13 @@ export function lastLimitHit(tail: string): LimitHit | null {
   return hit === null ? null : { ...hit, answered, promptedAt }
 }
 
+/** The usage limit a chat's last turn stopped at, once it is known when that lifts; null for any other. */
+export function limitInChat({ ended, lastTurn }: Pick<ChatState, 'ended' | 'lastTurn'>): LimitHit | null {
+  if (ended?.reason !== 'quota' || ended.resetsAtMs === null) return null
+  const at = lastTurn?.endedAt ?? 0
+  return { at, resetsAt: ended.resetsAtMs, answered: false, promptedAt: lastTurn === null ? null : at - lastTurn.durationMs }
+}
+
 export interface AutoContinueDeps {
   /** Whether auto continue is on for the session: its own choice, else the global setting. */
   enabled: (sessionId: SessionId) => boolean
@@ -81,9 +89,9 @@ export interface AutoContinueDeps {
 }
 
 /**
- * Auto continue after a usage limit: reads a session's file as it changes (chat and terminal write
- * the same limit line), and keeps one scheduled "continue" per session at the reset plus two
- * minutes. It rides the scheduled messages, so it is sent with Apiary closed too. No model is asked.
+ * Auto continue after a usage limit: reads a session's file as it changes (Claude's chat and terminal
+ * write the same limit line) or hears its chat, for an agent whose file has no such line. Keeps one
+ * scheduled "continue" per session at the reset plus two minutes. It rides the scheduled messages, so it is sent with Apiary closed too. No model is asked.
  */
 export class AutoContinue {
   /**
@@ -103,10 +111,21 @@ export class AutoContinue {
   }
 
   async transcriptChanged(sessionId: SessionId, file: string): Promise<void> {
-    try {
+    await this.follow(sessionId, () => {
       const hit = lastLimitHit(this.deps.readTail(file))
+      return hit?.answered === true ? 'went-on' : hit
+    })
+  }
+
+  async chatChanged(chat: ChatState): Promise<void> {
+    await this.follow(chat.sessionId, () => (chat.status === 'busy' ? 'went-on' : limitInChat(chat)))
+  }
+
+  private async follow(sessionId: SessionId, read: () => LimitHit | 'went-on' | null): Promise<void> {
+    try {
+      const hit = read()
       if (hit === null) return
-      if (hit.answered) {
+      if (hit === 'went-on') {
         if (this.deps.schedules.autoFor(sessionId) === undefined) return
         await this.deps.schedules.cancelAuto(sessionId)
         log.info('schedule', 'auto continue cancelled: the session went on', { sessionId })

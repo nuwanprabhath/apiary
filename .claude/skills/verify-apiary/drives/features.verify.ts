@@ -72,13 +72,11 @@ test('sidebar, active, pin, schedule menu, panes, remote dialog', async () => {
   } finally { await h.close() }
 })
 
-test('usage consent, settings search, themes, accounts', async () => {
+test('usage held by privacy mode, settings search, themes, accounts', async () => {
   const h = await launchApiary({ settings: { plugins: { 'claude-usage': true } } })
   const p = h.page
   try {
-    await expect(p.getByTestId('status-consent')).toBeVisible()
-    await p.getByTestId('status-consent-allow').click()
-    await expect(p.getByTestId('status-bar')).toContainText('sign in')
+    await expect(p.getByTestId('status-bar')).toContainText('allow in Settings')
     await shot(p, '5-usage')
 
     await expect(async () => {
@@ -96,7 +94,7 @@ test('usage consent, settings search, themes, accounts', async () => {
     await expect(p.getByTestId('themes-section')).toBeVisible()
     note('theme-cards', await p.getByTestId('theme-card').count())
 
-    await p.getByTestId('settings-nav-accounts').click()
+    await p.getByTestId('settings-nav-provider-claude').click()
     await expect(p.getByTestId('accounts-section')).toBeVisible()
     await p.getByTestId('account-add').click()
     await expect(p.getByTestId('account-name')).toBeVisible()

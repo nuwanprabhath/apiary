@@ -1,5 +1,6 @@
 import { createExec, type ExecFn } from '../exec/run'
 import type { GitStatus, GitRefEntry, GitRefs } from '@shared/types'
+import { GIT_LIMITS, gitTimeoutMs, type GitLimits } from './gitLimits'
 import { branchFromRef, listRefsArgs, parseRefRows, type RefNamespace, type RefRow } from './refs'
 
 /** Parses `%(upstream)<TAB>%(upstream:track,nobracket)`. An empty upstream means none; an empty `track` means even with it. */
@@ -85,8 +86,9 @@ export interface BranchOpsOptions {
   exec: ExecFn
 }
 
-export function createBranchExec(): ExecFn {
-  return createExec({ timeoutMs: 15000, scope: 'git' })
+/** Runs git with the limit its subcommand calls for. No terminal can answer a prompt, so it fails at once. */
+export function createBranchExec(limits: GitLimits = GIT_LIMITS): ExecFn {
+  return (file, args, cwd) => createExec({ timeoutMs: gitTimeoutMs(args, limits), scope: 'git', env: { GIT_TERMINAL_PROMPT: '0' } })(file, args, cwd)
 }
 
 /**

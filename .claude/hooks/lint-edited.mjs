@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
+import { configArgs } from './configPath.mjs'
 
 let input
 try { input = JSON.parse(readFileSync(0, 'utf8')) } catch { process.exit(0) }
@@ -22,8 +23,8 @@ const rel = relative(root, file)
 if (rel.startsWith('..') || /(^|\/)(node_modules|out|dist|release|\.claude\/worktrees)\//.test(rel)) process.exit(0)
 
 let cmd
-if (/\.(ts|tsx|js|mjs|cjs)$/.test(rel)) cmd = ['eslint', '--max-warnings', '0', '--no-warn-ignored', rel]
-else if (/\.css$/.test(rel)) cmd = ['stylelint', '--max-warnings', '0', rel]
+if (/\.(ts|tsx|js|mjs|cjs)$/.test(rel)) cmd = ['eslint', '--max-warnings', '0', '--no-warn-ignored', ...configArgs(root, '--suppressions-location', 'config/lint/eslint-suppressions.json'), rel]
+else if (/\.css$/.test(rel)) cmd = ['stylelint', '--max-warnings', '0', ...configArgs(root, '--suppress-location', 'config/lint/stylelint-suppressions.json'), rel]
 else process.exit(0)
 
 const r = spawnSync('npx', ['--no', '--', ...cmd], { cwd: root, encoding: 'utf8' })

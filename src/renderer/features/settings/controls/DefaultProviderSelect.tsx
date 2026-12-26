@@ -1,12 +1,12 @@
 import type { JSX } from 'react'
 import { isProviderId } from '@shared/domain/ids'
-import { PROVIDER_TEXT } from '@shared/domain/provider'
-import { useProviders } from '../../../state/providersStore'
+import { PROVIDERS } from '@shared/providers'
+import { useStartMenuAgents } from '../../../state/startMenus'
 import { fireAndForget } from '../../../ui/fireAndForget'
 import type { ProviderEdit } from './providerSwitch'
 
 export function DefaultProviderSelect({ edit, name }: { edit: ProviderEdit; name?: string }): JSX.Element {
-  const usable = useProviders().providers.filter((p) => p.enabled)
+  const offered = useStartMenuAgents()
   return (
     <select
       className="theme-model" data-testid="provider-default" aria-label={name} value={edit.draft.defaultProvider}
@@ -17,7 +17,7 @@ export function DefaultProviderSelect({ edit, name }: { edit: ProviderEdit; name
         fireAndForget(edit.save({ defaultProvider: picked }), 'app')
       }}
     >
-      {usable.map((p) => <option key={p.id} value={p.id}>{PROVIDER_TEXT[p.id].label}</option>)}
+      {offered.map((p) => <option key={p.id} value={p.id}>{PROVIDERS[p.id].text.label}</option>)}
     </select>
   )
 }

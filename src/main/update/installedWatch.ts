@@ -31,6 +31,8 @@ export class InstalledWatch {
   private dismissed: string | null = null
   private logged: string | null = null
   private checkedAt: number | null = null
+  /** Counts `stop()`s, so a read that outlived one does not arm a second timer. */
+  private schedule = 0
 
   constructor(private readonly opts: InstalledWatchOptions) {}
 
@@ -46,12 +48,15 @@ export class InstalledWatch {
   }
 
   stop(): void {
+    this.schedule += 1
     if (this.timer !== null) this.opts.timers.clearTimeout(this.timer)
     this.timer = null
   }
 
   private async run(): Promise<void> {
+    const schedule = this.schedule
     await this.check()
+    if (schedule !== this.schedule) return
     this.timer = this.opts.timers.setTimeout(() => { void this.run() }, INSTALLED_CHECK_INTERVAL_MS)
   }
 

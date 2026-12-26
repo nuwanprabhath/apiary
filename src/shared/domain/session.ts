@@ -1,5 +1,5 @@
 /** Session and project-tree types shared by main (the source of truth) and the renderer (the sidebar). */
-import { asSessionId, UUID_RE, type ProviderId, type PtyId, type SessionId } from './ids'
+import { asSessionId, UUID_RE, type ProviderId, type PtyId, type SessionId, type SessionProvider } from './ids'
 
 /** Metadata extracted from a session JSONL without parsing the whole file. */
 export interface SessionMeta {
@@ -38,7 +38,7 @@ export interface SessionNode {
   cwdExists: boolean
   /** The user's own note about this session; null when there is none. Searched alongside titles and transcripts. */
   note: string | null
-  provider: ProviderId
+  provider: SessionProvider
   /** The session this one was switched from, carrying a handover note; null when it was not. */
   continuedFrom: SessionId | null
 }
@@ -59,14 +59,20 @@ export interface DiscoveredSession {
   projectPath: string
   title: string
   lastActiveAtMs: number | null
+  /** In the sidebar now. */
   imported: boolean
-  provider: ProviderId
+  /** The person took it out of the sidebar, so it comes back only when they choose it by itself. */
+  removed: boolean
+  provider: SessionProvider
 }
 
 export interface ResumeConflict {
   sessionId: SessionId
   pid: number
 }
+
+/** Nothing was done: Apiary cannot tell whether another program has the session open. The sentence says why; the person decides. */
+export interface NotChecked { notChecked: string }
 
 /**
  * Identifies the terminal for a brand-new (non-`--resume`) session that has no session id yet.

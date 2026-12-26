@@ -2,7 +2,7 @@ import { describe, it, expect, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { renderApp } from './renderApp'
 import { fakePet, type FakeApiary } from './fakeApiary'
-import { drag, sidebarSession, stays, until } from './helpers'
+import { clickPet, drag, sidebarSession, stays, until } from './helpers'
 import type { BrainOptions } from '@shared/pets/brain'
 import type { PetsState } from '@shared/pets/state'
 import { setTestSeams } from '../../src/renderer/state/testSeams'
@@ -20,8 +20,6 @@ function out(fake: FakeApiary, state: Partial<PetsState> = {}): void {
 
 const rect = (sel: string): DOMRect => document.querySelector(sel)!.getBoundingClientRect()
 const pet = (): HTMLElement => document.querySelector<HTMLElement>('[data-testid="pet"]')!
-/** A pet is always breathing, so it is never "stable" in Playwright's sense: click it regardless. */
-const clickPet = (button: 'left' | 'right' = 'left'): Promise<void> => userEvent.click(page.getByTestId('pet'), { button, force: true })
 
 describe('pets', () => {
   it('there is no layer, and no worker, until pets are on with one out', async () => {
@@ -235,6 +233,16 @@ describe('pets', () => {
     // attributes. A per-frame loop would be thousands. A rate over a window is the measurement.
     await stays(() => changes < 60, 2000, 'three pets to cost under 30 DOM changes a second')
     observer.disconnect()
+  })
+
+  it('a right-click finds a pet that walked off as the pointer reached it', async () => {
+    const { fake } = await renderApp()
+    out(fake)
+    await expect.element(page.getByTestId('pet')).toBeVisible()
+    // The brain's walk at its worst moment: after the click was aimed, before the button is down.
+    pet().addEventListener('pointerover', () => { pet().style.translate = '200px 0' }, { once: true })
+    await clickPet('right')
+    await until(() => document.querySelector('[data-testid="pet-menu"]') !== null)
   })
 
   /** Scenes and remarks in seconds, not minutes (the brain's test seam). */

@@ -113,7 +113,7 @@ jobs:
 
       # Unit and integration tests (Node), with v8 coverage. No rebuild needed — better-sqlite3 and
       # node-pty ship prebuilt N-API binaries, ABI-stable across Node and Electron (TEST-1). The
-      # thresholds in vitest.config.ts make coverage a ratchet; the summary is posted to the run.
+      # thresholds in config/vitest/unit.config.ts make coverage a ratchet; the summary is posted to the run.
       - run: npm run test:coverage
 
       - name: Coverage summary
@@ -151,17 +151,8 @@ jobs:
 
       - run: npm ci
 
-      # It takes 16 s; once it hung until the job's own limit and stopped a release.
-      - name: Playwright browser (3 attempts, 90 s each)
-        run: |
-          for attempt in 1 2 3; do
-            if timeout --kill-after=10 90 npx playwright install --with-deps --only-shell chromium; then exit 0; fi
-            echo "playwright install failed or hung (attempt $attempt of 3)"
-            # Its apt-get runs as root, so the timeout cannot stop it: left alone it keeps the lock and every later attempt fails.
-            for _ in 1 2 3 4 5 6 7 8 9 10; do sudo pkill -x apt-get || break; sleep 1; done
-            sudo dpkg --configure -a || true
-          done
-          exit 1
+      - name: Playwright browser
+        uses: ./.github/actions/playwright-browser
 
       - run: npm run test:component:coverage -- --shard=${{ matrix.shard }}/5 --reporter=default --reporter=blob
 
@@ -233,7 +224,7 @@ jobs:
 
       - run: npm run build
 
-      - run: bash scripts/with-display.sh npx playwright test --no-deps --fail-on-flaky-tests ${{ matrix.args }}
+      - run: bash scripts/with-display.sh npx playwright test --config config/playwright/e2e.config.ts --no-deps --fail-on-flaky-tests ${{ matrix.args }}
 
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

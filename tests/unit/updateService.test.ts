@@ -360,6 +360,41 @@ describe('the schedule', () => {
     expect(silly.backend.checks).toBe(2)
   })
 
+  /** A scheduled check held open at the feed until `answer` is called. */
+  async function checking(): Promise<() => Promise<void>> {
+    let resolve: (found: null) => void = () => {}
+    const promise = new Promise<null>((done) => { resolve = done })
+    h.backend.check = () => { h.backend.checks += 1; return promise }
+    h.service.start()
+    await h.clock.advance(FIRST_CHECK_DELAY_MS)
+    return async () => {
+      resolve(null)
+      await new Promise((done) => setImmediate(done))
+    }
+  }
+
+  it('leaves one timer when a setting changes during a check', async () => {
+    const answer = await checking()
+    h.service.settingsChanged()
+    await answer()
+    expect(h.clock.pending()).toBe(1)
+  })
+
+  it('leaves one timer when the new first check comes due during the old one', async () => {
+    const answer = await checking()
+    h.service.settingsChanged()
+    await h.clock.advance(FIRST_CHECK_DELAY_MS)
+    await answer()
+    expect(h.clock.pending()).toBe(1)
+  })
+
+  it('arms nothing after being stopped during a check', async () => {
+    const answer = await checking()
+    h.service.stop()
+    await answer()
+    expect(h.clock.pending()).toBe(0)
+  })
+
   it('stops cleanly, leaving no timer behind', async () => {
     h.service.start()
     h.service.stop()

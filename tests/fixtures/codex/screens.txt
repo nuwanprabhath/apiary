@@ -1,0 +1,67 @@
+Hand-written: the words are from Codex's source at rust-v0.180.0, their places are guessed. No screen of it was recorded.
+=== idle
+› Run the tests
+
+• I will run them now.
+
+› Ask Codex to do anything
+
+  ? for shortcuts                                                                       100% context left
+=== working
+› Run the tests
+
+• I will run them now.
+
+• Working (12s • esc to interrupt)
+
+› Ask Codex to do anything
+
+  ? for shortcuts                                                                       98% context left
+=== thinking
+› Run the tests
+
+• Analyzing the failure (1m 04s • esc…
+
+› Ask Codex to do anything
+
+  98% context left
+=== permission
+› Run the tests
+
+  Would you like to run the following command?
+
+  $ npm test
+
+› 1. Yes, proceed (y)
+  2. Yes, and don't ask again for this command in this session (a)
+  3. No, and tell Codex what to do differently (esc)
+
+  Press enter to confirm or esc to cancel
+=== edit
+  Would you like to make the following edits?
+
+  heron.ts (+1 -1)
+
+  1. Yes, proceed (y)
+› 2. No, and tell Codex what to do differently (esc)
+
+  Press enter to confirm or esc to cancel
+=== question
+› Set up the project
+
+• Working (3s • esc to interrupt)
+
+  Question 1/1 (1 unanswered)
+  Which package manager?
+
+› 1. Bun
+  2. npm
+
+  enter to submit answer | esc to interrupt
+=== trust
+  Trust this folder?
+
+  /Users/someone/nest
+
+› 1. Trust and continue
+  2. Quit

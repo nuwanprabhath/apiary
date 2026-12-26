@@ -1,4 +1,7 @@
 import type { SettingKey } from '@shared/settings/schema'
+import type { ProviderId } from '@shared/domain/ids'
+import type { ProviderField } from '@shared/providers'
+import type { AgentControlId } from './controls/agentControls'
 import type { DraftNumberKey, DraftSwitchId } from './controls/draftFields'
 import type { OwnControlId } from './controls/ownControls'
 
@@ -7,12 +10,13 @@ export type SettingControl =
   /** A switch of the draft, with the number that goes with it while it is on. */
   | { switch: DraftSwitchId; number?: DraftNumberKey }
   | { own: OwnControlId }
+  | { agent: ProviderId; field: AgentControlId }
   | { plugin: string; field?: string }
 
 /**
  * What the settings search knows about one setting: the words a person might type, and where the
  * control is. Each is declared once, in `SEARCH_ENTRIES` (`settingsIndex.ts`) or a section's own
- * list it spreads in (`generalEntries.ts`); a plugin's settings are added from what the plugin
+ * list it spreads in (`generalEntries.ts`, and `agentEntries.ts` from the descriptors); a plugin's settings are added from what the plugin
  * declares (`pluginEntries`).
  * `tests/component/settingsSearchIndex.test.tsx` fails for a control with no entry here, a
  * `SETTINGS` key no entry edits, and a label that no longer appears on its section;
@@ -33,4 +37,8 @@ export interface SettingEntry {
   control: SettingControl | null
   /** Shown only where the dialog edits this machine's settings and Linux is the system. */
   linuxOnly?: true
+  /** On an agent's page: found only while the page is there and shows this row (null: its switch, which it always shows). */
+  agent?: { id: ProviderId; field: ProviderField | null }
+  /** Shown only where there is more than one agent to choose from. */
+  severalAgents?: true
 }

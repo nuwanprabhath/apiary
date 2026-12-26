@@ -1,14 +1,15 @@
-import { afterAll } from 'vitest'
+import { afterAll, vi } from 'vitest'
 import { chmodSync, cpSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import Database from 'better-sqlite3'
 import { STARTER_PET } from '@shared/pets/builtins'
 import { BUILTIN_THEMES } from '@shared/theme/builtins'
 import { IPC } from '@shared/api'
 import { LONG_SESSION } from '../../contract/bridgeContract'
 import type { ContextMenuParamsLike } from '@shared/domain/contextMenu'
 import type { Bridge, BridgeOptions } from '../../contract/support'
-import { BAR_ITEM, BAR_PLUGIN, CONSENT_ITEM, CONSENT_PLUGIN, FEED_VERSION, STATUS_ITEM, STATUS_PANEL, STATUS_PLUGIN, BROWSE_HOME, THIS_WINDOW, DETACHED_WINDOW_NUMBER, OUTSIDE_EVERY_WINDOW, HISTORY_WORLD } from '../../contract/world'
+import { BAR_ITEM, BAR_PLUGIN, HELD_ITEM, HELD_PLUGIN, FEED_VERSION, STATUS_ITEM, STATUS_PANEL, STATUS_PLUGIN, BROWSE_HOME, THIS_WINDOW, DETACHED_WINDOW_NUMBER, OUTSIDE_EVERY_WINDOW, HISTORY_WORLD } from '../../contract/world'
 import { addBareRemote, cloneInto, commitFile, git, makeRepoWithWorktree } from '../../fixtures/gitRepo'
 import { makeSession } from '../../fixtures/makeSession'
 import { STANDARD_SESSIONS as STD } from '../../fixtures/standard'
@@ -26,7 +27,6 @@ import { createPlaybooks } from '../../../src/main/app/playbooksContainer'
 import { createAppPrivacy } from '../../../src/main/app/privacyContainer'
 import { fakeSlack } from '../../fixtures/fakeSlack'
 import { memoryCipher } from '../../fixtures/memoryCipher'
-import { FAKE_PROVIDER_SETTINGS } from '../../fixtures/fakeProviders'
 import { resolveResourcesDir } from '../../../src/main/app/resourcesDir'
 import type { CallRouter, Dispatcher } from '../../../src/main/ipc/registrar'
 import { UNCHECKED_SENDERS } from '../../../src/main/ipc/ipcSenderGuard'
@@ -53,6 +53,7 @@ import { fakeContents, fakeWindow, loopback, resetLoopback } from './electronLoo
 import { CloseGuard } from '../../../src/main/windows/closeConfirm'
 import { sendEvent } from '../../../src/main/windows/sendEvent'
 import { loopbackConnectingOutside, seedRemoteHosts } from './remoteHome'
+import { installPrograms } from './loopbackPrograms'
 import { saveHeapSnapshots } from '../../../src/main/exec/heapSnapshots'
 
 /**
@@ -192,21 +193,21 @@ export async function buildLoopbackWorld(
     refresh: async () => { meterChanged?.() },
     panel: async () => STATUS_PANEL,
   }, true)
-  // Shows its question until it has an answer; once answered it has nothing to show.
-  let asked = true
   statusBar.register({
-    ...CONSENT_PLUGIN,
-    settings: [...CONSENT_PLUGIN.fields],
+    ...HELD_PLUGIN,
+    settings: [...HELD_PLUGIN.fields],
     start: () => {},
     stop: () => {},
-    items: () => (asked ? [{ ...CONSENT_ITEM }] : []),
+    items: () => [{ ...HELD_ITEM }],
     refresh: async () => {},
-    answerConsent: () => { asked = false },
   }, true)
 
+  // Where the fake claude writes the session files of the chats it starts.
+  vi.stubEnv('APIARY_CONFIG_ROOT', join(home, '.claude'))
+  const programs = installPrograms(home)
   // Patched in, not written beforehand: a profile that already has a settings file is not a new one.
   const settings = new SettingsService(join(home, 'settings.json'))
-  settings.patch({ providers: FAKE_PROVIDER_SETTINGS })
+  settings.patch({ providers: programs.settings })
 
   const tabRegistry = new TabRegistry()
   // Wired as the app wires it: built before the services, which ask it at every claude start.
@@ -239,6 +240,10 @@ export async function buildLoopbackWorld(
   })
   const service = built.service
   service.plugins.startStatusBar()
+  // A settings save re-applies the path of claude from the file, where null means "from PATH": here it
+  // stays the fake, or the next session would start the machine's own claude.
+  const setClaudeBin = service.setClaudeBin.bind(service)
+  service.setClaudeBin = (path) => { setClaudeBin(path ?? FAKE_CLAUDE) }
 
   const { accounts } = built
   const petStore = new PetStore(join(home, 'pets.json'))
@@ -273,13 +278,12 @@ export async function buildLoopbackWorld(
     windowNumberFor: (id) => (id === fakeContents.id ? THIS_WINDOW.number : null),
     openDetachedWindow: () => DETACHED_WINDOW_NUMBER,
   })
-  // The app's own factory. Its claude is pinned to the fake: a settings save re-applies `claudeBin`
-  // from the file (null, so PATH), and a clause enables a resident through the setting.
+  // The app's own factory, its claude pinned to the fake.
   const residents = createResidents({
     // The node the test runs on: the loopback never asks the machine's login shell.
     node: new NodeProbe(() => Promise.resolve(process.execPath), '/bin/sh', () => Promise.resolve(null)),
     settingsService: settings, paths: { residentsDir: join(home, 'residents') }, store: built.store, accounts, knowledge: built.knowledge, tabRegistry,
-    service: { claudeBin: FAKE_CLAUDE, plugins: service.plugins, chat: service.chat }, ipcState, windowManager: { windowNumberFor: (id) => (id === fakeContents.id ? THIS_WINDOW.number : null) }, version: '0.0.0',
+    service: { claudeBin: FAKE_CLAUDE, usage: service.usage, chat: service.chat }, ipcState, windowManager: { windowNumberFor: (id) => (id === fakeContents.id ? THIS_WINDOW.number : null) }, version: '0.0.0',
     virtualContents: extras.virtualContents ?? { list: () => [] },
     resourcesDir: resolveResourcesDir({ packaged: false, resourcesPath: '', appPath: process.cwd() }),
   })
@@ -330,7 +334,7 @@ export async function buildLoopbackWorld(
     playbooks,
     slack,
     proactive: proactive.service,
-    privacy: createAppPrivacy(settings).privacy,
+    privacy: createAppPrivacy(settings),
     settings,
     tabRegistry,
     windowNumberFor: (id) => (id === fakeContents.id ? THIS_WINDOW.number : null),
@@ -381,6 +385,12 @@ export async function buildLoopbackWorld(
         madeHere += 1
         commitFile(repoRoot, 'local.txt', `a commit made in a terminal (${String(madeHere)})`)
       },
+      removeProgram: async (provider) => { programs.remove(provider) },
+      recordAsUnknownAgent: async (sessionId) => {
+        const db = new Database(join(home, 'apiary.db'))
+        db.prepare('UPDATE session SET provider = ? WHERE session_id = ?').run('later-agent', sessionId)
+        db.close()
+      },
       residentOpensSession: async (residentId, sessionId) => {
         // What the resident's claude does: call `open_session` on Apiary's MCP server with the token in its config.
         const config = JSON.parse(readFileSync(join(home, 'residents', residentId, 'mcp.json'), 'utf8')) as {
@@ -417,8 +427,13 @@ export async function buildLoopbackWorld(
       for (const machine of homeMachines) machine.close()
       await remoteServer.stop()
       await service.dispose()
-      rmSync(home, { recursive: true, force: true })
-      for (const dir of outsideDirs) rmSync(dir, { recursive: true, force: true })
+      vi.unstubAllEnvs()
+      try {
+        programs.assertNoComplaints()
+      } finally {
+        rmSync(home, { recursive: true, force: true })
+        for (const dir of outsideDirs) rmSync(dir, { recursive: true, force: true })
+      }
     },
   }
   return { bridge, dispatcher: ipc.dispatcher, vscode: built.vscode }

@@ -16,9 +16,9 @@ import { remoteHost } from './windowParams'
 /**
  * Settings the renderer itself acts on: every setting the schema declares (`shared/settings/schema.ts`).
  *
- * Only the Settings dialog writes them, so a read when the first reader arrives plus `reload()` when
- * the dialog closes is most of it. In a remote window the `machine` keys are the work machine's,
- * laid over this machine's `screen` keys, and re-read when the work machine says they changed.
+ * Read when the first reader arrives, when this window saves (`reload()`), and when main says that
+ * another window did. In a remote window the `machine` keys are the work machine's, laid over this
+ * machine's `screen` keys, and each machine says that its own changed.
  * Defaults stand until the read lands, and stay if it fails (the failure is logged).
  */
 export interface AppSettingsMirror extends AppSettingsPayload {
@@ -28,9 +28,10 @@ export interface AppSettingsMirror extends AppSettingsPayload {
 
 const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[]
 
-/** Every value equal, by value for the few that are objects (`plugins`). */
-const sameSettings = (a: AppSettingsPayload, b: AppSettingsPayload): boolean =>
-  SETTING_KEYS.every((k) => Object.is(a[k], b[k]) || JSON.stringify(a[k]) === JSON.stringify(b[k]))
+/** Equal, by value for the few that are objects (`plugins`). */
+export const sameSettingValue = (a: unknown, b: unknown): boolean => Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b)
+
+const sameSettings = (a: AppSettingsPayload, b: AppSettingsPayload): boolean => SETTING_KEYS.every((k) => sameSettingValue(a[k], b[k]))
 
 /** This machine's settings with the `machine` keys of the machine the window shows laid over them. */
 const readWindowSettings = async (): Promise<AppSettingsPayload> => {
@@ -47,10 +48,15 @@ const settingsStore = createIpcStore<AppSettingsPayload>({
   // Main changes the proactive settings itself (a rule deleted or kept, `off today`) and says so with `proactiveChanged`.
   subscribe: (_push, invalidate) => {
     const offProactive = window.apiary.onProactiveChanged(() => { invalidate() })
-    const offMachine = remoteHost() === null ? () => undefined : window.apiary.onMachineSettingsChanged(invalidate)
-    return () => { offProactive(); offMachine() }
+    const offLocal = window.apiary.onLocalSettingsChanged(() => { invalidate() })
+    // In a window on this machine's sessions it is said with the one above.
+    const offMachine = remoteHost() === null ? () => {} : window.apiary.onMachineSettingsChanged(() => { invalidate() })
+    return () => { offProactive(); offLocal(); offMachine() }
   },
 })
+
+/** Tells `cb` whenever main says the settings changed, in whichever window. Returns how to stop. */
+export const onSettingsChanged = (cb: () => void): (() => void) => settingsStore.onInvalidate(cb)
 
 export function useAppSettings(): AppSettingsMirror {
   const fields = settingsStore.useStore()

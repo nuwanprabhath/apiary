@@ -55,7 +55,7 @@ describe('local search performance', () => {
 
   it('keeps the keystroke-to-paint work under 50ms', () => {
     // There is no jsdom/React-testing-library in this repo's unit-test stack (vitest runs plain
-    // Node — see vitest.config.ts's `environment: 'node'`), so an actual paint cannot be measured
+    // Node — see config/vitest/unit.config.ts's `environment: 'node'`), so an actual paint cannot be measured
     // here; what is measured instead is the raw cost of the call `useTree` memoizes on
     // `[rawTree, debouncedQuery, matchedByContent]` (see useTree.ts) — i.e. the work done once
     // per settled query, not per render. An e2e budget on the real DOM belongs in Task 9's

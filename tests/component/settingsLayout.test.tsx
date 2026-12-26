@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { DAYLIGHT_MODES } from '@shared/theme/state'
-import { SECTION_GROUPS, SECTIONS } from '../../src/renderer/features/settings/registry'
+import { SECTION_GROUPS } from '../../src/renderer/features/settings/registry'
 import { must } from './must'
 import { AGY_ON, arrangeProviders } from './providersKit'
 import { renderApp } from './renderApp'
 import { until } from './helpers'
+import { listedSections } from './settingsPages'
 import type { FakeApiary } from './fakeApiary'
+
+const LISTED = listedSections({ antigravity: AGY_ON })
 
 const el = (testId: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)
 const activeSection = (): string | undefined => must(document.querySelector<HTMLElement>('.settings-nav-item[data-active="true"]')).dataset.testid
 
 async function openSettings(): Promise<FakeApiary> {
-  // Providers is a section only once there is a second one to choose.
   const { fake } = await renderApp({}, (f) => { arrangeProviders(f, { antigravity: AGY_ON }) })
   fake.emit('openSettingsDialog')
   await until(() => document.querySelector('.settings-nav-item[data-active="true"]') !== null)
@@ -30,7 +32,7 @@ describe('the settings page', () => {
     const first = frame()
     const dialog = must(el('settings-dialog')).getBoundingClientRect()
     expect([dialog.width, dialog.height]).toEqual([860, 640])
-    for (const { id } of SECTIONS) {
+    for (const { id } of LISTED) {
       await userEvent.click(page.getByTestId(`settings-nav-${id}`))
       await until(() => activeSection() === `settings-nav-${id}`)
       expect({ id, frame: frame() }).toEqual({ id, frame: first })
@@ -49,7 +51,7 @@ describe('the settings page', () => {
     await openSettings()
     const groups = [...document.querySelectorAll('.settings-nav-group')]
     expect(groups.map((g) => g.querySelector('.settings-nav-heading')?.textContent)).toEqual(SECTION_GROUPS.map((g) => g.label))
-    expect(groups.flatMap((g) => [...g.querySelectorAll('button')].map((b) => b.textContent))).toEqual(SECTIONS.map((s) => s.label))
+    expect(groups.flatMap((g) => [...g.querySelectorAll('button')].map((b) => b.querySelector('.settings-nav-name')?.lastChild?.textContent))).toEqual(LISTED.map((s) => s.label))
   })
 
   it('moves through the sections with the arrow keys, and shows a focus ring only from then on', async () => {

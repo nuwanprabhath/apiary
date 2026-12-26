@@ -47,17 +47,14 @@ function clearSessionMetadata(store: SessionStore): void {
   }
 }
 
-/** The journals as the sweeper and the erase item trim them. A chat Apiary holds, or a terminal on it, is open. */
+/** The journals as the sweeper and the erase item trim them. */
 function trimmableJournals(c: PrivacyTargetsHost): TrimmableJournals {
   const { conversations } = c.service
   return {
     dir: c.paths.journalsDir,
-    isOpen: (id) => {
-      const state = c.service.chat.state(id)
-      return (state !== null && state.status !== 'exited') || c.service.chat.terminalsOf(id).length > 0 || c.service.pty.has(id)
-    },
+    inUse: (id, endIdleChat) => c.service.chat.inUse(id, endIdleChat),
     isLoading: (id) => conversations.isLoading(id),
-    trim: async ({ id, provider }) => { if (isProviderId(provider)) await conversations.trim(id, provider) },
+    trim: async ({ id, provider }) => isProviderId(provider) && await conversations.trim(id, provider),
   }
 }
 

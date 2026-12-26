@@ -14,7 +14,7 @@ type HandledKeys = 'residentsList' | 'residentsAdd' | 'residentHistory' | 'resid
  */
 export function residentsHandlers(
   residents: ResidentService,
-  pickFolder: ((sender: WebContents) => Promise<string | null>) | null,
+  pickFolder: ((sender: WebContents, title: string) => Promise<string | null>) | null,
   folderBrowser: Pick<FolderBrowser, 'current'>,
 ): Pick<Handlers, HandledKeys> {
   return {
@@ -33,7 +33,7 @@ export function residentsHandlers(
     residentTicketAction: (_e, id, action) => residents.tickets.act(id, action),
     residentPickFolder: async (e, id, key) => {
       residents.requireFolderOption(id, key)
-      const folder = pickFolder === null ? null : await pickFolder(e.sender)
+      const folder = pickFolder === null ? null : await pickFolder(e.sender, 'Choose a folder')
       return folder === null ? null : residents.setFolderOption(id, key, folder)
     },
     // The browse resolves and confines its own position on this machine; the renderer sends only its id.

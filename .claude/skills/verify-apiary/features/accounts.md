@@ -5,7 +5,7 @@ remembers its account; new sessions start in the default one.
 
 ## Sub-features
 
-- Settings → Accounts (`settings-nav-accounts`, `accounts-section`): add (`account-add`,
+- Settings → Claude → Accounts (`settings-nav-provider-claude`, `accounts-section`): add (`account-add`,
   `account-name`, `account-add-confirm`, `account-add-cancel`, `account-add-error`), remove with a
   confirm (`account-remove-<id>`, `account-remove-dialog`, `account-remove-confirm` / `-cancel`), pick
   the default (`account-default-select`). Each row is `account-<id>` (the main one `account-main`,
@@ -32,11 +32,11 @@ remembers its account; new sessions start in the default one.
 
 ## How to get to it (user POV)
 
-Settings → Accounts.
+Settings → Claude → Accounts.
 
 ## Driving it with launchApiary
 
-Open settings (send `apiary:open-settings-dialog`), click `settings-nav-accounts`, then
+Open settings (send `apiary:open-settings-dialog`), click `settings-nav-provider-claude`, then
 `account-add`; proof: `account-name` is visible. See the settings test in `drives/features.verify.ts`.
 `drives/features-1-113.verify.ts` launches with `electronArgs: ['--use-mock-keychain',
 '--password-store=basic']`, saves a bad then a well-formed token on `main` (proof: the error, the

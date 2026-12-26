@@ -83,13 +83,16 @@ describe('an investigation session', () => {
     expect(lines()[0]).toContain('TOKEN=glpat-fake-token')
     expect(lines()[0]).toContain('--session-id')
     expect(lines()[0]).toContain(`--settings ${join(home, 'guard', 'claude-settings.json')}`)
-    expect(lines()[0]).toContain('--permission-mode auto')
+    expect(lines()[0]).toContain('--permission-mode default')
 
+    for (const mode of ['auto', 'acceptEdits'] as const) {
+      expect(() => { built.service.chat.setPermissionMode(asSessionId(sessionId), mode) }).toThrow('must ask before it acts')
+    }
     await built.service.chat.reload(asSessionId(sessionId), null)
     await vi.waitFor(() => { expect(lines()).toHaveLength(2) }, { timeout: CLAUDE_ANSWERS_MS })
     expect(lines()[1]).toContain('--resume')
     expect(lines()[1]).toContain('Bash(git push:*)')
-    expect(lines()[1]).toContain('--permission-mode auto')
+    expect(lines()[1]).toContain('--permission-mode default')
     expect(lines()[1]).toContain('claude-settings.json')
     expect(lines()[1]).toContain('TOKEN=glpat-fake-token')
   }, 40_000)

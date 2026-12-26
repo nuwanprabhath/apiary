@@ -26,7 +26,7 @@ topic doc doesn't have to repeat it.
 | [0016](0016-no-end-of-options-for-git-checkout.md) | Refs are checked with `assertNotOption` and `--`, never `--end-of-options` |
 | [0017](0017-chat-defaults-to-auto-permission-mode.md) | A chat starts in `auto` permission mode unless Claude Code's settings choose one |
 | [0018](0018-pets-render-cache-in-indexeddb.md) | Pet renders are cached in IndexedDB, a second renderer persistence |
-| [0019](0019-claude-usage-asks-before-reading-the-token.md) | The Claude usage plugin asks once before it reads Claude Code's token |
+| [0019](0019-claude-usage-asks-before-reading-the-token.md) | The Claude usage plugin asks once before it reads Claude Code's token (superseded by 0030) |
 | [0020](0020-per-session-accounts-are-linked-config-folders.md) | A session's Claude account is a config folder linked back to the main one |
 | [0021](0021-resident-agents-get-tools-over-a-token-scoped-local-mcp-server.md) | Resident agents get Apiary's tools over a token-scoped local MCP server |
 | [0023](0023-update-feeds-are-signed.md) | Update feeds are signed with our own key |
@@ -36,3 +36,5 @@ topic doc doesn't have to repeat it.
 | [0027](0027-terminal-emulation-runs-in-a-worker-thread.md) | Terminal emulation runs in a worker thread, with an in-process fallback |
 | [0028](0028-proactive-regent-acts-only-after-yes.md) | A proactive Regent turn acts only through an approved offer or a rule; its shell is removed |
 | [0029](0029-other-providers-behind-one-adapter.md) | Other providers sit behind one adapter, with a capability table, a journal of their own and one live surface |
+| [0030](0030-claude-usage-is-asked-of-claude-code.md) | The Claude usage meter asks Claude Code, and Apiary never reads its token |
+| [0031](0031-an-agent-nobody-ran-ships-as-a-preview.md) | Every agent passes one conformance suite, and one nobody has run ships as a preview |

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, session, webContents, type WebContents } from 'electron'
+import { app, BrowserWindow, dialog, session, webContents } from 'electron'
 import { errorMessage } from '@shared/errors'
 import { randomBytes } from 'node:crypto'
 import { homedir, hostname } from 'node:os'
@@ -14,9 +14,13 @@ import { joinBackground, openRemoteHost } from './app/openRemote'
 import { handOverToInstalled } from './app/handOver'
 import { restoreWindows } from './app/restoreWindows'
 import { createAutoImport, rescanProviders } from './app/autoImport'
-import { readsClaudeKeychain, resolveConfigRoot } from './app/config'
+import { warnOfAccountFolder } from './accounts/inheritedFolder'
+import { resolveConfigRoot } from './app/config'
 import { createContainer } from './app/container'
 import { startBackgroundWork } from './app/backgroundWork'
+import { firstScan } from './app/firstScan'
+import { pickFolderOver } from './app/newSessionPicker'
+import { shutdownApp } from './app/shutdown'
 import { cliContinuity, snapshotAtQuit } from './app/continuityContainer'
 import { containerPaths } from './app/containerPaths'
 import { resolveResourcesDir } from './app/resourcesDir'
@@ -215,32 +219,6 @@ function setDevDockIcon(): void {
 /** Test runs keep windows off-screen so the suite does not steal focus; the renderer behaves the same. */
 const headless = env.headless
 
-/** `File > New Session in Folder...`. The folder comes from the native picker, never the renderer, so it needs no store-lookup validation. */
-async function onNewSessionInFolder(): Promise<void> {
-  const mainWindow = windowManager?.front()
-  if (!mainWindow || !service) return
-  const result = await dialog.showOpenDialog(mainWindow, { properties: ['openDirectory'] })
-  const folder = result.filePaths[0]
-  if (result.canceled || folder === undefined) return
-  try {
-    const info = await service.newSessionInFolder(folder)
-    sendEvent(mainWindow.webContents, IPC.newSessionStarted, info)
-  } catch (e) {
-    // No renderer-facing channel for a spawn failure here.
-    console.error('Failed to start new session in folder:', e)
-  }
-}
-
-
-/** The native folder picker, over the window that asked; `preset` answers instead in a test run. */
-async function pickFolderOver(sender: WebContents, preset: string | undefined): Promise<string | null> {
-  if (preset !== undefined) return preset
-  const win = BrowserWindow.fromWebContents(sender)
-  const options = { properties: ['openDirectory' as const], title: 'Start a Claude session in…' }
-  const result = win !== null ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
-  return result.canceled ? null : (result.filePaths[0] ?? null)
-}
-
 async function start(): Promise<void> {
   setDevDockIcon()
   // Before any window: Electron grants every permission requested before a handler is registered.
@@ -263,7 +241,6 @@ async function start(): Promise<void> {
     zshPromptShim: writeZshShim(join(userData, 'prompt-shim', 'zsh')),
     linkHelper: { browser: writeLinkHelper(join(userData, 'bin'), writeExecutableText), token: randomBytes(16).toString('hex') },
     dirname,
-    statusBarKeychain: readsClaudeKeychain(process.platform, env.configRoot),
     isQuitting, homeDir: homedir(), cipher: keyring.cipher,
     host: hostname(),
     appVersion: app.getVersion(),
@@ -280,6 +257,7 @@ async function start(): Promise<void> {
   petService = container.petService
   const settings = settingsService.get()
   configureLogging(settings)
+  fireAndForget(warnOfAccountFolder(paths), 'accounts')
   log.info('app', 'started', {
     version: app.getVersion(),
     platform: process.platform,
@@ -305,7 +283,7 @@ async function start(): Promise<void> {
     privacy: container.privacy, state: container.ipcState, settings: settingsService,
     router: container.remoteWindows, remoteClient: container.remoteClient, hostDirectory: container.hostDirectory,
     remoteServer: container.remoteServer, remotePairing: container.remotePairing,
-    pickFolder: (sender) => pickFolderOver(sender, env.pickFolder),
+    pickFolder: (sender, title) => pickFolderOver(sender, env.pickFolder, title),
     onAutoImportIntervalChange: setAutoImportInterval,
     updater,
     sessionLayoutStore, layoutFlushCoordinator,
@@ -338,16 +316,12 @@ async function start(): Promise<void> {
   sessionWatcher.start()
   // A `/login` typed in an account's terminal shows only as the file Claude rewrites.
   container.accounts.startLoginChecks()
-  await service.refresh()
   // Before the window exists, so everything is in the tree when the sidebar first asks.
-  if (settings.autoImportAll) {
-    await service.importAllDiscovered()
-  }
+  if (!await firstScan({ service, autoImportAll: settings.autoImportAll, isQuitting })) return
   setAutoImportInterval(settings.autoImportIntervalMinutes)
   // Before any window: a window with the themed title bar asks for this menu as it first renders
   // (see TitleBar.tsx), and on Linux a menu attached after a window exists can re-show its GTK bar.
   installAppMenu(container, {
-    newSessionInFolder: () => { void onNewSessionInFolder() },
     openRemoteHost: (host) => { openRemoteHost(container.remoteClient, host) },
     otherRemoteHost: showRemoteDialog,
     resetTheme: (route) => { resetTheme(route) },
@@ -356,6 +330,8 @@ async function start(): Promise<void> {
   const opensWindows = shouldOpenFirstWindow(launchMode, false)
   // A restored tab starts its claude at once. With no window, only what comes last below needs the tokens.
   if (opensWindows) await signInsUnlocked
+  // A quit during the waits above: restoring would start terminals nothing is left to end.
+  if (isQuitting()) return
   if (joining) joinBackground(container.remoteClient)
   else restoreWindows(container, opensWindows)
   // Every window the restore will open is open: a pet whose window did not come back goes to one that did.
@@ -393,7 +369,8 @@ void app.whenReady().then(async () => {
   } catch (error) {
     const message = errorMessage(error)
     log.error('app', 'failed to start', { error: message })
-    dialog.showErrorBox('Apiary could not start', message)
+    // A quit part way through startup closes what it was using: not a failure to report.
+    if (!isQuitting()) dialog.showErrorBox('Apiary could not start', message)
     app.quit()
   }
 })
@@ -401,48 +378,25 @@ void app.whenReady().then(async () => {
 // Quit waits for `shutdown()`; see app/lifecycle.ts. `isQuitting` tells `WindowManager`'s `closed` handler a quit from a user closing a window.
 const { isQuitting } = installQuitDeferral(() => shutdown())
 
-async function shutdown(): Promise<void> {
-  // First, before anything stops a claude.
-  await snapshotAtQuit(continuity)
-  keyring.lock.stop()
-  try {
-    // Before dispose(), so a pending rescan can never fire against a closed store.
-    setAutoImportInterval(null)
-    // `claude -p` runs detached in its own process group (themeGenerator.ts): cancel it or it
-    // keeps spending tokens after quit. The pets' calls likewise.
-    themeGenerator?.cancel()
-    petService?.dispose()
-    updater?.stop()
-    // Chromium commits localStorage (UI state) on a batching timer; a quick quit could drop it.
-    session.defaultSession.flushStorageData()
-    // Each window reports its layout now, bypassing its 500ms debounce, so a quit inside that
-    // window does not persist a stale layout. A window can be destroyed between `isDestroyed()`
-    // and `send()`, so each failure is swallowed to cost only that window's layout.
-    if (layoutFlushCoordinator !== null) {
-      const coordinator = layoutFlushCoordinator
-      await Promise.all(BrowserWindow.getAllWindows().map(async (win) => {
-        try {
-          if (win.isDestroyed()) return
-          const wait = coordinator.waitFor(win.webContents.id)
-          sendEvent(win.webContents, IPC.requestLayoutFlush)
-          await wait
-        } catch (err) {
-          log.warn('window', 'layout flush failed for a window', {
-            error: errorMessage(err),
-          })
-        }
-      }))
-    }
-    sessionLayoutStore?.flush()
-  } finally {
-    // Even if the layout side threw: the PTYs must be reaped before Electron tears Node down.
-    sessionWatcher?.dispose()
-    disposeIpc?.()
-    await disposeRemote?.()
-    await disposeBackground?.()
-    await service?.dispose()
-    knowledge?.store.close()
-  }
+function shutdown(): Promise<void> {
+  return shutdownApp({
+    snapshot: () => snapshotAtQuit(continuity),
+    stops: {
+      keyring: () => { keyring.lock.stop() },
+      // Before dispose(), so a pending rescan can never fire against a closed store.
+      'auto import': () => { setAutoImportInterval(null) },
+      // `claude -p` runs detached in its own process group (themeGenerator.ts): cancel it or it
+      // keeps spending tokens after quit. The pets' calls likewise.
+      'theme generator': () => themeGenerator?.cancel(),
+      pets: () => petService?.dispose(),
+      updater: () => updater?.stop(),
+      // Chromium commits localStorage (UI state) on a batching timer; a quick quit could drop it.
+      'ui state': () => { session.defaultSession.flushStorageData() },
+    },
+    layout: { coordinator: layoutFlushCoordinator, store: sessionLayoutStore },
+    sessionWatcher, disposeIpc, disposeRemote, disposeBackground, service,
+    knowledge: knowledge?.store ?? null,
+  })
 }
 
 app.on('window-all-closed', () => {

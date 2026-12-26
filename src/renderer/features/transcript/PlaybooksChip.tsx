@@ -3,6 +3,7 @@ import type { SessionId } from '@shared/domain/ids'
 import { PLAYBOOK_MODE_LABELS } from '@shared/playbooks/types'
 import { CheckIcon, ListIcon, PencilIcon, RefreshIcon, SubmenuArrowIcon } from '../../ui/icons'
 import { Menu } from '../../ui/Menu'
+import { useAgentName } from '../../ui/message/MessageRow'
 import { useNotifications } from '../../ui/notifications'
 import { useEscape } from '../../ui/useEscape'
 import { useOutsideDismiss } from '../../ui/useOutsideDismiss'
@@ -13,6 +14,18 @@ const RESTART_NOTE = 'Playbooks apply after a restart'
 
 /** What "Start one now…" sends: Claude then calls `following`, which asks for the fill-ins as usual. */
 const startMessage = (name: string): string => `Follow the playbook "${name}": call following.`
+
+function StartMenu({ names, onStart }: { names: readonly string[]; onStart: (name: string) => void }): JSX.Element {
+  return (
+    <Menu className="playbooks-start-menu" testId="playbooks-start-menu">
+      {names.map((name) => (
+        <button key={name} type="button" role="menuitem" className="chat-menu-option" onClick={() => { onStart(name) }}>
+          <span className="chat-menu-option-text">{name}</span>
+        </button>
+      ))}
+    </Menu>
+  )
+}
 
 interface Props {
   sessionId: SessionId
@@ -30,6 +43,7 @@ interface Props {
  * its menu offers neither a pause nor a start, which would do nothing.
  */
 export function PlaybooksChip({ sessionId, running, send }: Props): JSX.Element | null {
+  const agent = useAgentName()
   const info = usePlaybookSessionInfo(sessionId, running)
   const editPlaybook = useEditPlaybook()
   const [open, setOpen] = useState(false)
@@ -53,7 +67,7 @@ export function PlaybooksChip({ sessionId, running, send }: Props): JSX.Element 
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={label}
-        title={stale ? `${RESTART_NOTE}: this session’s Claude started before its project had playbooks` : 'Playbooks of this project'}
+        title={stale ? `${RESTART_NOTE}: this session’s ${agent} started before its project had playbooks` : 'Playbooks of this project'}
         onClick={() => { if (open) close(); else setOpen(true) }}
       >
         <ListIcon />
@@ -62,7 +76,7 @@ export function PlaybooksChip({ sessionId, running, send }: Props): JSX.Element 
       {open && (
         <Menu className="chat-menu playbooks-menu" testId="playbooks-menu">
           <div className="chat-menu-heading">Playbooks</div>
-          {stale && <div className="playbooks-menu-note" data-testid="playbooks-restart-note">{RESTART_NOTE}: this session’s Claude started before they were set up.</div>}
+          {stale && <div className="playbooks-menu-note" data-testid="playbooks-restart-note">{RESTART_NOTE}: this session’s {agent} started before they were set up.</div>}
           {info.playbooks.map((p) => (
             <div key={p.id} className="playbooks-menu-row" data-testid="playbooks-menu-row" data-last={p.name === info.lastFollowed}>
               <span className="chat-menu-option-text">
@@ -130,19 +144,7 @@ export function PlaybooksChip({ sessionId, running, send }: Props): JSX.Element 
             <SubmenuArrowIcon />
           </button>}
           {starting && !stale && (
-            <Menu className="playbooks-start-menu" testId="playbooks-start-menu">
-              {info.playbooks.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  role="menuitem"
-                  className="chat-menu-option"
-                  onClick={() => { void send(startMessage(p.name)); close() }}
-                >
-                  <span className="chat-menu-option-text">{p.name}</span>
-                </button>
-              ))}
-            </Menu>
+            <StartMenu names={info.playbooks.map((p) => p.name)} onStart={(name) => { void send(startMessage(name)); close() }} />
           )}
         </Menu>
       )}

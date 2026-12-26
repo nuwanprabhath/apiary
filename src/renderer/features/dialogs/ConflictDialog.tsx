@@ -1,8 +1,9 @@
 import type { JSX } from 'react'
-import { canFork, PROVIDER_TEXT } from '@shared/domain/provider'
 import type { ResumeConflict, SessionNode } from '@shared/types'
 import { ErrorBoundary } from '../../ui/ErrorBoundary'
 import { Modal } from '../../ui/Modal'
+import { agentText, canFork } from '@shared/providers'
+import { useCapabilities } from '../../state/providersStore'
 
 interface Props {
   session: SessionNode
@@ -13,14 +14,14 @@ interface Props {
 }
 
 export function ConflictDialog({ session, conflict, onFork, onOpenAnyway, onCancel }: Props): JSX.Element {
-  const forks = canFork(session.provider)
+  const forks = canFork(useCapabilities(session.provider))
   return (
     // Confines a render fault to this dialog instead of the whole window.
     <ErrorBoundary label="This dialog">
       <Modal testId="conflict-dialog" titleId="conflict-dialog-title" onClose={onCancel}>
         <h2 id="conflict-dialog-title">This session is already running</h2>
         <p>
-          Another {PROVIDER_TEXT[session.provider].label} process (pid {conflict.pid}) is holding this session. Opening it again
+          Another {agentText(session.provider).label} process (pid {conflict.pid}) is holding this session. Opening it again
           means two processes writing the same history.
         </p>
         {forks && (

@@ -1,11 +1,14 @@
 import type { JSX } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { asPtyId } from '@shared/domain/ids'
 import type { NewSessionInfo } from '@shared/domain/session'
 import { useFolderBrowserRequest } from '../../src/renderer/features/folderBrowser'
 import { NotificationProvider } from '../../src/renderer/ui/notifications'
 import { renderApp } from './renderApp'
 import { mountUi } from './mountUi'
+import type { FakeApiary } from './fakeApiary'
+import { withProviders } from './providerFixtures'
 import { expectConsoleError } from './setup'
 import { until } from './helpers'
 
@@ -25,9 +28,9 @@ const row = (name: string): HTMLElement => {
 }
 
 /** Mounts as main opens a remote window (`remote=<host>` in the URL), then asks for "New session in a folder…". */
-async function openBrowser(remote: boolean): ReturnType<typeof renderApp> {
+async function openBrowser(remote: boolean, arrange?: (fake: FakeApiary) => void): ReturnType<typeof renderApp> {
   if (remote) history.replaceState(null, '', `${location.pathname}?chrome=custom&remote=work-box`)
-  const mounted = await renderApp()
+  const mounted = await renderApp({}, arrange)
   await until(() => document.querySelector('.project-row-wrap[data-depth="0"]') !== null)
   const first = document.querySelector('.project-row-wrap[data-depth="0"]')
   if (first === null) throw new Error('no project row')
@@ -36,6 +39,14 @@ async function openBrowser(remote: boolean): ReturnType<typeof renderApp> {
   await userEvent.keyboard('{Enter}')
   await userEvent.click(page.getByTestId('group-new-session-button'))
   return mounted
+}
+
+/** A remote window with a second agent on, the folder browser opened from "New Antigravity session in a folder…". */
+async function openBrowserForAntigravity(): Promise<FakeApiary> {
+  const { fake } = await openBrowser(true, withProviders({}, {}))
+  await userEvent.click(page.getByRole('menuitem', { name: 'New Antigravity session in a folder…' }))
+  await until(() => rows().length > 0)
+  return fake
 }
 
 afterEach(() => { history.replaceState(null, '', location.pathname) })
@@ -101,6 +112,26 @@ describe('the folder browser in a remote window', () => {
     // The folder is the one shown (the fake starts in `/fixture/<path>`), which the label names.
     await expect.element(page.getByTestId('terminal-session')).toBeVisible()
     expect(document.body.textContent).toContain('work-a')
+  })
+
+  it('starts the agent that was chosen', async () => {
+    const fake = await openBrowserForAntigravity()
+    await userEvent.click(page.getByTestId('folder-start'))
+    await expect.poll(() => fake.callsTo('newSessionInBrowsedFolder').length).toBe(1)
+    expect(fake.callsTo('newSessionInBrowsedFolder')[0]).toEqual(['browse-1', { provider: 'antigravity' }])
+  })
+
+  it('says why the chosen agent cannot start there, and starts no other', async () => {
+    const fake = await openBrowserForAntigravity()
+    const refusal = 'Antigravity is switched off in Settings → Antigravity'
+    fake.override('newSessionInBrowsedFolder', async (_id, start) => {
+      if (start?.provider === 'antigravity') throw new Error(refusal)
+      return { ptyId: asPtyId('new:1'), cwd: '/fixture', label: 'fixture', provider: 'claude', sessionId: null }
+    })
+    await userEvent.click(page.getByTestId('folder-start'))
+    await expect.element(page.getByTestId('folder-error')).toHaveTextContent(refusal)
+    expect(fake.callsTo('newSessionInBrowsedFolder')).toHaveLength(1)
+    expect(document.querySelector('[data-testid="terminal-session"]')).toBeNull()
   })
 
   it('a fault in a row shows a dialog fallback that closes, the window stays, and the request settles with null', async () => {

@@ -1,9 +1,10 @@
-import { useEffect, useMemo } from 'react'
+import { use, useEffect, useMemo } from 'react'
 import type { TranscriptMessage } from '@shared/types'
 import type { ChatState } from '@shared/domain/chat'
 import type { SessionId } from '@shared/domain/ids'
 import { chatItems, latestTurn, leftBehind, mergeLive, stillQueued, withoutToolCalls } from '@shared/chatTimeline'
 import { BackgroundTaskTally, runningBackgroundTasks, withFileDetails } from '@shared/backgroundTasks'
+import { AgentContext } from '../../ui/message/MessageRow'
 import { useChatDefaults, useChatSettings } from '../../state/chatSettingsStore'
 import { SHOW_TOOL_CALLS, chatSettingValue } from '../../state/chatSettings'
 import { settleInTerminal, useTerminalQueued } from '../../state/terminalQueue'
@@ -64,7 +65,7 @@ export function useTranscriptView({ sessionId, messages, hasEarlier, showSidecha
   // Filtering on every render built a fresh array even when nothing about `messages` or
   // `showSidechain` had changed — cheap for one render, but this list only grows, and a filter
   // over the whole thing ran on every unrelated re-render of `Transcript` too.
-  const chatDefaults = useChatDefaults()
+  const chatDefaults = useChatDefaults(use(AgentContext).provider)
   const { values: perChatSettings } = useChatSettings(sessionId)
   const hideToolCalls = !chatSettingValue(SHOW_TOOL_CALLS, perChatSettings, chatDefaults)
   const visibleMessages = useMemo(() => {

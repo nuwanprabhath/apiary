@@ -1,11 +1,11 @@
-import { Fragment, type JSX, memo, use, useCallback, useEffect, useRef, useState } from 'react'
+import { type JSX, memo, useCallback, useEffect, useRef, useState } from 'react'
 import { textFromRegent, type ChatDecision, type ChatState, type QueuedMessage } from '@shared/domain/chat'
 import type { SessionId } from '@shared/domain/ids'
-import { PROVIDER_CAPABILITIES } from '@shared/domain/provider'
 import { lastPrompt, type ChatItem } from '@shared/chatTimeline'
 import { formatDuration } from '@shared/time'
-import { AgentContext, TextBlock, useAgentName, useHandoverFrom, UserText } from '../../ui/message/MessageRow'
+import { TextBlock, useAgentName, useHandoverFrom, UserText } from '../../ui/message/MessageRow'
 import { TurnEnding } from './TurnEnding'
+import { QueuedRow } from './QueuedRow'
 import { QuietNotice } from './QuietNotice'
 import { ChatError } from './ChatError'
 import { ImageThumbnail } from '../../ui/message/TranscriptImage'
@@ -20,7 +20,6 @@ import { PermissionCard } from './PermissionCard'
 import { ElicitationCard } from './ElicitationCard'
 import { FollowingRow } from './FollowingRow'
 import { WorkingLine } from './WorkingLine'
-import { sendChatNow } from '../../state/chatStore'
 import { tooltip } from '@shared/text'
 
 interface Props {
@@ -39,22 +38,6 @@ interface Props {
   onShowTerminal?: (() => void) | null
   /** The terminal is showing a question, which its own card draws. */
   terminalAsking?: boolean
-}
-
-function QueuedSendButton({ sessionId, queuedId }: { sessionId: SessionId; queuedId: string }): JSX.Element | null {
-  const agent = useAgentName()
-  // Where a message sent mid-turn joins that turn, there is nothing to send sooner.
-  if (PROVIDER_CAPABILITIES[use(AgentContext).provider].chat?.sendNow !== true) return null
-  return (
-    <button
-      className="chat-queued-send-btn"
-      onClick={() => { sendChatNow(sessionId, queuedId) }}
-      title={`Send now, stopping the current turn first if ${agent} is still working`}
-      data-testid="chat-queued-send-btn"
-    >
-      Send now
-    </button>
-  )
 }
 
 const Thought = memo(function Thought(
@@ -271,6 +254,13 @@ function LiveNotes({ live }: { live: ChatState['live'] | undefined }): JSX.Eleme
   )
 }
 
+/** Whether the agent gave `reason` as a line of its own ("⚠ …") since the latest prompt. */
+function saidInTurn(items: ChatItem[], promptKey: string | undefined, reason: string | null): boolean {
+  if (reason === null) return false
+  const turn = items.slice(items.findIndex((i) => i.key === promptKey) + 1)
+  return turn.some((i) => i.kind === 'text' && i.text.split('\n').some((line) => line.replace(/^\s*⚠\ufe0f?/, '').trim() === reason.trim()))
+}
+
 /** Everything above the live part comes from the session's JSONL; the live part (streamed reply,
  *  permission prompts, working line) comes from the chat process. */
 export function ChatTimeline({ sessionId, items, chat, queued, onOpenImage, onDecide, terminalBusy = false, onShowTerminal = null, terminalAsking = false }: Props): JSX.Element {
@@ -292,22 +282,7 @@ export function ChatTimeline({ sessionId, items, chat, queued, onOpenImage, onDe
           <div className="chat-row-body"><StreamingMarkdown text={streaming.text} /></div>
         </div>
       )}
-      {queued.map((q) => (
-        <Fragment key={q.id}>
-        <MessageTime ms={q.sentAt} />
-        <div className="chat-user chat-queued" data-testid="chat-queued">
-          <div className="chat-queued-content">
-            <TextBlock text={q.text} onOpenImage={onOpenImage} />
-          </div>
-          <div className="chat-queued-actions">
-            {'inTerminal' in q
-              ? <span className="chat-queued-label">Queued in the terminal</span>
-              : <span className="chat-queued-label">Queued</span>}
-            {chat !== null && !('inTerminal' in q) && <QueuedSendButton sessionId={chat.sessionId} queuedId={q.id} />}
-          </div>
-        </div>
-        </Fragment>
-      ))}
+      {queued.map((q) => <QueuedRow key={q.id} message={q} sessionId={sessionId} chat={chat} onOpenImage={onOpenImage} />)}
       {chat?.permissions.map((p) => (
         <PermissionCard key={p.requestId} request={p} onDecide={(d) => { onDecide(p.requestId, d) }} />
       ))}
@@ -318,6 +293,7 @@ export function ChatTimeline({ sessionId, items, chat, queued, onOpenImage, onDe
       {busy && chat.permissions.length === 0 && chat.elicitations.length === 0 && (
         <WorkingLine
           since={chat.turnStartedAt}
+          retry={chat.retry}
           thinkingTokens={streaming?.thinking === true ? streaming.thinkingTokens : null}
         />
       )}
@@ -326,8 +302,8 @@ export function ChatTimeline({ sessionId, items, chat, queued, onOpenImage, onDe
         // prompt that began the turn.
         <WorkingLine since={openedMidTurn ? prompt?.timestampMs ?? null : null} thinkingTokens={null} interruptible={false} />
       )}
-      {chat !== null && !busy && chat.ended !== null && !(chat.status === 'exited' && chat.error !== null) && <TurnEnding ended={chat.ended} />}
-      {chat?.status === 'exited' && chat.error !== null && <ChatError error={chat.error} />}
+      {chat !== null && !busy && chat.ended !== null && !(chat.status === 'exited' && chat.error !== null) && <TurnEnding ended={chat.ended} reasonShown={saidInTurn(items, prompt?.key, chat.ended.error)} />}
+      {chat?.status === 'exited' && chat.error !== null && <ChatError error={chat.error} errorCode={chat.errorCode} />}
     </div>
   )
 }

@@ -11,12 +11,13 @@ import type { NewSessionInfo, ProjectNode, SessionNode, TranscriptMessage, Trans
 import { TRANSCRIPT_PAGE_SIZE } from '@shared/types'
 import { forkLabel } from '@shared/forkLabel'
 import { asSessionId } from '@shared/domain/ids'
-import { PROVIDER_CAPABILITIES, PROVIDER_TEXT } from '@shared/domain/provider'
+import { agentText, PROVIDERS } from '@shared/providers'
+import { agentOf, requireEnabled } from './providers'
 import type { Env, FakeSession } from './state'
 import { must } from '../must'
 
 type SessionsApi = Pick<ApiaryApi,
-  | 'refresh' | 'tree' | 'discovered' | 'importSessions' | 'transcript' | 'transcriptAfter' | 'transcriptFind' | 'backgroundTaskOutput' | 'backgroundTaskModel' | 'checkConflict' | 'resume' | 'renameSession'
+  | 'refresh' | 'tree' | 'discovered' | 'importSessions' | 'transcript' | 'transcriptAfter' | 'transcriptFind' | 'backgroundTaskOutput' | 'backgroundTaskModel' | 'checkConflict' | 'mayBeOpenElsewhere' | 'resume' | 'renameSession'
   | 'renameTerminalInClaude' | 'removeSession' | 'moveSession' | 'newSessionInProject' | 'newSessionInPickedFolder'
   | 'forkSession' | 'setSessionNote' | 'sessionNote' | 'openShell' | 'openShellForPty' | 'ptyWrite' | 'ptyResize'
   | 'ptyKill' | 'ptyResume' | 'ptyAttach' | 'ptyDetach' | 'ptyAck' | 'ptySnapshot' | 'terminalTypedInput' | 'ptySessions' | 'ptyRunning' | 'sendPrompt'
@@ -25,7 +26,8 @@ type SessionsApi = Pick<ApiaryApi,
 
 const DAY = 24 * 60 * 60 * 1000
 /** `SessionOpenElsewhereError`'s message in main. */
-export const OPEN_ELSEWHERE = 'This session is already running in another program, so Apiary did not open it a second time. Close it there first.'
+export const openElsewhere = (s: Pick<FakeSession, 'provider'>): string =>
+  `${agentText(s.provider ?? 'claude').label} is already running this session outside Apiary, so Apiary did not open it a second time. Close it there first.`
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
 
 export function message(
@@ -107,9 +109,10 @@ export function sessionsApi(env: Env): SessionsApi {
     tree: async () => tree(),
     discovered: async (): Promise<DiscoveredSession[]> => state.sessions.map((s) => ({
       sessionId: asSessionId(s.sessionId), projectPath: s.projectPath, title: s.title,
-      lastActiveAtMs: s.lastActiveAtMs ?? Date.now() - 22 * DAY, imported: state.imported.has(s.sessionId), provider: 'claude',
+      lastActiveAtMs: s.lastActiveAtMs ?? Date.now() - 22 * DAY, imported: state.imported.has(s.sessionId) && !state.archived.has(s.sessionId),
+      removed: state.archived.has(s.sessionId), provider: s.provider ?? 'claude',
     })),
-    importSessions: async (ids) => { for (const id of ids) state.imported.add(id) },
+    importSessions: async (ids) => { for (const id of ids) { state.imported.add(id); state.archived.delete(id) } },
     transcript: async (id, before, opened) => {
       const s = find(id)
       if (opened === true && s?.agentKeeps !== undefined) { s.messages = s.agentKeeps; delete s.agentKeeps }
@@ -136,17 +139,27 @@ export function sessionsApi(env: Env): SessionsApi {
     backgroundTaskModel: async (id, taskId) => state.taskModels.get(`${id}:${taskId}`) ?? { model: null, effort: null },
     // Someone else's process is running the session: the conflict names it.
     checkConflict: async (id) => (find(id)?.isLive === true ? { sessionId: id, pid: 4242 } : null),
+    mayBeOpenElsewhere: async (id) => {
+      const { provider = 'claude' } = find(id) ?? {}
+      return provider !== 'unknown' && state.unnamedPrograms.has(provider)
+    },
     // As in main, a change to what the tree shows is followed by a tree-changed event.
     renameSession: async (id, title) => { const s = find(id); if (s !== undefined) s.title = title; emit('treeChanged', { sessions: [id] }) },
-    // As in main (AppService.removeSession): archived, not un-imported, so the import dialog does
-    // not offer it again as new.
-    removeSession: async (id) => { state.archived.add(id); emit('treeChanged', { sessions: [id] }) },
-    moveSession: async (id, target) => {
+    // As in main (AppService.removeSession): archived, not un-imported, so "import everything" leaves it out.
+    removeSession: async (id, anyway) => {
+      if (state.notChecked !== null && anyway !== true) return { notChecked: state.notChecked }
+      state.archived.add(id)
+      emit('treeChanged', { sessions: [id] })
+      return null
+    },
+    moveSession: async (id, target, anyway) => {
       const s = requireSession(id)
-      const provider = s.provider ?? 'claude'
-      if (!PROVIDER_CAPABILITIES[provider].sessions.move) throw new Error(`${PROVIDER_TEXT[provider].label} sessions cannot be moved to another folder.`)
+      const provider = agentOf(s)
+      if (!PROVIDERS[provider].capabilities.sessions.move) throw new Error(`${PROVIDERS[provider].text.label} sessions cannot be moved to another folder.`)
+      if (state.notChecked !== null && anyway !== true) return { notChecked: state.notChecked }
       s.projectPath = target
       emit('treeChanged', { sessions: null })
+      return null
     },
     // AppService.setSessionNote trims (appService.ts:567) before deciding empty-vs-not.
     setSessionNote: async (id, note) => {
@@ -157,24 +170,33 @@ export function sessionsApi(env: Env): SessionsApi {
     },
     sessionNote: async (id) => find(id)?.note ?? '',
 
-    newSessionInProject: async (path) => { knownFolder(path); return env.newSession(path) },
+    newSessionInProject: async (path, start) => { knownFolder(path); return env.newSession(path, start) },
     // Main answers with the folder the native picker returned (or none, when it was dismissed).
-    newSessionInPickedFolder: async (): Promise<NewSessionInfo | null> =>
-      (state.pickedFolder === null ? null : env.newSession(state.pickedFolder)),
+    newSessionInPickedFolder: async (start): Promise<NewSessionInfo | null> =>
+      (state.pickedFolder === null ? null : env.newSession(state.pickedFolder, start)),
     forkSession: async (id) => {
       const s = requireSession(id)
       if (s.cwdExists === false) throw new Error(`The folder for this session no longer exists: ${s.projectPath}`)
-      return { ...env.newSession(s.projectPath), label: forkLabel(s.title) }
+      const provider = agentOf(s)
+      const { chat, terminal } = PROVIDERS[provider].capabilities
+      if (terminal?.fork !== true && chat?.fork !== true) throw new Error(`${PROVIDERS[provider].text.label} cannot fork a session`)
+      const label = forkLabel(s.title)
+      const fork = env.newSession(s.projectPath, { provider, surface: terminal?.fork === true ? 'terminal' : 'chat' })
+      // A fork that has its id at once is named by main, a terminal's by the window.
+      if (fork.sessionId !== null) must(find(fork.sessionId), 'the fork').title = label
+      return { ...fork, label }
     },
 
     // Terminals: nothing is ever running here, so a session or terminal is only "known" to main when
-    // the app has it, and what is sent to one that is not running is ignored.
+    // the app has it, and what is sent to one that is not running is ignored (`sendPrompt` aside).
     // As in main, a session some other process runs is opened beside it only when asked to.
     resume: async (id, ptyId, anyway) => {
-      requireSession(id)
-      if (find(id)?.isLive === true && anyway !== true) throw new Error(OPEN_ELSEWHERE)
+      const s = requireSession(id)
+      requireEnabled(state, agentOf(s))
+      if (s.isLive === true && anyway !== true) throw new Error(openElsewhere(s))
       if (anyway === true) state.openedBeside.add(id)
       if (ptyId !== null && !/^new:[0-9a-f-]{36}$/i.test(ptyId)) throw new Error(`Not a new-session pty id: ${ptyId}`)
+      state.resumed.add(ptyId ?? id)
     },
     openShell: async (id) => { requireSession(id) },
     openShellForPty: async (id) => { if (!env.pendingPtys.has(id)) throw new Error('This terminal is not known.') },
@@ -190,7 +212,11 @@ export function sessionsApi(env: Env): SessionsApi {
     terminalTypedInput: async () => null,
     ptySessions: async () => ({}),
     ptyRunning: async () => [],
-    sendPrompt: async () => {},
+    // As in main, a message that could not be typed is an error, so the window can keep it.
+    sendPrompt: async (id) => {
+      if (!state.resumed.has(id) && !env.pendingPtys.has(id)) throw new Error('This session is not running.')
+      if (state.promptRefusal !== null) throw new Error(state.promptRefusal)
+    },
 
     saveImage: async (base64, mediaType) => {
       if (!IMAGE_TYPES.includes(mediaType)) throw new Error(`Unsupported image type: ${mediaType}`)

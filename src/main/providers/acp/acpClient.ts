@@ -1,15 +1,9 @@
 /** JSON-RPC over lines, both ways. It knows ACP's framing and nothing of any one agent. */
 import { fireAndForget } from '../../log/fireAndForget'
 import { log } from '../../log/logger'
+import type { LineTransport } from '../program/agentProgram'
 import { readMessage } from './acpGuards'
 import { AcpError, RPC_INTERNAL_ERROR, RPC_METHOD_NOT_FOUND, type DroppedKind, type RpcId } from './acpTypes'
-
-/** Where the lines go and come from. `onClose` fires once, when nothing more can pass. */
-export interface LineTransport {
-  send(line: string): void
-  onLine(listener: (line: string) => void): void
-  onClose(listener: (reason: string) => void): void
-}
 
 export interface AcpClientDeps {
   transport: LineTransport
@@ -18,7 +12,7 @@ export interface AcpClientDeps {
   /** Answers the agent's own requests; an `AcpError` it rejects with is the answer. */
   onRequest?: (method: string, params: unknown) => Promise<unknown>
   onNotification?: (method: string, params: unknown) => void
-  onClose?: (reason: string) => void
+  onClose?: (reason: Error) => void
   onDropped?: (kind: DroppedKind) => void
 }
 
@@ -35,7 +29,7 @@ const NEVER_OFFERED = /^(fs|terminal)\//
 export class AcpClient {
   private readonly pending = new Map<RpcId, Pending>()
   private nextId = 1
-  private closed: string | null = null
+  private closed: Error | null = null
 
   constructor(private readonly deps: AcpClientDeps) {
     deps.transport.onLine((line) => { this.receive(line) })
@@ -44,7 +38,7 @@ export class AcpClient {
 
   /** `timeoutMs: null` for a request that lasts as long as its work, such as a prompt. */
   request(method: string, params?: unknown, options: { timeoutMs?: number | null } = {}): Promise<unknown> {
-    if (this.closed !== null) return Promise.reject(new Error(this.closed))
+    if (this.closed !== null) return Promise.reject(this.closed)
     const id = this.nextId++
     const timeoutMs = options.timeoutMs === undefined ? this.deps.timeoutMs ?? DEFAULT_TIMEOUT_MS : options.timeoutMs
     return new Promise((resolve, reject) => {
@@ -77,7 +71,7 @@ export class AcpClient {
       case 'notification': this.deps.onNotification?.(message.method, message.params); return
       case 'request': this.serve(message.id, message.method, message.params); return
       case 'result': this.take(message.id)?.resolve(message.result); return
-      case 'error': this.take(message.id)?.reject(new AcpError(message.code, message.message))
+      case 'error': this.take(message.id)?.reject(new AcpError(message.code, message.message, message.data))
     }
   }
 
@@ -105,12 +99,12 @@ export class AcpClient {
     ), 'chat')
   }
 
-  private close(reason: string): void {
+  private close(reason: Error): void {
     if (this.closed !== null) return
     this.closed = reason
     for (const waiting of this.pending.values()) {
       if (waiting.timer !== null) clearTimeout(waiting.timer)
-      waiting.reject(new Error(reason))
+      waiting.reject(reason)
     }
     this.pending.clear()
     this.deps.onClose?.(reason)

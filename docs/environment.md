@@ -10,7 +10,7 @@ or a stand-in binary, and none of them must be usable to redirect a real install
 `npm run test:update-deb` builds one (`-c.extraMetadata.apiaryTestBuild=true`), because it installs a
 real .deb with apt and needs `APIARY_FAKE_UPDATE` and `APIARY_FAKE_UPDATE_FILE` there. Releases never
 carry it: `tests/unit/architecture/noTestBuildMarker.test.ts` fails if `package.json`,
-`electron-builder.yml` or a workflow sets it, and `.github/workflows/release.yml` greps each built
+`config/build/electron-builder.yml` or a workflow sets it, and `.github/workflows/release.yml` greps each built
 .deb's and macOS zip's `app.asar` for it before upload.
 
 | Variable | Set by | Effect |
@@ -24,7 +24,7 @@ carry it: `tests/unit/architecture/noTestBuildMarker.test.ts` fails if `package.
 | `APIARY_PET_EXPORT_PATH` | test harness | answers the pet export save dialog with this path |
 | `APIARY_PET_IMPORT_PATH` | test harness | answers the pet import open dialog with this path |
 | `APIARY_WINDOW_CHROME` | test harness | forces a window's title bar: `custom` (Windows/Linux themed bar and menus), `mac` or `system` |
-| `APIARY_PREVIEW_PROVIDERS` | development and test harness | `1` lets every provider with a chat or terminal be switched on before it is released. Ignored when packaged |
+| `APIARY_PREVIEW_PROVIDERS` | test harness | `1` lets a test put its own provider adapter in the app (`tests/fixtures/testAdapters.ts`). Ignored when packaged |
 | `APIARY_NO_PATH_PROVIDERS` | test harness | `1` makes a provider with no program path set "not found" instead of searching `PATH`, so no test reaches a real CLI. Ignored when packaged |
 | `APIARY_PROACTIVE_TICK_MS` | test harness | how often the pipeline watcher loops and how long the engine batches signals before waking Regent, in ms (default 30000 for each). Unset when packaged |
 | `APIARY_CLOSE_GRACE_MS` | test harness | how long a window closed while others stay open keeps its layout, in ms (default a minute; 3 s on a Mac) |
@@ -35,15 +35,15 @@ carry it: `tests/unit/architecture/noTestBuildMarker.test.ts` fails if `package.
 | `APIARY_TAILSCALE_PATH` | test harness | The `tailscale` CLI for the remote host list (`src/main/remote/hostDirectory.ts`); empty means none, which every e2e launch sets so a test never starts the real Tailscale (under the fake `HOME` the macOS app's binary hangs with a Dock icon). Unset when packaged |
 | `APIARY_RENDERER_SEAMS` | test harness | JSON for the renderer's test seams (`src/renderer/state/testSeams.ts`): `petBrainOptions`, `petsFlat`. Reaches each window as `?seams=`; unset when packaged, so the renderer has no test hook a page script could reach |
 | `APIARY_DEFAULT_THEME=original` | test harness | starts a fresh profile on the pre-Liquid-Glass theme |
-| `APIARY_FAKE_USAGE` | screenshot script | JSON in the shape of the usage endpoint's answer (`{"five_hour":{"utilization":42,"resets_at":"…"},"seven_day":{…}}`): the Claude usage plugin shows it, with a stand-in sign-in and consent, and reads and sends nothing real (`statusBar/claudeUsage/standIn.ts`) |
+| `APIARY_FAKE_USAGE` | screenshot script | JSON in the shape of the `rate_limits` in Claude Code's usage report (`{"limits":[{"kind":"session","percent":42,"resets_at":"…"},{"kind":"weekly_all",…}]}`): the Claude usage plugin shows it and starts nothing (`statusBar/claudeUsage/standIn.ts`) |
 | `APIARY_FAKE_UPDATE`, `APIARY_FAKE_UPDATE_MODE` | test harness | drives the update banner with no network (`update/fakeBackend.ts`); the mode picks the platform and packaging shape it pretends to be; `installed` (a Linux .deb) also reports the fake version as already installed on disk (`update/installedVersion.ts`), so the banner says "is installed. Restart to use it." |
 | `APIARY_FAKE_UPDATE_FILE` | test harness | a real installer the fake update "downloads" (copied into the downloads folder and verified by its sha512), so Install and restart installs it for real (`update/fakeBackend.ts`) |
 | `APIARY_HEADLESS` | test harness | keeps every window off-screen |
 | `APIARY_FAKE_GLAB_STATE_FILE`, `APIARY_FAKE_GLAB_EMPTY`, `APIARY_FAKE_GLAB_FAIL`, `APIARY_FAKE_GLAB_MERGED` | e2e harness, read by `tests/fixtures/bin/fake-glab*.sh` (not by the app) | shape the stand-in `glab`: an empty merge-request list, a failing call, a merged request; `glab api` answers with the state held in the state file |
-| *(chat)* no `APIARY_*` variable | e2e harness | Chat mode is driven through `claudeBin` in the profile's `settings.json` pointing at `tests/fixtures/fake-claude-chat.mjs` (`launchApiary({ claudeBin, settings: { transcriptChat: true } })`). The stand-in speaks the stream-json protocol; it writes a `/clear` session's file under `APIARY_CONFIG_ROOT` (or `CLAUDE_CONFIG_DIR`). A message containing "permission", "slow" or "background" makes it ask for a tool, stream long enough to interrupt, or finish a background task |
+| *(chat)* no `APIARY_*` variable | e2e harness | Chat mode is driven through `providers.claude.binary` in the profile's `settings.json` pointing at `tests/fixtures/fake-claude-chat.mjs` (`launchApiary({ claudeBin, settings: { transcriptChat: true } })`). The stand-in speaks the stream-json protocol; it writes a `/clear` session's file under `APIARY_CONFIG_ROOT` (or `CLAUDE_CONFIG_DIR`). A message containing "permission", "slow" or "background" makes it ask for a tool, stream long enough to interrupt, or finish a background task |
 | `APIARY_FAKE_CODE_LOG` | e2e harness, read by `tests/fixtures/bin/fake-code.sh` (not by the app) | file the stand-in `code` appends its arguments to, so a spec can assert what Open in VS Code launched |
 | `APIARY_E2E_EXECUTABLE` | `tests/packaged/` | makes the e2e harness (`launchApiary`) launch a packaged binary instead of `out/`, and isolate its `HOME` and `CLAUDE_CONFIG_DIR` |
-| `APIARY_COVERAGE_MARGIN` | `.husky/pre-push`, read by `vitest.config.ts` (not by the app) | raises every coverage threshold by this much; the pre-push run sets 0.25 because Linux CI reads about 0.12 lower than a Mac |
+| `APIARY_COVERAGE_MARGIN` | `.husky/pre-push`, read by `config/vitest/unit.config.ts` (not by the app) | raises every coverage threshold by this much; the pre-push run sets 0.25 because Linux CI reads about 0.12 lower than a Mac |
 | `APIARY_CADENCE_DEFER` | the maintainer, for `.husky/pre-push` | lets a release tag through while quality skills are due (`scripts/quality-cadence.mjs`); its value is the reason, printed in the push |
 | `APIARY_HEADLESS_AGENT` | `scripts/agents/run-agent.sh` | marks a headless agent session, so the repo's SessionStart hook does not hand it the due quality skills |
 | `APIARY_PACKAGED_APP` | `scripts/test-packaged.mjs` | path of the packaged app that `tests/packaged/packagedApp.spec.ts` drives; the spec skips when it is unset, so use `npm run test:packaged` |
@@ -51,6 +51,8 @@ carry it: `tests/unit/architecture/noTestBuildMarker.test.ts` fails if `package.
 | `APIARY_SAFE_THEME` / `--safe-theme` | user | resets to the built-in theme; **always honoured**, not gated by `isPackaged` — a recovery path, not a test hook |
 | `CLAUDE_CONFIG_DIR` | user / Claude Code | overrides `~/.claude` (`resolveConfigRoot()`) |
 | `CLAUDE_CODE_CHILD_SESSION` and friends | inherited from a parent Claude Code shell | stripped from spawned shells (`pty/childEnv.ts`) so a nested `claude` still writes its own JSONL |
+| `APIARY_OPENCODE_CONFIG`, `APIARY_OPENCODE_SEEN` | set *by* Apiary for an OpenCode start | carry the permission rules past the login shell's profile, and what `OPENCODE_CONFIG_CONTENT` held before; nothing starts if they differ on arrival (`providers/opencode/command.ts`) |
+| `OPENCODE_CONFIG_CONTENT` and the variables that say where OpenCode's configuration is | user / OpenCode | read from the login shell (`providers/opencode/configVariables.ts`); a start sets `OPENCODE_CONFIG_CONTENT` with the mode's rules ([providers](architecture/providers.md#the-rules-an-opencode-start-carries)) |
 | `APIARY_ZDOTDIR` | set *by* Apiary inside the zsh minimal-prompt shim | a local shell variable that holds Apiary's `ZDOTDIR` while the user's own rc file runs; not a setting |
 | `APIARY_USER_ZDOTDIR` | set *by* Apiary, for the zsh minimal-prompt shim | not a user-facing var — see [`src/main/pty/CLAUDE.md`](../src/main/pty/CLAUDE.md) |
 | `APPIMAGE` | the AppImage runtime | path of the running image, read by the updater to reinstall itself |
@@ -63,7 +65,7 @@ carry it: `tests/unit/architecture/noTestBuildMarker.test.ts` fails if `package.
 
 | File | Owner |
 | --- | --- |
-| `apiary.db` (+ `-wal`/`-shm`) | `main/store/` — the session store |
+| `apiary.db` (+ `-wal`/`-shm`) | `main/store/` — the session store. `session_native` maps an agent's own conversation id to Apiary's session id, only where the two differ |
 | `search.db` (+ `-wal`/`-shm`) | `main/search/` — the FTS5 index (derived, rebuildable) |
 | `knowledge.db` (+ `-wal`/`-shm`) | `main/knowledge/` — topic digests; costly to make, so not rebuilt with the search index |
 | `settings.json` | `main/settings.ts`. Privacy: `gdprStrictMode` (default true), `privacyConsents` (per feature: when and `user`/`migrated`) and `dataRetentionDays` (default 30, 1 to 3650), all machine settings. The retention sweeper (`main/privacy/retentionSweeper.ts`) enforces the days 60 s after start and every 24 h, in or out of privacy mode |
@@ -97,6 +99,7 @@ carry it: `tests/unit/architecture/noTestBuildMarker.test.ts` fails if `package.
 | `investigation-guard/` | `main/app/proactiveContainer.ts` — `claude-settings.json` (the PreToolUse shell guard) and `turn.json` (origin `user`, so the guard always applies), rewritten before each investigation session launches (mode 0600) |
 | `slack-files/<thread>/` | `main/slack/slackFiles.ts` — files attached to the owner's Slack messages (mode 0600, at most 50 MB each), removed a week after a thread's last file and by Settings → Privacy's purge of Slack messages |
 | `pasted-images/` | `main/` `ImageStore` (chat image attachments) |
+| `claude-usage/` | `main/statusBar/claudeUsage/usageCommand.ts` — an empty folder the usage meter runs `claude -p "/usage"` in, so no project's settings are read; it holds nothing |
 | `journals/<provider>/<folder>/` | `main/providers/journal/journal.ts` — Apiary's own copy of each non-Claude conversation, one `<session id>.jsonl` (mode 0600): your messages, the replies, thinking and tool calls with their results. No provider reads it; trimming one leaves its title and folder |
 | `logs/` | `main/log/` — only exists once Diagnostics is switched on. In privacy mode it keeps content keys out, cuts values at 200 characters and holds at most 7 days |
 | the salt file in `logs/` (`.salt`) | `main/log/logger.ts` — mode 0600, the salt of the host pseudonyms in a strict-mode log; removed when the logs are cleared |

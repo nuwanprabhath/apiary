@@ -16,9 +16,10 @@ beforeEach(asMac)
 beforeAll(() => commands.ownFrame())
 // Pets are drawn flat here unless a test is about the 3D renderer (see `petsFlat` in state/testSeams.ts).
 setTestSeams({ petsFlat: true })
-// ...and stand still in the window: the tests about pets in the layer are about what they do, not
-// how they move, and a minute of breathing and walking in software compositing starved the drag
-// tests running beside them. (petSprite.test.tsx draws pets outside the layer, animations on.)
+// ...and are not animated: the tests about pets in the layer are about what they do, not how they
+// move, and a minute of breathing and walking in software compositing starved the drag tests running
+// beside them. They still walk, each walk then being a jump, so click one with `clickPet`
+// (helpers.ts). (petSprite.test.tsx draws pets outside the layer, animations on.)
 const stillPets = document.createElement('style')
 stillPets.textContent = '.pet-layer .pet, .pet-layer .pet * { animation: none !important; transition: none !important; }'
 document.head.append(stillPets)

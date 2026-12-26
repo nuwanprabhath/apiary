@@ -8,6 +8,7 @@ import { pasteText } from './terminalPaste'
 import { SuspendConfirmDialog } from './SuspendConfirmDialog'
 import { copyText, readClipboardText } from '../../state/clipboard'
 import { continuePty, writePty } from '../../state/terminals'
+import { focusUnlessTyping } from '../../ui/focusUnlessTyping'
 import { useTerminalSession } from './useTerminalSession'
 
 interface Props {
@@ -16,14 +17,16 @@ interface Props {
   /** Terminals are hidden, not unmounted, when switched away from (that keeps scrollback), so
    *  "became visible" is a prop change, not a mount. */
   visible?: boolean
+  /** The person just asked for this terminal: it takes the focus once visible, then calls this. */
+  onAsked?: (() => void) | null
   /** F2 on this terminal: rename it. Absent where a terminal has no name to change. */
   onRenameKey?: () => void
   /**
-   * This terminal runs Claude Code (a session's own terminal, not a shell). Ctrl+Z then asks
-   * before suspending, and a suspended Claude gets a Resume bar — see SuspendConfirmDialog and
-   * `PtyManager.resume` for why this terminal cannot use `fg`.
+   * This terminal runs an agent that Ctrl+Z suspends (Claude Code; a session's own terminal, not a
+   * shell). Ctrl+Z then asks first, and a suspended one gets a Resume bar — see SuspendConfirmDialog
+   * and `PtyManager.resume` for why this terminal cannot use `fg`.
    */
-  claude?: boolean
+  suspendGuard?: boolean
 }
 
 /** Built on the render the menu opens in, so "Copy" reflects the current selection. */
@@ -68,7 +71,7 @@ function terminalMenuItems(termRef: RefObject<Terminal | null>): ContextMenuItem
   ]
 }
 
-function TerminalViewImpl({ ptyId, testId, visible = true, onRenameKey, claude = false }: Props): JSX.Element {
+function TerminalViewImpl({ ptyId, testId, visible = true, onAsked = null, onRenameKey, suspendGuard = false }: Props): JSX.Element {
   const host = useRef<HTMLDivElement | null>(null)
   // Read through a ref by the key handler, which is installed once per pty: a callback captured
   // at mount would rename whichever terminal list was current when the terminal was created.
@@ -80,8 +83,8 @@ function TerminalViewImpl({ ptyId, testId, visible = true, onRenameKey, claude =
     null,
   )
   // Read by the key and input handlers, which are installed once per pty.
-  const claudeRef = useRef(claude)
-  claudeRef.current = claude
+  const guardRef = useRef(suspendGuard)
+  guardRef.current = suspendGuard
   const [confirmingSuspend, setConfirmingSuspend] = useState(false)
   const [suspended, setSuspended] = useState(false)
   const suspendedRef = useRef(false)
@@ -106,7 +109,7 @@ function TerminalViewImpl({ ptyId, testId, visible = true, onRenameKey, claude =
   }, [])
   const keys = useMemo(() => ({
     renameKey: () => onRenameKeyRef.current,
-    claude: () => claudeRef.current,
+    claude: () => guardRef.current,
     suspended: () => suspendedRef.current,
     askSuspend: () => { setConfirmingSuspend(true) },
   }), [])
@@ -124,6 +127,16 @@ function TerminalViewImpl({ ptyId, testId, visible = true, onRenameKey, claude =
     const id = requestAnimationFrame(() => { termRef.current?.scrollToBottom() })
     return () => cancelAnimationFrame(id)
   }, [visible])
+
+  // The rAF, as above: a pane still hidden takes no focus.
+  useEffect(() => {
+    if (!visible || onAsked === null) return
+    const id = requestAnimationFrame(() => {
+      focusUnlessTyping(termRef.current?.textarea ?? null)
+      onAsked()
+    })
+    return () => cancelAnimationFrame(id)
+  }, [visible, onAsked])
 
   // The host is bigger than xterm while it catches up (it is at the snapshot's size) and around its
   // bottom-anchored rows; a click there lands on the host, which takes no keys. Its default would
@@ -189,7 +202,8 @@ function TerminalViewImpl({ ptyId, testId, visible = true, onRenameKey, claude =
 export function terminalViewPropsEqual(prev: Props, next: Props): boolean {
   return prev.ptyId === next.ptyId && prev.testId === next.testId
     && (prev.visible ?? true) === (next.visible ?? true)
-    && (prev.claude ?? false) === (next.claude ?? false)
+    && (prev.onAsked ?? null) === (next.onAsked ?? null)
+    && (prev.suspendGuard ?? false) === (next.suspendGuard ?? false)
 }
 
 export const TerminalView = memo(TerminalViewImpl, terminalViewPropsEqual)

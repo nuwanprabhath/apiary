@@ -62,22 +62,25 @@ export const STATUS_PANEL: StatusBarPanel = {
   sections: [{ kind: 'note', text: 'All quiet.' }],
 }
 
-/** A status-bar plugin that must be asked before it does anything: one item, a consent prompt, until answered. */
-export const CONSENT_PLUGIN = {
-  id: 'contract-ask',
-  name: 'Contract ask',
-  description: 'Asks before it shows anything.',
+/** A second status-bar plugin, whose one item opens a section of Settings. */
+export const HELD_PLUGIN = {
+  id: 'contract-held',
+  name: 'Contract held',
+  description: 'Waits to be allowed in Settings.',
   fields: [] satisfies PluginSettingField[],
 } as const
 
-export const CONSENT_ITEM: Omit<StatusBarItem, 'pluginId'> = {
-  id: 'ask',
-  text: 'allow?',
-  title: 'Contract ask',
+export const HELD_ITEM: Omit<StatusBarItem, 'pluginId'> = {
+  id: 'held',
+  text: 'allow in Settings',
+  title: 'Contract held',
   tone: 'normal',
-  action: { kind: 'consent', prompt: { title: 'Allow it?', lines: ['It reads something.'], allow: 'Allow', deny: 'Not now' } },
+  action: { kind: 'settings', section: 'privacy' },
   detail: [],
 }
+
+/** The version the fake `agy` says it is, and the one the fake finds installed. */
+export const AGY_VERSION = '1.6.3'
 
 /** The release the update feed offers in both implementations. */
 export const FEED_VERSION = '9.9.9'

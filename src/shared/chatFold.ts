@@ -1,6 +1,10 @@
 import type { ChatState } from './domain/chat'
 import type { FoldChatEvent, NormalizedChatEvent } from './domain/chatEvents'
 import { isRecord } from './guards'
+import { shownRequest } from './permissionOptions'
+import { clip, squash } from './text'
+
+const MAX_RETRY_REASON = 80
 
 /** Equality of the plain data a chat state holds: an equal value sent again is no change. */
 function equalData(a: unknown, b: unknown): boolean {
@@ -24,7 +28,7 @@ function upsert<T>(list: readonly T[], item: T, key: (v: T) => string): T[] {
 }
 
 /** What a turn holds open, all closed. */
-const TURN_CLOSED: Partial<ChatState> = { streaming: null, turnStartedAt: null, permissions: [], elicitations: [], quietSince: null }
+const TURN_CLOSED: Partial<ChatState> = { streaming: null, turnStartedAt: null, permissions: [], elicitations: [], quietSince: null, retry: null }
 
 const NOTHING_STREAMED: NonNullable<ChatState['streaming']> = { text: '', thinking: false, thinkingSince: null, thinkingTokens: null }
 
@@ -48,9 +52,11 @@ function changesOf(state: ChatState, event: NormalizedChatEvent): Partial<ChatSt
     case 'taken':
       return { queued: state.queued.filter((q) => q.id !== event.queuedId) }
     case 'turn-started':
-      return { status: 'busy', turnStartedAt: event.at, error: null, ended: null, promptSuggestion: null }
+      return { status: 'busy', turnStartedAt: event.at, error: null, errorCode: null, ended: null, promptSuggestion: null }
     case 'quiet':
       return { quietSince: event.since }
+    case 'retrying':
+      return { retry: event.retry === null ? null : { ...event.retry, reason: clip(squash(event.retry.reason), MAX_RETRY_REASON) } }
     case 'text-delta': {
       const streaming = state.streaming ?? NOTHING_STREAMED
       if (event.text === '' && !streaming.thinking) return {}
@@ -66,7 +72,7 @@ function changesOf(state: ChatState, event: NormalizedChatEvent): Partial<ChatSt
         ...(event.message.role === 'assistant' && { streaming: null }),
       }
     case 'permission-asked':
-      return { permissions: upsert(state.permissions, event.request, (p) => p.requestId) }
+      return { permissions: upsert(state.permissions, shownRequest(event.request), (p) => p.requestId) }
     case 'permission-closed':
       return { permissions: state.permissions.filter((p) => p.requestId !== event.requestId) }
     case 'form-asked':
@@ -78,12 +84,15 @@ function changesOf(state: ChatState, event: NormalizedChatEvent): Partial<ChatSt
     case 'turn-ended':
       return {
         ...TURN_CLOSED,
+        permissions: state.permissions.filter((p) => event.stillOpen?.includes(p.requestId) === true),
+        elicitations: state.elicitations.filter((f) => event.stillOpen?.includes(f.requestId) === true),
         status: 'idle',
         ...(state.turnStartedAt !== null && { lastTurn: { durationMs: event.at - state.turnStartedAt, endedAt: event.at } }),
-        ended: { reason: event.reason, error: event.error },
+        ended: { reason: event.reason, error: event.error, resetsAtMs: event.resetsAtMs },
       }
     case 'exited':
-      return { ...TURN_CLOSED, status: 'exited', error: event.error }
+      // `queued` is what the engine still holds; what it hands to the program it says is `taken` first.
+      return { ...TURN_CLOSED, status: 'exited', error: event.error, errorCode: event.code ?? null, queued: state.queued.map((q) => ({ ...q, left: 'unsent' })) }
   }
 }
 

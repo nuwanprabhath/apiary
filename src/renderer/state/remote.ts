@@ -10,9 +10,9 @@ export const connectRemote = (host: string, pairing?: string): Promise<void> =>
   pairing === undefined ? window.apiary.remoteConnect(host) : window.apiary.remoteConnect(host, pairing)
 export const startRemoteAndConnect = (host: string): Promise<void> => window.apiary.remoteStartAndConnect(host)
 /** What a failed `connectRemote` says, whole: ssh's own lines are what a person needs to act on, so
- *  nothing is cut to a headline; only Electron's "Error invoking remote method" wrapper goes. */
+ *  nothing is cut to a headline. */
 export function remoteFailureText(thrown: unknown): string {
-  return errorMessage(thrown).replace(/^Error invoking remote method '[^']*':\s*(?:Error:\s*)?/, '')
+  return errorMessage(thrown)
 }
 /** Whether a failure is only this remote window's connection being gone, which its banner says. */
 export const isLostWithConnection = (thrown: unknown): boolean => remoteHost() !== null && isLostConnection(remoteFailureText(thrown))

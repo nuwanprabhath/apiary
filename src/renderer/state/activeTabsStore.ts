@@ -1,8 +1,10 @@
 import type { ActiveTabPayload } from '@shared/api'
+import type { SessionProvider } from '@shared/domain/ids'
 import { strongestActivity } from '@shared/activity'
 import { sameNotice, type TerminalNotice } from '@shared/terminalNotice'
 import { sameQuestion, type TerminalQuestion } from '@shared/terminalQuestion'
 import { createIpcStore } from './createIpcStore'
+import { providerSet } from './providerSet'
 import { onRemoteReconnected } from './remote'
 
 /**
@@ -46,6 +48,11 @@ const activeTabsStore = createIpcStore<ActiveTabPayload[]>({
 
 export function useActiveTabs(): ActiveTabPayload[] {
   return activeTabsStore.useStore()
+}
+
+/** The agents with an open tab, in any window. */
+export function useOpenProviders(): ReadonlySet<SessionProvider> {
+  return activeTabsStore.useStore((tabs) => providerSet(tabs.map((t) => t.provider)))
 }
 
 /**

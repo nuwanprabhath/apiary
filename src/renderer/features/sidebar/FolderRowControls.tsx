@@ -7,8 +7,9 @@ import { ChevronIcon } from '../../ui/icons/ChevronIcon'
 import { useNotifications } from '../../ui/notifications'
 import { pullFolder } from '../../state/git'
 import type { SessionStart } from '@shared/domain/provider'
+import { PROVIDERS } from '@shared/providers'
 import { useProviders } from '../../state/providersStore'
-import { providerChoices } from '../../state/providerSwitchStore'
+import { useStartChoices } from '../../state/startMenus'
 import type { ContextMenuItem } from '../../ui/contextMenuItem'
 import { ProviderStartMenu } from './ProviderStartMenu'
 
@@ -63,11 +64,13 @@ export function FolderRowControls({
   // simple-worktrees extension's "+"). Anywhere else it only ever meant one thing, and still
   // starts the session straight away.
   const [plusMenu, setPlusMenu] = useState<{ x: number; y: number } | null>(null)
-  // With a second agent on, it is a choice everywhere.
-  const choices = providerChoices(useProviders())
+  // With a second agent to start, it is a choice everywhere.
+  const providers = useProviders()
+  const choices = useStartChoices()
+  const only = PROVIDERS[providers.defaultProvider].text
   const worktrees = isGit && onNewWorktree !== undefined
   const hasMenu = worktrees || choices.length > 0
-  const title = choices.length > 0 ? `New session in ${node.label}` : `New Claude Code session in ${node.label}`
+  const title = choices.length > 0 ? `New session in ${node.label}` : `New ${only.product} session in ${node.label}`
   const worktreeItems: ContextMenuItem[] = !worktrees ? [] : [
     { id: 'new-worktree', label: 'New worktree…', run: () => { onNewWorktree(node.path, node.label) } },
     { id: 'open-worktree', label: 'Open existing worktree…', run: () => { onNewWorktree(node.path, node.label, 'existing') } },
@@ -136,7 +139,7 @@ export function FolderRowControls({
           testId="new-in-folder-menu"
           position={plusMenu}
           onClose={() => { setPlusMenu(null) }}
-          items={[{ id: 'new-session', label: 'New Claude session here', run: () => { onNewSession(node.path) } }, ...worktreeItems]}
+          items={[{ id: 'new-session', label: `New ${only.label} session here`, run: () => { onNewSession(node.path) } }, ...worktreeItems]}
         />
       ))}
     </>

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { PluginBarItem } from '@shared/domain/plugins'
 import { STANDARD_SESSIONS as STD } from '../../fixtures/standard'
 import type { Ctx } from '../support'
-import { BAR_ITEM, BAR_PLUGIN, CONSENT_ITEM, CONSENT_PLUGIN, STATUS_ITEM, STATUS_PANEL, STATUS_PLUGIN } from '../world'
+import { BAR_ITEM, BAR_PLUGIN, HELD_ITEM, HELD_PLUGIN, STATUS_ITEM, STATUS_PANEL, STATUS_PLUGIN } from '../world'
 
 const repoSession = { kind: 'session', id: STD.repoRoot.id } as const
 
@@ -11,7 +11,7 @@ export function definePluginClauses(ctx: Ctx): void {
     it('lists each plugin once with its name, whether it is on, the settings it declares and their values', async () => {
       const plugins = await ctx.api.pluginList()
       expect(new Set(plugins.map((p) => p.id)).size).toBe(plugins.length)
-      expect(plugins.map((p) => p.id).sort()).toEqual([BAR_PLUGIN.id, CONSENT_PLUGIN.id, STATUS_PLUGIN.id].sort())
+      expect(plugins.map((p) => p.id).sort()).toEqual([BAR_PLUGIN.id, HELD_PLUGIN.id, STATUS_PLUGIN.id].sort())
       const bar = plugins.find((p) => p.id === BAR_PLUGIN.id)
       expect(bar).toMatchObject({ name: BAR_PLUGIN.name, enabled: true, values: { level: 3 } })
       expect(bar?.fields.map((f) => f.key)).toEqual(['level'])
@@ -60,7 +60,7 @@ export function definePluginClauses(ctx: Ctx): void {
     it('shows what each running plugin holds, labelled with the plugin it came from', async () => {
       expect(await ctx.api.statusBarItems()).toEqual([
         { ...STATUS_ITEM, pluginId: STATUS_PLUGIN.id },
-        { ...CONSENT_ITEM, pluginId: CONSENT_PLUGIN.id },
+        { ...HELD_ITEM, pluginId: HELD_PLUGIN.id },
       ])
     })
 
@@ -74,11 +74,11 @@ export function definePluginClauses(ctx: Ctx): void {
     it('drops a plugin\'s items when it is switched off, brings them back when it is on, and says so each time', async () => {
       const items = async (): Promise<string[]> => (await ctx.api.statusBarItems()).map((i) => i.pluginId)
       await ctx.api.settingsSet({ plugins: { [STATUS_PLUGIN.id]: false } } as never)
-      expect(await items()).toEqual([CONSENT_PLUGIN.id])
+      expect(await items()).toEqual([HELD_PLUGIN.id])
       // In a remote window the event crosses the connection after the call has answered.
       await vi.waitFor(() => { expect(ctx.heard.count('statusBarChanged')).toBe(1) })
       await ctx.api.settingsSet({ plugins: { [STATUS_PLUGIN.id]: true } } as never)
-      expect(await items()).toEqual([STATUS_PLUGIN.id, CONSENT_PLUGIN.id])
+      expect(await items()).toEqual([STATUS_PLUGIN.id, HELD_PLUGIN.id])
       await vi.waitFor(() => { expect(ctx.heard.count('statusBarChanged')).toBe(2) })
     })
 
@@ -94,30 +94,5 @@ export function definePluginClauses(ctx: Ctx): void {
       expect(ctx.heard.count('statusBarChanged')).toBe(0)
     })
 
-    it('an allowed question is gone from the bar and the plugin stays on', async () => {
-      await ctx.api.statusBarConsent(CONSENT_PLUGIN.id, true)
-      expect((await ctx.api.statusBarItems()).map((i) => i.pluginId)).toEqual([STATUS_PLUGIN.id])
-      expect((await ctx.api.pluginList()).find((p) => p.id === CONSENT_PLUGIN.id)?.enabled).toBe(true)
-      expect(ctx.heard.count('statusBarChanged')).toBe(1)
-      expect(ctx.heard.count('pluginsChanged')).toBe(0)
-    })
-
-    it('a declined question switches the plugin off, and every view hears it', async () => {
-      await ctx.api.statusBarConsent(CONSENT_PLUGIN.id, false)
-      expect((await ctx.api.statusBarItems()).map((i) => i.pluginId)).toEqual([STATUS_PLUGIN.id])
-      expect((await ctx.api.pluginList()).find((p) => p.id === CONSENT_PLUGIN.id)?.enabled).toBe(false)
-      expect((await ctx.api.settingsGet()).plugins[CONSENT_PLUGIN.id]).toBe(false)
-      expect(ctx.heard.count('statusBarChanged')).toBeGreaterThan(0)
-      // A remote window hears the work machine's `pluginsChanged`, not home's own (events of `remote` scope).
-      if (ctx.bridge.remote === undefined) expect(ctx.heard.count('pluginsChanged')).toBeGreaterThan(0)
-    })
-
-    it('an answer to a question nobody is asking is ignored, for an unknown plugin and for one with nothing to ask', async () => {
-      const before = await ctx.api.pluginList()
-      await ctx.api.statusBarConsent('no-such-plugin', false)
-      await ctx.api.statusBarConsent(STATUS_PLUGIN.id, false)
-      expect(await ctx.api.pluginList()).toEqual(before)
-      expect(ctx.heard.count('statusBarChanged')).toBe(0)
-    })
   })
 }

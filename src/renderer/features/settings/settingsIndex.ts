@@ -1,5 +1,7 @@
 import { SETTINGS } from '@shared/settings/schema'
 import type { SettingEntry } from './settingEntry'
+import { DESIGNER } from './agentPages'
+import { AGENT_ENTRIES, ALL_AGENTS_ENTRIES } from './agentEntries'
 import { APP_ENTRIES } from './appEntries'
 import { GENERAL_ENTRIES } from './generalEntries'
 
@@ -67,14 +69,14 @@ export const SEARCH_ENTRIES: readonly SettingEntry[] = [
   },
   {
     id: 'theme-describe', section: 'themes', label: 'Describe a theme',
-    description: 'In your own words, like the Matrix movie or a calm forest at dusk. Claude designs it and you see it straight away; nothing changes until you keep it. Or pick one of the themes, rename or delete your own.',
+    description: `In your own words, like the Matrix movie or a calm forest at dusk. ${DESIGNER} designs it and you see it straight away; nothing changes until you keep it. Or pick one of the themes, rename or delete your own.`,
     keywords: ['generate', 'colours', 'colors', 'dark', 'light', 'appearance', 'look', 'safe theme', 'reset'],
     testIds: ['theme-describe', 'theme-generate', 'theme-card*', 'theme-delete', 'theme-name*', 'theme-refine*', 'theme-preview*', 'theme-reset', 'theme-save-as'],
     control: null,
   },
   {
     id: 'theme-model', section: 'themes', label: 'Designed by',
-    description: 'The Claude model your own claude uses to design themes.', keywords: ['model', 'opus', 'sonnet', 'haiku'],
+    description: `The ${DESIGNER} model that designs themes.`, keywords: ['model', 'opus', 'sonnet', 'haiku'],
     testIds: ['theme-model'],
     control: { own: 'themeModel' },
   },
@@ -104,7 +106,7 @@ export const SEARCH_ENTRIES: readonly SettingEntry[] = [
   },
   {
     id: 'busy-animation', section: 'themes', label: 'Working animation',
-    description: 'Shown beside the line that says Claude is working. Choose the animation and its colour.',
+    description: 'Shown beside the line that says an agent is working. Choose the animation and its colour.',
     keywords: ['spinner', 'busy', 'colour', 'color', 'spark'], testIds: ['busy-animation-*', 'busy-color-*'],
     keys: ['busyAnimation', 'busyAnimationColor'],
     control: null,
@@ -125,13 +127,13 @@ export const SEARCH_ENTRIES: readonly SettingEntry[] = [
   },
   {
     id: 'pets-enabled', section: 'pets', label: 'Show pets',
-    description: 'Little characters that live on the status bar and up the sidebar rail when it is collapsed. They wander, nap, read, and cheer Claude on. Drag one to move it, click it to chat.',
+    description: 'Little characters that live on the status bar and up the sidebar rail when it is collapsed. They wander, nap, read, and cheer your agents on. Drag one to move it, click it to chat.',
     keywords: ['companion', 'character', 'mascot'], testIds: ['setting-pets-enabled'],
     control: { own: 'petsEnabled' },
   },
   {
     id: 'pets-hatch', section: 'pets', label: 'Hatch a new pet',
-    description: 'Describe how it looks and what it is like, or let Claude surprise you. Pick the model for the new pet.',
+    description: `Describe how it looks and what it is like, or let ${DESIGNER} surprise you. Pick the model for the new pet.`,
     keywords: ['create', 'new', 'generate', 'model'], testIds: ['pet-describe', 'pet-hatch*', 'pet-model*', 'pet-surprise*'],
     control: null,
   },
@@ -161,6 +163,8 @@ export const SEARCH_ENTRIES: readonly SettingEntry[] = [
     keywords: ['account', 'privacy'], testIds: ['resident-read-other-accounts'], keys: ['readOtherAccounts'],
     control: { own: 'readOtherAccounts' },
   },
+  ...ALL_AGENTS_ENTRIES,
+  ...AGENT_ENTRIES,
   ...GENERAL_ENTRIES,
   ...APP_ENTRIES,
 ]

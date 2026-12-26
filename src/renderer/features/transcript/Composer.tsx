@@ -3,18 +3,20 @@ import { type JSX, type KeyboardEvent, type RefObject, use, useCallback, useRef,
 import type { ChatState } from '@shared/domain/chat'
 import type { NewSessionInfo, SessionNode } from '@shared/types'
 import { AccountPill, AgentChip, ContextRing, ModelPicker, ModeMenu, CommandPalette } from '../chat'
-import { useProviderInfo } from '../../state/providersStore'
+import { useCapabilities } from '../../state/providersStore'
 import { AgentContext, useAgentName } from '../../ui/message/MessageRow'
 import { AutoContinueBar, ScheduleBar } from '../schedule'
 import { interruptChat } from '../../state/chatStore'
+import { textSent, useTextSent } from '../../state/sendingStore'
+import { sessionSentPrompts } from '../../state/transcript'
 import { readDraft, writeDraft } from '../../state/uiState'
+import { useSentHistory } from '../../ui/useSentHistory'
 import { AttachmentStrip, imagesFrom, useImageAttachments } from './composerAttachments'
 import { FoldButton, PeekButton, useComposerFold } from './composerFold'
 import { ComposerActions } from './ComposerActions'
 import { useChatChoices, type ChatChoices } from './useChatChoices'
 import { useComposerHeight } from './useComposerHeight'
 import { useComposerSend } from './useComposerSend'
-import { sessionSentPrompts, useSentHistory } from './useSentHistory'
 import { useTakeCarriedDraft } from './useTakeCarriedDraft'
 import { useRequestedSend } from './useRequestedSend'
 import { PlaybooksChip } from './PlaybooksChip'
@@ -59,7 +61,7 @@ function ChatControls(p: ChatControlsProps): JSX.Element {
   const { chat, choices, text } = p
   // Before the chat runs, the choices made for its start show.
   const live = p.chatRunning ? chat : null
-  const { accounts } = useProviderInfo(use(AgentContext).provider).capabilities
+  const { accounts } = useCapabilities(use(AgentContext).provider)
   return (
     <>
       <CommandPalette
@@ -111,7 +113,7 @@ function hintFor(agent: string, chatMode: boolean, chatRunning: boolean, running
 
 /** Whether playbooks reach the pane's agent in the surface messages go to. */
 function useHasPlaybooks(chatMode: boolean): boolean {
-  const caps = useProviderInfo(use(AgentContext).provider).capabilities
+  const caps = useCapabilities(use(AgentContext).provider)
   return (chatMode ? caps.chat?.playbooks : caps.terminal?.playbooks) === true
 }
 
@@ -146,7 +148,8 @@ export function Composer({
   const choices = useChatChoices(chat, chatRunning, session.sessionId, running ? terminalModel : null)
   const loadSent = useCallback(() => sessionSentPrompts(session.sessionId), [session.sessionId])
   const history = useSentHistory(loadSent, editText)
-  const onSent = useCallback(() => { history.sent(text); editText(''); clear() }, [clear, history, editText, text])
+  const onSent = useCallback(() => { history.sent(text); editText(''); clear(); textSent(session.sessionId, text) }, [clear, history, editText, text, session.sessionId])
+  useTextSent(session.sessionId, useCallback((sent) => { setText((now) => (sent === null || now === sent ? '' : now)) }, []))
   const { sending, send } = useComposerSend({
     session, ptyId, running, onResume, onShowSession, chatMode, chat, chatRunning, choices, text, attachments, onSent, onSessionStarted,
   })

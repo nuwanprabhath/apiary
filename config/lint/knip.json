@@ -1,0 +1,41 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/main/index.ts",
+    "src/preload/index.ts",
+    "src/renderer/main.tsx",
+    "src/**/*.worker.ts",
+    "scripts/**/*.{mjs,ts}",
+    "tests/**/*.{ts,tsx}",
+    "eslint/*.js",
+    "*.config.{ts,js,cjs,mjs}",
+    "config/**/*.{ts,js,cjs}"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "scripts/**/*.{mjs,ts}",
+    "eslint/*.js"
+  ],
+  "ignore": [
+    "**/*.d.ts",
+    ".claude/**"
+  ],
+  "ignoreExportsUsedInFile": { "interface": true, "type": true },
+  "ignoreDependencies": [
+    "@fontsource/.*"
+  ],
+  "ignoreBinaries": [
+    "shellcheck",
+    "rsvg-convert",
+    "iconutil",
+    "vm_stat"
+  ],
+  "commitlint": { "config": ["config/lint/commitlint.config.js", "package.json"] },
+  "dependency-cruiser": { "config": ["config/lint/.dependency-cruiser.cjs"] },
+  "electron-builder": { "config": ["config/build/electron-builder.yml", "package.json"] },
+  "electron-vite": { "config": ["config/build/electron.vite.config.ts"] },
+  "markdownlint": { "config": ["config/lint/.markdownlint-cli2.jsonc"] },
+  "playwright": { "config": ["config/playwright/*.config.ts"] },
+  "stylelint": { "config": ["config/lint/.stylelintrc.json", "package.json"] },
+  "vitest": { "config": ["config/vitest/*.config.ts"] }
+}

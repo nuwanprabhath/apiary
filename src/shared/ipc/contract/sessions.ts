@@ -11,7 +11,7 @@ import {
 } from '../../domain/git'
 import type { RepoWebLocation } from '../../mentions/repoWebLocation'
 import type { ForgeRefDetails } from '../../domain/forgeRef'
-import type { ProjectNode, DiscoveredSession, ResumeConflict, NewSessionInfo, TreeChange } from '../../domain/session'
+import type { ProjectNode, DiscoveredSession, NotChecked, ResumeConflict, NewSessionInfo, TreeChange } from '../../domain/session'
 import type { TranscriptFindResult, TranscriptPage } from '../../domain/transcript'
 import type { BackgroundTaskModel, BackgroundTaskOutput } from '../../backgroundTasks'
 import type { BrowseView } from '../../domain/folders'
@@ -50,15 +50,19 @@ export const SESSIONS_IPC = {
    *  transcript beside the session's file; the renderer names only the session and the task. */
   backgroundTaskModel: invoke<[sessionId: SessionId, taskId: string], BackgroundTaskModel>('apiary:background-task-model', tuple(sessionIdArg, str)),
   checkConflict: invoke<[sessionId: SessionId], ResumeConflict | null>('apiary:check-conflict', tuple(sessionIdArg)),
+  /** The session's agent runs outside Apiary, or in one of its shell tabs, without saying which conversation it has open. */
+  mayBeOpenElsewhere: invoke<[sessionId: SessionId], boolean>('apiary:may-be-open-elsewhere', tuple(sessionIdArg)),
   /** Refused while a program Apiary does not own has the session open, unless `anyway` (the conflict dialog's Open anyway). */
   resume: invoke<[sessionId: SessionId, ptyId: PtyId | null, anyway?: boolean], void>('apiary:resume', tuple(sessionIdArg, nullable(ptyIdArg), opt(bool))),
   renameSession: invoke<[sessionId: SessionId, title: string], void>('apiary:rename-session', tuple(sessionIdArg, str)),
   renameTerminalInClaude: send<[ptyId: PtyId, title: string]>(
     'apiary:rename-terminal-in-claude', tuple(ptyIdArg, str),
   ),
-  removeSession: invoke<[sessionId: SessionId], void>('apiary:remove-session', tuple(sessionIdArg)),
-  moveSession: invoke<[sessionId: SessionId, targetProjectPath: string], void>(
-    'apiary:move-session', tuple(sessionIdArg, str),
+  /** Refused while the session runs. Null once removed; an answer when Apiary cannot tell whether it runs, and `anyway` was not said. */
+  removeSession: invoke<[sessionId: SessionId, anyway?: boolean], NotChecked | null>('apiary:remove-session', tuple(sessionIdArg, opt(bool))),
+  /** As `removeSession`. */
+  moveSession: invoke<[sessionId: SessionId, targetProjectPath: string, anyway?: boolean], NotChecked | null>(
+    'apiary:move-session', tuple(sessionIdArg, str, opt(bool)),
   ),
   newSessionInProject: invoke<[path: string, start?: SessionStart], NewSessionInfo>('apiary:new-session-in-project', tuple(str, sessionStartArg)),
   /** Asks for a folder with the native picker and starts a session there; null when cancelled. */

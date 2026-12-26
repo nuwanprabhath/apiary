@@ -55,8 +55,9 @@ export async function makeRemoteBridge(options: BridgeOptions): Promise<Bridge> 
   const world = await buildLoopbackWorld(options, { virtualContents: registry, router: windows })
   serving.useVsCode(world.vscode)
   const sent: { key: string; args: unknown[] }[] = []
+  const asked: string[] = []
   server.attachDispatcher({
-    invoke: (key, event, raw) => world.dispatcher.invoke(key, event, raw),
+    invoke: (key, event, raw) => { asked.push(key); return world.dispatcher.invoke(key, event, raw) },
     send: (key, event, raw) => { sent.push({ key, args: raw }); world.dispatcher.send(key, event, raw) },
   })
   await server.start()
@@ -72,6 +73,7 @@ export async function makeRemoteBridge(options: BridgeOptions): Promise<Bridge> 
     remote: {
       unavailable: UNAVAILABLE,
       sentToWorkMachine: () => [...sent],
+      askedOfWorkMachine: () => [...asked],
       homeVsCode: { setPath: (path) => { homeVsCode.path = path }, launched: homeVsCode.launched },
     },
     cleanup: async () => {

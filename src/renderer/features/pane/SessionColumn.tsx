@@ -23,7 +23,6 @@ import { BorderGlow } from '../../ui/BorderGlow'
 import { PaneRail } from './PaneRail'
 import { usePaneActivity } from '../../state/activeTabsStore'
 
-
 interface Props {
   column: Column
   bottomHeight: number

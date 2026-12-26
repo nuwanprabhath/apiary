@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { REGENT_KIND } from '@shared/domain/residents'
-import type { ResidentConfig } from '@shared/domain/residents'
+import type { ResidentConfig, ResidentStatus } from '@shared/domain/residents'
 import { MAIN_ACCOUNT_ID } from '@shared/domain/accounts'
 import { asAccountId } from '@shared/domain/ids'
 import { renderApp } from './renderApp'
 import { until } from './helpers'
 import type { FakeApiary } from './fakeApiary'
-import { deskConfig, withDeskFields } from './residentFixtures'
+import { deskConfig, regentStatus, withDeskFields } from './residentFixtures'
 import { must } from './must'
 
 /** Settings → Residents: adding Regent, the card's fields saved through the settings write, and the confirms. */
@@ -104,9 +104,29 @@ describe('Settings → Residents', () => {
     expect(el('resident-digest-regent')?.textContent).toContain('Not started yet')
     fake.emit('residentsChanged', [{
       id: 'regent', kind: REGENT_KIND, name: 'Regent', enabled: true, state: 'working', activity: null, phase: null, progress: null, onDuty: true,
-      appearance: { glyph: 'bee', palette: 'gold', animation: 'halo' }, digest: { done: 612, total: 840 }, digestPaused: null, attention: null, pending: null, permissions: [], quickActions: [], setupNeeded: null, hasTickets: false, cycle: null, refusals: [],
+      appearance: { glyph: 'bee', palette: 'gold', animation: 'halo' }, digest: { done: 612, total: 840 }, digestPaused: null, usageGap: null, attention: null, pending: null, permissions: [], quickActions: [], setupNeeded: null, hasTickets: false, cycle: null, refusals: [],
     }])
     await until(() => (el('resident-digest-regent')?.textContent ?? '').includes('Digested 612 of 840 sessions'))
+  })
+
+  it('says that it cannot pause while there is no usage reading, and what to do', async () => {
+    const pause = (): string => el('resident-usage-gap-regent')?.textContent ?? ''
+    const fake = await openResidents([regent])
+    const say = (usageGap: ResidentStatus['usageGap']): void => { fake.emit('residentsChanged', [{ ...regentStatus('idle'), usageGap }]) }
+    expect(pause()).toBe('')
+    say('too-old')
+    await until(() => pause() === 'Claude Code is too old to report usage, so this never pauses until you run claude update in a terminal.')
+    say('held')
+    await until(() => pause().includes('until you allow it in Settings → Privacy.'))
+    say(null)
+    await until(() => pause() === '')
+  })
+
+  it('says nothing of it to someone who chose Never', async () => {
+    const fake = await openResidents([{ ...regent, pauseAboveUsagePercent: 0 }])
+    fake.emit('residentsChanged', [{ ...regentStatus('idle'), usageGap: 'too-old', digest: { done: 1, total: 2 } }])
+    await until(() => (el('resident-digest-regent')?.textContent ?? '').includes('Digested 1 of 2'))
+    expect(el('resident-usage-gap-regent')).toBeNull()
   })
 
   it('Re-digest asks to confirm', async () => {

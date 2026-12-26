@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { renderApp } from './renderApp'
-import { openBySearch, sidebarSession, box, until } from './helpers'
+import { openAgentChat } from './agentWorld'
+import { openBySearch, ptyWrites, sidebarSession, box, stays, until } from './helpers'
 import { FIXTURE_SESSIONS } from './fakeApiary'
 
 const open = async (): Promise<Awaited<ReturnType<typeof renderApp>>> => {
@@ -10,6 +11,8 @@ const open = async (): Promise<Awaited<ReturnType<typeof renderApp>>> => {
   await expect.element(page.getByTestId('view-toggle')).toBeVisible()
   return app
 }
+
+const inTerminal = (): boolean => document.querySelector('[data-testid="terminal-session"]')?.contains(document.activeElement) === true
 
 describe('the Chat | Terminal toggle', () => {
   it('replaces the path row and the resume bar: the folder is in the title tooltip', async () => {
@@ -32,6 +35,36 @@ describe('the Chat | Terminal toggle', () => {
     await expect.element(page.getByTestId('view-transcript')).toHaveAttribute('data-active', 'true')
     await userEvent.click(page.getByTestId('view-terminal'))
     await expect.element(page.getByTestId('view-terminal')).toHaveAttribute('data-active', 'true')
+  })
+
+  it('Terminal gives the terminal the keyboard, when it starts one and when it only shows it', async () => {
+    const { fake } = await open()
+    await userEvent.click(page.getByTestId('resume-button'))
+    await until(inTerminal)
+    await userEvent.keyboard('a')
+    await until(() => ptyWrites(fake).includes('a'))
+    await userEvent.click(page.getByTestId('view-transcript'))
+    await until(() => !inTerminal())
+    await userEvent.click(page.getByTestId('view-terminal'))
+    await until(inTerminal)
+    // Already in front: the click still asks for it.
+    await userEvent.click(page.getByTestId('view-terminal'))
+    await until(inTerminal)
+    await userEvent.keyboard('b')
+    await until(() => ptyWrites(fake).includes('b'))
+    expect(ptyWrites(fake).filter((w) => w === 'a' || w === 'b')).toEqual(['a', 'b'])
+  })
+
+  it('a terminal that comes to the front by itself takes no focus', async () => {
+    const { play } = await openAgentChat({ provider: 'claude' })
+    play({ status: 'busy', turnStartedAt: Date.now() })
+    await userEvent.click(page.getByTestId('resume-button'))
+    await expect.element(page.getByTestId('resume-button')).toMatchTextContent('Terminal…')
+    // Claude finishes, and the switch that waited for it happens.
+    play({ status: 'idle', turnStartedAt: null })
+    await expect.element(page.getByTestId('view-terminal')).toHaveAttribute('data-active', 'true')
+    await expect.element(page.getByTestId('terminal-session')).toBeVisible()
+    await stays(() => !inTerminal(), 300, 'the terminal to leave the focus alone')
   })
 
   it('is two real buttons a keyboard can reach and press', async () => {

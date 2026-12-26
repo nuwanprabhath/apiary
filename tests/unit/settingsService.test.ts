@@ -33,10 +33,10 @@ describe('SettingsService', () => {
 
   it('patch updates the in-memory copy and persists it', () => {
     const service = new SettingsService(file())
-    service.patch({ claudeBin: '/opt/claude' })
-    expect(service.get().claudeBin).toBe('/opt/claude')
-    const onDisk = JSON.parse(readFileSync(file(), 'utf8')) as { claudeBin: string }
-    expect(onDisk.claudeBin).toBe('/opt/claude')
+    service.patch({ updateSkippedVersion: '9.9.9' })
+    expect(service.get().updateSkippedVersion).toBe('9.9.9')
+    const onDisk = JSON.parse(readFileSync(file(), 'utf8')) as { updateSkippedVersion: string }
+    expect(onDisk.updateSkippedVersion).toBe('9.9.9')
   })
 
   it('applyPayload treats a missing field as unchanged, never as off', () => {

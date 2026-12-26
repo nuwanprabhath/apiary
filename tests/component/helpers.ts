@@ -81,6 +81,15 @@ export async function clickRowAction(title: string, testId: string): Promise<voi
   }
 }
 
+/**
+ * Clicks a pet where it stands. Pets walk of their own accord, and with their transitions off
+ * (setup.ts) a walk is a jump: never click one with `force`, which skips Playwright's check that the
+ * press lands on the pet, and the click goes to the bare status bar.
+ */
+export function clickPet(button: 'left' | 'right' = 'left'): Promise<void> {
+  return userEvent.click(page.getByTestId('pet'), { button })
+}
+
 /** The element's box, as `getBoundingClientRect` reports it — for the geometry checks. */
 export function box(locator: Locator): DOMRect {
   return locator.element().getBoundingClientRect()
@@ -152,3 +161,19 @@ export async function openClaudeTerminal(fake: FakeApiary): Promise<string> {
 
 /** The text each `ptyWrite` sent to the pty, in order. */
 export const ptyWrites = (fake: FakeApiary): string[] => fake.callsTo('ptyWrite').map((args) => args[1] as string)
+
+/** Opens the menu of the "+" on the sidebar folder labelled so. */
+export async function openFolderPlus(label: string): Promise<void> {
+  const plus = (): HTMLElement | null => [...document.querySelectorAll<HTMLElement>('[data-testid="project-toggle"]')]
+    .find((t) => t.querySelector('.project-label')?.textContent === label)
+    ?.closest('[data-testid="project-group"]')?.querySelector<HTMLElement>('[data-testid="new-session-button"]') ?? null
+  await until(() => plus()?.getAttribute('aria-haspopup') === 'menu')
+  await userEvent.click(must(plus()))
+  await expect.element(page.getByTestId('new-in-folder-menu')).toBeVisible()
+}
+
+export async function openWorktreeDialog(label: string): Promise<void> {
+  await openFolderPlus(label)
+  await userEvent.click(page.getByRole('menuitem', { name: 'New worktree…' }))
+  await expect.element(page.getByTestId('new-worktree-dialog')).toBeVisible()
+}

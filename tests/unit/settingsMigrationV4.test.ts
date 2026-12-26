@@ -9,14 +9,13 @@ const v3 = (extra: Record<string, unknown>): Partial<AppSettings> => ({ schemaVe
 
 describe('settings v4: strict privacy mode', () => {
   it('a fresh install is strict with no consents', () => {
-    expect(SETTINGS_VERSION).toBe(4)
     expect(DEFAULT_SETTINGS.gdprStrictMode).toBe(true)
     expect(DEFAULT_SETTINGS.privacyConsents).toEqual({})
   })
 
   it('a v3 file with nothing switched on becomes strict, keeping only the GitLab plugin it had by default', () => {
     const out = migrateSettings(v3({}), NOW)
-    expect(out).toMatchObject({ gdprStrictMode: true, schemaVersion: 4 })
+    expect(out).toMatchObject({ gdprStrictMode: true, schemaVersion: SETTINGS_VERSION })
     expect(out.privacyConsents).toEqual({ gitlabLookups: { source: 'migrated', grantedAt: NOW } })
   })
 
@@ -54,8 +53,8 @@ describe('settings v4: strict privacy mode', () => {
     expect(out.privacyConsents?.residentCycles).toEqual({ source: 'migrated', grantedAt: NOW })
   })
 
-  it('a v4 file is left alone', () => {
+  it('a v4 file keeps its strict mode and is given no consent', () => {
     const raw = { schemaVersion: 4, gdprStrictMode: false } as Partial<AppSettings>
-    expect(migrateSettings(raw, NOW)).toBe(raw)
+    expect(migrateSettings(raw, NOW)).toEqual({ ...raw, schemaVersion: SETTINGS_VERSION })
   })
 })

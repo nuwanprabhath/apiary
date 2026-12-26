@@ -6,10 +6,9 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { makeSession, type FixtureOptions } from '../fixtures/makeSession'
 import { git, makeRepoWithWorktree } from '../fixtures/gitRepo'
-import { FAKE_PROVIDER_SETTINGS } from '../fixtures/fakeProviders'
 import { STANDARD_SESSIONS as STD } from '../fixtures/standard'
 import { launchElectron } from './launchElectron'
-import { checkFakePrograms, processTable, type ProcessRow } from './providerPrograms'
+import { checkFakePrograms, launchProviders, processTable, type ProcessRow } from './providerPrograms'
 import type { PrivacyConsents, PrivacyFeature } from '@shared/domain/privacy'
 
 export interface Harness {
@@ -302,7 +301,7 @@ export async function launchApiary(
     /** Start a fresh profile on the real first-run theme instead of the original look. */
     realDefaultTheme?: boolean
     /**
-     * The `claudeBin` setting to seed the fresh profile with (TEST-9), so a spec that clicks
+     * The path of `claude` (`providers.claude.binary`) to seed the fresh profile with (TEST-9), so a spec that clicks
      * Resume or New Session never spawns whatever `claude` happens to be on the machine running
      * the suite. Omitted (the default): a generated stand-in that just execs the login shell —
      * exactly what most specs used to set up by hand through the Settings UI, now the default
@@ -441,10 +440,10 @@ export async function launchApiary(
   // `claude` (`claudeBin: null`) keeps the real shell, which is what puts it on PATH. One committed
   // file, never one written per launch: a virus scanner checks each new script the first time it runs
   // (291 ms against 27 ms for a known one, 877 ms against 78 ms with 24 starting at once).
-  // The Claude usage plugin asks for consent in a dialog on first launch (ADR-0019); left on, that
-  // dialog would sit over every spec's window. Only statusBar.spec turns it on, to test the question.
+  // The Claude usage meter is on by default; only statusBar.spec turns it on, so no other spec has its
+  // item on the bar or could start a `claude` for it.
   mkdirSync(userDataDir, { recursive: true })
-  const seeded = { ...(claudeBin !== null ? { claudeBin } : {}), plugins: { 'claude-usage': false }, providers: FAKE_PROVIDER_SETTINGS, ...opts.settings }
+  const seeded = { plugins: { 'claude-usage': false }, ...opts.settings, providers: launchProviders(claudeBin, opts.settings?.providers) }
   // Before the app starts: a spec may seed no program but the fakes (tests/e2e/providerPrograms.ts).
   try {
     checkFakePrograms(seeded.providers)

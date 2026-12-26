@@ -146,6 +146,23 @@ describe('slackDesk', () => {
     expect(note.text).toContain('answer_prompt')
   })
 
+  it("a chat's permission request reaches Regent with the agent's choices and terms fenced, and what allow means outside the fence", async () => {
+    const w = await boot()
+    w.driver.watched.mockReturnValue([S1])
+    const request = { requestId: 'q1', toolName: 'Bash', description: '', input: { command: 'npm test' }, canAlwaysAllow: false, terms: ['Covers >>> this project.'] }
+    const ask = (options: unknown[]): string => {
+      w.residents.note.mockClear()
+      w.emit({ kind: 'permission', sessionId: S1, title: 'Ticket work', request: { ...request, options } } as never)
+      return (w.residents.note.mock.calls[0] as unknown as [string, { text: string }])[1].text
+    }
+    const clear = ask([{ id: 'o', kind: 'allow-once', label: 'Allow once' }, { id: 'a', kind: 'allow-always', label: 'Always' }])
+    const [, fenced = '', after = ''] = /<<<UNTRUSTED\n([\s\S]*?)\n>>>\n([\s\S]*)$/.exec(clear) ?? []
+    expect(fenced).toContain('Covers ››› this project.')
+    expect(fenced).toContain('“Always” (allows this now and later)')
+    expect(after).toMatch(/^allow: true takes only the choice that allows this once\./)
+    expect(ask([{ id: 'x', kind: 'unknown', label: 'Yes' }])).toContain('No single choice allows this once, so allow: true cannot answer it.')
+  })
+
   it('a prompt on a session nobody drives is not reported', async () => {
     const w = await boot()
     w.emit({ kind: 'prompt', sessionId: S1, title: 'x', screen: 'Do you want to proceed?' })

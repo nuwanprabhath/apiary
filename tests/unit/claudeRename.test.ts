@@ -5,6 +5,7 @@ import { composerIsEmpty, sanitizeTitle, renameInClaude, renameTerminalInClaude,
 import { log } from '../../src/main/log/logger'
 import { renderScreen } from '../../src/main/pty/screen'
 import type { PtySessionInfo } from '@shared/api'
+import { capabilitiesOf } from '@shared/providers'
 
 /**
  * Typing `/rename` into a user's terminal is only acceptable when it cannot disturb anything. The
@@ -58,7 +59,7 @@ describe('renameInClaude', () => {
       sessions: () => ({ 'new:a': info({ status }) }),
       screen: () => idleScreen,
       write: (_id, d) => { written.push(d) },
-      isAlive: () => true, providerOf: () => 'claude',
+      isAlive: () => true, providerOf: () => 'claude', capabilities: capabilitiesOf,
       sleep: async () => { polls += 1; if (polls === 3) status = atPrompt },
     }, 's1', 'fork: Parent', 10_000, 10)
     expect(outcome).toBe('renamed')
@@ -72,7 +73,7 @@ describe('renameInClaude', () => {
       sessions: () => ({ p: info() }),
       screen: () => promptScreen,
       write: (_id, d) => { written.push(d) },
-      isAlive: () => true, providerOf: () => 'claude',
+      isAlive: () => true, providerOf: () => 'claude', capabilities: capabilitiesOf,
       sleep: async () => {},
     }, 's1', 'New name', 50, 10)
     expect(outcome).toBe('never-idle')
@@ -82,7 +83,7 @@ describe('renameInClaude', () => {
   it('does nothing for a session with no terminal running', async () => {
     const outcome = await renameInClaude({
       sessions: () => ({ p: info({ sessionId: 'other' }) }),
-      screen: () => '', write: () => { throw new Error('must not type') }, isAlive: () => true, providerOf: () => 'claude',
+      screen: () => '', write: () => { throw new Error('must not type') }, isAlive: () => true, providerOf: () => 'claude', capabilities: capabilitiesOf,
     }, 's1', 'New name')
     expect(outcome).toBe('not-running')
   })
@@ -101,7 +102,7 @@ describe('renameTerminalInClaude', () => {
       sessions: () => forkPty,
       screen: () => idleScreen,
       write: (id, d) => { written.push([id, d]) },
-      isAlive: () => true, providerOf: () => 'claude',
+      isAlive: () => true, providerOf: () => 'claude', capabilities: capabilitiesOf,
       sleep: async () => {},
     }, 'new:4c870d2d', 'paratoo allure setup stage fixes', 50, 10)
     expect(outcome).toBe('renamed')
@@ -111,7 +112,7 @@ describe('renameTerminalInClaude', () => {
   it('does nothing for a terminal Claude has reported no session for', async () => {
     const outcome = await renameTerminalInClaude({
       sessions: () => ({}),
-      screen: () => '', write: () => { throw new Error('must not type') }, isAlive: () => true, providerOf: () => 'claude',
+      screen: () => '', write: () => { throw new Error('must not type') }, isAlive: () => true, providerOf: () => 'claude', capabilities: capabilitiesOf,
     }, 'new:unknown', 'Name')
     expect(outcome).toBe('not-running')
   })
@@ -120,7 +121,7 @@ describe('renameTerminalInClaude', () => {
 describe('a terminal of a provider that cannot be renamed', () => {
   const deps = (written: string[]): RenameDeps => ({
     sessions: () => ({ 'new:a': { sessionId: 's1', name: 'n', nameIsUser: false, status: 'idle' } }),
-    providerOf: () => 'antigravity',
+    providerOf: () => 'antigravity', capabilities: capabilitiesOf,
     screen: () => `${'─'.repeat(20)}\n❯ `,
     write: (_id, data) => { written.push(data) },
     isAlive: () => true,

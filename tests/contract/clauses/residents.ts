@@ -10,7 +10,7 @@ const ANSWER = { timeout: 15_000, interval: 100 }
 
 export function defineResidentsClauses(ctx: Ctx): void {
   /**
-   * Saves only `residents`. A whole settings object would carry `claudeBin: null` and point the
+   * Saves only `residents`. A whole settings object would carry a null path for claude and point the
    * loopback's claude back at the real one on PATH.
    */
   const saveResidents = async (residents: ResidentConfig[]): Promise<void> => {

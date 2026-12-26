@@ -84,6 +84,7 @@ describe('the release pipeline', () => {
 
   it('CI, which runs npm packages, sees no secret and no write token', () => {
     expect(text('ci.yml')).not.toMatch(/secrets\.|: write/)
+    expect(text('selected-tests.yml')).not.toMatch(/secrets\.|: write/)
     expect(text('mac.yml')).not.toMatch(/secrets\./)
     const writers = Object.entries(mac).filter(([, job]) => Object.values(job.permissions ?? {}).includes('write'))
     expect(writers.map(([name]) => name)).toEqual(['spare'])

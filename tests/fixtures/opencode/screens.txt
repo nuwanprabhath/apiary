@@ -1,0 +1,38 @@
+Hand-written: the words are from OpenCode's source at v2.6.7, so is the message box's lower edge; other places are guessed. No screen of it was recorded.
+=== idle
+  Run the tests
+
+  I will run them now.
+
+┃ 
+┃  Build  Claude Sonnet 5.5
+╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  ctrl+p commands
+=== working
+  Run the tests
+
+  I will run them now.
+
+┃ 
+┃  Build  Claude Sonnet 5.5
+╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  ■■■  esc interrupt      ctrl+p commands
+=== permission
+  Run the tests
+
+  I will run them now.
+
+┃ △ Permission required
+┃   # npm ci
+┃
+┃  Allow once   Always allow   Reject      ⇆ select  enter confirm
+=== question
+  Run the tests
+
+  I will run them now.
+
+┃  Which package manager?
+┃  1. Bun
+┃  2. npm
+┃
+┃  ↑↓ select  enter submit  esc dismiss

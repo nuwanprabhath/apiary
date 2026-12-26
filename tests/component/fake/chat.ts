@@ -12,9 +12,12 @@ import type { ApiaryApi } from '@shared/api'
 import { chatActivity, type ActivityStatus } from '@shared/activity'
 import { chatPush } from '@shared/chatPush'
 import { emptyChatState, type ChatElicitation, type ChatState } from '@shared/domain/chat'
+import { asSessionId, type ProviderId } from '@shared/domain/ids'
 import type { McpAnswer, McpServer } from '@shared/domain/mcp'
-import { OPEN_ELSEWHERE } from './sessions'
-import type { Env } from './state'
+import { pickRefusal } from '@shared/providers/accepts'
+import { agentOf, notFoundText, providersStateOf, requireEnabled } from './providers'
+import { openElsewhere } from './sessions'
+import type { Env, FakeChats, FakeSession } from './state'
 
 type ChatApi = Pick<ApiaryApi,
   | 'chatState' | 'chatStart' | 'chatSend' | 'chatAside' | 'chatSendNow' | 'chatInterrupt' | 'chatRespond' | 'chatElicitationAnswer' | 'chatSetPermissionMode' | 'chatSetModel'
@@ -29,7 +32,7 @@ const ELICIT_ME: ChatElicitation = {
 /** How long the background task runs: as long as the fixture's `sleep 1`. */
 const BACKGROUND_TASK_MS = 1000
 
-export function chatApi(env: Env): ChatApi {
+export function chatArea(env: Env): { api: ChatApi; chats: FakeChats } {
   const { state, emit } = env
   /** The last lifecycle announced per session (`status|previousSessionId`), so repeats are not. */
   const announced = new Map<string, string>()
@@ -82,6 +85,11 @@ export function chatApi(env: Env): ChatApi {
     if (c === undefined || c.status === 'exited') throw new Error('This session is not running as a chat')
     return c
   }
+  /** As main does: a model or an effort the agent does not take is refused before anything changes. */
+  const refusePick = (provider: ProviderId, picked: Parameters<typeof pickRefusal>[2], models: ChatState['models']): void => {
+    const refusal = pickRefusal(providersStateOf(state).providers, provider, picked, models)
+    if (refusal !== null) throw new Error(refusal)
+  }
   /** The turn a background-task message ends with: idle, the task still in flight, the task gone a
    *  moment later (a "long" one only when stopped). */
   const endTurnWithBackgroundTask = (id: string, hold: 'long' | 'held' | null): void => {
@@ -104,16 +112,41 @@ export function chatApi(env: Env): ChatApi {
   }
   const held: (() => void)[] = []
 
-  return {
+  /** New Claude chats nothing was said in yet: claude writes a session's file from its first message. */
+  const unwritten = new Map<string, FakeSession>()
+  const list = (session: FakeSession): void => {
+    state.sessions.push(session)
+    state.imported.add(session.sessionId)
+    emit('treeChanged', { sessions: null })
+  }
+  const written = (id: string, said: string): void => {
+    const session = unwritten.get(id)
+    if (session === undefined) return
+    unwritten.delete(id)
+    list({ ...session, title: session.title === '' ? said : session.title })
+  }
+
+  const api: ChatApi = {
     chatState: async (id) => state.chats.get(id) ?? null,
-    chatStart: async (id) => {
+    chatStart: async (id, opts) => {
       const existing = state.chats.get(id)
       if (existing !== undefined && existing.status !== 'exited') return existing
       const session = env.find(id)
       if (session === undefined) throw new Error('Unknown session.')
+      const provider = agentOf(session)
+      requireEnabled(state, provider)
+      refusePick(provider, opts, null)
       if (session.cwdExists === false) throw new Error(`The folder for this session no longer exists: ${session.projectPath}`)
-      if (session.isLive === true && !state.openedBeside.has(id)) throw new Error(OPEN_ELSEWHERE)
-      const started: ChatState = { ...emptyChatState(id), status: 'idle' }
+      if (session.isLive === true && !state.openedBeside.has(id)) throw new Error(openElsewhere(session))
+      if (state.programs[provider].readiness === 'not-found') {
+        const starting = emptyChatState(id, provider)
+        setChat({ ...starting, status: 'exited', error: notFoundText(provider), errorCode: 'program-not-found' })
+        return starting
+      }
+      // As main: what the last chat never gave its program goes out now, and what may have been read stays in doubt.
+      const queued = (existing?.queued ?? []).map(({ left, ...q }) => (left === 'unsure' ? { ...q, left } : q))
+      const sending = queued.some((q) => !('left' in q))
+      const started: ChatState = { ...emptyChatState(id, provider), status: sending ? 'busy' : 'idle', turnStartedAt: sending ? Date.now() : null, queued }
       setChat(started)
       return started
     },
@@ -121,9 +154,11 @@ export function chatApi(env: Env): ChatApi {
       // The fixture's control message: the held tasks' own turns end idle, so the chat ends idle.
       if (text === '/report-back') { for (const finish of held.splice(0)) finish(); return }
       const c = running(id)
+      requireEnabled(state, c.provider)
+      written(id, text)
       setChat({
         ...c, status: 'busy', error: null, turnStartedAt: c.turnStartedAt ?? Date.now(),
-        queued: [...c.queued, { id: `queued-${String(c.queued.length + 1)}`, text, sentAt: Date.now() }],
+        queued: [...c.queued.filter((q) => q.left === undefined || q.text !== text), { id: `queued-${String(c.queued.length + 1)}`, text, sentAt: Date.now() }],
       })
       // As the fixture does: an MCP server's form, which waits for its answer.
       if (text === 'elicit me') setChat({ ...running(id), elicitations: [ELICIT_ME] })
@@ -151,8 +186,16 @@ export function chatApi(env: Env): ChatApi {
       setChat({ ...c, elicitations: c.elicitations.filter((e) => e.requestId !== requestId), status: 'idle', turnStartedAt: null, queued: [] })
     },
     chatSetPermissionMode: async (id, permissionMode) => { setChat({ ...running(id), permissionMode }) },
-    chatSetModel: async (id, model) => { setChat({ ...running(id), model }) },
-    chatSetEffort: async (id, effort) => { setChat({ ...running(id), effort }) },
+    chatSetModel: async (id, model) => {
+      const c = running(id)
+      refusePick(c.provider, { model }, c.models)
+      setChat({ ...c, model })
+    },
+    chatSetEffort: async (id, effort) => {
+      const c = running(id)
+      refusePick(c.provider, { effort }, c.models)
+      setChat({ ...c, effort })
+    },
     // As main does with fake-claude-chat.mjs's two servers: a chat must run; an action changes the
     // server and the answer is every server after it; claude's own reasons are the refusals.
     chatMcp: async (id, request) => {
@@ -205,4 +248,25 @@ export function chatApi(env: Env): ChatApi {
     chatAttach: (id) => { state.chatAttached.add(id); owedWhole.add(id) },
     chatDetach: (id) => { state.chatAttached.delete(id); owedWhole.delete(id); sweep() },
   }
+
+  const chats: FakeChats = {
+    open: (session) => {
+      const provider = agentOf(session)
+      if (provider === 'claude') unwritten.set(session.sessionId, session)
+      else list({ ...session, title: `New ${provider} session` })
+      setChat({ ...emptyChatState(asSessionId(session.sessionId), provider), status: 'idle' })
+    },
+    link: (id, patch) => {
+      const session = unwritten.get(id) ?? env.find(id)
+      if (session !== undefined) Object.assign(session, patch)
+    },
+    take: (id, text) => { written(id, text) },
+    busy: (id) => {
+      const c = state.chats.get(id)
+      if (c === undefined || c.status === 'exited') return state.terminalBusy.get(id)?.busy === true
+      return c.status === 'busy' || c.permissions.length > 0 || c.elicitations.length > 0
+    },
+    stop: (id) => api.chatStop(asSessionId(id)),
+  }
+  return { api, chats }
 }

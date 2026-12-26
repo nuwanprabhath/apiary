@@ -82,6 +82,18 @@ describe('classifyActivity', () => {
     expect(classifyActivity(TRUST_PROMPT, now - 30_000, now, true)).toBe('waiting')
   })
 
+  it('is waiting at a plan approval that names no key to cancel, and not at prose with its words', () => {
+    const plan = ['Would you like to proceed?', '', '  1. Yes, and auto-accept edits', '❯ 2. Yes, manually approve edits', '  3. No, keep planning'].join('\n')
+    const prose = ['⏺ Would you like to proceed?', RULE, '❯ ', RULE, '  ⏸ manual mode on'].join('\n')
+    expect(classifyActivity(plan, now - 30_000, now, true)).toBe('waiting')
+    expect(classifyActivity(prose, now - 30_000, now, true)).toBe('idle')
+  })
+
+  it('is not waiting because a sentence says what Enter does', () => {
+    const prose = ['⏺ Then press enter to confirm.', RULE, '❯ ', RULE].join('\n')
+    expect(classifyActivity(prose, now - 30_000, now, true)).toBe('idle')
+  })
+
   it('stays waiting while a prompt box repaints its own footer', () => {
     // A prompt is not a still image: Claude keeps redrawing its hint line and counters while it
     // waits. Recency must not outrank the prompt, or the dot alternates between blue and amber for

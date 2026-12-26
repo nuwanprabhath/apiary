@@ -75,6 +75,8 @@ export function fakeSlack(o: { now?: () => number } = {}): FakeSlack {
 
   return {
     channel, owner,
+    close: () => {},
+    open: () => {},
     ownerSays: (text, opts = {}) => add({
       ts: stamp(opts.agoMs), thread: opts.thread ?? null, user: owner, botId: null, subtype: opts.subtype ?? null, text, files: attach(opts.files),
     }),

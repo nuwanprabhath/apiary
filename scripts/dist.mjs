@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Runs electron-builder scoped to the host machine's own architecture.
 //
-// electron-builder.yml declares both arm64 and x64 for the mac dmg target, but building a
+// config/build/electron-builder.yml declares both arm64 and x64 for the mac dmg target, but building a
 // *foreign* arch needs @electron/rebuild to cross-compile native modules (better-sqlite3,
 // node-pty), which pulls in node-gyp's Python toolchain. So `npm run dist` builds the host arch
 // only; the other mac arch is an opt-in first CLI arg (`node scripts/dist.mjs arm64` / `x64`, as
 // `dist:mac:arm64` / `dist:mac:x64` do). `dist:mac:all` / `dist:linux` bypass this script.
 //
-// electron-builder always auto-discovers `electron-builder.yml` and deep-merges a programmatic
-// config into it, concatenating arrays, so a narrowed `mac.target[].arch` would be unioned back
+// electron-builder always reads its own config (package.json's `build` extends ours) and
+// deep-merges a programmatic config into it, concatenating arrays, so a narrowed `mac.target[].arch` would be unioned back
 // with `[arm64, x64]`. The narrowed config is written to its own temp file and passed as
 // `--config`, which electron-builder reads alone.
 import { lstatSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -24,7 +24,7 @@ if (lstatSync('node_modules').isSymbolicLink()) {
   process.exit(1);
 }
 
-const config = load(readFileSync('electron-builder.yml', 'utf8'));
+const config = load(readFileSync('config/build/electron-builder.yml', 'utf8'));
 
 if (process.platform === 'darwin') {
   const requestedArch = process.argv[2] ?? process.arch;
@@ -49,7 +49,7 @@ let result;
 try {
   // --publish never: electron-builder auto-publishes to GitHub Releases on its own whenever a
   // git tag is checked out, and fails without a GH_TOKEN — see the comment in
-  // electron-builder.yml for why this is a CLI flag rather than a `publish: never` config key.
+  // config/build/electron-builder.yml for why this is a CLI flag rather than a `publish: never` config key.
   result = spawnSync('npx', ['electron-builder', '--config', cfgPath, '--publish', 'never'], { stdio: 'inherit' });
 } finally {
   rmSync(dir, { recursive: true, force: true });

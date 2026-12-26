@@ -55,7 +55,7 @@ describe("a remote channel's handler never acts on the work machine's screen", (
 // remote window reaches the work machine's; the folder picker needs the work machine's screen.
 describe('what follows the window to the work machine', () => {
   const remote = [
-    'statusBarItems', 'statusBarRefresh', 'statusBarPanel', 'statusBarConsent', 'statusBarChanged',
+    'statusBarItems', 'statusBarRefresh', 'statusBarPanel', 'statusBarChanged',
     'residentsList', 'residentsChanged', 'residentsAdd', 'residentHistory', 'residentMessage', 'residentSend',
     'residentStop', 'residentClear', 'residentRestart','residentRedigest', 'residentPermissionAnswer', 'residentQuickAction',
     'residentSeen', 'residentKinds', 'residentTickets', 'residentTicketAction', 'residentUseBrowsedFolder', 'openSessionRequested',

@@ -1,19 +1,12 @@
-import { createContext, use } from 'react'
 import { applyChatPush } from '@shared/chatPush'
-import type { ChatDecision, ChatEffort, ChatElicitationAnswer, ChatLifecycle, ChatModel, ChatPermissionMode, ChatPush, ChatState, TerminalBusy } from '@shared/domain/chat'
+import type { ChatDecision, ChatElicitationAnswer, ChatLifecycle, ChatModel, ChatPermissionMode, ChatPush, ChatState, TerminalBusy, EffortId } from '@shared/domain/chat'
 import { asSessionId, type SessionId } from '@shared/domain/ids'
+import { agentText } from '@shared/providers'
 import { createKeyedIpcStore } from './createIpcStore'
 import { charsIn, holdsMemory } from './heldMemory'
 import { cancelPendingSwitch } from './accountSwitch'
 import { surface } from './policy'
 import { onRemoteReconnected } from './remote'
-
-/** A context, not a prop: threading it through the memoised `SessionColumn` would add a prop for one boolean. */
-export const ChatModeContext = createContext(false)
-
-export function useChatMode(): boolean {
-  return use(ChatModeContext)
-}
 
 /*
  * Every session's chat-mode state as main last reported it, null when it never ran as a chat.
@@ -90,7 +83,7 @@ export function useChat(sessionId: SessionId | ''): ChatState | null {
 
 // -- Commands. The composer awaits `startChat`/`sendChat`; the controls beside it surface a failure and return nothing.
 
-export interface ChatStartOptions { takeOver: boolean; model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort }
+export interface ChatStartOptions { takeOver: boolean; model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: EffortId }
 export const startChat = (sessionId: SessionId, options: ChatStartOptions): Promise<ChatState> => window.apiary.chatStart(sessionId, options)
 export function sendChat(sessionId: SessionId, text: string): Promise<void> {
   // A switch waiting for this reply to end is dropped.
@@ -104,14 +97,19 @@ export function peekChat(sessionId: SessionId): ChatState | null {
 }
 export const terminalBusy = (sessionId: SessionId): Promise<TerminalBusy> => window.apiary.terminalBusy(sessionId)
 
+function chatAgent(sessionId: SessionId): string {
+  const provider = peekChat(sessionId)?.provider
+  return provider === undefined ? 'the agent' : agentText(provider).label
+}
+
 export function interruptChat(sessionId: SessionId): void {
-  surface(window.apiary.chatInterrupt(sessionId), 'Could not stop Claude')
+  surface(window.apiary.chatInterrupt(sessionId), `Could not stop ${chatAgent(sessionId)}`)
 }
 export function sendChatNow(sessionId: SessionId, queuedId: string): void {
   surface(window.apiary.chatSendNow(sessionId, queuedId), 'Could not send that message now')
 }
 export function answerChatRequest(sessionId: SessionId, requestId: string, decision: ChatDecision): void {
-  surface(window.apiary.chatRespond(sessionId, requestId, decision), 'Could not answer Claude')
+  surface(window.apiary.chatRespond(sessionId, requestId, decision), `Could not answer ${chatAgent(sessionId)}`)
 }
 export function answerChatElicitation(sessionId: SessionId, requestId: string, answer: ChatElicitationAnswer): void {
   surface(window.apiary.chatElicitationAnswer(sessionId, requestId, answer), 'Could not answer the form')
@@ -126,7 +124,7 @@ export function setChatModel(sessionId: SessionId, model: ChatModel): void {
 export function stopChatTask(sessionId: SessionId, taskId: string): void {
   surface(window.apiary.chatStopTask(sessionId, taskId), 'Could not stop that task')
 }
-export function setChatEffort(sessionId: SessionId, effort: ChatEffort): void {
+export function setChatEffort(sessionId: SessionId, effort: EffortId): void {
   surface(window.apiary.chatSetEffort(sessionId, effort), 'Could not change the effort')
 }
 

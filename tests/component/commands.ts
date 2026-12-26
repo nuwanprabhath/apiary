@@ -6,6 +6,9 @@
  */
 import type { Frame, Page } from 'playwright'
 import type { BrowserCommand } from 'vitest/node'
+import { watchStack } from './pageStack'
+import { watchPage } from './pageWatch'
+import { followPage } from './runWatch'
 
 type MouseAction = 'move' | 'down' | 'up' | 'wheel'
 
@@ -42,14 +45,34 @@ export async function untilNamedFrameIs(page: Pick<Page, 'frame' | 'waitForEvent
   while (page.frame('vitest-iframe') !== own) await page.waitForEvent('framedetached', { timeout: 10_000 })
 }
 
+const stacks = new WeakMap<Page, ReturnType<typeof watchStack>>()
+
 /** Run before each file's tests (setup.ts). */
 export const ownFrame: BrowserCommand<[]> = async (ctx) => {
   if (ctx.provider.name !== 'playwright') throw new Error('ownFrame needs the Playwright provider')
   const page = (ctx as unknown as { page: Page }).page
+  followPage(page)
+  const stack = stacks.get(page) ?? watchStack(page)
+  stacks.set(page, stack)
+  await stack
+  watchPage(page, ctx.testPath ?? 'an unknown file', { whereItIs: async () => (await stack)() })
   const element = await page.locator('iframe[data-vitest="true"]').last().elementHandle({ timeout: 10_000 })
   const own = await element.contentFrame()
   if (own === null) throw new Error('ownFrame: the test iframe has no frame')
   await untilNamedFrameIs(page, own)
+}
+
+/**
+ * What Playwright, asked from Node, can still learn of a page that stopped answering its test: a stuck
+ * review puts it in its message (ui/pageWait.ts).
+ */
+export const browserAnswers: BrowserCommand<[]> = async (ctx) => {
+  if (ctx.provider.name !== 'playwright') throw new Error('browserAnswers needs the Playwright provider')
+  const page = (ctx as unknown as { page: Page }).page
+  const browser = page.context().browser()
+  const seen = await page.mainFrame().waitForFunction(() => document.visibilityState, undefined, { polling: 100, timeout: 4000 })
+    .then(async (state) => `answers Playwright (${await state.jsonValue()})`, () => 'does not answer Playwright')
+  return `the browser is ${browser?.isConnected() === true ? 'connected' : 'gone'}, has ${String(browser?.contexts().length ?? 0)} page(s) and ${seen}`
 }
 
 /**

@@ -27,7 +27,7 @@ transcripts, chats and terminals. Remote windows have a coloured title bar and a
   `settings-machine-remote`, `settings-machine-this`; viewing the work machine hides this computer's
   own settings such as the close confirm and login item), and clicking an Active row raises the
   window already showing that tab. Closing a remote window never asks first, whatever its tabs.
-- A remote window's Settings → Providers shows and edits the work machine's.
+- A remote window's Settings → All agents and each agent's page show and edit the work machine's.
 
 ## How to get to it (user POV)
 
@@ -45,9 +45,12 @@ double-click its `remote-host-row`, and expect the notification, then its remova
 
 ## Gotchas
 
-- A connected remote window needs a second machine or the Docker SSH bed (`npm run test:remote`):
-  unreachable from a plain drive. So do the banner, the pairing ask in the dialog, the offer to
+- `drives/features-2-1-remote.verify.ts` joins one app to itself: a preload makes `os.homedir()` a
+  throwaway folder, so the socket is not the real one, and `ssh` is a script that links that socket. It
+  shows where File → New Session in Folder starts beside a remote window: in this machine's last window.
+- Everything else of a connected remote window needs a second machine or the Docker SSH bed
+  (`npm run test:remote`): the banner, the pairing ask in the dialog, the offer to
   start Apiary there, the connected clients and the machine switch.
 - Without `sshConfig` the dev app reads the maintainer's real `~/.ssh/config` and probes those hosts
   over ssh (HOME is not isolated in a dev launch).
-- Do not tick `setting-remote-access` in a drive: it binds the real `~/.apiary/remote.sock`.
+- Do not tick `setting-remote-access` in a drive without that preload: it binds the real `~/.apiary/remote.sock`.

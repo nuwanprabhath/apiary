@@ -66,9 +66,8 @@ function resetFrom(text: string, afterMs: number): number | null {
 
 /**
  * `limits` with each window Claude Code said is used up since they were fetched set to 100% and its
- * reset, while that reset is still ahead. The usage endpoint refuses Apiary for long stretches (HTTP
- * 429) exactly when a limit is near, so the last fetched answer would otherwise stay on the bar
- * after the limit was hit. `fromTranscript` is true when a window was overridden.
+ * reset, while that reset is still ahead. The limits are asked for every few minutes, so the last
+ * answer would otherwise stay on the bar after the limit was hit. `fromTranscript` is true when a window was overridden.
  */
 export function withLimitHits(limits: Limits | undefined, hits: readonly LimitHit[], nowMs: number): { limits: Limits | undefined; fromTranscript: boolean } {
   const since = limits?.fetchedAt ?? 0

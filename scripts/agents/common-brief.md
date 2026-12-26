@@ -37,7 +37,7 @@ Rules for this task:
   - Run `npm run typecheck && npm run lint && npm test && npm run test:component` before you
     finish (output capped).
   - Run e2e only for the specs your change touches: `npm run build`, then
-    `npx playwright test <spec> --project=parallel --no-deps`. A spec "touches" your change when it
+    `npx playwright test --config config/playwright/e2e.config.ts <spec> --project=parallel --no-deps`. A spec "touches" your change when it
     names a `data-testid` or a visible text you changed: `grep -rln "<test id>" tests/e2e`. (A 1.35.0
     agent changed a button's label markup, fixed the component tests, and left an e2e spec red.)
   - Other agents share this machine. Rerun a failure alone before calling it a regression, but a

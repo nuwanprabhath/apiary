@@ -2,23 +2,24 @@ import { must } from './support/must'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { log } from '../../src/main/log/logger'
 import { ChatManager } from '../../src/main/chat/chatManager'
 import { ChatService, type ChatServiceDeps } from '../../src/main/chat/chatService'
 import { WindowAttachments, type SendTarget } from '../../src/main/windows/windowAttachments'
-import type { ChatLifecycle, ChatPush, ChatState } from '@shared/domain/chat'
+import type { ChatLifecycle, ChatPermissionMode, ChatPush, ChatState } from '@shared/domain/chat'
 import { asAccountId, asPtyId, asSessionId, type ProviderId } from '@shared/domain/ids'
+import { capabilitiesOf, PROVIDERS } from '@shared/providers'
 import { stubAccounts, WORK } from '../fixtures/launchAccounts'
-import type { LiveClaude } from '../../src/main/claude/live/liveSessionDetector'
+import { runningNow, runs } from '../fixtures/running'
 import { SessionOpenElsewhereError } from '../../src/main/chat/openElsewhere'
 import type { ClaudeOneShot, OneShotRequest } from '../../src/main/claude/claudeOneShot'
 import { claudeChatOf } from '../fixtures/claudeChatOf'
 import { claudeAdapterStub } from '../fixtures/claudeAdapterStub'
-import { PROVIDER_CAPABILITIES } from '@shared/domain/provider'
 import { ConversationSync } from '../../src/main/providers/conversationSync'
-import type { ProviderAdapter } from '../../src/main/providers/types'
+import type { ProviderAdapter, RunningSession } from '../../src/main/providers/types'
 
 const A = asSessionId('11111111-1111-4111-8111-111111111111')
 const B = asSessionId('22222222-2222-4222-8222-222222222222')
@@ -80,28 +81,28 @@ function setup(overrides: Partial<ChatServiceDeps> = {}) {
   }
   const resume = vi.fn(async () => {})
   const respawn = vi.fn(async () => {})
-  const elsewhere = vi.fn(async (_id: string): Promise<LiveClaude | null> => null)
+  const running = vi.fn(async (): Promise<readonly RunningSession[] | null> => [])
   const continues = vi.fn()
   const activityChanged = vi.fn()
   const prepare = vi.fn((_cwd: string, _key: string): Promise<{ mcpConfigPath: string; playbooks: boolean } | null> => Promise.resolve(null))
   const claudeAdapter = claudeAdapterStub()
   const deps = {
     playbooks: { prepare },
-    providers: { ofSession: () => claudeAdapter, get: () => claudeAdapter, requireEnabled: () => {}, state: () => ({ providers: [] }), defaultModel: () => null },
+    providers: { capabilities: capabilitiesOf, ofSession: () => claudeAdapter, get: () => claudeAdapter, requireEnabled: () => {}, state: () => ({ providers: [] }), defaultModel: () => null, defaultMode: () => null },
     conversations: { requireFree: async () => {}, terminalSession: () => null },
     scan: async () => {},
     launchPolicy: () => Promise.resolve(null),
     chats, pty, resolver, store, attachments, configRoot: dir, activityChanged, accounts, sessionAccountsChanged,
     announce: (c: ChatLifecycle) => { announced.push(c) },
     terminals: { resume, respawn, refuseResume: async () => {} },
-    elsewhere, continues,
+    running: { look: async () => runningNow(await running()) }, continues,
     transcripts: { runningBackgroundTasks: async () => 0 },
     terminalsOn: () => [],
     ...overrides,
   } as unknown as ChatServiceDeps
   const service = new ChatService(deps)
   return {
-    service, chats, open, attachments, announced, child, pty, store, resolver, resume, respawn, elsewhere, continues, activityChanged,
+    service, chats, open, attachments, announced, child, pty, store, resolver, resume, respawn, running, continues, activityChanged,
     accounts, sessionAccountsChanged, prepare,
   }
 }
@@ -386,6 +387,13 @@ describe('ChatService.start', () => {
     await expect(service.start(A, { takeOver: false })).rejects.toThrow('no longer exists')
   })
 
+  it('leaves the terminal running when the folder is gone, so taking over costs nothing', async () => {
+    const { service, pty, resolver } = setup({ terminalsOn: (id) => (id === A ? ['new:f2117735'] : []) })
+    resolver.requireSession.mockReturnValue({ cwd: join(dir, 'gone'), filePath: '' })
+    await expect(service.start(A, { takeOver: true })).rejects.toThrow('no longer exists')
+    expect(pty.killAndWait).not.toHaveBeenCalled()
+  })
+
   it('returns the chat already running instead of starting a second', async () => {
     const { service } = setup()
     const first = await service.start(A, { takeOver: false })
@@ -395,11 +403,11 @@ describe('ChatService.start', () => {
 })
 
 describe('ChatService and a session open in a program Apiary does not own', () => {
-  const vsCode = (pid = 900): LiveClaude => ({ sessionId: A, pid, entrypoint: 'claude-vscode', status: 'idle', own: false })
+  const vsCode = (pid = 900): readonly RunningSession[] => [runs(A, { pid, where: 'VS Code', status: 'idle' })]
 
   it('refuses to start a chat, saying where it runs, and stops nothing', async () => {
-    const { service, elsewhere, pty, child } = setup({ terminalsOn: () => ['t1'] })
-    elsewhere.mockResolvedValue(vsCode())
+    const { service, running, pty, child } = setup({ terminalsOn: () => ['t1'] })
+    running.mockResolvedValue(vsCode())
     const refusal = await service.start(A, { takeOver: true }).catch((e: unknown) => e)
     expect(refusal).toBeInstanceOf(SessionOpenElsewhereError)
     expect(refusal).toMatchObject({ where: 'VS Code', status: 'idle' })
@@ -408,35 +416,52 @@ describe('ChatService and a session open in a program Apiary does not own', () =
   })
 
   it('refuses to resume it in a terminal too, unless told to open it anyway', async () => {
-    const { service, elsewhere, resume } = setup()
-    elsewhere.mockResolvedValue(vsCode())
-    await expect(service.resumeInTerminal(A)).rejects.toThrow('already running in VS Code')
+    const { service, running, resume } = setup()
+    running.mockResolvedValue(vsCode())
+    await expect(service.resumeInTerminal(A)).rejects.toThrow('Claude is already running this session in VS Code')
     expect(resume).not.toHaveBeenCalled()
     await service.resumeInTerminal(A, null, true)
     expect(resume).toHaveBeenCalledWith(A, null)
   })
 
   it('once the person opened it anyway their messages go through, but not another\'s, and not beside a new outside claude', async () => {
-    const { service, elsewhere } = setup()
-    elsewhere.mockResolvedValue(vsCode())
+    const { service, running } = setup()
+    running.mockResolvedValue(vsCode())
     await service.resumeInTerminal(A, null, true)
     await expect(service.start(A, { takeOver: true })).rejects.toThrow(SessionOpenElsewhereError)
-    elsewhere.mockResolvedValue(vsCode(901))
+    running.mockResolvedValue(vsCode(901))
     await expect(service.start(A, { takeOver: true, person: true })).rejects.toThrow(SessionOpenElsewhereError)
-    elsewhere.mockResolvedValue(vsCode())
+    running.mockResolvedValue(vsCode())
     expect((await service.start(A, { takeOver: true, person: true })).status).toBe('idle')
   })
 
+  it('takes the person\'s own terminal to a chat whatever else has the session: it adds no program', async () => {
+    // One that only has the name, and a new pid each time, is not among those the person agreed to.
+    const { service, running, pty } = setup({ terminalsOn: () => ['t1'] })
+    running.mockResolvedValue(vsCode(902))
+    await expect(service.start(A, { takeOver: true })).rejects.toThrow(SessionOpenElsewhereError)
+    await service.start(A, { takeOver: true, person: true })
+    expect(pty.killAndWait).toHaveBeenCalledWith('t1')
+  })
+
+  it('starts when nobody can tell, and the log says that it was not known', async () => {
+    const info = vi.spyOn(log, 'info')
+    const { service, running } = setup()
+    running.mockResolvedValue(null)
+    expect((await service.start(A, { takeOver: false })).status).toBe('idle')
+    expect(info).toHaveBeenCalledWith('live-sessions', expect.stringContaining('without knowing'), { provider: 'claude', sessionId: A })
+  })
+
   it('names it as the conflict', async () => {
-    const { service, elsewhere } = setup()
-    elsewhere.mockResolvedValue(vsCode())
+    const { service, running } = setup()
+    running.mockResolvedValue(vsCode())
     expect(await service.checkConflict(A)).toEqual({ sessionId: A, pid: 900 })
   })
 
   it('moving Apiary\'s own process from chat to terminal adds none, so it is not refused', async () => {
-    const { service, elsewhere, chats, resume } = setup()
+    const { service, running, chats, resume } = setup()
     await service.start(A, { takeOver: false })
-    elsewhere.mockResolvedValue(vsCode())
+    running.mockResolvedValue(vsCode())
     vi.spyOn(chats, 'stop').mockResolvedValue()
     await service.resumeInTerminal(A)
     expect(resume).toHaveBeenCalledWith(A, null)
@@ -444,8 +469,8 @@ describe('ChatService and a session open in a program Apiary does not own', () =
 
   it('starts a chat on a fork whatever has the original open, under its account and restrictions', async () => {
     const policy = { disallowedTools: ['Edit'], env: {}, settingsFile: '/s.json' }
-    const { service, elsewhere, child, accounts, continues } = setup({ launchPolicy: async (id) => (id === A ? policy : null) })
-    elsewhere.mockResolvedValue(vsCode())
+    const { service, running, child, accounts, continues } = setup({ launchPolicy: async (id) => (id === A ? policy : null) })
+    running.mockResolvedValue(vsCode())
     accounts.setAccountOf(A, WORK)
     const { sessionId } = await service.startFork(A)
     expect(sessionId).not.toBe(A)
@@ -459,15 +484,25 @@ describe('ChatService and a session open in a program Apiary does not own', () =
 
 describe('ChatService and the terminal', () => {
   it('stops a running chat before the session opens in a terminal, and is no conflict', async () => {
-    const { service, chats, resume, elsewhere } = setup()
+    const { service, chats, resume, running } = setup()
     await service.start(A, { takeOver: false })
-    elsewhere.mockClear()
+    running.mockClear()
     expect(await service.checkConflict(A)).toBeNull()
-    expect(elsewhere).not.toHaveBeenCalled()
+    expect(running).not.toHaveBeenCalled()
     const stop = vi.spyOn(chats, 'stop').mockResolvedValue()
     await service.resumeInTerminal(A)
     expect(stop).toHaveBeenCalledWith(A)
     expect(resume).toHaveBeenCalledWith(A, null)
+  })
+
+  it('leaves the chat running when the folder is gone, so opening a terminal costs nothing', async () => {
+    const { service, chats, resume, resolver } = setup()
+    await service.start(A, { takeOver: false })
+    const stop = vi.spyOn(chats, 'stop').mockResolvedValue()
+    resolver.requireSession.mockReturnValue({ cwd: join(dir, 'gone'), filePath: '' })
+    await expect(service.resumeInTerminal(A)).rejects.toThrow('no longer exists')
+    expect(stop).not.toHaveBeenCalled()
+    expect(resume).not.toHaveBeenCalled()
   })
 
   it('the chat counts as restarting while it stops for a terminal, and no longer once the terminal has it', async () => {
@@ -537,6 +572,16 @@ describe('ChatService and the terminal', () => {
     expect(chats.launchOf(A)).toMatchObject({ opts: { model: 'opus', permissionMode: 'plan' } })
   })
 
+  it('reloading a chat on a model or effort claude cannot be started with leaves the conversation its own', async () => {
+    const { service, chats, child } = setup()
+    await service.start(A, { takeOver: false })
+    const live = chats.state(A)!
+    const state = vi.spyOn(chats, 'state').mockReturnValue({ ...live, model: 'us.anthropic.claude-opus-5-5-v1:0', effort: 'ultra' })
+    vi.spyOn(chats, 'stop').mockImplementation(async () => { child.exit(); state.mockRestore() })
+    expect(await service.reload(A, null)).toBe('chat')
+    expect(must(child.argv[1]).join(' ')).not.toMatch(/--model|--effort/)
+  })
+
   it('refuses to reload a chat mid-reply, which would cut the turn short', async () => {
     const { service, child } = setup()
     await service.start(A, { takeOver: false })
@@ -572,7 +617,14 @@ describe('ChatService and the terminal', () => {
     const { service, pty, respawn } = setup()
     pty.has.mockReturnValue(true)
     await service.switchAccount(A, WORK)
-    expect(respawn).toHaveBeenCalledWith(A)
+    expect(respawn).toHaveBeenCalledWith(A, null)
+  })
+
+  it('switching respawns a terminal started from "+" under its own pty id, which is not the session id', async () => {
+    const pending = 'new:33333333-3333-4333-8333-333333333333'
+    const { service, respawn } = setup({ terminalsOn: (id) => (id === A ? [pending] : []) })
+    await service.switchAccount(A, WORK)
+    expect(respawn.mock.calls).toEqual([[A, pending]])
   })
 
   it('a chat starts under its session\'s account, and that account is in use while it runs', async () => {
@@ -696,10 +748,10 @@ describe('a conversation a new terminal may be on', () => {
   it('a chat does not open on an unmatched terminal\'s candidate', async () => {
     // What the program lists cannot be read, so any conversation unknown at the start may be its own.
     const adapter = {
-      id: 'antigravity', capabilities: PROVIDER_CAPABILITIES.antigravity, accounts: null, chat: { create: null },
+      id: 'antigravity', capabilities: PROVIDERS.antigravity.capabilities, accounts: null, chat: { create: null },
       conversations: { list: async () => { throw new Error('unreadable') }, load: async () => [] },
     } as unknown as ProviderAdapter
-    const registry = { all: () => [adapter], isEnabled: () => true, ofSession: () => adapter, get: () => adapter, requireEnabled: () => {}, state: () => ({ providers: [] }) }
+    const registry = { capabilities: capabilitiesOf, all: () => [adapter], isEnabled: () => true, ofSession: () => adapter, get: () => adapter, requireEnabled: () => {}, state: () => ({ providers: [] }) }
     const conversations = new ConversationSync({
       registry, journalOf: () => null,
       rows: { get: () => ({ cwd: dir, lastActiveAtMs: 0 }), of: () => [] },
@@ -714,10 +766,28 @@ describe('a conversation a new terminal may be on', () => {
   })
 })
 
+describe('the mode a Claude chat starts in', () => {
+  const started = async (chosen: string | null, picked?: ChatPermissionMode): Promise<string> => {
+    const adapter = claudeAdapterStub()
+    const providers = { capabilities: capabilitiesOf, ofSession: () => adapter, get: () => adapter, requireEnabled: () => {}, state: () => ({ providers: [] }), defaultModel: () => null, defaultMode: () => chosen }
+    const { service, child } = setup({ providers: providers as unknown as ChatServiceDeps['providers'] })
+    await service.startNew(dir, picked === undefined ? {} : { permissionMode: picked })
+    return /--permission-mode (\S+)/.exec(must(child.argv[0]).join(' '))?.[1] ?? 'its own'
+  }
+
+  it('is the one picked, else the one chosen in Settings, else Claude Code\'s own setting, else Auto', async () => {
+    expect(await started(null)).toBe('auto')
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ permissions: { defaultMode: 'acceptEdits' } }))
+    expect(await started(null)).toBe('its own')
+    expect(await started('plan')).toBe('plan')
+    expect(await started('plan', 'manual')).toBe('manual')
+  })
+})
+
 describe('a new chat\'s model', () => {
   const withDefault = (model: string | null): Partial<ChatServiceDeps> => {
     const adapter = claudeAdapterStub()
-    const providers = { ofSession: () => adapter, get: () => adapter, requireEnabled: () => {}, state: () => ({ providers: [] }), defaultModel: () => model }
+    const providers = { capabilities: capabilitiesOf, ofSession: () => adapter, get: () => adapter, requireEnabled: () => {}, state: () => ({ providers: [] }), defaultModel: () => model, defaultMode: () => null }
     return { providers: providers as unknown as ChatServiceDeps['providers'] }
   }
   const command = (args: string[] | undefined, sessionId: string): string => must(args).join(' ').replace(sessionId, 'ID')

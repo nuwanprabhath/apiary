@@ -1,7 +1,8 @@
 import { type JSX, useState } from 'react'
 import type { SessionStart } from '@shared/domain/provider'
+import { PROVIDERS } from '@shared/providers'
 import { useProviders } from '../../state/providersStore'
-import { providerChoices } from '../../state/providerSwitchStore'
+import { useStartChoices } from '../../state/startMenus'
 import { ProviderStartMenu } from './ProviderStartMenu'
 import type { ProjectNode } from '@shared/types'
 import { CollapseAllIcon, PlusBoldIcon } from '../../ui/icons'
@@ -46,10 +47,11 @@ function GroupNewSession({ groupName, onStart }: {
   groupName: string
   onStart: (...start: [start?: SessionStart]) => void
 }): JSX.Element {
-  const choices = providerChoices(useProviders())
+  const providers = useProviders()
+  const choices = useStartChoices()
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const several = choices.length > 0
-  const title = `New ${several ? '' : 'Claude Code '}session in a folder, filed under ${groupName}`
+  const title = `New ${several ? '' : `${PROVIDERS[providers.defaultProvider].text.product} `}session in a folder, filed under ${groupName}`
   return (
     <>
       <button

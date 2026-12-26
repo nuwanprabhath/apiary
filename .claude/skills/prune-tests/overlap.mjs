@@ -32,9 +32,9 @@ const [mode, ...rest] = argv
 mkdirSync(OUT, { recursive: true })
 
 const LAYER = {
-  unit: { dir: 'tests/unit', ext: '.test.ts', args: ['--project', 'unit'], jobs },
-  integration: { dir: 'tests/integration', ext: '.test.ts', args: ['--project', 'integration'], jobs: 1 },
-  component: { dir: 'tests/component', ext: '.test.tsx', args: ['--config', 'vitest.component.config.ts'], jobs: 1 },
+  unit: { dir: 'tests/unit', ext: '.test.ts', args: ['--config', 'config/vitest/unit.config.ts', '--project', 'unit'], jobs },
+  integration: { dir: 'tests/integration', ext: '.test.ts', args: ['--config', 'config/vitest/unit.config.ts', '--project', 'integration'], jobs: 1 },
+  component: { dir: 'tests/component', ext: '.test.tsx', args: ['--config', 'config/vitest/component.config.ts'], jobs: 1 },
 }
 
 const walk = (dir, ext) => readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

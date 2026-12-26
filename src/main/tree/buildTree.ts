@@ -5,7 +5,7 @@ import type { StoredProject, StoredSession } from '../store/sessionStore'
 
 function toSessionNode(
   s: StoredSession,
-  liveIds: Set<string>,
+  liveIds: ReadonlySet<string>,
   cwdExists: (path: string) => boolean,
 ): SessionNode {
   const cwd = s.cwd ?? ''
@@ -41,7 +41,7 @@ function emptyNode(path: string, over: Partial<ProjectNode> = {}): ProjectNode {
 export function buildTree(
   projects: StoredProject[],
   sessions: StoredSession[],
-  liveIds: Set<string>,
+  liveIds: ReadonlySet<string>,
   cwdExists: (path: string) => boolean,
 ): ProjectNode[] {
   const byProject = new Map<string, StoredSession[]>()

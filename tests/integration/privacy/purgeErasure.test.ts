@@ -79,7 +79,7 @@ describe('erasing the journals of non-Claude chats', () => {
       targets: {
         searchIndex: null, digests: null, logs: null, residentHistory: null, slackMessages: null, pastedImages: null,
         scheduledLogs: null, sessionMetadata: null, proactiveData: null,
-        providerJournals: journalPurgeTarget({ dir, isOpen: () => false, isLoading: () => false, trim: ({ id }) => journal.trim(id) }, async () => {}),
+        providerJournals: journalPurgeTarget({ dir, inUse: async () => null, isLoading: () => false, trim: ({ id }) => journal.trim(id).then(() => true) }, async () => {}),
       },
     })
 

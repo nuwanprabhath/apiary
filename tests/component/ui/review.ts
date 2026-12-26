@@ -13,12 +13,13 @@
  */
 import { mountedFake } from '../renderApp'
 import { page } from 'vitest/browser'
-import { expect, inject, vi } from 'vitest'
+import { afterEach, beforeEach, expect, inject, vi } from 'vitest'
 import { BUILTIN_THEMES } from '@shared/theme/builtins'
 import type { ThemeSpec } from '@shared/theme/spec'
 import { applyTheme } from '../../../src/renderer/theme/applyTheme'
 import { auditUi, type UiViolation } from './audit'
-import { mouse, nextFrames } from '../helpers'
+import { mouse } from '../helpers'
+import { bounded, frame, pageState, stuckPage, WAIT_LIMITS } from './pageWait'
 import known from './knownDefects.allow.json'
 
 declare module 'vitest' {
@@ -36,9 +37,30 @@ const SHOTS = inject('uiShots')
  * real frames: the heaviest take 5-8 s on a fast machine, so Vitest's 15 s default for browser
  * tests left them no room on a slow one. On the nightly run at 60% CPU a pass is about seven times
  * slower while every wait inside it still ends within its own bound. Every wait in a pass ends on
- * its condition (`settledLayout`, `until`), so this limit only catches a scenario that hangs.
+ * its condition or at a limit of its own (`bounded`), so this one only catches a scenario that hangs
+ * in its own steps.
  */
 vi.setConfig({ testTimeout: 120_000 })
+
+/** What every pass needs of the page: it gets a size, moves the pointer and sees a frame. */
+async function pageWorks(limit: number): Promise<void> {
+  await bounded('sizing the window', 'before the scenario', () => page.viewport(1400, 900), limit)
+  await bounded('moving the pointer', 'before the scenario', () => mouse.move(1, 1), limit)
+  await bounded('a frame', 'before the scenario', frame, limit)
+}
+
+// A page that got stuck is asked again before each scenario after it, in this file and the next ones: one
+// that is still stuck, or was twice, fails them in seconds, where each would wait out its own time.
+beforeEach(async () => {
+  const stuck = stuckPage()
+  if (stuck === null) return
+  const refuse = (cause?: unknown): never => { throw new Error(`Not checked: this page got stuck before: ${stuck.at}.`, { cause }) }
+  if (!stuck.again) refuse()
+  await pageWorks(WAIT_LIMITS.recheck).catch(refuse)
+})
+afterEach(async ({ task }) => {
+  if (task.result?.errors?.some((e) => e.name === 'TestTimeoutError') === true) console.warn(`"${task.name}" ran out of time. The page: ${await pageState()}.`)
+})
 
 /**
  * Defects that predate the gate, by scenario: `"<rule> <where>": "<reason>"`. Shrink-only, like
@@ -96,7 +118,7 @@ async function settledLayout(): Promise<void> {
   let last = layoutSignature()
   let still = 0
   while (still < 4 && performance.now() < deadline) {
-    await nextFrames(1)
+    await frame()
     const now = layoutSignature()
     still = now === last ? still + 1 : 0
     last = now
@@ -112,7 +134,7 @@ async function settledLayout(): Promise<void> {
 async function finiteAnimationsDone(deadline: number): Promise<void> {
   const finite = (a: Animation): boolean => a.playState === 'running'
     && Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)
-  while (document.getAnimations().some(finite) && performance.now() < deadline) await nextFrames(1)
+  while (document.getAnimations().some(finite) && performance.now() < deadline) await frame()
 }
 
 function themeSpec(theme: ReviewTheme): ThemeSpec | null {
@@ -138,31 +160,33 @@ export async function reviewUi(name: string, opts: ReviewOptions = {}): Promise<
   for (const theme of themes) {
     applyTheme(themeSpec(theme))
     for (const width of widths) {
-      await page.viewport(width, height)
+      const where = `"${name}", ${theme} at ${String(width)} px`
+      const settle = (): Promise<void> => bounded('a frame, while the layout settles', where, settledLayout)
+      await bounded('sizing the window', where, () => page.viewport(width, height))
       // Park the pointer in the window's corner: left where the scenario last clicked (a sidebar row),
       // it opened that row's hover card over the state under review. A scenario that is about a
       // hover moves the pointer again in its own `open`.
-      await mouse.move(1, height - 1)
-      await settledLayout()
+      await bounded('moving the pointer', where, () => mouse.move(1, height - 1))
+      await settle()
       if (opts.open !== undefined) {
-        await opts.open()
-        await settledLayout()
+        await bounded('open', where, opts.open, WAIT_LIMITS.open)
+        await settle()
       }
       // A real window is widened to fit its panes (`requireWindowWidth`), so a layout too wide for
       // this width is checked at the width the app asked for, never in a window it cannot have.
       const needed = mountedFake()?.state.requiredWindowWidth ?? null
       if (needed !== null && needed > width) {
-        await page.viewport(needed, height)
-        await settledLayout()
+        await bounded('sizing the window', where, () => page.viewport(needed, height))
+        await settle()
       }
       const shot = `${slug(name)}--${theme}-${String(width)}.png`
       const root = opts.within?.() ?? document.body
       const violations = auditUi(root)
       // A screenshot costs about a third of a scenario's time: taken for `npm run ui:review`, and
       // for a state the audit fails, so the failure names a picture of it.
-      if (SHOTS || violations.length > 0) await page.screenshot({ path: `../../../ui-review/shots/${shot}`, scale: 'device' } as Parameters<typeof page.screenshot>[0])
+      if (SHOTS || violations.length > 0) await bounded('the screenshot', where, () => page.screenshot({ path: `../../../ui-review/shots/${shot}`, scale: 'device' } as Parameters<typeof page.screenshot>[0]))
       for (const v of violations) found.push({ ...v, shot })
-      await opts.close?.()
+      if (opts.close !== undefined) await bounded('close', where, opts.close, WAIT_LIMITS.open)
     }
   }
   applyTheme(null)

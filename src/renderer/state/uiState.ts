@@ -249,14 +249,14 @@ export function onResidentPopupSizeStored(listener: (size: Pick<ResidentPopupRec
   return () => { window.removeEventListener('storage', onStorage) }
 }
 
-/** One string per resident, in one record every window shares. */
-function readPerResident(key: string): Record<string, string> {
+/** One string per id (a resident's, a session's), in one record every window shares. */
+function readPerId(key: string): Record<string, string> {
   return Object.fromEntries(Object.entries(read(key)).filter((e): e is [string, string] => typeof e[1] === 'string'))
 }
 
-function writePerResident(key: string, residentId: string, value: string, why: string): void {
-  const others = Object.entries(readPerResident(key)).filter(([id]) => id !== residentId)
-  const next = Object.fromEntries(value === '' ? others : [...others, [residentId, value]])
+function writePerId(key: string, id: string, value: string, why: string): void {
+  const others = Object.entries(readPerId(key)).filter(([other]) => other !== id)
+  const next = Object.fromEntries(value === '' ? others : [...others, [id, value]])
   ignoreErrors(() => { localStorage.setItem(key, JSON.stringify(next)) }, why)
 }
 
@@ -265,43 +265,69 @@ const RESIDENT_SEEN_KEY = 'apiary.residentSeen'
 
 /** What was typed to a resident and not sent. */
 export function readResidentDraft(residentId: string): string {
-  return readPerResident(RESIDENT_DRAFTS_KEY)[residentId] ?? ''
+  return readPerId(RESIDENT_DRAFTS_KEY)[residentId] ?? ''
 }
 
 /** An empty text forgets the draft. */
 export function writeResidentDraft(residentId: string, text: string): void {
-  writePerResident(RESIDENT_DRAFTS_KEY, residentId, text, 'storage can be full or blocked; the draft then lives only as long as the box')
+  writePerId(RESIDENT_DRAFTS_KEY, residentId, text, 'storage can be full or blocked; the draft then lives only as long as the box')
 }
 
 /** The id of the resident's newest message the person has seen in its popup, or null. */
 export function readResidentSeen(residentId: string): string | null {
-  return readPerResident(RESIDENT_SEEN_KEY)[residentId] ?? null
+  return readPerId(RESIDENT_SEEN_KEY)[residentId] ?? null
 }
 
 export function writeResidentSeen(residentId: string, messageId: string): void {
-  writePerResident(RESIDENT_SEEN_KEY, residentId, messageId, 'storage can be full or blocked; the unread dot then comes back after a reload')
+  writePerId(RESIDENT_SEEN_KEY, residentId, messageId, 'storage can be full or blocked; the unread dot then comes back after a reload')
+}
+
+const SENDING_KEY = 'apiary.sending'
+/** Longer than any send takes: an older mark was left by a window that died. */
+const SENDING_MARK_MS = 60_000
+
+/** The sessions a message box of any window of this machine is sending to. */
+export function readSending(): string[] {
+  return Object.entries(readPerId(SENDING_KEY)).filter(([, at]) => Date.now() - Number(at) < SENDING_MARK_MS).map(([id]) => id)
+}
+
+export function markSending(sessionId: string, sending: boolean): void {
+  writePerId(SENDING_KEY, sessionId, sending ? String(Date.now()) : '', 'storage can be full or blocked; another window then does not know of the send')
+}
+
+/** Calls `listener` when another window starts or ends a send, and when a mark has grown too old. */
+export function onSendingStored(listener: () => void): () => void {
+  const onStorage = (e: StorageEvent): void => { if (e.key === SENDING_KEY) { listener(); arm() } }
+  let timer: number | undefined
+  const arm = (): void => {
+    window.clearTimeout(timer)
+    if (readSending().length > 0) timer = window.setTimeout(() => { listener(); arm() }, SENDING_MARK_MS)
+  }
+  arm()
+  window.addEventListener('storage', onStorage)
+  return () => { window.clearTimeout(timer); window.removeEventListener('storage', onStorage) }
 }
 
 const TICKET_BACKLOG_SHOWN_KEY = 'apiary.ticketBacklogShown'
 
 /** Whether a resident's ticket list shows its backlogged tickets, in every section. Off until switched on. */
 export function readTicketBacklogShown(residentId: string): boolean {
-  return readPerResident(TICKET_BACKLOG_SHOWN_KEY)[residentId] === 'on'
+  return readPerId(TICKET_BACKLOG_SHOWN_KEY)[residentId] === 'on'
 }
 
 export function writeTicketBacklogShown(residentId: string, shown: boolean): void {
-  writePerResident(TICKET_BACKLOG_SHOWN_KEY, residentId, shown ? 'on' : '', 'storage can be full or blocked; the switch then resets on reload')
+  writePerId(TICKET_BACKLOG_SHOWN_KEY, residentId, shown ? 'on' : '', 'storage can be full or blocked; the switch then resets on reload')
 }
 
 const TICKET_SECTION_COLLAPSED_KEY = 'apiary.ticketSectionCollapsed'
 
 /** Whether a resident's ticket section is folded; `key` is `<residentId>:<TicketSection.id>`. Unfolded until folded. */
 export function readTicketSectionCollapsed(key: string): boolean {
-  return readPerResident(TICKET_SECTION_COLLAPSED_KEY)[key] === 'on'
+  return readPerId(TICKET_SECTION_COLLAPSED_KEY)[key] === 'on'
 }
 
 export function writeTicketSectionCollapsed(key: string, collapsed: boolean): void {
-  writePerResident(TICKET_SECTION_COLLAPSED_KEY, key, collapsed ? 'on' : '', 'storage can be full or blocked; the fold then resets on reload')
+  writePerId(TICKET_SECTION_COLLAPSED_KEY, key, collapsed ? 'on' : '', 'storage can be full or blocked; the fold then resets on reload')
 }
 
 const STATUS_BAR_HEIGHT_KEY = 'apiary.statusBarHeight'

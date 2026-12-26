@@ -48,8 +48,8 @@ replacement. The "Rules and what enforces them" table in [`CLAUDE.md`](CLAUDE.md
 - **Architecture tests** (`tests/unit/architecture/`): fitness functions over the source (IPC guards,
   contract coverage, the composition root, duplicate helpers, error boundaries).
 - **Knip** (`npm run lint:dead`): a ratchet against new dead code.
-- **Baselines**: violations that predate a rule sit in `eslint-suppressions.json`,
-  `stylelint-suppressions.json`, `.dependency-cruiser-known-violations.json`, `.knip-baseline.json`
+- **Baselines**: violations that predate a rule sit in `config/lint/eslint-suppressions.json`,
+  `config/lint/stylelint-suppressions.json`, `config/lint/.dependency-cruiser-known-violations.json`, `config/lint/.knip-baseline.json`
   and the architecture tests' `*.allow.json`. They only shrink. After you fix one, run
   `npm run lint:prune`, `npm run lint:arch:baseline` or `npm run lint:dead:baseline` and commit the
   smaller file; `npm run lint:debt` shows the totals. Never add an entry to make a check pass.
@@ -58,26 +58,26 @@ replacement. The "Rules and what enforces them" table in [`CLAUDE.md`](CLAUDE.md
 
 The linters:
 
-- **ESLint** (`eslint.config.js`, type-aware via both tsconfigs plus `tsconfig.eslint.json` for the
-  root configs). Per-area blocks encode the architecture: the renderer cannot import `electron`,
+- **ESLint** (`eslint.config.js`, type-aware via both tsconfigs plus `config/lint/tsconfig.eslint.json` for the
+  tool configs). Per-area blocks encode the architecture: the renderer cannot import `electron`,
   `node:*` or main-process code, shared code cannot import either side, main cannot import the
   renderer. React hooks use React's own two classic rules only — the v7 React Compiler rules are
   off because the app does not use the compiler.
-- **Stylelint** (`.stylelintrc.json`): standard's bug-catching rules without its formatting
+- **Stylelint** (`config/lint/.stylelintrc.json`): standard's bug-catching rules without its formatting
   opinions, plus one of ours — shape comes from tokens: no literal `border-radius` above 3px, and no
   literal control height, padding or gap of 4px or more (see
   [`src/renderer/CLAUDE.md`](src/renderer/CLAUDE.md)).
-- **markdownlint** (`.markdownlint-cli2.jsonc`) for the docs, plus `scripts/check-doc-refs.mjs`
+- **markdownlint** (`config/lint/.markdownlint-cli2.jsonc`) for the docs, plus `scripts/check-doc-refs.mjs`
   (DOC-11), which fails the build if a documented path no longer exists. **shellcheck** for `*.sh`.
   Shellcheck itself is a system binary, not an npm package (`scripts/lint-sh.mjs` shells out to
   it): the npm `shellcheck` wrapper fetched its binary through `decompress`, an unmaintained
   library with an unfixed zip-slip flaw. Install it with `brew install shellcheck` or
   `apt-get install shellcheck`; CI does the same.
-- **dependency-cruiser** (`lint:arch`, `.dependency-cruiser.cjs`) fails the build on a circular
+- **dependency-cruiser** (`lint:arch`, `config/lint/.dependency-cruiser.cjs`) fails the build on a circular
   import in `src/` and on an import that points the wrong way between layers. In main, the order is
   app → ipc → services → infra. In the renderer, features → state/ui, and a feature is imported
   only through its `index.ts`. Edges that already broke a rule are listed in
-  `.dependency-cruiser-known-violations.json`. Only new ones fail. After you fix one, run
+  `config/lint/.dependency-cruiser-known-violations.json`. Only new ones fail. After you fix one, run
   `npm run lint:arch:baseline` to shrink the list.
 
 The hooks: pre-commit lints and autofixes the staged files (lint-staged); commit-msg requires

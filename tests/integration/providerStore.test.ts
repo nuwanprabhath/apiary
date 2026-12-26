@@ -32,10 +32,8 @@ afterEach(() => { store.close(); rmSync(dir, { recursive: true, force: true }) }
 describe('ProviderStore', () => {
   it('knows the provider of a stored session, and nothing of one it does not have', () => {
     expect(store.providers.providerOf(id)).toBeNull()
-    expect(store.providers.isUnknownProvider(id)).toBe(false)
     row('antigravity')
     expect(store.providers.providerOf(id)).toBe('antigravity')
-    expect(store.providers.isUnknownProvider(id)).toBe(false)
   })
 
   it('says a row written by a newer Apiary is of an unknown provider', () => {
@@ -43,9 +41,8 @@ describe('ProviderStore', () => {
     const db = new Database(join(dir, 'apiary.db'))
     db.prepare("UPDATE session SET provider = 'gemini'").run()
     db.close()
-    expect(store.providers.isUnknownProvider(id)).toBe(true)
-    expect(store.providers.providerOf(id)).toBeNull()
-    expect(store.getSession(id)?.provider).not.toBe('claude')
+    expect(store.providers.providerOf(id)).toBe('unknown')
+    expect(store.getSession(id)?.provider).toBe('unknown')
     expect(store.removeMissing('claude', new Set()).removed).toEqual([])
   })
 

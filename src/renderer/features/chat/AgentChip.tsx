@@ -1,23 +1,26 @@
 import { type JSX, use } from 'react'
 import type { ProviderId, SessionId } from '@shared/domain/ids'
-import { canStart, PROVIDER_TEXT, type ProviderInfo, type ProviderReadiness } from '@shared/domain/provider'
-import { requestProviderSwitch, signInHint } from '../../state/providerSwitchStore'
+import { canStart, type ProviderInfo, type ProviderReadiness, type StartableReadiness } from '@shared/domain/provider'
+import { agentText, PROVIDERS } from '@shared/providers'
+import { agentSection } from '../../state/agentSection'
+import { requestProviderSwitch, signInHint, switchTargets } from '../../state/providerSwitchStore'
 import { useProviders, useSeveralProviders } from '../../state/providersStore'
 import { Menu } from '../../ui/Menu'
 import { AgentContext } from '../../ui/message/MessageRow'
+import { PreviewTag } from '../../ui/PreviewTag'
 import { ProviderBadge } from '../../ui/ProviderBadge'
+import { useDialogActions } from '../dialogs'
 import { usePopover } from './usePopover'
 
-const UNREADY_REASON: Record<Exclude<ProviderReadiness, 'ready' | 'signed-out'>, string> = {
+/** Shorter than `NOT_READY_TEXT`: the agent's name stands above it. */
+const UNREADY_REASON: Record<Exclude<ProviderReadiness, StartableReadiness>, string> = {
   off: 'Off in Settings',
   'not-found': 'Not found',
+  'too-old': 'Too old: update it, then check it in Settings',
   'not-available': 'Not available',
 }
 
-function unreadyReason({ readiness, enabled }: ProviderInfo): string | null {
-  if (!canStart(readiness)) return UNREADY_REASON[readiness]
-  return enabled ? null : UNREADY_REASON.off
-}
+const unreadyReason = ({ readiness }: ProviderInfo): string | null => (canStart(readiness) ? null : UNREADY_REASON[readiness])
 
 /**
  * Which agent the chat is with, before the model button, opening the others to carry on in. Absent
@@ -26,10 +29,12 @@ function unreadyReason({ readiness, enabled }: ProviderInfo): string | null {
 export function AgentChip({ sessionId }: { sessionId: SessionId }): JSX.Element | null {
   const { open, setOpen, root } = usePopover()
   const { provider } = use(AgentContext)
-  const { providers } = useProviders()
+  const state = useProviders()
+  const { openSettings } = useDialogActions()
   if (!useSeveralProviders()) return null
-  const others = providers.filter((p) => p.id !== provider && p.capabilities.chat !== null)
-  const name = PROVIDER_TEXT[provider].label
+  const others = switchTargets(state, provider)
+  const [off, ...moreOff] = state.providers.filter((p) => p.readiness === 'off' && p.id !== provider)
+  const name = agentText(provider).label
   return (
     <div className="chat-mode chat-agent" ref={root}>
       <button
@@ -48,7 +53,7 @@ export function AgentChip({ sessionId }: { sessionId: SessionId }): JSX.Element 
       </button>
       {open && (
         <Menu className="chat-menu chat-agent-menu" testId="composer-agent-menu">
-          <div className="chat-menu-heading">Continue in</div>
+          {others.length > 0 && <div className="chat-menu-heading">Continue in</div>}
           {others.map((p) => (
             <AgentOption
               key={p.id}
@@ -58,6 +63,14 @@ export function AgentChip({ sessionId }: { sessionId: SessionId }): JSX.Element 
               onPick={() => { setOpen(false); requestProviderSwitch(sessionId, p.id) }}
             />
           ))}
+          {off !== undefined && (
+            <button
+              type="button" role="menuitem" className="chat-menu-option" data-testid="composer-agent-more"
+              onClick={() => { setOpen(false); openSettings(moreOff.length > 0 ? 'providers' : agentSection(off.id)) }}
+            >
+              <span className="chat-menu-option-text">Set up another agent…</span>
+            </button>
+          )}
         </Menu>
       )}
     </div>
@@ -79,7 +92,7 @@ function AgentOption(
     >
       <span className="chat-menu-icon"><ProviderBadge provider={provider} /></span>
       <span className="chat-menu-option-text">
-        <span>{PROVIDER_TEXT[provider].label}</span>
+        <span className="chat-agent-name">{PROVIDERS[provider].text.label}<PreviewTag provider={provider} /></span>
         {under !== null && <span className="chat-menu-option-desc">{under}</span>}
       </span>
     </button>

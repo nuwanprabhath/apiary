@@ -20,6 +20,7 @@ import { cleanPrivacyConsents, isPrivacyConsents, type PrivacyConsents } from '.
 import { constrainResidents, isResidentList } from './residents'
 import { PROACTIVE_DEFAULTS, isProactiveSettings, type ProactiveSettings } from './proactiveSettings'
 import { DEFAULT_PROVIDER_PREFS, cleanProviderPrefs, isProviderPrefsMap, type ProviderPrefsMap } from './providers'
+import { cleanProviderOptions, isProviderOptionsMap, type ProviderOptionsMap } from './providerOptions'
 import { isProviderId, type ProviderId } from '../domain/ids'
 
 /** What a constraint may need that a pure shared module cannot look up for itself. */
@@ -71,13 +72,6 @@ const isPluginSettings: Guard<PluginSettings> = (v): v is PluginSettings =>
   isRecord(v) && Object.values(v).every(isRecord)
 
 /**
- * A non-null value becomes the binary `resumeCommand` and the theme generator invoke, and is
- * persisted and re-read on every launch, so it must be an absolute, bounded-length path.
- */
-const absolutePathOrNull = (v: string | null, ctx: SettingContext): string | null | undefined =>
-  v === null || (ctx.isAbsolutePath(v) && v.length <= 4096) ? v : undefined
-
-/**
  * Plugin ids this build does not know about are dropped, and so is any value that is not a string,
  * number or boolean: the dialog only sends back what it was given, but the IPC boundary
  * cannot assume that, and an unbounded object would be persisted and re-read by whatever the
@@ -105,8 +99,6 @@ const machine = <D>(def: D): D & { scope: 'machine' } => ({ ...def, scope: 'mach
 const screen = <D>(def: D): D & { scope: 'screen' } => ({ ...def, scope: 'screen' })
 
 export const SETTINGS = {
-  /** Explicit path to the claude binary, used when it is not on PATH. */
-  claudeBin: machine(setting<string | null>({ guard: nullable(str), default: null, constrain: absolutePathOrNull })),
   /** Import every discovered session automatically, instead of picking them by hand. */
   autoImportAll: machine(flag(false)),
   /**
@@ -229,6 +221,8 @@ export const SETTINGS = {
   dataRetentionDays: machine(int(30, 1, 3650)),
   /** Each provider's switch, program path and default model (`settings/providers.ts`). */
   providers: machine(setting<ProviderPrefsMap>({ guard: isProviderPrefsMap, default: DEFAULT_PROVIDER_PREFS, constrain: (v, ctx) => cleanProviderPrefs(v, ctx.isAbsolutePath) })),
+  /** What one agent has of its own over the choices for all agents (`settings/providerOptions.ts`). */
+  providerOptions: machine(setting<ProviderOptionsMap>({ guard: isProviderOptionsMap, default: {}, constrain: cleanProviderOptions })),
   /** Who a new session starts with. */
   defaultProvider: machine(setting<ProviderId>({ guard: isProviderId, default: 'claude' })),
 } satisfies Record<string, { scope: SettingScope }>
@@ -237,7 +231,7 @@ export const SETTINGS = {
  *  working animation, and every Residents card). The dialog's draft still holds what they were when
  *  it opened, so its Save sends these as saved. A control that saves at once writes through
  *  `saveInstantSetting`, which takes only these keys. */
-export const INSTANT_SETTINGS = ['motion', 'busyAnimation', 'busyAnimationColor', 'residents', 'proactive', 'readOtherAccounts', 'gdprStrictMode', 'privacyConsents', 'dataRetentionDays', 'confirmCloseWindowWithTabs', 'openAtLogin', 'providers', 'defaultProvider'] as const satisfies readonly SettingKey[]
+export const INSTANT_SETTINGS = ['motion', 'busyAnimation', 'busyAnimationColor', 'residents', 'proactive', 'readOtherAccounts', 'gdprStrictMode', 'privacyConsents', 'dataRetentionDays', 'confirmCloseWindowWithTabs', 'openAtLogin', 'providers', 'providerOptions', 'defaultProvider'] as const satisfies readonly SettingKey[]
 export type InstantSettingKey = (typeof INSTANT_SETTINGS)[number]
 
 export type SettingKey = keyof typeof SETTINGS

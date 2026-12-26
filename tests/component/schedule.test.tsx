@@ -141,6 +141,22 @@ describe('the chip above the message box', () => {
     expect(q('schedule-chip')?.textContent).toContain('Missed: “continue” was due')
   })
 
+  it('one held back by a question in the terminal says it is waiting, and goes back to its time once edited', async () => {
+    await renderApp({ settings: { transcriptChat: true }, schedules: { messages: [scheduled(ID_A, 'continue', -5, { waitingFor: 'answer' })] } })
+    await openChat()
+    await until(() => q('schedule-chip') !== null)
+    expect(q('schedule-chip')?.textContent).toBe('Waits for an answer in the terminal, then sends “continue”')
+    expect(q('schedule-chip')?.title).toMatch(/It was due at \d+:\d\d [ap]m/)
+    expect(q('session-schedule-mark')?.getAttribute('aria-label')).toBe('Waits for an answer in the terminal, then sends “continue”')
+
+    await userEvent.click(page.getByTestId('schedule-chip'))
+    await userEvent.click(page.getByTestId('context-menu-schedule-edit'))
+    await until(dialogOpen)
+    await userEvent.click(page.getByTestId('schedule-pick-hour'))
+    await userEvent.click(page.getByTestId('schedule-save'))
+    await until(() => q('schedule-chip')?.textContent.startsWith('Sends “continue” at') === true)
+  })
+
   it('a message sent while Apiary was closed shows once, until dismissed; a failed one shows why', async () => {
     const sent: ScheduleNotice = { id: ID_A, sessionId: asSessionId(SESSION), text: 'continue', at: Date.now() - 10 * MINUTE, ok: true, whileClosed: true, detail: null }
     const failed: ScheduleNotice = { id: ID_B, sessionId: asSessionId(SESSION), text: 'go on', at: Date.now() - 5 * MINUTE, ok: false, whileClosed: true, detail: 'Error: You have hit your limit' }

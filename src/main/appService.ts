@@ -1,4 +1,5 @@
 import type { PtyManager } from './pty/ptyManager'
+import { quitStep } from './log/quitStep'
 import type { SessionStore, StoredSession } from './store/sessionStore'
 import type { SessionCatalog } from './sessions/sessionCatalog'
 import type { SessionActions } from './sessions/sessionActions'
@@ -16,13 +17,14 @@ import type { VsCodeService } from './vscode/vscodeService'
 import type { ImageStore } from './media/imageStore'
 import type { ChatService } from './chat/chatService'
 import type { PluginService } from './plugins/pluginService'
+import type { UsageFeed } from './statusBar/claudeUsage/usageFeed'
 import type { PromptPathOptions } from './pty/promptPath'
 import type { MrState } from './git/mrStatusCache'
 import type { ForgeRefDetails } from '@shared/domain/forgeRef'
 import type { AccountId, PtyId, SessionId, TerminalRef } from '@shared/domain/ids'
 import type { RepoWebLocation } from '@shared/mentions/repoWebLocation'
 import type {
-  ProjectNode, ResumeConflict, TranscriptPage, NewSessionInfo, CheckoutOutcome, GitStatus, GitRefs, FolderWorktree,
+  ProjectNode, NotChecked, ResumeConflict, TranscriptPage, NewSessionInfo, CheckoutOutcome, GitStatus, GitRefs, FolderWorktree,
 } from '@shared/types'
 import type { GitTarget, WorktreeCreateOptions, WorktreeCreateRequest } from '@shared/domain/git'
 
@@ -48,6 +50,7 @@ export interface AppServiceParts {
   transcripts: TranscriptService
   chat: ChatService
   plugins: PluginService
+  usage: UsageFeed
   providers: ProviderRegistry
   providerSwitch: ProviderSwitchService
   conversations: ConversationSync
@@ -67,6 +70,8 @@ export class AppService {
   readonly pty: PtyManager
   readonly chat: ChatService
   readonly plugins: PluginService
+  /** The limits the usage meter last heard, for code that must not ask for them (the residents' usage pause). */
+  readonly usage: UsageFeed
   readonly providers: ProviderRegistry
   readonly providerSwitch: ProviderSwitchService
   readonly conversations: ConversationSync
@@ -85,6 +90,7 @@ export class AppService {
     this.pty = parts.pty
     this.chat = parts.chat
     this.plugins = parts.plugins
+    this.usage = parts.usage
     this.providers = parts.providers
     this.providerSwitch = parts.providerSwitch
     this.conversations = parts.conversations
@@ -174,12 +180,12 @@ export class AppService {
     return this.actions.renameSession(sessionId, title)
   }
 
-  async removeSession(sessionId: string): Promise<void> {
-    return this.actions.removeSession(sessionId)
+  async removeSession(sessionId: string, anyway = false): Promise<NotChecked | null> {
+    return this.actions.removeSession(sessionId, anyway)
   }
 
-  async moveSession(sessionId: string, targetProjectPath: string): Promise<void> {
-    return this.actions.moveSession(sessionId, targetProjectPath)
+  async moveSession(sessionId: string, targetProjectPath: string, anyway = false): Promise<NotChecked | null> {
+    return this.actions.moveSession(sessionId, targetProjectPath, anyway)
   }
 
   async setSessionNote(sessionId: string, note: string): Promise<void> {
@@ -230,6 +236,8 @@ export class AppService {
     return this.chat.resumeInTerminal(sessionId, ptyId, anyway)
   }
 
+  continueSuspended(ptyId: string): void { this.terminals.continueSuspended(ptyId) }
+
   async openShell(sessionId: SessionId, tabId: string): Promise<void> {
     return this.terminals.openShell(sessionId, tabId)
   }
@@ -258,6 +266,8 @@ export class AppService {
   loginToAccount(accountId: AccountId): NewSessionInfo {
     return this.terminals.login(accountId)
   }
+
+  typedInput(ptyId: string): string | null { return this.terminals.typedInput(ptyId) }
 
   /** Delivers a composed prompt to a session's running `claude` process. See
    *  `terminals/terminalService.ts` for the bracketed-paste and settle-timing rationale. */
@@ -420,15 +430,16 @@ export class AppService {
     // scheduling further passes, so no fire-and-forget rerun can start after this point.
     this.state.set()
     this.plugins.stopStatusBar()
+    // Each wait has a time limit, so one that never ends still leaves the terminals ended and the database closed.
     // Before the terminals: one that ends has its provider asked which conversation it was on.
-    await Promise.all([this.chat.stopAll(), this.providers.close()])
-    await this.pty.killAll()
+    await Promise.all([quitStep('chats', () => this.chat.stopAll()), quitStep('providers', () => this.providers.close())])
+    await quitStep('terminals', () => this.pty.killAll())
     // Let any refresh already in flight (or its already-chained rerun) finish before closing
     // the database — otherwise it could try to write through a closed better-sqlite3 handle.
-    await this.catalog.whenIdle()
+    await quitStep('refresh', () => this.catalog.whenIdle())
     this.store.close()
     // Also closes the content-search worker thread's own SQLite handle.
-    await this.search.close()
+    await quitStep('search', () => this.search.close())
     this.plugins.dispose()
   }
 }

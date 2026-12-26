@@ -32,7 +32,7 @@ RUN npm run build \
  && next=$(node -p "const [a,b,c]=require('./package.json').version.split('.').map(Number); [a,b,c+1].join('.')") \
  && for v in current next; do \
       extra=""; [ "$v" = next ] && extra="-c.extraMetadata.version=$next"; \
-      npx electron-builder --config electron-builder.yml --linux deb --arm64 --publish never \
+      npx electron-builder --config config/build/electron-builder.yml --linux deb --arm64 --publish never \
         -c.extraMetadata.apiaryTestBuild=true $extra -c.directories.output=/tmp/debs-$v || exit 1; \
       mkdir -p /debs && cp /tmp/debs-$v/*.deb /debs/apiary-$v.deb && rm -rf /tmp/debs-$v; \
     done \

@@ -58,6 +58,7 @@ import { defineProactiveClauses } from './clauses/proactive'
 import { definePlaybooksClauses } from './clauses/playbooks'
 import { definePrivacyClauses } from './clauses/privacy'
 import { defineProviderClauses } from './clauses/providers'
+import { defineProvidersOnClauses } from './clauses/providersOn'
 
 export { LONG_SESSION, STANDARD_TITLES }
 export type { Bridge, BridgeOptions, MakeBridge }
@@ -98,6 +99,7 @@ const AREAS: readonly { clauses: string; define: (ctx: Ctx) => void; part: 1 | 2
   { clauses: 'playbooks', define: definePlaybooksClauses, part: 1 },
   { clauses: 'privacy', define: definePrivacyClauses, part: 2 },
   { clauses: 'providers', define: defineProviderClauses, part: 1 },
+  { clauses: 'providersOn', define: defineProvidersOnClauses, part: 2 },
 ]
 
 /** The clause areas, by file name in `clauses/`: the remote run checks every file there is one. */

@@ -1,6 +1,5 @@
 import type { AppService } from '../../appService'
 import { neutraliseFromRegent } from '@shared/domain/chat'
-import { errorMessage } from '@shared/errors'
 import { fireAndForget } from '../../log/fireAndForget'
 import { log } from '../../log/logger'
 import type { IpcState } from '../ipcState'
@@ -35,6 +34,7 @@ export function terminalsHandlers(deps: TerminalsDeps): {
     write: (ptyId, data) => { service.pty.write(ptyId, data) },
     isAlive: (ptyId) => service.pty.has(ptyId),
     providerOf: (ptyId) => service.pty.providerOf(ptyId),
+    capabilities: (provider) => service.providers.capabilities(provider),
   })
 
   // Which session each Claude terminal is on, followed through /clear, /resume and /rename. The
@@ -57,24 +57,21 @@ export function terminalsHandlers(deps: TerminalsDeps): {
       openShell: (_e, id, tabId) => service.openShell(id, tabId),
       openShellForPty: (_e, id, tabId) => service.openShellForPty(id, tabId),
       ptySnapshot: (_e, id) => service.pty.snapshot(id),
-      terminalTypedInput: (_e, id) => service.pty.typedInput(id),
+      terminalTypedInput: (_e, id) => service.typedInput(id),
       ptySessions: () => sessionTracker.current(),
       ptyRunning: (_e, ids) => ids.filter((id) => service.pty.has(id)),
-      // Not awaited: delivery waits for the program to be ready (up to ~20s while Claude starts),
-      // and the composer clears as soon as the message is handed over. A failure is logged, not
-      // dropped.
+      // Resolves once the message is typed, up to ~20 s while the program starts: the window keeps
+      // the text until then, and says why when it is refused.
       sendPrompt: (e, ptyId, text) => {
         ptyAttachments.noteInput(e.sender.id, ptyId)
-        service.sendPrompt(ptyId, neutraliseFromRegent(text)).catch((e: unknown) => {
-          log.warn('ipc', 'prompt delivery failed', { error: errorMessage(e) })
-        })
+        return service.sendPrompt(ptyId, neutraliseFromRegent(text))
       },
     },
     listeners: {
       ptyWrite: (e, id, data) => { ptyAttachments.noteInput(e.sender.id, id); service.pty.write(id, neutraliseFromRegent(data)) },
       ptyResize: (_e, id, cols, rows) => service.pty.resize(id, cols, rows),
       ptyKill: (_e, id) => service.pty.kill(id),
-      ptyResume: (_e, id) => { service.pty.resume(id) },
+      ptyResume: (_e, id) => { service.continueSuspended(id) },
       ptyAck: (e, id, bytes) => { ptyAttachments.acknowledge(e.sender.id, id, bytes) },
       renameTerminalInClaude: (_e, ptyId, title) => {
         log.info('rename', 'terminal renamed before it had a session', { ptyId })

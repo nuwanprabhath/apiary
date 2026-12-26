@@ -25,10 +25,10 @@ const SETUP = [
 const SERIAL = 'Serial e2e specs'
 /** What mac.yml runs, `@serial` first: those minutes use the clipboard and the focus. */
 export const CHECKS = [
-  [SERIAL, 'npx playwright test --no-deps --fail-on-flaky-tests --project=serial'],
+  [SERIAL, 'npx playwright test --config config/playwright/e2e.config.ts --no-deps --fail-on-flaky-tests --project=serial'],
   ['Resident programs', 'npm run lint:residents'],
   ['Unit and integration', 'npm test'],
-  ['Parallel e2e specs', 'npx playwright test --no-deps --fail-on-flaky-tests --project=parallel --output=test-results-parallel'],
+  ['Parallel e2e specs', 'npx playwright test --config config/playwright/e2e.config.ts --no-deps --fail-on-flaky-tests --project=parallel --output=test-results-parallel'],
 ]
 
 /**

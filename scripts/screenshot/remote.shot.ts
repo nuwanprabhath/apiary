@@ -42,7 +42,7 @@ afterAll(async () => {
 })
 
 it('captures docs/screenshot-remote.png', async () => {
-  await launchApp(bed, { claudeBin: '/app/scripts/screenshot/fake-claude.sh', transcriptChat: true, remoteAccess: true }, { APIARY_DEFAULT_THEME: '' })
+  await launchApp(bed, { providers: { claude: { binary: '/app/scripts/screenshot/fake-claude.sh' } }, transcriptChat: true, remoteAccess: true }, { APIARY_DEFAULT_THEME: '' })
   // The bed's own one-line fixture session is not part of the story.
   await bed.exec(['rm', '-rf', `${FIXTURE}/projects/-work-a`])
   // The work machine's sessions: written on the host, copied in, owned by `dev`.

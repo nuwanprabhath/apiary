@@ -2,7 +2,8 @@ import type { ResidentMessage } from '@shared/domain/residents'
 import { type JSX, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { writeResidentDraft } from '../../state/uiState'
 import { focusAskedFor } from '../../ui/focusUnlessTyping'
-import { AttachmentStrip, imagesFrom, useImageAttachments, useSentHistory } from '../transcript'
+import { useSentHistory } from '../../ui/useSentHistory'
+import { AttachmentStrip, imagesFrom, useImageAttachments } from '../transcript'
 
 /** What the person sent to the resident (popup or Slack), newest first, a repeat in a row once. */
 function residentSentTexts(messages: readonly ResidentMessage[]): string[] {

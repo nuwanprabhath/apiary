@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { detectLiveClaudes, type LiveClaude } from '../../src/main/claude/live/liveSessionDetector'
+import { claudesIn, type LiveClaude } from '../../src/main/claude/live/liveSessionDetector'
+import { parseProcessTable } from '../../src/main/exec/processTable'
 
 const SELF = 100
 const NOW = 1_800_000_000_000
@@ -24,10 +25,9 @@ function sessionFile(root: string, pid: number, over: Record<string, unknown> = 
   }))
 }
 
-const detect = (ps: string, roots = [rootA, rootB]): Promise<LiveClaude[]> =>
-  detectLiveClaudes({ configRoots: () => roots, exec: async () => ps, selfPid: SELF, now: () => NOW })
+const detect = (ps: string, roots = [rootA, rootB]): Promise<LiveClaude[]> => claudesIn(parseProcessTable(ps, { self: SELF }), () => roots, NOW)
 
-describe('detectLiveClaudes: Claude Code\'s own session files', () => {
+describe('claudesIn: Claude Code\'s own session files', () => {
   it('finds a session started without --resume, with what started it and what it is doing', async () => {
     sessionFile(rootA, 501, { status: 'busy' })
     expect(await detect(`  501     1 01:00:00 ${VSCODE} --output-format stream-json\n`)).toEqual([
@@ -73,7 +73,7 @@ describe('detectLiveClaudes: Claude Code\'s own session files', () => {
   })
 })
 
-describe('detectLiveClaudes: whose it is', () => {
+describe('claudesIn: whose it is', () => {
   it('a claude below Apiary, however deep, is its own; the same session open outside is not', async () => {
     sessionFile(rootA, 201)
     sessionFile(rootA, 301)
@@ -82,7 +82,7 @@ describe('detectLiveClaudes: whose it is', () => {
   })
 })
 
-describe('detectLiveClaudes: ps alone', () => {
+describe('claudesIn: ps alone', () => {
   it('ignores a claude with no session id, a program that is not claude, and a claude that forks the session it names', async () => {
     expect(await detect([
       `401 1 01:00 ${VSCODE} --permission-mode auto`,
@@ -90,11 +90,5 @@ describe('detectLiveClaudes: ps alone', () => {
       `403 1 01:00 node /some/other/app.js --resume=${A}`,
       `404 1 01:00 claude --resume ${A} --fork-session -p`,
     ].join('\n'))).toEqual([])
-  })
-
-  it('knows of nothing live when ps fails, rather than failing the caller', async () => {
-    sessionFile(rootA, 501)
-    const live = await detectLiveClaudes({ configRoots: () => [rootA], exec: async () => { throw new Error('ps: command not found') } })
-    expect(live).toEqual([])
   })
 })

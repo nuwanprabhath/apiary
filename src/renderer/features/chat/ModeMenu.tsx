@@ -1,6 +1,6 @@
 import { type JSX, use } from 'react'
 import { CHAT_PERMISSION_MODE_LABELS, type ChatPermissionMode } from '@shared/domain/chat'
-import { useProviderInfo } from '../../state/providersStore'
+import { useCapabilities } from '../../state/providersStore'
 import { BoltIcon, CheckIcon, CodeBracketsIcon, HandIcon, ScrollIcon } from '../../ui/icons'
 import { Menu } from '../../ui/Menu'
 import { AgentContext, useAgentName } from '../../ui/message/MessageRow'
@@ -34,7 +34,7 @@ function ModeIcon({ mode }: { mode: ChatPermissionMode | '' }): JSX.Element {
 export function ModeMenu({ mode, onMode }: { mode: ChatPermissionMode | ''; onMode: (mode: ChatPermissionMode) => void }): JSX.Element {
   const { open, setOpen, root } = usePopover()
   const agent = useAgentName()
-  const offered = useProviderInfo(use(AgentContext).provider).capabilities.chat?.permissionModes ?? []
+  const offered = useCapabilities(use(AgentContext).provider).chat?.permissionModes ?? []
   return (
     <div className="chat-mode" ref={root}>
       <button

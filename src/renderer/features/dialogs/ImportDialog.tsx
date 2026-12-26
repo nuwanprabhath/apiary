@@ -9,6 +9,8 @@ import { useImportSelection } from './useImportSelection'
 import { importSessions, listDiscoveredSessions } from '../../state/sessions'
 import { bestEffort } from '../../state/policy'
 import { readSettings } from '../../state/settingsStore'
+import { useProviders } from '../../state/providersStore'
+import { PROVIDERS } from '@shared/providers'
 
 interface Props {
   onClose: () => void
@@ -63,6 +65,8 @@ export function ImportDialog({ onClose, onImported, width, onWidthChange }: Prop
     void bestEffort(readSettings(), 'settings').then((s) => { if (s !== null) setAutoImportAll(s.autoImportAll) })
   }, [])
 
+  const keepsItsOwn = useProviders().providers.filter((p) => p.enabled && !p.capabilities.sessions.import)
+
   const { leftEdge, rightEdge } = useImportResize(width, onWidthChange)
 
   const filtered = useMemo(() => {
@@ -94,7 +98,10 @@ export function ImportDialog({ onClose, onImported, width, onWidthChange }: Prop
         {/* Edges, not tab stops: only the pointer half of the separator. */}
         <div className="dialog-resizer dialog-resizer-left" data-testid="import-resizer-left" onPointerDown={leftEdge.separatorProps.onPointerDown} />
         <div className="dialog-resizer dialog-resizer-right" data-testid="import-resizer-right" onPointerDown={rightEdge.separatorProps.onPointerDown} />
-        <h2 id="import-dialog-title">Import Claude Sessions</h2>
+        <h2 id="import-dialog-title">Import Sessions</h2>
+        <p className="muted">
+          The sessions Apiary has found, from every agent. The ones you import show in the sidebar; their files stay where they are.
+        </p>
         <input
           className="search"
           data-testid="import-search"
@@ -109,6 +116,12 @@ export function ImportDialog({ onClose, onImported, width, onWidthChange }: Prop
             nothing to choose here. Turn that off to pick sessions by hand again.
           </p>
         )}
+
+        {keepsItsOwn.map(({ id }) => (
+          <p key={id} className="import-auto-notice" data-testid={`import-not-listed-${id}`}>
+            {PROVIDERS[id].text.label} cannot list its own sessions, so only those Apiary already knows are here.
+          </p>
+        ))}
 
         <label className="import-select-all">
           <input

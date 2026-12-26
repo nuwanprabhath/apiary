@@ -18,6 +18,9 @@ architecture tests. A test goes in the cheapest one that can prove what it claim
   `tests/contract/bridgeContract.ts`) that run on separate workers.
   Unit and integration runs put every temp folder under one root per run, removed when the run
   ends (`tests/fixtures/tmpRoot.ts`), so a test that forgets to clean up leaves nothing behind.
+- **Conformance** (`npm test -- tests/conformance`, part of `npm test`): the same cases for every agent, each
+  over the real container and a stand-in program. Behaviour every agent must have goes in a case here, never in a
+  test of one agent. How it works: [providers.md](../docs/architecture/providers.md#one-suite-for-every-agent).
 - **Component** (`npm run test:component`, Vitest browser mode): the whole renderer, mounted as
   `main.tsx` mounts it, in real Chromium with the app's stylesheet, against
   `tests/component/fakeApiary.ts` — an in-memory `ApiaryApi` that models the e2e fixture's four
@@ -42,7 +45,7 @@ architecture tests. A test goes in the cheapest one that can prove what it claim
     The renderer asks which system it is on only through `src/renderer/ui/platform.ts`
     (`platform-via-ui`).
   - `expect.element` on an element not there yet used to overflow the stack printing the whole
-    page; `vitest.component.config.ts` sets `DEBUG_PRINT_LIMIT=0` and a 5 s poll for that.
+    page; `config/vitest/component.config.ts` sets `DEBUG_PRINT_LIMIT=0` and a 5 s poll for that.
 - **UI scenarios** (`tests/component/ui/*.ui.test.tsx`, part of the component run): each opens a state
   of the app and calls `reviewUi`, which runs the UI audit (`tests/component/ui/audit.ts`: clipped, cut-off or
   overlapping elements, see-through popups, unstyled controls, low contrast) at several widths and
@@ -50,6 +53,12 @@ architecture tests. A test goes in the cheapest one that can prove what it claim
   saves only a failing state's, since screenshots were a third of the time) and writes them all to
   `ui-review/index.html`. Defects that predate the audit are in `tests/component/ui/knownDefects.allow.json`, which
   only shrinks. See `.claude/skills/ui-review/SKILL.md`.
+  - Each wait of `reviewUi` ends at a limit (`bounded`, `tests/component/ui/pageWait.ts`) with
+    `Stuck: <the wait>`, the theme, the width and what the page and the browser say of themselves. The
+    page's later scenarios then fail in seconds, unless it works again. A page that runs no code at all
+    is closed from Node (`tests/component/pageWatch.ts`), which names its file and
+    the calls it is in (`tests/component/pageStack.ts`). A run in which nothing begins or ends for
+    5 minutes, such as on a test file that never loads, is ended by `tests/component/runWatch.ts`.
 - **Contract** (`tests/contract/bridgeContract.ts`, no layer of its own): one behavioural spec of
   `window.apiary`, run twice — against `fakeApiary` (`component/contract.test.tsx`) and against the
   real preload plus the real main handlers over an in-process loopback: temp dirs, real git (a
@@ -98,7 +107,7 @@ architecture tests. A test goes in the cheapest one that can prove what it claim
   processes and ptys, several windows, a relaunch, real git, the watcher, native menus. Every spec
   keeps at least one test proving its feature's real wiring. `npm run test:e2e` always runs
   `npm run build` first (see "Running a single spec" below).
-  - Two Playwright projects (`playwright.config.ts`): `parallel` (4 workers, 2 on CI) runs
+  - Two Playwright projects (`config/playwright/e2e.config.ts`): `parallel` (4 workers, 2 on CI) runs
     everything except tests tagged `@serial`; `serial` (the OS clipboard, window focus, or a
     measurement of timing — things that cannot share the machine) runs afterwards, one at a time,
     and *depends on* `parallel`, so a parallel-project failure skips it.
@@ -138,7 +147,7 @@ architecture tests. A test goes in the cheapest one that can prove what it claim
 
   ```sh
   npm run build
-  npx playwright test tests/e2e/x.spec.ts --project=parallel --no-deps
+  npx playwright test --config config/playwright/e2e.config.ts tests/e2e/x.spec.ts --project=parallel --no-deps
   # add -g "test title" to narrow further; run `npm run build` first so `out/` is fresh
   # (docs/testing.md).
   ```
@@ -150,10 +159,10 @@ architecture tests. A test goes in the cheapest one that can prove what it claim
 - `APIARY_LIVE_CLAUDE=1 npm run test:e2e -- tests/e2e/live/` — drives a real `claude --model haiku`
   through the built app. Spends real API tokens. See
   [docs/architecture/session-following.md](../docs/architecture/session-following.md).
-- `npm run test:resident-live` (`vitest.resident-live.config.ts`, sets `APIARY_LIVE_CLAUDE=1`) — a
+- `npm run test:resident-live` (`config/vitest/resident-live.config.ts`, sets `APIARY_LIVE_CLAUDE=1`) — a
   `ResidentChat` on the real `claude --model claude-haiku-5-5` runs a `run_in_background` sleep and a background Agent subagent (the MR desk's review path), and
   must keep the answer claude writes on its own when it ends. Spends real tokens.
-- `npm run test:claude-compat` (`vitest.claude-compat.config.ts`, sets `APIARY_LIVE_CLAUDE=1`) — Apiary's
+- `npm run test:claude-compat` (`config/vitest/claude-compat.config.ts`, sets `APIARY_LIVE_CLAUDE=1`) — Apiary's
   readers against what the installed `claude` writes and draws today (`tests/claude-compat/`): a
   foreground `web-fetch` agent (never listed as a background task), a background shell and agent, a
   paste from the chat box into an idle and a busy terminal (read as sent, its queued copy cleared), the
@@ -181,11 +190,11 @@ architecture tests. A test goes in the cheapest one that can prove what it claim
   `npm run bench:report -- --out <dir> <run dir>...` compares runs as a table and SVG charts.
   Findings: [docs/perf/2026-10-17-load-benchmark.md](../docs/perf/2026-10-17-load-benchmark.md).
 - `npm run test:packaged` — packages the app with `electron-builder --dir` (host platform, no
-  installers, no publishing) and runs `tests/packaged/` (its own `playwright.packaged.config.ts`)
+  installers, no publishing) and runs `tests/packaged/` (its own `config/playwright/packaged.config.ts`)
   against the packaged binary: window, sidebar sessions, a shell that echoes (node-pty from the asar
   unpack), clean quit. `APIARY_E2E_EXECUTABLE` makes the e2e harness launch that binary. On macOS
   it skips unless `codesign --verify --deep --strict` passes. `-- --skip-pack` reuses `release/`.
-- `npm run test:remote` — the remote-access test bed (`tests/remote/`, `vitest.remote.config.ts`):
+- `npm run test:remote` — the remote-access test bed (`tests/remote/`, `config/vitest/remote.config.ts`):
   an `ubuntu:24.04` container (sshd, Node 22, xvfb, the built app) that the Mac reaches over real
   SSH on `127.0.0.1`. Needs Docker; the first run builds the image (minutes, `npm ci` included),
   later runs reuse its layers. `harness.ts` makes a throwaway client key, a pinned host key and an ssh
@@ -210,7 +219,7 @@ architecture tests. A test goes in the cheapest one that can prove what it claim
   and again over Tailscale SSH (`tailscale set --ssh`): a connect by MagicDNS name, a Unix-socket
   round-trip, and Apiary listing the host as a Tailscale one, connecting and reading the work
   machine's session. The node logs out when the suite ends.
-- `npm run test:windows`: window placement for real (`tests/windows/`, `vitest.windows.config.ts`).
+- `npm run test:windows`: window placement for real (`tests/windows/`, `config/vitest/windows.config.ts`).
   - The bed is an `ubuntu:26.04` container running GNOME's compositor as Ubuntu does: mutter,
     headless, as a Wayland session with two 1920x1080 virtual monitors and XWayland
     (`tests/windows/docker/desktop.sh`). wmctrl and xdotool move windows, xwininfo measures them
@@ -221,8 +230,8 @@ architecture tests. A test goes in the cheapest one that can prove what it claim
     at its size, maximised if it was.
   - Without `APIARY_WINDOWS_E2E=1` (the script sets it) the suite skips.
 - `npm run test:autocontinue`: auto continue across a quit and a reboot (`tests/autocontinue/`,
-  `vitest.autocontinue.config.ts`). An `ubuntu:26.04` container with systemd as pid 1 and `dev`
-  lingering, this checkout's .deb installed, `claudeBin` set to the fake (`fake-claude`, which
+  `config/vitest/autocontinue.config.ts`). An `ubuntu:26.04` container with systemd as pid 1 and `dev`
+  lingering, this checkout's .deb installed, `providers.claude.binary` set to the fake (`fake-claude`, which
   records each message). The fake's `/limit` writes the limit line; Apiary arms an enabled user
   timer; Apiary is killed and the container restarted; the timer sends "continue" with Apiary
   closed. It removes its container, its image and anything carrying its label after. Without

@@ -1,6 +1,5 @@
 import type { WorktreeCreateRequest } from '@shared/domain/git'
 import { asSessionId, isProviderId, PROVIDER_IDS, type ProviderId, type SessionId } from '@shared/domain/ids'
-import { PROVIDER_TEXT } from '@shared/domain/provider'
 import { titleShown } from '@shared/text'
 import { withDesk, withWrite } from './deskGuard'
 import { DESK_TEXT_MAX, optionalTask, SLACK_TOOLS, taskIdSchema } from './slackTools'
@@ -10,6 +9,7 @@ import { sendToSession } from './sendAnswer'
 import { folderLine, NAME_MAX, optionalWorktree, parseWorktree } from './worktreeInput'
 import { fail, ok, text, tool, type Tool, type ToolDeps, type ToolResult } from './toolKit'
 import type { OfferAction } from '@shared/domain/proactive'
+import { agentPlace, PROVIDERS } from '@shared/providers'
 
 const INVESTIGATIONS_NEED_MODE = 'Investigations run only while proactive mode is on, so no session was started.'
 const sessionIdSchema = { sessionId: { type: 'string', description: 'A session id from find_sessions.' } }
@@ -237,8 +237,8 @@ function startingAgent(deps: ToolDeps, residentId: string, a: StartArgs): { id: 
     return { id: mayRead(chosen) ? chosen : 'claude' }
   }
   if (mayRead(a.provider)) return { id: a.provider }
-  const name = PROVIDER_TEXT[a.provider].label
-  return { refused: `${name} sessions are not open to residents, so no session was started. The owner can allow it: ${name} switched on in Settings → Providers, and Settings → Privacy.` }
+  const name = PROVIDERS[a.provider].text.label
+  return { refused: `${name} sessions are not open to residents, so no session was started. The owner can allow it: ${name} switched on in ${agentPlace(a.provider)}, and Settings → Privacy.` }
 }
 
 /** Asks or checks another resident; with a task, that resident then works for it. */

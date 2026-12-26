@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type AppSettings } from '../../src/main/settings'
 import { createPrivacy } from '../../src/main/app/privacyContainer'
-import { memoryConsentStorage } from '../../src/main/statusBar/claudeUsage/consent'
 
 const settingsOf = (s: Partial<AppSettings>) => {
   let current: AppSettings = { ...DEFAULT_SETTINGS, ...s }
@@ -9,24 +8,20 @@ const settingsOf = (s: Partial<AppSettings>) => {
 }
 
 describe('privacy status', () => {
-  it('reports strict mode, the consents, the retention and the usage meter answer without changing it', async () => {
-    const usage = memoryConsentStorage('declined')
-    const { service } = createPrivacy({ settings: settingsOf({ dataRetentionDays: 90 }), usageConsent: usage })
-    expect(await service.status()).toMatchObject({ strict: true, consents: {}, retentionDays: 90, usageConsent: 'denied' })
-    usage.save('granted')
-    expect((await service.status()).usageConsent).toBe('allowed')
-    expect((await createPrivacy({ settings: settingsOf({}), usageConsent: memoryConsentStorage() }).service.status()).usageConsent).toBe('unasked')
+  it('reports strict mode, the consents and the retention', async () => {
+    const { service } = createPrivacy({ settings: settingsOf({ dataRetentionDays: 90 }) })
+    expect(await service.status()).toMatchObject({ strict: true, consents: {}, retentionDays: 90 })
   })
 
   it('setStrict writes strict mode and keeps the consents', async () => {
     const consents = { slackBridge: { grantedAt: 1, source: 'user' as const } }
-    const privacy = createPrivacy({ settings: settingsOf({ privacyConsents: consents }), usageConsent: memoryConsentStorage() })
+    const privacy = createPrivacy({ settings: settingsOf({ privacyConsents: consents }) })
     privacy.setStrict(false)
     expect(await privacy.service.status()).toMatchObject({ strict: false, consents })
   })
 
   it('purge and export refuse until their workers are attached, then delegate to them', async () => {
-    const privacy = createPrivacy({ settings: settingsOf({}), usageConsent: memoryConsentStorage() })
+    const privacy = createPrivacy({ settings: settingsOf({}) })
     await expect(privacy.service.export()).rejects.toThrow('not ready')
     let started = 0
     privacy.attach({

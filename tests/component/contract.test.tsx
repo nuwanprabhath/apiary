@@ -1,7 +1,7 @@
 import { contextMenuRequestFrom, isEditCommand, type ContextMenuParamsLike } from '@shared/domain/contextMenu'
 import { asSessionId } from '@shared/domain/ids'
 import { defineBridgeContract, LONG_SESSION } from '../contract/bridgeContract'
-import { BAR_ITEM, BAR_PLUGIN, CONSENT_ITEM, CONSENT_PLUGIN, FEED_VERSION, HISTORY_WORLD, noMachineMessage, pairingSeenMessage, REMOTE_WORLD, STATUS_ITEM, STATUS_PANEL, STATUS_PLUGIN, THIS_WINDOW } from '../contract/world'
+import { BAR_ITEM, BAR_PLUGIN, HELD_ITEM, HELD_PLUGIN, FEED_VERSION, HISTORY_WORLD, noMachineMessage, pairingSeenMessage, REMOTE_WORLD, STATUS_ITEM, STATUS_PANEL, STATUS_PLUGIN, THIS_WINDOW } from '../contract/world'
 import { createFakeApiary, FIXTURE_PROJECTS, FIXTURE_SESSIONS, fakeRef, message, type FakeSession } from './fakeApiary'
 
 // The fake against the shared behavioural spec; the real main process runs the same spec in
@@ -27,10 +27,10 @@ defineBridgeContract('fakeApiary', async ({ imported = true, longSessionMessages
     plugins: [
       { ...BAR_PLUGIN, fields: [...BAR_PLUGIN.fields], enabled: true, values: { level: 3 } },
       { ...STATUS_PLUGIN, fields: [...STATUS_PLUGIN.fields], enabled: true, values: {} },
-      { ...CONSENT_PLUGIN, fields: [...CONSENT_PLUGIN.fields], enabled: true, values: {} },
+      { ...HELD_PLUGIN, fields: [...HELD_PLUGIN.fields], enabled: true, values: {} },
     ],
     pluginBar: [{ ...BAR_ITEM, pluginId: BAR_PLUGIN.id }],
-    statusBar: [{ ...STATUS_ITEM, pluginId: STATUS_PLUGIN.id }, { ...CONSENT_ITEM, pluginId: CONSENT_PLUGIN.id }],
+    statusBar: [{ ...STATUS_ITEM, pluginId: STATUS_PLUGIN.id }, { ...HELD_ITEM, pluginId: HELD_PLUGIN.id }],
     statusBarPanel: STATUS_PANEL,
     updateFeed: FEED_VERSION,
     pickedFolder: cancelPicker ? null : '/fixture/picked',
@@ -42,6 +42,8 @@ defineBridgeContract('fakeApiary', async ({ imported = true, longSessionMessages
     [REMOTE_WORLD.gone]: { status: 'unreachable', detail: noMachineMessage(REMOTE_WORLD.gone) },
   }
   fake.state.historyScan = structuredClone(HISTORY_WORLD)
+  // As main here: nothing has looked for an agent's program yet.
+  fake.state.providerReports = {}
   fake.state.remoteConnectRule = (host, pairing) => (host === REMOTE_WORLD.up ? null : host === REMOTE_WORLD.pairing ? pairingSeenMessage(pairing) : noMachineMessage(host))
   const main = (): NonNullable<ReturnType<typeof fake.state.tracking.get>> => {
     const t = fake.state.tracking.get('main')
@@ -71,6 +73,12 @@ defineBridgeContract('fakeApiary', async ({ imported = true, longSessionMessages
       commitLocally: () => { main().ahead += 1; return Promise.resolve() },
       advanceRemote: () => { main().pending += 1; return Promise.resolve() },
       // As main: an enabled resident's `open_session` on a session Apiary knows asks the front window to show it.
+      removeProgram: (provider) => { fake.state.programs[provider] = { readiness: 'not-found', version: null }; return Promise.resolve() },
+      recordAsUnknownAgent: (sessionId) => {
+        const session = fake.state.sessions.find((s) => s.sessionId === sessionId)
+        if (session !== undefined) session.provider = 'unknown'
+        return Promise.resolve()
+      },
       residentOpensSession: (residentId, sessionId) => {
         if (fake.state.settings.residents.find((c) => c.id === residentId)?.enabled !== true) return Promise.reject(new Error(`${residentId} is not running`))
         if (!fake.state.sessions.some((s) => s.sessionId === sessionId)) return Promise.reject(new Error(`Unknown session id: ${sessionId}`))

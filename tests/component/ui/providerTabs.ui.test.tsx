@@ -75,6 +75,23 @@ describe('UI: the agent of a session', () => {
     await reviewUi('agent delete dialog')
   })
 
+  it('the delete dialog while its agent runs somewhere and does not say what it has open', async () => {
+    const { fake } = await renderApp(opts, withProviders(opts, tags))
+    fake.state.unnamedPrograms.add('antigravity')
+    await clickRowAction(LONG, 'delete-session-button')
+    await until(() => document.querySelector('[data-testid="delete-session-may-be-open"]') !== null)
+    await reviewUi('agent delete dialog may be open')
+  })
+
+  it('the question where Apiary cannot tell whether the session runs elsewhere', async () => {
+    const { fake } = await renderApp(opts, withProviders(opts, tags))
+    fake.state.notChecked = 'This computer has no "ps" command, so Apiary cannot check whether Antigravity has this conversation open outside Apiary.'
+    await clickRowAction(LONG, 'delete-session-button')
+    await userEvent.click(page.getByTestId('delete-session-confirm'))
+    await until(() => document.querySelector('[data-testid="not-checked-dialog"]') !== null)
+    await reviewUi('agent remove without checking')
+  })
+
   it('the import list', async () => {
     const { fake } = await renderApp(opts, withProviders(opts, tags))
     await until(() => document.querySelector('.provider-badge') !== null)

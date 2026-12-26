@@ -125,7 +125,7 @@ describe('a session open in a program Apiary does not own', () => {
     })
     const message = await service.set({ id: null, sessionId: S, text: 'continue', at: Date.now() + 60_000 })
     await service.sendNow(message.id)
-    expect(service.state(S)).toMatchObject({ messages: [], notices: [{ ok: false, detail: expect.stringContaining('already running in VS Code') as string }] })
+    expect(service.state(S)).toMatchObject({ messages: [], notices: [{ ok: false, detail: expect.stringContaining('Claude is already running this session in VS Code') as string }] })
     nothingStarted()
     service.dispose()
   }, 30_000)

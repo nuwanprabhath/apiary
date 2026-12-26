@@ -1,33 +1,36 @@
 import { describe, expect, it } from 'vitest'
 import { asPtyId, asSessionId, isProviderId, PROVIDER_IDS } from '@shared/domain/ids'
 import {
-  ASSISTANT_PROVIDER, HANDOVER_MAX_CHARS, isProviderSwitch, isSessionStart, PROVIDER_CAPABILITIES, PROVIDER_TEXT,
-  RELEASED_PROVIDERS, UTILITY_PROVIDER, type HandoverDraft, type HandoverNote, type ProvidersState, type ProviderUsage,
-  type SwitchResult,
+  ASSISTANT_PROVIDER, HANDOVER_MAX_CHARS, isProviderSwitch, isSessionStart, UTILITY_PROVIDER,
+  type HandoverDraft, type HandoverNote, type ProvidersState, type ProviderUsage, type SwitchResult,
 } from '@shared/domain/provider'
+import { PROVIDERS } from '@shared/providers'
 
 const change = { provider: 'antigravity', handover: 'note', agreedRecipient: 'antigravity', stopOld: false }
 
 describe('provider ids', () => {
   it('are a closed list', () => {
-    expect(PROVIDER_IDS).toEqual(['claude', 'antigravity', 'codex'])
+    expect(PROVIDER_IDS).toEqual(['claude', 'antigravity', 'codex', 'opencode'])
     expect(isProviderId('codex')).toBe(true)
     expect(isProviderId('gemini')).toBe(false)
     expect(isProviderId(undefined)).toBe(false)
   })
 
   it('release Claude and Antigravity, and Claude alone runs the helpers and the residents', () => {
-    expect(RELEASED_PROVIDERS).toEqual(['claude', 'antigravity'])
+    expect(PROVIDER_IDS.filter((id) => PROVIDERS[id].status === 'released')).toEqual(['claude', 'antigravity'])
     expect(UTILITY_PROVIDER).toBe('claude')
     expect(ASSISTANT_PROVIDER).toBe('claude')
   })
 
   it('each have their words and capabilities', () => {
-    expect(PROVIDER_TEXT.antigravity).toEqual({ label: 'Antigravity', badge: 'AG', recipient: 'Google', command: 'agy' })
-    expect(PROVIDER_CAPABILITIES.claude.residents).toBe(true)
-    expect(PROVIDER_CAPABILITIES.antigravity.sessions.schedule).toBe('while-open')
-    expect(PROVIDER_CAPABILITIES.antigravity.accounts).toMatchObject({ usageMeter: true, customConfigDir: false })
-    expect(PROVIDER_CAPABILITIES.codex).toMatchObject({ terminal: null, chat: null, residents: false })
+    expect(PROVIDERS.antigravity.text).toMatchObject({ label: 'Antigravity', recipient: 'Google', command: 'agy' })
+    expect(PROVIDERS.antigravity.badge.letters).toBe('AG')
+    for (const id of PROVIDER_IDS) expect(PROVIDERS[id].id).toBe(id)
+    expect(PROVIDERS.claude.capabilities.residents).toBe(true)
+    expect(PROVIDERS.antigravity.capabilities.sessions.schedule).toBe('while-open')
+    expect(PROVIDERS.antigravity.capabilities.accounts).toMatchObject({ usageMeter: true, customConfigDir: false })
+    expect(PROVIDERS.codex.capabilities).toMatchObject({ terminal: { fork: false }, chat: { permissionModes: ['manual', 'acceptEdits', 'auto'] }, residents: false })
+    expect(PROVIDERS.opencode.capabilities).toMatchObject({ chat: { fork: true }, policy: 'none', residents: false })
   })
 })
 
@@ -67,7 +70,7 @@ describe('what crosses to the renderer', () => {
   it('is plain data', () => {
     const providers: ProvidersState = {
       defaultProvider: 'claude',
-      providers: [{ id: 'claude', enabled: true, readiness: 'ready', version: null, capabilities: PROVIDER_CAPABILITIES.claude, models: null }],
+      providers: [{ id: 'claude', enabled: true, readiness: 'ready', version: null, capabilities: PROVIDERS.claude.capabilities, models: null }],
     }
     const draft: HandoverDraft = { from: asSessionId('s'), text: 't', carried: null, writer: null, noWriterReason: 'offline' }
     const note: HandoverNote = { ok: false, reason: 'timeout' }

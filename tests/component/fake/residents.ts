@@ -36,7 +36,7 @@ export function residentStatuses(state: FakeState): ResidentStatus[] {
       activity: c.enabled && busy ? state.residentActivity.get(c.id) ?? 'Writing' : null,
       phase: c.enabled && busy ? kind.phaseOf?.(state.residentActivity.get(c.id) ?? 'Writing') ?? null : null,
       progress: c.enabled && busy ? state.residentProgress.get(c.id) ?? null : null,
-      onDuty, appearance: kind.appearance, digest: null, digestPaused: null,
+      onDuty, appearance: kind.appearance, digest: null, digestPaused: null, usageGap: null,
       attention: permissions.length > 0 ? { count: permissions.length, summary: WAITING_FOR_OK } : state.residentAttention.get(c.id) ?? null,
       pending: c.enabled ? state.residentPending.get(c.id) ?? null : null,
       permissions,

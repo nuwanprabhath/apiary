@@ -111,7 +111,7 @@ jobs:
       - if: "!cancelled() && steps.installers.outcome == 'success'"
         env:
           CI: '1'
-        run: npx playwright test --no-deps --fail-on-flaky-tests --project=serial
+        run: npx playwright test --config config/playwright/e2e.config.ts --no-deps --fail-on-flaky-tests --project=serial
 
       # Real pty, codesign, `/private/var` realpath and zsh behaviour only run here.
       - if: "!cancelled() && steps.installers.outcome == 'success'"
@@ -137,7 +137,7 @@ jobs:
         env:
           CI: '1'
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-parallel
-        run: npx playwright test --no-deps --fail-on-flaky-tests --project=parallel --output=test-results-parallel
+        run: npx playwright test --config config/playwright/e2e.config.ts --no-deps --fail-on-flaky-tests --project=parallel --output=test-results-parallel
 
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

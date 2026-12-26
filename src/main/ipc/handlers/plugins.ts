@@ -1,7 +1,5 @@
 import { shell } from 'electron'
 import type { PluginService } from '../../plugins/pluginService'
-import { IPC } from '@shared/api'
-import { broadcast } from '../../windows/broadcast'
 import type { Handlers } from '../registrar'
 import { webUrl } from '@shared/webUrl'
 
@@ -10,7 +8,7 @@ export interface PluginsDeps {
 }
 
 type HandledKeys = 'pluginBarItems' | 'pluginBarRefresh' | 'pluginRunAction' | 'pluginList' | 'machinePluginList'
-  | 'statusBarItems' | 'statusBarRefresh' | 'statusBarPanel' | 'statusBarConsent'
+  | 'statusBarItems' | 'statusBarRefresh' | 'statusBarPanel'
 
 export function pluginsHandlers(deps: PluginsDeps): Pick<Handlers, HandledKeys> {
   const { plugins } = deps
@@ -23,11 +21,6 @@ export function pluginsHandlers(deps: PluginsDeps): Pick<Handlers, HandledKeys> 
     statusBarItems: () => plugins.statusBarItems(),
     statusBarRefresh: (_e, pluginId) => plugins.statusBarRefresh(pluginId),
     statusBarPanel: (_e, pluginId, itemId) => plugins.statusBarPanel(pluginId, itemId),
-    statusBarConsent: (_e, pluginId, allow) => {
-      plugins.statusBarConsent(pluginId, allow)
-      // A declined plugin is now off, which Settings → Plugins and every bar should show.
-      if (!allow) broadcast(IPC.pluginsChanged)
-    },
     pluginRunAction: async (_e, item) => {
       if (item.action.kind !== 'open-url') return
       // Checked here rather than trusted: the URL comes from a plugin, and arrives back over IPC.

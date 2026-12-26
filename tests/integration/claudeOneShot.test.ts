@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync, chmodSync, readFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync, chmodSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ClaudeOneShot } from '../../src/main/claude/claudeOneShot'
+import { ClaudeRuns } from '../../src/main/claude/claudeRuns'
 
 /**
  * The runner the theme designer and the pets share. The theme generator's tests cover what it
@@ -12,11 +13,11 @@ let dir: string
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'apiary-oneshot-')) })
 afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
 
-function standIn(body: string): ClaudeOneShot {
+function standIn(body: string, runs?: ClaudeRuns): ClaudeOneShot {
   const script = join(dir, 'claude')
   writeFileSync(script, ['#!/bin/sh', `printf '%s\\n' "$@" > "${dir}/argv.txt"`, body].join('\n'))
   chmodSync(script, 0o755)
-  return new ClaudeOneShot({ claudeBin: () => script, shell: '/bin/sh' })
+  return new ClaudeOneShot({ claudeBin: () => script, shell: '/bin/sh', ...(runs && { runs }) })
 }
 const req = { prompt: 'hi', model: 'haiku', timeoutMs: 5000, what: 'a pet', tag: 'pet' }
 
@@ -44,6 +45,16 @@ describe('ClaudeOneShot', () => {
     r.cancel()
     await expect(first).rejects.toThrow('Cancelled.')
     expect(r.busy).toBe(false)
+  })
+
+  it('starts nothing once Apiary is closing', async () => {
+    const runs = new ClaudeRuns()
+    const r = standIn(`echo '{"result":"hello"}'`, runs)
+    await r.run(req)
+    await runs.close()
+    rmSync(join(dir, 'argv.txt'))
+    await expect(r.run(req)).rejects.toThrow('Apiary is closing')
+    expect(existsSync(join(dir, 'argv.txt'))).toBe(false)
   })
 
   it('gives up after its timeout', async () => {

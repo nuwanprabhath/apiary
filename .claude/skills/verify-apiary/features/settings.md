@@ -20,8 +20,8 @@ says which.
   [diagnostics](diagnostics.md) have their own feature files; plugins has none (its plugins are in
   [status-bar.md](status-bar.md)).
 - General also holds remote access (`setting-remote-access`, `setting-remote-pairing`, see
-  [remote.md](remote.md)), the claude path, the proofing language, the system title bar, chat mode
-  (`setting-transcript-chat`, `setting-new-sessions-in-chat`) and XWayland on Linux.
+  [remote.md](remote.md)), the proofing language, the system title bar and XWayland on Linux.
+- All agents and each agent's page (chat mode, "Hide tool calls", accounts) are in [providers.md](providers.md).
 - General's "Ask before closing a window with more than one tab" (`setting-confirm-close-window`,
   `confirmCloseWindowWithTabs`, on by default; the dialog itself is in
   [panes-and-terminal.md](panes-and-terminal.md)) and "Start Apiary when I log in"
@@ -30,9 +30,9 @@ says which.
   machine's settings. In a dev or e2e run the login box is disabled ("Only in an installed Apiary.")
   and `applyLoginItem` does nothing unpackaged, so no drive here can touch the OS; the real check is
   `tests/remote/autostart/run.sh` on a packaged `.deb`.
-- General's "Auto continue after a usage limit" (`setting-auto-continue`, the checkbox itself) is the
+- All agents' "Auto continue after a usage limit" (`setting-auto-continue`, the checkbox itself) is the
   default for every chat; a chat's own choice wins ([transcript-chat.md](transcript-chat.md)).
-- General's "Hide tool calls" (`setting-hide-tool-call-io`) saves to library state
+- All agents' "Hide tool calls" (`setting-hide-tool-call-io`) saves to library state
   (`library-state.json`), never `settings.json`; in a remote window it edits the work machine's.
 - Settings search (`settings-search`): matching settings listed under their section headings
   (`settings-results`, a count per section in `settings-nav-count-<section>`); Enter jumps to the
@@ -62,7 +62,7 @@ await h.page.getByTestId('settings-save').click()
 ```
 
 Proof: the behaviour the setting changes (search falls back to titles), and `settings.json` in
-`app.getPath('userData')` holding the new value (`schemaVersion` 4, `SETTINGS_VERSION` in `src/main/settings.ts`). For "Hide tool calls", the
+`app.getPath('userData')` holding the new value (`schemaVersion` 5, `SETTINGS_VERSION` in `src/main/settings.ts`). For "Hide tool calls", the
 proof is `hideToolCallIo` in `library-state.json`. `drives/features-1-113.verify.ts` unticks and
 reticks `setting-confirm-close-window` (proof: `confirmCloseWindowWithTabs` in `settings.json`) and
 reads the login box disabled.

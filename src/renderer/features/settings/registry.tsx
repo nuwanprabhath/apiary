@@ -1,7 +1,11 @@
 import type { JSX } from 'react'
 import type { NewSessionInfo } from '@shared/types'
-import { AccountsSection } from './sections/AccountsSection'
-import { ProvidersSection } from './sections/ProvidersSection'
+import { PROVIDER_IDS, type ProviderId } from '@shared/domain/ids'
+import { PROVIDERS } from '@shared/providers'
+import { agentSection } from '../../state/agentSection'
+import { AgentPage } from './sections/AgentPage'
+import { AllAgentsSection } from './sections/AllAgentsSection'
+import { ACCOUNTS_AGENT } from './agentPages'
 import type { SettingsView } from './controls/ownControls'
 import { SessionsSection } from './sections/SessionsSection'
 import { SearchSection } from './sections/SearchSection'
@@ -37,6 +41,7 @@ interface SectionProps extends SettingsView {
 /** The navigation's headings, in order. A section names its group, and `SECTIONS` its place in it. */
 export const SECTION_GROUPS = [
   { id: 'work', label: 'Work' },
+  { id: 'agents', label: 'Agents' },
   { id: 'look', label: 'Look' },
   { id: 'helpers', label: 'Helpers' },
   { id: 'app', label: 'This app' },
@@ -58,8 +63,8 @@ export interface Section {
    * and badge) are the work machine's, so this machine's are managed from one of its own windows.
    */
   machineOnly?: true
-  /** Only where more than one provider can be switched on: with one there is nothing to choose. */
-  needsProviderChoice?: true
+  /** This agent's own page: only where the agent can be switched on (`useAgentPages`). */
+  agent?: ProviderId
 }
 
 export const SECTIONS: Section[] = [
@@ -103,8 +108,25 @@ export const SECTIONS: Section[] = [
     group: 'work',
     label: 'Plugins',
     blurb: 'Extras that add a button to the bar under a session.',
-    Component: ({ draft, patch, plugins }) => <PluginsSection draft={draft} patch={patch} plugins={plugins} />,
+    Component: ({ draft, patch, plugins, machineHost }) => <PluginsSection draft={draft} patch={patch} plugins={plugins} machineHost={machineHost} />,
   },
+  {
+    id: 'providers',
+    group: 'agents',
+    label: 'All agents',
+    blurb: 'How sessions run, whichever agent they are with, and how each agent is.',
+    Component: ({ draft, patch, machineHost, onOpenSection }) => (
+      <AllAgentsSection draft={draft} patch={patch} machineHost={machineHost} onOpenSection={onOpenSection} />
+    ),
+  },
+  ...PROVIDER_IDS.map((id): Section => ({
+    id: agentSection(id),
+    group: 'agents',
+    agent: id,
+    label: PROVIDERS[id].text.label,
+    blurb: `How Apiary runs ${PROVIDERS[id].text.label}. A choice made here holds for its sessions only.`,
+    Component: ({ onLoginStarted, onOpenSection, ...view }) => <AgentPage id={id} view={view} onLoginStarted={onLoginStarted} onOpenSection={onOpenSection} />,
+  })),
   {
     id: 'themes',
     group: 'look',
@@ -154,25 +176,8 @@ export const SECTIONS: Section[] = [
     id: 'general',
     group: 'app',
     label: 'General',
-    blurb: 'The claude it runs, how chats behave, its windows, and remote access.',
+    blurb: 'Its windows, this computer, and remote access.',
     Component: ({ draft, patch, machineHost }) => <GeneralSection draft={draft} patch={patch} machineHost={machineHost} />,
-  },
-  {
-    id: 'providers',
-    group: 'app',
-    // Main's provider calls are `remote`: a remote window shows and edits the work machine's.
-    machineOnly: true,
-    needsProviderChoice: true,
-    label: 'Providers',
-    blurb: 'The agents Apiary runs, and which one new sessions use.',
-    Component: ({ draft, patch, onOpenSection }) => <ProvidersSection draft={draft} patch={patch} onOpenSection={onOpenSection} />,
-  },
-  {
-    id: 'accounts',
-    group: 'app',
-    label: 'Accounts',
-    blurb: 'Run a session as another Claude account without signing out of this one.',
-    Component: ({ onLoginStarted }) => <AccountsSection onLoginStarted={onLoginStarted} />,
   },
   {
     id: 'privacy',
@@ -196,6 +201,13 @@ export const SECTIONS: Section[] = [
     Component: ({ draft, patch }) => <DiagnosticsSection draft={draft} patch={patch} />,
   },
 ]
+
+/** Ids of sections that are gone, so a link to one still leads to its settings. */
+const MOVED: Readonly<Record<string, string>> = ACCOUNTS_AGENT === null ? {} : { accounts: agentSection(ACCOUNTS_AGENT) }
+
+/** The section a link's id means, among those on this view; the first one for an id nobody knows. */
+export const sectionOf = (sections: readonly Section[], id: string): Section | undefined =>
+  sections.find((s) => s.id === (MOVED[id] ?? id)) ?? sections[0]
 
 /** `sections` under their groups' headings; a group with none on this view is left out. */
 export const sectionGroups = (sections: readonly Section[]): Array<{ id: SectionGroupId; label: string; sections: Section[] }> =>

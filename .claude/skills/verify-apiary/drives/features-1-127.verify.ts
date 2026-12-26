@@ -26,8 +26,8 @@ test('Antigravity shows nowhere until it is switched on, then in "+", the tabs a
 
     await h.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].webContents.send('apiary:open-settings-dialog') })
     await p.getByTestId('settings-nav-providers').click()
-    await expect(p.getByTestId('provider-state-antigravity')).toBeVisible()
-    await expect(p.getByTestId('provider-switch-codex')).toBeDisabled()
+    await expect(p.getByTestId('agent-state-codex')).toHaveText('Off')
+    await p.getByTestId('agent-open-antigravity').click()
     await p.getByTestId('provider-switch-antigravity').click()
     await expect(p.getByTestId('provider-state-antigravity')).toContainText('Ready')
     await shot(p, '2-switched-on')

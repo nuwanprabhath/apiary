@@ -1,7 +1,8 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { createRoot, type Root } from 'react-dom/client'
-import { PROVIDER_CAPABILITIES, type ProvidersState } from '@shared/domain/provider'
-import { asSessionId } from '@shared/domain/ids'
+import type { ProvidersState } from '@shared/domain/provider'
+import { asSessionId, PROVIDER_IDS } from '@shared/domain/ids'
+import { PROVIDERS } from '@shared/providers'
 import { createFakeApiary, type FakeApiary } from './fakeApiary'
 import { until } from './helpers'
 import { useProviderInfo, useProviders, useSeveralProviders } from '../../src/renderer/state/providersStore'
@@ -34,9 +35,9 @@ const text = (): string => document.querySelector('[data-testid="probe"]')?.text
 
 const BOTH_ON: ProvidersState = {
   defaultProvider: 'claude',
-  providers: (['claude', 'antigravity', 'codex'] as const).map((id) => ({
-    id, enabled: id !== 'codex', readiness: id === 'codex' ? 'off' : 'ready',
-    version: null, capabilities: PROVIDER_CAPABILITIES[id], models: null,
+  providers: PROVIDER_IDS.map((id) => ({
+    id, enabled: id === 'claude' || id === 'antigravity', readiness: id === 'claude' || id === 'antigravity' ? 'ready' : 'off',
+    version: null, capabilities: PROVIDERS[id].capabilities, models: null,
   })),
 }
 

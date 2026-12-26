@@ -75,6 +75,8 @@ export class WindowManager {
    */
   private windowsOpened = 0
   private mainWindow: BrowserWindow | null = null
+  /** As `mainWindow`, among this machine's own windows. */
+  private localWindow: BrowserWindow | null = null
   /** `webContents.id` -> window number, so a call carrying only the sender's webContents (`reportTabs`) can be filed under it. */
   private readonly windowNumberByWebContentsId = new Map<number, { number: number; remote: boolean; baseMinWidth: number }>()
   /**
@@ -155,6 +157,22 @@ export class WindowManager {
   /** The window the menu and native dialogs act on: whichever is in front. */
   front(): BrowserWindow | null {
     return this.mainWindow
+  }
+
+  /** The window for something that starts on this machine, whichever machine the front one shows. */
+  frontLocal(): BrowserWindow | null {
+    return this.localWindow
+  }
+
+  private cameForward(win: BrowserWindow): void {
+    this.mainWindow = win
+    if (!this.isRemote(win.webContents.id)) this.localWindow = win
+  }
+
+  private wentAway(win: BrowserWindow): void {
+    const left = BrowserWindow.getAllWindows()
+    if (this.mainWindow === win) this.mainWindow = left[0] ?? null
+    if (this.localWindow === win) this.localWindow = left.find((w) => !w.isDestroyed() && !this.isRemote(w.webContents.id)) ?? null
   }
 
   windowNumberFor(webContentsId: number): number | null {
@@ -287,8 +305,8 @@ export class WindowManager {
     // `Object has been destroyed`, uncaught in an emitter callback.
     const webContentsId = win.webContents.id
     this.windowNumberByWebContentsId.set(webContentsId, { number: windowNumber, remote: remote !== undefined, baseMinWidth: detached ? 520 : 900 })
-    this.mainWindow = win
-    win.on('focus', () => { this.mainWindow = win })
+    this.cameForward(win)
+    win.on('focus', () => { this.cameForward(win) })
     this.closeGuard.watch(win, windowNumber, remote !== undefined)
 
     // Only the first window's geometry goes to settings.json (with several open, the last one moved
@@ -325,7 +343,7 @@ export class WindowManager {
         const quitting = isQuitting() || BrowserWindow.getAllWindows().length === 0
         for (const listener of this.closeListeners) listener(windowNumber, quitting)
       }
-      if (this.mainWindow === win) this.mainWindow = BrowserWindow.getAllWindows()[0] ?? null
+      this.wentAway(win)
     })
 
     if (!headless) win.once('ready-to-show', () => { showAs(win, opts.restore?.shape) })

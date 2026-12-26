@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ECHO } from '../../fixtures/echoProvider'
 import { asSessionId, type ProviderId, type SessionId } from '@shared/domain/ids'
 import type { SchedulesState } from '@shared/domain/schedule'
-import { MAX_TIMER_MS, MISSED_AFTER_MS, ScheduleService, type ScheduleServiceDeps } from '../../../src/main/schedule/scheduleService'
+import { capabilitiesOf } from '@shared/providers'
+import { MAX_TIMER_MS, MISSED_AFTER_MS, NOT_NOW_RETRY_MS, NotNowError, ScheduleService, type ScheduleServiceDeps } from '../../../src/main/schedule/scheduleService'
 import type { OsScheduler } from '../../../src/main/schedule/osScheduler'
 import type { JobLaunch, JobResult } from '../../../src/main/schedule/scheduledJobs'
 import type { ScheduleFile } from '../../../src/main/schedule/scheduleStore'
@@ -38,6 +40,7 @@ function world(o: { file?: ScheduleFile; osJobs?: boolean; kind?: OsScheduler['k
     },
     launch: () => ({ claudeBin: 'claude', shell: '/bin/zsh', env: {} }),
     deliver: o.deliver ?? (async (id, text) => { sent.push([id, text]) }),
+    capabilities: capabilitiesOf,
     limitResetsAt: () => o.reset ?? null,
     onChanged: (state) => { events.push(state) },
   })
@@ -298,9 +301,126 @@ describe('a schedule for a provider that sends only while Apiary is open', () =>
   })
 
   it('a provider that takes no scheduled message is refused by name', async () => {
-    const w = world({ provider: 'codex' })
+    const w = world({ provider: ECHO })
     await w.service.start()
-    await expect(w.service.set({ id: null, sessionId: SESSION, text: 'x', at: START + MINUTE })).rejects.toThrow('Codex')
+    await expect(w.service.set({ id: null, sessionId: SESSION, text: 'x', at: START + MINUTE })).rejects.toThrow('Echo')
     expect(w.saved().messages).toEqual([])
+  })
+})
+
+describe('a schedule file already on disk', () => {
+  const kept = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', sessionId: SESSION, text: 'kept', at: START + 60 * MINUTE, createdAt: START }
+
+  it('survives a message scheduled before the service has started, which still gets its OS job', async () => {
+    const w = world({ file: { messages: [kept], notices: [] }, kind: 'systemd' })
+    expect(w.service.state().messages.map((m) => m.text)).toEqual(['kept'])
+    const auto = await w.service.setAuto(SESSION, 'continue', START + 30 * MINUTE)
+    expect(w.saved().messages.map((m) => m.text)).toEqual(['kept', 'continue'])
+    expect([...w.os.registered.keys()]).toEqual([auto?.id])
+  })
+
+  it('sends nothing overdue before it has started', async () => {
+    const w = world({ file: { messages: [{ ...kept, at: START - MISSED_AFTER_MS - MINUTE }], notices: [] } })
+    await w.service.set({ id: null, sessionId: SESSION, text: 'new', at: START + 30 * MINUTE })
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    expect(w.sent).toEqual([])
+    await w.service.start()
+    expect(w.service.state().messages.find((m) => m.id === kept.id)?.missed).toBe(true)
+  })
+})
+
+describe('a message being sent when Apiary dies', () => {
+  it('is a notice at the next start, never sent again', async () => {
+    const dying = world({ deliver: () => new Promise(() => {}) })
+    await dying.service.start()
+    const message = await dying.service.set({ id: null, sessionId: SESSION, text: 'continue', at: START + MINUTE })
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    dying.service.dispose()
+
+    const next = world({ file: dying.saved() })
+    await next.service.start()
+    await vi.advanceTimersByTimeAsync(60 * MINUTE)
+    expect(next.sent).toEqual([])
+    expect(next.service.state()).toMatchObject({ messages: [], notices: [{ id: message.id, text: 'continue', ok: false, detail: expect.stringContaining('stopped while sending') as string }] })
+  })
+
+  it('leaves no notice once it has gone', async () => {
+    const w = world()
+    await w.service.start()
+    await w.service.set({ id: null, sessionId: SESSION, text: 'continue', at: START + MINUTE })
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    expect(w.saved()).toEqual({ messages: [], notices: [] })
+  })
+})
+
+describe('a message its terminal cannot take now', () => {
+  function blocked(o: Parameters<typeof world>[0] = {}) {
+    const at = { open: true, tries: 0 }
+    const sent: string[] = []
+    const w = world({ ...o, deliver: async (_id, text) => {
+      at.tries += 1
+      if (at.open) throw new NotNowError('Claude is waiting for an answer in the terminal.')
+      sent.push(text)
+    } })
+    return { ...w, at, sent }
+  }
+
+  it('stays scheduled and goes once, when the question is answered', async () => {
+    const w = blocked()
+    await w.service.start()
+    const message = await w.service.set({ id: null, sessionId: SESSION, text: 'continue', at: START + MINUTE })
+    await vi.advanceTimersByTimeAsync(MINUTE + 3 * NOT_NOW_RETRY_MS)
+    expect(w.at.tries).toBe(4)
+    expect(w.saved()).toEqual({ messages: [message], notices: [] })
+    expect(w.service.state().messages).toEqual([{ ...message, waitingFor: 'answer' }])
+    w.at.open = false
+    await vi.advanceTimersByTimeAsync(60 * MINUTE)
+    expect(w.sent).toEqual(['continue'])
+    expect(w.saved()).toEqual({ messages: [], notices: [] })
+  })
+
+  it('is shown as missed after 12 hours, not sent late', async () => {
+    const w = blocked()
+    await w.service.start()
+    const message = await w.service.set({ id: null, sessionId: SESSION, text: 'continue', at: START + MINUTE })
+    await vi.advanceTimersByTimeAsync(MISSED_AFTER_MS + 5 * MINUTE)
+    w.at.open = false
+    await vi.advanceTimersByTimeAsync(60 * MINUTE)
+    expect(w.sent).toEqual([])
+    expect(w.saved().messages).toEqual([{ ...message, missed: true }])
+    expect(w.service.state().messages).toEqual([{ ...message, missed: true }])
+  })
+
+  it('says it waits for an answer only once it is due, and not after an edit', async () => {
+    const w = blocked()
+    await w.service.start()
+    const message = await w.service.set({ id: null, sessionId: SESSION, text: 'continue', at: START + 30 * MINUTE })
+    await expect(w.service.sendNow(message.id)).rejects.toThrow()
+    expect(w.service.state().messages).toEqual([message])
+    await vi.advanceTimersByTimeAsync(31 * MINUTE)
+    expect(w.service.state().messages).toEqual([{ ...message, waitingFor: 'answer' }])
+    const edited = await w.service.set({ id: message.id, sessionId: SESSION, text: 'later', at: START + 90 * MINUTE })
+    expect(w.service.state().messages).toEqual([edited])
+  })
+
+  it('"Send now" says why, and the message keeps its time and its OS job', async () => {
+    const w = blocked()
+    await w.service.start()
+    const message = await w.service.set({ id: null, sessionId: SESSION, text: 'continue', at: START + 30 * MINUTE })
+    await expect(w.service.sendNow(message.id)).rejects.toThrow('waiting for an answer')
+    expect(w.saved().messages).toEqual([message])
+    expect(w.os.registered.get(message.id)).toBe(message.at)
+  })
+
+  it('a cancel while it is being tried ends it', async () => {
+    let refuse = (): void => {}
+    const w = world({ deliver: () => new Promise((_, reject) => { refuse = () => { reject(new NotNowError('not now')) } }) })
+    await w.service.start()
+    const message = await w.service.set({ id: null, sessionId: SESSION, text: 'continue', at: START + MINUTE })
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    await w.service.cancel(message.id)
+    refuse()
+    await vi.advanceTimersByTimeAsync(60 * MINUTE)
+    expect(w.saved()).toEqual({ messages: [], notices: [] })
   })
 })

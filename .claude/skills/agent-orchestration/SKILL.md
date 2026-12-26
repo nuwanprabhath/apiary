@@ -113,6 +113,22 @@ Every rule here comes from the 1.35.0 release, which was built by headless Haiku
   cause in one pass. Then hand the fix itself, precisely specified, to an agent.
 - Tell the maintainer each time you switch a package, and why.
 
+## How many at once
+
+Measure it; do not guess. 13 agents running browser tests here restarted the Mac twice, and 4 left it half idle.
+
+- Run `node scripts/agents/room.mjs watch --agents <running>` as a background command. It exits, and so
+  wakes you, once the number should change: `ROOM FOR 2 MORE`, `RUN 1 FEWER` or `STOP 2 NOW`, with the
+  reading behind it. Act, then start it again with the new number. With nothing waiting to start, add
+  `--full`: it then speaks only when there are too many.
+- **Fewer:** do not send the next agent that hands over on to its next part until there is room. **Stop:** stop
+  the ones whose work is committed; a message starts each again from where it was.
+- Agents run `node scripts/agents/room.mjs wait` before slow local work. It returns once there is room.
+- Agents put `node scripts/agents/room.mjs run --` before each whole typecheck or lint. Two run at a time on
+  the whole Mac: one takes up to 0.9 GB, and it was these landing together, not the agents, that made it swap.
+- Four checks waiting on GitHub also mean "no more": the queue there is the narrow place, not the Mac.
+- Two agents that need the same files cost more than an idle core.
+
 ## Disk space
 
 - **A full disk stops every agent at once** ("ENOSPC"). In the remote-access run, a Docker test bed
@@ -210,8 +226,8 @@ committed, and described features that did not exist. For every package:
 
 - Merge each accepted package into the release branch with `--no-ff`, then run typecheck, lint and
   `npm test` before the next.
-- **Baselines** (`eslint-suppressions.json`, `.dependency-cruiser-known-violations.json`,
-  `.knip-baseline.json`) are empty, and `baselinesEmpty.test.ts` keeps them so. A conflict in one
+- **Baselines** (`config/lint/eslint-suppressions.json`, `config/lint/.dependency-cruiser-known-violations.json`,
+  `config/lint/.knip-baseline.json`) are empty, and `baselinesEmpty.test.ts` keeps them so. A conflict in one
   means a branch added an entry: take the release branch's (empty) copy and fix the violation on
   the branch.
 - **After the release workflow has published, clear what shipped.** `git worktree remove` each

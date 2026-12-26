@@ -41,12 +41,26 @@ export function defineSessionClauses(ctx: Ctx): void {
       expect(ctx.heard.payloads('treeChanged')).toEqual([[{ sessions: [STD.csv.id] }]])
     })
 
-    it('remove takes the session out of the tree but leaves it imported, so it is not offered again as new, and signals the change', async () => {
-      await ctx.api.removeSession(STD.switcher.id)
+    it('remove takes the session out of the tree and signals the change; importing it again brings it back', async () => {
+      expect(await ctx.api.removeSession(STD.switcher.id)).toBeNull()
       expect(titles(await ctx.api.tree())).not.toContain(STD.switcher.title)
-      const discovered = await ctx.api.discovered()
-      expect(discovered.find((d) => d.sessionId === STD.switcher.id)?.imported).toBe(true)
       expect(ctx.heard.payloads('treeChanged')).toEqual([[{ sessions: [STD.switcher.id] }]])
+      const notIn = (await ctx.api.discovered()).filter((d) => !d.imported).map((d) => [d.sessionId, d.removed])
+      expect(notIn).toEqual([[STD.switcher.id, true]])
+
+      await ctx.api.importSessions([STD.switcher.id], [])
+      expect(titles(await ctx.api.tree())).toContain(STD.switcher.title)
+      expect((await ctx.api.discovered()).filter((d) => d.removed || !d.imported)).toEqual([])
+    })
+
+    it('a session that was removed is not one that was never imported, which nothing has taken out', async () => {
+      await ctx.restart({ imported: false })
+      await ctx.api.importSessions([STD.csv.id, STD.switcher.id], [])
+      await ctx.api.removeSession(STD.switcher.id)
+      const found = new Map((await ctx.api.discovered()).map((d) => [d.sessionId, { imported: d.imported, removed: d.removed }]))
+      expect(found.get(STD.csv.id)).toEqual({ imported: true, removed: false })
+      expect(found.get(STD.switcher.id)).toEqual({ imported: false, removed: true })
+      expect(found.get(STD.repoRoot.id)).toEqual({ imported: false, removed: false })
     })
 
     it('moving a session files it under the other folder and signals the change', async () => {
@@ -83,6 +97,8 @@ export function defineSessionClauses(ctx: Ctx): void {
       expect(conflict?.sessionId).toBe(STD.csv.id)
       expect(typeof conflict?.pid).toBe('number')
       expect(await ctx.api.checkConflict(STD.switcher.id)).toBeNull()
+      // It says which one it has open, so no other session is in doubt.
+      expect(await ctx.api.mayBeOpenElsewhere(STD.switcher.id)).toBe(false)
     })
 
     it('a session some other process is running starts neither as a chat nor in a terminal, until the person opens it anyway', async () => {

@@ -18,6 +18,7 @@
   .ah { fill: #6e7781; }
   .life { stroke: #d0d7de; stroke-width: 1; stroke-dasharray: 4 4; }
   .note { fill: #fff8c5; stroke: #d4a72c; }
+  .next { fill: none; stroke: #8c959f; stroke-dasharray: 5 4; }
   @media (prefers-color-scheme: dark) {
     .bg { fill: #0d1117; }
     .t { fill: #e6edf3; }
@@ -32,6 +33,7 @@
     .ah { fill: #8b949e; }
     .life { stroke: #3d444d; }
     .note { fill: #3b2e00; stroke: #9e6a03; }
+    .next { stroke: #656c76; }
   }
 </style>
 <rect class="bg" x="0" y="0" width="880" height="440" rx="12"/>
@@ -51,6 +53,8 @@
 <rect class="box" x="40" y="258" width="290" height="58" rx="8"/>
 <text class="t" x="185" y="284" text-anchor="middle">Home handlers</text>
 <text class="s" x="185" y="301" text-anchor="middle">open a file here · clipboard</text>
+<rect class="grp work" x="530" y="20" width="330" height="400" rx="12"/>
+<text class="g" x="544" y="40">WORK MACHINE</text>
 <rect class="box out" x="370" y="160" width="140" height="58" rx="8"/>
 <text class="t" x="440" y="186" text-anchor="middle">ssh -N -L</text>
 <text class="s" x="440" y="203" text-anchor="middle">socket forward</text>
@@ -60,8 +64,6 @@
 <path class="ah" d="M548.0 189.0 L539.0 184.5 L539.0 193.5 Z"/>
 <text class="l" x="440" y="240" text-anchor="middle">remote calls,</text>
 <text class="l" x="440" y="256" text-anchor="middle">in frames</text>
-<rect class="grp work" x="530" y="20" width="330" height="400" rx="12"/>
-<text class="g" x="544" y="40">WORK MACHINE</text>
 <rect class="box" x="550" y="160" width="290" height="58" rx="8"/>
 <text class="t" x="695" y="186" text-anchor="middle">~/.apiary/remote.sock</text>
 <text class="s" x="695" y="203" text-anchor="middle">RemoteServer · handshake · pairing code</text>
@@ -74,11 +76,12 @@
 <path class="a" d="M695 316 L695 346"/>
 <path class="ah" d="M695.0 346.0 L699.5 337.0 L690.5 337.0 Z"/>
 <rect class="box out" x="550" y="346" width="290" height="56" rx="8"/>
-<text class="t" x="695" y="371" text-anchor="middle">claude · git</text>
-<text class="s" x="695" y="388" text-anchor="middle">and its own .jsonl files</text>
+<text class="t" x="695" y="371" text-anchor="middle">Agents · git</text>
+<text class="s" x="695" y="388" text-anchor="middle">and the session files there</text>
 <path class="a d" d="M695 160 L695 89 L332 89"/>
 <path class="ah" d="M332.0 89.0 L341.0 93.5 L341.0 84.5 Z"/>
-<text class="l" x="512" y="81" text-anchor="middle">events back: ptyData, chatChanged</text>
+<text class="l" x="440" y="81" text-anchor="middle">events back:</text>
+<text class="l" x="440" y="106" text-anchor="middle">ptyData, chatChanged</text>
 <text class="l" x="185" y="370" text-anchor="middle">Nothing listens on the network:</text>
 <text class="l" x="185" y="387" text-anchor="middle">the socket is reached through ssh,</text>
 <text class="l" x="185" y="404" text-anchor="middle">so ~/.ssh/config and Tailscale work.</text>

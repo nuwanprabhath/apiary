@@ -1,4 +1,6 @@
 import type { StatusSection, StatusTone, StatusBarPanel } from '@shared/domain/statusBar'
+import { agentPlace } from '@shared/providers'
+import { relativeTime, toneFor, type Thresholds } from '../meterParts'
 import type { Limits, WindowLimit } from './limits'
 import { sumTokens, type TokenBreakdown, type TokenStats } from './tokens'
 
@@ -7,8 +9,6 @@ import { sumTokens, type TokenBreakdown, type TokenStats } from './tokens'
  * the colours and every table are unit-tested without a clock, a network or a transcript. Same
  * wording and thresholds as the claude-usage-stats VS Code extension: `5h 10% (2:20 pm) · 7d 2%`.
  */
-
-export interface Thresholds { warn: number; danger: number }
 
 export const fmtTokens = (n: number): string => {
   if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`
@@ -41,10 +41,6 @@ export function statusText(limits: Limits): string {
   return parts.join(' · ') || 'Claude'
 }
 
-export function toneFor(percent: number, t: Thresholds): StatusTone {
-  return percent >= t.danger ? 'danger' : percent >= t.warn ? 'warning' : 'normal'
-}
-
 const worstPercent = (limits: Limits): number =>
   Math.round(Math.max(limits.fiveHour?.utilization ?? 0, limits.sevenDay?.utilization ?? 0))
 
@@ -56,21 +52,11 @@ export function statusShort(limits: Limits): string {
   return `${String(worstPercent(limits))}%`
 }
 
-export function relativeTime(fromMs: number, nowMs: number): string {
-  const minutes = Math.round((nowMs - fromMs) / 60_000)
-  if (minutes < 1) return 'just now'
-  if (minutes < 60) return minutes === 1 ? '1 min ago' : `${String(minutes)} mins ago`
-  const hours = Math.round(minutes / 60)
-  if (hours < 24) return hours === 1 ? '1 hour ago' : `${String(hours)} hours ago`
-  const days = Math.round(hours / 24)
-  return days === 1 ? '1 day ago' : `${String(days)} days ago`
-}
-
 function limitRows(limits: Limits): { label: string; w: WindowLimit }[] {
   const rows: { label: string; w: WindowLimit | undefined }[] = [
     { label: '5-hour', w: limits.fiveHour },
     { label: '7-day', w: limits.sevenDay },
-    { label: '7-day Opus', w: limits.sevenDayOpus },
+    ...(limits.scoped ?? []).map((w) => ({ label: w.label, w })),
   ]
   return rows.filter((r): r is { label: string; w: WindowLimit } => r.w !== undefined)
 }
@@ -227,6 +213,6 @@ export function dashboard(input: {
   if (stats.months.every((m) => sumTokens(m) === 0)) {
     sections.push({ kind: 'note', muted: true, text: 'No monthly history yet — it fills in as you use Claude Code, limited by its transcript retention (30 days by default).' })
   }
-  sections.push({ kind: 'note', muted: true, text: 'How often this refreshes, and the warning levels, are in Settings → Plugins.' })
+  sections.push({ kind: 'note', muted: true, text: `How often this refreshes, and the warning levels, are in ${agentPlace('claude')}.` })
   return { title: 'Claude Usage', sections, refreshable: true }
 }

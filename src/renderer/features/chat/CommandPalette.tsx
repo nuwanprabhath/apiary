@@ -1,6 +1,6 @@
 import { type JSX, type KeyboardEvent, type RefObject, use, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { AUTO_CONTINUE_KEY } from '@shared/autoContinue'
-import { useProviderInfo } from '../../state/providersStore'
+import { useCapabilities } from '../../state/providersStore'
 import { AgentContext, useAgentName } from '../../ui/message/MessageRow'
 import { focusUnlessTyping } from '../../ui/focusUnlessTyping'
 import type { ChatCommand } from '@shared/domain/chat'
@@ -213,12 +213,12 @@ function useShownRows({ sessionId, commands, query, folderExists, accountList }:
   folderExists: boolean
   accountList: AccountList
 }): { shown: Action[]; ctx: PaletteContext | null } {
-  const chatDefaults = useChatDefaults()
   const vsCodeAvailable = useVsCodeAvailable()
   const { values: perChatSettings } = useChatSettings(sessionId)
   const { accounts, account } = accountList
   const { provider } = use(AgentContext)
-  const { capabilities } = useProviderInfo(provider)
+  const chatDefaults = useChatDefaults(provider)
+  const capabilities = useCapabilities(provider)
   return useMemo(() => {
     const q = query.trim().replace(/^\//, '')
     const read = (setting: ChatSetting): boolean => chatSettingValue(setting, perChatSettings, chatDefaults)
@@ -227,7 +227,7 @@ function useShownRows({ sessionId, commands, query, folderExists, accountList }:
     const settings: Action[] = chatSettingRows(registry, q, read)
       .map(({ setting, value }) => {
         const own = perChatSettings[setting.id] !== undefined
-        const footer = setting.footer?.(value, own) ?? `${setting.label}: ${value ? 'On' : 'Off'} — this chat only`
+        const footer = setting.footer?.(value, own, chatDefaults) ?? `${setting.label}: ${value ? 'On' : 'Off'} — this chat only`
         return { kind: 'setting', settingId: setting.id, label: setting.label, value, footer, resettable: own && setting.footer !== undefined }
       })
     const ctx = sessionId === null ? null : { sessionId, vsCodeAvailable, folderExists, accounts, account, provider, capabilities }

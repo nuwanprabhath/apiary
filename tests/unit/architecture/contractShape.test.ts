@@ -84,6 +84,7 @@ importSessions invoke apiary:import
 libraryState invoke apiary:library-state
 libraryStateChanged event apiary:library-state-changed
 listWorktrees invoke apiary:list-worktrees
+localSettingsChanged event apiary:local-settings-changed
 logClear invoke apiary:log-clear
 logReveal invoke apiary:log-reveal
 logStatus invoke apiary:log-status
@@ -92,6 +93,7 @@ machinePluginList invoke apiary:machine-plugin-list
 machineSettingsChanged event apiary:machine-settings-changed
 machineSettingsGet invoke apiary:machine-settings-get
 machineSettingsSet invoke apiary:machine-settings-set
+mayBeOpenElsewhere invoke apiary:may-be-open-elsewhere
 moveSession invoke apiary:move-session
 mrStatusesInvalidated event apiary:mr-statuses-invalidated
 newSessionInBrowsedFolder invoke apiary:new-session-in-browsed-folder
@@ -245,7 +247,6 @@ spellingCheck local -
 spellingGetLanguages invoke apiary:spelling-get-languages
 spellingSetLanguage invoke apiary:spelling-set-language
 statusBarChanged event apiary:status-bar-changed
-statusBarConsent invoke apiary:status-bar-consent
 statusBarItems invoke apiary:status-bar-items
 statusBarPanel invoke apiary:status-bar-panel
 statusBarRefresh invoke apiary:status-bar-refresh

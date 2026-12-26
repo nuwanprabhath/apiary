@@ -1,27 +1,14 @@
-import { PROVIDER_TEXT } from '@shared/domain/provider'
-import { PROVIDER_ABOUT } from './controls/providerAbout'
+import { PROVIDER_IDS } from '@shared/domain/ids'
+import { PROVIDERS } from '@shared/providers'
 import type { SettingEntry } from './settingEntry'
 
-/** The other sections under "This app" (Providers, Accounts, Privacy, Updates, Diagnostics) in the settings search. */
+/** The other sections under "This app" (Privacy, Updates, Diagnostics) in the settings search. */
 export const APP_ENTRIES: readonly SettingEntry[] = [
-  {
-    id: 'providers', section: 'providers', label: 'New sessions use',
-    description: 'The agents Apiary runs: switch one on, say where its program is, choose its default model and the one new sessions start with.',
-    keywords: ['provider', 'agent', 'antigravity', 'agy', 'google', 'claude', 'default', 'model', 'program', 'path'],
-    testIds: ['provider-default', 'provider-*'], keys: ['providers', 'defaultProvider'],
-    control: { own: 'defaultProvider' },
-  },
-  {
-    id: 'use-antigravity', section: 'providers', label: `Use ${PROVIDER_TEXT.antigravity.label}`,
-    description: PROVIDER_ABOUT.antigravity,
-    keywords: ['provider', 'agent', 'agy', 'gemini'], testIds: ['provider-switch-antigravity'], keys: ['providers'],
-    control: { own: 'useAntigravity' },
-  },
   {
     id: 'privacy', section: 'privacy', label: 'Privacy',
     description: 'Strict privacy mode holds each feature that sends your data off this machine until you agree to it. What each one sends and to whom, and how many days derived data is kept.',
-    keywords: ['privacy', 'gdpr', 'consent', 'strict', 'retention', 'data', 'delete', 'purge', 'export', 'anthropic', 'slack', 'gitlab'],
-    testIds: ['privacy-strict', 'privacy-retention', 'privacy-allow-*', 'privacy-withdraw-*', 'privacy-purge', 'privacy-export', 'privacy-open-plugins', 'privacy-open-updates', 'privacy-consent-*'], keys: ['gdprStrictMode', 'privacyConsents', 'dataRetentionDays'],
+    keywords: ['privacy', 'gdpr', 'consent', 'strict', 'retention', 'data', 'delete', 'purge', 'export', 'slack', 'gitlab', ...PROVIDER_IDS.map((id) => PROVIDERS[id].text.recipient)],
+    testIds: ['privacy-strict', 'privacy-retention', 'privacy-allow-*', 'privacy-withdraw-*', 'privacy-purge', 'privacy-export', 'privacy-open-updates', 'privacy-consent-*'], keys: ['gdprStrictMode', 'privacyConsents', 'dataRetentionDays'],
     control: null,
   },
   {
@@ -63,24 +50,6 @@ export const APP_ENTRIES: readonly SettingEntry[] = [
     keywords: ['resume', 'crash', 'killed', 'memory', 'interrupted'],
     testIds: ['setting-update-resume-after-crash'], keys: ['updateResumeAfterCrash'],
     control: { switch: 'updateResumeAfterCrash' },
-  },
-  {
-    id: 'default-account', section: 'accounts', label: 'Default account',
-    description: 'New sessions start in the default account. Run a session as another Claude account without signing out of this one.',
-    keywords: ['login', 'sign in', 'switch'], testIds: ['account-default-select'],
-    control: { own: 'defaultAccount' },
-  },
-  {
-    id: 'add-account', section: 'accounts', label: 'Add account',
-    description: 'Name another Claude account and sign in to it. Each account keeps its own config folder.',
-    keywords: ['new', 'login', 'sign in', 'config', 'remove'], testIds: ['account-add*', 'account-name', 'account-*'],
-    control: null,
-  },
-  {
-    id: 'account-sign-in-token', section: 'accounts', label: 'Sign-in token',
-    description: 'Paste a token from claude setup-token so an account stays signed in for a year without a browser login.',
-    keywords: ['token', 'setup-token', 'oauth', 'expired', 'logged out', 'login'], testIds: ['account-token-*'],
-    control: null,
   },
   {
     id: 'diagnostics-enabled', section: 'diagnostics', label: 'Write a diagnostic log',

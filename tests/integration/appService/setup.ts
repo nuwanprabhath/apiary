@@ -2,10 +2,14 @@ import { mkdtempSync, rmSync, mkdirSync, realpathSync } from 'node:fs'
 import { git as sharedGit, initRepo } from '../../fixtures/gitRepo'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { vi } from 'vitest'
 import { buildAppService } from '../../fixtures/buildService'
 import type { AppService } from '../../../src/main/appService'
 import { log } from '../../../src/main/log/logger'
+
+/** Never the machine's own `claude`; and with none there, a second start is refused once the first has failed. */
+const FAKE_CLAUDE = fileURLToPath(new URL('../../fixtures/fake-claude-chat.mjs', import.meta.url))
 
 /**
  * Shared fixture for every appService/*.test.ts file (TEST-19): a throwaway `~/.claude` home, a
@@ -27,6 +31,7 @@ export function createServiceFixture(): ServiceFixture {
     configRoot: join(home, '.claude'),
     dbPath: join(home, 'apiary.db'),
     detectLive: async () => new Map(),
+    claudeBin: FAKE_CLAUDE,
   })
   return { home, workdir, service }
 }

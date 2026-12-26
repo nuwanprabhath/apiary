@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { asSessionId } from '@shared/domain/ids'
 import { errorMessage } from '@shared/errors'
+import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { ChatService } from '../chat/chatService'
@@ -13,6 +14,7 @@ import type { PtyManager } from '../pty/ptyManager'
 import type { ResidentService } from '../residents/residentService'
 import type { SettingsService } from '../settings/settingsService'
 import type { SessionStore } from '../store/sessionStore'
+import { PromptRefusedError } from '../terminals/openQuestion'
 import type { TerminalService } from '../terminals/terminalService'
 import type { ContainerPaths } from './containerPaths'
 
@@ -23,6 +25,26 @@ export async function snapshotAtQuit(continuity: ContinuityService | null): Prom
   } catch (err) {
     log.warn('continuity', 'could not take the work log at quit', { error: errorMessage(err) })
   }
+}
+
+const ASK_AGAIN_MS = 15_000
+const NOTE_WAITS_MS = 30 * 60_000
+
+/**
+ * Types the resume note; when a question is open in the terminal (the folder-trust prompt, say) it
+ * is tried again until that is answered, without holding up the next session.
+ */
+export async function noteOnceAnswered(send: () => Promise<void>): Promise<void> {
+  const until = Date.now() + NOTE_WAITS_MS
+  const attempt = async (): Promise<void> => {
+    try {
+      await send()
+    } catch (error) {
+      if (!(error instanceof PromptRefusedError) || error.typed || Date.now() >= until) throw error
+      setTimeout(() => { fireAndForget(attempt(), 'continuity') }, ASK_AGAIN_MS).unref()
+    }
+  }
+  await attempt()
 }
 
 /** The work log and the start-time resume (`main/continuity/`), over the live ptys, chats and residents. */
@@ -73,7 +95,7 @@ export function createContinuity(o: {
       terminal: async (sessionId, note) => {
         await chat.resumeInTerminal(asSessionId(sessionId))
         // A resumed session's pty id is its session id (`claudePtyId` with no override).
-        await o.terminals.sendPrompt(sessionId, note)
+        await noteOnceAnswered(() => o.terminals.sendPrompt(sessionId, note))
       },
       chat: async (sessionId, note) => {
         // Starting it takes over a terminal on the session, as `SessionDriver.send` does.

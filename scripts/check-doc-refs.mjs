@@ -157,7 +157,7 @@ function missing(relFile, token, what, isOnDisk) {
 // sentence goes stale the same way a path does (`setLayout` outlived its removal by two releases), so
 // such a span must name an identifier that still occurs in the code. Only identifier-shaped spans
 // that cannot be an English word are checked: camelCase, PascalCase with two humps, or CONSTANT_CASE.
-const CODE_DIRS = ['src', 'tests', 'scripts', 'eslint', '.github', '.husky', 'build']
+const CODE_DIRS = ['src', 'tests', 'scripts', 'eslint', 'config', '.github', '.husky', 'build']
 const IDENTIFIERS = new Set()
 function indexIdentifiers(dir) {
   if (!statSync(dir, { throwIfNoEntry: false })) return

@@ -29,11 +29,8 @@
 .session-header[data-agent] h1 { flex: 1; min-width: 0; }
 .session-header[data-agent] > :not(.provider-badge, h1) { flex-basis: 100%; }
 
-/* A tab's least width makes room for the badge too, so the title's own floor never runs under the
-   buttons beside it. */
-.session-tab:has(.provider-badge) {
-  min-width: calc(6em + 18px + var(--control-padding-x) + var(--status-spinner-size) + 3 * var(--space-sm) + var(--space-xs) + 2 * var(--icon-button-size-sm) + 2px);
-}
+/* A tab's least width (30-panes.css) makes room for the badge too. */
+.session-tab:has(.provider-badge) { --tab-badge-room: calc(18px + var(--space-sm)); }
 
 /* A group's "+" stays while its menu is open: the header gives up the strip the buttons stand on. */
 .folder-group-header-wrap:has(> .new-session-button[aria-expanded="true"]) > .folder-group-header { margin-right: calc(12px + 2 * var(--control-height-sm) + var(--space-xs)); }
@@ -65,5 +62,28 @@
 
 /* The choice of agent in the worktree dialog. */
 .provider-choice { display: flex; align-items: center; gap: var(--space-sm); margin: var(--control-gap) 0; }
+.provider-choice[data-list="false"] { flex-wrap: wrap; }
 .provider-choice .view-toggle { margin: 0; }
 .provider-choice-reason { color: var(--muted); font-size: 0.9em; }
+.provider-choice-list { display: flex; flex: 1; flex-direction: column; gap: var(--row-gap); min-width: 0; }
+.provider-choice-row {
+  display: flex; align-items: center; gap: var(--space-sm); min-height: var(--control-height-sm); padding: var(--space-xs) var(--space-md);
+  font: inherit; color: var(--text); text-align: left; background: transparent; border: 0; border-radius: var(--radius-sm); cursor: pointer;
+}
+.provider-choice-row:disabled { color: var(--muted); cursor: default; }
+.provider-choice-row:hover:not(:disabled) { background: var(--hover); }
+.provider-choice-row[data-active="true"] { background: var(--selected); }
+.provider-choice-row .provider-choice-reason { margin-left: auto; text-align: right; }
+.chat-agent-name { display: flex; align-items: center; gap: var(--space-sm); }
+
+/* The sidebar with nothing imported: the agents found, and the way to import their sessions. */
+.nothing-imported { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-md); line-height: 1.5; }
+.nothing-imported p { margin: 0; }
+.agents-here { align-self: stretch; margin: 0 0 var(--space-xs); display: flex; flex-direction: column; gap: var(--space-sm); padding: 0; list-style: none; }
+.agents-here li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-sm); min-height: var(--control-height-sm); }
+.agent-here-name { flex: 1; }
+
+/* Where the message box would be, for a session whose agent is switched off. */
+.agent-off { flex: none; padding: var(--space-md) var(--space-xl) var(--space-lg); border-top: 1px solid var(--border); }
+.agent-off-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
+.agent-off-line p { flex: 1 1 16em; margin: 0; }

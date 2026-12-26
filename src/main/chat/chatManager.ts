@@ -1,10 +1,15 @@
-import type { ChatDecision, ChatEffort, ChatElicitationAnswer, ChatModel, ChatPermissionMode, ChatState } from '@shared/domain/chat'
+import {
+  CHAT_PERMISSION_MODE_LABELS, type ChatDecision, type ChatElicitationAnswer, type ChatModel, type ChatPermissionMode,
+  type ChatPermissionRequest, type ChatState, type EffortId, type QueuedMessage,
+} from '@shared/domain/chat'
 import type { AccountId, ProviderId, SessionId } from '@shared/domain/ids'
 import type { McpAnswer, McpRequest } from '@shared/domain/mcp'
-import { PROVIDER_TEXT } from '@shared/domain/provider'
+import { answerTo } from '@shared/permissionOptions'
+import { PROVIDERS } from '@shared/providers'
 import type { LaunchAccounts } from '../accounts/accountService'
 import { log } from '../log/logger'
-import type { ChatEngine, ChatRequest, ChatSink, ProviderChat } from '../providers/types'
+import { NO_SEND_NOW } from '../providers/capabilityRefusals'
+import type { ChatEngine, ChatSink, ChatStart, NewChatRequest, ProviderChat } from '../providers/types'
 import type { ChatLaunch } from './chatSession'
 
 export interface ChatManagerDeps {
@@ -16,12 +21,27 @@ export interface ChatManagerDeps {
 
 const CLOSING = 'Apiary is closing'
 
-interface Running { engine: ChatEngine; launch: ChatLaunch }
+/** What became of an answer to a card. `gone`: answered elsewhere, or taken back. `open`: the agent did not take it, and the card stands. */
+export type AnswerTaken = 'taken' | 'gone' | 'open'
 
-/** What a start gives its provider, but for the session it is on. */
-function requestOf(cwd: string, opts: ChatLaunch['opts'], account: AccountId | null): Omit<ChatRequest, 'sessionId' | 'fresh' | 'forkOf'> {
+interface Running {
+  engine: ChatEngine
+  launch: ChatLaunch
+  /** Messages of the chat before this one that this one has not sent (`QueuedMessage.left`): shown beside its own. */
+  left: readonly QueuedMessage[]
+}
+
+const withLeft = (state: ChatState, left: Running['left']): ChatState => (left.length === 0 ? state : { ...state, queued: [...left, ...state.queued] })
+const shownState = ({ engine, left }: Running): ChatState => withLeft(engine.current, left)
+
+/** The modes that ask before anything is changed: all a session with a launch policy may run in. */
+const ASKING_MODES: readonly ChatPermissionMode[] = ['manual', 'plan']
+const asks = (mode: ChatPermissionMode | undefined): mode is ChatPermissionMode => mode !== undefined && ASKING_MODES.includes(mode)
+
+function requestOf(cwd: string, opts: ChatLaunch['opts'], account: AccountId | null): ChatStart {
   const { model, permissionMode, effort, policy, extra } = opts
-  return { cwd, account, policy: policy ?? null, extra: extra ?? null, options: { model, permissionMode, effort } }
+  const mode = policy === undefined || asks(permissionMode) ? permissionMode : 'manual'
+  return { cwd, account, policy: policy ?? null, extra: extra ?? null, options: { model, permissionMode: mode, effort } }
 }
 
 /**
@@ -55,21 +75,28 @@ export class ChatManager {
   async ended(sessionId: SessionId): Promise<void> { await this.ending.get(sessionId) }
 
   state(sessionId: SessionId): ChatState | null {
-    return this.sessions.get(sessionId)?.engine.current ?? null
+    const chat = this.sessions.get(sessionId)
+    return chat === undefined ? null : shownState(chat)
   }
 
   /** The state of every session whose process is running. */
   runningStates(): ChatState[] {
-    return [...this.sessions.values()].filter((s) => s.engine.running).map((s) => s.engine.current)
+    return [...this.sessions.values()].filter((s) => s.engine.running).map(shownState)
   }
 
   /** The last state of every session whose process has ended and that has not been forgotten. */
   exitedStates(): ChatState[] {
-    return [...this.sessions.values()].filter((s) => !s.engine.running).map((s) => s.engine.current)
+    return [...this.sessions.values()].filter((s) => !s.engine.running).map(shownState)
   }
 
-  /** Drops an exited session; a running one is left alone. */
+  /** Drops an exited session; a running one is left alone, and so is one that holds the only copy of a message. */
   forget(sessionId: SessionId): void {
+    const chat = this.sessions.get(sessionId)
+    if (chat?.engine.running === false && shownState(chat).queued.length === 0) this.sessions.delete(sessionId)
+  }
+
+  /** The session was removed, and what was typed in it with it. */
+  drop(sessionId: SessionId): void {
     if (this.sessions.get(sessionId)?.engine.running === false) this.sessions.delete(sessionId)
   }
 
@@ -91,14 +118,14 @@ export class ChatManager {
   /**
    * Synchronous: `has` and `state` see the chat as soon as this returns. It runs under `account`, or
    * under the session's own when none is given (a new chat is not a new session); null is a provider
-   * without accounts.
+   * without accounts. What the last chat never gave its program goes out first (`QueuedMessage.left`).
    */
   start(
     sessionId: SessionId, cwd: string, opts: ChatLaunch['opts'] = {},
     account: AccountId | null = this.deps.accounts.accountOf(sessionId), provider: ProviderId = 'claude',
   ): ChatState {
     const existing = this.sessions.get(sessionId)
-    if (existing?.engine.running === true) return existing.engine.current
+    if (existing?.engine.running === true) return shownState(existing)
     this.refuseWhenClosing()
     const launch: ChatLaunch = { cwd, opts, account, provider }
     // `extra` is what the caller's `PlaybookLaunch.prepare` gave for this start.
@@ -106,24 +133,35 @@ export class ChatManager {
       { ...requestOf(cwd, opts, account), sessionId, fresh: opts.fresh === true, forkOf: opts.forkOf ?? null },
       this.sinkFor(launch, () => true),
     )
-    return this.register({ engine, launch })
+    const left = existing === undefined ? [] : shownState(existing).queued
+    // One that has ended already takes nothing: all of it waits for the next.
+    const due = engine.running ? left.filter((q) => q.left === 'unsent') : []
+    const running: Running = { engine, launch, left: left.filter((q) => !due.includes(q)) }
+    this.register(running)
+    for (const { text } of due) engine.send(text)
+    return shownState(running)
   }
 
   /** A chat of a provider that picks its own ids: nobody has the id until this resolves. */
-  async create(provider: ProviderId, cwd: string, opts: ChatLaunch['opts'], account: AccountId | null): Promise<ChatState> {
+  async create(provider: ProviderId, cwd: string, opts: ChatLaunch['opts'], account: AccountId | null, onNamed: NewChatRequest['onNamed'] = null): Promise<ChatState> {
     this.refuseWhenClosing()
     const create = this.partOf(provider).create
-    if (create === null) throw new Error(`${PROVIDER_TEXT[provider].label} takes the id it is given`)
+    if (create === null) throw new Error(`${PROVIDERS[provider].text.label} takes the id it is given`)
     const launch: ChatLaunch = { cwd, opts, account, provider }
     let known = false
-    const started = create(requestOf(cwd, opts, account), this.sinkFor(launch, () => known), this.closing.signal).then(async (engine) => {
+    const started = create({ ...requestOf(cwd, opts, account), forkOf: opts.forkOf ?? null, onNamed }, this.sinkFor(launch, () => known), this.closing.signal).then(async (engine) => {
       // It started before the abort was heard, and was not there to be stopped with the others.
       if (this.closing.signal.aborted) {
         await engine.stop()
         throw new Error(CLOSING)
       }
+      // Filed over the running one, that one could no longer be stopped.
+      if (this.has(engine.sessionId)) {
+        await engine.stop()
+        throw new Error(`${PROVIDERS[provider].text.label} gave the new chat the conversation of one that is running`)
+      }
       known = true
-      return this.register({ engine, launch })
+      return this.register({ engine, launch, left: [] })
     })
     this.creating.add(started)
     const done = (): void => { this.creating.delete(started) }
@@ -137,7 +175,7 @@ export class ChatManager {
 
   private partOf(provider: ProviderId): ProviderChat {
     const part = this.deps.chatOf(provider)
-    if (part === null) throw new Error(`${PROVIDER_TEXT[provider].label} has no chat`)
+    if (part === null) throw new Error(`${PROVIDERS[provider].text.label} has no chat`)
     return part
   }
 
@@ -145,8 +183,8 @@ export class ChatManager {
     const { engine } = running
     this.sessions.set(engine.sessionId, running)
     log.info('chat', 'started', { sessionId: engine.sessionId, pid: engine.pid })
-    this.deps.onChange(engine.current)
-    return engine.current
+    this.deps.onChange(shownState(running))
+    return shownState(running)
   }
 
   private awaitEnd(sessionId: SessionId): void {
@@ -160,7 +198,7 @@ export class ChatManager {
     return {
       changed: (state) => {
         if (state.status === 'exited') this.awaitEnd(state.sessionId)
-        if (heard()) this.deps.onChange(state)
+        if (heard()) this.deps.onChange(withLeft(state, this.sessions.get(state.sessionId)?.left ?? []))
       },
       moved: (from, to) => {
         const running = this.sessions.get(from)
@@ -175,18 +213,55 @@ export class ChatManager {
     }
   }
 
-  send(sessionId: SessionId, text: string): void { this.require(sessionId).send(text) }
+  send(sessionId: SessionId, text: string): void {
+    const engine = this.require(sessionId)
+    const chat = this.sessions.get(sessionId)
+    // Sent again by the person, it is in doubt no more.
+    if (chat !== undefined) chat.left = chat.left.filter((q) => q.text !== text)
+    engine.send(text)
+  }
   interrupt(sessionId: SessionId): void { this.require(sessionId).interrupt() }
-  sendNow(sessionId: SessionId, queuedId: string): void { this.require(sessionId).sendNow(queuedId) }
-  respond(sessionId: SessionId, requestId: string, decision: ChatDecision): void { this.require(sessionId).respond(requestId, decision) }
+  sendNow(sessionId: SessionId, queuedId: string): void {
+    const engine = this.require(sessionId)
+    if (engine.sendNow === undefined) throw this.cannot(sessionId, NO_SEND_NOW)
+    engine.sendNow(queuedId)
+  }
+  /** One the card had, or nothing: what an agent offered is not for a window to widen. */
+  respond(sessionId: SessionId, requestId: string, decision: ChatDecision): AnswerTaken {
+    const engine = this.require(sessionId)
+    const cardNow = (): ChatPermissionRequest | undefined => engine.current.permissions.find((p) => p.requestId === requestId)
+    const card = cardNow()
+    if (card === undefined) return 'gone'
+    engine.respond(requestId, answerTo(card, decision))
+    return cardNow() === undefined ? 'taken' : 'open'
+  }
   answerElicitation(sessionId: SessionId, requestId: string, answer: ChatElicitationAnswer): void {
     this.require(sessionId).answerElicitation(requestId, answer)
   }
-  setPermissionMode(sessionId: SessionId, mode: ChatPermissionMode): void { this.require(sessionId).setPermissionMode(mode) }
+  setPermissionMode(sessionId: SessionId, mode: ChatPermissionMode): void {
+    const engine = this.require(sessionId)
+    if (this.launchOf(sessionId)?.opts.policy !== undefined && !asks(mode)) {
+      const allowed = ASKING_MODES.map((m) => CHAT_PERMISSION_MODE_LABELS[m]).join(' or ')
+      throw new Error(`This session must ask before it acts, so it runs in ${allowed} only.`)
+    }
+    engine.setPermissionMode(mode)
+  }
   setModel(sessionId: SessionId, model: ChatModel): void { this.require(sessionId).setModel(model) }
-  stopTask(sessionId: SessionId, taskId: string): Promise<void> { return this.require(sessionId).stopTask(taskId) }
-  setEffort(sessionId: SessionId, effort: ChatEffort): void { this.require(sessionId).setEffort(effort) }
-  mcp(sessionId: SessionId, request: McpRequest): Promise<McpAnswer> { return this.require(sessionId).mcp(request) }
+  async stopTask(sessionId: SessionId, taskId: string): Promise<void> {
+    const engine = this.require(sessionId)
+    if (engine.stopTask === undefined) throw this.cannot(sessionId, 'has no background tasks to stop')
+    await engine.stopTask(taskId)
+  }
+  setEffort(sessionId: SessionId, effort: EffortId): void { this.require(sessionId).setEffort(effort) }
+  async mcp(sessionId: SessionId, request: McpRequest): Promise<McpAnswer> {
+    const engine = this.require(sessionId)
+    if (engine.mcp === undefined) throw this.cannot(sessionId, 'has no MCP card (/mcp)')
+    return engine.mcp(request)
+  }
+
+  private cannot(sessionId: SessionId, what: string): Error {
+    return new Error(`${PROVIDERS[this.sessions.get(sessionId)?.launch.provider ?? 'claude'].text.label} ${what}`)
+  }
 
   async stop(sessionId: SessionId): Promise<void> {
     await this.sessions.get(sessionId)?.engine.stop()

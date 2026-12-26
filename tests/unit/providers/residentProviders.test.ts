@@ -107,7 +107,7 @@ function world(o: { consented?: boolean; defaultProvider?: ProviderId; origin?: 
   const access = createReadAccess({
     helpersMayRead: (p) => p === 'claude' || (p === 'antigravity' && consented),
     live: () => null,
-    stored: { providerOf: (id) => PROVIDERS[id] ?? null, isUnknownProvider: () => false },
+    stored: { providerOf: (id) => PROVIDERS[id] ?? null },
   })
   const knowledge: SessionKnowledge = {
     find: async () => [hit(AGY, 'Secret plan'), hit(CLAUDE, 'Login fix')],

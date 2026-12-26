@@ -31,7 +31,11 @@ export function readMessage(text: string): IncomingMessage {
   if (id === undefined) return bad('bad-shape')
   if (error !== undefined) {
     if (!isRecord(error) || typeof error.code !== 'number' || typeof error.message !== 'string') return bad('bad-error')
-    return { kind: 'error', id, code: error.code, message: error.message }
+    return { kind: 'error', id, code: error.code, message: error.message, data: error.data }
   }
   return 'result' in value ? { kind: 'result', id, result: value.result } : bad('bad-shape')
 }
+
+export const acpString = (v: unknown): string => (typeof v === 'string' ? v : '')
+export const acpRecords = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isRecord) : [])
+export const contentText = (content: unknown): string => (isRecord(content) ? acpString(content.text) : '')

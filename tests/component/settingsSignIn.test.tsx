@@ -9,7 +9,7 @@ import type { FakeApiary } from './fakeApiary'
 const TOKEN = 'sk-ant-oat01-componentcomponentcomponent_-0123'
 const DAY = 24 * 60 * 60 * 1000
 
-/** Settings → Accounts, with main's sign-in set as `setAt` says (null: none). */
+/** Settings → Claude → Accounts, with main's sign-in set as `setAt` says (null: none). */
 async function openSignIns(setAt: number | null = null): Promise<FakeApiary> {
   const { fake } = await renderApp({}, (f) => {
     const main = must(f.state.accounts.accounts[0])
@@ -17,13 +17,13 @@ async function openSignIns(setAt: number | null = null): Promise<FakeApiary> {
   })
   fake.emit('openSettingsDialog')
   await until(() => document.querySelector('[data-testid="settings-dialog"]') !== null)
-  await userEvent.click(page.getByTestId('settings-nav-accounts'))
+  await userEvent.click(page.getByTestId('settings-nav-provider-claude'))
   await until(() => document.querySelector('[data-testid="account-main"]') !== null)
   return fake
 }
 const el = (id: string): HTMLElement | null => document.querySelector(`[data-testid="${id}"]`)
 
-describe('Settings → Accounts: sign-in token', () => {
+describe('Settings → Claude → Accounts: sign-in token', () => {
   it('a pasted token is saved for the account, hidden as it is typed, and the row then says until when', async () => {
     const fake = await openSignIns()
     await userEvent.click(page.getByTestId('account-token-main'))

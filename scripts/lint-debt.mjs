@@ -1,11 +1,11 @@
 // Prints the baselined lint debt per rule: what `eslint-suppressions.json` (ESLint) and
-// `stylelint-suppressions.json` still allow. The numbers may only go down — a new violation fails
+// `stylelint-suppressions.json`, both in config/lint/, still allow. The numbers may only go down — a new violation fails
 // the lint, a fixed one must be pruned (`npm run lint:prune`). The architecture-drift skill reads
 // this to report the trend between releases.
 import { existsSync, readFileSync } from 'node:fs'
 
 const totals = new Map()
-for (const file of ['eslint-suppressions.json', 'stylelint-suppressions.json']) {
+for (const file of ['config/lint/eslint-suppressions.json', 'config/lint/stylelint-suppressions.json']) {
   if (!existsSync(file)) continue
   const data = JSON.parse(readFileSync(file, 'utf8'))
   for (const rules of Object.values(data)) {

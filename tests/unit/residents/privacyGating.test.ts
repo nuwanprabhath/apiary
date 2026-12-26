@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { PrivacyFeature } from '@shared/domain/privacy'
+import type { UsageGap } from '@shared/domain/provider'
 import { log } from '../../../src/main/log/logger'
 import { at } from '../../contract/must'
 import { FRIDAY, build, regent } from '../../integration/residents/support'
@@ -46,6 +47,24 @@ describe('resident privacy gating', () => {
     const { service } = build([regent()], { privacyGate: gate(['backgroundDigest']), usage: 90 })
     service.start()
     expect(at(service.list(), 0).digestPaused).toBe('usage')
+  })
+
+  it('says why there is no usage to pause at, tells the windows when that changes, and pauses for none of it', async () => {
+    vi.setSystemTime(FRIDAY(12))
+    let gap: UsageGap | null = 'too-old'
+    const heard = new Set<() => void>()
+    const { service, digest, changes } = build([regent()], { usage: null, usageGap: { now: () => gap, onChange: (fn) => { heard.add(fn); return () => { heard.delete(fn) } } } })
+    service.start()
+    expect(at(service.list(), 0)).toMatchObject({ usageGap: 'too-old', digestPaused: null })
+    expect(digest.shouldPause?.()).toBe(false)
+    await vi.advanceTimersByTimeAsync(100)
+    gap = null
+    for (const fn of heard) fn()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(changes.at(-1)?.[0]?.usageGap).toBeNull()
+    vi.useRealTimers()
+    await service.dispose()
+    expect(heard.size).toBe(0)
   })
 
   it('counts a gate that throws as not allowed', () => {

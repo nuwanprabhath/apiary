@@ -13,17 +13,9 @@ const REFRESH: StatusBarItem = {
   tone: 'normal', action: { kind: 'refresh' }, detail: [],
 }
 
-const ASKING: StatusBarItem = {
-  pluginId: 'claude-usage', id: 'usage', icon: 'gauge', text: 'Claude usage: allow access?', title: 'Claude usage: allow access?',
-  tone: 'normal', detail: [],
-  action: {
-    kind: 'consent',
-    prompt: {
-      title: 'Show your Claude usage?',
-      lines: ['Apiary reads Claude Code’s sign-in token from the Keychain or the credentials file.', 'It is sent only to Anthropic’s usage endpoint.'],
-      allow: 'Allow', deny: 'Don’t allow',
-    },
-  },
+const HELD: StatusBarItem = {
+  pluginId: 'claude-usage', id: 'usage', icon: 'gauge', text: 'Claude usage: allow in Settings', title: 'Privacy mode holds the Claude usage meter.',
+  tone: 'normal', detail: [], action: { kind: 'settings', section: 'privacy' },
 }
 
 describe('the status bar', () => {
@@ -65,57 +57,12 @@ describe('the status bar', () => {
     await expect.element(page.getByTestId('settings-dialog')).toBeVisible()
   })
 
-  describe('a plugin asking for consent', () => {
-    it('in a remote window, names the work machine it asks for', async () => {
-      history.replaceState(null, '', location.pathname + '?chrome=custom&remote=work-box')
-      try {
-        await renderApp({ statusBar: [ASKING] })
-        await expect.element(page.getByRole('heading', { name: 'Show your Claude usage on work-box?' })).toBeVisible()
-      } finally {
-        history.replaceState(null, '', location.pathname)
-      }
-    })
-
-    it('opens the question once by itself, says what the plugin said, and starts on the refusal', async () => {
-      const { fake } = await renderApp({ statusBar: [ASKING] })
-      const dialog = page.getByTestId('status-consent')
-      await expect.element(dialog).toBeVisible()
-      await expect.poll(() => document.querySelector('[data-testid="status-consent"]')?.textContent ?? '').toMatch(/sent only to Anthropic’s usage endpoint/)
-      await expect.element(page.getByTestId('status-consent-deny')).toHaveFocus()
-      expect(fake.callsTo('statusBarConsent')).toEqual([])
-    })
-
-    it('closing it without an answer leaves the question on the bar and does not reopen by itself', async () => {
-      const { fake } = await renderApp({ statusBar: [ASKING] })
-      await expect.element(page.getByTestId('status-consent')).toBeVisible()
-      await userEvent.keyboard('{Escape}')
-      await expect.element(page.getByTestId('status-consent')).not.toBeInTheDocument()
-
-      fake.emit('statusBarChanged')
-      const item = page.getByTestId('status-item-claude-usage-usage')
-      await expect.element(item).toHaveTextContent('Claude usage: allow access?')
-      expect(document.querySelector('[data-testid="status-consent"]')).toBeNull()
-
-      await userEvent.click(item)
-      await expect.element(page.getByTestId('status-consent')).toBeVisible()
-      expect(fake.callsTo('statusBarConsent')).toEqual([])
-    })
-
-    it('Allow sends the answer once and the question goes away', async () => {
-      const { fake } = await renderApp({ statusBar: [ASKING] })
-      await userEvent.click(page.getByTestId('status-consent-allow'))
-      await expect.poll(() => fake.callsTo('statusBarConsent')).toEqual([['claude-usage', true]])
-      await expect.element(page.getByTestId('status-consent')).not.toBeInTheDocument()
-      fake.emit('statusBarChanged')
-      expect(document.querySelector('[data-testid="status-consent"]')).toBeNull()
-    })
-
-    it('Don’t allow sends a refusal, and the plugin is off', async () => {
-      const { fake } = await renderApp({ statusBar: [ASKING], plugins: [{ id: 'claude-usage', name: 'Claude usage', description: null, enabled: true, fields: [], values: {} }] })
-      await userEvent.click(page.getByTestId('status-consent-deny'))
-      await expect.poll(() => fake.callsTo('statusBarConsent')).toEqual([['claude-usage', false]])
-      await expect.element(page.getByTestId('status-consent')).not.toBeInTheDocument()
-      expect(fake.state.plugins[0]?.enabled).toBe(false)
-    })
+  it('a meter that privacy mode holds opens no dialog, and a click leads to Settings, Privacy', async () => {
+    await renderApp({ statusBar: [HELD] })
+    const item = page.getByTestId('status-item-claude-usage-usage')
+    await expect.element(item).toHaveTextContent('Claude usage: allow in Settings')
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    await userEvent.click(item)
+    await expect.element(page.getByTestId('privacy-row-claudeUsage')).toBeVisible()
   })
 })

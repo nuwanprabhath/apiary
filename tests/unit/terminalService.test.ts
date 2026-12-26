@@ -1,12 +1,14 @@
 import { must } from './support/must'
 import { asPtyId, asSessionId } from '@shared/domain/ids'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stubAccounts, WORK } from '../fixtures/launchAccounts'
 import type { NewSessionInfo } from '@shared/types'
+import { capabilitiesOf } from '@shared/providers'
 import { TerminalService, type TerminalServiceDeps } from '../../src/main/terminals/terminalService'
+import { stays } from '../fixtures/stays'
 import { claudeAdapterStub } from '../fixtures/claudeAdapterStub'
 import { WorktreeResolver } from '../../src/main/git/worktreeResolver'
 import { SessionResolver } from '../../src/main/sessions/sessionResolver'
@@ -20,12 +22,13 @@ const SID = '11111111-1111-1111-1111-111111111111'
 const NO_PLAYBOOKS = { prepare: () => Promise.resolve(null) }
 
 /** Every session and start here is Claude's. */
-function claudeOnly(claudeBin?: () => string | null): Pick<TerminalServiceDeps, 'providers' | 'conversations' | 'startChat' | 'chatOpening'> {
+function claudeOnly(claudeBin?: () => string | null): Pick<TerminalServiceDeps, 'providers' | 'conversations' | 'startChat' | 'forkChat' | 'chatOpening'> {
   const claude = claudeAdapterStub(claudeBin)
   return {
-    providers: { forStart: () => claude, ofSession: () => claude, requireEnabled: () => {} },
-    conversations: { terminalStarting: () => {}, requireFree: async () => {}, markUsedInTerminal: () => {}, terminalSession: () => null },
+    providers: { capabilities: capabilitiesOf, forStart: () => claude, ofSession: () => claude, requireEnabled: () => {}, requireFound: async () => {} },
+    conversations: { terminalStarting: () => {}, terminalNamed: async () => {}, requireFree: async () => {}, markUsedInTerminal: () => {}, terminalSession: () => null },
     startChat: async () => { throw new Error('no chat here') },
+    forkChat: async () => { throw new Error('no chat here') },
     chatOpening: () => false,
   }
 }
@@ -46,6 +49,8 @@ function fakePty(running: Set<string> = new Set()): { pty: PtyManager; spawned: 
     sizeOf: () => ({ cols: 132, rows: 40 }),
     whenQuiet: async () => {},
     outputCount: () => 0,
+    snapshot: async () => null,
+    providerOf: () => 'claude',
     write,
   } as unknown as PtyManager
   return { pty, spawned, killed, write }
@@ -335,6 +340,99 @@ describe('TerminalService', () => {
       await terminals.sendPrompt('p1', '   \n  ')
       expect(write).not.toHaveBeenCalled()
     })
+
+    it.each([['claude', 1], [null, 1], ['antigravity', 0]] as const)('after Ctrl+Z, %s is told to go on %d times: only a program that waits for it is', (provider, times) => {
+      const { pty } = fakePty(new Set(['p1']))
+      const resume = vi.fn()
+      Object.assign(pty, { providerOf: () => provider, resume })
+      const store = fakeStore({})
+      new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS, ...claudeOnly() }).continueSuspended('p1')
+      expect(resume).toHaveBeenCalledTimes(times)
+    })
+
+    describe('over a question', () => {
+      const agyScreens = ['terminal-idle-working-permission', 'terminal-trust']
+        .flatMap((file) => readFileSync(new URL(`../fixtures/agy/${file}.txt`, import.meta.url), 'utf8').split(/^=== /m))
+      const agy = (name: string): string => must(agyScreens.find((s) => s.startsWith(`work/${name} `))).split('\n').slice(1).join('\r\n')
+      const claude = (name: string): string => readFileSync(new URL(`../fixtures/activity/${name}.txt`, import.meta.url), 'utf8')
+      const RULE = '─'.repeat(60)
+      const composer = (typed: string): string => ['● Done.', RULE, `❯ ${typed}`, RULE, '  ? for shortcuts'].join('\r\n')
+      /** A choice so long that its cursor is out of the lines the tab's status reads. */
+      const longChoice = [
+        RULE, 'Which colour should the button be?', '', '❯ 1. Red',
+        ...Array.from({ length: 16 }, (_, i) => `     line ${String(i)} of what red means`),
+        '  2. Blue', '', 'Enter to select · Tab/Arrow keys to navigate · Esc to cancel',
+      ].join('\r\n')
+      /** Written by hand from the words in Claude Code 2.1.358; with no cancel footer, the reading that must still hold. */
+      const planApproval = [
+        RULE, 'Ready to code?', '', 'Here is the plan:', '1. Rename the file', RULE, 'Would you like to proceed?', '',
+        '❯ 1. Yes, and auto-accept edits', '  2. Yes, manually approve edits', '  3. No, keep planning',
+      ].join('\r\n')
+      const quoted = ['● Pick one:', '  1. Red', '  2. Blue', '  then press Esc to cancel', RULE, '❯ ', RULE].join('\r\n')
+
+      /** Sends `text`; the screen moves on to the next of `screens` each time it is looked at. */
+      function sending(screens: (string | null)[], provider: 'claude' | 'antigravity' | null = 'claude', printed = 5) {
+        const { pty, write } = fakePty(new Set(['p1']))
+        let looks = 0
+        Object.assign(pty, {
+          snapshot: async () => {
+            const data = screens[Math.min(looks++, screens.length - 1)] ?? null
+            return data === null ? null : { data, cols: 120, rows: 40 }
+          },
+          providerOf: () => provider,
+          outputCount: () => printed,
+        })
+        const store = fakeStore({})
+        const terminals = new TerminalService({ pty, resolver: new SessionResolver({ store, pty }), store, worktrees, accounts: stubAccounts(), homeDir: '/home', playbooks: NO_PLAYBOOKS, ...claudeOnly() })
+        const keys = (): unknown[] => write.mock.calls.map((c: unknown[]) => c[1])
+        return { keys, send: (text = 'carry on') => terminals.sendPrompt('p1', text) }
+      }
+      const PASTE = '\x1b[200~carry on\x1b[201~'
+
+      it.each([
+        ['Claude permission box', 'claude', claude('permission-prompt'), 'Claude is waiting for an answer'],
+        ['Claude question', 'claude', claude('question-prompt'), 'Claude is waiting for an answer'],
+        ['folder-trust prompt', 'claude', claude('trust-prompt'), 'Claude is waiting for an answer'],
+        ['folder-trust prompt with a lower-case footer', 'claude', claude('trust-prompt-lower-case'), 'Claude is waiting for an answer'],
+        ['Claude plan approval', 'claude', planApproval, 'Claude is waiting for an answer'],
+        ['Antigravity trust question', 'antigravity', agy('trust'), 'Antigravity is waiting for an answer'],
+        ['long Claude choice', 'claude', longChoice, 'Claude is waiting for an answer'],
+        ['Antigravity permission box', 'antigravity', agy('permission'), 'Antigravity is waiting for an answer'],
+        ['claude started by hand in a shell', null, claude('permission-prompt'), 'The program in this terminal is waiting for an answer'],
+      ] as const)('types nothing over an open %s', async (_name, provider, screen, why) => {
+        const s = sending([screen], provider)
+        await expect(s.send()).rejects.toMatchObject({ message: expect.stringContaining(why) as string, typed: false })
+        expect(s.keys()).toEqual([])
+      })
+
+      it('does not press Enter when a box opens after the paste, and says the text may still be there', async () => {
+        const s = sending([composer(''), claude('permission-prompt')])
+        await expect(s.send()).rejects.toMatchObject({ message: expect.stringContaining('may still be in the terminal') as string, typed: true })
+        expect(s.keys()).toEqual([PASTE])
+      })
+
+      it('types nothing into a terminal whose screen cannot be read', async () => {
+        const s = sending([null])
+        await expect(s.send()).rejects.toMatchObject({ message: expect.stringContaining('cannot read this terminal') as string, typed: false })
+        expect(s.keys()).toEqual([])
+      })
+
+      it.each([
+        ['idle', 'claude', composer('')], ['working', 'claude', claude('working')], ['idle after prose with a question', 'claude', claude('idle-after-question-prose')],
+        ['quoting a choice above its message box', 'claude', quoted], ['idle', 'antigravity', agy('idle')], ['working', 'antigravity', agy('working-1')],
+      ] as const)('sends to one that is %s (%s)', async (_name, provider, screen) => {
+        const s = sending([screen], provider)
+        await s.send()
+        expect(s.keys()).toEqual([PASTE, '\r'])
+      })
+
+      it('a message that quotes a question is sent', async () => {
+        const text = 'Why did it ask "Do you want to proceed?"'
+        const s = sending([composer(''), composer(text)])
+        await s.send(text)
+        expect(s.keys().at(-1)).toBe('\r')
+      })
+    })
   })
 })
 
@@ -381,6 +479,26 @@ describe('one live surface', () => {
     lookups[1]?.()
     await Promise.all([first, last])
     expect(answered).toEqual(['first', 'last'])
+  })
+
+  it('a session Apiary names first is listed before its program starts, and a window that sees it then starts no second one', async () => {
+    const claude = claudeAdapterStub()
+    const adapter = { ...claude, launch: { ...must(claude.launch), newSession: () => asSessionId(SID) } }
+    const asked: Promise<void>[] = []
+    const order: string[] = []
+    const { terminals, spawned } = service({
+      providers: { ...claudeOnly().providers, forStart: () => adapter },
+      conversations: { ...claudeOnly().conversations, terminalNamed: async (id) => {
+        order.push(`${id} listed with ${String(spawned.length)} running, ${terminals.isOpening(id) ? 'opening' : 'free'}`)
+        asked.push(terminals.resume(id))
+        await stays(() => spawned.length === 0, 20, 'no second start')
+      } },
+    })
+    expect(await terminals.newSessionInFolder(folder)).toMatchObject({ ptyId: SID, sessionId: SID })
+    await Promise.all(asked)
+    expect(order).toEqual([`${SID} listed with 0 running, opening`])
+    expect(spawned.map((s) => s.id)).toEqual([SID])
+    expect(must(spawned[0]).command).not.toContain('--resume')
   })
 
   it('known conversations are noted before the process starts', async () => {

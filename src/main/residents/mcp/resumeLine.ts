@@ -1,7 +1,7 @@
 import { agentTime, DAY_MS } from '@shared/time'
-import type { ProviderId, SessionId } from '@shared/domain/ids'
-import { PROVIDER_TEXT } from '@shared/domain/provider'
+import type { SessionId, SessionProvider } from '@shared/domain/ids'
 import type { SessionHit } from '@shared/domain/residents'
+import { agentPlace, agentText, PROVIDERS } from '@shared/providers'
 import type { ResumeFacts } from '../../knowledge/types'
 import type { ToolDeps } from './toolKit'
 
@@ -43,17 +43,17 @@ export function factsText(f: ResumeFacts, now = Date.now()): string {
 }
 
 /** The agent's name for a session's line; '' while only Claude is in play, so those lines name no agent. */
-export function agentName(deps: ToolDeps, provider: ProviderId | undefined): string {
+export function agentName(deps: ToolDeps, provider: SessionProvider | undefined): string {
   const of = provider ?? 'claude'
-  return of !== 'claude' || deps.providers?.several() === true ? PROVIDER_TEXT[of].label : ''
+  return of !== 'claude' || deps.providers?.several() === true ? agentText(of).label : ''
 }
 
 /** What a list ends with when sessions are not shown, and where to allow it; '' when all are. */
 export function withheldNote(deps: ToolDeps): string {
   return (deps.providers?.withheld() ?? []).filter((w) => w.count > 0).map((w) => {
-    const name = PROVIDER_TEXT[w.provider].label
+    const name = PROVIDERS[w.provider].text.label
     const what = w.count === 1 ? 'session is' : 'sessions are'
-    return `\n${String(w.count)} ${name} ${what} not shown to you. The owner can allow it: ${name} switched on in Settings → Providers, and Settings → Privacy.`
+    return `\n${String(w.count)} ${name} ${what} not shown to you. The owner can allow it: ${name} switched on in ${agentPlace(w.provider)}, and Settings → Privacy.`
   }).join('')
 }
 

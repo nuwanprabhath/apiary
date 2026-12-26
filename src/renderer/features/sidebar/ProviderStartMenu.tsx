@@ -4,9 +4,11 @@
  */
 import type { JSX } from 'react'
 import type { ProviderId } from '@shared/domain/ids'
-import { canStart, PROVIDER_TEXT, type ProviderInfo } from '@shared/domain/provider'
+import { canStart, type ProviderInfo } from '@shared/domain/provider'
+import { PROVIDERS } from '@shared/providers'
 import { notReadyReason, signInHint } from '../../state/providerSwitchStore'
 import { ContextMenu } from '../../ui/ContextMenu'
+import { previewTag } from '../../ui/PreviewTag'
 import type { ContextMenuItem } from '../../ui/contextMenuItem'
 
 export function ProviderStartMenu({ testId, position, onClose, choices, words, onStart, extra = [] }: {
@@ -22,7 +24,8 @@ export function ProviderStartMenu({ testId, position, onClose, choices, words, o
 }): JSX.Element {
   const agents: ContextMenuItem[] = choices.map((p) => ({
     id: `new-session-${p.id}`,
-    label: words(PROVIDER_TEXT[p.id].label),
+    label: words(PROVIDERS[p.id].text.label),
+    tag: previewTag(p.id),
     detail: signInHint(p),
     disabled: !canStart(p.readiness),
     disabledReason: notReadyReason(p),

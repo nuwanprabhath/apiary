@@ -64,7 +64,8 @@ export class SlackFiles {
         writePrivateBytes(path, bytes)
         out.push({ ...base, size: bytes.byteLength, path, problem: null })
       } catch (e) {
-        log.warn('slack', 'a file was not downloaded', { code: e instanceof SlackApiError ? e.code : 'other' })
+        const code = e instanceof SlackApiError ? e.code : 'other'
+        if (code !== 'stopped') log.warn('slack', 'a file was not downloaded', { code })
         out.push({ ...base, path: null, problem: e instanceof SlackApiError && e.code === 'too_large' ? tooLarge(f.size) : describeSlackError(e) })
       }
     }

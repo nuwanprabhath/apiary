@@ -30,7 +30,7 @@ const slowResult = (): SwitchResult => ({
 })
 
 function addSwitched(fake: FakeApiary): void {
-  fake.state.sessions.push({ sessionId: NEW_ID, title: 'Carried over', projectPath: '/fixture/work-a' })
+  fake.state.sessions.push({ sessionId: NEW_ID, title: 'Carried over', projectPath: '/fixture/work-a', provider: 'antigravity' })
   fake.state.imported.add(NEW_ID)
 }
 
@@ -46,7 +46,7 @@ interface Setup { draft?: Partial<HandoverDraft>; note?: () => Promise<HandoverN
 
 async function openPopup({ draft = {}, note = async () => ({ ok: false, reason: 'failed' }), result }: Setup = {}): Promise<FakeApiary> {
   const { fake } = await renderApp({}, (f) => {
-    withProviders({}, { antigravity: [NEW_ID] })(f)
+    withProviders({}, {})(f)
     f.override('sessionHandover', async () => ({ ...DRAFT, ...draft }))
     f.override('sessionHandoverNote', note)
     switches(f, result)

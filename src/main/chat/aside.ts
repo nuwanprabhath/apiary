@@ -1,4 +1,4 @@
-import type { AsideTurn } from '@shared/domain/chat'
+import { isClaudeModel, type AsideTurn } from '@shared/domain/chat'
 import type { SessionId } from '@shared/domain/ids'
 import type { LaunchAccounts } from '../accounts/accountService'
 import { extractText, type ClaudeOneShot } from '../claude/claudeOneShot'
@@ -36,10 +36,11 @@ export async function answerAside(
   const text = question.trim()
   if (text === '') throw new Error('Write a question after /btw.')
   if (text.length > MAX_ASIDE_CHARS) throw new Error(`A side question is at most ${String(MAX_ASIDE_CHARS)} characters.`)
-  const model = deps.chats.state(sessionId)?.model ?? undefined
+  // Left out when it cannot be put on a command line: the fork then runs on the session's own.
+  const model = deps.chats.state(sessionId)?.model
   const stdout = await deps.aside().run({
     prompt: asidePrompt(text, earlier),
-    model: model === null ? undefined : model,
+    model: isClaudeModel(model) ? model : undefined,
     resume: sessionId,
     env: deps.accounts.launchEnv(deps.accounts.accountOf(sessionId)),
     timeoutMs: ASIDE_TIMEOUT_MS,

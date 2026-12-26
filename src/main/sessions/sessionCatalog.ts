@@ -1,15 +1,12 @@
 /*
  * SessionCatalog - design note.
  *
- * What it owns: the `live` map (session id -> pid of a running claude process, from
- * `detectLive`), the refresh state machine, and the sidebar read model (tree, discovered, import*).
+ * What it owns: the `live` set (the sessions that run, from `detectLive`), the refresh state machine, and the sidebar read model (tree, discovered, import*).
  *
  * `live` ownership. Written in exactly one place: `scanLive` (the end of `runRefresh`, or the
- * throttled follow-up), as a whole-map replacement after the store sync (never mutated in place, so a reader sees either the old or the
- * new snapshot). Everyone else reads through `isLive`/`tree()`: SessionActions
- * (remove/move guards) and the tree. It reflects only the last *refresh*, which is why
- * `moveSession` also consults the pty manager (a process this app spawned is live before the next
- * scan notices it), and why whether a session may start here is asked afresh (`ChatService`'s `elsewhere`).
+ * throttled follow-up), as a whole-set replacement after the store sync (never mutated in place, so a reader sees either the old or the
+ * new snapshot). Everyone else reads through `isLive`/`tree()`. It reflects only the last *refresh*, which is
+ * why whether a session may start here, be removed or be moved is asked afresh (`RunningSessions.look`).
  *
  * Refresh states (`refreshPromise` x `pendingRefresh`):
  *   idle          promise null, pending null -> refresh() starts a loop, state = running
@@ -63,8 +60,8 @@ export interface SessionCatalogOptions {
   /** One per provider; each prunes only its own rows. */
   sources: readonly SessionSource[]
   worktrees: WorktreeResolver
-  /** Every session a running claude is on, Apiary's own included, with its pid. */
-  detectLive: () => Promise<Map<string, number>>
+  /** Every session that runs, in Apiary or outside it (`RunningSessions.shown`). */
+  detectLive: () => Promise<ReadonlySet<string>>
   /** Scoped passes scan at most this often (default `LIVE_MIN_INTERVAL_MS`); full passes always scan. */
   liveMinIntervalMs?: number
   /** Called when a scan that ran outside a pass (the trailing one) changed who is live. */
@@ -80,7 +77,7 @@ export interface SessionCatalogOptions {
 }
 
 export class SessionCatalog {
-  private live = new Map<string, number>()
+  private live: ReadonlySet<string> = new Set()
   /** When the last process scan started, and the one armed to run when the window ends. */
   private liveScannedAt = 0
   private liveTimer: NodeJS.Timeout | null = null
@@ -328,7 +325,7 @@ export class SessionCatalog {
       if (this.opts.isDisposed()) return
       const before = this.live
       this.scanLive().then(() => {
-        const changed = before.size !== this.live.size || [...this.live.keys()].some((id) => !before.has(id))
+        const changed = before.size !== this.live.size || [...this.live].some((id) => !before.has(id))
         if (changed && !this.opts.isDisposed()) this.opts.onLiveChanged?.()
       }).catch((e: unknown) => { log.warn('refresh', 'live scan failed', { error: errorMessage(e) }) })
     }, wait)
@@ -349,7 +346,7 @@ export class SessionCatalog {
     return buildTree(
       this.store.visibleProjects(),
       this.store.visibleSessions(),
-      new Set(this.live.keys()),
+      this.live,
       memoize(existsSync),
     )
   }

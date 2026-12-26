@@ -4,6 +4,7 @@
  * names them. Driven by `longText.test.tsx` (size and buttons) and `ui/longText.ui.test.tsx` (the audit).
  */
 import { page, userEvent } from 'vitest/browser'
+import { emptyChatState, type ChatModelInfo, type ChatState } from '@shared/domain/chat'
 import { asSessionId } from '@shared/domain/ids'
 import type { GitRefEntry } from '@shared/types'
 import { closeProviderSwitch, requestProviderSwitch } from '../../src/renderer/state/providerSwitchStore'
@@ -12,7 +13,7 @@ import type { FakeOptions } from './fake/state'
 import { hoverWhenStill, mouse, until } from './helpers'
 import { must } from './must'
 import { withProviders } from './providerFixtures'
-import { renderApp } from './renderApp'
+import { mountedFake, renderApp } from './renderApp'
 
 const LONG_ID = '00000000-0000-4000-8000-00000000abcd'
 const OTHER_ID = '00000000-0000-4000-8000-00000000abce'
@@ -114,6 +115,23 @@ async function failToSaveANote(): Promise<void> {
   await userEvent.click(page.getByTestId('note-save'))
 }
 
+const LONG_EFFORT = 'thinking-as-long-as-it-takes-for-this-one-with-nothing-held-back'
+const LONG_MODELS: ChatModelInfo[] = Array.from({ length: 14 }, (_, i) => ({
+  value: `vendor/${'averylongmodelnamewithnobreaks'.repeat(6)}-${String(i)}`, displayName: `${'averylongmodelnamewithnobreaks'.repeat(6)}-${String(i)}`,
+  description: LONG_TITLE, efforts: [{ id: LONG_EFFORT, label: LONG_EFFORT }],
+}))
+
+/** A chat whose program names its models and efforts at the greatest length Apiary takes. */
+async function openModels(): Promise<void> {
+  await openTab()
+  const fake = must(mountedFake())
+  const state: ChatState = { ...emptyChatState(asSessionId(LONG_ID)), status: 'idle', model: must(LONG_MODELS[0]).value, effort: LONG_EFFORT, models: LONG_MODELS }
+  fake.state.chats.set(LONG_ID, state)
+  fake.emit('chatChanged', { kind: 'full', state })
+  await until(() => popupOf('composer-model-pill')?.textContent.includes('averylongmodelname') === true)
+  await userEvent.click(page.getByTestId('composer-model-pill'))
+}
+
 export const LONG_STATES: readonly LongState[] = [
   { name: 'row layout picker', popup: 'layout-picker', open: async () => { await userEvent.hover(await rowButton('split-session-button')) }, close: away },
   { name: 'tab layout picker', popup: 'layout-picker', open: async () => { await openTab(); await userEvent.hover(tab()); await userEvent.click(must(tab().querySelector('[data-testid="session-tab-layout"]'))) } },
@@ -136,6 +154,7 @@ export const LONG_STATES: readonly LongState[] = [
       await userEvent.click(page.getByTestId('branch-switcher-branch-row').first())
     },
   },
+  { name: 'model picker', popup: 'composer-model-menu', open: openModels },
   { name: 'tab list', popup: 'tab-list-menu', open: openTabList, opens: hasListButton },
   {
     name: 'error notification', popup: 'notification', open: failToSaveANote,

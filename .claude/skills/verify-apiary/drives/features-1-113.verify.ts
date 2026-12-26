@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { launchApiary, importAll, sidebarSession, relaunchApiary, consenting, type Harness } from '../../../../tests/e2e/helpers'
+import { STANDARD_SESSIONS } from '../../../../tests/fixtures/standard'
 import { note, shot } from './lib'
 
 /**
@@ -164,7 +165,7 @@ test('settings: holiday range, General toggles, sign-in token, purge label, Slac
     note('general', { openAtLoginDisabled: await login.isDisabled(), loginRow: await login.locator('xpath=ancestor::label[1]').textContent().catch(() => null) })
     await shot(p, '8-general')
 
-    await p.getByTestId('settings-nav-accounts').click()
+    await p.getByTestId('settings-nav-provider-claude').click()
     const mainRow = p.getByTestId('account-main')
     const mainText = await mainRow.textContent()
     await p.getByTestId('account-token-main').click()
@@ -231,6 +232,9 @@ test('window close asks with two tabs; terminal menu items', async () => {
     await p.keyboard.press('Escape')
     note('terminal-menu', items)
 
+    // A window reports its tabs half a second after they change, with its layout: before that, main counts too few to ask.
+    const layout = join(await userData(h), 'session-layout.json')
+    await expect.poll(() => existsSync(layout) && readFileSync(layout, 'utf8').includes(STANDARD_SESSIONS.switcher.id)).toBe(true)
     await h.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].close() })
     const dialog = p.getByTestId('window-close-dialog')
     await expect(dialog).toBeVisible()

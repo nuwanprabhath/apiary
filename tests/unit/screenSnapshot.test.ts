@@ -19,6 +19,8 @@ import { ScreenBuffers } from '../../src/main/pty/screen'
 const FIXTURES = join(__dirname, '../fixtures/activity')
 const RECORDINGS = readdirSync(FIXTURES).filter((n) => n.endsWith('.txt'))
 const DRAWN = { cols: 120, rows: 40 }
+/** A short box with no line a narrower pane breaks: its raw bytes come out whole even when replayed. */
+const WHOLE_WHEN_REPLAYED = new Set(['trust-prompt-lower-case.txt'])
 
 function write(term: Terminal, data: string): Promise<void> {
   return new Promise((resolve) => { term.write(data, resolve) })
@@ -98,7 +100,7 @@ describe('ScreenBuffers.snapshot, painted into a view', () => {
       // garbling, this is what would say so.
       const replayed = terminal(width, DRAWN.rows)
       await write(replayed, raw)
-      expect(garbled(replayed, truth).length).toBeGreaterThan(0)
+      expect(garbled(replayed, truth).length > 0).toBe(!WHOLE_WHEN_REPLAYED.has(name))
     })
   }
 

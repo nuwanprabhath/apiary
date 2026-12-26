@@ -1,5 +1,6 @@
-import type { SessionId } from '@shared/domain/ids'
-import { canFork } from '@shared/domain/provider'
+import type { SessionId, SessionProvider } from '@shared/domain/ids'
+import type { ProviderCapabilities, ProviderInfo } from '@shared/domain/provider'
+import { canFork } from '@shared/providers'
 import type { ProjectNode, SessionNode } from '@shared/types'
 import type { ContextMenuItem } from '../../ui/contextMenuItem'
 import { flattenTree } from '@shared/treeWalk'
@@ -7,6 +8,7 @@ import { listFolderWorktrees } from '../../state/git'
 import { deleteGroup, moveGroup, type GroupState } from '../../state/groups'
 import { findFolder } from './treeUtils'
 import type { GroupActions } from './useGroupActions'
+import { switchOnItems } from '../../state/switchOnAgent'
 import { scheduleMenuItem } from '../../state/scheduleStore'
 
 /** Only a folder git knows: the same test the "+" button's worktree menu uses. */
@@ -34,6 +36,9 @@ export function sessionMenuItems(
   d: {
     tree: ProjectNode[]
     pinned: string[]
+    capabilitiesOf: (provider: SessionProvider) => ProviderCapabilities
+    offAgentOf: (provider: SessionProvider) => ProviderInfo | null
+    openSettings: (section: string) => void
     onForkSession: (sessionId: SessionId) => void
     onReorderPinned: (id: string, beforeId: string) => void
     onTogglePin: (session: SessionNode) => void
@@ -42,15 +47,18 @@ export function sessionMenuItems(
 ): ContextMenuItem[] {
   const { pinned, onReorderPinned } = d
   const session = flattenTree(d.tree).get(menu.id)
+  const can = session === undefined ? null : d.capabilitiesOf(session.provider)
+  const off = session === undefined ? null : d.offAgentOf(session.provider)
   // The keyboard-reachable equivalent of dragging it in the Pinned section.
   const pinnedIndex = pinned.indexOf(menu.id)
   return [
-    ...(session !== undefined && !canFork(session.provider) ? [] : [{
+    ...switchOnItems(off, d.openSettings),
+    ...(off !== null || (can !== null && !canFork(can)) ? [] : [{
       id: 'fork-session',
       label: 'Fork session',
       run: () => d.onForkSession(menu.id),
     }]),
-    scheduleMenuItem(menu.id),
+    ...(off !== null || can?.sessions.schedule === 'never' ? [] : [scheduleMenuItem(menu.id)]),
     {
       id: 'arrange',
       label: 'Arrange…',

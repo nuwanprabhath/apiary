@@ -2,9 +2,9 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ActivityStatus } from '@shared/activity'
 import { describeActivityStatus } from '@shared/activity'
-import { PROVIDER_TEXT } from '@shared/domain/provider'
 import { clampLeft, clampTop, fitsHorizontally, POPOVER_GAP } from '../../ui/popoverPlacement'
 import { useSeveralProviders } from '../../state/providersStore'
+import { PROVIDERS } from '@shared/providers'
 
 /**
  * What each status dot in the Active section means, shown when the pointer rests on the section
@@ -22,7 +22,7 @@ const legendEntries = (agent: string): { status: ActivityStatus; meaning: string
 export function ActivityLegend({ anchor }: { anchor: DOMRect }): React.ReactElement {
   const ref = useRef<HTMLDivElement>(null)
   // The legend speaks for every row, so with more than one agent it names none.
-  const agent = useSeveralProviders() ? 'The agent' : PROVIDER_TEXT.claude.label
+  const agent = useSeveralProviders() ? 'The agent' : PROVIDERS.claude.text.label
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
 
   // Measured after layout, like HoverCard: the width is content-driven.

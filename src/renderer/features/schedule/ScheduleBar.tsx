@@ -6,7 +6,7 @@ import type { ContextMenuItem } from '../../ui/contextMenuItem'
 import { AlertIcon, CheckIcon, ClockIcon, CloseIcon } from '../../ui/icons'
 import { cancelSchedule, openScheduleDialog, sendScheduleNow, useSessionSchedules } from '../../state/scheduleStore'
 import { useSecondsClock } from '../../state/secondsClock'
-import { quoted, whenWords } from './scheduleTime'
+import { heldBackWords, quoted, whenWords } from './scheduleTime'
 import { tooltip } from '@shared/text'
 
 function actionsFor(sessionId: SessionId, m: ScheduledMessage, prefix = ''): ContextMenuItem[] {
@@ -19,6 +19,7 @@ function actionsFor(sessionId: SessionId, m: ScheduledMessage, prefix = ''): Con
 
 /** What the chip says about one schedule. */
 function chipText(m: ScheduledMessage, now: number): string {
+  if (m.waitingFor === 'answer') return heldBackWords(m.text)
   return m.missed === true ? `Missed: ${quoted(m.text)} was due ${whenWords(m.at, now)}` : `Sends ${quoted(m.text)} at ${whenWords(m.at, now)}`
 }
 
@@ -57,6 +58,7 @@ function Bar({ sessionId, messages, notices, osJobs }: { sessionId: SessionId; m
   const now = useSecondsClock()
   const only = messages.length === 1 ? messages[0] : undefined
   const label = only !== undefined ? chipText(only, now) : `${String(messages.length)} scheduled messages`
+  const due = only?.waitingFor === 'answer' ? `. It was due at ${whenWords(only.at, now)}` : ''
   const items: ContextMenuItem[] = only !== undefined
     ? actionsFor(sessionId, only)
     : messages.map((m) => ({ id: `schedule-${m.id}`, label: chipText(m, now), submenu: actionsFor(sessionId, m, `${m.id}-`) }))
@@ -69,7 +71,7 @@ function Bar({ sessionId, messages, notices, osJobs }: { sessionId: SessionId; m
           data-testid="schedule-chip"
           data-missed={only?.missed === true}
           aria-haspopup="menu"
-          title={tooltip(osJobs ? label : `${label}. Sends only while Apiary is open.`)}
+          title={tooltip(`${label}${due}${osJobs ? '' : '. Sends only while Apiary is open.'}`)}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect()
             setMenuAt({ x: r.left, y: r.bottom + 2 })

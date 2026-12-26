@@ -17,21 +17,11 @@ const REFUSED_ENDINGS: Partial<Record<NonNullable<ChatState['ended']>['reason'],
   failed: 'The message could not be answered',
 }
 
-/** Claude reports a usage limit as words of its own in the reply, with no error. */
-const REPLY_AT_LIMIT = /^You['’]ve hit your [\w -]*limit/
-
 function refusalOf(state: ChatState): string | null {
   if (state.error !== null) return state.error
   if (state.status === 'exited') return 'The chat ended'
-  if (state.ended !== null && state.ended !== undefined) {
-    const said = REFUSED_ENDINGS[state.ended.reason]
-    if (said !== undefined) return state.ended.error ?? said
-  }
-  for (const message of state.live) {
-    if (message.role !== 'assistant') continue
-    for (const block of message.blocks) if (block.type === 'text' && REPLY_AT_LIMIT.test(block.text)) return block.text
-  }
-  return null
+  const said = state.ended === null ? undefined : REFUSED_ENDINGS[state.ended.reason]
+  return said === undefined ? null : state.ended?.error ?? said
 }
 
 /** Sends `text` and resolves with why it was refused, or null once it is taken. */

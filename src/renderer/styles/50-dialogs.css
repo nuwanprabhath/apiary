@@ -104,21 +104,20 @@
    model chip's text truncates. The row never wraps, so Send stays on it at the right. */
 /* The account pill shrinks first, ending in an ellipsis (its name is in its title), and goes in a
    narrow pane: the tab's tooltip and the "/" menu still say which account it is. */
-.composer-actions > .chat-account-pill { flex: 0 1 auto; min-width: 3em; }
+.composer-actions > .chat-account-pill { flex: 0 1000 auto; min-width: 3em; }
+.composer-actions > .chat-model { flex: 0 1 auto; min-width: 0; }
 @container (max-width: 480px) { .composer-actions > .chat-account-pill { display: none; } }
 @container (max-width: 440px) { .composer-model > span { display: none; } }
 @container (max-width: 400px) { .chat-mode-button > span { display: none; } }
 /* Then the model chip shrinks, its name ending in an ellipsis (the full name is in its title), but
-   never below about 5em: a fixed 6em left Send 5px short in Glass, whose type is wider. */
+   never below 5em of the name. The buttons' own padding goes first: with it Send stood across the
+   box's edge in Paper, whose type is wider. */
 @container (max-width: 360px) {
   /* A container query cannot restyle its own container, so the tighter gap is a negative margin. */
   .composer-actions > * + *:not(.composer-send) { margin-left: calc(var(--space-xs) - var(--space-md)); }
   .composer-actions > .composer-collapse { width: var(--icon-button-size-sm); }
-  .composer-actions > .chat-model { flex: 0 1 auto; min-width: 7em; }
-  .chat-model-pill { max-width: 100%; }
-  /* The effort gives way before the name does (it is in the menu, and the button's title). */
-  .chat-model-effort { display: none; }
-  .chat-model-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .composer-actions :is(.chat-mode-button, .chat-model-pill) { padding: 0 var(--space-sm); }
+  .composer-actions > .chat-model { min-width: calc(5em + 2 * var(--space-sm) + 2px); }
 }
 /* The agent chip keeps its badge; its name goes with the playbooks label. Its menu hangs from the
    chip's left edge, the chip being near the row's start. */
@@ -129,6 +128,9 @@
    line. A row with one agent has no chip and never wraps. */
 @container (max-width: 360px) { .composer-actions:has(> .chat-agent) > .composer-send { margin-top: var(--space-xs); } }
 .composer-actions:has(> .chat-agent) { flex-wrap: wrap; }
+/* A row that may wrap does so before anything in it shrinks: the model asks for little and grows to
+   its whole name where there is room, so a long name alone never moves Send down. */
+.composer-actions:has(> .chat-agent) > .chat-model { flex: 1000 1 7em; max-width: max-content; }
 /* Once it wraps, a button may stand anywhere in the row: its menu spans the box instead. */
 @container (max-width: 520px) {
   .composer-actions:has(> .chat-agent) > .chat-mode { position: static; }
@@ -277,6 +279,7 @@
 .context-menu-flyout .context-menu-item { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* An item with a second line: the label, then what it is about, muted and on one line (its title has the whole of it). */
 .context-menu-label { display: -webkit-box; }
+.context-menu-tagged { display: flex; align-items: center; gap: var(--space-md); }
 .context-menu-detail {
   display: block;
   max-width: 34em;

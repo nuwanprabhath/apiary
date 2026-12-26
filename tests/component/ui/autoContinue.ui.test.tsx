@@ -46,12 +46,25 @@ describe('UI: auto continue', () => {
     await reviewUi('auto continue menu off all chats', menuOnAutoRow)
   })
 
+  it('the menu row: on for one agent\'s chats', async () => {
+    await renderApp({ settings: { transcriptChat: true, autoContinue: false, providerOptions: { claude: { autoContinue: true } } } })
+    await openChat()
+    await reviewUi('auto continue menu on one agent', menuOnAutoRow)
+  })
+
   it('the menu row: on for this chat only, with Use default, and the pill', async () => {
     await renderApp({ settings: { transcriptChat: true, autoContinue: false }, library: own(true) })
     await openChat()
     await until(() => q('auto-continue-pill') !== null)
     await reviewUi('auto continue pill')
     await reviewUi('auto continue menu on this chat', menuOnAutoRow)
+  })
+
+  it('held back by a question in the terminal', async () => {
+    await renderApp({ settings: { transcriptChat: true }, schedules: { messages: [{ ...pending, at: Date.now() - 5 * MINUTE, waitingFor: 'answer' }] } })
+    await openChat()
+    await until(() => q('auto-continue-pending') !== null)
+    await reviewUi('auto continue waiting for an answer')
   })
 
   it('the menu row: off for this chat only', async () => {

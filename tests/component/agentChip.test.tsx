@@ -45,6 +45,15 @@ describe('the agent chip', () => {
     await expect.element(page.getByTestId('asked')).toHaveTextContent(JSON.stringify({ sessionId, to: 'antigravity' }))
   })
 
+  it('an agent whose program is too old cannot be picked, and says why', async () => {
+    const { play } = await openAgentChat({ provider: 'claude', antigravity: 'too-old' })
+    play({ status: 'idle' })
+    await userEvent.click(page.getByTestId('composer-agent'))
+    const option = page.getByTestId('composer-agent-antigravity')
+    await expect.element(option).toBeDisabled()
+    await expect.element(option).toMatchTextContent('Too old: update it')
+  })
+
   it('a signed-out agent can be picked from the tab menu', async () => {
     const { play } = await openAgentChat({ provider: 'claude', antigravity: 'signed-out' })
     play({ status: 'idle' })

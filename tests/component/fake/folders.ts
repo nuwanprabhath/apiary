@@ -91,7 +91,7 @@ export function foldersApi(env: Env): FoldersApi {
       return view(id, segments)
     },
     folderBrowseClose: (id) => { browses.delete(id) },
-    newSessionInBrowsedFolder: async (id) => env.newSession([FAKE_HOME, ...at(id)].join('/')),
+    newSessionInBrowsedFolder: async (id, start) => env.newSession([FAKE_HOME, ...at(id)].join('/'), start),
     // As main: the resident must have that folder option, and the folder is where the browse is.
     residentUseBrowsedFolder: async (residentId, key, browseId) => {
       const config = state.settings.residents.find((c) => c.id === residentId)

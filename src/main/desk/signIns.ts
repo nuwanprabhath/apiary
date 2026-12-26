@@ -1,5 +1,6 @@
 import { REGENT_KIND } from '@shared/domain/residents'
 import { errorMessage } from '@shared/errors'
+import { agentPlace } from '@shared/providers'
 import { log } from '../log/logger'
 import type { DeskAntLogin, DeskLogin, DeskLoginRun, DeskParts } from './deskPiece'
 
@@ -36,7 +37,7 @@ export interface SignIn {
 export const slackEscaped = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 export const tokenText = (label: string): string =>
-  `Claude refused the sign-in token of the ${label} account. Run \`claude setup-token\` in a terminal and paste the new token in Apiary's Settings → Accounts.`
+  `Claude refused the sign-in token of the ${label} account. Run \`claude setup-token\` in a terminal and paste the new token in Apiary's ${agentPlace('claude')} → Accounts.`
 
 export const claudeOffer = (label: string): string =>
   `Claude's sign-in on this machine (the ${label} account) has stopped working, so the residents cannot answer. Reply \`login\` in this thread and I will start a new sign-in here.`

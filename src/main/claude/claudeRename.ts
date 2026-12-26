@@ -1,6 +1,7 @@
 import { isAtPrompt, type PtySessionInfo } from '@shared/domain/pty'
 import type { ProviderId } from '@shared/domain/ids'
-import { PROVIDER_CAPABILITIES, PROVIDER_TEXT } from '@shared/domain/provider'
+import type { ProviderCapabilities } from '@shared/domain/provider'
+import { PROVIDERS } from '@shared/providers'
 import { flattenText } from '@shared/text'
 import { SESSION_NAME_MAX } from '@shared/sessionTitle'
 import { log } from '../log/logger'
@@ -55,6 +56,8 @@ export interface RenameDeps {
   isAlive: (ptyId: string) => boolean
   /** Whose program the pty runs: not every provider has a `/rename`. */
   providerOf: (ptyId: string) => ProviderId | null
+  /** `ProviderRegistry.capabilities`. */
+  capabilities: (provider: ProviderId) => ProviderCapabilities
   sleep?: (ms: number) => Promise<void>
 }
 
@@ -69,8 +72,8 @@ function timing(deps: RenameDeps, timeoutMs: number, pollMs: number): Timing {
 /** Whether the pty's program cannot be renamed by typing into it; says so in the log. */
 function refused(deps: RenameDeps, ptyId: string): boolean {
   const provider = deps.providerOf(ptyId)
-  if (provider === null || PROVIDER_CAPABILITIES[provider].terminal?.rename === true) return false
-  log.info('rename', `${PROVIDER_TEXT[provider].label} cannot be renamed from Apiary`, { ptyId })
+  if (provider === null || deps.capabilities(provider).terminal?.renameCommand === true) return false
+  log.info('rename', `${PROVIDERS[provider].text.label} cannot be renamed from Apiary`, { ptyId })
   return true
 }
 

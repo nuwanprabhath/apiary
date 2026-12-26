@@ -103,4 +103,12 @@ describe('prompt events for a driven terminal', () => {
     await w.driver.answerPrompt(S, { choice: 2 })
     expect(w.typeKey.mock.calls).toEqual([[S, '2']])
   })
+
+  it('answerPrompt types no text over a terminal\'s prompt, whose highlighted option Enter would take, and points to choice', async () => {
+    const w = setup()
+    w.show(prompt)
+    await expect(w.driver.answerPrompt(S, { text: 'no, use the other branch' })).rejects.toThrow(/choice/)
+    expect(w.typeText).not.toHaveBeenCalled()
+    expect(w.typeKey).not.toHaveBeenCalled()
+  })
 })

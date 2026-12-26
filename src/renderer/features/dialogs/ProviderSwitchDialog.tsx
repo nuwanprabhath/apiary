@@ -5,7 +5,8 @@
  */
 import { type JSX, useEffect, useState } from 'react'
 import type { SessionId } from '@shared/domain/ids'
-import { HANDOVER_MAX_CHARS, PROVIDER_TEXT, type HandoverDraft, type HandoverFailure, type ProviderSwitch } from '@shared/domain/provider'
+import { HANDOVER_MAX_CHARS, type HandoverDraft, type HandoverFailure, type ProviderSwitch } from '@shared/domain/provider'
+import { agentText, PROVIDERS } from '@shared/providers'
 import { useActiveTabs } from '../../state/activeTabsStore'
 import { useChat } from '../../state/chatStore'
 import {
@@ -74,8 +75,8 @@ function ProviderSwitchDialog({ request, onContinue }: { request: ProviderSwitch
   const { sessionId, to } = request
   const open = useWorkspaceSelector((s) => s.openSessions.get(sessionId))
   const session = open ?? treeStore.findSessionById(sessionId)
-  const from = PROVIDER_TEXT[session?.provider ?? 'claude'].label
-  const target = PROVIDER_TEXT[to]
+  const from = agentText(session?.provider ?? 'claude').label
+  const target = PROVIDERS[to].text
   const { draft, box, setBox, note, writing, failure, error } = useHandover(request)
 
   const chat = useChat(sessionId)

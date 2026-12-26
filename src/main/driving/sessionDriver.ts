@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto'
 import { sentByRegent, type ChatDecision, type ChatPermissionRequest, type ChatState, type SendResult } from '@shared/domain/chat'
 import type { WorktreeCreateRequest } from '@shared/domain/git'
-import type { ProviderId, SessionId } from '@shared/domain/ids'
+import type { ProviderId, SessionId, SessionProvider } from '@shared/domain/ids'
+import { screenProfile } from '@shared/providers'
 import { errorMessage } from '@shared/errors'
 import { forkLabel } from '@shared/forkLabel'
-import { SCREEN_PROFILES } from '@shared/screenProfiles'
 import type { ChatService } from '../chat/chatService'
 import { SessionOpenElsewhereError } from '../chat/openElsewhere'
 import { log } from '../log/logger'
@@ -66,7 +66,7 @@ export interface SessionDriverDeps {
   /** Told how each message went, with Regent's own text (no label): to a known session, whether it went or not. */
   sent?: (sessionId: SessionId, text: string, how: SendResult | { failed: string }) => void
   /** The session's provider; Claude when not given or not known. */
-  providerOf?: (sessionId: SessionId) => ProviderId | null
+  providerOf?: (sessionId: SessionId) => SessionProvider | null
   /** Throws, naming the provider, when the session's is switched off. */
   requireEnabled?: (sessionId: SessionId) => void
   /** The rendered screen of the session's terminal; null when it has none. Without it terminals are not read. */
@@ -238,9 +238,20 @@ export class SessionDriver {
     this.deps.chat.interrupt(sessionId)
   }
 
-  answer(sessionId: SessionId, requestId: string, decision: ChatDecision): void {
-    this.watches.get(sessionId)?.answered.add(requestId)
-    this.deps.chat.respond(sessionId, requestId, decision)
+  /** `gone`: it was answered elsewhere, or taken back. Throws when the answer was not taken: the request still waits, and can be answered again. */
+  answer(sessionId: SessionId, requestId: string, decision: ChatDecision): 'taken' | 'gone' {
+    const answered = this.watches.get(sessionId)?.answered
+    const before = answered?.has(requestId) === true
+    // Before the answer: the request can go while it is given.
+    answered?.add(requestId)
+    let how: ReturnType<ChatService['respond']> = 'open'
+    try {
+      how = this.deps.chat.respond(sessionId, requestId, decision)
+    } finally {
+      if (!before && (how === 'open' || how === 'gone')) answered?.delete(requestId)
+    }
+    if (how === 'open') throw new Error('The agent did not take that answer.')
+    return how
   }
 
   watch(sessionId: SessionId): void {
@@ -279,7 +290,7 @@ export class SessionDriver {
   private promptOn(sessionId: SessionId): string | null {
     if (this.liveChat(sessionId) !== null) return null
     const screen = this.deps.terminalScreen?.(sessionId) ?? null
-    const profile = SCREEN_PROFILES[this.deps.providerOf?.(sessionId) ?? 'claude']
+    const profile = screenProfile(this.deps.providerOf?.(sessionId) ?? 'claude')
     if (screen === null || profile.explain(screen, 0, this.deps.now(), true).status !== 'waiting') return null
     return promptLines(screen)
   }
@@ -318,7 +329,8 @@ export class SessionDriver {
 
   /**
    * Answers what a driven session waits on. A terminal: refused unless its screen shows a prompt
-   * now; `choice` types that digit, `text` is typed and sent. A chat: `requestId` and `allow` answer
+   * now; `choice` types that digit, and `text` is refused, since the Enter after it would take the
+   * highlighted option. A chat: `requestId` and `allow` answer
    * that open permission request. Says what happened.
    */
   async answerPrompt(sessionId: SessionId, a: { choice?: number; text?: string; requestId?: string; allow?: boolean }): Promise<string> {
@@ -326,22 +338,19 @@ export class SessionDriver {
     const title = this.titleOf(sessionId)
     if (this.liveChat(sessionId) !== null) {
       if (a.requestId === undefined || a.allow === undefined) throw new Error('This session is a chat: give requestId and allow.')
-      this.answer(sessionId, a.requestId, a.allow ? { behavior: 'allow' } : { behavior: 'deny' })
+      if (this.answer(sessionId, a.requestId, a.allow ? { behavior: 'allow' } : { behavior: 'deny' }) === 'gone') throw new Error(`${title} has no open request ${a.requestId}.`)
       return `${a.allow ? 'Allowed' : 'Denied'} request ${a.requestId} in ${title}.`
     }
-    if ((a.choice === undefined) === (a.text === undefined)) throw new Error('Give exactly one of choice and text.')
+    const { choice } = a
+    if (a.text !== undefined || choice === undefined) throw new Error(`${title} runs in a terminal, where only \`choice\` (the option's number) answers a prompt; nothing was typed.`)
     if (this.promptOn(sessionId) === null) throw new Error(`${title} shows no prompt on its screen now, so nothing was typed.`)
-    if (a.choice !== undefined) {
-      if (this.deps.typeKey === undefined) throw new Error('Typing into a terminal is not available here.')
-      this.deps.typeKey(sessionId, String(a.choice))
-    } else {
-      await this.deps.typeIntoTerminal(sessionId, a.text ?? '')
-    }
+    if (this.deps.typeKey === undefined) throw new Error('Typing into a terminal is not available here.')
+    this.deps.typeKey(sessionId, String(choice))
     await this.deps.sleep(1500)
     const w = this.watches.get(sessionId)
     const after = this.promptOn(sessionId)
     if (w !== undefined) w.promptSeen = after
-    const did = a.choice !== undefined ? `Chose option ${String(a.choice)} in ${title}` : `Typed the answer into ${title}`
+    const did = `Chose option ${String(choice)} in ${title}`
     return after === null ? `${did}; the prompt is gone.` : `${did}; the screen still shows a prompt: ${after.split('\n')[0] ?? ''}`
   }
   watched(): SessionId[] { return [...this.watches.keys()] }

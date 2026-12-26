@@ -14,7 +14,7 @@ const regent: ResidentConfig = {
 }
 const regentStatus = (extra: Partial<ResidentStatus> = {}): ResidentStatus => ({
   id: 'regent', kind: REGENT_KIND, name: 'Regent', enabled: true, state: 'idle', activity: null, phase: null, progress: null, onDuty: true,
-  appearance: { glyph: 'bee', palette: 'gold', animation: 'halo' }, digest: null, digestPaused: null, attention: null, pending: null,
+  appearance: { glyph: 'bee', palette: 'gold', animation: 'halo' }, digest: null, digestPaused: null, usageGap: null, attention: null, pending: null,
   permissions: [], quickActions: [], setupNeeded: null, hasTickets: false, cycle: null, refusals: [], ...extra,
 })
 
@@ -58,13 +58,11 @@ describe('privacy follow-ups', () => {
     expect(el('privacy-digest-scope')?.textContent).toContain('This covers all sessions')
   })
 
-  it('the usage row says Allowed when the meter is allowed', async () => {
-    await open('privacy', [], (f) => { f.state.usageConsent = 'allowed' })
-    expect(el('privacy-row-usage')?.textContent).toContain('Allowed')
-  })
-
-  it('the usage row says Not allowed when it is denied', async () => {
-    await open('privacy', [], (f) => { f.state.usageConsent = 'denied' })
-    expect(el('privacy-row-usage')?.textContent).toContain('Not allowed')
+  it('the usage meter is a feature like the others: allowed from its row, through the dialog', async () => {
+    await open('privacy', [])
+    expect(el('privacy-row-claudeUsage')?.textContent).toContain('which Apiary never reads')
+    await userEvent.click(page.getByTestId('privacy-allow-claudeUsage'))
+    await userEvent.click(page.getByTestId('privacy-consent-allow'))
+    await until(() => el('privacy-withdraw-claudeUsage') !== null)
   })
 })

@@ -24,6 +24,14 @@ describe('UI: the agent chip', () => {
   })
 })
 
+describe('UI: an agent that is too old', () => {
+  it('cannot be picked, and says what to do', async () => {
+    const { play } = await openAgentChat({ provider: 'claude', antigravity: 'too-old' })
+    play({ status: 'idle' })
+    await reviewUi('agent menu too old', { open: openMenu, close: () => userEvent.keyboard('{Escape}') })
+  })
+})
+
 describe('UI: the chat of a session that runs in its Antigravity terminal', () => {
   it('says where the text is', async () => {
     await openAgentChat()

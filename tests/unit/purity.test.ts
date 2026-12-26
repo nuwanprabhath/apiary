@@ -5,7 +5,7 @@ import { join } from 'node:path'
 /**
  * The unit/integration split (TEST-2) only means something if nothing in tests/unit can drift
  * back into driving a real subprocess or a native module — that is exactly the contention
- * vitest.config.ts's integration project runs serially to avoid. A text grep over each file is
+ * config/vitest/unit.config.ts's integration project runs serially to avoid. A text grep over each file is
  * enough: it is cheap, and it catches the import regardless of how the module is used.
  *
  * Two things do not count as drifting back in, and are excluded line by line before matching:

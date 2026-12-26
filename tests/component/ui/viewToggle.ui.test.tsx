@@ -3,6 +3,8 @@ import { page, userEvent } from 'vitest/browser'
 import { renderApp } from '../renderApp'
 import { openBySearch, sidebarSession, until } from '../helpers'
 import { FIXTURE_SESSIONS } from '../fakeApiary'
+import { openAgentChat } from '../agentWorld'
+import { agyWithout, arrangeProviders } from '../providersKit'
 import { reviewUi } from './review'
 
 /** The Chat | Terminal toggle in the tab bar: each state it has, in a wide pane and a narrow one. */
@@ -33,6 +35,13 @@ describe('UI view toggle', () => {
   it('folder missing, Terminal disabled', async () => {
     await openSession(false)
     await reviewUi('view toggle folder missing', { widths: [900, 1400] })
+  })
+
+  it('a running chat that cannot leave for the terminal, Terminal disabled', async () => {
+    const { play } = await openAgentChat({ arrange: (f) => { arrangeProviders(f, { antigravity: agyWithout({ changeSurface: false }) }) } })
+    play({ status: 'idle' })
+    await until(() => document.querySelector('[data-testid="resume-button"]:disabled') !== null)
+    await reviewUi('view toggle chat stays', { widths: [900, 1400] })
   })
 
   it('narrow pane, four-pane width', async () => {

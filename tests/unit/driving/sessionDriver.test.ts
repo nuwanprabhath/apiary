@@ -46,7 +46,7 @@ function setup(opts: {
     now: () => now,
     sleep: (ms: number) => new Promise<void>((resolve) => { sleepers.push({ at: now + ms, resolve }) }),
     providerOf: () => opts.provider ?? 'claude',
-    requireEnabled: () => { if (opts.off === true) throw new Error('Antigravity is switched off in Settings → Providers') },
+    requireEnabled: () => { if (opts.off === true) throw new Error('Antigravity is switched off in Settings → Antigravity') },
     ...(opts.screen === undefined ? {} : { terminalScreen: () => opts.screen ?? null }),
   }
   const status = new Map<SessionId, TurnStatus>()
@@ -127,7 +127,7 @@ describe('SessionDriver', () => {
 
   it('sends nothing to a session open elsewhere, and says where and what it is doing', async () => {
     const { driver, chat, deps, typeIntoTerminal } = setup()
-    chat.start.mockRejectedValueOnce(new SessionOpenElsewhereError({ entrypoint: 'claude-vscode', status: 'shell' }))
+    chat.start.mockRejectedValueOnce(new SessionOpenElsewhereError('claude', { where: 'VS Code', status: 'busy' }))
     expect(await driver.send(S, 'hello')).toEqual({ elsewhere: { where: 'VS Code', status: 'busy' } })
     expect(chat.send).not.toHaveBeenCalled()
     expect(typeIntoTerminal).not.toHaveBeenCalled()
@@ -228,6 +228,26 @@ describe('SessionDriver', () => {
     push(S, { status: 'busy', permissions: [asked('b')] })
     push(S, { status: 'busy', permissions: [] })
     expect(events.at(-1)).toEqual({ kind: 'permission-gone', sessionId: S, requestId: 'b' })
+  })
+
+  it.each([
+    ['throws', () => { throw new Error('No single choice allows this once.') }, 'No single choice'],
+    ['is left open', () => 'open', 'did not take'],
+  ])('an answer that %s is an error, and the request is still news when it goes away', (_how, respond, why) => {
+    const { driver, chat, events, push } = setup()
+    driver.watch(S)
+    push(S, { status: 'busy', permissions: [asked('a')] })
+    chat.respond.mockImplementation(respond)
+    expect(() => driver.answer(S, 'a', { behavior: 'allow' })).toThrow(why)
+    push(S, { status: 'busy', permissions: [] })
+    expect(events.at(-1)).toEqual({ kind: 'permission-gone', sessionId: S, requestId: 'a' })
+  })
+
+  it('Regent is told when the request it answers is no longer open', async () => {
+    const { driver, chat, push } = setup()
+    push(S, { status: 'busy', permissions: [asked('a')] })
+    chat.respond.mockReturnValue('gone')
+    await expect(driver.answerPrompt(S, { requestId: 'z', allow: true })).rejects.toThrow('no open request z')
   })
 
   it('a chat that exits reports stopped with its error', () => {
@@ -338,7 +358,7 @@ describe('SessionDriver', () => {
     expect(deps.sent.mock.calls).toEqual([[S, 'first', 'sent'], [S, 'second', 'queued']])
     deps.sent.mockClear()
     push(S, { status: 'exited' })
-    chat.start.mockRejectedValueOnce(new SessionOpenElsewhereError({ entrypoint: 'claude-vscode', status: 'shell' }))
+    chat.start.mockRejectedValueOnce(new SessionOpenElsewhereError('claude', { where: 'VS Code', status: 'busy' }))
     await driver.send(S, 'third')
     expect(deps.sent.mock.calls).toEqual([[S, 'third', { elsewhere: { where: 'VS Code', status: 'busy' } }]])
     deps.sent.mockClear()

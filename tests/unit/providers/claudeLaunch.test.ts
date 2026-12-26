@@ -3,8 +3,13 @@
  * `ANTHROPIC_*` values Apiary holds, Claude's pid list, and the Ctrl+Z guard.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { asAccountId } from '@shared/domain/ids'
 import type { ReapRule } from '../../../src/main/exec/processIsolation'
+import type { AgentTerminalIntent } from '../../../src/main/providers/agent'
+import { antigravityDialect } from '../../../src/main/providers/antigravity/dialect'
+import { createClaudeLaunch } from '../../../src/main/providers/claude/claudeLaunch'
 import { PtyManager, type SpawnOptions } from '../../../src/main/pty/ptyManager'
+import type { LaunchPolicy } from '../../../src/main/pty/resumeCommand'
 
 const spawned = vi.hoisted((): { env: Record<string, string> } => ({ env: {} }))
 vi.mock('node-pty', () => ({
@@ -35,8 +40,10 @@ function terminals(): { pty: PtyManager; rules: ReapRule[] } {
   return { pty, rules }
 }
 
-const start = (pty: PtyManager, extra: Partial<SpawnOptions> = {}): void => {
-  pty.spawn({ id: 'p1', cwd: process.cwd(), command: { bin: 'tool', flags: [], positional: [] }, env: { ANTHROPIC_BASE_URL: 'https://example.test', CLAUDE_CONFIG_DIR: '/added' }, ...extra })
+const ANOTHER = { provider: 'antigravity', envRules: antigravityDialect.env } as const
+
+const start = (pty: PtyManager, extra: Pick<SpawnOptions, 'tui'> = {}, whose: typeof ANOTHER | { provider?: undefined } = {}): void => {
+  pty.spawn({ id: 'p1', cwd: process.cwd(), command: { bin: 'tool', flags: [], positional: [] }, env: { ANTHROPIC_BASE_URL: 'https://example.test', CLAUDE_CONFIG_DIR: '/added' }, ...extra, ...whose })
 }
 
 const claudeValues = (): string[] => Object.keys(spawned.env).filter((key) => key.startsWith('CLAUDE_') || key.startsWith('ANTHROPIC_')).sort()
@@ -46,7 +53,7 @@ describe('a terminal of another provider', () => {
     vi.stubEnv('ANTHROPIC_API_KEY', 'sk-test')
     vi.stubEnv('CLAUDE_CODE_USE_BEDROCK', '1')
     vi.stubEnv('HOME_MADE', 'kept')
-    start(terminals().pty, { tui: true, provider: 'antigravity' })
+    start(terminals().pty, { tui: true }, ANOTHER)
     expect(claudeValues()).toEqual([])
     expect(spawned.env.HOME_MADE).toBe('kept')
   })
@@ -65,24 +72,34 @@ describe('a terminal of another provider', () => {
 
   it('ends all it started, not only what Claude recorded', async () => {
     const { pty, rules } = terminals()
-    start(pty, { provider: 'antigravity' })
+    start(pty, {}, ANOTHER)
     await pty.killAndWait('p1', 1)
     expect(rules).toEqual(['agent'])
   })
 
-  it('is not sent SIGCONT: only a program with the Ctrl+Z guard waits for it', () => {
-    const kill = vi.spyOn(process, 'kill').mockReturnValue(true)
-    const { pty } = terminals()
-    start(pty, { tui: true, provider: 'antigravity' })
-    pty.resume('p1')
-    expect(kill).not.toHaveBeenCalled()
-  })
-
-  it('leaves the guard to Claude', () => {
+  it('a suspended program is continued with its whole group', () => {
     const kill = vi.spyOn(process, 'kill').mockReturnValue(true)
     const { pty } = terminals()
     start(pty, { tui: true })
     pty.resume('p1')
     expect(kill).toHaveBeenCalledWith(-4242, 'SIGCONT')
+  })
+})
+
+describe('a restricted Claude terminal', () => {
+  const launch = createClaudeLaunch({ claudeBin: () => undefined, accounts: { launchEnv: () => ({ ACCOUNT: 'a' }) }, configRootFor: () => '/c' })
+  const policy: LaunchPolicy = { disallowedTools: ['Bash'], env: { GUARD: '1' }, settingsFile: '/guard.json' }
+  const start = (intent: AgentTerminalIntent) => launch.terminal({ intent, cwd: '/w', account: asAccountId('a'), policy, extra: null })
+
+  it('is resumed and forked with its restrictions', async () => {
+    for (const kind of ['resume', 'fork'] as const) {
+      const { command, env } = await start({ kind, nativeId: 'aaaaaaaa-0000-4000-8000-000000000001' })
+      expect(command).toContain("--disallowedTools 'Bash' --settings '/guard.json'")
+      expect(env).toEqual({ ACCOUNT: 'a', GUARD: '1' })
+    }
+  })
+
+  it('is refused where its command has no place for them', () => {
+    expect(() => start({ kind: 'new' })).toThrow('cannot be restricted')
   })
 })

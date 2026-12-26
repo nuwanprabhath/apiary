@@ -27,7 +27,7 @@ weekly allowance, so use the cheapest model. Write down the `agy` version first.
 ### Set up
 
 1. Start with Antigravity off. **Expect:** no badge, chip, extra menu or second meter anywhere.
-2. Settings → Providers → switch Antigravity on. **Expect:** "Ready" with the same version as `agy --version`.
+2. Settings → Antigravity → switch it on. **Expect:** "Ready" with the same version as `agy --version`.
 3. Type a wrong program path, press Check. **Expect:** "Not found", and "+" shows Antigravity disabled with that reason. Clear it.
 
 ### Session creation
@@ -37,7 +37,7 @@ weekly allowance, so use the cheapest model. Write down the `agy` version first.
 3. Quit Apiary and start it. **Expect:** both tabs return on the same conversations; the chat shows its text and keeps its model and mode.
 4. Import: start a conversation with `agy` outside Apiary, then open Import. **Expect:** it is listed with its folder and its own date, not today's; importing shows its text.
 5. Open the terminal session as a chat. **Expect:** the terminal ends first; the chat shows the whole conversation. Go back: the terminal shows it too.
-6. Run `agy --conversation <id>` for that conversation outside Apiary, then open it here. **Expect:** refused, with the reason.
+6. Run `agy --conversation <id>` for that conversation outside Apiary, then open it here. **Expect:** the row is marked as running and a dialog says it already runs; Open anyway opens it.
 
 ### Side-by-side panes
 

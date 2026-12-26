@@ -1,3 +1,4 @@
+import type { TurnEnd } from '@shared/domain/chat'
 import { isRecord } from '@shared/guards'
 import type { Line } from './protocol'
 
@@ -28,4 +29,40 @@ export function rateLimitsOf(line: Line): ReportedLimits | null {
   const sevenDay = reportedWindow(windows.seven_day)
   if (fiveHour === undefined && sevenDay === undefined) return null
   return { ...(fiveHour !== undefined ? { fiveHour } : {}), ...(sevenDay !== undefined ? { sevenDay } : {}) }
+}
+
+/** When the window that refused a request resets, from a `rate_limit_event`; null when none did. */
+function refusedUntil(info: Record<string, unknown>): number | null {
+  const windows = isRecord(info.unifiedWindows) ? info.unifiedWindows : {}
+  const named = typeof info.rateLimitType === 'string' ? windows[info.rateLimitType] : undefined
+  const refused = [...(info.status === 'rejected' ? [info, named] : []), ...Object.values(windows).filter((w) => isRecord(w) && w.status === 'rejected')]
+  const resets = refused.flatMap((w) => (isRecord(w) && typeof w.resetsAt === 'number' && Number.isFinite(w.resetsAt) ? [w.resetsAt * 1000] : []))
+  return resets.length === 0 ? null : Math.max(...resets)
+}
+
+const limitSentence = (message: unknown): string | null => {
+  const content = isRecord(message) && Array.isArray(message.content) ? message.content : []
+  return content.flatMap((b) => (isRecord(b) && typeof b.text === 'string' ? [b.text] : [])).join('\n') || null
+}
+
+/**
+ * The end of a turn a usage limit stopped. claude says it in an assistant message with `error`
+ * "rate_limit" and ends the turn as any other; when the limit lifts is in the event beside it.
+ */
+export class LimitedTurn {
+  private resetsAtMs: number | null = null
+  private refused: { error: string | null } | null = null
+
+  read(line: Line): void {
+    if (line.type === 'rate_limit_event' && isRecord(line.rate_limit_info)) this.resetsAtMs = refusedUntil(line.rate_limit_info)
+    // A subagent's own refusal does not end this conversation's turn.
+    if (line.type === 'assistant' && !line.parent_tool_use_id) this.refused = line.error === 'rate_limit' ? { error: limitSentence(line.message) } : null
+  }
+
+  /** Asked once, at the turn's `result`. */
+  take(): TurnEnd | null {
+    const { refused, resetsAtMs } = this
+    this.refused = null
+    return refused === null ? null : { reason: 'quota', error: refused.error, resetsAtMs }
+  }
 }

@@ -197,13 +197,14 @@
    * read from what is left of it.
    */
   flex: 0 1 auto;
-  /* Its parts at the least: six letters of title, its ring, the label's padding, arrange and close.
+  /* Its parts at the least: six letters of title, its ring, the label's padding, arrange and close,
+   * and the marks only some tabs carry (their `--tab-*-room`, or they would run under the buttons).
    * Below that a tab says nothing useful ("Fl…"), so the strip scrolls after all — the case of a
    * dozen tabs in a narrow column, where the active tab is kept scrolled into view and the
    * scrollbar below makes the rest reachable. A fixed 64px left a title two letters long, and
    * `min-content` was the whole title (a no-wrap title's narrowest is all of it), which beat
    * `max-width`, so long titles neither shrank nor stopped at the cap. */
-  min-width: calc(6em + var(--control-padding-x) + var(--status-spinner-size) + 2 * var(--space-sm) + var(--space-xs) + 2 * var(--icon-button-size-sm) + 2px);
+  min-width: calc(6em + var(--control-padding-x) + var(--status-spinner-size) + 2 * var(--space-sm) + var(--space-xs) + 2 * var(--icon-button-size-sm) + 2px + var(--tab-badge-room, 0px) + var(--tab-nudge-room, 0px));
   max-width: 220px;
   /* Brought into view clear of the fade at the strip's edge, not under it. */
   scroll-margin-inline: var(--space-2xl);
@@ -212,6 +213,10 @@
   padding-bottom: var(--space-xs);
   position: relative;
   border-radius: var(--radius-control) var(--radius-control) 0 0;
+}
+/* The nudge time's width is the locale's ("19:19", "07:19 pm"), so SessionTab says how many letters it has. */
+@container (width > 360px) {
+  .session-tab:has(.session-tab-nudge) { --tab-nudge-room: calc(var(--tab-nudge-letters) * 1ch + var(--space-sm) + var(--space-xs)); }
 }
 /* A hairline between two quiet tabs; none beside the one in front, whose own edge does it. */
 .session-tab:not([data-active="true"]) + .session-tab:not([data-active="true"])::before {
@@ -298,6 +303,9 @@
 /* Six letters of title at the least: the tab's floor (`.session-tab` above) is built on it. */
 .session-tab-text { min-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-tab-nudge { flex: none; margin-left: var(--space-xs); font-size: 11px; color: var(--accent); white-space: nowrap; }
+/* A strip barely wider than one tab: with the time, the tab in front would not fit it, buttons and
+ * all. The line under the pane's title and the tab's tooltip still say it. */
+@container (max-width: 360px) { .session-tab-nudge { display: none; } }
 
 
 .session-tab-close {

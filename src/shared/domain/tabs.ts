@@ -1,7 +1,7 @@
 import type { TerminalNotice } from '../terminalNotice'
 import type { TerminalQuestion } from '../terminalQuestion'
 import type { ActivityStatus } from '../activity'
-import type { ProviderId, PtyId } from './ids'
+import type { PtyId, SessionProvider } from './ids'
 
 /** What a tab shows: a session's conversation, or a terminal attached to its pty. */
 export type TabView = 'transcript' | 'terminal'
@@ -126,7 +126,7 @@ export interface ActiveTabPayload {
   key: string
   view: TabView
   status: ActivityStatus
-  provider: ProviderId
+  provider: SessionProvider
   /** The tab's title while it has no session yet (see `reportTabs`); null otherwise. */
   label: string | null
   /** A note Claude Code shows on the tab's terminal screen and nowhere else; absent when none is. */

@@ -67,6 +67,13 @@ describe('auto continue in a chat', () => {
     expect(q('auto-continue-pill')).toBeNull()
   })
 
+  it('a continuation held back by a question in the terminal says so, not a time that has passed', async () => {
+    await renderApp({ settings: { transcriptChat: true }, schedules: { messages: [{ ...pending(-5), waitingFor: 'answer' }] } })
+    await openChat()
+    await until(() => q('auto-continue-pending') !== null)
+    expect(q('auto-continue-pending')?.textContent).toContain('Limit reset — waits for an answer in the terminal, then continues')
+  })
+
   it('a waiting continuation shows its line in place of the pill, apart from typed schedules, and Cancel removes it', async () => {
     const { fake } = await renderApp({
       settings: { transcriptChat: true }, library: { chatSettings: { [STD.csv.id]: { autoContinue: true } } }, schedules: { messages: [pending(40)] },

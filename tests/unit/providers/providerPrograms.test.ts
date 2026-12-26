@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
+import { PROVIDER_IDS } from '@shared/domain/ids'
+import { PROVIDERS } from '@shared/providers'
 import { FAKE_PROVIDER_SETTINGS } from '../../fixtures/fakeProviders'
 import {
-  checkFakePrograms, parseProcessTable, settingsProgramProblems, startedProgramProblems, type ProcessRow,
+  checkFakePrograms, launchProviders, parseProcessTable, settingsProgramProblems, startedProgramProblems, type ProcessRow,
 } from '../../e2e/providerPrograms'
 
 /**
@@ -14,8 +16,8 @@ const APP = 100
 const FAKE_AGY = FAKE_PROVIDER_SETTINGS.antigravity.binary
 const REAL_AGY = '/opt/homebrew/bin/agy'
 
-/** What `spawnLoginShell` runs for an ACP chat: the login shell execs the program after `apiary-acp`. */
-const acpLauncher = (binary: string): string => `/bin/sh -c for n in $(env); do unset "$n"; done; exec "$@" apiary-acp ${binary} acp`
+/** What `spawnLoginShell` runs for an ACP chat: the shell that removes variables, then becomes the program. */
+const acpLauncher = (binary: string): string => `/bin/sh -c unset -v APIARY_NONE; shift; exec "$@" apiary ${binary} acp`
 
 describe('the settings a spec launches with name only the fake programs', () => {
   it('the harness default names the fakes and no other program', () => {
@@ -55,6 +57,15 @@ describe('the settings a spec launches with name only the fake programs', () => 
     expect(problems).toEqual([])
   })
 
+  it('a launch keeps its own claude over whatever the spec seeds, so no spec falls back to the real one', () => {
+    const on = { ...FAKE_PROVIDER_SETTINGS, antigravity: { ...FAKE_PROVIDER_SETTINGS.antigravity, enabled: true } }
+    const launched = launchProviders('/tmp/stand-in', on)
+    expect(launched).toEqual({ ...on, claude: { ...on.claude, binary: '/tmp/stand-in' } })
+    expect(settingsProgramProblems(launched)).toEqual([])
+    expect(launchProviders('/tmp/stand-in', undefined).antigravity).toEqual(FAKE_PROVIDER_SETTINGS.antigravity)
+    expect(launchProviders(null, undefined)).toEqual(FAKE_PROVIDER_SETTINGS)
+  })
+
   it('a provider the harness does not know may name no program', () => {
     const problems = settingsProgramProblems({ ...FAKE_PROVIDER_SETTINGS, somewhere: { binary: REAL_AGY } })
     expect(problems).toHaveLength(1)
@@ -67,6 +78,11 @@ describe('the processes under the app name only the fake programs', () => {
     const problems = startedProgramProblems(rows, APP)
     expect(problems).toHaveLength(1)
     expect(problems[0]).toContain('/opt/homebrew/bin/agy')
+  })
+
+  it.each(PROVIDER_IDS.filter((id) => id !== 'claude'))('knows the program of %s from the provider table', (id) => {
+    const rows: ProcessRow[] = [{ pid: 101, ppid: APP, args: `/usr/local/bin/${PROVIDERS[id].text.command} serve` }]
+    expect(startedProgramProblems(rows, APP)).toHaveLength(1)
   })
 
   it('the same launcher with the fake is fine', () => {

@@ -4,6 +4,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { launchApiary, importAll, type Harness } from '../helpers'
+import { pointClaudeAt } from '../pointClaudeAt'
 
 /**
  * The session-identity bugs, against a real `claude --model haiku` rather than a stand-in.
@@ -35,13 +36,7 @@ async function useHaiku(): Promise<void> {
   const script = join(h.home, 'claude-haiku.sh')
   writeFileSync(script, '#!/bin/sh\nexec claude --model haiku "$@"\n')
   chmodSync(script, 0o755)
-  await h.app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()[0]?.webContents.send('apiary:open-settings-dialog')
-  })
-  await h.page.getByTestId('settings-nav-general').click()
-  await h.page.getByTestId('claude-bin-input').fill(script)
-  await h.page.getByTestId('settings-save').click()
-  await expect(h.page.getByTestId('settings-dialog')).toHaveCount(0)
+  await pointClaudeAt(h, script)
 }
 
 /** The terminal on screen — with several tabs, the others' terminals stay mounted but hidden. */

@@ -13,10 +13,11 @@ Added accounts live in the `accounts` folder of userData, one folder per id.
   deleted. **Removal never follows a symlink**, so the main account's files survive; on macOS it also
   deletes the folder's Keychain item (exit 44, "not found", is success).
 - `claudeJsonSync.ts`: copies `mcpServers` and `hasTrustDialogAccepted` from the main Claude JSON
-  into an account's, atomically, leaving every other key (its login included).
+  into an account's, atomically and mode 0600, leaving every other key (its login included). It writes
+  only on a change, and never over a file it cannot read: that one holds the login.
 - `keychainName.ts`: the Keychain item name for a folder (the main name plus the first 8 hex of
-  sha256 over the NFC path). It only names the item; reading a token stays behind consent
-  (the `credentials-behind-consent` rule lists this file as a home for that reason).
+  sha256 over the NFC path). It only names the item, so that removing the account can delete it; nothing
+  reads one (the `claude-sign-in-never-read` rule lists this file for that reason).
 - `signInTokens.ts`: an account's `claude setup-token` token, which `envFor` passes to every `claude` of
   the account as `CLAUDE_CODE_OAUTH_TOKEN` (Claude Code then ignores the stored login). The accounts file
   holds only the keychain-sealed form; `unlockSignIns` opens them once at startup (`index.ts` awaits it

@@ -15,6 +15,7 @@
  */
 
 import { clipBox, describe, ownPanel, ownText, POPUP, PROSE, visible } from './auditDom'
+import { pastTheEdge } from './auditFrames'
 import { runawayText } from './auditRunaway'
 
 export type UiRule =
@@ -31,6 +32,7 @@ export type UiRule =
   | 'touching-rows'
   | 'ring-on-words'
   | 'runaway-text'
+  | 'past-the-edge'
 
 export interface UiViolation {
   rule: UiRule
@@ -193,6 +195,7 @@ export function auditUi(root: Element = document.body): UiViolation[] {
   }
 
   runawayText(root, (el, detail) => { add('runaway-text', el, detail) })
+  pastTheEdge(root, INTERACTIVE, (el, detail) => { add('past-the-edge', el, detail) })
 
   // While a modal is open, nothing of the page outside it floats: a hover card or tooltip left over
   // from the row that opened the dialog drew on top of it (the folder browser's screenshots).

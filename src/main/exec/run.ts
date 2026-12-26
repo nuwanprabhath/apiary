@@ -31,7 +31,8 @@ export interface ExecOutput { stdout: string; stderr: string }
 /**
  * Builds an `ExecFn` with one timeout/buffer policy and consistent logging. Errors are normalised:
  * stderr first, then stdout, then the raw message, since a conflicting operation's useful
- * diagnostic often lands on stdout while stderr carries only progress noise.
+ * diagnostic often lands on stdout while stderr carries only progress noise. A command ended at its
+ * limit says so first.
  *
  * `execFile` only, never a shell string (CLAUDE.md's security rule) — this wraps `execFile`
  * itself, so nothing built on it can regress that.
@@ -57,11 +58,15 @@ export function createExecWithStderr(options: CreateExecOptions = {}): (file: st
       return { stdout, stderr }
     } catch (e) {
       const durationMs = Date.now() - startedAt
-      const err = e as { stdout?: string; stderr?: string; message: string; code?: string | number | null }
+      const err = e as { stdout?: string; stderr?: string; message: string; code?: string | number | null; killed?: boolean }
+      // Node kills for too much output as well, and names that one in `code`.
+      const timedOut = err.killed === true && err.code !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
       const text = [err.stderr, err.stdout].filter(Boolean).join('\n').trim()
-      const reason = logAs === undefined ? { error: text !== '' ? text : err.message } : { code: err.code ?? null }
+      const said = text !== '' ? text : err.message
+      const message = timedOut ? `timed out after ${String(timeoutMs / 1000)} s\n${said}` : said
+      const reason = logAs === undefined ? { error: message } : { code: err.code ?? null, timedOut }
       log.debug(scope, 'spawn failed', { ...named(file, args), durationMs, ...reason })
-      throw new Error(text !== '' ? text : err.message, { cause: e })
+      throw new Error(message, { cause: e })
     }
   }
 }

@@ -14,7 +14,14 @@ describe('AUTO_CONTINUE', () => {
     expect(chatSettingValue(AUTO_CONTINUE, {}, SHOWN)).toBe(false)
     expect(chatSettingValue(AUTO_CONTINUE, { autoContinue: true }, SHOWN)).toBe(true)
     expect(chatSettingValue(AUTO_CONTINUE, { autoContinue: false }, { hideToolCallIo: false, autoContinue: true })).toBe(false)
-    expect(AUTO_CONTINUE.footer?.(true, true)).toBe('Auto continue: On — this chat only')
+    expect(AUTO_CONTINUE.footer?.(true, true, SHOWN)).toBe('Auto continue: On — this chat only')
+  })
+
+  it('says whose setting it follows when the agent has its own', () => {
+    const own = { ...SHOWN, autoContinueFor: 'Antigravity' }
+    expect(AUTO_CONTINUE.footer?.(true, false, own)).toBe('Auto continue: On — all Antigravity chats (Settings)')
+    expect(AUTO_CONTINUE.footer?.(false, false, own)).toBe('Auto continue: Off — all Antigravity chats')
+    expect(AUTO_CONTINUE.footer?.(false, true, own)).toBe('Auto continue: Off — this chat only')
   })
 })
 

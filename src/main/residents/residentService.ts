@@ -2,7 +2,7 @@ import type {
   ResidentAttention, ResidentConfig, ResidentKindId, ResidentKindInfo, ResidentMessage, ResidentMessagePush, ResidentPermissionRequest, ResidentRefused, ResidentStatus, ResidentTurn, ResidentTurnOrigin, SessionHit,
 } from '@shared/domain/residents'
 import type { PrivacyFeature } from '@shared/domain/privacy'
-import { beforeCycle, overLimit } from './residentUsage'
+import { beforeCycle, hearOutside, overLimit, type UsageGapSource } from './residentUsage'
 import { digestPausedFor, gateAllows, type ResidentGate } from './residentPrivacy'
 import type { DigestJob, SessionKnowledge } from '../knowledge/types'
 import type { LoginShellSpawn } from '../exec/spawnLoginShell'
@@ -57,6 +57,8 @@ export interface ResidentServiceDeps {
   digest: DigestJob | null
   /** The 5-hour usage the Claude usage plugin last fetched, in percent, or null when it has none. */
   usagePercent: () => number | null
+  /** Why `usagePercent` is null. */
+  usageGap?: UsageGapSource
   /** The 7-day limit's use in percent (the default account), or null when not known. */
   weeklyUsagePercent: () => number | null
   claudeBin: () => string | undefined
@@ -150,8 +152,7 @@ export class ResidentService {
 
   /** Follows the setting and the schedule from now on; returns `dispose`, for quit. */
   start(): () => Promise<void> {
-    this.offs.push(this.deps.settings.onChange(() => { this.reconcile() }))
-    if (this.deps.privacyGate !== undefined) this.offs.push(this.deps.privacyGate.onChange(() => { this.reconcile() }))
+    this.offs.push(...hearOutside(this.deps, () => { this.reconcile() }, () => { this.statusChanged() }))
     const offDigest = this.digest.listen(() => { this.statusChanged() })
     if (offDigest !== null) this.offs.push(offDigest)
     this.clock.startRecheck()
@@ -255,7 +256,7 @@ export class ResidentService {
     return this.residents.get(id)?.chat.pruneOlderThan(cutoffMs) ?? null
   }
 
-  answerPermission(id: string, requestId: string, allow: boolean): void { this.require(id).chat.answerPermission(requestId, allow) }
+  answerPermission(id: string, requestId: string, allow: boolean): boolean { return this.require(id).chat.answerPermission(requestId, allow) }
 
   /** The user opened its popup: what it flagged for them has been seen. */
   seen(id: string): void {
@@ -436,6 +437,7 @@ export class ResidentService {
       digest: this.deps.digest,
       pending: this.pending.of(r.config.id),
       digestPaused: digestPausedFor(this.deps.privacyGate, this.overUsage(r.config.id)),
+      usageGap: this.deps.usageGap?.now() ?? null,
       cycleConsent: this.allows('residentCycles'),
     })
   }

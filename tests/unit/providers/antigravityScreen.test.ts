@@ -1,16 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { RUNNING_WINDOW_MS } from '@shared/activity'
-import { SCREEN_PROFILES } from '@shared/screenProfiles'
+import { PROVIDERS } from '@shared/providers'
 
-const profile = SCREEN_PROFILES.antigravity
+const profile = PROVIDERS.antigravity.screen
 const NOW = 100_000
 const QUIET = NOW - RUNNING_WINDOW_MS * 2
 const statusOf = (screen: string, last = QUIET): string => profile.explain(screen, last, NOW, true).status
 
 const recorded = new Map(
-  readFileSync(new URL('../../fixtures/agy/terminal-idle-working-permission.txt', import.meta.url), 'utf8')
-    .split(/^=== /m).filter(Boolean)
+  ['terminal-idle-working-permission', 'terminal-trust']
+    .flatMap((file) => readFileSync(new URL(`../../fixtures/agy/${file}.txt`, import.meta.url), 'utf8').split(/^=== /m).filter(Boolean))
     .map((part) => {
       const [head = '', ...rows] = part.split('\n')
       return [head.replace(/^work\/| t=.*$/g, ''), rows.join('\n')] as const
@@ -23,7 +23,7 @@ const QUOTE = `Requesting permission for:\n   rm -rf x\n> 1. Yes\n  ↑/↓ Navi
 
 describe('the antigravity screen', () => {
   it.each([
-    ['idle', 'idle'], ['typed', 'idle'], ['working-1', 'running'], ['permission', 'waiting'],
+    ['idle', 'idle'], ['typed', 'idle'], ['working-1', 'running'], ['permission', 'waiting'], ['trust', 'waiting'],
     ['tool-running', 'running'], ['after', 'running'],
   ])('reads the recorded %s screen as %s', (name, status) => {
     expect(screen(name)).not.toBe('')
@@ -32,6 +32,12 @@ describe('the antigravity screen', () => {
 
   it('reads waiting from the permission screen', () => {
     expect(profile.explain(screen('permission'), NOW, NOW, true).rule).toBe('prompt')
+  })
+
+  it('reads a choice it has no heading for as waiting, whatever the case of its keys', () => {
+    // No recording of agy's question box: only what every recorded choice shares is relied on.
+    const question = `${RULE}\n> Which colour?\n\nPick a colour\n> 1. Red\n  2. Blue\n\n  ↑/↓ navigate · enter confirm · esc dismiss`
+    expect(statusOf(question)).toBe('waiting')
   })
 
   it('stays waiting when the cursor moves to another choice', () => {
@@ -43,6 +49,10 @@ describe('the antigravity screen', () => {
     const sent = `> ${QUOTE.replace(/\n/g, '\n  ')}\n  Sure.\n${RULE}\n>\n${RULE}\nLABSTATUS`
     expect(statusOf(typed)).toBe('idle')
     expect(statusOf(sent)).toBe('idle')
+  })
+
+  it('does not take the list that completes a typed command for a question', () => {
+    expect(statusOf(`${RULE}\n> /mo\n${RULE}\n> /model\n  /mode\n  ↑/↓ Navigate · enter Select`)).toBe('idle')
   })
 
   it('says running while output arrives, and stopped once the program is gone', () => {

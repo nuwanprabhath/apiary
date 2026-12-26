@@ -3,7 +3,7 @@ import type { SessionNode } from '@shared/types'
 import type { DialogRequest } from '../features/dialogs/useDialogs'
 import type { WorkspaceAction } from '../features/workspace/workspaceReducer'
 import { useWorkspaceStore } from '../features/workspace/workspaceContext'
-import { findResumeConflict, removeSession, resumeSession } from '../state/sessions'
+import { findResumeConflict, moveSession, removeSession, resumeSession } from '../state/sessions'
 import type { useNotifications } from '../ui/notifications'
 
 interface Deps {
@@ -14,7 +14,7 @@ interface Deps {
 }
 
 /**
- * Resuming and deleting a session. Handlers every pane receives read the workspace through the
+ * Resuming, removing and moving a session. Handlers every pane receives read the workspace through the
  * store when they run, not through a render's closure: one that closed over `resumed` got a new
  * identity on every change to it and re-rendered every pane.
  */
@@ -31,15 +31,25 @@ export function useResumeCommands({ dispatch, notifyError, openDialog, unpin }: 
     }
   }, [notifyError, dispatch, store])
 
-  const confirmDelete = useCallback(async (target: SessionNode) => {
+  const confirmDelete = useCallback(async (target: SessionNode, anyway = false) => {
     try {
-      await removeSession(target.sessionId)
+      const asked = await removeSession(target.sessionId, anyway)
+      if (asked !== null) { openDialog({ kind: 'notChecked', request: { ...asked, session: target, toPath: null } }); return }
       dispatch({ type: 'session/removed', sessionId: target.sessionId })
       unpin(target.sessionId)
     } catch (e) {
       notifyError(e, 'Could not remove this session')
     }
-  }, [notifyError, unpin, dispatch])
+  }, [notifyError, unpin, dispatch, openDialog])
+
+  const confirmMove = useCallback(async (session: SessionNode, toPath: string, anyway = false) => {
+    try {
+      const asked = await moveSession(session.sessionId, toPath, anyway)
+      if (asked !== null) openDialog({ kind: 'notChecked', request: { ...asked, session, toPath } })
+    } catch (e) {
+      notifyError(e, 'Could not move session')
+    }
+  }, [notifyError, openDialog])
 
   const onResume = useCallback(async (session: SessionNode) => {
     if (store.getState().resumed.has(session.sessionId)) {
@@ -75,5 +85,5 @@ export function useResumeCommands({ dispatch, notifyError, openDialog, unpin }: 
     dispatch({ type: 'tab/showView', key: session.sessionId, view: 'terminal' })
   }, [store, dispatch, openDialog])
 
-  return { startResume, confirmDelete, onResume, resumeAndWait }
+  return { startResume, confirmDelete, confirmMove, onResume, resumeAndWait }
 }

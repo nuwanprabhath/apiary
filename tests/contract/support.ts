@@ -7,7 +7,7 @@ import type { ApiaryApi } from '@shared/api'
 import type { ContextMenuParamsLike, EditCommand } from '@shared/domain/contextMenu'
 import type { TestContext } from 'vitest'
 import { IPC, type EventKey, type IpcKey, type PayloadOf } from '@shared/ipc/contract'
-import { asSessionId, type SessionId } from '@shared/domain/ids'
+import { asSessionId, type ProviderId, type SessionId } from '@shared/domain/ids'
 import type { ProjectNode, SessionNode } from '@shared/types'
 import { STANDARD_SESSIONS as STD } from '../fixtures/standard'
 
@@ -49,6 +49,10 @@ export interface Bridge {
     clickWindowClose(): Promise<void>
     /** A link named `name` appears in home that leads to a folder outside it. */
     linkOutsideHome(name: string): Promise<void>
+    /** A provider's program is uninstalled from the machine the window shows. */
+    removeProgram(provider: ProviderId): Promise<void>
+    /** A newer Apiary records the session as an agent's this build does not know. */
+    recordAsUnknownAgent(sessionId: string): Promise<void>
     /** A commit is made in the repository's `main` (in a terminal, say) and not pushed. */
     commitLocally(): Promise<void>
     /** Someone else pushes a commit to `origin/main`; this clone does not know until it fetches. */
@@ -69,6 +73,8 @@ export interface Bridge {
     /** Pretends this machine has VS Code at `path` (null: none); what it was asked to launch is recorded in `launched`. */
     /** The `send`s the work machine's dispatcher received from this window, in order (a call that crossed the socket). */
     sentToWorkMachine(): { key: string; args: unknown[] }[]
+    /** The calls with an answer that it received from this window, by name. */
+    askedOfWorkMachine(): string[]
     homeVsCode: { setPath(path: string | null): void; launched: { command: string; args: string[] }[] }
   }
   cleanup(): void | Promise<void>

@@ -224,11 +224,11 @@ export function gitApi(env: Env): GitApi {
       for (const w of others) state.listedWorktrees.add(w.path)
       return others
     },
-    newSessionInWorktree: async (target, branch) => {
+    newSessionInWorktree: async (target, branch, start) => {
       const p = repo(target)
       const holder = checkouts(p).find((c) => c.branch === branch)
       if (holder === undefined) throw new Error(`${branch} is no longer checked out in a worktree of this repository`)
-      return env.newSession(holder.path)
+      return env.newSession(holder.path, start)
     },
     // As main: only an issue, merge request or pipeline page is looked up; the fixture answers by kind and number.
     forgeRefDetails: async (url) => {
@@ -240,7 +240,7 @@ export function gitApi(env: Env): GitApi {
       if (p.notRepo === true) throw new Error('fatal: not a git repository')
       return options(p)
     },
-    worktreeCreate: async (path, request) => {
+    worktreeCreate: async (path, request, start) => {
       const p = known(path)
       if (p.notRepo === true) throw new Error('fatal: not a git repository')
       const o = options(p)
@@ -255,7 +255,7 @@ export function gitApi(env: Env): GitApi {
       addLocal(branch)
       const made = `${o.parentDir}/${name}`
       state.worktrees[rootOf(p)] = [...(state.worktrees[rootOf(p)] ?? []), { path: made, branch }]
-      return env.newSession(made)
+      return env.newSession(made, start)
     },
   }
 }

@@ -2,14 +2,15 @@
  * Claude's note for another agent to carry a session on: asked the `/btw` way (`aside.ts`), of a
  * copy of the conversation with no tools, so the session and its file stay as they were.
  */
-import type { SessionId } from '@shared/domain/ids'
+import { asSessionId, type SessionId } from '@shared/domain/ids'
 import type { HandoverFailure } from '@shared/domain/provider'
 import { errorMessage } from '@shared/errors'
 import { isRecord } from '@shared/guards'
 import type { LaunchAccounts } from '../accounts/accountService'
 import { extractText, OneShotError, type ClaudeOneShot } from '../claude/claudeOneShot'
 import { log } from '../log/logger'
-import { HandoverError, type HandoverWriter } from '../providers/types'
+import type { AgentHandover } from '../providers/agent'
+import { HandoverError } from '../providers/types'
 
 export const HANDOVER_TIMEOUT_MS = 60_000
 
@@ -69,6 +70,7 @@ async function write(deps: ClaudeHandoverDeps, sessionId: SessionId, signal: Abo
   }
 }
 
-export function createClaudeHandover(deps: ClaudeHandoverDeps): HandoverWriter {
-  return { write: (sessionId, signal) => write(deps, sessionId, signal) }
+export function createClaudeHandover(deps: ClaudeHandoverDeps): AgentHandover {
+  // Claude's own id is the session's.
+  return { write: (nativeId, signal) => write(deps, asSessionId(nativeId), signal) }
 }

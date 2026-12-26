@@ -1,7 +1,7 @@
 # Multi-provider Apiary: Claude Code, Antigravity and Codex
 
 Status: approved by the owner on 2026-12-23. The owner's answers, and the results of the `agy` experiments (version
-1.6.3), are built in. No feature code exists yet.
+1.6.3), are built in. Carried out in 2.0.0 and 2.1.0; [providers.md](../architecture/providers.md) says how it works now.
 
 Companion files: [workstream briefs](multi-provider/workstreams.md), [file ownership](multi-provider/ownership.md),
 [Antigravity experiments and test checklist](multi-provider/antigravity.md).
@@ -1316,8 +1316,8 @@ it at the merge.
 
 | When | Who | Commands |
 | --- | --- | --- |
-| Before each commit | agent | `npm run typecheck`, `npm run lint`, `npx vitest run <its test files>` |
-| Renderer streams, before done | agent | `npx vitest run --config vitest.component.config.ts <its files>`, `npm run ui:review` |
+| Before each commit | agent | `npm run typecheck`, `npm run lint`, `npm test -- <its test files>` |
+| Renderer streams, before done | agent | `npm run test:component -- <its files>`, `npm run ui:review` |
 | Before each merge | lead | The Stop hook on the branch (command in the orchestration skill), diff read against the numbered requirements, `trim-comments` |
 | After each merge | lead | `npm run typecheck && npm run lint && npm test` |
 | After Waves 1, 2a and 2c | lead | also `npm run test:component` and `npm run test:e2e:smoke` |

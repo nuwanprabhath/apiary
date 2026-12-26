@@ -1,8 +1,15 @@
-/* Settings → Providers, and the status bar's several provider meters. */
+/* Settings → Agents, each agent's page, and the status bar's several provider meters. */
 
 .provider-setting-name { display: inline-flex; align-items: center; gap: var(--space-sm); vertical-align: middle; }
+.provider-preview {
+  padding: 0 var(--space-sm); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  color: var(--muted); font-size: 11px;
+}
 .provider-path-line { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
 .provider-path-line .search { flex: 1 1 200px; min-width: 0; }
 
 /* A meter showing its short text is never cut: it is already as small as it gets. */
 .status-item[data-short] { flex: none; }
+
+/* An agent's page in the navigation has its badge before its name. */
+.settings-nav-name { display: inline-flex; align-items: center; gap: var(--space-sm); min-width: 0; }

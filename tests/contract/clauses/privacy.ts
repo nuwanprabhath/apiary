@@ -13,7 +13,6 @@ export function definePrivacyClauses(ctx: Ctx): void {
       const status = await ctx.api.privacyStatus()
       expect(status).toMatchObject({ strict: true, consents: {}, retentionDays: 30, held: [] })
       expect(status.disclosures).toEqual(PRIVACY_DISCLOSURES)
-      expect(['allowed', 'denied', 'unasked']).toContain(status.usageConsent)
     })
 
     it('a grant then a revoke show in the status, each telling every window', async () => {

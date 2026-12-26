@@ -1,5 +1,6 @@
 import {
-  isChatEffort, type ChatCommand, type ChatDecision, type ChatEffort, type ChatElicitation, type ChatElicitationField, type ChatModelInfo, type ChatPermissionRequest, type ChatState,
+  CLAUDE_EFFORTS, isEffortId, type ChatCommand, type ChatElicitation, type ChatElicitationField, type ChatModelInfo, type ChatPermissionRequest, type ChatState, type PlainDecision,
+  type EffortId,
 } from '@shared/domain/chat'
 import { contextTokensOf } from '../transcript/claudeEntry'
 import type { BackgroundTask } from '@shared/backgroundTasks'
@@ -101,7 +102,7 @@ function denyMessage(reason: string | undefined): string {
 
 /** The reply to a permission prompt. Throws for an allow of AskUserQuestion that answers nothing
  *  Claude asked: that tool's allow *is* the answer, and the renderer cannot add other input to a call. */
-export function permissionReply(requestId: string, decision: ChatDecision, pending: PendingPermission): Line {
+export function permissionReply(requestId: string, decision: PlainDecision, pending: PendingPermission): Line {
   let updatedInput = pending.input
   if (decision.behavior === 'allow' && pending.toolName === ASK_USER_QUESTION) {
     const problem = answersProblem(pending.input, decision.answers)
@@ -134,6 +135,14 @@ export function permissionRequestOf(event: Line): { request: ChatPermissionReque
     },
     pending: { toolName: typeof req.tool_name === 'string' ? req.tool_name : 'tool', input: req.input, suggestions },
   }
+}
+
+/** A permission prompt less what would change the chat's mode: "Always allow" sends back whatever was suggested. */
+export function withoutModeChange(event: Line): Line {
+  const request = event.request as Line | undefined
+  if (request?.subtype !== 'can_use_tool' || !Array.isArray(request.permission_suggestions)) return event
+  const kept = (request.permission_suggestions as unknown[]).filter((s) => !(isRecord(s) && s.type === 'setMode'))
+  return { ...event, request: { ...request, permission_suggestions: kept } }
 }
 
 /** A schema property's starting value as text: its `default`, or '' for none. */
@@ -197,12 +206,13 @@ export function modelsOf(response: unknown): ChatModelInfo[] | null {
     if (m === null || typeof m !== 'object') return []
     const r = m as Record<string, unknown>
     if (typeof r.value !== 'string' || typeof r.displayName !== 'string') return []
+    const levels: unknown[] = Array.isArray(r.supportedEffortLevels) ? r.supportedEffortLevels : []
     return [{
       value: r.value,
       displayName: r.displayName,
       description: typeof r.description === 'string' ? r.description : '',
       ...(typeof r.resolvedModel === 'string' ? { resolvedModel: r.resolvedModel } : {}),
-      efforts: Array.isArray(r.supportedEffortLevels) ? r.supportedEffortLevels.filter(isChatEffort) : [],
+      efforts: CLAUDE_EFFORTS.filter((e) => levels.includes(e.id)),
     }]
   })
 }
@@ -212,10 +222,10 @@ export function modelsOf(response: unknown): ChatModelInfo[] | null {
  * the session runs (a resumed session keeps the one it last used, whatever settings.json says),
  * and the effort is `applied.effort`, else the effective `effortLevel`.
  */
-export function appliedOf(response: unknown): { model: string | null; effort: ChatEffort | null } {
+export function appliedOf(response: unknown): { model: string | null; effort: EffortId | null } {
   const r = (response ?? {}) as { applied?: { model?: unknown; effort?: unknown }; effective?: { effortLevel?: unknown } }
   const model = typeof r.applied?.model === 'string' ? r.applied.model : null
-  const effort = isChatEffort(r.applied?.effort) ? r.applied.effort : isChatEffort(r.effective?.effortLevel) ? r.effective.effortLevel : null
+  const effort = isEffortId(r.applied?.effort) ? r.applied.effort : isEffortId(r.effective?.effortLevel) ? r.effective.effortLevel : null
   return { model, effort }
 }
 

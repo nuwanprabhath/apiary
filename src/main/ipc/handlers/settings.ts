@@ -32,12 +32,12 @@ export function settingsHandlers(deps: SettingsDeps): Pick<Handlers, HandledKeys
   const apply = async (next: Partial<AppSettingsPayload>): Promise<void> => {
     const current = settingsService.get()
     // See `mergeSettingsPayload` (src/main/settings.ts) for why a missing field must mean "leave
-    // it alone", never "off", and for the validation on claudeBin, numbers and pluginSettings.
+    // it alone", never "off", and for the validation on program paths, numbers and pluginSettings.
     const knownPluginIds = new Set(plugins.list().map((p) => p.id))
     const merged = settingsService.applyPayload(next, knownPluginIds)
     // The update schedule follows the settings immediately, or a toggle looks broken.
     updater?.settingsChanged()
-    service.setClaudeBin(merged.claudeBin)
+    service.setClaudeBin(merged.providers.claude.binary)
     service.setAutoImportAll(merged.autoImportAll)
     service.setSearchChatContent(merged.searchChatContent)
     service.setSearchSessionNotes(merged.searchSessionNotes)
@@ -51,6 +51,8 @@ export function settingsHandlers(deps: SettingsDeps): Pick<Handlers, HandledKeys
     broadcast(IPC.pluginsChanged)
     // A Settings dialog open on this machine from a remote window re-reads.
     broadcast(IPC.machineSettingsChanged)
+    // The windows here that show a work machine read this machine's settings too.
+    broadcast(IPC.localSettingsChanged)
     service.setPromptPath({
       enabled: merged.terminalShortenPath,
       segments: merged.terminalPathSegments,

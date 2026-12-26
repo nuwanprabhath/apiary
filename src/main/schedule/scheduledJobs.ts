@@ -1,10 +1,13 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { claudeModelArg } from '@shared/domain/chat'
+import { errorMessage } from '@shared/errors'
 import { isRecord } from '@shared/guards'
 import { ignoreErrors } from '@shared/ignoreErrors'
 import { shellQuote } from '../exec/shellQuote'
 import { ensurePrivateDir, writeExecutableText, writePrivateText } from '../fs/atomicWrite'
 import { removeFileForProgram, writeFileForProgram } from '../fs/textFile'
+import { log } from '../log/logger'
 
 /** What the OS job needs to send without Apiary: written beside the record when it is saved. */
 export interface JobLaunch {
@@ -118,7 +121,7 @@ export function jobVars(launch: JobLaunch): string {
     `AT=${String(Math.ceil(launch.at / 1000))}`,
     `CLAUDE_BIN=${shellQuote(launch.claudeBin)}`,
     `SHELL_BIN=${shellQuote(launch.shell)}`,
-    `MODEL=${shellQuote(launch.model ?? '')}`,
+    `MODEL=${launch.model === undefined ? "''" : shellQuote(claudeModelArg(launch.model))}`,
     `JOB_KIND=${launch.jobKind}`,
   ]
   for (const [key, value] of Object.entries(launch.env)) {
@@ -140,6 +143,7 @@ function parseDone(text: string): { code: number; at: number } | null {
  */
 export class ScheduledJobs {
   readonly script: string
+  private unwritten = false
   private readonly dir: string
   private readonly pidFile: string
 
@@ -149,12 +153,24 @@ export class ScheduledJobs {
     this.pidFile = join(userData, 'apiary.pid')
   }
 
-  /** Rewritten every launch, so a new Apiary's script replaces an old one's; and this run's pid, which tells the script Apiary is open. */
+  /**
+   * Rewritten every launch, so a new Apiary's script replaces an old one's; and this run's pid, which tells the
+   * script Apiary is open. A disk that takes neither costs the OS jobs, not the start.
+   */
   install(pid: number): void {
-    mkdirSync(join(this.userData, 'bin'), { recursive: true })
-    writeExecutableText(this.script, scheduledScript(this.userData))
-    writeFileForProgram(this.pidFile, `${String(pid)}\n`)
+    try {
+      // The pid first: a script left by an earlier run reads it, and sends nothing while Apiary is open.
+      writeFileForProgram(this.pidFile, `${String(pid)}\n`)
+      mkdirSync(join(this.userData, 'bin'), { recursive: true })
+      writeExecutableText(this.script, scheduledScript(this.userData))
+    } catch (error) {
+      this.unwritten = true
+      log.warn('schedule', 'could not write the script of the OS jobs', { error: errorMessage(error) })
+    }
   }
+
+  /** False once `install` has failed: there is then no script for a new job to run. */
+  get installable(): boolean { return !this.unwritten }
 
   uninstall(): void { removeFileForProgram(this.pidFile) }
 

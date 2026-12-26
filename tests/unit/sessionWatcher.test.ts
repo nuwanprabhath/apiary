@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { SessionWatcher, type WatchFn } from '../../src/main/sessions/sessionWatcher'
+import { log } from '../../src/main/log/logger'
 
 /** A minimal fake chokidar watcher: records the listeners it was given and lets a test fire them
  *  directly, with no real filesystem or timers of its own. */
-function fakeWatch(): { watchFn: WatchFn; emit: (event: string, path: string) => void; closed: boolean; opts: unknown } {
+function fakeWatch(): { watchFn: WatchFn; emit: (event: string, path: string) => void; fail: (error: Error) => void; closed: boolean; opts: unknown } {
   const listeners = new Map<string, (path: string) => void>()
   const state = { closed: false, opts: undefined as unknown }
   const watchFn: WatchFn = (_dir, opts) => {
@@ -21,6 +22,7 @@ function fakeWatch(): { watchFn: WatchFn; emit: (event: string, path: string) =>
   return {
     watchFn,
     emit: (event, path) => listeners.get(event)?.(path),
+    fail: (error) => (listeners.get('error') as ((e: Error) => void) | undefined)?.(error),
     get closed() { return state.closed },
     get opts() { return state.opts },
   }
@@ -108,6 +110,21 @@ describe('SessionWatcher', () => {
     expect(opts.ignored('/fake/a/notes.txt', { isFile: () => true })).toBe(true)
     expect(opts.ignored('/fake/a/session.jsonl', { isFile: () => true })).toBe(false)
     expect(opts.ignored('/fake/a', { isFile: () => false })).toBe(false)
+  })
+
+  it('listens for watcher errors, and logs each folder once', () => {
+    const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
+    const fake = fakeWatch()
+    started({ dir: '/fake', onChange: vi.fn(), watch: fake.watchFn })
+    const denied = (path: string): Error => Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES', path })
+
+    fake.fail(denied('/fake/a'))
+    fake.fail(denied('/fake/a'))
+    fake.fail(denied('/fake/b'))
+    fake.fail(new Error('no path'))
+
+    expect(warn.mock.calls.map((c) => (c[2] as { folder: string }).folder)).toEqual(['/fake/a', '/fake/b', '/fake'])
+    warn.mockRestore()
   })
 
   it('opens nothing until started, and a second start does not watch twice', () => {

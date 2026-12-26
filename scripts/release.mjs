@@ -19,7 +19,7 @@ import { readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 import { ciVerdict } from './release-ci-gate.mjs'
 import { dueNow } from './quality-cadence.mjs'
-import { compatGapNow } from './claude-compat.mjs'
+import { releaseGapsNow } from './provider-compat.mjs'
 import { deleteDrafts, heldHere } from './mac-local.mjs'
 import { findRuns, macState } from './release-artifacts.mjs'
 
@@ -122,8 +122,8 @@ const PLAN = [
 
 /**
  * What a release still has to fold in: every open issue and pull request (a release fixes or answers
- * them, Dependabot's included), every quality skill that is due, and a Claude Code newer than the one
- * the live check last passed on. One line each; empty when none.
+ * them, Dependabot's included), every quality skill that is due, and every released provider's live
+ * check that is owed (scripts/provider-compat.mjs). One line each; empty when none.
  * @param {{ issues: { number: number, title: string }[], prs: { number: number, title: string }[], due: string[], compat?: string[] }} o
  * @returns {string[]}
  */
@@ -138,7 +138,7 @@ export function outstanding(o) {
 
 function outstandingNow() {
   const list = (kind) => JSON.parse(gh(kind, 'list', '--state', 'open', '--limit', '50', '--json', 'number,title'))
-  return outstanding({ issues: list('issue'), prs: list('pr'), due: dueNow(), compat: compatGapNow() })
+  return outstanding({ issues: list('issue'), prs: list('pr'), due: dueNow(), compat: releaseGapsNow() })
 }
 
 async function confirm(question) {

@@ -1,8 +1,11 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { claudeModelArg } from '@shared/domain/chat'
 import type { SessionId } from '@shared/domain/ids'
+import { CLAUDE_ENV } from '../exec/envRules'
 import { spawnLoginShell, type NoStdinLoginShell } from '../exec/spawnLoginShell'
+import type { ClaudeRuns } from './claudeRuns'
 
 export interface OneShotRequest {
   prompt: string
@@ -61,6 +64,8 @@ export class ClaudeOneShot {
     shell?: string
     /** The environment to run under, asked at each run: the default account's (`AccountService.envFor`). */
     env?: () => Record<string, string>
+    /** Ends its program when Apiary quits. */
+    runs?: ClaudeRuns
   }) {}
 
   get busy(): boolean { return this.proc !== null }
@@ -75,9 +80,10 @@ export class ClaudeOneShot {
   /** Resolves with claude's stdout (a `--output-format json` envelope); rejects with a message fit to show. */
   async run(req: OneShotRequest): Promise<string> {
     if (this.proc !== null) throw new Error(`Already working on ${req.what}.`)
+    this.opts.runs?.requireOpen()
     const flags = [
       '-p', '--output-format', 'json',
-      ...(req.model !== undefined ? ['--model', req.model] : []),
+      ...(req.model !== undefined ? ['--model', claudeModelArg(req.model)] : []),
       ...(req.resume !== undefined ? ['--resume', req.resume, '--fork-session'] : []),
       '--tools', '', '--safe-mode', '--strict-mcp-config', '--no-session-persistence',
       ...(req.jsonSchema !== undefined ? ['--json-schema', JSON.stringify(req.jsonSchema)] : []),
@@ -93,10 +99,11 @@ export class ClaudeOneShot {
         // holding stdout would keep the call "running" until it finished by itself. Settles on
         // `close`, when stdout has drained, so the whole answer is in `out`.
         const proc = spawnLoginShell(
-          { command: { bin, flags, positional: [req.prompt] }, cwd, stdin: 'ignore', detached: true, shell: this.opts.shell, settleOn: 'close', extraEnv: req.env ?? this.opts.env?.() },
+          { command: { bin, flags, positional: [req.prompt] }, cwd, stdin: 'ignore', detached: true, shell: this.opts.shell, settleOn: 'close', extraEnv: req.env ?? this.opts.env?.(), envRules: CLAUDE_ENV },
         )
         const { child } = proc
         this.proc = proc
+        this.opts.runs?.add(proc)
         let out = ''
         let err = ''
         let settled = false

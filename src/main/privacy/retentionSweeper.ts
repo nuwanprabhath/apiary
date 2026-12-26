@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync, type Dirent } from 'node:fs'
 import { join } from 'node:path'
-import { asSessionId, type SessionId } from '@shared/domain/ids'
+import { asSessionId, isProviderId, type SessionId } from '@shared/domain/ids'
+import { PROVIDERS } from '@shared/providers'
 import { errorMessage } from '@shared/errors'
 import { log } from '../log/logger'
 import type { PurgeTarget } from './purgeService'
@@ -11,11 +12,12 @@ export interface JournalFile { id: SessionId; provider: string; slug: string; na
 export interface TrimmableJournals {
   /** `<userData>/journals`. */
   dir: string
-  isOpen: (id: SessionId) => boolean
+  /** Why the conversation is open or working, in a sentence; null when it is not. `endIdleChat` ends a chat that only waits. */
+  inUse: (id: SessionId, endIdleChat: boolean) => Promise<string | null>
   /** Whether text is still being written to it, so that erasing must stop that even when it holds none yet. */
   isLoading: (id: SessionId) => boolean
-  /** Cuts the journal to its head; the session stays listed. */
-  trim: (journal: Pick<JournalFile, 'id' | 'provider'>) => Promise<void>
+  /** Cuts the journal to its head, keeping the session listed; false when it could not. */
+  trim: (journal: Pick<JournalFile, 'id' | 'provider'>) => Promise<boolean>
 }
 
 function entriesOf(dir: string): Dirent[] {
@@ -35,40 +37,65 @@ export function journalFilesIn(dir: string): JournalFile[] {
 const holdsText = (file: string): boolean =>
   readFileSync(file, 'utf8').split('\n').some((line) => line !== '' && !line.startsWith('{"type":"ai-title"'))
 
-/** Trims the journals not written since `unusedSince` (all of them when null); an open chat's is left and counted. */
-export async function trimJournals(journals: TrimmableJournals, unusedSince: number | null): Promise<{ trimmed: SessionId[]; open: number }> {
+/** A journal that still holds its text, and why. */
+export interface LeftJournal { id: SessionId; why: string }
+
+const chatsAgent = (provider: string): string => (isProviderId(provider) ? PROVIDERS[provider].text.label : `"${provider}"`)
+
+const cannotTrim = (provider: string): string => (isProviderId(provider)
+  ? `Apiary cannot erase ${chatsAgent(provider)} chats. Update Apiary, then try again.`
+  : `This Apiary does not know the agent ${chatsAgent(provider)}. Update Apiary, then try again.`)
+
+/** Null once the journal is trimmed, else why it was not. */
+async function trimOne(journals: TrimmableJournals, { id, provider }: JournalFile, endIdleChat: boolean): Promise<string | null> {
+  return await journals.inUse(id, endIdleChat) ?? (await journals.trim({ id, provider }) ? null : cannotTrim(provider))
+}
+
+/** Trims the journals not written since `unusedSince` (all of them when null). Only what was trimmed counts as such. */
+export async function trimJournals(
+  journals: TrimmableJournals, unusedSince: number | null, endIdleChats = false,
+): Promise<{ trimmed: SessionId[]; left: LeftJournal[] }> {
   const trimmed: SessionId[] = []
-  let open = 0
-  for (const { id, provider, file } of journalFilesIn(journals.dir)) {
-    if (unusedSince !== null && statSync(file).mtimeMs >= unusedSince) continue
-    if (!holdsText(file) && !journals.isLoading(id)) continue
-    if (journals.isOpen(id)) { open++; continue }
-    await journals.trim({ id, provider })
-    trimmed.push(id)
+  const left: LeftJournal[] = []
+  for (const journal of journalFilesIn(journals.dir)) {
+    const { id, provider, file } = journal
+    try {
+      if (unusedSince !== null && statSync(file).mtimeMs >= unusedSince) continue
+      if (!holdsText(file) && !journals.isLoading(id)) continue
+      const why = await trimOne(journals, journal, endIdleChats)
+      if (why === null) trimmed.push(id)
+      else left.push({ id, why })
+    } catch (e) {
+      // One that fails must not keep the others' text.
+      log.warn('privacy', 'a chat could not be erased', { sessionId: id, error: errorMessage(e) })
+      left.push({ id, why: `A ${chatsAgent(provider)} chat could not be erased. Try again.` })
+    }
   }
-  return { trimmed, open }
+  return { trimmed, left }
 }
 
 /** The sweeper's step; `after` runs when something was trimmed. */
 export function journalRetention(journals: TrimmableJournals, after: () => Promise<void>): { trimUnusedSince(cutoffMs: number): Promise<number> } {
   return {
     trimUnusedSince: async (cutoffMs) => {
-      const { trimmed, open } = await trimJournals(journals, cutoffMs)
-      if (open > 0) log.info('privacy', 'open chats kept their journals', { open })
+      const { trimmed, left } = await trimJournals(journals, cutoffMs)
+      if (left.length > 0) log.info('privacy', 'some chats kept their journals', { left: left.length })
       if (trimmed.length > 0) await after()
       return trimmed.length
     },
   }
 }
 
-/** The erase item: trims every journal, and fails naming how many open chats were left. */
+/** The erase item: ends the chats that only wait, trims every journal, and fails saying how many were left and why. */
 export function journalPurgeTarget(journals: TrimmableJournals, after: () => Promise<void>): PurgeTarget {
   return {
     paths: [journals.dir],
     run: async () => {
-      const { trimmed, open } = await trimJournals(journals, null)
+      const { trimmed, left } = await trimJournals(journals, null, true)
       if (trimmed.length > 0) await after()
-      if (open > 0) throw new Error(`${String(open)} open ${open === 1 ? 'chat was' : 'chats were'} left alone. Close ${open === 1 ? 'it' : 'them'} and erase again.`)
+      if (left.length === 0) return
+      const count = `${String(left.length)} ${left.length === 1 ? 'chat was' : 'chats were'} not erased.`
+      throw new Error([count, ...new Set(left.map((l) => l.why))].join(' '))
     },
   }
 }

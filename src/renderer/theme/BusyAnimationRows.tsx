@@ -1,8 +1,8 @@
 import type { JSX } from 'react'
 import {
-  BUSY_ANIMATION_IDS, BUSY_ANIMATIONS, BUSY_COLORS, busyColorFor, PROVIDER_BUSY, type BusyAnimationId, type BusyColorId,
+  BUSY_ANIMATION_IDS, BUSY_ANIMATIONS, BUSY_COLORS, busyColorFor, type BusyAnimationId, type BusyColorId,
 } from '@shared/domain/busyAnimation'
-import { PROVIDER_TEXT } from '@shared/domain/provider'
+import { PROVIDERS } from '@shared/providers'
 import { useProviders } from '../state/providersStore'
 import { SettingGroup, SettingRow } from '../ui/SettingRows'
 import { BusyGlyph } from '../ui/BusyGlyph'
@@ -14,18 +14,18 @@ const saveBusySetting = (patch: { busyAnimation?: BusyAnimationId; busyAnimation
 }
 
 /**
- * Settings → Themes: the animation beside "Claude is working", each card showing it live, and its
+ * Settings → Themes: the animation beside "… is working", each card showing it live, and its
  * colour. Saved at once, like Animations above it. The colours are those the chosen animation offers.
  */
 export function BusyAnimationRows(): JSX.Element {
   const { busyAnimation, busyAnimationColor } = useAppSettings()
   const color = busyColorFor(busyAnimation, busyAnimationColor)
   const ownGlyph = useProviders().providers
-    .filter((p) => p.enabled && PROVIDER_BUSY[p.id].glyph !== 'chosen')
-    .map((p) => ` ${PROVIDER_TEXT[p.id].label} uses its own.`)
+    .filter((p) => p.enabled && PROVIDERS[p.id].busy.glyph !== 'chosen')
+    .map((p) => ` ${PROVIDERS[p.id].text.label} uses its own.`)
     .join('')
   return (
-    <SettingGroup title="Working animation" help={`Shown beside the line that says Claude is working.${ownGlyph}`}>
+    <SettingGroup title="Working animation" help={`Shown beside the line that says the agent is working.${ownGlyph}`}>
       <div className="settings-row busy-choices" role="radiogroup" aria-label="Working animation">
         {BUSY_ANIMATION_IDS.map((id) => (
           <label key={id} className="busy-choice" data-testid={`busy-animation-${id}`} data-active={id === busyAnimation}>

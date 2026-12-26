@@ -42,13 +42,16 @@ function find(deps: WindowsDeps, number: number): BrowserWindow | undefined {
  * Brings a window to the front, from under whatever covers it, restoring it when minimised. A window
  * that was never shown (a headless run's) stays hidden: raising it would put it on someone's screen.
  */
-export function raiseAppWindow(deps: WindowsDeps, number: number): boolean {
-  const win = find(deps, number)
-  if (win === undefined) return false
+export function raiseWindow(win: BrowserWindow): boolean {
   if (win.isMinimized()) win.restore()
   else if (!win.isVisible()) return false
   win.focus()
   return true
+}
+
+export function raiseAppWindow(deps: WindowsDeps, number: number): boolean {
+  const win = find(deps, number)
+  return win !== undefined && raiseWindow(win)
 }
 
 /** A small picture of what a window shows, as a data URL; null for one there is no picture of (minimised, or gone). */

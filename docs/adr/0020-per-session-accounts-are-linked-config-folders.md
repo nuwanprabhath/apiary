@@ -34,7 +34,7 @@
     (`checkLogins`, every 5 s, re-reading only a file whose stamp moved).
   - Removing an account is refused while a session runs under it. It unlinks links and never
     follows them, and it deletes the account's Keychain item.
-  - The usage meter polls each logged-in account behind the same single consent (ADR-0019) and
+  - The usage meter polls each logged-in account under its own environment (ADR-0030) and
     shows the focused session's account.
   - The Keychain item's name, `Claude Code-credentials-<sha256(folder)[:8]>`, is Claude Code's
     internal scheme (as used by `cswap`). If Claude changes it, the meter shows "sign in" for added

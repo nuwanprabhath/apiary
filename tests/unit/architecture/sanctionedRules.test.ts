@@ -69,7 +69,20 @@ const CASES: Record<string, Case> = {
   'agy-acp-via-acp-process': {
     bad: { file: 'src/main/chat/x.ts', code: "const c = { bin: 'agy', flags: ['acp'] }\nvoid c" },
     alsoBad: [{ file: 'src/main/chat/y.ts', code: "const c = 'exec agy acp'\nvoid c" }],
-    allowed: { file: 'src/main/providers/acp/acpProcess.ts', code: "const c = { bin: 'agy', flags: ['acp'] }\nvoid c" },
+    allowed: { file: 'src/main/providers/antigravity/dialect.ts', code: "const c = { bin: 'agy', flags: ['acp'] }\nvoid c" },
+  },
+  'acp-names-no-agent': {
+    bad: { file: 'src/main/providers/acp/acpEngine.ts', code: "const e = new Error('Antigravity did not answer')\nvoid e" },
+    alsoBad: [
+      { file: 'src/main/providers/acp/acpProcess.ts', code: "const code = 1\nconst e = `agy stopped (${code})`\nvoid e" },
+      { file: 'src/main/providers/acp/acpEvents.ts', code: "const AGY_MODES = {}\nvoid AGY_MODES" },
+      { file: 'src/main/providers/acp/acpEngine.ts', code: "import { x } from '../opencode/turnEnd'\nvoid x" },
+    ],
+    outside: { file: 'src/main/providers/antigravity/dialect.ts', code: "const l = 'Antigravity'\nvoid l" },
+  },
+  'acp-stays-in-providers': {
+    bad: { file: 'src/main/chat/chatManager.ts', code: "import { AcpError } from '../providers/acp/acpTypes'\nvoid AcpError" },
+    allowed: { file: 'src/main/providers/antigravity/dialect.ts', code: "import { AcpUpdates } from '../acp/acpEvents'\nvoid AcpUpdates" },
   },
   'construct-in-container': {
     bad: { file: 'src/main/pets/petService.ts', code: 'declare class ClaudeOneShot {}\nnew ClaudeOneShot()' },
@@ -77,15 +90,15 @@ const CASES: Record<string, Case> = {
     // is a home by its name, so adding one never edits this rule's allow list.
     allowed: { file: 'src/main/app/gardenContainer.ts', code: 'declare class ClaudeOneShot {}\nnew ClaudeOneShot()' },
   },
-  'credentials-behind-consent': {
-    // The shape of the mistake: a second reader of Claude Code's token, bypassing the consent gate.
-    bad: { file: 'src/main/git/mrStatusCache.ts', code: "const item = 'Claude Code-credentials'\nvoid item" },
-    allowed: { file: 'src/main/statusBar/claudeUsage/credentials.ts', code: "const item = 'Claude Code-credentials'\nvoid item" },
+  'claude-sign-in-never-read': {
+    // The shape of the mistake: reading Claude Code's token to call the usage endpoint with it.
+    bad: { file: 'src/main/statusBar/claudeUsage/usageCommand.ts', code: "const item = 'Claude Code-credentials'\nvoid item" },
+    alsoBad: [
+      { file: 'src/main/statusBar/claudeUsage/limits.ts', code: "const url = 'https://api.anthropic.com/api/oauth/usage'\nvoid url" },
+      { file: 'src/main/statusBar/claudeUsage/limits.ts', code: "const base = ''\nconst url = `${base}/api/oauth/usage`\nvoid url" },
+    ],
+    allowed: { file: 'src/main/accounts/keychainName.ts', code: "const item = 'Claude Code-credentials'\nvoid item" },
     outside: { file: 'tests/unit/claudeUsage.test.ts', code: "const url = 'https://api.anthropic.com/api/oauth/usage'\nvoid url" },
-  },
-  'consent-minted-by-store': {
-    bad: { file: 'src/main/statusBar/claudeUsage/plugin.ts', code: 'interface Consent { readonly x: true }\nconst c = {} as Consent\nvoid c' },
-    allowed: { file: 'src/main/statusBar/claudeUsage/consent.ts', code: 'interface Consent { readonly x: true }\nconst c = {} as Consent\nvoid c' },
   },
   'bridge-via-state': {
     bad: { file: 'src/renderer/features/pets/PetChat.tsx', code: 'declare const window: any\nwindow.apiary.petsState()' },
@@ -220,6 +233,16 @@ const CASES: Record<string, Case> = {
     bad: { file: 'src/main/app/privacyTargetsContainer.ts', code: "const journal = createSessionJournal({ root: 'antigravity' })" },
     allowed: { file: 'src/main/app/providersContainer.ts', code: "const journal = createSessionJournal({ root: 'antigravity' })" },
     outside: { file: 'src/main/x.ts', code: 'conversations.trim(id)' },
+  },
+  'capabilities-via-registry': {
+    bad: { file: 'src/main/schedule/scheduleService.ts', code: 'const { schedule } = PROVIDERS[provider].capabilities.sessions' },
+    alsoBad: [
+      { file: 'src/main/chat/chatService.ts', code: 'const forks = adapter.capabilities.chat?.fork === true' },
+      { file: 'src/main/app/scheduleContainer.ts', code: "import { capabilitiesOf } from '@shared/providers'\nvoid capabilitiesOf" },
+      { file: 'src/main/x.ts', code: 'const { capabilities } = PROVIDERS.claude' },
+    ],
+    allowed: { file: 'src/main/providers/registry.ts', code: 'const declared = this.get(id).capabilities' },
+    outside: { file: 'src/main/schedule/scheduleService.ts', code: 'const { schedule } = this.deps.capabilities(provider).sessions\nconst { chat } = providers.capabilities(id)' },
   },
   'title-via-session-title': {
     bad: { file: 'src/main/tree/buildTree.ts', code: "const node = { title: s.title ?? s.firstPrompt ?? 'New session' }" },

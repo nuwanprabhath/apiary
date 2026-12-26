@@ -31,7 +31,8 @@ turns its output into one `ChatState` per session (`shared/domain/chat.ts`).
 2. The handler calls `ChatService.start`. If a chat is already running it is returned. If the
    session runs in a terminal, `takeOver` must be true; then `PtyManager.killAndWait` stops that
    terminal first. The folder must still exist. The permission mode is the composer's pick, or
-   `chatStartMode` (`auto` unless Claude Code's own settings choose one).
+   the one chosen for the agent in Settings, or for Claude `chatStartMode` (`auto` unless Claude Code's own settings
+   choose one). A session with a launch policy runs in Manual or Plan only (`chatManager.ts`).
 3. `ChatManager.start` builds the command (`buildChatCommand`) and starts it (`ClaudeProcess`, over `spawnLoginShell`).
 4. `ChatSession` writes the user line to stdin and reads stdout. Streamed text is emitted at most
    every 120 ms. Every state goes to `ChatService.onChanged`.
@@ -70,7 +71,8 @@ A chat streams about 8 pushes a second (one per 120 ms, each carrying only the f
 - A background tab fetches `chatState` when it becomes the active tab.
 
 An exited chat is dropped from `ChatManager` once no window shows it (`ChatService.sweep`). While a
-window shows it, `chatState` still answers with its last state, error text included.
+window shows it, `chatState` still answers with its last state, error text included. `errorCode` names the
+errors a window does more for than show the words (`ChatErrorCode`); compare it, never the text.
 
 ## Take-over
 
@@ -81,7 +83,7 @@ JSONL.
   that when `terminalBusy` says the terminal is idle with no background tasks. A busy terminal gets
   the message typed into it instead.
 - Terminal over a chat: `ChatService.resumeInTerminal` stops the chat first.
-- A session open in a claude Apiary did not start (VS Code, another terminal) is refused by both, with
+- A session open in a program Apiary did not start (VS Code, another terminal, a shell tab) is refused by both, with
   `SessionOpenElsewhereError`. The window shows the conflict dialog, whose "Open anyway" passes `anyway`;
   Regent, schedules and the resume after an update are refused and say why.
 - `useChatTakeover` reacts to `chatLifecycle`: a session that starts as a chat loses its dead terminal
@@ -127,10 +129,13 @@ fields. A `control_cancel_request` for its id, the end of the turn or the proces
 
 ## A new session that opens in the chat
 
-With `newSessionsInChat` (and `transcriptChat`) on, a session started from "+" is a pending tab
-with `inChat`: its Chat tab is `PendingChat`, a first-message box over the new terminal, and the
-message goes to that terminal (`sendPrompt`). No chat can run yet, as claude has written no session
-to resume. When the tab follows the session (the workspace action session/follow), it lands on its Chat tab, and the
+With `newSessionsInChat` (and `transcriptChat`) on for its agent (`opensNewInChat` in
+`src/shared/settings/providerOptions.ts`), a session started with no surface named (a "+", a new worktree,
+File > New Session in Folder) opens in the chat. Where the agent's terminal has its session from the start
+(`ProviderLaunch.namesSession`, OpenCode), there is no pending tab: `TerminalService.startNewSession` starts it as a
+chat, with no terminal. For the others it is a pending tab with
+`inChat`: its Chat tab is `PendingChat`, a first-message box over the new terminal, and the message
+goes to that terminal (`sendPrompt`). No chat can run yet, as claude has written no session to resume. When the tab follows the session (the workspace action session/follow), it lands on its Chat tab, and the
 composer takes the terminal over from the next message, as for any session with an idle terminal.
 
 ## `/clear` adoption

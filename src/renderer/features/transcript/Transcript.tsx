@@ -1,6 +1,7 @@
 import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionNode } from '@shared/types'
 import type { ChatDecision, ChatState } from '@shared/domain/chat'
+import { agentText } from '@shared/providers'
 import { ChatTimeline, ChatStatus, FollowingRow, useCopyOnSelect } from '../chat'
 import { DrawsFollowingContext, FollowingCallContext, MessageRow } from '../../ui/message/MessageRow'
 import { FileMentionsProvider } from '../../ui/message/FileMentions'
@@ -14,7 +15,6 @@ import { useTranscriptView } from './transcriptView'
 import { useTerminalBusy } from '../../state/sessionBusy'
 import { useTerminalQuestion } from '../../state/activeTabsStore'
 import { noteSessionModel } from '../../state/sessionModel'
-import { PROVIDER_TEXT } from '@shared/domain/provider'
 import { followingCalls, latestSessionModel } from '@shared/chatTimeline'
 
 interface TranscriptProps {
@@ -136,7 +136,7 @@ export function Transcript({
 
       {inTerminal && (
         <p className="empty" data-testid="transcript-in-terminal">
-          What is said in the {PROVIDER_TEXT[session.provider].label} terminal shows here after each answer.
+          What is said in the {agentText(session.provider).label} terminal shows here after each answer.
         </p>
       )}
       {!loading && !inTerminal && visibleMessages.length === 0 && (chat?.live.length ?? 0) === 0 && (

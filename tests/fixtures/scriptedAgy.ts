@@ -3,11 +3,12 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { AcpProcess, AcpStart } from '../../src/main/providers/acp/acpProcess'
+import type { AcpStart } from '../../src/main/providers/acp/acpProcess'
+import type { AgentProcess } from '../../src/main/providers/program/agentProgram'
 import { createSessionJournal } from '../../src/main/providers/journal/journal'
 import type { EngineState } from '../../src/main/providers/journal/types'
-import type { ProviderReport } from '../../src/main/providers/registry'
-import type { AntigravityChatDeps } from '../../src/main/providers/antigravity/chat'
+import type { ProviderReport } from '../../src/main/providers/types'
+import type { AcpChatDeps } from '../../src/main/providers/acp/acpConversations'
 import { sessionFileIn } from '../../src/main/sources/claudeProjects'
 import { forEachMessageFrom } from '../../src/main/transcript/transcriptLines'
 import type { TranscriptMessage } from '@shared/domain/transcript'
@@ -27,11 +28,11 @@ export class ScriptedAgy {
   readonly sent: Message[] = []
   stopped = false
   private line: (text: string) => void = () => {}
-  private closed: (reason: string) => void = () => {}
+  private closed: (reason: Error) => void = () => {}
   /** Methods answered by hand; every other one is answered at once. */
   constructor(private readonly replies: Partial<Record<string, (message: Message, agy: ScriptedAgy) => unknown>> = {}) {}
 
-  readonly process: AcpProcess = {
+  readonly process: AgentProcess = {
     transport: {
       send: (text) => {
         const message = JSON.parse(text) as Message
@@ -43,7 +44,7 @@ export class ScriptedAgy {
     },
     stop: () => {
       this.stopped = true
-      this.closed('agy stopped (code null)')
+      this.closed(new Error('agy stopped (code null)'))
       return Promise.resolve()
     },
   }
@@ -63,7 +64,7 @@ export class ScriptedAgy {
   error(to: Message, code: number, text: string): void { this.say({ id: to.id, error: { code, message: text } }) }
   update(update: Record<string, unknown>): void { this.say({ method: 'session/update', params: { sessionId: AGY_ID, update } }) }
   text(text: string, kind = 'agent_message_chunk'): void { this.update({ sessionUpdate: kind, content: { type: 'text', text } }) }
-  die(reason = 'agy stopped (code 1)'): void { this.closed(reason) }
+  die(reason = 'agy stopped (code 1)'): void { this.closed(new Error(reason)) }
 
   calls(method: string): Message[] { return this.sent.filter((m) => m.method === method) }
   /** The nth `session/prompt` still to be answered. */
@@ -89,16 +90,17 @@ export class ScriptedAgy {
 export function antigravityDeps(...agys: ScriptedAgy[]) {
   const root = mkdtempSync(join(tmpdir(), 'agy-journal-'))
   const engines = new Map<SessionId, EngineState>()
+  const ranInTerminal = new Set<SessionId>()
   const reports: ProviderReport[] = []
   const starts: AcpStart[] = []
   const updateEngine = (id: SessionId, patch: Partial<EngineState>): void => {
     engines.set(id, { ...engines.get(id) ?? { needsLoad: true, model: null, effort: null, permissionMode: null }, ...patch })
   }
   const journal = createSessionJournal({ root, updateEngine, textReplaced: () => {}, now: () => Date.now() })
-  const deps: AntigravityChatDeps = {
+  const deps: AcpChatDeps = {
     binary: () => '/fake/agy', searchPath: false, journal, isolation: null, now: () => Date.now(),
-    journals: { transcriptPathFor: (cwd, id) => sessionFileIn(root, cwd, id) },
-    engine: { of: (id) => engines.get(id) ?? null, update: updateEngine },
+    source: { transcriptPathFor: (cwd, id) => sessionFileIn(root, cwd, id) },
+    engine: { of: (id) => engines.get(id) ?? null, update: updateEngine, ranInTerminal: (id) => ranInTerminal.has(id) },
     report: (seen) => { reports.push(seen) },
     start: (start) => {
       const agy = agys[starts.length]
@@ -112,5 +114,5 @@ export function antigravityDeps(...agys: ScriptedAgy[]) {
     await forEachMessageFrom(sessionFileIn(root, cwd, id), 0, (m) => { out.push(m) })
     return out
   }
-  return { deps, journal, engines, reports, starts, written }
+  return { deps, journal, engines, ranInTerminal, reports, starts, written }
 }

@@ -4,9 +4,8 @@ import type { RepoWebLocation } from '@shared/mentions/repoWebLocation'
 import { log } from '../log/logger'
 import { SlackApiError, describeSlackError, type SlackApi, type SlackFile, type SlackMessage } from './slackApi'
 import { unsaved, type SlackAttachment, type SlackFiles } from './slackFiles'
-import {
-  ASK_AGAIN, AWAITING_MS, DEEP_POLL_MS, NOTHING_HERE, FAILURE_POLL_MS, STALE_MS, compareTs, isOwnerMessage, msToTs, nextDelay, readAnswer, tsToMs,
-} from './slackPoller'
+import { SlackAwaiting } from './slackAwaiting'
+import { DEEP_POLL_MS, NOTHING_HERE, FAILURE_POLL_MS, STALE_MS, compareTs, isOwnerMessage, msToTs, nextDelay, tsToMs } from './slackPoller'
 import type { SlackStore } from './slackStore'
 import { SlackTasks } from './slackTasks'
 import { linkReferences, markdownToSlack, slackToPlain, splitForSlack } from './slackText'
@@ -73,8 +72,8 @@ export class SlackBridge {
   private readonly files: SlackFiles | null
   private lastShown = ''
   private referenceRepo: ReferenceRepo | null = null
-  /** In memory only: the newest reply seen in a thread awaiting an answer, and when a task's thread was last read without its parent in the window. */
-  private readonly awaitingSeen = new Map<string, string>()
+  private readonly awaiting: SlackAwaiting
+  /** In memory only: when a task's thread was last read without its parent in the window. */
   private readonly deepPolled = new Map<string, number>()
 
   constructor(o: SlackBridgeOptions) {
@@ -86,10 +85,15 @@ export class SlackBridge {
     this.files = o.files ?? null
     this.tasks = new SlackTasks(o.store.state.tasks, (tasks) => { o.store.update({ tasks }) }, this.now)
     this.tasks.onChanged(() => { this.emit() })
+    this.awaiting = new SlackAwaiting({
+      store: o.store, api: o.api, tasks: this.tasks, now: this.now,
+      carryOut: (channel, thread, text, files, handingOver) => this.carryOut(channel, thread, text, files, handingOver),
+    })
   }
 
   start(): () => Promise<void> {
     this.started = true
+    this.api.open()
     this.stopResume = this.onResume?.(() => { if (this.started) this.schedule(0) }) ?? null
     void this.store.keychainReady().then(() => this.store.canStoreToken()).then((can) => { this.canStore = can; this.emit() })
     this.stopGate = this.gate?.onChange(() => { if (this.started) this.restart() }) ?? null
@@ -101,6 +105,8 @@ export class SlackBridge {
       this.stopResume?.()
       this.stopResume = null
       this.clearTimer()
+      // A request Slack never answers would hold quit for as long as its time limit.
+      this.api.close()
       await this.running
     }
   }
@@ -294,6 +300,8 @@ export class SlackBridge {
   }
 
   private fail(e: unknown): void {
+    // Cut off by our own stop: nothing went wrong.
+    if (e instanceof SlackApiError && e.code === 'stopped') return
     this.connection = 'error'
     this.error = describeSlackError(e, { channel: this.store.state.channel?.name ?? null, bot: this.bot?.name ?? null })
     log.warn('slack', 'poll failed', { code: e instanceof SlackApiError ? e.code : 'other' })
@@ -307,7 +315,7 @@ export class SlackBridge {
     const startedAt = msToTs(this.now())
     const history = (await this.api.history(channel.id, HISTORY_WINDOW)).sort((a, b) => compareTs(a.ts, b.ts))
     if (this.store.state.cursor === null) { this.store.update({ cursor: msToTs(this.now()) }); return }
-    this.dropOldAwaiting()
+    this.awaiting.dropOld()
     this.files?.pruneIfDue()
     let ignored = 0
     for (const m of history) {
@@ -347,38 +355,34 @@ export class SlackBridge {
     this.files?.clear()
   }
 
-  private dropOldAwaiting(): void {
-    const fresh = this.store.state.awaiting.filter((a) => this.now() - a.askedAt < AWAITING_MS)
-    if (fresh.length !== this.store.state.awaiting.length) this.store.update({ awaiting: fresh })
-  }
-
   private async takeTopLevel(channel: string, m: SlackMessage): Promise<void> {
-    const text = slackToPlain(m.text)
-    if (this.now() - tsToMs(m.ts) > STALE_MS) {
-      await this.api.post(channel, ASK_AGAIN, m.ts)
-      this.store.update({ awaiting: [...this.store.state.awaiting, { ts: m.ts, text, askedAt: this.now() }] })
-      return
-    }
-    await this.carryOut(channel, m.ts, text, m.files)
+    if (this.now() - tsToMs(m.ts) > STALE_MS) await this.awaiting.ask(channel, m)
+    else await this.carryOut(channel, m.ts, slackToPlain(m.text), m.files)
   }
 
-  /** The `eyes` receipt, the task, then the handlers. */
-  private async carryOut(channel: string, thread: string, text: string, files: readonly SlackFile[]): Promise<void> {
+  /** The `eyes` receipt, the task, then the handlers. `handingOver` runs just before the first one sees it. */
+  private async carryOut(channel: string, thread: string, text: string, files: readonly SlackFile[], handingOver?: () => void): Promise<void> {
     this.lastActivityAt = this.now()
     this.tasks.open(thread, text)
     await this.receive(channel, thread, thread)
-    await this.deliver(channel, { thread, ts: thread, text, kind: 'task', files: await this.saveFiles(thread, thread, files) })
+    await this.deliver(channel, { thread, ts: thread, text, kind: 'task', files: await this.saveFiles(thread, thread, files) }, handingOver)
   }
 
   private async saveFiles(thread: string, ts: string, files: readonly SlackFile[]): Promise<SlackAttachment[]> {
-    return files.length === 0 ? [] : this.files === null ? unsaved(files) : this.files.fetch(thread, ts, files)
+    if (files.length === 0) return []
+    const saved = this.files === null ? unsaved(files) : await this.files.fetch(thread, ts, files)
+    // A download the stop cut off says nothing of the file: the message is not handed on, and is read again.
+    if (!this.started) throw new SlackApiError('stopped')
+    return saved
   }
 
-  private async deliver(channel: string, message: SlackInbound): Promise<void> {
+  private async deliver(channel: string, message: SlackInbound, handingOver?: () => void): Promise<void> {
+    handingOver?.()
     for (const { handler } of [...this.handlers]) {
       try {
         if (await handler(message)) return
-      } catch {
+      } catch (e) {
+        if (e instanceof SlackApiError && e.code === 'stopped') return
         log.warn('slack', 'a handler failed', { kind: message.kind })
       }
     }
@@ -389,6 +393,8 @@ export class SlackBridge {
   private async pollThreads(channel: string, history: SlackMessage[]): Promise<void> {
     const parents = new Map(history.map((m) => [m.ts, m]))
     for (const task of this.tasks.list()) {
+      // While a thread awaits its answer, the owner's replies there are read as that answer only.
+      if (this.awaiting.has(task.thread)) continue
       const parent = parents.get(task.thread)
       let due: boolean
       if (parent !== undefined) due = parent.latestReply !== null && (task.lastReplyTs === null || compareTs(parent.latestReply, task.lastReplyTs) > 0)
@@ -397,12 +403,7 @@ export class SlackBridge {
       if (parent === undefined) this.deepPolled.set(task.thread, this.now())
       await this.readReplies(channel, task.thread, task.lastReplyTs)
     }
-    for (const a of [...this.store.state.awaiting]) {
-      const latest = parents.get(a.ts)?.latestReply ?? null
-      const seen = this.awaitingSeen.get(a.ts) ?? null
-      if (latest === null || (seen !== null && compareTs(latest, seen) <= 0)) continue
-      await this.readAwaiting(channel, a.ts, seen, parents.get(a.ts)?.files ?? [])
-    }
+    await this.awaiting.read(channel, parents)
   }
 
   /** `untracked`: the thread had no task; its parent's text names the task one opens, and only replies `counts` passes are taken. */
@@ -420,23 +421,6 @@ export class SlackBridge {
         await this.deliver(channel, { thread, ts: r.ts, text: slackToPlain(r.text), kind: 'reply', files: await this.saveFiles(thread, r.ts, r.files), ...(reopened ? { reopened } : {}) })
       }
       this.tasks.setLastReply(thread, r.ts)
-    }
-  }
-
-  /** `files`: the parent's, carried out with its text once the owner says yes. */
-  private async readAwaiting(channel: string, thread: string, after: string | null, files: readonly SlackFile[]): Promise<void> {
-    const replies = (await this.api.replies(channel, thread, after)).sort((a, b) => compareTs(a.ts, b.ts))
-    for (const r of replies) {
-      if (after !== null && compareTs(r.ts, after) <= 0) continue
-      this.awaitingSeen.set(thread, r.ts)
-      if (!isOwnerMessage(r, this.store.state.ownerId)) continue
-      const entry = this.store.state.awaiting.find((a) => a.ts === thread)
-      if (entry === undefined) return
-      this.store.update({ awaiting: this.store.state.awaiting.filter((a) => a.ts !== thread) })
-      const answer = readAnswer(slackToPlain(r.text))
-      if (answer.kind === 'no') await this.api.post(channel, 'Dropped.', thread)
-      else await this.carryOut(channel, thread, answer.kind === 'yes' ? entry.text : `${entry.text}\n${answer.text}`, answer.kind === 'yes' ? files : [...files, ...r.files])
-      return
     }
   }
 

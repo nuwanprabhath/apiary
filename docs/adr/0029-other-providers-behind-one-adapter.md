@@ -10,7 +10,8 @@
   - **D4** Pruning, file stamps and upserts are scoped by provider.
   - **D5** Apiary keeps its own journal of each non-Claude session, which today's readers read.
   - **D6** Switching provider starts a linked new session with a handover note the person confirms.
-  - **D8** No settings version bump: every new key's default equals today's behaviour.
+  - **D8** Every new key's default equals the behaviour before it. A renamed key gets a migration
+    (`claudeBin` became `providers.claude.binary`).
   - **D12** The ACP client is Apiary's own.
   - **D21** A conversation has one live surface at a time, enforced by Apiary.
   - **D22** An existing Antigravity chat always opens by loading it, never by resuming it.

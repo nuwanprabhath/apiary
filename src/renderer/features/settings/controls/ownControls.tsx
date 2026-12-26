@@ -7,7 +7,7 @@ import {
   AnimatedSwitch, DaylightSelect, hasDaylight, IntensityRange, MotionSelect, ThemeModelSelect,
 } from '../../../theme/ThemeOptionsRows'
 import { NumberInput } from '../fields/NumberSetting'
-import { useLimitResetKnown } from '../providerPresence'
+import { useLimitResetAgents } from '../providerPresence'
 import { ControlSlot } from './ControlSlot'
 import { DefaultAccountSelect } from './DefaultAccountSelect'
 import { DefaultProviderSelect } from './DefaultProviderSelect'
@@ -16,7 +16,7 @@ import { type DraftEdit, draftNumber, draftSwitch } from './draftFields'
 import { useOpenAtLogin } from './openAtLogin'
 import { usePetCommands, usePetsSwitch } from './petsSwitch'
 import { ProofingLanguageSelect } from './ProofingLanguageSelect'
-import { readinessText, useProviderEdit, useProviderSwitch } from './providerSwitch'
+import { useProviderEdit } from './providerSwitch'
 import { ReadOtherAccountsSwitch, useReadOtherAccountsOffered } from './ReadOtherAccountsSwitch'
 import { RebuildIndexButton } from './RebuildIndexButton'
 import { CheckNowButton, useUpdateCheck } from './updateCheck'
@@ -43,7 +43,7 @@ function OpenAtLogin({ view, name }: OwnControlProps): JSX.Element | null {
 }
 
 function AutoContinue({ view, name }: OwnControlProps): JSX.Element | null {
-  return useLimitResetKnown() ? <ControlSlot><SwitchBox {...draftSwitch('autoContinue', view)} name={name} /></ControlSlot> : null
+  return useLimitResetAgents().length > 0 ? <ControlSlot><SwitchBox {...draftSwitch('autoContinue', view)} name={name} /></ControlSlot> : null
 }
 
 /** Its section shows the limits only while the log is on. */
@@ -90,19 +90,6 @@ function DefaultProvider({ view, name }: OwnControlProps): JSX.Element {
   return <ControlSlot note={edit.failure}><DefaultProviderSelect edit={edit} name={name} /></ControlSlot>
 }
 
-/** Switched on here, it says whether its program was found, as its section would. */
-function UseAntigravity({ view, name }: OwnControlProps): JSX.Element {
-  const edit = useProviderEdit(view)
-  const { info, program, toggle } = useProviderSwitch('antigravity', edit, false)
-  const [switched, setSwitched] = useState(false)
-  const found = switched && info.enabled ? readinessText('antigravity', program) : null
-  return (
-    <ControlSlot note={edit.failure ?? edit.note ?? found}>
-      <SwitchBox {...toggle} name={name} onChange={(on) => { setSwitched(true); toggle.onChange(on) }} />
-    </ControlSlot>
-  )
-}
-
 function Daylight({ name }: OwnControlProps): JSX.Element | null {
   const theme = useThemeState()
   return hasDaylight(theme) ? <ControlSlot><DaylightSelect options={theme.options} name={name} /></ControlSlot> : null
@@ -124,7 +111,6 @@ export const OWN_CONTROLS = {
   readOtherAccounts: ReadOtherAccounts,
   petsEnabled: PetsEnabled,
   defaultProvider: DefaultProvider,
-  useAntigravity: UseAntigravity,
   daylight: Daylight,
   openLogFolder: () => <ControlSlot><OpenLogFolderButton /></ControlSlot>,
   rebuildIndex: ({ view }) => <ControlSlot><RebuildIndexButton {...view} /></ControlSlot>,

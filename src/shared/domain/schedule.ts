@@ -19,6 +19,8 @@ export interface ScheduledMessage {
   missed?: boolean
   /** Made by auto continue after a usage limit, not typed: at most one per session, replaced by the next. */
   auto?: true
+  /** It is due, and waits until the question open in the session's terminal is answered. Told, never saved. */
+  waitingFor?: 'answer'
 }
 
 /** What became of a schedule the person did not watch go out: sent while Apiary was closed, or a send that failed. */

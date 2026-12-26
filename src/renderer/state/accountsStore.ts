@@ -2,7 +2,7 @@ import { MAIN_ACCOUNT_ID, type AccountInfo, type AccountsState } from '@shared/d
 import { asSessionId, UUID_RE, type AccountId, type SessionId } from '@shared/domain/ids'
 import type { NewSessionInfo } from '@shared/types'
 import { createIpcStore, createKeyedIpcStore } from './createIpcStore'
-import { background } from './policy'
+import { surface } from './policy'
 
 /**
  * The Claude accounts (`shared/domain/accounts.ts`) and the account each session runs under. Main
@@ -87,7 +87,7 @@ export function isLoginCommand(text: string): boolean {
  */
 export async function startSessionLogin(sessionId: SessionId): Promise<NewSessionInfo> {
   const info = await window.apiary.accountsLogin(await window.apiary.sessionAccountGet(sessionId))
-  background(window.apiary.sendPrompt(info.ptyId, '/login'), 'accounts')
+  surface(window.apiary.sendPrompt(info.ptyId, '/login'), 'Could not type /login')
   return info
 }
 

@@ -86,6 +86,9 @@ export const APP_IPC = {
   // (src/main/settings.ts) does the field-by-field validation.
   settingsSet: invokeLoose<[settings: AppSettingsPayload], void>('apiary:settings-set', tuple(obj)),
   openSettingsDialog: event('apiary:open-settings-dialog'),
+  // This computer's own settings were saved, said to every window on it: one showing a work machine
+  // hears `machineSettingsChanged` from there only.
+  localSettingsChanged: event('apiary:local-settings-changed'),
   // The settings of the machine a window shows (`machine`-scoped keys only, `SETTINGS`): this
   // machine's in a local window, the work machine's in a remote one.
   machineSettingsGet: invoke<[], Partial<AppSettingsPayload>>('apiary:machine-settings-get', tuple()),
@@ -127,9 +130,6 @@ export const APP_IPC = {
   statusBarPanel: invoke<[pluginId: string, itemId: string], StatusBarPanel | null>(
     'apiary:status-bar-panel', tuple(str, str),
   ),
-  /** The user's answer to a plugin's consent prompt (an item whose action is `consent`). Declining
-   *  switches the plugin off. An id that is not a running plugin, or has nothing to ask, is ignored. */
-  statusBarConsent: invoke<[pluginId: string, allow: boolean], void>('apiary:status-bar-consent', tuple(str, bool)),
   statusBarChanged: event('apiary:status-bar-changed'),
   /** The application menu, for the themed title bar to draw on Windows and Linux. */
   appMenu: invoke<[], AppMenuNode[]>('apiary:app-menu', tuple()),

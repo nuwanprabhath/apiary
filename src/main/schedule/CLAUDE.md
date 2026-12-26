@@ -27,6 +27,13 @@ then `.running` (the job is sending: look again every 30 s, never send it too; a
 than `STALE_RUNNING_MS` is a script that died), and only then sends and removes the job. A schedule
 nobody sent within `MISSED_AFTER_MS` is shown as missed, never sent late on its own.
 
+While one is on its way out, the file on disk holds it as a failed notice, not as a message: a crash
+in between shows it and never sends it twice. `NotNowError` from `deliver` (a question is open in the
+session's terminal and nothing was typed) keeps it, tried again every `NOT_NOW_RETRY_MS` until it is
+missed; `state()` marks it `waitingFor: 'answer'` once it is due, so the chip says that and not a time
+that has passed. A question that opens after the text was typed makes a notice instead, since the text may
+still go when the question is answered.
+
 ## Files
 
 - `scheduleStore.ts`: the scheduled-messages.json file in userData (schedules and unseen notices), read through
@@ -38,7 +45,8 @@ nobody sent within `MISSED_AFTER_MS` is shown as missed, never sent late on its 
   replaced by a later hit, cancelled when the session goes on after the limit line (you wrote, or
   Claude works again: a terminal's claude continues itself), when the setting turns off for the
   session, or when the session is removed. A background task's notification and a slash command are
-  `user` entries too, and are not you writing; running into the same limit by writing arms it again. No model is asked. Wired in
+  `user` entries too, and are not you writing; running into the same limit by writing arms it again. No model is asked. An agent
+  with no session files has its limit read from its chat's state (`chatChanged`), so not from its terminal. Wired in
   `app/scheduleContainer.ts` (`createAutoContinue`, `autoContinueSlot`).
 - `limitReset.ts`: the default time, five minutes after the usage limit resets, read from Claude
   Code's limit line in the session file.

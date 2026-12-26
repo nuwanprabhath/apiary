@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { asSessionId } from '@shared/domain/ids'
 import { AUTO_CONTINUE_AFTER_RESET_MS } from '@shared/autoContinue'
+import { capabilitiesOf } from '@shared/providers'
 import { CLAUDE_ANSWERS_MS } from '../fixtures/fakeClaude'
 import { ChatManager } from '../../src/main/chat/chatManager'
 import { AutoContinue } from '../../src/main/schedule/autoContinue'
@@ -69,6 +70,7 @@ describe('auto continue over a real chat', () => {
       session: () => ({ cwd: work, account: 'main' }),
       launch: () => ({ claudeBin: FAKE, shell: '/bin/sh', env: {} }),
       deliver: async (sessionId, text) => { manager?.send(sessionId, text) },
+      capabilities: capabilitiesOf,
       limitResetsAt: () => null,
       onChanged: () => undefined,
     })

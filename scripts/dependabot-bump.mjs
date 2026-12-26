@@ -45,7 +45,7 @@ export function parseUpdates(message) {
   return [...found.values()]
 }
 
-// Wraps a list item at ~100 columns, as the hand-written sections are (.markdownlint-cli2.jsonc).
+// Wraps a list item at ~100 columns, as the hand-written sections are (config/lint/.markdownlint-cli2.jsonc).
 function wrap(text) {
   const lines = []
   let line = '-'

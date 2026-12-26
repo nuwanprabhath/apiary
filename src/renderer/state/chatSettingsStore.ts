@@ -1,6 +1,8 @@
 import { useCallback, useMemo } from 'react'
 import { autoContinueOf, AUTO_CONTINUE_KEY, type AutoContinueValue } from '@shared/autoContinue'
-import type { SessionId } from '@shared/domain/ids'
+import type { SessionId, SessionProvider } from '@shared/domain/ids'
+import { agentText } from '@shared/providers'
+import { useEffective } from './agentSettings'
 import type { ChatDefaults } from './chatSettings'
 import { createLocalStore } from './createLocalStore'
 import { updateLibraryState, useLibraryState } from './libraryStateStore'
@@ -40,18 +42,20 @@ export function useChatSettings(sessionId: SessionId | null): UseChatSettings {
   return { values, set, clear }
 }
 
-/** The app-wide values a chat's settings default from. */
-export function useChatDefaults(): ChatDefaults {
+/** The values from Settings that the settings of a chat with `provider` default from. */
+export function useChatDefaults(provider: SessionProvider): ChatDefaults {
   const { hideToolCallIo } = useLibraryState()
-  const { autoContinue } = useAppSettings()
-  return useMemo(() => ({ hideToolCallIo, autoContinue }), [hideToolCallIo, autoContinue])
+  const { providerOptions } = useAppSettings()
+  const autoContinue = useEffective(provider, 'autoContinue')
+  const own = provider !== 'unknown' && providerOptions[provider]?.autoContinue !== undefined
+  const autoContinueFor = own ? agentText(provider).label : undefined
+  return useMemo(() => ({ hideToolCallIo, autoContinue, autoContinueFor }), [hideToolCallIo, autoContinue, autoContinueFor])
 }
 
 /** Whether this chat continues by itself after a usage limit, and whether that is its own choice. */
-export function useAutoContinue(sessionId: SessionId): AutoContinueValue {
+export function useAutoContinue(sessionId: SessionId, provider: SessionProvider): AutoContinueValue {
   const { values } = useChatSettings(sessionId)
-  const { autoContinue } = useAppSettings()
-  return autoContinueOf(values[AUTO_CONTINUE_KEY], autoContinue)
+  return autoContinueOf(values[AUTO_CONTINUE_KEY], useEffective(provider, 'autoContinue'))
 }
 
 /** A request, from outside the chat's "/" menu, to open it on one setting's row. Per window. */

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { REGENT_KIND } from '@shared/domain/residents'
 import type { DigestLookback, ResidentConfig, ResidentStatus } from '@shared/domain/residents'
-import { ResidentService, type ResidentSettings } from '../../../src/main/residents/residentService'
+import { ResidentService, type ResidentServiceDeps, type ResidentSettings } from '../../../src/main/residents/residentService'
 import type { RunCommand } from '../../../src/main/residents/quickActionCommand'
 import type { DigestJob, SessionKnowledge } from '../../../src/main/knowledge/types'
 import { kindOf, type ResidentKind } from '../../../src/main/residents/kinds'
@@ -92,7 +92,7 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-export function build(configs: ResidentConfig[], opts: { usage?: number | null; weekly?: number | null; kinds?: Partial<ResidentKind>; run?: RunCommand; knowledge?: SessionKnowledge; privacyGate?: ResidentGate } = {}) {
+export function build(configs: ResidentConfig[], opts: { usage?: number | null; weekly?: number | null; kinds?: Partial<ResidentKind>; run?: RunCommand; knowledge?: SessionKnowledge; privacyGate?: ResidentGate; usageGap?: ResidentServiceDeps['usageGap'] } = {}) {
   const settings = memorySettings(configs)
   const digest = fakeDigest()
   const changes: ResidentStatus[][] = []
@@ -110,6 +110,7 @@ export function build(configs: ResidentConfig[], opts: { usage?: number | null; 
     kindOf: (id) => ({ ...kindOf(id), ...opts.kinds }),
     ...(opts.run !== undefined ? { run: opts.run } : {}),
     ...(opts.privacyGate !== undefined ? { privacyGate: opts.privacyGate } : {}),
+    ...(opts.usageGap !== undefined ? { usageGap: opts.usageGap } : {}),
   })
   services.push(service)
   return { service, settings, digest, changes }

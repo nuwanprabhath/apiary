@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { cleanProviderPrefs, DEFAULT_PROVIDER_PREFS } from '@shared/settings/providers'
-import { INSTANT_SETTINGS, SETTINGS } from '@shared/settings/schema'
+import { INSTANT_SETTINGS, pickPayload, SETTINGS } from '@shared/settings/schema'
 import { SettingsService } from '../../../src/main/settings/settingsService'
 import { SETTINGS_VERSION } from '../../../src/main/settings'
 
@@ -24,22 +24,11 @@ describe('provider settings', () => {
   })
 
   it('a file without them gets the defaults, with no version bump and nothing else rewritten', () => {
-    write({ schemaVersion: SETTINGS_VERSION, claudeBin: '/opt/claude' })
+    write({ schemaVersion: SETTINGS_VERSION, logRetentionDays: 14 })
     const settings = new SettingsService(file()).get()
     expect(settings.providers).toEqual(DEFAULT_PROVIDER_PREFS)
     expect(settings.defaultProvider).toBe('claude')
-    expect(onDisk()).toMatchObject({ schemaVersion: SETTINGS_VERSION, claudeBin: '/opt/claude' })
-  })
-
-  it('a downgraded and upgraded file keeps its values', () => {
-    const providers = { ...DEFAULT_PROVIDER_PREFS, antigravity: on }
-    write({ schemaVersion: SETTINGS_VERSION, providers, defaultProvider: 'antigravity' })
-    // An older Apiary spreads the stored object over its own defaults, so it writes these back.
-    const older = new SettingsService(file())
-    older.applyPayload({ autoImportAll: true }, new Set())
-    const again = new SettingsService(file()).get()
-    expect(again.providers).toEqual(providers)
-    expect(again.defaultProvider).toBe('antigravity')
+    expect(onDisk()).toMatchObject({ schemaVersion: SETTINGS_VERSION, logRetentionDays: 14 })
   })
 
   it('repairs a broken entry on load without losing the others', () => {
@@ -49,12 +38,12 @@ describe('provider settings', () => {
     expect(settings.defaultProvider).toBe('claude')
   })
 
-  it('cannot switch Claude off or give it a second path, and drops a relative path', () => {
+  it('cannot switch Claude off, keeps its path like any other, and drops a relative path', () => {
     const cleaned = cleanProviderPrefs({
-      claude: { enabled: false, binary: '/opt/claude', defaultModel: null },
+      claude: { enabled: false, binary: ' /opt/claude ', defaultModel: null },
       antigravity: { enabled: true, binary: 'agy', defaultModel: '--bad' },
     }, isAbsolute)
-    expect(cleaned.claude).toEqual({ enabled: true, binary: null, defaultModel: null })
+    expect(cleaned.claude).toEqual({ enabled: true, binary: '/opt/claude', defaultModel: null })
     expect(cleaned.antigravity).toEqual({ enabled: true, binary: null, defaultModel: null })
   })
 
@@ -65,5 +54,63 @@ describe('provider settings', () => {
     service.applyPayload({ providers: DEFAULT_PROVIDER_PREFS }, new Set())
     expect(service.get().defaultProvider).toBe('claude')
     expect(onDisk().defaultProvider).toBe('claude')
+  })
+})
+
+describe('settings written by a newer Apiary', () => {
+  const later = { enabled: true, binary: '/opt/later', defaultModel: 'large', somethingNew: [1] }
+  const newer = {
+    schemaVersion: SETTINGS_VERSION,
+    providers: { ...DEFAULT_PROVIDER_PREFS, antigravity: on, later },
+    providerOptions: { claude: { openAs: 'chat' }, later: { openAs: 'terminal' } },
+    defaultProvider: 'later',
+  }
+  const expectKept = () => {
+    expect(onDisk().providers).toEqual(newer.providers)
+    expect(onDisk().providerOptions).toEqual(newer.providerOptions)
+    expect(onDisk().defaultProvider).toBe('later')
+  }
+  const optionsInUse = (service: SettingsService) => (service.get() as unknown as Record<string, unknown>).providerOptions
+
+  it('stay in the file at launch, and are not used', () => {
+    write(newer)
+    const service = new SettingsService(file())
+    expectKept()
+    expect(service.get().providers).toEqual({ ...DEFAULT_PROVIDER_PREFS, antigravity: on })
+    expect(service.get().defaultProvider).toBe('claude')
+    expect(optionsInUse(service)).toEqual({ claude: { openAs: 'chat' } })
+    expect(JSON.stringify(pickPayload(service.get()))).not.toContain('later')
+  })
+
+  it('stay through a dialog save, an instant setting, a main-only patch and the next launch', () => {
+    write(newer)
+    const service = new SettingsService(file())
+    // The dialog sends back everything it was shown, the stand-in default included.
+    service.applyPayload(pickPayload(service.get()), new Set())
+    expectKept()
+    service.applyPayload({ providers: service.get().providers }, new Set())
+    expectKept()
+    service.patch({ updateSkippedVersion: '9.9.9' })
+    expectKept()
+    expect(new SettingsService(file()).get().defaultProvider).toBe('claude')
+    expectKept()
+  })
+
+  it('stay through a migration', () => {
+    write({ ...newer, schemaVersion: 2 })
+    new SettingsService(file())
+    expect(onDisk().schemaVersion).toBe(SETTINGS_VERSION)
+    expectKept()
+  })
+
+  it('give up their default only when the person picks another', () => {
+    write(newer)
+    const service = new SettingsService(file())
+    service.applyPayload({ defaultProvider: 'antigravity' }, new Set())
+    expect(onDisk().defaultProvider).toBe('antigravity')
+    service.applyPayload({ defaultProvider: 'claude' }, new Set())
+    expect(new SettingsService(file()).get().defaultProvider).toBe('claude')
+    expect(onDisk().defaultProvider).toBe('claude')
+    expect(onDisk().providers).toEqual(newer.providers)
   })
 })

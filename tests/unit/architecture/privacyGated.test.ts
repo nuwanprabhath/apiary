@@ -1,6 +1,7 @@
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { PRIVACY_FEATURES, type PrivacyFeature } from '@shared/domain/privacy'
+import { PROVIDERS } from '@shared/providers'
 import { judge, loadAllow, read, staleReport, walk } from './allowlist'
 
 /**
@@ -30,7 +31,10 @@ const SITES: Site[] = [
   { id: 'pipeline poll', file: 'src/main/proactive/watchers/pipelines.ts', feature: 'gitlabWatching', start: 'await this.d.queue.pipelines(', gate: 'this.d.allowed()' },
   { id: 'presence probe', file: 'src/main/app/proactiveProbes.ts', feature: 'presenceDetection', start: 'powerMonitor.getSystemIdleTime()', gate: "gate.allows('presenceDetection')" },
   { id: 'action log', file: 'src/main/proactive/actionLog.ts', feature: 'learningFromActions', start: 'this.store.updateActions(', gate: 'this.allowed()' },
-  { id: 'helpers reading Antigravity', file: 'src/main/providers/helperAccess.ts', feature: 'helpersReadAntigravity', start: 'return consented', gate: "allows('helpersReadAntigravity')" },
+  { id: 'helpers reading Antigravity', file: 'src/main/providers/helperAccess.ts', feature: 'helpersReadAntigravity', start: 'return consented', gate: 'deps.gate.allows(helpersRead)' },
+  { id: 'helpers reading Codex', file: 'src/main/providers/helperAccess.ts', feature: 'helpersReadCodex', start: 'return consented', gate: 'deps.gate.allows(helpersRead)' },
+  { id: 'helpers reading OpenCode', file: 'src/main/providers/helperAccess.ts', feature: 'helpersReadOpenCode', start: 'return consented', gate: 'deps.gate.allows(helpersRead)' },
+  { id: 'usage meter', file: 'src/main/statusBar/claudeUsage/usageCommand.ts', feature: 'claudeUsage', start: 'await exec(', gate: 'deps.allowed()' },
   { id: 'linux dictionaries', file: 'src/main/spelling/spellingService.ts', feature: 'spellDictionaries', start: 'setSpellCheckerLanguages([resolved])', gate: 'this.held()' },
 ]
 
@@ -71,7 +75,11 @@ describe('automatic processing that leaves the machine is behind the privacy gat
 
   it('every privacy feature is asked of the gate somewhere in main', () => {
     const main = walk(['src/main'], ['.ts']).map(read).join('\n')
-    expect(PRIVACY_FEATURES.filter((f) => !main.includes(`allows('${f}')`))).toEqual([])
+    // Asked for by the name the agents' descriptors give: a helper's read, and a meter.
+    const readers = { 'src/main/providers/helperAccess.ts': 'gate.allows(helpersRead)', 'src/main/app/meters.ts': 'gate.allows(consent)' }
+    for (const [file, ask] of Object.entries(readers)) expect(read(file)).toContain(ask)
+    const named = new Set(Object.values(PROVIDERS).flatMap(({ helpersRead, fields }) => [helpersRead, ...fields.map((f) => (f.kind === 'meter' ? f.consent : null))]))
+    expect(PRIVACY_FEATURES.filter((f) => !named.has(f) && !main.includes(`allows('${f}')`))).toEqual([])
   })
 
   it('notices a gate check that was removed', () => {

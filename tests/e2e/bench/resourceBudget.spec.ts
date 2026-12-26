@@ -15,7 +15,7 @@ import { launchApiary, importAll, expectStays } from '../helpers'
  * not a sample: a spike between samples is what this exists to catch. In 1.116 the sweep read every
  * transcript whole, main's heap reached 2.2 GB for seconds, and no test saw it.
  *
- * Opt-in (`npm run test:budget`; playwright.config.ts ignores it otherwise): it writes 850 MB.
+ * Opt-in (`npm run test:budget`; config/playwright/e2e.config.ts ignores it otherwise): it writes 850 MB.
  * `nightly-budget.yml` runs it on Linux.
  */
 

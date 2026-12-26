@@ -18,7 +18,7 @@ import { STARTER_PET } from '@shared/pets/builtins'
  * person types in a message box. Records CPU and memory of every process, the main event loop's
  * delay, frame times and the delay from each key press to the frame that shows it.
  *
- * Opt-in: `playwright.config.ts` ignores it unless APIARY_BENCH_LOAD=1; `npm run bench:load` builds and runs it. Settings, all optional:
+ * Opt-in: `config/playwright/e2e.config.ts` ignores it unless APIARY_BENCH_LOAD=1; `npm run bench:load` builds and runs it. Settings, all optional:
  * - APIARY_BENCH_CLAUDE: `haiku` (default: real `claude --model haiku`, spends tokens), `record`
  *   (the same, and records every session to APIARY_BENCH_RECORD), `replay` (plays recordings from
  *   APIARY_BENCH_REPLAY back at their recorded pace; no tokens, no login).

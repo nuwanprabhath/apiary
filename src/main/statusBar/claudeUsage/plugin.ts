@@ -2,48 +2,41 @@ import { join } from 'node:path'
 import { errorMessage } from '@shared/errors'
 import { MAIN_ACCOUNT_ID, usageItemId, type AccountInfo, type AccountsState } from '@shared/domain/accounts'
 import type { AccountId, SessionId } from '@shared/domain/ids'
-import type { StatusBarItem } from '@shared/domain/statusBar'
 import { log } from '../../log/logger'
+import type { Thresholds } from '../meterParts'
 import type { StatusBarPlugin, StatusBarPluginContext } from '../types'
-import type { ConsentStore } from './consent'
-import { CONSENT_PROMPT, readAccessToken } from './credentials'
-import { fetchLimits, HttpError, type Limits } from './limits'
+import { accountItems, HELD_ITEM, type Shown } from './items'
 import { withLimitHits, type LimitHit } from './limitHits'
-import type { UsageFeed } from './usageFeed'
+import { gapOf, newAccountState, politeDelayMs, pollDelayMs, pollLimits, takeReport, type AccountState, type SettingReader } from './poll'
+import { dashboard } from './present'
 import { TokenAggregator, type TokenStats } from './tokens'
-import { dashboard, detailSections, statusShort, statusText, statusTone, type Thresholds } from './present'
+import type { UsageSource } from './usageCommand'
+import type { UsageFeed } from './usageFeed'
 
-/** What the usage plugin needs of `AccountService`: who to poll, where each one's sign-in is, and when that changes. */
+/** What the usage plugin needs of `AccountService`: who to ask for, and when that changes. */
 export interface UsageAccounts {
   list(): AccountsState
-  configRootFor(id: AccountId): string
+  launchEnv(id: AccountId): Record<string, string>
   /** Whose limit a session's transcript records a hit on. */
   accountOf(sessionId: SessionId): AccountId
   onChanged(fn: () => void): () => void
 }
 
 export interface ClaudeUsageDeps {
-  /** Claude's config root (`~/.claude`, or CLAUDE_CONFIG_DIR) — transcripts and credentials. */
+  /** Claude's config root (`~/.claude`, or CLAUDE_CONFIG_DIR), for the transcripts. */
   configRoot: string
-  /** Read the macOS Keychain too. Only when `configRoot` is the real one; see credentials.ts. */
-  useKeychain: boolean
-  /** The user's answer to "may Apiary read Claude Code's token?". Nothing credential-shaped is
-   *  touched until it says yes (consent.ts, ADR-0019). One answer covers every account. */
-  consent: ConsentStore
+  /** Where the limits come from: the installed Claude Code (`usageCommand.ts`). */
+  usage: UsageSource
   /** The Claude accounts. `null` where there are none to ask (a test harness): main alone is polled. */
   accounts: UsageAccounts | null
-  /** Told each account's limits as they are fetched, for the residents' usage pause. */
+  /** Told each account's limits as they are read, for the residents' usage pause. */
   feed?: UsageFeed
-  fetchImpl?: typeof fetch
-  readKeychain?: (service: string) => Promise<string | undefined>
   now?: () => Date
   setTimeout?: (fn: () => void, ms: number) => unknown
   clearTimeout?: (handle: unknown) => void
 }
 
-const MAX_BACKOFF_MS = 15 * 60 * 1000
-
-const DESCRIPTION = 'Your Claude plan’s 5-hour and weekly limits in the status bar, with token and cost totals on hover and a dashboard on click. Reads Claude Code’s own sign-in once you allow it; the token is only sent to Anthropic’s usage endpoint.'
+const DESCRIPTION = 'Your Claude plan’s 5-hour and weekly limits in the status bar, with token and cost totals on hover and a dashboard on click. Apiary asks the Claude Code you installed (`/usage`), which uses no tokens; it never reads your sign-in.'
 
 const USAGE_SETTINGS: StatusBarPlugin['settings'] = [
   { kind: 'number', key: 'pollIntervalMinutes', label: 'Refresh every (minutes)', default: 5, min: 1, max: 60 },
@@ -55,118 +48,13 @@ const USAGE_SETTINGS: StatusBarPlugin['settings'] = [
   },
   {
     kind: 'number', key: 'highUsagePollIntervalSeconds', label: '…refreshing every (seconds)',
-    default: 30, min: 5, max: 300,
+    default: 60, min: 60, max: 300,
   },
 ]
 
 const IDENTITY = {
   id: 'claude-usage', provider: 'claude', name: 'Claude usage', description: DESCRIPTION, defaultEnabled: true, settings: USAGE_SETTINGS,
 } satisfies Partial<StatusBarPlugin>
-
-/** Not an error and not a sign-in problem: nothing has been asked of the user's credentials yet. */
-const CONSENT_ITEM: Omit<StatusBarItem, 'pluginId'> = {
-  id: 'usage', icon: 'gauge', text: 'Claude usage: allow access?', title: 'Claude usage: allow access?',
-  tone: 'normal', action: { kind: 'consent', prompt: CONSENT_PROMPT }, detail: [],
-}
-
-/** Faster once the 5-hour window is at the high-usage threshold, the moment it matters most. */
-function pollDelayMs(
-  limits: Limits | undefined,
-  setting: <T extends string | number | boolean>(key: string, fallback: T) => T,
-): number {
-  const five = limits?.fiveHour !== undefined ? Math.round(limits.fiveHour.utilization) : undefined
-  if (five !== undefined && five >= setting('highUsageThreshold', 90)) {
-    return Math.max(5, setting('highUsagePollIntervalSeconds', 30)) * 1000
-  }
-  return Math.max(1, setting('pollIntervalMinutes', 5)) * 60_000
-}
-
-/** What is known about one account's usage. Limits, errors, backoff and the poll timer are each its own. */
-interface AccountState {
-  info: AccountInfo
-  timer: unknown
-  limits: Limits | undefined
-  error: string | undefined
-  signedOut: boolean
-  backoffMs: number
-  inFlight: Promise<void> | null
-}
-
-/** The status-bar item for what is known so far: limits, a sign-in problem, an error, or loading. */
-function usageItem(
-  { id, limits, signedOut, error, detail, thresholds }: {
-    id: string; limits: Limits | undefined; signedOut: boolean; error: string | undefined
-    detail: StatusBarItem['detail']; thresholds: Thresholds
-  },
-): Omit<StatusBarItem, 'pluginId'> {
-  if (limits !== undefined) {
-    return {
-      id, icon: 'gauge', text: statusText(limits), short: statusShort(limits), title: 'Claude usage',
-      tone: statusTone(limits, thresholds), stale: error !== undefined, action: { kind: 'panel' }, detail,
-    }
-  }
-  if (signedOut) return { id, icon: 'alert', text: 'Claude: sign in', title: error ?? '', tone: 'normal', action: { kind: 'panel' }, detail }
-  if (error !== undefined) return { id, icon: 'alert', text: 'Claude: unavailable', title: error, tone: 'normal', action: { kind: 'panel' }, detail }
-  return { id, icon: 'gauge', text: 'Claude', title: 'Loading Claude usage…', tone: 'normal', busy: true, action: { kind: 'none' }, detail: [] }
-}
-
-/** With several accounts an item says whose it is; with one, it reads exactly as it always did. */
-function labelled(item: Omit<StatusBarItem, 'pluginId'>, label: string): Omit<StatusBarItem, 'pluginId'> {
-  return { ...item, text: `${label} · ${item.text}`, title: item.title === '' ? label : `${item.title} (${label})` }
-}
-
-/** What a refusal from the usage endpoint means for the person; undefined for any other failure. */
-function httpProblem(e: unknown): string | undefined {
-  if (!(e instanceof HttpError)) return undefined
-  if (e.status === 429) return 'The usage endpoint is turning Apiary away for now (HTTP 429). A running Claude chat or resident updates this anyway.'
-  if (e.status === 401) return 'Claude Code’s sign-in token has expired (HTTP 401). Claude Code renews it the next time it runs.'
-  return undefined
-}
-
-/** One account's sign-in read and one fetch of its limits, recorded on `acc`. */
-async function pollLimits(
-  acc: AccountState,
-  consent: NonNullable<ReturnType<ConsentStore['proof']>>,
-  deps: ClaudeUsageDeps,
-  accounts: UsageAccounts,
-  { now, setting }: { now: () => Date; setting: <T extends string | number | boolean>(key: string, fallback: T) => T },
-): Promise<void> {
-  const main = acc.info.id === MAIN_ACCOUNT_ID
-  const folder = main ? deps.configRoot : accounts.configRootFor(acc.info.id)
-  const token = await readAccessToken(consent, {
-    configRoot: folder, accountFolder: main ? null : folder, useKeychain: deps.useKeychain,
-    ...(deps.readKeychain !== undefined ? { readKeychain: deps.readKeychain } : {}),
-  })
-  if (token === undefined) {
-    acc.signedOut = true
-    acc.limits = undefined
-    deps.feed?.record(acc.info.id, undefined)
-    acc.error = 'Claude Code credentials not found. Sign in with `claude /login` first.'
-    return
-  }
-  acc.signedOut = false
-  try {
-    acc.limits = await fetchLimits(consent, token, deps.fetchImpl ?? fetch, () => now().getTime())
-    deps.feed?.record(acc.info.id, acc.limits)
-    acc.error = undefined
-    acc.backoffMs = 0
-  } catch (e) {
-    const asked = e instanceof HttpError ? e.retryAfterMs ?? 0 : 0
-    acc.backoffMs = Math.min(Math.max(acc.backoffMs * 2, pollDelayMs(acc.limits, setting), asked), MAX_BACKOFF_MS)
-    const detail = e instanceof HttpError ? `HTTP ${String(e.status)}` : errorMessage(e)
-    acc.error = httpProblem(e) ?? `Could not reach the usage endpoint (${detail}).`
-    log.warn('usage', 'limits fetch failed', { detail })
-  }
-}
-
-/** A claude's own report replaces an older answer and clears a failed fetch's error, being newer; false when it is older. */
-function takeReport(acc: AccountState, limits: Limits): boolean {
-  if (acc.limits !== undefined && acc.limits.fetchedAt > limits.fetchedAt) return false
-  acc.limits = { ...limits, ...(acc.limits?.sevenDayOpus !== undefined ? { sevenDayOpus: acc.limits.sevenDayOpus } : {}) }
-  acc.error = undefined
-  acc.signedOut = false
-  return true
-}
 
 /** Takes each report for an account it polls into that account's state; returns the unsubscribe. */
 function hearReports(feed: UsageFeed, states: Map<AccountId, AccountState>, changed: () => void): () => void {
@@ -177,17 +65,14 @@ function hearReports(feed: UsageFeed, states: Map<AccountId, AccountState>, chan
 }
 
 /** The accounts of a caller that has none to offer (a test harness): main alone. */
-function mainOnlyAccounts(configRoot: string): UsageAccounts {
+function mainOnlyAccounts(): UsageAccounts {
   return {
     list: () => ({ accounts: [{ id: MAIN_ACCOUNT_ID, label: 'Main', email: null, isMain: true, signIn: null }], defaultId: MAIN_ACCOUNT_ID }),
-    configRootFor: () => configRoot,
+    launchEnv: () => ({}),
     accountOf: () => MAIN_ACCOUNT_ID,
     onChanged: () => () => {},
   }
 }
-
-/** What an account's item shows: its fetched limits, with the windows Claude Code said it hit since. */
-interface Shown { limits: Limits | undefined; fromTranscript: boolean }
 
 /** The residents' usage pause holds off too when Claude Code says the limit is hit. */
 function feedLimitHits(feed: UsageFeed | undefined, acc: AccountState, shown: Shown): void {
@@ -199,19 +84,7 @@ function shownLimits(acc: AccountState, hits: readonly LimitHit[], accounts: Usa
   return withLimitHits(acc.limits, hits.filter((h) => accounts.accountOf(h.sessionId) === acc.info.id), nowMs)
 }
 
-function accountItems(
-  accountStates: AccountState[],
-  o: { several: boolean; stats: TokenStats | undefined; nowMs: number; thresholds: Thresholds; busy: boolean; shown: (acc: AccountState) => Shown },
-): Omit<StatusBarItem, 'pluginId'>[] {
-  const out = accountStates.map((acc) => {
-    const { limits, fromTranscript } = o.shown(acc)
-    const detail = detailSections({ limits, stats: o.stats, stale: acc.error !== undefined, error: acc.error, fromTranscript, now: o.nowMs })
-    const item = usageItem({ id: usageItemId(acc.info.id), limits, signedOut: acc.signedOut, error: acc.error, detail, thresholds: o.thresholds })
-    return o.several ? labelled(item, acc.info.label) : item
-  })
-  out.push({ id: 'refresh', icon: 'refresh', text: '', title: 'Refresh Claude usage now', tone: 'normal', busy: o.busy, action: { kind: 'refresh' }, detail: [] })
-  return out
-}
+const sameSignIn = (a: AccountInfo, b: AccountInfo): boolean => a.email === b.email && a.signIn?.setAt === b.signIn?.setAt
 
 /**
  * Claude's usage limits in the status bar — the claude-usage-stats VS Code extension, as an Apiary
@@ -221,8 +94,8 @@ function accountItems(
  * One item per signed-in account (main's is `usage`, the others `usage:<id>`), each with its own
  * limits, backoff and poll timer; the renderer shows the one for the focused session's account.
  * Polls every `pollIntervalMinutes`, or every `highUsagePollIntervalSeconds` once the 5-hour window
- * is at `highUsageThreshold` or above (the moment it matters most). A failed fetch keeps the last
- * answer on screen, marked stale, and backs off — never beyond fifteen minutes.
+ * is at `highUsageThreshold` or above (the moment it matters most), and never more than once a
+ * minute. A failed run keeps the last answer on screen, marked stale, and backs off.
  */
 export function createClaudeUsagePlugin(deps: ClaudeUsageDeps): StatusBarPlugin {
   const now = deps.now ?? (() => new Date())
@@ -230,7 +103,7 @@ export function createClaudeUsagePlugin(deps: ClaudeUsageDeps): StatusBarPlugin 
   const clearT = deps.clearTimeout ?? ((h: unknown) => { clearTimeout(h as NodeJS.Timeout) })
   // The added accounts link their projects folder to main's, so one total serves them all.
   const aggregator = new TokenAggregator(join(deps.configRoot, 'projects'), now)
-  const accounts = deps.accounts ?? mainOnlyAccounts(deps.configRoot)
+  const accounts = deps.accounts ?? mainOnlyAccounts()
 
   let ctx: StatusBarPluginContext | null = null
   /** What `start` subscribed to, undone by `stop`. */
@@ -238,27 +111,35 @@ export function createClaudeUsagePlugin(deps: ClaudeUsageDeps): StatusBarPlugin 
   let stats: TokenStats | undefined
   let busyCount = 0
   const states = new Map<AccountId, AccountState>()
-  const setting = <T extends string | number | boolean>(key: string, fallback: T): T => {
+  const setting: SettingReader = (key, fallback) => {
     const v = ctx?.settings()[key]
-    return (typeof v === typeof fallback ? v : fallback) as T
+    return (typeof v === typeof fallback ? v : fallback) as typeof fallback
   }
   const thresholds = (): Thresholds => ({ warn: setting('warnThreshold', 80), danger: setting('dangerThreshold', 95) })
+  const isCurrent = (acc: AccountState): boolean => states.get(acc.info.id) === acc
 
-  const schedule = (acc: AccountState, ms: number): void => {
+  const tell = (): void => { ctx?.changed(); deps.feed?.changed() }
+  deps.feed?.explainedBy((id) => (ctx === null ? 'meter-off' : gapOf(states.get(id), deps.usage)))
+
+  const cancel = (acc: AccountState): void => {
     if (acc.timer !== null) clearT(acc.timer)
+    acc.timer = null
+  }
+  const scheduleNext = (acc: AccountState): void => {
+    if (ctx !== null && isCurrent(acc)) schedule(acc, pollDelayMs(acc.limits, setting) + acc.backoffMs)
+  }
+  const schedule = (acc: AccountState, ms: number): void => {
+    cancel(acc)
     acc.timer = setT(() => {
       acc.timer = null
-      void refresh(acc).finally(() => {
-        if (ctx !== null && states.get(acc.info.id) === acc) schedule(acc, pollDelayMs(acc.limits, setting) + acc.backoffMs)
-      })
-    }, ms)
+      void refresh(acc).finally(() => { scheduleNext(acc) })
+    }, politeDelayMs(acc, ms, now().getTime()))
   }
 
   const refreshOnce = async (acc: AccountState): Promise<void> => {
-    // Before anything that touches a credential, the network or the Keychain: the user's answer.
-    if (deps.consent.proof() === undefined) return
+    if (!deps.usage.found() || !deps.usage.allowed()) return
     busyCount++
-    ctx?.changed()
+    tell()
     try {
       try {
         stats = await aggregator.compute()
@@ -266,15 +147,14 @@ export function createClaudeUsagePlugin(deps: ClaudeUsageDeps): StatusBarPlugin 
         // Keep the last totals; the hover says when they were computed.
         log.warn('usage', 'could not total local usage', { error: errorMessage(e) })
       }
-      // Asked for again here, not carried over from the check above: an answer given while the
-      // transcripts were being totalled must stop the read, not follow it.
-      const consent = deps.consent.proof()
-      if (consent === undefined) return
-      await pollLimits(acc, consent, deps, accounts, { now, setting })
-      feedLimitHits(deps.feed, acc, shown(acc))
+      // Switched off while the transcripts were being totalled: nothing is started for nobody.
+      if (ctx === null || !isCurrent(acc)) return
+      acc.askedAtMs = now().getTime()
+      await pollLimits(acc, { source: deps.usage, feed: deps.feed, setting, isCurrent: () => isCurrent(acc) })
+      if (isCurrent(acc)) feedLimitHits(deps.feed, acc, shown(acc))
     } finally {
       busyCount--
-      ctx?.changed()
+      tell()
     }
   }
 
@@ -284,77 +164,72 @@ export function createClaudeUsagePlugin(deps: ClaudeUsageDeps): StatusBarPlugin 
     return acc.inFlight
   }
 
-  /** Main always; an added account once it is signed in (its `.claude.json` names an email). */
-  const polled = (): AccountInfo[] => accounts.list().accounts.filter((a) => a.isMain || a.email !== null)
+  /** Main always; an added account once it is signed in, by a login of its own or by a sign-in token. */
+  const polled = (): AccountInfo[] => accounts.list().accounts.filter((a) => a.isMain || a.email !== null || a.signIn !== null)
 
   const syncAccounts = (): void => {
     const wanted = polled()
     for (const [id, acc] of states) {
       if (wanted.some((a) => a.id === id)) continue
-      if (acc.timer !== null) clearT(acc.timer)
+      cancel(acc)
       states.delete(id)
     }
     for (const info of wanted) {
       const existing = states.get(info.id)
-      if (existing !== undefined) { existing.info = info; continue }
-      const acc: AccountState = { info, timer: null, limits: undefined, error: undefined, signedOut: false, backoffMs: 0, inFlight: null }
+      if (existing !== undefined && sameSignIn(existing.info, info)) { existing.info = info; continue }
+      // Another login's limits are not this one's.
+      if (existing !== undefined) { cancel(existing); deps.feed?.record(info.id, undefined) }
+      const acc = newAccountState(info, existing?.askedAtMs)
       states.set(info.id, acc)
       if (ctx !== null) schedule(acc, 0)
     }
-    ctx?.changed()
+    tell()
   }
 
   const shown = (acc: AccountState): Shown => shownLimits(acc, aggregator.limitHits(), accounts, now().getTime())
 
   const eachState = (fn: (acc: AccountState) => void): void => { for (const acc of states.values()) fn(acc) }
+  const pollAgain = (): void => {
+    tell()
+    eachState((acc) => { acc.backoffMs = 0; schedule(acc, 0) })
+  }
 
   return {
     ...IDENTITY,
     start(c) {
       ctx = c
-      // Switched back on after declining: ask again, as the prompt promised.
-      if (deps.consent.state() === 'declined') deps.consent.reset()
       syncAccounts()
       eachState((acc) => { schedule(acc, 0) })
-      offs.push(accounts.onChanged(syncAccounts))
-      if (deps.feed !== undefined) offs.push(hearReports(deps.feed, states, () => ctx?.changed()))
-    },
-    answerConsent(allow) {
-      if (allow) {
-        deps.consent.grant()
-        eachState((acc) => { acc.backoffMs = 0; schedule(acc, 0) })
-      } else {
-        deps.consent.decline()
-      }
-      ctx?.changed()
+      offs.push(accounts.onChanged(syncAccounts), deps.usage.onAllowedChanged(pollAgain))
+      if (deps.feed !== undefined) offs.push(hearReports(deps.feed, states, () => tell()))
     },
     stop() {
       ctx = null
       for (const off of offs.splice(0)) off()
-      eachState((acc) => { if (acc.timer !== null) clearT(acc.timer); acc.timer = null })
+      eachState(cancel)
+      tell()
     },
-    settingsChanged() {
-      ctx?.changed()
-      eachState((acc) => { acc.backoffMs = 0; schedule(acc, 0) })
-    },
+    settingsChanged: pollAgain,
     refresh: async () => {
       eachState((acc) => { acc.backoffMs = 0 })
       await Promise.all([...states.values()].map(async (acc) => {
         await refresh(acc)
-        if (ctx !== null && states.get(acc.info.id) === acc) schedule(acc, pollDelayMs(acc.limits, setting) + acc.backoffMs)
+        scheduleNext(acc)
       }))
     },
     items() {
-      if (deps.consent.state() !== 'granted') {
-        return [CONSENT_ITEM]
-      }
+      const found = deps.usage.found()
+      if (!deps.usage.allowed()) return found ? [HELD_ITEM] : []
       return accountItems([...states.values()], {
-        several: accounts.list().accounts.length > 1, stats, nowMs: now().getTime(), thresholds: thresholds(), busy: busyCount > 0, shown,
+        found, several: accounts.list().accounts.length > 1, stats, nowMs: now().getTime(), thresholds: thresholds(), busy: busyCount > 0, shown,
       })
     },
     async panel(itemId) {
       const acc = [...states.values()].find((a) => usageItemId(a.info.id) === itemId) ?? states.get(MAIN_ACCOUNT_ID)
-      return dashboard({ limits: acc === undefined ? undefined : shown(acc).limits, stats: stats ?? (await aggregator.compute()), error: acc?.error, thresholds: thresholds() })
+      return dashboard({
+        limits: acc === undefined ? undefined : shown(acc).limits, stats: stats ?? (await aggregator.compute()),
+        error: acc?.problem?.text, thresholds: thresholds(),
+      })
     },
   }
 }

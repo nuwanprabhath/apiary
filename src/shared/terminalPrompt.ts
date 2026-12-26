@@ -1,9 +1,8 @@
+import { CANCEL_KEY, questionPart } from './claudeMessageBox'
 import { OPTION, QUOTE_BAR, readTerminalQuestion, type TerminalQuestion } from './terminalQuestion'
 
 /** How far up from the bottom a choice box can start: a tool's description and a wrapped option or two. */
 const TAIL_LINES = 40
-/** Every choice Claude Code draws ends with this footer; its case changed (`Esc to cancel` on 2.1.277, `esc to cancel` on 2.1.351). */
-const CANCEL_FOOTER = /\besc to cancel\b/i
 const BOX_RULE = /^\s*[─━]{8,}\s*$/
 const CURSOR = /^\s*❯\s*(.+?)\s*$/
 /** Lines of the box above its question kept as context: what the tool will do. */
@@ -43,7 +42,7 @@ function optionsOf(lines: string[]): { options: TerminalQuestion['options']; fir
 function readChoiceBox(screen: string): TerminalQuestion | null {
   const lines = screen.split('\n').map((l) => l.replace(/\s+$/, '')).filter((l) => l.trim() !== '').slice(-TAIL_LINES)
   let footer = -1
-  lines.forEach((l, i) => { if (CANCEL_FOOTER.test(l) && !OPTION.test(l)) footer = i })
+  lines.forEach((l, i) => { if (CANCEL_KEY.test(l) && !OPTION.test(l)) footer = i })
   if (footer === -1) return null
   let top = 0
   for (let i = footer - 1; i >= 0; i--) if (BOX_RULE.test(lines[i] ?? '')) { top = i + 1; break }
@@ -59,8 +58,10 @@ function readChoiceBox(screen: string): TerminalQuestion | null {
 
 /**
  * What Claude is waiting on in a terminal, read off its screen: an AskUserQuestion picker, or any
- * other choice box. Null when the screen shows none. The session's file has neither until it is answered.
+ * other choice box. Null when none is open. The session's file has neither until it is answered.
+ * Whether one is open is `explainActivity`'s to say, which counts every box read here.
  */
 export function readTerminalPrompt(screen: string): TerminalQuestion | null {
-  return readTerminalQuestion(screen) ?? readChoiceBox(screen)
+  const part = questionPart(screen)
+  return readTerminalQuestion(part) ?? readChoiceBox(part)
 }

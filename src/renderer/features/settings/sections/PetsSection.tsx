@@ -7,7 +7,9 @@ import { windowNumber } from '../../../state/windowParams'
 import { TrashIcon } from '../../../ui/icons'
 import { PET_MODEL_LABELS } from '../../../ui/modelLabels'
 import { SettingGroup, SettingRow, SwitchBox } from '../../../ui/SettingRows'
+import { HelperNotice } from '../../../ui/HelperNotice'
 import { CheckboxSetting } from '../fields/CheckboxSetting'
+import { DESIGNER } from '../agentPages'
 import { usePetCommands, usePetsSwitch } from '../controls/petsSwitch'
 import { useHeldText } from '../openEdits'
 
@@ -35,6 +37,7 @@ export function PetsSection(): JSX.Element {
 
   return (
     <div className="settings-groups" data-testid="pets-section">
+      <HelperNotice kind="utility" />
       <SettingGroup>
         <CheckboxSetting
           {...toggle}
@@ -70,7 +73,7 @@ export function PetsSection(): JSX.Element {
           <SettingGroup>
             <SettingRow
               label={<label htmlFor="pet-describe">Hatch a new pet</label>}
-              help="Describe how it looks and what it is like, or let Claude surprise you."
+              help={`Describe how it looks and what it is like, or let ${DESIGNER} surprise you.`}
             >
               <textarea
                 id="pet-describe"
@@ -89,7 +92,7 @@ export function PetsSection(): JSX.Element {
               <div className="theme-actions">
                 {busy ? (
                   <>
-                    <span className="theme-busy" data-testid="pet-generating"><span className="spinner-dot" /> Claude is designing your pet…</span>
+                    <span className="theme-busy" data-testid="pet-generating"><span className="spinner-dot" /> {DESIGNER} is designing your pet…</span>
                     <button className="btn quiet small" data-testid="pet-generate-cancel" onClick={() => { cancelPetGeneration() }}>Cancel</button>
                   </>
                 ) : (

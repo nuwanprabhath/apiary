@@ -9,13 +9,13 @@ instead:
 
 - `npm run lint` runs everything below.
 - `eslint/sanctioned.js` defines the `apiary/*` rules: one sanctioned way to do each thing.
-- `.dependency-cruiser.cjs` enforces layer direction (`npm run lint:arch`).
+- `config/lint/.dependency-cruiser.cjs` enforces layer direction (`npm run lint:arch`).
 - `scripts/knip-ratchet.mjs` blocks new dead code (`npm run lint:dead`).
 - `tests/unit/architecture/` holds the architecture tests.
 - `scripts/check-doc-refs.mjs` fails when a doc names a path, symbol or link that no longer exists.
 
-The lint baselines (`eslint-suppressions.json`, `stylelint-suppressions.json`,
-`.dependency-cruiser-known-violations.json`, `.knip-baseline.json`) are empty and a test keeps
+The lint baselines (`config/lint/eslint-suppressions.json`, `config/lint/stylelint-suppressions.json`,
+`config/lint/.dependency-cruiser-known-violations.json`, `config/lint/.knip-baseline.json`) are empty and a test keeps
 them so; the architecture tests' allowlists hold reasoned exceptions and only shrink. Fix the
 code; do not add an entry.
 

@@ -8,14 +8,16 @@
  */
 import type { ApiaryApi, AppSettingsPayload, PluginInfoPayload } from '@shared/api'
 import type { PluginSettingValues } from '@shared/domain/plugins'
+import { withShownDefault } from '@shared/settings/providerOptions'
 import { machinePayload, mergePayload } from '@shared/settings/schema'
 import type { Env } from './state'
 import { residentStatuses } from './residents'
 import { proactiveSettingsChanged } from './proactive'
+import { providersStateOf } from './providers'
 
 type SettingsApi = Pick<ApiaryApi,
   | 'settingsGet' | 'settingsSet' | 'machineSettingsGet' | 'machineSettingsSet' | 'pluginList' | 'machinePluginList' | 'pluginBarItems' | 'pluginBarRefresh' | 'pluginRunAction'
-  | 'statusBarItems' | 'statusBarRefresh' | 'statusBarPanel' | 'statusBarConsent' | 'searchContent' | 'searchRebuild' | 'searchStatus'>
+  | 'statusBarItems' | 'statusBarRefresh' | 'statusBarPanel' | 'searchContent' | 'searchRebuild' | 'searchStatus'>
 
 /** A plugin's settings with its declared defaults filled in; a value of the wrong type is as good as absent. */
 function withDefaults(fields: PluginInfoPayload['fields'], values: PluginSettingValues | undefined): PluginSettingValues {
@@ -60,7 +62,11 @@ export function settingsApi(env: Env): SettingsApi {
     const { merged } = mergePayload(state.settings, incoming, { knownPluginIds: known, isAbsolutePath: (p) => p.startsWith('/') })
     const residentsBefore = JSON.stringify(residentStatuses(state))
     const proactiveBefore = state.settings.proactive
-    state.settings = merged
+    const providersBefore = JSON.stringify(providersStateOf(state))
+    state.settings = withShownDefault(merged)
+    // Main announces providers only when what the windows show of them changed.
+    const providers = providersStateOf(state)
+    if (JSON.stringify(providers) !== providersBefore) emit('providersChanged', providers)
     proactiveSettingsChanged(env, proactiveBefore)
     // Main's ResidentService follows the setting and says so when a status changed (a rename, an enable).
     if (JSON.stringify(residentStatuses(state)) !== residentsBefore) emit('residentsChanged', residentStatuses(state))
@@ -74,6 +80,7 @@ export function settingsApi(env: Env): SettingsApi {
     // Switching a plugin off changes what every open bar should show, and nothing else would tell the windows.
     emit('pluginsChanged')
     emit('machineSettingsChanged')
+    emit('localSettingsChanged')
     if (statusBarChanged) emit('statusBarChanged')
     if (merged.autoImportAll && !wasAutoImporting) {
       for (const s of state.sessions) state.imported.add(s.sessionId)
@@ -111,17 +118,6 @@ export function settingsApi(env: Env): SettingsApi {
     // A running plugin that refreshes tells every window its items may have changed.
     statusBarRefresh: async (pluginId) => { if (running(pluginId)) emit('statusBarChanged') },
     statusBarPanel: async (pluginId) => (running(pluginId) ? state.statusBarPanel : null),
-    // The answer goes to a running plugin that asked; one that did not ask ignores it. Allowed: the
-    // question is gone (what replaces it is the plugin's business, set by the test). Declined: the
-    // plugin is switched off.
-    statusBarConsent: async (pluginId, allow) => {
-      if (!running(pluginId) || !state.statusBar.some((i) => i.pluginId === pluginId && i.action.kind === 'consent')) return
-      state.statusBar = state.statusBar.filter((i) => i.pluginId !== pluginId)
-      emit('statusBarChanged')
-      if (allow) return
-      state.plugins = state.plugins.map((p) => (p.id === pluginId ? { ...p, enabled: false } : p))
-      emit('pluginsChanged')
-    },
 
     searchContent: async (query) => {
       const { searchChatContent, searchSessionNotes } = state.settings

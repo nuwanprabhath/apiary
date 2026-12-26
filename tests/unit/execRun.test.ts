@@ -41,6 +41,22 @@ describe('createExec', () => {
     )).rejects.toThrow()
   })
 
+  it('says a command timed out, and after how long', async () => {
+    const exec = createExec({ timeoutMs: 50 })
+    await expect(exec(
+      process.execPath,
+      ['-e', 'setTimeout(() => {}, 5000)'],
+      process.cwd(),
+    )).rejects.toThrow(/^timed out after 0\.05 s/)
+  })
+
+  it('does not call too much output a timeout', async () => {
+    const exec = createExec({ maxBuffer: 10, timeoutMs: 60_000 })
+    const failure = exec(process.execPath, ['-e', 'process.stdout.write("x".repeat(100))'], process.cwd())
+    await expect(failure).rejects.toThrow()
+    await expect(failure).rejects.not.toThrow('timed out')
+  })
+
   it('ends a command that ignores SIGTERM at the timeout when given SIGKILL', async () => {
     const exec = createExec({ timeoutMs: 100, killSignal: 'SIGKILL' })
     const startedAt = Date.now()

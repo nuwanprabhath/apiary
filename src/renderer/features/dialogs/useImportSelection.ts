@@ -2,6 +2,9 @@ import { useMemo, useState } from 'react'
 import type { DiscoveredSession } from '@shared/api'
 import type { SessionId } from '@shared/domain/ids'
 
+/** What ticking a folder or "Select every session" reaches: a session the person removed waits for its own tick. */
+export const canPickTogether = (s: DiscoveredSession): boolean => !s.imported && !s.removed
+
 /** What the import dialog has ticked: sessions, and the folders marked for auto-import. */
 export function useImportSelection(filtered: DiscoveredSession[]) {
   const [picked, setPicked] = useState<Set<SessionId>>(() => new Set())
@@ -18,8 +21,7 @@ export function useImportSelection(filtered: DiscoveredSession[]) {
   const toggleGroup = (path: string, sessions: DiscoveredSession[], on: boolean): void => {
     const nextPicked = new Set(picked)
     const nextAuto = new Set(autoProjects)
-    for (const s of sessions) {
-      if (s.imported) continue
+    for (const s of sessions.filter(canPickTogether)) {
       if (on) nextPicked.add(s.sessionId)
       else nextPicked.delete(s.sessionId)
     }
@@ -30,11 +32,11 @@ export function useImportSelection(filtered: DiscoveredSession[]) {
   }
 
   /**
-   * Every session the dialog is currently showing that isn't already imported. Scoped to the
+   * Every session the dialog is currently showing that can be picked with others. Scoped to the
    * filtered list on purpose: with a search term typed in, "select all" means all of *these*,
    * which is the only reading that isn't a nasty surprise.
    */
-  const allSelectable = useMemo(() => filtered.filter((r) => !r.imported), [filtered])
+  const allSelectable = useMemo(() => filtered.filter(canPickTogether), [filtered])
   const allSelected = allSelectable.length > 0 && allSelectable.every((r) => picked.has(r.sessionId))
 
   const toggleAll = (on: boolean): void => {

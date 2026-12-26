@@ -109,6 +109,12 @@ export class LiveTerminal {
     }, { timeout: 60_000, interval: 100 })
   }
 
+  /** The folder-trust question a new folder gets, left unanswered. */
+  async trustQuestion(): Promise<string> {
+    await this.until((s) => /trust this folder[\s\S]*esc to cancel/i.test(s), 'the trust question')
+    return this.screen()
+  }
+
   /** Past the folder-trust question a new folder gets, if it asks. */
   async ready(): Promise<void> {
     await this.until((s) => /trust this folder|❯/.test(s), 'the prompt or the trust question')

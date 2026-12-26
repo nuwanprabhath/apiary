@@ -33,7 +33,7 @@ function linux(o: { printed?: string; code?: number; scopes?: Record<string, str
   return { isolation, calls, scores }
 }
 
-const inv = loginShellInvocation({ bin: 'claude', flags: ['--resume', 'abc'], positional: ['a $HOME prompt'] }, { shell: '/bin/bash', parentEnv: { PATH: '/usr/bin' } })
+const inv = loginShellInvocation({ bin: 'claude', flags: ['--resume', 'abc'], positional: ['a $HOME prompt'] }, { shell: '/bin/bash', parentEnv: { PATH: '/usr/bin' }, envRules: null })
 const owner = { kind: 'chat' as const, ref: '5f0c2a9e-1111-4222-8333-944455556666' }
 
 describe('process isolation', () => {
@@ -113,7 +113,7 @@ describe('spawnLoginShell with isolation', () => {
     await isolation.probe()
     let spawned: { file: string; args: string[] } | null = null
     const child = fakeChild(31)
-    const proc = spawnLoginShell({ command: { bin: 'claude', flags: [] }, cwd: '/', stdin: 'ignore', isolate: { isolation, owner } }, (file, args) => {
+    const proc = spawnLoginShell({ command: { bin: 'claude', flags: [] }, cwd: '/', stdin: 'ignore', envRules: null, isolate: { isolation, owner } }, (file, args) => {
       spawned = { file, args }
       return child
     })
@@ -125,7 +125,7 @@ describe('spawnLoginShell with isolation', () => {
   it("its own stop's SIGKILL is not a kill from outside", async () => {
     const iso = unscopedIsolation()
     const child = fakeChild(32)
-    const proc = spawnLoginShell({ command: { bin: 'claude', flags: [] }, cwd: '/', stdin: 'ignore', isolate: { isolation: iso, owner } }, () => child)
+    const proc = spawnLoginShell({ command: { bin: 'claude', flags: [] }, cwd: '/', stdin: 'ignore', envRules: null, isolate: { isolation: iso, owner } }, () => child)
     proc.signal('SIGKILL')
     child.die(null, 'SIGKILL')
     expect((await proc.exited).cause).toBeNull()

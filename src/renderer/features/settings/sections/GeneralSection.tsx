@@ -4,7 +4,6 @@ import { CheckboxSetting } from '../fields/CheckboxSetting'
 import { RemoteAccessSetting } from './RemoteAccessSetting'
 import { isLinux } from '../../../ui/platform'
 import { OpenAtLoginSetting } from './OpenAtLoginSetting'
-import { AutoContinueSetting } from './AutoContinueSetting'
 import { type DraftEdit, draftSwitch } from '../controls/draftFields'
 import { ProofingLanguageSelect } from '../controls/ProofingLanguageSelect'
 
@@ -13,27 +12,6 @@ export function GeneralSection(
 ): JSX.Element {
   return (
     <>
-      <SettingGroup title="Claude">
-        <SettingRow
-          label={<label htmlFor="claude-bin">Path to the claude binary</label>}
-          help={(
-            <>
-              Set this only if resuming fails with &quot;claude: command not found&quot;. Run <code>which claude</code> in
-              your shell to find it.
-            </>
-          )}
-        >
-          <input
-            className="search"
-            data-testid="claude-bin-input"
-            id="claude-bin"
-            placeholder="Leave empty to use PATH"
-            value={draft.claudeBin ?? ''}
-            onChange={(e) => { patch({ claudeBin: e.target.value }) }}
-          />
-        </SettingRow>
-      </SettingGroup>
-      <ChatGroup draft={draft} patch={patch} />
       {machineHost === null && <WindowsGroup draft={draft} patch={patch} />}
       {machineHost === null && <ComputerGroup draft={draft} patch={patch} />}
       <SettingGroup title="Remote access">
@@ -42,31 +20,6 @@ export function GeneralSection(
           : <RemoteAccessReadOnly host={machineHost} on={draft.remoteAccess} />}
       </SettingGroup>
     </>
-  )
-}
-
-function ChatGroup({ draft, patch }: DraftEdit): JSX.Element {
-  return (
-    <SettingGroup title="Chat">
-      <CheckboxSetting
-        {...draftSwitch('transcriptChat', { draft, patch })}
-        label="Run sessions as a chat, like the VS Code extension"
-        help="Messages sent from a session&apos;s Chat tab stream their replies there, and tools ask for permission there. A session runs as a chat or in its terminal, not both: opening its terminal stops the chat, and the conversation carries on where it was."
-        dependent={(
-          <CheckboxSetting
-            {...draftSwitch('newSessionsInChat', { draft, patch })}
-            label="Open new sessions in the chat"
-            help="A session started with + opens on its Chat tab instead of its terminal, and your first message starts it."
-          />
-        )}
-      />
-      <CheckboxSetting
-        {...draftSwitch('hideToolCallIo', { draft, patch })}
-        label="Hide tool calls in the chat"
-        help="Leaves out the boxes showing what Claude ran and what came back. This is where each Chat tab starts; its own &quot;Hide tool calls&quot; switch changes only what you are looking at."
-      />
-      <AutoContinueSetting draft={draft} patch={patch} />
-    </SettingGroup>
   )
 }
 

@@ -1,6 +1,5 @@
 import { isRecord } from '../guards'
 import type { Guard } from '../ipc/guards'
-import type { ProviderId } from './ids'
 
 /** Each automatic processing that strict mode holds until the user agrees to it. */
 export const PRIVACY_FEATURES = [
@@ -15,6 +14,9 @@ export const PRIVACY_FEATURES = [
   'presenceDetection',
   'learningFromActions',
   'helpersReadAntigravity',
+  'helpersReadCodex',
+  'helpersReadOpenCode',
+  'claudeUsage',
 ] as const
 export type PrivacyFeature = (typeof PRIVACY_FEATURES)[number]
 
@@ -101,12 +103,24 @@ export const PRIVACY_DISCLOSURES: Record<PrivacyFeature, PrivacyDisclosure> = {
     sends: 'the text and titles of your Antigravity sessions',
     when: 'when you ask Regent about them, when a resident checks on its own, and in background summaries',
   },
-}
-
-/** The consent Claude helpers need before they read a provider's sessions; null: they never may. */
-export const HELPERS_READ_CONSENT: Record<Exclude<ProviderId, 'claude'>, PrivacyFeature | null> = {
-  antigravity: 'helpersReadAntigravity',
-  codex: null,
+  helpersReadCodex: {
+    label: 'Claude helpers reading Codex chats',
+    recipient: 'Anthropic',
+    sends: 'the text and titles of your Codex sessions',
+    when: 'when you ask Regent about them, when a resident checks on its own, and in background summaries',
+  },
+  helpersReadOpenCode: {
+    label: 'Claude helpers reading OpenCode chats',
+    recipient: 'Anthropic',
+    sends: 'the text and titles of your OpenCode sessions',
+    when: 'when you ask Regent about them, when a resident checks on its own, and in background summaries',
+  },
+  claudeUsage: {
+    label: 'Claude usage meter',
+    recipient: 'Anthropic',
+    sends: "a request for your plan's usage limits, made by Claude Code with its own sign-in, which Apiary never reads",
+    when: 'every few minutes while the meter is on',
+  },
 }
 
 export const isPrivacyFeature: Guard<PrivacyFeature> = (v): v is PrivacyFeature =>
@@ -204,14 +218,11 @@ export function purgeFor(feature: PrivacyFeature): PurgeRequest | null {
   return null
 }
 
-export type UsageConsentAnswer = 'allowed' | 'denied' | 'unasked'
-
 export interface PrivacyStatus {
   strict: boolean
   consents: PrivacyConsents
   disclosures: Record<PrivacyFeature, PrivacyDisclosure>
   retentionDays: number
-  usageConsent: UsageConsentAnswer
   /** What privacy mode has refused since Apiary started and still refuses: why a feature is quiet. */
   held: PrivacyFeature[]
 }

@@ -24,13 +24,20 @@ export async function deskWorld() {
   const driverListeners = new Set<(e: SessionEvent) => void>()
   const permListeners = new Set<(id: string, r: ResidentPermissionRequest[]) => void>()
   const answers: { sessionId: string; requestId: string; decision: ChatDecision }[] = []
+  /** What answering a request does instead of taking the answer, by request id. */
+  const failing = new Map<string, () => unknown>()
   const residentAnswers: { id: string; requestId: string; allow: boolean }[] = []
   const interrupted: string[] = []
   const stopped: string[] = []
   const states = new Map<string, { title: string; status: string; since: number | null }>()
   const driver = {
     onEvent: (l: (e: SessionEvent) => void) => { driverListeners.add(l); return () => { driverListeners.delete(l) } },
-    answer: (sessionId: string, requestId: string, decision: ChatDecision) => { answers.push({ sessionId, requestId, decision }) },
+    answer: (sessionId: string, requestId: string, decision: ChatDecision) => {
+      const fail = failing.get(requestId)
+      if (fail !== undefined) return fail()
+      answers.push({ sessionId, requestId, decision })
+      return 'taken'
+    },
     interrupt: (id: string) => { interrupted.push(id) },
     stateOf: (id: string) => states.get(id) ?? { title: id, status: 'unknown', since: null },
   }
@@ -53,7 +60,12 @@ export async function deskWorld() {
     note: (id: string, o: { label: string; text: string; origin?: 'note' | 'slack' }) => { notes.push({ id, ...o }) },
     onRecovered: (l: (e: ResidentRecovered) => void) => { recoveredListeners.add(l); return () => { recoveredListeners.delete(l) } },
     onPermissions: (l: (id: string, r: ResidentPermissionRequest[]) => void) => { permListeners.add(l); return () => { permListeners.delete(l) } },
-    answerPermission: (id: string, requestId: string, allow: boolean) => { residentAnswers.push({ id, requestId, allow }) },
+    answerPermission: (id: string, requestId: string, allow: boolean) => {
+      const fail = failing.get(requestId)
+      if (fail !== undefined) return fail()
+      residentAnswers.push({ id, requestId, allow })
+      return true
+    },
     stop: (id: string) => { stopped.push(id) },
     restart: (id: string) => { restarted.push(id); return Promise.resolve() },
     onTurnEnded: (l: (e: { residentId: string; text: string; origin: string; loginRefused?: boolean }) => void) => { turnListeners.add(l); return () => { turnListeners.delete(l) } },
@@ -69,7 +81,7 @@ export async function deskWorld() {
   const realHandle = bridge.handle.bind(bridge)
   vi.spyOn(bridge, 'handle').mockImplementation((order, fn) => { handlers.push({ order, fn }); return realHandle(order, fn) })
   return {
-    slack, bridge, parts, withheld, regent, away, answers, residentAnswers, interrupted, stopped, restarted, states, notes, memoryState,
+    slack, bridge, parts, withheld, regent, away, answers, failing, residentAnswers, interrupted, stopped, restarted, states, notes, memoryState,
     turnEnded: (e: { residentId: string; text: string; origin: string; loginRefused?: boolean }) => { for (const l of [...turnListeners]) l(e) },
     refused: (e: ResidentRefused) => { for (const l of [...refusalListeners]) l(e) },
     kill: (k: DeskMemoryKill) => { for (const l of [...killListeners]) l(k) },

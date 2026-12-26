@@ -47,12 +47,14 @@ path.
   no web page: drive with `gitlabRemote`, `glabPath` and `sessionTitle`, and stub
   `shell.openExternal` in main so no browser opens (`features-1-91`). Resting the pointer on one
   opens its hover card ([references.md](references.md)).
-- A session a `claude` outside Apiary has open (another terminal, VS Code) is never opened a second
-  time unasked: `resume-button`, or sending a chat message, shows `conflict-dialog` ("This session is
-  already running", its pid) with `conflict-cancel`, `conflict-open` (Open anyway, in a terminal) and
-  `conflict-fork`. After a send, the draft stays in the box and an error notification says the message
-  was not sent; it stays up after the choice. Found from `<config root>/sessions/<pid>.json` checked
-  against `ps`, or `--resume <id>` in a claude's arguments (`src/main/claude/live/liveSessionDetector.ts`).
+- A session its agent has open outside Apiary (another terminal, VS Code), or by hand in a shell tab,
+  is never opened a second time unasked: `resume-button`, or sending a chat message, shows
+  `conflict-dialog` ("This session is already running", its pid) with `conflict-cancel`,
+  `conflict-open` (Open anyway, in a terminal) and `conflict-fork` (agents that can fork). After a
+  send, the draft stays in the box and an error notification says the message was not sent; it stays
+  up after the choice. Claude: found from `<config root>/sessions/<pid>.json` checked against `ps`, or
+  `--resume <id>` in its arguments (`src/main/claude/live/liveSessionDetector.ts`). Antigravity: from
+  `agy --conversation <id>`.
 - With a chat busy, Terminal waits for it: `resume-handoff` under the title, with
   `resume-handoff-now` and `resume-handoff-cancel`.
 - Several shells per session: `terminal-add`, the list `terminal-list-toggle` with a

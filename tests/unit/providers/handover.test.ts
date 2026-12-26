@@ -1,10 +1,10 @@
-import { appendFileSync, closeSync, mkdtempSync, openSync, rmSync, writeFileSync, writeSync } from 'node:fs'
+import fs, { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { HANDOVER_MAX_CHARS } from '@shared/domain/provider'
 import { CLOSING_LINE, draftHandover, FIRST_REQUEST_MAX_CHARS } from '../../../src/main/sessions/handover'
-import { fastestMs } from '../../fixtures/timing'
 
 let dir = ''
 beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'handover-')) })
@@ -98,17 +98,27 @@ describe('the handover draft', () => {
     expect(draftHandover(input(join(dir, 'none.jsonl')))).toEqual({ text: '', carried: null })
   })
 
-  it('takes under 200 ms on a 50 MB transcript', () => {
+  it('reads a large transcript once, and decodes none of its tool calls and output', () => {
     const path = join(dir, 'large.jsonl')
-    const fd = openSync(path, 'w')
-    writeSync(fd, said('user', 'THE-FIRST'))
     const block = [toolUse('t'), toolResult('t', 'z'.repeat(20_000)), said('assistant', 'w'.repeat(2000))].join('')
-    for (let size = 0; size < 50 * 1024 * 1024; size += block.length) writeSync(fd, block)
-    closeSync(fd)
-    appendFileSync(path, said('user', 'THE-LAST'))
-    let text = ''
-    expect(fastestMs(() => { text = draftHandover(input(path)).text })).toBeLessThan(200)
-    expect(text).toContain('THE-FIRST')
-    expect(text).toContain('THE-LAST')
-  }, 60_000)
+    writeFileSync(path, [said('user', 'THE-FIRST'), block.repeat(500), said('user', 'THE-LAST')].join(''))
+    const read = vi.spyOn(fs, 'readSync')
+    const parse = vi.spyOn(JSON, 'parse')
+    syncBuiltinESMExports()
+    try {
+      const { text } = draftHandover(input(path))
+      expect(text).toContain('THE-FIRST')
+      expect(text).toContain('THE-LAST')
+      // Once from its end, and one step at its start for the first request.
+      const bytesRead = read.mock.results.reduce((sum, r) => sum + Number(r.value), 0)
+      expect(bytesRead).toBeGreaterThan(statSync(path).size)
+      expect(bytesRead).toBeLessThan(statSync(path).size + 1024 * 1024)
+      // 500 answers, two requests, and the first request again.
+      expect(parse).toHaveBeenCalledTimes(503)
+    } finally {
+      read.mockRestore()
+      parse.mockRestore()
+      syncBuiltinESMExports()
+    }
+  })
 })

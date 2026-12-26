@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 4,
+  "claudeBin": "/opt/claude/bin/claude",
+  "autoImportAll": false,
+  "remoteAccess": false,
+  "remoteAccessPairing": false,
+  "autoImportIntervalMinutes": null,
+  "revealActiveInSidebar": true,
+  "systemTitleBar": false,
+  "linuxXWayland": false,
+  "autoContinue": false,
+  "openAtLogin": false,
+  "confirmCloseWindowWithTabs": true,
+  "transcriptChat": false,
+  "newSessionsInChat": false,
+  "searchChatContent": true,
+  "searchSessionNotes": true,
+  "recentSectionEnabled": true,
+  "recentSectionHours": 24,
+  "hideOldSessionsEnabled": false,
+  "hideOldSessionsDays": 30,
+  "terminalShortenPath": true,
+  "terminalPathSegments": 1,
+  "terminalMinimalPrompt": true,
+  "plugins": {},
+  "pluginSettings": {},
+  "updateAutomaticChecks": true,
+  "updateCheckIntervalHours": 6,
+  "updateAutoDownload": false,
+  "updateAllowPrerelease": false,
+  "updateResumeInterrupted": true,
+  "updateResumeAfterCrash": false,
+  "diagnosticsEnabled": false,
+  "logRetentionDays": 7,
+  "logMaxSizeMb": 20,
+  "proofingLanguage": "system",
+  "motion": "auto",
+  "busyAnimation": "spark",
+  "busyAnimationColor": "theme",
+  "residents": [],
+  "proactive": {
+    "enabled": false,
+    "shadow": true,
+    "workHours": {
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "start": "08:30",
+      "end": "17:00"
+    },
+    "quietHours": {
+      "start": "21:00",
+      "end": "06:30"
+    },
+    "awayDetection": {
+      "enabled": false,
+      "awayAfterMinutes": 30,
+      "lockCountsAsAway": true
+    },
+    "slackWhenAway": "important",
+    "slackOutsideHours": "important",
+    "unseenWaitMinutes": 15,
+    "groups": {
+      "nudgeSession": "ask",
+      "investigate": "ask",
+      "ciWrite": "ask",
+      "mrViaSession": "ask",
+      "startWork": "ask"
+    },
+    "rules": [],
+    "routines": [
+      {
+        "id": "situation-review",
+        "name": "Situation review",
+        "enabled": true,
+        "days": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "time": "08:30",
+        "instructions": "Review the goals and what they depend on. Say what is at risk and offer the natural next step.",
+        "builtin": "situationReview",
+        "allowsInvestigate": false
+      },
+      {
+        "id": "morning-triage",
+        "name": "Morning nightly triage",
+        "enabled": false,
+        "days": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "time": "06:00",
+        "deliverBy": "06:45",
+        "instructions": "Weekdays, deliver by the time set above. For each nightly schedule named here: <project and schedule ids>\n1. Still running: say so with an ETA and check back when it finishes (remind_me_at).\n2. Read its failures (its diagnose report, or a skill you name here).\n3. Passed on retry: one line. Offline or timeout flake: offer a retry and report the result.\n   Real regression: investigate the root cause in a worktree session per cluster, then ask whether to create MRs.\n4. A status page built from these runs (its schedule named here): if its last run failed, or is over 3 h old within work hours, offer to retry it.\n5. Send the morning brief.",
+        "builtin": "morningTriage",
+        "allowsInvestigate": true
+      }
+    ],
+    "reviewEveryMinutes": 60,
+    "maxAutonomousPerDay": 20,
+    "maxInvestigations": 3,
+    "nameUsersInSlack": false,
+    "desktopNotifications": true,
+    "offToday": null,
+    "away": null,
+    "statusCommands": []
+  },
+  "readOtherAccounts": false,
+  "gdprStrictMode": true,
+  "privacyConsents": {},
+  "dataRetentionDays": 30,
+  "providers": {
+    "claude": {
+      "enabled": true,
+      "binary": null,
+      "defaultModel": "opus"
+    },
+    "antigravity": {
+      "enabled": true,
+      "binary": "/opt/homebrew/bin/agy",
+      "defaultModel": "gemini-pro"
+    },
+    "codex": {
+      "enabled": false,
+      "binary": null,
+      "defaultModel": null
+    }
+  },
+  "defaultProvider": "antigravity",
+  "updateSkippedVersion": null,
+  "windowBounds": {
+    "x": 40,
+    "y": 30,
+    "width": 1280,
+    "height": 820
+  },
+  "claudeUsageConsent": "unknown"
+}

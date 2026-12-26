@@ -1,22 +1,26 @@
 /**
- * What each provider of sessions can do, and what crosses to the renderer about it. A capability is
- * declared per provider and surface; run time may only narrow it. One that nothing reads stops nobody,
- * so a new one comes with the code that asks it.
+ * What a provider of sessions can do, and what crosses to the renderer about it; each one's own answers
+ * are in `shared/providers/`. A capability is declared per provider and surface; run time may only narrow
+ * it. One that nothing reads stops nobody, so a new one comes with the code that asks it.
  */
 import { isRecord } from '../guards'
 import type { Guard } from '../ipc/guards'
 import type { ChatEffort, ChatModelInfo, ChatPermissionMode } from './chat'
-import { isProviderId, PROVIDER_IDS, type ProviderId, type SessionId } from './ids'
+import { isProviderId, type ProviderId, type SessionId } from './ids'
 import type { NewSessionInfo } from './session'
 
 export interface TerminalCapabilities {
   fork: boolean
-  /** Apiary can type `/rename` into it. */
-  rename: boolean
   /** Playbooks and the escalate tool reach it. */
   playbooks: boolean
   /** Ctrl+Z needs the suspend warning. */
   suspendGuard: boolean
+  /** Apiary can type `/rename` into it. */
+  renameCommand: boolean
+  /** What is typed in its message box can be read from the screen, and so carried over to the chat box. */
+  readsTypedInput: boolean
+  /** What Apiary can type after `/model`; null when it has no such command. */
+  modelCommand: readonly string[] | null
 }
 
 export interface ChatCapabilities {
@@ -33,6 +37,7 @@ export interface ChatCapabilities {
 }
 
 export interface SessionCapabilities {
+  /** Its program can list the sessions it has. */
   import: boolean
   move: boolean
   /** Sent by an OS job with Apiary closed, only while it is open, or not at all. */
@@ -55,23 +60,28 @@ export interface ProviderCapabilities {
   chat: ChatCapabilities | null
   sessions: SessionCapabilities
   accounts: AccountCapabilities
-  /** Tool blocking, hooks and replay marks are proven: a proactive resident may run on it. */
+  /** Whether a session can be held to restrictions; one that has any is not started on `none`. */
+  policy: 'enforced' | 'none'
+  /** Hooks and replay marks are proven: Apiary's own work (a proactive resident, an investigation) may run on it. */
   residents: boolean
 }
 
-export type ProviderReadiness = 'ready' | 'off' | 'not-found' | 'signed-out' | 'not-available'
+/** `checking`: its program is being looked for. */
+export type ProviderReadiness = 'checking' | 'ready' | 'off' | 'not-found' | 'too-old' | 'signed-out' | 'not-available'
 /**
  * `signed-out` is only what was last seen: a person signs in in the program's own terminal, which
- * Apiary does not hear of, so it never stops a start.
+ * Apiary does not hear of, so it never stops a start. Nor does `checking`: a start finds out for itself.
  */
-export function canStart(readiness: ProviderReadiness): readiness is 'ready' | 'signed-out' {
-  return readiness === 'ready' || readiness === 'signed-out'
+export type StartableReadiness = 'checking' | 'ready' | 'signed-out'
+export function canStart(readiness: ProviderReadiness): readiness is StartableReadiness {
+  return readiness === 'checking' || readiness === 'ready' || readiness === 'signed-out'
 }
 
-/** Why a provider cannot be started, after its name. */
-export const NOT_READY_TEXT: Record<Exclude<ProviderReadiness, 'ready' | 'signed-out'>, string> = {
-  off: 'is switched off in Settings → Providers',
+/** Why a provider cannot be started, after its name. `notReadyText` in `shared/providers/` says where to put it right too. */
+export const NOT_READY_TEXT: Record<Exclude<ProviderReadiness, StartableReadiness>, string> = {
+  off: 'is switched off',
   'not-found': 'was not found',
+  'too-old': 'is too old. Update it, then press Check',
   'not-available': 'is not available',
 }
 
@@ -91,11 +101,18 @@ export interface ProvidersState {
   providers: readonly ProviderInfo[]
 }
 
-/** Providers a person can switch on. One is added only once all its parts are complete. */
-export const RELEASED_PROVIDERS: readonly ProviderId[] = ['claude', 'antigravity']
 /** Who runs themes, pets, summaries and `/btw`; and who runs the residents. */
 export const UTILITY_PROVIDER: ProviderId = 'claude'
 export const ASSISTANT_PROVIDER: ProviderId = 'claude'
+
+/**
+ * Why there is no reading of an agent's short limit: its meter is off, privacy mode holds it, there is no program to ask,
+ * one too old to say, nobody signed in, or it was asked and said nothing.
+ */
+export type UsageGap = 'meter-off' | 'held' | 'not-found' | 'too-old' | 'signed-out' | 'not-reported'
+
+/** Whose a session with no record of it is: one of the only agent there was before Apiary ran others. */
+export const UNRECORDED_PROVIDER: ProviderId = 'claude'
 
 /** How a new session starts. A missing field means the person's default. */
 export interface SessionStart {
@@ -110,8 +127,6 @@ export const isSessionStart: Guard<SessionStart> = (v): v is SessionStart =>
 export const HANDOVER_MAX_CHARS = 120_000
 /** Ends every note, so the new agent does not start work before the person speaks; the chat folds a note by it. */
 export const HANDOVER_CLOSING_LINE = 'Say in one or two sentences where things stand, then wait. Change nothing yet.'
-/** A chat's error when its agent has lost the conversation; the chat offers a new session for it. */
-export const CONVERSATION_GONE_TEXT = 'agy no longer has this conversation. Continue in a new session.'
 /** Shown on first opening a conversation Apiary never ran a chat for. */
 export const OUTSIDE_CONVERSATION_TEXT = 'Apiary cannot tell whether this is still open elsewhere. Using it in two places at once loses messages.'
 
@@ -161,66 +176,15 @@ export interface ProviderUsage {
   fetchedAtMs: number
 }
 
-export interface ProviderText {
-  /** In sentences and menus. */
-  label: string
-  /** On a badge; no vendor logo. */
-  badge: string
-  /** Who receives what is typed to it. */
-  recipient: string
-  /** Its program, as typed in a terminal. */
-  command: string
-}
-export const PROVIDER_TEXT: Record<ProviderId, ProviderText> = {
-  claude: { label: 'Claude', badge: 'CC', recipient: 'Anthropic', command: 'claude' },
-  antigravity: { label: 'Antigravity', badge: 'AG', recipient: 'Google', command: 'agy' },
-  codex: { label: 'Codex', badge: 'CX', recipient: 'OpenAI', command: 'codex' },
-}
+/** Why nothing can be started on a session of an agent only a newer Apiary knows. */
+export const UNKNOWN_AGENT_TEXT = 'This session is from an agent this Apiary does not know. Update Apiary to continue it.'
 
-const SWITCHED_TITLE = new RegExp(`^(?:${PROVIDER_IDS.map((id) => PROVIDER_TEXT[id].badge).join('|')}) to \\w\\w switch: `)
-/** The title of a chat a switch made. One that was switched before keeps only its own words. */
-export const switchedTitle = (from: ProviderId, to: ProviderId, title: string): string =>
-  `${PROVIDER_TEXT[from].badge} to ${PROVIDER_TEXT[to].badge} switch: ${title.replace(SWITCHED_TITLE, '')}`
-
-/** What a signed-out provider does when started. */
-export const signInAsk = (id: ProviderId): string => `${PROVIDER_TEXT[id].command} will ask you to sign in`
-
-const NO_ACCOUNTS: AccountCapabilities = { customConfigDir: false, signInToken: false, usageMeter: false, limitReset: false }
-
-export const PROVIDER_CAPABILITIES: Record<ProviderId, ProviderCapabilities> = {
-  claude: {
-    terminal: { fork: true, rename: true, playbooks: true, suspendGuard: true },
-    chat: {
-      fork: true, sendNow: true, permissionModes: ['auto', 'manual', 'acceptEdits', 'plan'],
-      efforts: ['low', 'medium', 'high', 'xhigh', 'max'], models: true,
-      mcpCard: true, aside: true, login: true, playbooks: true, reload: true,
-    },
-    sessions: { import: true, move: true, schedule: 'always', changeSurface: true },
-    accounts: { customConfigDir: true, signInToken: true, usageMeter: true, limitReset: true },
-    residents: true,
-  },
-  antigravity: {
-    terminal: { fork: false, rename: false, playbooks: false, suspendGuard: false },
-    chat: {
-      fork: false, sendNow: false, permissionModes: ['auto', 'manual', 'acceptEdits', 'plan'],
-      efforts: ['low', 'medium', 'high', 'xhigh'], models: true,
-      mcpCard: false, aside: false, login: false, playbooks: false, reload: true,
-    },
-    sessions: { import: true, move: false, schedule: 'while-open', changeSurface: true },
-    accounts: { ...NO_ACCOUNTS, usageMeter: true },
-    residents: false,
-  },
-  codex: {
-    terminal: null,
-    chat: null,
-    sessions: { import: false, move: false, schedule: 'never', changeSurface: false },
-    accounts: NO_ACCOUNTS,
-    residents: false,
-  },
-}
-
-/** Whether a session of this provider can be forked, in a chat or a terminal. */
-export function canFork(provider: ProviderId): boolean {
-  const { chat, terminal } = PROVIDER_CAPABILITIES[provider]
-  return chat?.fork === true || terminal?.fork === true
+/** An agent nothing can be done with here. */
+export const CAN_NOTHING: ProviderCapabilities = {
+  terminal: null,
+  chat: null,
+  sessions: { import: false, move: false, schedule: 'never', changeSurface: false },
+  accounts: { customConfigDir: false, signInToken: false, usageMeter: false, limitReset: false },
+  policy: 'none',
+  residents: false,
 }

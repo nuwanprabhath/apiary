@@ -87,6 +87,6 @@
   {
     "key": "settingsSet",
     "validator": "mergeSettingsPayload",
-    "reason": "claudeBin is the only path-valued setting; mergeSettingsPayload keeps it only when null or an absolute path of at most 4096 chars, else retains the current value"
+    "reason": "a provider's program (providers.<id>.binary) is the only path-valued setting; cleanProviderPrefs keeps it only when it is an absolute path of at most 4096 chars, else stores null"
   }
 ]

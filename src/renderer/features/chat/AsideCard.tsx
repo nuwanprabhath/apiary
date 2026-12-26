@@ -1,9 +1,10 @@
-import { type JSX, type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react'
+import { type JSX, type KeyboardEvent, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { SessionId } from '@shared/domain/ids'
-import { askAside, clearAside, closeAside, useAsideThread, type AsideTurn } from '../../state/chatAside'
+import { askAside, askedAsides, clearAside, closeAside, useAsideThread, type AsideTurn } from '../../state/chatAside'
 import { TrashIcon } from '../../ui/icons'
 import { focusAskedFor } from '../../ui/focusUnlessTyping'
 import { MarkdownText } from '../../ui/message/MarkdownText'
+import { useSentHistory } from '../../ui/useSentHistory'
 import { AgentBusyGlyph } from './AgentBusyGlyph'
 
 function Turn({ turn }: { turn: AsideTurn }): JSX.Element {
@@ -28,11 +29,13 @@ function Turn({ turn }: { turn: AsideTurn }): JSX.Element {
  * A session's side questions (`/btw`): a thread over the message box, with a box of its own for
  * follow-ups, so a question about an answer stays in the thread instead of reaching the chat. It is
  * not part of the conversation; Claude's main turn goes on underneath. `/btw` alone brings it back as
- * it was left. Escape (inside it) or × puts it away; the bin clears the thread.
+ * it was left. Escape (inside it) or × puts it away; the bin clears the thread. Up and Down in its box
+ * recall what was asked in the thread, as in the main message box (`useSentHistory`).
  */
 export function AsideCard({ sessionId }: { sessionId: SessionId }): JSX.Element | null {
   const thread = useAsideThread(sessionId)
   const [draft, setDraft] = useState('')
+  const history = useSentHistory(useCallback(() => Promise.resolve(askedAsides(sessionId)), [sessionId]), setDraft)
   const listRef = useRef<HTMLDivElement | null>(null)
   const turns = thread?.turns ?? []
   const last = turns.at(-1)
@@ -50,9 +53,11 @@ export function AsideCard({ sessionId }: { sessionId: SessionId }): JSX.Element 
     const question = draft.trim()
     if (question === '' || asking) return
     askAside(sessionId, question)
+    history.edited()
     setDraft('')
   }
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
+    if (history.onKey(e)) { e.preventDefault(); return }
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() }
   }
 
@@ -103,7 +108,7 @@ export function AsideCard({ sessionId }: { sessionId: SessionId }): JSX.Element 
           value={draft}
           placeholder={turns.length === 0 ? 'Ask a side question' : 'Ask a follow-up'}
           aria-label="Side question"
-          onChange={(e) => { setDraft(e.target.value) }}
+          onChange={(e) => { history.edited(); setDraft(e.target.value) }}
           onKeyDown={onKeyDown}
         />
         <button

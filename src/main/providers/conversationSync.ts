@@ -5,7 +5,7 @@
  * every method does nothing for it.
  */
 import type { ProviderId, PtyId, SessionId } from '@shared/domain/ids'
-import { PROVIDER_TEXT } from '@shared/domain/provider'
+import { PROVIDERS } from '@shared/providers'
 import { errorMessage } from '@shared/errors'
 import { within } from '@shared/within'
 import { log } from '../log/logger'
@@ -19,7 +19,7 @@ export interface SyncRow {
 }
 
 export interface ConversationSyncDeps {
-  registry: Pick<ProviderRegistry, 'all' | 'isEnabled' | 'ofSession'>
+  registry: Pick<ProviderRegistry, 'all' | 'capabilities' | 'isEnabled' | 'ofSession'>
   journalOf: (provider: ProviderId) => SessionJournal | null
   rows: {
     get: (id: SessionId) => SyncRow | null
@@ -61,11 +61,15 @@ interface NewTerminal {
 
 type Listing = ProviderAdapter & { conversations: NonNullable<ProviderAdapter['conversations']> }
 
-const listsConversations = (a: ProviderAdapter): a is Listing => a.id !== 'claude' && a.conversations !== null
+const listsConversations = (a: ProviderAdapter): a is Listing => a.conversations !== null
 
 export class ConversationSync {
   private readonly unmatched = new Map<PtyId, NewTerminal>()
   private readonly matched = new Map<PtyId, SessionId>()
+  /** Sessions Apiary named before their terminal started: known from then on, so no other new terminal is on one. */
+  private readonly named = new Set<SessionId>()
+  /** Sessions a terminal of Apiary's has had in this run. */
+  private readonly ranIn = new Set<SessionId>()
   /** The load running per session; `stopped` says its result must not be written. */
   private readonly loads = new Map<SessionId, { done: Promise<void>; stopped: boolean }>()
   /** Conversations read while a terminal had them; a later look shows that text at once and reads the rest behind it. */
@@ -87,24 +91,29 @@ export class ConversationSync {
   }
 
   private async discoverNow(): Promise<boolean> {
-    let created = false
+    const created: { provider: ProviderId; sessionId: SessionId }[] = []
     for (const adapter of this.deps.registry.all()) {
       if (!listsConversations(adapter) || !this.deps.registry.isEnabled(adapter.id)) continue
+      if (!this.deps.registry.capabilities(adapter.id).sessions.import) continue
       for (const conversation of await this.list(adapter) ?? []) {
         if (this.deps.rows.get(conversation.sessionId) !== null) continue
         try {
           await this.createJournal(adapter.id, conversation)
-          created = true
+          created.push({ provider: adapter.id, sessionId: conversation.sessionId })
         } catch (e) {
           log.warn('auto-import', 'could not add a conversation', { provider: adapter.id, sessionId: conversation.sessionId, error: errorMessage(e) })
         }
       }
     }
-    if (created) await this.deps.added()
-    return created
+    if (created.length === 0) return false
+    await this.deps.added()
+    for (const added of created) {
+      if (this.deps.rows.get(added.sessionId) === null) log.warn('auto-import', 'could not add a conversation', { ...added, error: 'a scan did not list it' })
+    }
+    return true
   }
 
-  /** The provider's list, or null when it could not be read. */
+  /** Null when it could not be read. */
   private async list(adapter: Listing): Promise<ListedConversation[] | null> {
     try {
       return await adapter.conversations.list()
@@ -121,10 +130,10 @@ export class ConversationSync {
     this.deps.engine.update(c.sessionId, { needsLoad: true })
   }
 
-  /** The adapter of a session this class looks after; null for Claude's. */
+  /** The adapter of a session this class looks after; null for Claude's, and for an agent this build does not know. */
   private adapterOf(id: SessionId): Listing | null {
     const adapter = this.deps.registry.ofSession(id)
-    return listsConversations(adapter) ? adapter : null
+    return adapter !== null && listsConversations(adapter) ? adapter : null
   }
 
   /** Loads the conversation's text into its journal, if it lacks some and no chat holds it. */
@@ -192,23 +201,36 @@ export class ConversationSync {
     return cwd !== null && cwd !== undefined && (cwd === t.cwd || this.deps.realFolder(cwd) === t.folder)
   }
 
+  /** It was begun here, so it cannot be the conversation of a new terminal that does not say which it is on. */
+  private begunHere(id: SessionId): boolean {
+    return this.named.has(id) || this.deps.surfaces.madeByChat(id)
+  }
+
   /** Its terminal, or a new terminal of the folder that may turn out to be on it. */
   private inTerminal(id: SessionId, cwd: string): boolean {
     const { surfaces } = this.deps
     if (surfaces.terminal(id)) return true
     for (const [ptyId, matched] of this.matched) if (matched === id && surfaces.alive(ptyId)) return true
     for (const [ptyId, t] of this.unmatched) {
-      if (surfaces.alive(ptyId) && !t.known.has(id) && !surfaces.madeByChat(id) && this.isIn(cwd, t)) return true
+      if (surfaces.alive(ptyId) && !t.known.has(id) && !this.begunHere(id) && this.isIn(cwd, t)) return true
     }
     return false
   }
 
   /** Before a new terminal's process starts: notes what it cannot be on. */
   terminalStarting(ptyId: PtyId, cwd: string, provider: ProviderId): void {
-    if (provider === 'claude') return
+    if (!this.deps.registry.all().filter(listsConversations).some((a) => a.id === provider)) return
     const place = { cwd, folder: this.deps.realFolder(cwd) }
     const known = this.deps.rows.of(provider).filter((s) => this.isIn(s.cwd, place)).map((s) => s.sessionId)
     this.unmatched.set(ptyId, { provider, ...place, startedAtMs: this.deps.now(), known: new Set(known) })
+  }
+
+  /** Before the process of a terminal on a session Apiary named (`ProviderLaunch.newSession`): lists it, with nothing said yet. */
+  async terminalNamed(sessionId: SessionId, cwd: string, provider: ProviderId): Promise<void> {
+    this.named.add(sessionId)
+    this.ranIn.add(sessionId)
+    await this.createJournal(provider, { sessionId, cwd, title: null, updatedAtMs: this.deps.now() })
+    await this.deps.added()
   }
 
   /** The session a new terminal was matched to, once Apiary has it: a window told sooner could not open it. */
@@ -221,7 +243,7 @@ export class ConversationSync {
     const { surfaces } = this.deps
     const id = c.sessionId
     return !t.known.has(id) && c.updatedAtMs >= t.startedAtMs && this.isIn(c.cwd, t)
-      && !surfaces.madeByChat(id) && ![...this.matched.values()].includes(id)
+      && !this.begunHere(id) && ![...this.matched.values()].includes(id)
       && (surfaces.opening(id) || (!surfaces.chat(id) && !surfaces.terminal(id)))
   }
 
@@ -242,6 +264,7 @@ export class ConversationSync {
     if (only !== undefined && others.length === 0) {
       this.unmatched.delete(ptyId)
       this.matched.set(ptyId, only.sessionId)
+      this.ranIn.add(only.sessionId)
       if (this.deps.rows.get(only.sessionId) === null) {
         await this.createJournal(terminal.provider, only)
         await this.deps.added()
@@ -265,14 +288,20 @@ export class ConversationSync {
       load.stopped = true
       await load.done.catch((e: unknown) => { log.warn('chat', 'a stopped load failed', { error: errorMessage(e) }) })
     }
+    const on = await this.newTerminalOn(id)
+    if (on !== null) throw new Error(`This conversation may be open in the ${PROVIDERS[on].text.label} terminal in this folder. Close that terminal first.`)
+  }
+
+  /** The provider of a new terminal that may turn out to be on the session; null when none may. */
+  async newTerminalOn(id: SessionId): Promise<ProviderId | null> {
+    if (this.adapterOf(id) === null) return null
     const cwd = this.deps.rows.get(id)?.cwd
     for (const [ptyId, t] of [...this.unmatched]) {
       if (!this.isIn(cwd, t)) continue
       const candidates = await this.settle(ptyId)
-      if (candidates === null ? !t.known.has(id) : candidates.has(id)) {
-        throw new Error(`This conversation may be open in the ${PROVIDER_TEXT[t.provider].label} terminal in this folder. Close that terminal first.`)
-      }
+      if (candidates === null ? !t.known.has(id) : candidates.has(id)) return t.provider
     }
+    return null
   }
 
   /** Whether text is on its way into the session's journal. */
@@ -280,10 +309,10 @@ export class ConversationSync {
     return this.loads.has(id)
   }
 
-  /** Removes a journal's text, keeping its session, whether or not the provider is switched on. */
-  async trim(id: SessionId, provider: ProviderId = this.deps.registry.ofSession(id).id): Promise<void> {
-    const journal = this.deps.journalOf(provider)
-    if (journal === null) return
+  /** Removes a journal's text, keeping its session, on or off; false when there is no journal to trim. */
+  async trim(id: SessionId, provider: ProviderId | null = this.deps.registry.ofSession(id)?.id ?? null): Promise<boolean> {
+    const journal = provider === null ? null : this.deps.journalOf(provider)
+    if (journal === null) return false
     const load = this.loads.get(id)
     if (load !== undefined) {
       // A load that finishes after this would put the text back.
@@ -292,10 +321,15 @@ export class ConversationSync {
     }
     this.readInTerminal.delete(id)
     await journal.trim(id)
+    return true
   }
 
   /** A terminal starts on a known session: what is typed there does not reach the journal. */
   markUsedInTerminal(id: SessionId): void {
-    if (this.adapterOf(id) !== null) this.deps.engine.update(id, { needsLoad: true })
+    if (this.adapterOf(id) === null) return
+    this.ranIn.add(id)
+    this.deps.engine.update(id, { needsLoad: true })
   }
+
+  ranInTerminal(id: SessionId): boolean { return this.ranIn.has(id) }
 }

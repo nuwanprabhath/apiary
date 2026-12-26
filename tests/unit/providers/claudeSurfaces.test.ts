@@ -8,22 +8,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { CHAT_MODELS, emptyChatState } from '@shared/domain/chat'
+import { CHAT_MODELS, emptyChatState, type ChatPermissionMode } from '@shared/domain/chat'
 import { PROVIDER_IDS, asPtyId, asSessionId, type ProviderId, type SessionId } from '@shared/domain/ids'
-import { PROVIDER_CAPABILITIES } from '@shared/domain/provider'
+import type { ProviderCapabilities } from '@shared/domain/provider'
+import { errorMessage } from '@shared/errors'
+import { PROVIDERS } from '@shared/providers'
 import { DEFAULT_PROVIDER_PREFS } from '@shared/settings/providers'
 import { ChatManager } from '../../../src/main/chat/chatManager'
 import { ChatService, type ChatServiceDeps } from '../../../src/main/chat/chatService'
 import { WorktreeResolver } from '../../../src/main/git/worktreeResolver'
 import { ConversationSync } from '../../../src/main/providers/conversationSync'
 import { ProviderRegistry } from '../../../src/main/providers/registry'
-import type { ChatEngine, ChatRequest, ProviderAdapter } from '../../../src/main/providers/types'
+import type { ChatEngine, ChatRequest, ChatSink, NewChatRequest, ProviderAdapter } from '../../../src/main/providers/types'
 import type { PtyManager, SpawnOptions } from '../../../src/main/pty/ptyManager'
 import type { LaunchPolicy } from '../../../src/main/pty/resumeCommand'
 import { SessionResolver } from '../../../src/main/sessions/sessionResolver'
 import type { SessionStore } from '../../../src/main/store/sessionStore'
 import { TerminalService } from '../../../src/main/terminals/terminalService'
 import { stubAccounts } from '../../fixtures/launchAccounts'
+import { runningNow, runs } from '../../fixtures/running'
 
 const SID = asSessionId('11111111-1111-4111-8111-111111111111')
 const MADE = asSessionId('22222222-2222-4222-8222-222222222222')
@@ -34,45 +37,62 @@ let dir = ''
 beforeEach(() => { dir = realpathSync(mkdtempSync(join(tmpdir(), 'apiary-surfaces-'))) })
 afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
 
-function engineFor(sessionId: SessionId, stopped: SessionId[]): ChatEngine & { sent: string[] } {
+function engineFor(sessionId: SessionId, stopped: SessionId[], gone: () => Promise<void>, exited: ChatSink['changed']): ChatEngine & { sent: string[]; modes: ChatPermissionMode[] } {
   let running = true
   const sent: string[] = []
+  const modes: ChatPermissionMode[] = []
   return {
-    sessionId, sent, pid: null,
+    sessionId, sent, modes, pid: null,
     get running() { return running },
     get current() { return { ...emptyChatState(sessionId, 'antigravity'), status: running ? 'idle' as const : 'exited' as const } },
     send: (text) => { sent.push(text) },
-    stop: async () => { running = false; stopped.push(sessionId) },
-  } as ChatEngine & { sent: string[] }
+    setPermissionMode: (mode) => { modes.push(mode) },
+    stop() {
+      if (running) {
+        running = false
+        stopped.push(sessionId)
+        exited(this.current)
+      }
+      return gone()
+    },
+  } as ChatEngine & { sent: string[]; modes: ChatPermissionMode[] }
 }
 
-interface World { policy?: LaunchPolicy; heldElsewhere?: boolean; rowFrom?: 'scan'; defaultModel?: string }
+interface World {
+  /** Resolves once a chat's program that was stopped has gone. */
+  gone?: Promise<void>
+  capabilities?: ProviderCapabilities; policy?: LaunchPolicy; outside?: boolean; rowFrom?: 'scan'; defaultModel?: string; defaultMode?: ChatPermissionMode
+}
 
 function world(over: World = {}) {
-  const requests: Array<Omit<ChatRequest, 'sessionId' | 'fresh' | 'forkOf'>> = []
+  const requests: Array<Omit<NewChatRequest, 'onNamed'>> = []
   const engines: Array<ReturnType<typeof engineFor>> = []
   const stopped: SessionId[] = []
-  const engine = (id: SessionId) => {
-    const made = engineFor(id, stopped)
+  const engine = (id: SessionId, sink: ChatSink) => {
+    const made = engineFor(id, stopped, () => over.gone ?? Promise.resolve(), (state) => { sink.changed(state) })
     engines.push(made)
     return made
   }
   const antigravity = {
-    id: 'antigravity', capabilities: PROVIDER_CAPABILITIES.antigravity, accounts: null,
+    id: 'antigravity', capabilities: over.capabilities ?? PROVIDERS.antigravity.capabilities, accounts: null,
     chat: {
-      open: (request: ChatRequest) => { requests.push(request); return engine(request.sessionId) },
-      create: async (request: Omit<ChatRequest, 'sessionId' | 'fresh' | 'forkOf'>) => { requests.push(request); return engine(MADE) },
+      open: (request: ChatRequest, sink: ChatSink) => { requests.push(request); return engine(request.sessionId, sink) },
+      create: async (request: NewChatRequest, sink: ChatSink) => { requests.push(request); request.onNamed?.(MADE); return engine(MADE, sink) },
     },
     launch: {
+      namesSession: false,
+      newSession: () => null,
       terminal: () => ({ command: { bin: 'agy', flags: [], positional: [] }, env: {} }),
-      heldElsewhere: async () => over.heldElsewhere === true,
     },
     conversations: { list: async () => [{ sessionId: SID, cwd: dir, title: null, updatedAtMs: 2000 }], load: async () => [] },
   } as unknown as ProviderAdapter
   const adapters = Object.fromEntries(PROVIDER_IDS.map((id) => [id, id === 'antigravity' ? antigravity : { id }])) as Record<ProviderId, ProviderAdapter>
   const providers = new ProviderRegistry({
     adapters,
-    settings: () => ({ claudeBin: null, providers: { ...DEFAULT_PROVIDER_PREFS, antigravity: { enabled: true, binary: null, defaultModel: over.defaultModel ?? null } }, defaultProvider: 'claude' }),
+    settings: () => ({
+      providers: { ...DEFAULT_PROVIDER_PREFS, antigravity: { enabled: true, binary: null, defaultModel: over.defaultModel ?? null } }, defaultProvider: 'claude',
+      providerOptions: over.defaultMode === undefined ? {} : { antigravity: { defaultMode: over.defaultMode } },
+    }),
     selectable: new Set(PROVIDER_IDS),
     providerOf: () => 'antigravity',
     changed: () => {},
@@ -113,13 +133,15 @@ function world(over: World = {}) {
   const terminals: TerminalService = new TerminalService({
     pty, store, resolver: new SessionResolver({ store, pty }), accounts: stubAccounts(), homeDir: dir, providers, conversations, launchPolicy,
     worktrees: new WorktreeResolver({ exec: async () => { throw new Error('not a git repository') } }),
-    playbooks: { prepare }, startChat: (cwd, provider) => chat.startIn(cwd, provider),
+    playbooks: { prepare }, startChat: (cwd, provider) => chat.startIn(cwd, provider), forkChat: async (parent) => (await chat.startFork(parent)).sessionId,
     chatOpening: (id) => chat.isOpening(id),
   })
+  const continued: SessionId[][] = []
   const chat: ChatService = new ChatService({
     chats, pty, store, providers, conversations, terminals, launchPolicy, playbooks: { prepare },
     resolver: { requireSession: () => ({ cwd: dir }), requireFolder: (path: string) => path, isKnownWorktree: () => false },
-    accounts: stubAccounts(), terminalsOn: () => [], elsewhere: async () => null, configRoot: dir,
+    continues: (...pair: SessionId[]) => { continued.push(pair) },
+    accounts: stubAccounts(), terminalsOn: () => [], running: { look: async () => runningNow(over.outside === true ? [runs(SID)] : []) }, configRoot: dir,
     scan: async () => { if (over.rowFrom === 'scan') rows.add(MADE) },
     attachments: { to: () => [] }, announce: () => {}, activityChanged: () => {},
   } as unknown as ChatServiceDeps)
@@ -131,7 +153,7 @@ function world(over: World = {}) {
     await conversations.settle(NEW_TERMINAL)
     expect(conversations.terminalSession(NEW_TERMINAL)).toBe(SID)
   }
-  return { providers, chat, chats, terminals, requests, engines, running, killed, spawned, prepare, imported, matchedTerminal, stopped }
+  return { providers, chat, chats, terminals, requests, engines, running, killed, spawned, prepare, imported, matchedTerminal, stopped, continued }
 }
 
 describe('one conversation, one surface, whoever the provider', () => {
@@ -168,12 +190,12 @@ describe('one conversation, one surface, whoever the provider', () => {
 
   it.each([
     ['restrictions it cannot enforce', { policy: POLICY }, 'cannot be held'],
-    ['a program Apiary did not start', { heldElsewhere: true }, 'outside Apiary'],
+    ['a program Apiary did not start', { outside: true }, 'outside Apiary'],
   ])('a start refused for %s ends nothing', async (_name, over, message) => {
-    const { chat, terminals, matchedTerminal, killed, requests, spawned } = world(over)
+    const { chat, matchedTerminal, killed, requests, spawned } = world(over)
     await matchedTerminal()
     await expect(chat.start(SID, { takeOver: true })).rejects.toThrow(message)
-    await expect(terminals.resume(SID)).rejects.toThrow(message)
+    await expect(chat.resumeInTerminal(SID)).rejects.toThrow(message)
     expect([killed, requests, spawned]).toEqual([[], [], []])
   })
 
@@ -181,10 +203,86 @@ describe('one conversation, one surface, whoever the provider', () => {
     const over: World = {}
     const { chat, chats, stopped } = world(over)
     await chat.start(SID, { takeOver: false })
-    over.heldElsewhere = true
-    await expect(chat.resumeInTerminal(SID)).rejects.toThrow('outside Apiary')
+    over.policy = POLICY
+    await expect(chat.resumeInTerminal(SID)).rejects.toThrow('cannot be held')
     expect(stopped).toEqual([])
     expect(chats.has(SID)).toBe(true)
+  })
+})
+
+describe('a chat and a terminal asked for while the last chat ends', () => {
+  /** A running chat whose program takes until `leave` to go once it is stopped. */
+  async function ending() {
+    let leave = (): void => {}
+    const w = world({ gone: new Promise<void>((resolve) => { leave = resolve }) })
+    await w.chat.start(SID, { takeOver: false })
+    return { ...w, leave: () => { leave() } }
+  }
+  /** The second start is refused while the program is still there, not made to wait for it. */
+  const refusedNow = async (asked: Promise<unknown>, words: string): Promise<void> => {
+    let said = 'nothing yet'
+    asked.then(() => { said = 'opened' }, (e: unknown) => { said = errorMessage(e) })
+    await vi.waitFor(() => { expect(said).toContain(words) })
+  }
+
+  it('the terminal came first: the chat is refused, and the terminal opens once the program has gone', async () => {
+    const { chat, leave, requests, spawned, stopped } = await ending()
+    const terminal = chat.resumeInTerminal(SID)
+    await vi.waitFor(() => { expect(stopped).toEqual([SID]) })
+    await refusedNow(chat.start(SID, { takeOver: true, person: true }), 'terminal is being opened')
+    expect(spawned).toEqual([])
+    leave()
+    await terminal
+    expect([requests.length, spawned.length]).toEqual([1, 1])
+  })
+
+  it.each([
+    ['the chat came first', (chat: ChatService) => { void chat.stop(SID); return chat.start(SID, { takeOver: false }) }],
+    ['the chat is being started again', (chat: ChatService) => chat.reload(SID, null)],
+  ])('%s: the terminal is refused, and the chat opens once the program has gone', async (_name, open) => {
+    const { chat, chats, leave, requests, spawned } = await ending()
+    const opened = open(chat)
+    await refusedNow(chat.resumeInTerminal(SID), 'chat is being opened')
+    leave()
+    await opened
+    expect([requests.length, spawned.length, chats.has(SID)]).toEqual([2, 0, true])
+  })
+
+  it('two windows that ask for the terminal get the one', async () => {
+    const { chat, leave, spawned } = await ending()
+    const both = [chat.resumeInTerminal(SID), chat.resumeInTerminal(SID)]
+    leave()
+    await Promise.all(both)
+    expect(spawned).toHaveLength(1)
+  })
+})
+
+describe('a program that said it cannot take a conversation to its other surface', () => {
+  const { capabilities } = PROVIDERS.antigravity
+  const stays = { capabilities: { ...capabilities, sessions: { ...capabilities.sessions, changeSurface: false } } }
+
+  it('its running chat is not ended for a terminal', async () => {
+    const { providers, chat, chats, stopped, spawned } = world()
+    await chat.start(SID, { takeOver: false })
+    providers.report('antigravity', stays)
+    await expect(chat.resumeInTerminal(SID)).rejects.toThrow('Antigravity cannot take a conversation from a chat to its terminal')
+    expect([stopped, spawned]).toEqual([[], []])
+    expect(chats.has(SID)).toBe(true)
+  })
+
+  it('its running terminal is not ended for a chat', async () => {
+    const { providers, chat, matchedTerminal, killed, requests } = world()
+    await matchedTerminal()
+    providers.report('antigravity', stays)
+    await expect(chat.start(SID, { takeOver: true })).rejects.toThrow('Antigravity cannot take a conversation from its terminal to a chat')
+    expect([killed, requests]).toEqual([[], []])
+  })
+
+  it('a conversation open nowhere still opens on either', async () => {
+    const { providers, chat, spawned } = world()
+    providers.report('antigravity', stays)
+    await chat.resumeInTerminal(SID)
+    expect(spawned).toHaveLength(1)
   })
 })
 
@@ -199,11 +297,37 @@ describe('a provider that picks its own ids', () => {
     expect(prepare).not.toHaveBeenCalled()
   })
 
-  it('is not sent another provider\'s model, and is sent any other', async () => {
-    const { chat, requests } = world()
-    await chat.startNew(dir, { provider: 'antigravity', model: CHAT_MODELS[1]?.value })
-    await chat.startNew(dir, { provider: 'antigravity', model: 'some-model-of-its-own' })
-    expect(requests.map((r) => r.options.model)).toEqual([undefined, 'some-model-of-its-own'])
+  it('makes a fork the same way, restricted as its parent is', async () => {
+    const { capabilities } = PROVIDERS.antigravity
+    if (capabilities.chat === null) throw new Error('no chat')
+    const forks: ProviderCapabilities = { ...capabilities, policy: 'enforced', chat: { ...capabilities.chat, fork: true } }
+    const { chat, chats, requests, continued, imported } = world({ rowFrom: 'scan', capabilities: forks, policy: POLICY })
+    expect((await chat.startFork(SID)).sessionId).toBe(MADE)
+    expect(requests).toMatchObject([{ cwd: dir, forkOf: SID, policy: POLICY }])
+    expect(requests[0]).not.toHaveProperty('sessionId')
+    expect(continued).toEqual([[SID, MADE]])
+    expect([chats.has(MADE), imported]).toEqual([true, [MADE]])
+  })
+
+  it('leaves a running chat alone when its program answers with that chat\'s conversation', async () => {
+    const { chat, chats, engines, stopped } = world({ rowFrom: 'scan' })
+    await chat.startNew(dir, { provider: 'antigravity' })
+    await expect(chat.startNew(dir, { provider: 'antigravity' })).rejects.toThrow('Antigravity gave the new chat the conversation of one that is running')
+    expect(stopped).toEqual([MADE])
+    expect([engines[0]?.running, chats.has(MADE)]).toEqual([true, true])
+  })
+
+  it('refuses another provider\'s model and effort before anything is made, and is sent any other', async () => {
+    const { chat, requests, killed, running } = world()
+    await expect(chat.startNew(dir, { provider: 'antigravity', model: CHAT_MODELS[1]?.value })).rejects.toThrow('Antigravity does not have the model “opus”.')
+    await expect(chat.startNew(dir, { provider: 'antigravity', effort: 'max' })).rejects.toThrow('Antigravity does not have the effort “max”.')
+    // A terminal it would take over keeps running.
+    running.add(SID)
+    await expect(chat.start(SID, { takeOver: true, model: 'haiku' })).rejects.toThrow('Antigravity does not have the model “haiku”.')
+    expect([requests, killed]).toEqual([[], []])
+    running.clear()
+    await chat.startNew(dir, { provider: 'antigravity', model: 'some-model-of-its-own', effort: 'low' })
+    expect(requests.map((r) => [r.options.model, r.options.effort])).toEqual([['some-model-of-its-own', 'low']])
   })
 
   it('starts a new chat in its default model, and leaves an existing one its own', async () => {
@@ -224,6 +348,55 @@ describe('a provider that picks its own ids', () => {
     const { chat, requests } = world()
     await expect(chat.startNew(dir, { provider: 'antigravity', investigate: true })).rejects.toThrow('cannot run an investigation')
     expect(requests).toEqual([])
+  })
+})
+
+describe('the permission mode of a chat', () => {
+  const { capabilities } = PROVIDERS.antigravity
+  const chatPart = capabilities.chat
+  if (chatPart === null) throw new Error('no chat')
+  const restricted: World = { capabilities: { ...capabilities, policy: 'enforced', chat: { ...chatPart, fork: true } }, policy: POLICY }
+  const modes = (requests: ReturnType<typeof world>['requests']): unknown[] => requests.map((r) => r.options.permissionMode)
+
+  it('is the one picked for it, else the one chosen for its agent, else the agent\'s own', async () => {
+    const chosen = world({ defaultMode: 'plan' })
+    await chosen.chat.startNew(dir, { provider: 'antigravity', permissionMode: 'acceptEdits' })
+    expect(modes(chosen.requests)).toEqual(['acceptEdits'])
+    for (const [over, mode] of [[{ defaultMode: 'plan' }, 'plan'], [{}, undefined]] as const) {
+      const { chat, requests } = world(over)
+      await chat.startNew(dir, { provider: 'antigravity' })
+      await chat.start(SID, { takeOver: false })
+      expect(modes(requests)).toEqual([mode, mode])
+    }
+  })
+
+  it('is the chosen one for a fork too', async () => {
+    const { chat, requests } = world({ defaultMode: 'plan', capabilities: { ...capabilities, chat: { ...chatPart, fork: true } } })
+    await chat.startFork(SID)
+    expect(modes(requests)).toEqual(['plan'])
+  })
+
+  it('is never one the agent no longer has', async () => {
+    const { chat, requests } = world({ defaultMode: 'plan', capabilities: { ...capabilities, chat: { ...chatPart, permissionModes: ['manual', 'auto'] } } })
+    await chat.startNew(dir, { provider: 'antigravity' })
+    expect(modes(requests)).toEqual([undefined])
+  })
+
+  it('asks in a restricted session, whatever was chosen or picked', async () => {
+    const { chat, requests } = world({ ...restricted, defaultMode: 'auto' })
+    await chat.startFork(SID)
+    await chat.start(SID, { takeOver: false, permissionMode: 'acceptEdits' })
+    expect(modes(requests)).toEqual(['manual', 'manual'])
+  })
+
+  it('cannot be loosened while a restricted chat runs', async () => {
+    const { chat, engines } = world(restricted)
+    await chat.start(SID, { takeOver: false })
+    expect(() => { chat.setPermissionMode(SID, 'auto') }).toThrow('must ask before it acts')
+    expect(() => { chat.setPermissionMode(SID, 'acceptEdits') }).toThrow('must ask before it acts')
+    chat.setPermissionMode(SID, 'plan')
+    chat.setPermissionMode(SID, 'manual')
+    expect(engines[0]?.modes).toEqual(['plan', 'manual'])
   })
 })
 

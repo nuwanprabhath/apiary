@@ -3,6 +3,7 @@ import { SwitchBox } from '../../../ui/SettingRows'
 import { NumberInput } from '../fields/NumberSetting'
 import { PluginFieldInput } from '../fields/PluginField'
 import type { SettingControl, SettingEntry } from '../settingEntry'
+import { AgentControl } from './agentControls'
 import { ControlSlot } from './ControlSlot'
 import { draftNumber, draftSwitch, offeredOnWorkMachine } from './draftFields'
 import { OWN_CONTROLS, type SettingsView } from './ownControls'
@@ -45,6 +46,7 @@ export function ResultControl({ entry, view }: { entry: SettingEntry; view: Sett
   if (control === null) return null
   if ('switch' in control) return <DraftSwitch control={control} view={view} name={label} />
   if ('plugin' in control) return <PluginControl control={control} view={view} name={label} />
+  if ('agent' in control) return <AgentControl id={control.agent} field={control.field} view={view} name={label} />
   const Own = OWN_CONTROLS[control.own]
   return <Own view={view} name={label} />
 }

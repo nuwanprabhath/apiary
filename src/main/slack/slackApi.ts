@@ -42,12 +42,19 @@ export interface SlackApi {
    * sign-in page instead of the file.
    */
   download(url: string, maxBytes: number): Promise<Uint8Array>
+  /** Aborts what is outstanding and refuses new calls, both with the code `stopped`, until `open`. */
+  close(): void
+  open(): void
 }
+
+/** How long Slack has to answer a call, and to send a file. */
+const REQUEST_LIMIT_MS = 30_000
+const DOWNLOAD_LIMIT_MS = 2 * 60_000
 
 /** The one host `download` sends the token to. */
 export const SLACK_FILE_HOST = 'files.slack.com'
 
-/** A Slack error: `code` is Slack's own (`not_in_channel`), `network` or `http_<status>`. */
+/** A Slack error: `code` is Slack's own (`not_in_channel`), `network`, `stopped` or `http_<status>`. */
 export class SlackApiError extends Error {
   readonly code: string
   readonly retryAfterMs: number | null
@@ -75,6 +82,7 @@ export function describeSlackError(error: unknown, about: { channel?: string | n
     case 'missing_scope': return error.needed === null ? 'The Slack app is missing a permission (scope).' : `The Slack app is missing the ${error.needed} scope.`
     case 'keychain_unavailable': return 'The Slack token could not be read from the keychain. If the keyring of the machine Apiary runs on is locked, run `apiary --background` in a terminal there.'
     case 'network': return 'Could not reach Slack.'
+    case 'stopped': return 'Apiary stopped the Slack connection.'
     case 'too_large': return 'The file is larger than Apiary takes.'
     case 'not_slack_file': return 'The file is not stored in Slack.'
     case 'cant_delete_message': return 'Slack would not let the bot delete that message.'
@@ -122,14 +130,42 @@ async function settled(call: Promise<unknown>, alreadyCode: string): Promise<voi
   }
 }
 
+/**
+ * `work` under a signal that ends after `limitMs` or when `stop` does. A request cut off by either fails as
+ * `stopped` or `network`, whatever the fetch or the body read threw.
+ */
+async function bounded<T>(limitMs: number, stop: AbortSignal, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  if (stop.aborted) throw new SlackApiError('stopped')
+  const request = new AbortController()
+  const abort = (): void => { request.abort() }
+  stop.addEventListener('abort', abort, { once: true })
+  const timer = setTimeout(abort, limitMs)
+  try {
+    return await work(request.signal)
+  } catch (e) {
+    if (!request.signal.aborted) throw e
+    throw new SlackApiError(stop.aborted ? 'stopped' : 'network')
+  } finally {
+    clearTimeout(timer)
+    stop.removeEventListener('abort', abort)
+  }
+}
+
 export function createSlackApi(o: ApiOptions): SlackApi {
+  let closing = new AbortController()
+
   async function call(method: string, params: Record<string, string>): Promise<Record<string, unknown>> {
     const token = await o.token()
     if (token === null) throw new SlackApiError('not_authed')
+    return bounded(REQUEST_LIMIT_MS, closing.signal, (signal) => send(method, params, token, signal))
+  }
+
+  async function send(method: string, params: Record<string, string>, token: string, signal: AbortSignal): Promise<Record<string, unknown>> {
     let response: Response
     try {
       response = await o.fetch(`${o.baseUrl}/${method}`, {
         method: 'POST',
+        signal,
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8' },
         body: new URLSearchParams(params).toString(),
       })
@@ -149,6 +185,22 @@ export function createSlackApi(o: ApiOptions): SlackApi {
     if (!isRecord(body)) throw new SlackApiError(`http_${String(response.status)}`)
     if (body.ok !== true) throw new SlackApiError(stringOrNull(body.error) ?? 'unknown', null, stringOrNull(body.needed))
     return body
+  }
+
+  async function read(url: string, maxBytes: number, token: string, signal: AbortSignal): Promise<Uint8Array> {
+    let response: Response
+    try {
+      response = await o.fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal })
+    } catch {
+      throw new SlackApiError('network')
+    }
+    if (!response.ok) throw new SlackApiError(`http_${String(response.status)}`)
+    // Without `files:read`, Slack answers a file link with its sign-in page, not an error.
+    if ((response.headers.get('Content-Type') ?? '').startsWith('text/html')) throw new SlackApiError('missing_scope', null, 'files:read')
+    if (Number(response.headers.get('Content-Length') ?? 0) > maxBytes) throw new SlackApiError('too_large')
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    if (bytes.byteLength > maxBytes) throw new SlackApiError('too_large')
+    return bytes
   }
 
   const messages = (body: Record<string, unknown>): SlackMessage[] =>
@@ -202,19 +254,9 @@ export function createSlackApi(o: ApiOptions): SlackApi {
       if (host !== SLACK_FILE_HOST || !url.startsWith('https://')) throw new SlackApiError('not_slack_file')
       const token = await o.token()
       if (token === null) throw new SlackApiError('not_authed')
-      let response: Response
-      try {
-        response = await o.fetch(url, { headers: { Authorization: `Bearer ${token}` } })
-      } catch {
-        throw new SlackApiError('network')
-      }
-      if (!response.ok) throw new SlackApiError(`http_${String(response.status)}`)
-      // Without `files:read`, Slack answers a file link with its sign-in page, not an error.
-      if ((response.headers.get('Content-Type') ?? '').startsWith('text/html')) throw new SlackApiError('missing_scope', null, 'files:read')
-      if (Number(response.headers.get('Content-Length') ?? 0) > maxBytes) throw new SlackApiError('too_large')
-      const bytes = new Uint8Array(await response.arrayBuffer())
-      if (bytes.byteLength > maxBytes) throw new SlackApiError('too_large')
-      return bytes
+      return bounded(DOWNLOAD_LIMIT_MS, closing.signal, (signal) => read(url, maxBytes, token, signal))
     },
+    close() { closing.abort() },
+    open() { if (closing.signal.aborted) closing = new AbortController() },
   }
 }

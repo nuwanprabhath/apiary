@@ -32,6 +32,7 @@ first.
   - `unnamed-control`: an icon-only control with no name;
   - `touching-rows`: two rounded rows of a list with under 2px between them, whose fills run together;
   - `ring-on-words`: a words-only button whose focus ring would run through its words;
+  - `past-the-edge`: a control across the border of the box it is laid out in;
   - `runaway-text`: in a popup, dialog or notification: chrome text past 6 lines, a non-modal popup
     over 640px wide, anything outside the window, a dialog's buttons scrolled away; and any tooltip
     over 600 characters.

@@ -105,8 +105,9 @@ export interface IpcDeps {
   /** Classifies each open tab for the Active section; built in the container with what it reads. */
   activeTabs: ActiveTabsService
   /** The native folder picker, over the asking window. Resolves null when cancelled. Injected so
-   *  this module does not own the dialog (or its E2E stand-in, `APIARY_PICK_FOLDER`). */
-  pickFolder: ((sender: WebContents) => Promise<string | null>) | null
+   *  this module does not own the dialog (or its E2E stand-in, `APIARY_PICK_FOLDER`). `title` names
+   *  what the folder is for; the picker says a session starts when it is left out. */
+  pickFolder: ((sender: WebContents, title?: string) => Promise<string | null>) | null
   /** Where the app's own renderer is expected to be loaded from. Required, so the
    *  check cannot be forgotten: a test harness that calls handlers without a frame passes
    *  `UNCHECKED_SENDERS` (see `ipcSenderGuard.ts`); anything else rejects a message with no frame. */

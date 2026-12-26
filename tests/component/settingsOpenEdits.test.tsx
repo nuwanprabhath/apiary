@@ -105,12 +105,12 @@ describe('Settings dialog → a section\'s open edits', () => {
   })
 
   it('adds the account whose name is typed in "Add account…" on the dialog\'s Save, and asks on Cancel', async () => {
-    const fake = await openSection('accounts')
+    const fake = await openSection('provider-claude')
     await userEvent.click(page.getByTestId('account-add'))
     await userEvent.fill(page.getByTestId('account-name'), 'Work')
     await userEvent.click(page.getByTestId('settings-cancel'))
     await expect.element(page.getByTestId('settings-discard-dialog')).toBeVisible()
-    expect(el('settings-discard-dialog')?.textContent).toContain('Discard unsaved changes in Accounts?')
+    expect(el('settings-discard-dialog')?.textContent).toContain('Discard unsaved changes in Claude?')
     await userEvent.click(page.getByTestId('settings-discard-keep'))
     expect(value('account-name')).toBe('Work')
     await userEvent.click(page.getByTestId('settings-save'))

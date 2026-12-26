@@ -9,6 +9,7 @@ import { createDeskControls } from './deskControls'
 import { notReceivedTail, TITLE_SHOWN } from './notReceived'
 import type { DeskParts } from './deskPiece'
 import type { SlackAttachment } from '../slack/slackFiles'
+import { requestForRegent } from './requestText'
 import { TurnHearing } from './turnHearing'
 
 /** Where the desk's handler sits: after commands (10) and approvals (20). */
@@ -39,11 +40,9 @@ function promptNote(
 ): void {
   if (!driven || (e.kind === 'permission' && thread !== null)) return
   const head = `[Session prompt, ${thread === null ? '' : `task ${thread}, `}session ${e.sessionId} "${e.title.slice(0, TITLE_SHOWN)}"]`
-  const screen = e.kind === 'prompt'
-    ? e.screen
-    : `${e.request.toolName}${e.request.description === '' ? '' : `: ${e.request.description}`}\n${JSON.stringify(e.request.input).slice(0, 1500)}\n(request id ${e.request.requestId}; answer with requestId and allow)`
+  const { outside, means } = e.kind === 'prompt' ? { outside: e.screen, means: null } : requestForRegent(e.request)
   note(`${humanLabel(e.title, TITLE_SHOWN)} is waiting on a prompt`, [
-    head, 'It is blocked on this prompt:', fenced(screen),
+    head, 'It is blocked on this prompt:', fenced(outside), ...(means === null ? [] : [means]),
     "Answer it with answer_prompt if the choice is clearly within the task you gave it; otherwise ask the owner (in the task's thread, or slack_new_thread with importance 'urgent'), and pass their decision on with answer_prompt.",
   ].join('\n'))
 }

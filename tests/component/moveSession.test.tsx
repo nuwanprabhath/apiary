@@ -32,6 +32,20 @@ describe('moving a session by drag', () => {
     await expect.element(page.getByText(/still running/i)).toBeVisible()
   })
 
+  it('asks again when Apiary cannot tell whether it runs elsewhere, and then moves it', async () => {
+    const { fake } = await renderApp()
+    fake.state.notChecked = 'This computer has no "ps" command.'
+    await userEvent.dragAndDrop(sidebarSession(STD.csv.title), page.elementLocator(folderRow('repo-c-wt')))
+    await userEvent.click(page.getByTestId('move-session-confirm'))
+    await expect.element(page.getByTestId('not-checked-dialog')).toMatchTextContent('This computer has no "ps" command.')
+    await userEvent.click(page.getByTestId('not-checked-anyway'))
+    await until(() => fake.callsTo('moveSession').length === 2)
+    const [[, toPath], again] = fake.callsTo('moveSession') as [[string, string], unknown]
+    expect(again).toEqual([STD.csv.id, toPath, true])
+    expect(fake.state.sessions.find((s) => s.sessionId === STD.csv.id)?.projectPath).toBe(toPath)
+    await expect.element(page.getByTestId('not-checked-dialog')).not.toBeInTheDocument()
+  })
+
   it('a session of an agent that cannot move one is not picked up, and Claude\'s beside it still is', async () => {
     await renderApp({}, withProviders({}, { antigravity: [STD.switcher.id] }))
     const row = (title: string): Element => must(sidebarSession(title).element().closest('.session-row-wrap'))

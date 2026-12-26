@@ -17,7 +17,7 @@ export type StartSshTunnel = (flags: string[], host: string, cwd: string) => Ssh
  * app was started from the Dock. The host is the positional, after `--`: it can never be an option.
  */
 export const startSshTunnel: StartSshTunnel = (flags, host, cwd) => {
-  const proc = spawnLoginShell({ command: { bin: 'ssh', flags, positional: [host] }, cwd, stdin: 'ignore', detached: true })
+  const proc = spawnLoginShell({ command: { bin: 'ssh', flags, positional: [host] }, cwd, stdin: 'ignore', detached: true, envRules: null })
   let stderr = ''
   proc.child.stderr.on('data', (chunk: Buffer) => { if (stderr.length < 8192) stderr += chunk.toString() })
   proc.child.stdout.resume()
@@ -40,7 +40,7 @@ export function sshExec(timeoutMs: number): ExecFn {
     const split = args.indexOf('--')
     const flags = split === -1 ? args : args.slice(0, split)
     const positional = split === -1 ? [] : args.slice(split + 1)
-    const proc = spawnLoginShell({ command: { bin: file, flags, positional }, cwd, stdin: 'ignore', settleOn: 'close' })
+    const proc = spawnLoginShell({ command: { bin: file, flags, positional }, cwd, stdin: 'ignore', settleOn: 'close', envRules: null })
     let out = ''
     let err = ''
     proc.child.stdout.on('data', (chunk: Buffer) => { if (out.length < 65_536) out += chunk.toString() })

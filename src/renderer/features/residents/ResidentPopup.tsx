@@ -3,6 +3,7 @@ import type { ResidentStatus, SessionHit } from '@shared/domain/residents'
 import { useResident } from '../../state/residentsStore'
 import { clearResident, markResidentSeen, restartResident, sendToResident, stopResident, useResidentHistory } from '../../state/residentChat'
 import { closeResidentPopup, takeResidentAsk, useResidentPopup } from '../../state/residentPopup'
+import { useHelperReady } from '../../state/helperReady'
 import { readResidentDraft } from '../../state/uiState'
 import { describeError } from '../../ui/errors'
 import { FloatingPanel } from '../../ui/FloatingPanel'
@@ -146,7 +147,11 @@ function Panel({ resident, onOpenSettings }: { resident: ResidentStatus; onOpenS
   useEffect(() => {
     if (flagged) markResidentSeen(resident.id)
   }, [flagged, resident.id])
-  const notice = resident.setupNeeded === null ? null : <SetupBanner text={resident.setupNeeded} onOpenSettings={() => { onOpenSettings('residents') }} />
+  const helper = useHelperReady('assistant')
+  // Without its agent nothing else it needs matters yet.
+  const notice = !helper.ready
+    ? <SetupBanner text={helper.reason} action="Set it up" onOpenSettings={helper.setUp} />
+    : resident.setupNeeded === null ? null : <SetupBanner text={resident.setupNeeded} onOpenSettings={() => { onOpenSettings('residents') }} />
 
   return (
     <FloatingPanel

@@ -59,7 +59,9 @@ describe('ResidentChat', () => {
     const { chat: c } = chat(root())
     const denied = c.askUser('approve_mr', 'Approve !1: fix', null)
     expect(c.permissions().map((p) => [p.tool, p.summary])).toEqual([['approve_mr', 'Approve !1: fix']])
-    c.answerPermission(at(c.permissions(), 0).requestId, false)
+    const { requestId } = at(c.permissions(), 0)
+    expect(c.answerPermission(requestId, false)).toBe(true)
+    expect(c.answerPermission(requestId, true)).toBe(false)
     await expect(denied).resolves.toBe('deny')
     expect(c.permissions()).toEqual([])
 

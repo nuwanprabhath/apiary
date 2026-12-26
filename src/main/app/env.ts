@@ -82,7 +82,7 @@ export interface RuntimeEnv {
   slackApi: string | undefined
   /** `APIARY_PROACTIVE_TICK_MS`: how often the pipeline watcher loops and how long the engine batches signals, in ms (default 30000 each) — test-only, so a spec need not wait out half a minute twice; never set when packaged. */
   proactiveTickMs: number | undefined
-  /** `APIARY_PREVIEW_PROVIDERS=1`: providers not released yet can be switched on — development and test only; never when packaged. */
+  /** `APIARY_PREVIEW_PROVIDERS=1`: a test may put its own adapter in the graph (`TestAdapters`) — test-only; never when packaged. */
   previewProviders: boolean
   /** `APIARY_NO_PATH_PROVIDERS=1`: a provider with no program path set is "not found", with no search of `PATH` — test-only; never when packaged. */
   noPathProviders: boolean

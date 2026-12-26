@@ -10,7 +10,7 @@ index this filtering never touches.
 | --- | --- | --- |
 | owned by main and pushed to the window | `createIpcStore` / `createKeyedIpcStore` | `petsStore`, `chatStore` |
 | describes the sessions library, mirrored to remote windows (pins, groups, folder order, each chat's settings, hide tool calls) | `libraryStateStore` (`useLibraryState`, `updateLibraryState`); one entry in `LIBRARY_STATE` (`shared/libraryState.ts`) | `useUiState`'s pins and groups, `chatSettingsStore` |
-| this window's only, in memory, outliving the component that set it | `createLocalStore` | `activityStore` (what the status bar says is running) |
+| this window's only, in memory, outliving the component that set it | `createLocalStore` | `activityStore` (what the status bar says is running), `sendingStore` (which sessions a message is on its way to) |
 | saved per viewer (sizes, collapsed folders, the selected session) | `state/uiState.ts` (`ViewerUiState`) | the sidebar width |
 | the workspace (tabs, panes, layout) | the workspace store (`features/workspace/`) | `useWorkspaceSelector` |
 | one component's own, gone when it unmounts | `useState` | a draft, an open menu |

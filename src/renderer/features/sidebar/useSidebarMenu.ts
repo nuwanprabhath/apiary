@@ -15,6 +15,7 @@ import { useDialogActions } from '../dialogs'
 import { pullMenuItem, useMenuBranch } from './useMenuBranch'
 import { pullKey } from '../../state/gitActivity'
 import { useActivityRunning } from '../../state/activityStore'
+import { useCapabilitiesOf, useOffAgentOf } from '../../state/providersStore'
 
 export type { SidebarMenu }
 
@@ -35,7 +36,9 @@ export function useSidebarMenu({
 }): { menu: SidebarMenu | null; setMenu: (menu: SidebarMenu | null) => void; menuItems: () => ContextMenuItem[] } {
   const { notify, notifyError } = useNotifications()
   const { requestPicker } = useLayoutActions()
-  const { changeBranch } = useDialogActions()
+  const { changeBranch, openSettings } = useDialogActions()
+  const capabilitiesOf = useCapabilitiesOf()
+  const offAgentOf = useOffAgentOf()
   const [menu, setMenu] = useState<SidebarMenu | null>(null)
   const pullSession = menu?.kind === 'folder' ? gitFolderSession(rawTree, menu.id) : null
   const branchRead = useMenuBranch(menu, pullSession)
@@ -82,7 +85,7 @@ export function useSidebarMenu({
 
   const menuItems = (): ContextMenuItem[] => {
     if (menu === null) return []
-    if (menu.kind === 'session') return sessionMenuItems(menu, { tree, pinned, onForkSession, onReorderPinned, onTogglePin, requestPicker })
+    if (menu.kind === 'session') return sessionMenuItems(menu, { tree, pinned, capabilitiesOf, offAgentOf, openSettings, onForkSession, onReorderPinned, onTogglePin, requestPicker })
     if (menu.kind === 'folder') return folderItems(menu)
     return groupMenuItems(menu, groupState, groups)
   }

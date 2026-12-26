@@ -1,5 +1,5 @@
 import { IPC } from '@shared/api'
-import { cleanPrivacyConsents, PRIVACY_DISCLOSURES, type UsageConsentAnswer } from '@shared/domain/privacy'
+import { cleanPrivacyConsents, PRIVACY_DISCLOSURES } from '@shared/domain/privacy'
 import type { ChatService } from '../chat/chatService'
 import { fireAndForget } from '../log/fireAndForget'
 import { createHelperAccess, createReadAccess, type ReadAccess } from '../providers/helperAccess'
@@ -9,11 +9,10 @@ import type { SettingsService } from '../settings/settingsService'
 import type { SessionStore } from '../store/sessionStore'
 import { createPrivacyGate, type PrivacyGate, type PrivacySettings } from '../privacy/privacyGate'
 import type { PrivacyService } from '../privacy/types'
-import { ConsentStore, type ConsentState, type ConsentStorage } from '../statusBar/claudeUsage/consent'
 import { broadcast } from '../windows/broadcast'
 import type { RetentionSweeper } from '../privacy/retentionSweeper'
 
-export type { ConsentStorage, PrivacyGate }
+export type { PrivacyGate }
 
 export interface PrivacyParts {
   gate: PrivacyGate
@@ -32,20 +31,12 @@ export interface PrivacyWorkers {
   sweeper: RetentionSweeper
 }
 
-const USAGE_ANSWER: Record<ConsentState, UsageConsentAnswer> = { granted: 'allowed', declined: 'denied', unknown: 'unasked' }
-
-/**
- * The privacy gate every background feature asks, and the service the privacy IPC delegates to.
- * The usage meter's consent stays `ConsentStore`'s (ADR-0019): the status only reports it.
- */
+/** The privacy gate every background feature asks, and the service the privacy IPC delegates to. */
 export function createPrivacy(deps: {
   settings: PrivacySettings
-  /** Where the usage plugin keeps its consent answer; the same storage the plugin is given. */
-  usageConsent: ConsentStorage
   now?: () => number
 }): PrivacyParts {
   const gate = createPrivacyGate(deps.settings, deps.now)
-  const usage = new ConsentStore(deps.usageConsent)
   let workers: PrivacyWorkers | null = null
   const ready = (): PrivacyWorkers => {
     if (workers === null) throw new Error('Privacy tools are not ready yet.')
@@ -59,7 +50,6 @@ export function createPrivacy(deps: {
         consents: cleanPrivacyConsents(s.privacyConsents),
         disclosures: PRIVACY_DISCLOSURES,
         retentionDays: s.dataRetentionDays,
-        usageConsent: USAGE_ANSWER[usage.state()],
         held: gate.held(),
       }
     },
@@ -104,7 +94,6 @@ export function createHelperReading(o: {
     live: (id) => o.service.chat.state(id)?.provider ?? o.service.pty.providerOf(id),
     stored: {
       providerOf: (id) => o.store.providers.providerOf(id),
-      isUnknownProvider: (id) => o.store.providers.isUnknownProvider(id),
     },
   })
   o.slot.may = (id) => access.may(id)
@@ -116,12 +105,8 @@ export function createHelperReading(o: {
 }
 
 /** The app's privacy: over `settings.json`, telling every window when strict mode or a consent changes. */
-export function createAppPrivacy(settings: PrivacySettings): { privacy: PrivacyParts; usageConsent: ConsentStorage } {
-  const usageConsent: ConsentStorage = {
-    load: () => settings.get().claudeUsageConsent,
-    save: (state) => { settings.patch({ claudeUsageConsent: state }) },
-  }
-  const privacy = createPrivacy({ settings, usageConsent })
+export function createAppPrivacy(settings: PrivacySettings): PrivacyParts {
+  const privacy = createPrivacy({ settings })
   privacy.gate.onChange(() => { fireAndForget(privacy.service.status().then((status) => { broadcast(IPC.privacyChanged, status) }), 'privacy') })
-  return { privacy, usageConsent }
+  return privacy
 }

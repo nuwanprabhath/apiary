@@ -5,8 +5,8 @@ import type { PtyManager } from '../pty/ptyManager'
 import type { SessionResolver } from '../sessions/sessionResolver'
 import type { SessionStore } from '../store/sessionStore'
 import type { WorktreeResolver } from '../git/worktreeResolver'
-import { buildNewSessionCommand, type LaunchPlaybooks, type LaunchPolicy } from '../pty/resumeCommand'
-import { refuseHeldElsewhere, refuseUnenforceable } from '../providers/capabilityRefusals'
+import { buildNewSessionCommand, type LaunchPlaybooks } from '../pty/resumeCommand'
+import { refuseTerminalModel, refuseUnenforceable, requireAgent, requireFork, requireTypedInput } from '../providers/capabilityRefusals'
 import { promptPathEnv, type PromptPathOptions } from '../pty/promptPath'
 import { forkLabel } from '@shared/forkLabel'
 import { ignoreErrorsAsync } from '@shared/ignoreErrors'
@@ -14,13 +14,15 @@ import { sessionTitle } from '@shared/sessionTitle'
 import { stripPasteControls } from '@shared/pasteSafe'
 import { newPendingPtyId, shellPtyId } from '@shared/domain/ptyId'
 import { asPtyId, asSessionId, type AccountId, type ProviderId, type PtyId, type SessionId } from '@shared/domain/ids'
-import { PROVIDER_TEXT, type SessionStart } from '@shared/domain/provider'
+import type { SessionStart } from '@shared/domain/provider'
+import { PROVIDERS } from '@shared/providers'
 import type { ConversationSync } from '../providers/conversationSync'
 import type { ProviderRegistry } from '../providers/registry'
-import type { ProviderAdapter, ProviderLaunch, TerminalIntent } from '../providers/types'
+import type { LaunchPolicy, ProviderAdapter, ProviderLaunch, TerminalIntent } from '../providers/types'
 import type { LaunchAccounts } from '../accounts/accountService'
 import { log } from '../log/logger'
 import type { NewSessionInfo } from '@shared/types'
+import { refuseOverQuestion } from './openQuestion'
 
 /** Bracketed-paste markers: a multi-line prompt sent as a paste is not submitted at its first newline. */
 const PASTE_START = '\x1b[200~'
@@ -45,10 +47,14 @@ export interface TerminalServiceDeps {
   launchPolicy?: (sessionId: SessionId) => Promise<LaunchPolicy | null>
   /** Told when a fork of a restricted session starts: its new session id descends from the parent's. */
   forked?: (ptyId: string, parent: SessionId) => void
-  providers: Pick<ProviderRegistry, 'forStart' | 'ofSession' | 'requireEnabled'>
-  conversations: Pick<ConversationSync, 'terminalStarting' | 'requireFree' | 'markUsedInTerminal' | 'terminalSession'>
+  providers: Pick<ProviderRegistry, 'capabilities' | 'forStart' | 'ofSession' | 'requireEnabled' | 'requireFound'>
+  conversations: Pick<ConversationSync, 'terminalStarting' | 'terminalNamed' | 'requireFree' | 'markUsedInTerminal' | 'terminalSession'>
+  /** Whether Settings open this agent's new sessions in the chat; never when left out. */
+  opensInChat?: (provider: ProviderId) => boolean
   /** A new session started as a chat (`ChatService.startIn`). */
   startChat: (cwd: string, provider: ProviderId) => Promise<NewSessionInfo>
+  /** A chat on a fork of the session (`ChatService.startFork`). */
+  forkChat: (parent: SessionId) => Promise<SessionId>
   /** A chat is being opened on the session and has not started yet: a terminal would be a second surface. */
   chatOpening: (sessionId: SessionId) => boolean
 }
@@ -88,9 +94,11 @@ export class TerminalService {
   private readonly forked: ((ptyId: string, parent: SessionId) => void) | undefined
   private readonly providers: TerminalServiceDeps['providers']
   private readonly conversations: TerminalServiceDeps['conversations']
+  private readonly opensInChat: NonNullable<TerminalServiceDeps['opensInChat']>
   private readonly startChat: TerminalServiceDeps['startChat']
+  private readonly forkChat: TerminalServiceDeps['forkChat']
   private readonly chatOpening: TerminalServiceDeps['chatOpening']
-  /** Pty id → the `resume` starting it, so two windows asking at once start one `claude`. */
+  /** Pty id → the start under way, so two windows asking at once start one `claude`. */
   private readonly resuming = new Map<string, Promise<void>>()
 
   constructor(deps: TerminalServiceDeps) {
@@ -99,7 +107,9 @@ export class TerminalService {
     this.forked = deps.forked
     this.providers = deps.providers
     this.conversations = deps.conversations
+    this.opensInChat = deps.opensInChat ?? (() => false)
     this.startChat = deps.startChat
+    this.forkChat = deps.forkChat
     this.chatOpening = deps.chatOpening
     this.accounts = deps.accounts
     this.homeDir = deps.homeDir
@@ -152,7 +162,7 @@ export class TerminalService {
    */
   async respawn(sessionId: SessionId, ptyId: PtyId | null = null): Promise<void> {
     const id = claudePtyId(sessionId, ptyId)
-    const adapter = this.providers.ofSession(sessionId)
+    const adapter = requireAgent(this.providers.ofSession(sessionId))
     const cwd = this.folderOf(sessionId)
     // Every refusal comes before the running program is killed.
     await this.refuse(adapter, sessionId)
@@ -194,9 +204,26 @@ export class TerminalService {
     // A second window asking while the first's start awaits the playbooks waits for that start.
     const inFlight = this.resuming.get(id)
     if (inFlight !== undefined) return inFlight
-    const run = this.resumeOnce(sessionId, id).finally(() => { this.resuming.delete(id) })
+    return this.opening(id, this.resumeOnce(sessionId, id))
+  }
+
+  private opening(id: string, start: Promise<void>): Promise<void> {
+    const run = start.finally(() => { this.resuming.delete(id) })
     this.resuming.set(id, run)
     return run
+  }
+
+  /** Continues a program that suspended itself on Ctrl+Z. One without that guard is left alone: nothing waits for the signal. */
+  continueSuspended(ptyId: string): void {
+    const provider = this.pty.providerOf(ptyId)
+    if (provider === null || this.providers.capabilities(provider).terminal?.suspendGuard === true) this.pty.resume(ptyId)
+  }
+
+  /** What is typed in the terminal and not sent; null for nothing, or for a terminal that is no agent's. */
+  typedInput(ptyId: string): string | null {
+    const provider = this.pty.providerOf(ptyId)
+    if (provider !== null) requireTypedInput(this.providers, provider)
+    return this.pty.typedInput(ptyId)
   }
 
   /** A terminal keyed by the session runs, or is being started. */
@@ -215,7 +242,7 @@ export class TerminalService {
     }
     const sid = asSessionId(sessionId)
     const cwd = this.folderOf(sid)
-    const adapter = this.providers.ofSession(sid)
+    const adapter = requireAgent(this.providers.ofSession(sid))
     await this.refuse(adapter, sid)
     const account = this.accountFor(adapter, sid)
     // A new session's terminal already matched to this conversation is a second surface on it.
@@ -243,23 +270,25 @@ export class TerminalService {
   }
 
   private launcherOf(adapter: ProviderAdapter): ProviderLaunch {
-    if (adapter.launch === null) throw new Error(`${PROVIDER_TEXT[adapter.id].label} has no terminal`)
+    if (adapter.launch === null) throw new Error(`${PROVIDERS[adapter.id].text.label} has no terminal`)
     return adapter.launch
   }
 
   /** `refuse`, for a caller that ends something of its own before `resume`. */
   refuseResume(sessionId: SessionId): Promise<void> {
-    return this.refuse(this.providers.ofSession(sessionId), sessionId)
+    return this.refuse(requireAgent(this.providers.ofSession(sessionId)), sessionId)
   }
 
-  /** Why an existing session's terminal cannot be started, thrown before anything is ended for it. */
+  /**
+   * Why an existing session's terminal cannot be started, thrown before anything is ended for it. Whether it is open
+   * outside Apiary is asked in `ChatService.resumeInTerminal`, where the person can say "Open anyway".
+   */
   private async refuse(adapter: ProviderAdapter, sessionId: SessionId): Promise<void> {
     this.providers.requireEnabled(adapter.id)
     this.launcherOf(adapter)
     if (this.chatOpening(sessionId)) throw new Error("This session's chat is being opened. Try again once it has started.")
-    await refuseHeldElsewhere(adapter, sessionId)
     await this.conversations.requireFree(sessionId)
-    await refuseUnenforceable(adapter, () => this.launchPolicy(sessionId))
+    await refuseUnenforceable(this.providers, adapter.id, () => this.launchPolicy(sessionId))
   }
 
   /**
@@ -274,22 +303,22 @@ export class TerminalService {
     restrict: () => Promise<LaunchPolicy | null>
     /** A respawn keeps the size its views have. */
     keepSize?: true
-    beforeSpawn?: () => void
+    beforeSpawn?: () => void | Promise<void>
   }): Promise<void> {
     const { id, cwd, intent, account } = start
     const launcher = this.launcherOf(adapter)
-    const extra = adapter.capabilities.terminal?.playbooks === true ? await this.playbooks.prepare(cwd, id) : null
-    const launch = launcher.terminal({ intent, cwd, account, policy: await start.restrict(), extra })
-    start.beforeSpawn?.()
-    this.pty.spawn({
-      id, cwd, tui: true,
+    const extra = this.providers.capabilities(adapter.id).terminal?.playbooks === true ? await this.playbooks.prepare(cwd, id) : null
+    const launch = await launcher.terminal({ intent, cwd, account, policy: await start.restrict(), extra })
+    await start.beforeSpawn?.()
+    const program = {
+      id, cwd, tui: true as const,
       ...(account !== null ? { account } : {}),
-      ...(adapter.id !== 'claude' ? { provider: adapter.id } : {}),
       ...(start.keepSize === true ? this.pty.sizeOf(id) : {}),
       command: launch.command,
       // The shell under the program is what is left on screen when it exits, so it needs the prompt settings too.
       env: { ...this.env(), ...launch.env },
-    })
+    }
+    this.pty.spawn(adapter.id === 'claude' ? program : { ...program, provider: adapter.id, envRules: adapter.env })
   }
 
   /**
@@ -365,15 +394,23 @@ export class TerminalService {
    * Routed through the `new:<uuid>` pending pty bookkeeping, not `resume()`: Claude mints the
    * fork's session id and writes the JSONL itself, so nothing can key the terminal until the
    * watcher finds it. The renderer carries the label across as a rename once the real id appears.
+   * An agent that forks only in a chat answers with the fork's id, so it is named here.
    */
   async forkSession(sessionId: string): Promise<NewSessionInfo> {
     const sid = asSessionId(sessionId)
     const session = this.resolver.requireSession(sid)
     const cwd = this.folderOf(sid)
-    const adapter = this.providers.ofSession(sid)
-    if (adapter.capabilities.terminal?.fork !== true) throw new Error(`${PROVIDER_TEXT[adapter.id].label} cannot fork a session`)
+    const adapter = requireAgent(this.providers.ofSession(sid))
+    const label = forkLabel(sessionTitle(session, basename(cwd) || cwd))
+    const { chat, terminal } = this.providers.capabilities(adapter.id)
+    if (terminal?.fork !== true && chat?.fork === true) {
+      const fork = await this.forkChat(sid)
+      this.store.setCustomTitle(fork, label)
+      return { ptyId: newPendingPtyId(randomUUID()), cwd, label, provider: adapter.id, sessionId: fork }
+    }
+    requireFork(this.providers, adapter.id, 'terminal')
     this.providers.requireEnabled(adapter.id)
-    await refuseUnenforceable(adapter, () => this.launchPolicy(sid))
+    await refuseUnenforceable(this.providers, adapter.id, () => this.launchPolicy(sid))
     this.store.setAutoImport(cwd, true)
     const ptyId = newPendingPtyId(randomUUID())
     this.conversations.terminalStarting(ptyId, cwd, adapter.id)
@@ -386,15 +423,16 @@ export class TerminalService {
         return policy
       },
     })
-    return { ptyId, cwd, label: forkLabel(sessionTitle({ title: session.title, firstPrompt: null }, basename(cwd) || cwd)), provider: adapter.id, sessionId: null }
+    return { ptyId, cwd, label, provider: adapter.id, sessionId: null }
   }
 
   /**
    * Spawns `claude` (no `--resume`) in `cwd`, keyed under a fresh `new:<uuid>` pty id (no session
-   * id yet). Also sets the project's `auto_import` flag so the session the watcher discovers, and
-   * later ones in this folder, show up in the sidebar.
+   * id yet), or under its session's where Apiary names the conversation first. Also sets the project's
+   * `auto_import` flag so the session the watcher discovers, and later ones in this folder, show up in the sidebar.
    */
-  private startNewSession(cwd: string, start?: SessionStart): Promise<NewSessionInfo> {
+  private startNewSession(cwd: string, asked?: SessionStart): Promise<NewSessionInfo> {
+    const start = this.withSurface(asked)
     // One at a time, in the order asked: the playbook lookup before each spawn can take seconds on
     // a busy machine, and the window shows the newest pending session, so a later one must never
     // finish first.
@@ -405,16 +443,32 @@ export class TerminalService {
     return turn
   }
 
+  /** The window opens a chat over a terminal that waits for its first message. Where none does, the chat is started here. */
+  private withSurface(asked?: SessionStart): SessionStart | undefined {
+    if (asked?.surface !== undefined) return asked
+    const adapter = this.providers.forStart(asked)
+    return adapter.launch?.namesSession === true && this.opensInChat(adapter.id) ? { provider: adapter.id, surface: 'chat' } : asked
+  }
+
   private async spawnNewSession(cwd: string, start?: SessionStart): Promise<NewSessionInfo> {
     if (!existsSync(cwd)) throw new Error(`Working directory does not exist: ${cwd}`)
     const adapter = this.providers.forStart(start)
     this.store.setAutoImport(cwd, true)
     if (start?.surface === 'chat') return this.startChat(cwd, adapter.id)
-    const ptyId = newPendingPtyId(randomUUID())
-    this.conversations.terminalStarting(ptyId, cwd, adapter.id)
-    const account = adapter.accounts === null ? null : this.accounts.defaultId()
-    await this.startProgram(adapter, { id: ptyId, cwd, account, intent: { kind: 'new' }, restrict: () => Promise.resolve(null) })
-    return { ptyId, cwd, label: basename(cwd) || cwd, provider: adapter.id, sessionId: null }
+    await this.providers.requireFound(adapter.id)
+    const sessionId = this.launcherOf(adapter).newSession()
+    const ptyId = sessionId === null ? newPendingPtyId(randomUUID()) : asPtyId(sessionId)
+    const program = { id: ptyId, cwd, account: adapter.accounts === null ? null : this.accounts.defaultId(), restrict: () => Promise.resolve(null) }
+    if (sessionId === null) {
+      this.conversations.terminalStarting(ptyId, cwd, adapter.id)
+      await this.startProgram(adapter, { ...program, intent: { kind: 'new' } })
+    } else {
+      // The window opens its tab, and asks for its terminal, as soon as it is listed.
+      await this.opening(ptyId, this.startProgram(adapter, {
+        ...program, intent: { kind: 'new', sessionId }, beforeSpawn: () => this.conversations.terminalNamed(sessionId, cwd, adapter.id),
+      }))
+    }
+    return { ptyId, cwd, label: basename(cwd) || cwd, provider: adapter.id, sessionId }
   }
 
   /**
@@ -430,17 +484,24 @@ export class TerminalService {
    *   `whenQuiet`): it sits unsent in the input box.
    * - Before the return: it only submits once the TUI has taken the paste in, which took ~20ms on
    *   an idle session and ~90ms on a busy one.
+   *
+   * Enter also answers a permission or question box, so the screen is read before the paste and
+   * again before the return: `PromptRefusedError` when a box is open.
    */
   async sendPrompt(ptyId: string, text: string): Promise<void> {
     if (!this.pty.has(ptyId)) throw new Error('This session is not running.')
+    const provider = this.pty.providerOf(ptyId)
+    if (provider !== null) refuseTerminalModel(this.providers, provider, text)
     // Stripped before wrapping: an ESC[201~ in the text would end the paste early and run the rest
     // as keystrokes (pastejacking).
     const normalised = stripPasteControls(text.replace(/\r\n/g, '\n').replace(/\s+$/, ''))
     if (normalised === '') return
     await this.pty.whenQuiet(ptyId, { quietMs: 250, capMs: 20_000 })
+    await refuseOverQuestion(this.pty, ptyId, false)
     const before = this.pty.outputCount(ptyId)
     if (!this.pty.write(ptyId, PASTE_START + normalised + PASTE_END)) throw new Error(STOPPED_BEFORE_SEND)
     await this.pty.whenQuiet(ptyId, { quietMs: 150, capMs: 1500, after: before })
+    await refuseOverQuestion(this.pty, ptyId, true)
     if (!this.pty.write(ptyId, '\r')) throw new Error(STOPPED_BEFORE_SEND)
   }
 }

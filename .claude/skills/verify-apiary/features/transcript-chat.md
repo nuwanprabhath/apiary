@@ -103,7 +103,7 @@ streams in with tool calls and permission prompts, without starting a terminal.
 
 ## How to get to it (user POV)
 
-Settings → General → "Run sessions as a chat, like the VS Code extension"
+Settings → All agents → "Run sessions as a chat, like the VS Code extension"
 (`setting-transcript-chat`); then open a session and type in the box under the transcript.
 
 ## Driving it with launchApiary

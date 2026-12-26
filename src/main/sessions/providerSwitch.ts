@@ -2,15 +2,16 @@
 import type { ChatState } from '@shared/domain/chat'
 import type { ProviderId, SessionId } from '@shared/domain/ids'
 import {
-  canStart, NOT_READY_TEXT, PROVIDER_TEXT, switchedTitle, type HandoverDraft, type HandoverFailure, type HandoverNote, type ProviderReadiness,
-  type ProviderSwitch, type SessionStart, type SwitchResult,
+  canStart, type HandoverDraft, type HandoverFailure, type HandoverNote, type ProviderReadiness, type ProviderSwitch, type SessionStart, type SwitchResult,
 } from '@shared/domain/provider'
+import { notReadyText, PROVIDERS, switchedTitle } from '@shared/providers'
 import { errorMessage } from '@shared/errors'
 import { sessionTitle } from '@shared/sessionTitle'
 import type { NewSessionInfo } from '@shared/types'
 import { log } from '../log/logger'
 import type { ProviderRegistry } from '../providers/registry'
-import { HandoverError, type HandoverWriter } from '../providers/types'
+import { requireAgent } from '../providers/capabilityRefusals'
+import { HandoverError, type HandoverWriter, type ProviderAdapter } from '../providers/types'
 import { draftHandover } from './handover'
 import { noteDelivery } from './noteDelivery'
 
@@ -62,7 +63,7 @@ export class ProviderSwitchService {
   async handover(sessionId: SessionId): Promise<HandoverDraft> {
     this.session(sessionId)
     const { text, carried } = await this.draft(sessionId, null)
-    const from = this.deps.registry.ofSession(sessionId).id
+    const from = this.agentOf(sessionId).id
     const writer = this.writerFor(sessionId)
     return { from: sessionId, text, carried, writer: writer.writer === null ? null : from, noWriterReason: writer.reason }
   }
@@ -71,7 +72,7 @@ export class ProviderSwitchService {
     const { terminalMissing } = await this.deps.loadText(sessionId, TEXT_WAIT_MS)
     const session = this.session(sessionId)
     return draftHandover({
-      file: session.filePath, from: PROVIDER_TEXT[this.deps.registry.ofSession(sessionId).id].label, title: session.title, folder: session.cwd,
+      file: session.filePath, from: PROVIDERS[this.agentOf(sessionId).id].text.label, title: session.title, folder: session.cwd,
       branch: this.deps.store.getProject(session.cwd)?.branch ?? null, firstPrompt: session.firstPrompt,
       terminalMissing,
     }, written)
@@ -83,9 +84,11 @@ export class ProviderSwitchService {
     return { ...found, cwd: found.cwd }
   }
 
+  private agentOf(sessionId: SessionId): ProviderAdapter { return requireAgent(this.deps.registry.ofSession(sessionId)) }
+
   private writerFor(sessionId: SessionId): { writer: HandoverWriter; reason: null } | { writer: null; reason: HandoverFailure } {
     const { registry, atLimit } = this.deps
-    const adapter = registry.ofSession(sessionId)
+    const adapter = this.agentOf(sessionId)
     const none = (reason: HandoverFailure): { writer: null; reason: HandoverFailure } => ({ writer: null, reason })
     if (adapter.handover === null) return none('unsupported')
     if (!registry.isEnabled(adapter.id)) return none('off')
@@ -146,7 +149,7 @@ export class ProviderSwitchService {
     const { deps } = this
     const old = this.session(sessionId)
     const from = this.check(sessionId, to)
-    if (!to.stopOld && await deps.busy(sessionId)) throw new Error(`${PROVIDER_TEXT[from].label} is still working`)
+    if (!to.stopOld && await deps.busy(sessionId)) throw new Error(`${PROVIDERS[from].text.label} is still working`)
     const session = await deps.start(old.cwd, { provider: to.provider, surface: 'chat' })
     const next = session.sessionId
     if (next === null) throw new Error('The new chat has no session')
@@ -179,12 +182,12 @@ export class ProviderSwitchService {
   private check(sessionId: SessionId, to: ProviderSwitch): ProviderId {
     const { registry } = this.deps
     if (to.agreedRecipient !== to.provider) throw new Error('The receiver of the note was not confirmed')
-    const from = registry.ofSession(sessionId).id
-    if (from === to.provider) throw new Error(`This chat is already with ${PROVIDER_TEXT[from].label}`)
+    const from = this.agentOf(sessionId).id
+    if (from === to.provider) throw new Error(`This chat is already with ${PROVIDERS[from].text.label}`)
     registry.requireEnabled(to.provider)
     const readiness = this.readiness(to.provider)
-    if (!canStart(readiness)) throw new Error(`${PROVIDER_TEXT[to.provider].label} ${NOT_READY_TEXT[readiness]}`)
-    if (registry.get(to.provider).chat === null) throw new Error(`${PROVIDER_TEXT[to.provider].label} has no chat`)
+    if (!canStart(readiness)) throw new Error(notReadyText(to.provider, readiness))
+    if (registry.get(to.provider).chat === null) throw new Error(`${PROVIDERS[to.provider].text.label} has no chat`)
     return from
   }
 }

@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 668" width="880" height="668" role="img" aria-label="Many agents, one Apiary: the same screens for every agent, one adapter each, and the agents’ own programs outside; Codex and OpenCode are previews">
+<title>Many agents, one Apiary: the same screens for every agent, one adapter each, and the agents’ own programs outside; Codex and OpenCode are previews</title>
+<style>
+  .bg { fill: #ffffff; }
+  .t { fill: #1f2328; font: 600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .s { fill: #59636e; font: 400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .g { fill: #59636e; font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; letter-spacing: .02em; }
+  .l { fill: #59636e; font: 400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .box { fill: #ffffff; stroke: #d0d7de; stroke-width: 1; }
+  .ui { fill: #ddf4ff; stroke: #54aeff; }
+  .main { fill: #fff8c5; stroke: #d4a72c; }
+  .work { fill: #dafbe1; stroke: #4ac26b; }
+  .out { fill: #f6f8fa; stroke: #d0d7de; }
+  .grp { stroke-width: 1; }
+  .sub { fill: #ffffff; fill-opacity: .55; stroke-dasharray: 4 3; }
+  .a { stroke: #6e7781; stroke-width: 1.5; fill: none; }
+  .d { stroke-dasharray: 5 4; }
+  .ah { fill: #6e7781; }
+  .life { stroke: #d0d7de; stroke-width: 1; stroke-dasharray: 4 4; }
+  .note { fill: #fff8c5; stroke: #d4a72c; }
+  .next { fill: none; stroke: #8c959f; stroke-dasharray: 5 4; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #0d1117; }
+    .t { fill: #e6edf3; }
+    .s, .g, .l { fill: #9198a1; }
+    .box { fill: #161b22; stroke: #3d444d; }
+    .ui { fill: #0c2d6b; fill-opacity: .55; stroke: #1f6feb; }
+    .main { fill: #3b2e00; fill-opacity: .7; stroke: #9e6a03; }
+    .work { fill: #033a16; fill-opacity: .7; stroke: #238636; }
+    .out { fill: #161b22; stroke: #3d444d; }
+    .sub { fill: #0d1117; fill-opacity: .45; }
+    .a { stroke: #8b949e; }
+    .ah { fill: #8b949e; }
+    .life { stroke: #3d444d; }
+    .note { fill: #3b2e00; stroke: #9e6a03; }
+    .next { stroke: #656c76; }
+  }
+</style>
+<rect class="bg" x="0" y="0" width="880" height="668" rx="12"/>
+<rect class="grp ui" x="20" y="20" width="840" height="96" rx="12"/>
+<text class="g" x="34" y="40">THE SAME SCREENS FOR EVERY AGENT</text>
+<rect class="box" x="40" y="52" width="104" height="44" rx="8"/>
+<text class="t" x="92" y="79" text-anchor="middle">Sidebar</text>
+<rect class="box" x="156" y="52" width="104" height="44" rx="8"/>
+<text class="t" x="208" y="79" text-anchor="middle">Search</text>
+<rect class="box" x="272" y="52" width="104" height="44" rx="8"/>
+<text class="t" x="324" y="79" text-anchor="middle">Chat</text>
+<rect class="box" x="388" y="52" width="104" height="44" rx="8"/>
+<text class="t" x="440" y="79" text-anchor="middle">Terminals</text>
+<rect class="box" x="504" y="52" width="104" height="44" rx="8"/>
+<text class="t" x="556" y="79" text-anchor="middle">Schedules</text>
+<rect class="box" x="620" y="52" width="104" height="44" rx="8"/>
+<text class="t" x="672" y="79" text-anchor="middle">Usage</text>
+<rect class="box" x="736" y="52" width="104" height="44" rx="8"/>
+<text class="t" x="788" y="79" text-anchor="middle">Remote</text>
+<path class="a" d="M440 118 L440 164"/>
+<path class="ah" d="M440.0 164.0 L444.5 155.0 L435.5 155.0 Z"/>
+<path class="ah" d="M440.0 118.0 L435.5 127.0 L444.5 127.0 Z"/>
+<text class="l" x="428" y="145" text-anchor="end">They ask “what can this agent do?”</text>
+<text class="l" x="452" y="145" text-anchor="start">and never “which agent is this?”</text>
+<rect class="grp main" x="20" y="166" width="840" height="142" rx="12"/>
+<text class="g" x="34" y="186">ONE ADAPTER PER AGENT · TRANSLATES FOR IT, AND SAYS WHAT IT CAN DO</text>
+<rect class="box" x="40" y="198" width="148" height="54" rx="8"/>
+<text class="t" x="114" y="230" text-anchor="middle">Claude</text>
+<rect class="box" x="203" y="198" width="148" height="54" rx="8"/>
+<text class="t" x="277" y="230" text-anchor="middle">Antigravity</text>
+<rect class="box" x="366" y="198" width="148" height="54" rx="8"/>
+<text class="t" x="440" y="222" text-anchor="middle">OpenCode</text>
+<text class="s" x="440" y="239" text-anchor="middle">preview</text>
+<rect class="box" x="529" y="198" width="148" height="54" rx="8"/>
+<text class="t" x="603" y="222" text-anchor="middle">Codex</text>
+<text class="s" x="603" y="239" text-anchor="middle">preview</text>
+<rect class="next" x="692" y="198" width="148" height="54" rx="8"/>
+<text class="t" x="766" y="230" text-anchor="middle">The next agent</text>
+<rect class="box" x="203" y="264" width="311" height="30" rx="8"/>
+<text class="t" x="358.5" y="284" text-anchor="middle">one ACP engine</text>
+<path class="a" d="M114 254 L114 388"/>
+<path class="ah" d="M114.0 388.0 L118.5 379.0 L109.5 379.0 Z"/>
+<path class="ah" d="M114.0 254.0 L109.5 263.0 L118.5 263.0 Z"/>
+<text class="l" x="122" y="350" text-anchor="start">stream-json</text>
+<path class="a" d="M277 296 L277 388"/>
+<path class="ah" d="M277.0 388.0 L281.5 379.0 L272.5 379.0 Z"/>
+<path class="ah" d="M277.0 296.0 L272.5 305.0 L281.5 305.0 Z"/>
+<text class="l" x="285" y="350" text-anchor="start">ACP</text>
+<path class="a" d="M440 296 L440 388"/>
+<path class="ah" d="M440.0 388.0 L444.5 379.0 L435.5 379.0 Z"/>
+<path class="ah" d="M440.0 296.0 L435.5 305.0 L444.5 305.0 Z"/>
+<text class="l" x="448" y="350" text-anchor="start">ACP</text>
+<path class="a" d="M603 254 L603 388"/>
+<path class="ah" d="M603.0 388.0 L607.5 379.0 L598.5 379.0 Z"/>
+<path class="ah" d="M603.0 254.0 L598.5 263.0 L607.5 263.0 Z"/>
+<text class="l" x="611" y="350" text-anchor="start">JSON-RPC</text>
+<path class="a d" d="M766 254 L766 388"/>
+<path class="ah" d="M766.0 388.0 L770.5 379.0 L761.5 379.0 Z"/>
+<path class="ah" d="M766.0 254.0 L761.5 263.0 L770.5 263.0 Z"/>
+<rect class="box out" x="40" y="390" width="148" height="66" rx="8"/>
+<text class="t" x="114" y="420" text-anchor="middle">claude</text>
+<text class="s" x="114" y="437" text-anchor="middle">Claude Code</text>
+<rect class="box out" x="203" y="390" width="148" height="66" rx="8"/>
+<text class="t" x="277" y="420" text-anchor="middle">agy</text>
+<text class="s" x="277" y="437" text-anchor="middle">Google Antigravity</text>
+<rect class="box out" x="366" y="390" width="148" height="66" rx="8"/>
+<text class="t" x="440" y="420" text-anchor="middle">opencode acp</text>
+<text class="s" x="440" y="437" text-anchor="middle">OpenCode</text>
+<rect class="box out" x="529" y="390" width="148" height="66" rx="8"/>
+<text class="t" x="603" y="420" text-anchor="middle">codex app-server</text>
+<text class="s" x="603" y="437" text-anchor="middle">OpenAI Codex</text>
+<rect class="next" x="692" y="390" width="148" height="66" rx="8"/>
+<text class="t" x="766" y="428" text-anchor="middle">Its program</text>
+<path class="a" d="M114 458 L114 494"/>
+<path class="ah" d="M114.0 494.0 L118.5 485.0 L109.5 485.0 Z"/>
+<text class="l" x="122" y="481" text-anchor="start">writes</text>
+<path class="box out" d="M40 503 A74 7 0 0 1 188 503 V573 A74 7 0 0 1 40 573 Z"/>
+<path class="box out" style="fill:none" d="M40 503 A74 7 0 0 0 188 503"/>
+<text class="t" x="114" y="529.5" text-anchor="middle">Its own files</text>
+<text class="s" x="114" y="546.5" text-anchor="middle">~/.claude/projects</text>
+<text class="s" x="114" y="563.5" text-anchor="middle">Apiary reads them</text>
+<path class="box main" d="M203 503 A237 7 0 0 1 677 503 V573 A237 7 0 0 1 203 573 Z"/>
+<path class="box main" style="fill:none" d="M203 503 A237 7 0 0 0 677 503"/>
+<text class="t" x="440" y="529.5" text-anchor="middle">Apiary’s journal</text>
+<text class="s" x="440" y="546.5" text-anchor="middle">one for each conversation with these three agents,</text>
+<text class="s" x="440" y="563.5" text-anchor="middle">which Apiary writes in the same format</text>
+<text class="l" x="440" y="610" text-anchor="middle">Each program signs itself in. Apiary never reads its login.</text>
+<text class="l" x="440" y="630" text-anchor="middle">Every session has one record: the agent’s own files, or a journal Apiary keeps when it cannot read them.</text>
+<text class="l" x="440" y="650" text-anchor="middle">A preview is off until you switch it on, and has not been tried with the real program.</text>
+</svg>

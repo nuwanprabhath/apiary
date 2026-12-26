@@ -28,6 +28,9 @@ const TESTS = ['tests/**/*.{ts,tsx}']
 /** `window.apiary.<call>` — the preload bridge. */
 const BRIDGE = "MemberExpression[object.object.name='window'][object.property.name='apiary']"
 
+/** The agents' names, their programs' and their makers'. */
+const AGENTS = '/agy|antigravity|gemini|opencode|codex|claude/i'
+
 /** @type {readonly Sanctioned[]} */
 export const SANCTIONED = [
   // ── Main process ──────────────────────────────────────────────────────────────────────────────
@@ -51,10 +54,30 @@ export const SANCTIONED = [
       'Literal[value=/\\bagy acp\\b/]',
       'TemplateElement[value.raw=/\\bagy acp\\b/]',
     ],
-    allow: ['src/main/providers/acp/acpProcess.ts'],
-    description: '`agy acp` is started in one place.',
+    // A dialect only names the command; acpProcess.ts runs it.
+    allow: ['src/main/providers/*/dialect.ts'],
+    description: 'An ACP agent is started in one place.',
     message:
-      'Start `agy acp` only through src/main/providers/acp/acpProcess.ts, which gives it the login shell, its own process scope and an environment with no Claude value in it.',
+      'Name the command in the agent\'s src/main/providers/<agent>/dialect.ts and start it through src/main/providers/acp/acpProcess.ts, which gives it the login shell, its own process scope and the environment rules of its dialect.',
+  },
+  {
+    name: 'acp-names-no-agent',
+    kind: 'syntax',
+    files: ['src/main/providers/acp/**/*.ts'],
+    selectors: [`Literal[value=${AGENTS}]`, `TemplateElement[value.raw=${AGENTS}]`, `Identifier[name=${AGENTS}]`],
+    description: 'The shared ACP engine names no agent.',
+    message:
+      'Put what only one agent does in its dialect (src/main/providers/<agent>/dialect.ts), and take its name from PROVIDERS[dialect.id].text. ' +
+      'The next ACP agent would otherwise get this one\'s words, or a copy of the engine.',
+  },
+  {
+    name: 'acp-stays-in-providers',
+    kind: 'import',
+    files: MAIN,
+    sources: [/(^|\/)providers\/acp\//],
+    allow: ['src/main/providers/**'],
+    description: 'No ACP type leaves src/main/providers.',
+    message: 'Use the neutral types of src/main/providers/types.ts. ACP is one agent\'s way of speaking; a second version of it must change nothing outside src/main/providers.',
   },
   {
     name: 'no-raw-state-write',
@@ -182,32 +205,38 @@ export const SANCTIONED = [
       'A second writer has its own queue and knows nothing of a load under way: an erase through one was undone when the load wrote its text back.',
   },
   {
-    name: 'credentials-behind-consent',
+    name: 'capabilities-via-registry',
+    kind: 'syntax',
+    files: MAIN,
+    selectors: [
+      "MemberExpression[property.name='capabilities']:not(CallExpression > MemberExpression.callee)",
+      "ObjectPattern > Property[key.name='capabilities']",
+      'ImportSpecifier[imported.name=/^(capabilitiesOf|canFork)$/]',
+    ],
+    allow: [
+      'src/main/providers/**',
+      // What a resident's tools may do, which is another thing of the same name.
+      'src/main/residents/**',
+    ],
+    description: 'What an agent can do is asked of the provider registry.',
+    message:
+      'Ask `registry.capabilities(id)` (src/main/providers/registry.ts), injected as `Pick<ProviderRegistry, \'capabilities\'>`. ' +
+      'The descriptor and the adapter hold what an agent can do at most; its running program may have said it cannot, and main then offered what the windows did not.',
+  },
+  {
+    name: 'claude-sign-in-never-read',
     kind: 'syntax',
     files: SRC,
     selectors: [
-      'Literal[value=/Claude Code-credentials|\\.credentials\\.json|api\\.anthropic\\.com|find-generic-password/]',
-      'TemplateElement[value.raw=/Claude Code-credentials|\\.credentials\\.json|api\\.anthropic\\.com|find-generic-password/]',
+      'Literal[value=/Claude Code-credentials|\\.credentials\\.json|api\\.anthropic\\.com|oauth\\u002fusage|find-generic-password/]',
+      'TemplateElement[value.raw=/Claude Code-credentials|\\.credentials\\.json|api\\.anthropic\\.com|oauth\\u002fusage|find-generic-password/]',
     ],
-    // The two functions that take a `Consent`: the token read, and the one request that sends it.
-    // keychainName.ts only names an account's item (so removing the account can delete it); it never reads the token.
-    allow: ['src/main/statusBar/claudeUsage/credentials.ts', 'src/main/statusBar/claudeUsage/limits.ts', 'src/main/accounts/keychainName.ts'],
-    description: 'Claude Code\'s sign-in is read, and sent to Anthropic, only behind the user\'s consent.',
+    // It names an added account's Keychain item so that removing the account can delete it, and never reads one.
+    allow: ['src/main/accounts/keychainName.ts'],
+    description: "Claude Code's sign-in is never read, and Anthropic's own endpoints are never called with it.",
     message:
-      'The Claude Code token (Keychain item, `.credentials.json`) and the api.anthropic.com usage endpoint are touched only in ' +
-      'src/main/statusBar/claudeUsage/credentials.ts and limits.ts, whose functions require a `Consent` from the ConsentStore (consent.ts). ' +
-      'Call `readAccessToken(consent, ...)` / `fetchLimits(consent, ...)` through the usage plugin instead of reading or sending a credential here (ADR-0019).',
-  },
-  {
-    name: 'consent-minted-by-store',
-    kind: 'syntax',
-    files: SRC,
-    selectors: ["TSAsExpression[typeAnnotation.typeName.name='Consent']", "TSTypeAssertion[typeAnnotation.typeName.name='Consent']"],
-    allow: ['src/main/statusBar/claudeUsage/consent.ts'],
-    description: 'A Consent comes from ConsentStore.proof() and nowhere else.',
-    message:
-      'Do not cast to `Consent`. Take it from `ConsentStore.proof()` (src/main/statusBar/claudeUsage/consent.ts), which answers only once the user has agreed; ' +
-      'a cast makes the credential functions compile without anyone having asked (ADR-0019).',
+      "Apiary never reads Claude Code's sign-in (the Keychain item, `.credentials.json`) and never calls Anthropic's endpoints itself. " +
+      'Ask the installed program, as src/main/statusBar/claudeUsage/usageCommand.ts does with `/usage` (ADR-0030).',
   },
   {
     name: 'local-time-in-text',
@@ -573,7 +602,7 @@ export const SANCTIONED = [
   {
     name: 'no-short-test-wait',
     kind: 'syntax',
-    files: ['tests/{unit,integration,component,contract,e2e}/**/*.{ts,tsx}'],
+    files: ['tests/{unit,integration,component,contract,conformance,e2e}/**/*.{ts,tsx}'],
     selectors: [
       ...['waitFor', 'poll', 'element', 'until', 'toBeVisible', 'toHaveCount', 'toHaveAttribute', 'toHaveText', 'toContainText', 'toBeHidden']
         .map((call) => `CallExpression:matches([callee.name='${call}'], [callee.property.name='${call}']) > ObjectExpression > Property[key.name='timeout'][value.value<5000]:not(CallExpression[callee.property.name='toPass'] Property)`),
@@ -588,7 +617,7 @@ export const SANCTIONED = [
   {
     name: 'timing-via-fastest-run',
     kind: 'syntax',
-    files: ['tests/{unit,integration,component}/**/*.{ts,tsx}', 'tests/fixtures/timing.ts'],
+    files: ['tests/{unit,integration,component,conformance}/**/*.{ts,tsx}', 'tests/fixtures/timing.ts'],
     selectors: ["MemberExpression[object.name='performance'][property.name='now']"],
     allow: ['tests/fixtures/timing.ts', 'tests/component/ui/review.ts'],
     description: 'A test measures time only as the fastest of several runs.',

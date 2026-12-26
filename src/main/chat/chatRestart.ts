@@ -1,14 +1,17 @@
 /** Starting a running chat again on the same conversation, keeping what it was set to. */
 import { isChatPermissionMode } from '@shared/domain/chat'
-import type { AccountId, SessionId } from '@shared/domain/ids'
+import type { AccountId, ProviderId, SessionId } from '@shared/domain/ids'
+import { PROVIDERS } from '@shared/providers'
+import { takesEffort, takesModel } from '@shared/providers/accepts'
 import type { ProviderRegistry } from '../providers/registry'
-import type { LaunchPlaybooks, LaunchPolicy } from '../pty/resumeCommand'
-import { accountFor, modelFor, playbookExtra, policyOption } from './chatLaunch'
+import type { LaunchPolicy } from '../providers/types'
+import type { LaunchPlaybooks } from '../pty/resumeCommand'
+import { accountFor, playbookExtra, policyOption } from './chatLaunch'
 import type { ChatManager } from './chatManager'
 
 export interface ChatRestartDeps {
   chats: ChatManager
-  providers: Pick<ProviderRegistry, 'get' | 'state'>
+  providers: Pick<ProviderRegistry, 'capabilities' | 'get' | 'state'>
   playbooks: LaunchPlaybooks
   launchPolicy: (sessionId: SessionId) => Promise<LaunchPolicy | null>
 }
@@ -24,13 +27,25 @@ export async function restartChatOn(deps: ChatRestartDeps, sessionId: SessionId,
   // Asked again rather than reusing `launch.opts.extra`: the exit released that token, and a
   // playbook added since applies from this restart.
   const adapter = deps.providers.get(launch.provider)
-  const extra = await playbookExtra(adapter, () => deps.playbooks.prepare(launch.cwd, sessionId))
+  const extra = await playbookExtra(deps.providers, adapter.id, () => deps.playbooks.prepare(launch.cwd, sessionId))
   const policy = await policyOption(deps.launchPolicy, sessionId)
+  // One the program reports but cannot be started with is left out: the conversation keeps its own.
+  const { providers } = deps.providers.state()
+  const model = live?.model ?? launch.opts.model
+  const effort = live?.effort ?? launch.opts.effort
   chats.start(sessionId, launch.cwd, {
     ...policy,
-    model: modelFor(deps.providers, adapter.id, live?.model ?? launch.opts.model),
+    model: model !== undefined && takesModel(providers, adapter.id, model, live?.models) ? model : undefined,
     permissionMode: isChatPermissionMode(live?.permissionMode) ? live.permissionMode : launch.opts.permissionMode,
-    effort: live?.effort ?? launch.opts.effort,
+    effort: effort !== undefined && takesEffort(providers, adapter.id, effort, live?.models) ? effort : undefined,
     ...extra,
   }, accountFor(adapter, () => accountId), adapter.id)
+}
+
+/** Why a session is not reloaded in the middle of a turn. */
+export function stillWorking(id: ProviderId, where: 'chat' | 'terminal'): Error {
+  const { label } = PROVIDERS[id].text
+  return new Error(where === 'chat'
+    ? `${label} is still replying. Reload once it has finished, or stop it first.`
+    : `${label} is still working in the terminal. Reload once it has finished.`)
 }

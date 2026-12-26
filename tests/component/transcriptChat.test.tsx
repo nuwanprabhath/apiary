@@ -3,7 +3,7 @@ import { page, userEvent } from 'vitest/browser'
 import { renderApp } from './renderApp'
 import { drag, sidebarSession, until } from './helpers'
 import type { FakeApiary } from './fakeApiary'
-import { emptyChatState, type ChatState } from '@shared/domain/chat'
+import { CLAUDE_EFFORTS, emptyChatState, type ChatState } from '@shared/domain/chat'
 import { asSessionId } from '@shared/domain/ids'
 import { TRANSCRIPT_PAGE_SIZE, type TranscriptMessage } from '@shared/domain/transcript'
 import { must } from './must'
@@ -346,6 +346,48 @@ describe('transcript chat', () => {
     expect(fake.callsTo('chatStart')).toEqual([[sessionId, { takeOver: true }]])
   })
 
+  it('a message is not typed over a question open in the terminal: the box says so and keeps the text', async () => {
+    const { fake, sessionId } = await openChat()
+    await userEvent.click(page.getByTestId('resume-button'))
+    await userEvent.click(page.getByTestId('view-transcript'))
+    fake.state.terminalBusy.set(sessionId, { busy: true, backgroundTasks: 0 })
+    // The window reports its tabs again after the switch, which would put the status back.
+    await until(() => fake.state.tabs.some((t) => t.key === sessionId && t.view === 'transcript'))
+    fake.state.tabs = fake.state.tabs.map((t) => (t.key === sessionId ? { ...t, status: 'waiting' } : t))
+    fake.emit('activeTabsChanged')
+    await userEvent.fill(page.getByTestId('composer-input'), 'carry on')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(page.getByText(/Claude is waiting for an answer in the terminal/).first()).toBeVisible()
+    await expect.element(page.getByTestId('composer-input')).toHaveValue('carry on')
+    expect(fake.callsTo('sendPrompt')).toEqual([])
+    expect(document.querySelectorAll('[data-testid="chat-queued"]')).toHaveLength(0)
+  })
+
+  it('a message refused while it is delivered stays in the box, and is not shown as queued', async () => {
+    const { fake, sessionId } = await openChat()
+    await userEvent.click(page.getByTestId('resume-button'))
+    await userEvent.click(page.getByTestId('view-transcript'))
+    fake.state.terminalBusy.set(sessionId, { busy: true, backgroundTasks: 0 })
+    fake.state.promptRefusal = 'Claude asked a question while the message was being typed.'
+    await userEvent.fill(page.getByTestId('composer-input'), 'carry on')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(page.getByText(/Claude asked a question while the message was being typed/).first()).toBeVisible()
+    await expect.element(page.getByTestId('composer-input')).toHaveValue('carry on')
+    expect(document.querySelectorAll('[data-testid="chat-queued"]')).toHaveLength(0)
+  })
+
+  it('a model switch the terminal refuses says why and goes back to the model it had', async () => {
+    const { fake } = await renderApp({ settings: { transcriptChat: false } })
+    await userEvent.click(sidebarSession(TITLE))
+    await userEvent.click(page.getByTestId('resume-button'))
+    await userEvent.click(page.getByTestId('view-transcript'))
+    fake.state.promptRefusal = 'Claude is waiting for an answer in the terminal.'
+    const picker = page.getByTestId('composer-model')
+    await userEvent.selectOptions(picker, 'opus')
+    await expect.element(page.getByText('Could not switch model: Claude is waiting for an answer in the terminal.')).toBeVisible()
+    await expect.element(picker).toHaveValue('default')
+  })
+
   it('a message typed into the terminal does not come back as queued once a page of newer messages follows it', async () => {
     const { fake, sessionId } = await openChat()
     await userEvent.click(page.getByTestId('resume-button'))
@@ -541,7 +583,7 @@ describe('transcript chat', () => {
       status: 'idle',
       model: 'claude-opus-5-5',
       effort: 'medium',
-      models: [{ value: 'opus', resolvedModel: 'claude-opus-5-5', displayName: 'Opus 5.5', description: '', efforts: ['low', 'medium', 'high'] }],
+      models: [{ value: 'opus', resolvedModel: 'claude-opus-5-5', displayName: 'Opus 5.5', description: '', efforts: CLAUDE_EFFORTS.slice(0, 3) }],
     })
     await userEvent.click(page.getByTestId('composer-model-pill'))
     const focusedId = (): string | null => document.activeElement?.getAttribute('data-testid') ?? null
@@ -562,8 +604,8 @@ describe('transcript chat', () => {
       contextUsed: 42327,
       contextWindow: 200000,
       models: [
-        { value: 'default', resolvedModel: 'claude-opus-5-5', displayName: 'Default (recommended)', description: 'Opus 5.5', efforts: ['low', 'medium', 'high'] },
-        { value: 'opus', resolvedModel: 'claude-opus-5-5', displayName: 'Opus 5.5', description: 'For complex work', efforts: ['low', 'medium', 'high'] },
+        { value: 'default', resolvedModel: 'claude-opus-5-5', displayName: 'Default (recommended)', description: 'Opus 5.5', efforts: CLAUDE_EFFORTS.slice(0, 3) },
+        { value: 'opus', resolvedModel: 'claude-opus-5-5', displayName: 'Opus 5.5', description: 'For complex work', efforts: CLAUDE_EFFORTS.slice(0, 3) },
         { value: 'haiku', resolvedModel: 'claude-haiku-4-5-20251001', displayName: 'Haiku 4.5', description: 'Fastest', efforts: [] },
       ],
     })
@@ -588,19 +630,18 @@ describe('transcript chat', () => {
 
   it('a 1M-context model id still shows its effort in the pill and the menu', async () => {
     const { fake, sessionId } = await openChat()
-    const levels = ['low', 'medium', 'high', 'xhigh', 'max'] as const
     play(fake, sessionId, {
       status: 'idle',
       model: 'claude-opus-5-5[1m]',
       effort: 'medium',
       models: [
-        { value: 'default', resolvedModel: 'claude-opus-5-5', displayName: 'Default (recommended)', description: '', efforts: [...levels] },
-        { value: 'opus', resolvedModel: 'claude-opus-5-5', displayName: 'Opus 5.5', description: '', efforts: [...levels] },
+        { value: 'default', resolvedModel: 'claude-opus-5-5', displayName: 'Default (recommended)', description: '', efforts: CLAUDE_EFFORTS },
+        { value: 'opus', resolvedModel: 'claude-opus-5-5', displayName: 'Opus 5.5', description: '', efforts: CLAUDE_EFFORTS },
       ],
     })
     await textOf('composer-model-pill', /Opus 5\.5\s*Medium/)
     await userEvent.click(page.getByTestId('composer-model-pill'))
-    for (const level of levels) await expect.element(page.getByTestId(`composer-effort-${level}`)).toBeInTheDocument()
+    for (const { id } of CLAUDE_EFFORTS) await expect.element(page.getByTestId(`composer-effort-${id}`)).toBeInTheDocument()
     await expect.element(page.getByTestId('composer-effort-medium')).toHaveAttribute('aria-checked', 'true')
     await expect.element(page.getByTestId('composer-model-option').nth(1)).toHaveAttribute('aria-checked', 'true')
     await userEvent.click(page.getByTestId('composer-effort-max'))

@@ -1,16 +1,18 @@
 import type { JSX } from 'react'
 import { useTerminalQuestion } from '../../state/activeTabsStore'
+import { useAgentName } from '../../ui/message/MessageRow'
 
 /**
- * The question Claude is asking in the session's terminal. The session file does not have it until
+ * The question the agent is asking in the session's terminal. The session file does not have it until
  * it is answered, so the chat reads it off the screen; it is answered there, with the terminal's
  * keys, so the card shows it and offers the way there.
  */
 export function TerminalQuestionCard({ tabKey, onShowTerminal }: { tabKey: string; onShowTerminal: () => void }): JSX.Element | null {
+  const agent = useAgentName()
   const asked = useTerminalQuestion(tabKey)
   if (asked === null) return null
   return (
-    <div className="chat-permission chat-terminal-question" data-testid="chat-terminal-question" role="alert" aria-label="Claude has a question">
+    <div className="chat-permission chat-terminal-question" data-testid="chat-terminal-question" role="alert" aria-label={`${agent} has a question`}>
       {asked.tabs.length > 1 && (
         <div className="chat-terminal-question-tabs" data-testid="chat-terminal-question-tabs">
           {asked.tabs.map((t) => (
@@ -36,7 +38,7 @@ export function TerminalQuestionCard({ tabKey, onShowTerminal }: { tabKey: strin
         </ol>
       </div>
       <div className="chat-asked-foot">
-        <span className="muted">Claude is waiting for your answer in the terminal.</span>
+        <span className="muted">{agent} is waiting for your answer in the terminal.</span>
         <button type="button" className="btn primary small" data-testid="chat-terminal-question-open" onClick={onShowTerminal}>
           Answer in the terminal
         </button>

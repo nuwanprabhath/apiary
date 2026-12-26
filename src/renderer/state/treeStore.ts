@@ -1,8 +1,10 @@
+import type { SessionProvider } from '@shared/domain/ids'
 import type { ProjectNode, SessionNode } from '@shared/types'
 import type { TreeChange } from '@shared/domain/session'
 import { flattenTree } from '@shared/treeWalk'
 import { createIpcStore } from './createIpcStore'
 import { charsIn, holdsMemory } from './heldMemory'
+import { providerSet } from './providerSet'
 import { onRemoteReconnected } from './remote'
 import { shareTree } from './treeShare'
 
@@ -66,6 +68,17 @@ function byIdMap(): Map<string, SessionNode> {
   return byId
 }
 
+/** Whose sessions each tree lists: every row asks. Invalidated by: a new tree, which is a new key. */
+const listedIn = new WeakMap<ProjectNode[], ReadonlySet<SessionProvider>>()
+
+function listedProviders(tree: ProjectNode[]): ReadonlySet<SessionProvider> {
+  const held = listedIn.get(tree)
+  if (held !== undefined) return held
+  const listed = providerSet([...flattenTree(tree).values()].map((s) => s.provider))
+  listedIn.set(tree, listed)
+  return listed
+}
+
 holdsMemory(() => ({ treeSessions: flattenTree(lastFetched).size, treeChars: charsIn(lastFetched) }))
 
 export const treeStore = {
@@ -84,6 +97,8 @@ export const treeStore = {
   findSessionById: (id: string): SessionNode | null => byIdMap().get(id) ?? null,
   /** The full, unfiltered tree in a component; `[]` until the first answer. */
   useTree: (): ProjectNode[] => store.useStore(),
+  /** The agents with a session in the sidebar. */
+  useListedProviders: (): ReadonlySet<SessionProvider> => store.useStore(listedProviders),
   /** False until the first answer. */
   useLoaded: store.useLoaded,
 }

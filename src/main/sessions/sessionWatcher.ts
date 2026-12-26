@@ -1,4 +1,5 @@
 import { watch, type FSWatcher } from 'chokidar'
+import { errorMessage } from '@shared/errors'
 import { log } from '../log/logger'
 
 /** A `chokidar.watch`-shaped factory, injectable so tests never touch the real filesystem
@@ -42,6 +43,7 @@ export class SessionWatcher {
   private readonly debounceMs: number
   private readonly maxWaitMs: number
   private firstPendingAt = 0
+  private readonly failedFolders = new Set<string>()
 
   constructor(private readonly options: SessionWatcherOptions) {
     this.debounceMs = options.debounceMs ?? 1000
@@ -77,6 +79,15 @@ export class SessionWatcher {
       })
     }
     this.watcher.on('add', onFsChange).on('change', onFsChange).on('unlink', onFsChange)
+    // Unheard, an error is an unhandled rejection; a folder can fail again and again.
+    this.watcher.on('error', (error) => { this.logFailure(error) })
+  }
+
+  private logFailure(error: unknown): void {
+    const folder = (error as { path?: string } | null)?.path ?? this.options.dir
+    if (this.failedFolders.has(folder)) return
+    this.failedFolders.add(folder)
+    log.warn('watcher', 'cannot watch a folder', { folder, error: errorMessage(error) })
   }
 
   dispose(): void {

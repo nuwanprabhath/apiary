@@ -15,12 +15,19 @@ export const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F
 /** The same shape unanchored, so a pattern can embed it (`--resume <id>`). */
 export const UUID_PATTERN = UUID_RE.source.slice(1, -1)
 
-export const PROVIDER_IDS = ['claude', 'antigravity', 'codex'] as const
+export const PROVIDER_IDS = ['claude', 'antigravity', 'codex', 'opencode'] as const
 /** Closed on purpose: a new provider does not compile until every table keyed by it has its entry. */
 export type ProviderId = (typeof PROVIDER_IDS)[number]
 export function isProviderId(v: unknown): v is ProviderId {
   return PROVIDER_IDS.some((id) => id === v)
 }
+
+/**
+ * Whose session a stored row is, as it is read and shown: `unknown` for an agent only a newer Apiary knows. Never a
+ * setting, a journal folder or an adapter's key. The row keeps its own text, so a newer Apiary finds its session again.
+ */
+export type SessionProvider = ProviderId | 'unknown'
+export const sessionProvider = (stored: string): SessionProvider => (isProviderId(stored) ? stored : 'unknown')
 
 /** A Claude session's id (a UUID), as the sidebar, the store and the transcript know it. */
 export type SessionId = string & { readonly [brand]: 'SessionId' }

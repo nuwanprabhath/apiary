@@ -10,6 +10,7 @@ Read with root CLAUDE.md. Apiary's main process talks to Slack's Web API over an
 - `slackTasks.ts`: `SlackTasks`, one task per thread; every change is saved.
 - `slackFiles.ts`: `SlackFiles`, the files on the owner's messages downloaded (`SlackApi.download`, only from `files.slack.com`) into a `slack-files` folder per thread beside the state file, mode 0600, 50 MB each, pruned a week after a thread's last file; handed on as `SlackInbound.files` (a path, or why not).
 - `slackPoller.ts`: pure rules (who counts, stale, yes/no, poll delay). `slackBridge.ts`: the timer and the cycle.
+- `slackAwaiting.ts`: `SlackAwaiting`, a stale message's "Still want it?" and its answer. The answer is read once handed over or dropped.
 
 The folder imports only `fs` and `log`: the cipher, the clock, `fetch` and the wake hook are injected by `app/slackContainer.ts`.
 
@@ -17,6 +18,8 @@ The folder imports only `fs` and `log`: the cipher, the clock, `fetch` and the w
 
 - Polling only, never Socket Mode: Slack delivers a Socket Mode event to one connection, so two machines would steal each other's messages.
 - One timer, re-armed after a cycle ends; never two cycles at once. 429 waits `Retry-After`, any other failure 60 s.
+- Every request has a time limit. Stopping the bridge closes the API, which aborts what is outstanding
+  (`stopped`, never logged), so quit does not wait for Slack; a message whose file that cut off is read again.
 - Only the owner's plain messages (no `bot_id`, no `subtype` but `file_share`) are instructions. First run: the cursor is now.
 - The cursor and `lastReplyTs` move only after a message was handed over.
 - Each poll reads the newest 200 top-level messages; a parent's `latest_reply` is how a reply is noticed. A thread

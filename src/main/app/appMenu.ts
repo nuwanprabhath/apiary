@@ -1,17 +1,18 @@
 import { Menu } from 'electron'
 import { IPC } from '@shared/api'
 import type { RemoteHost } from '@shared/domain/remote'
-import { broadcast } from '../windows/broadcast'
+import { broadcast, registerBroadcastTargets } from '../windows/broadcast'
 import { sendEvent } from '../windows/sendEvent'
 import { fireAndForget } from '../log/fireAndForget'
 import { buildMenu } from './menu'
+import { newSessionItem } from './newSessionMenu'
+import { localWindow, newSessionFromMenu } from './newSessionPicker'
 import { closedWindowItems } from './closedWindowsMenu'
 import { reopenClosedWindow } from './restoreWindows'
 import type { Container } from './container'
 
 /** What the menu's items do that lives in `index.ts`. */
 export interface AppMenuActions {
-  newSessionInFolder: () => void
   openRemoteHost: (host: string) => void
   otherRemoteHost: () => void
   resetTheme: (route: string) => void
@@ -19,10 +20,10 @@ export interface AppMenuActions {
 
 /**
  * The application menu, rebuilt as the remote host cache changes and as windows close (File →
- * Reopen Closed Window lists them).
+ * Reopen Closed Window lists them), an agent becomes able to start or is hidden from the start menus.
  */
 export function installAppMenu(container: Container, actions: AppMenuActions): void {
-  const { windowManager, service, updater } = container
+  const { windowManager, service, settingsService, updater } = container
   let menuHosts: RemoteHost[] = container.hostDirectory.snapshot()
   const install = (hosts: RemoteHost[] = menuHosts): void => {
     menuHosts = hosts
@@ -30,7 +31,9 @@ export function installAppMenu(container: Container, actions: AppMenuActions): v
       () => sendEvent(windowManager.front()?.webContents, IPC.openImportDialog),
       () => { fireAndForget(service.refresh().then(() => broadcast(IPC.treeChanged, { sessions: null })), 'rescan') },
       () => sendEvent(windowManager.front()?.webContents, IPC.openSettingsDialog),
-      actions.newSessionInFolder,
+      newSessionItem(service.providers.state(), settingsService.get().providerOptions, (provider) => {
+        fireAndForget(localWindow(windowManager).then((window) => newSessionFromMenu({ window, service, provider })), 'app')
+      }),
       () => windowManager.create(),
       () => {
         // A manual check shows its answer, "up to date" and errors included.
@@ -45,5 +48,11 @@ export function installAppMenu(container: Container, actions: AppMenuActions): v
   }
   install()
   container.hostDirectory.subscribe(install)
+  // The menu names the agents that can start, so it hears of a change as the windows do.
+  const agents = { isDestroyed: () => false, send: (channel: string) => { if (channel === IPC.providersChanged.channel) install() } }
+  registerBroadcastTargets(() => [agents])
+  settingsService.onChange((next, prev) => {
+    if (JSON.stringify(next.providerOptions) !== JSON.stringify(prev.providerOptions)) install()
+  })
   container.sessionLayoutStore.onClosedChange(() => { install() })
 }

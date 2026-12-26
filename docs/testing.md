@@ -23,17 +23,59 @@ check whether a dependency bump dropped N-API support before reaching for these.
 See also [tests/CLAUDE.md](../tests/CLAUDE.md) for the current test layers and how to run a single
 test in each, and root CLAUDE.md's "Commands" table for the day-to-day command list.
 
+## Chosen checks on GitHub
+
+`npm run test:ci -- <tests or suites>` runs them on GitHub's Linux machines instead of this one. Use it for
+anything slow, for e2e (no window opens here), and to settle a failure a busy machine may have caused.
+
+```sh
+npm run test:ci                                                   # the definition of done, for this branch
+npm run test:ci -- tests/unit/schedule tests/component/x.test.tsx # only these tests
+npm run test:ci -- lint typecheck unit                            # whole suites
+npm run test:ci -- all                                            # every suite, split over about ten machines
+```
+
+- It takes test files and folders, and the words `typecheck`, `lint`, `unit`, `integration`, `component`, `e2e`,
+  `smoke`, `installers` (the Linux ones, built and thrown away), `done` and `all`. Each suite gets its own machine, and `done` one for each part of the Stop hook
+  (`.claude/hooks/doneParts.mjs`).
+- It sends the last commit, so commit first. It pushes a throwaway `ci/**` branch, waits, prints the end of each
+  failed log, exits 1 on a failure and removes the branch. A machine needs about a minute to get ready.
+- UI scenarios given by name (`npm run test:ci -- tests/component/ui/longText.ui.test.tsx`) also send their
+  screenshots back; the last line says which folder they are in.
+- `APIARY_BASE_REF` names the branch `done` compares with (`origin/main` by default).
+- Tests for macOS only are skipped there: run those here. Tests that need a real agent or Docker are refused.
+- What it runs is public, like the repository. It publishes nothing and never stands for `ci.yml`, which judges a release.
+
+The command is `scripts/ci-tests.mjs`; the workflow is `.github/workflows/selected-tests.yml`.
+
 ## Provider checks
 
 - `tests/e2e/providers.spec.ts` drives the built app against `fake-agy.mjs`: a Claude terminal beside an
   Antigravity chat, and a chat switched with an edited note. Run it with
-  `npm run build && npx playwright test tests/e2e/providers.spec.ts --project=parallel --no-deps`.
+  `npm run build && npx playwright test --config config/playwright/e2e.config.ts tests/e2e/providers.spec.ts --project=parallel --no-deps`.
 - Every e2e launch writes the fake's path for each provider. `tests/e2e/providerPrograms.ts` checks the
   settings the launch wrote and the processes it started; a spec that starts a program that is not its fake
   fails at close, and `tests/unit/providers/providerPrograms.test.ts` proves the check fails on a wrong path.
 - `npm run test:agy-compat` (`tests/agy-compat/`, opt-in, `APIARY_LIVE_AGY=1`): Apiary's readers against the
-  installed `agy`, two short prompts in a scratch folder. It skips, and starts nothing, without the
-  variable. See [providers.md](architecture/providers.md#live-check-testsagy-compat).
+  installed `agy`: two short prompts, and one that cannot leave the machine, in a scratch folder. It skips,
+  and starts nothing, without the variable. See [providers.md](architecture/providers.md#live-check-testsagy-compat).
+
+## A UI scenario that hangs
+
+`Stuck: <a wait> did not end in 30.0 s (<scenario>, <theme> at <width> px)` comes with a line on the page:
+
+| It says | Meaning |
+| --- | --- |
+| a new frame within 2 s: no, and the browser answers Playwright | Chromium stopped drawing the page; its code still runs |
+| a new frame: yes, for a stuck `sizing the window` or `moving the pointer` | the call to the browser was never answered |
+| the browser does not answer Playwright, or the test server does not answer | look outside the page: the browser process, or Vitest |
+| `Stuck: the page running <file> has run no code for 90 s`, then `look 1: ...` | an endless loop: the calls it is in, innermost first, with the lines of the code as served |
+| the same, then `no code to pause`, and its renderer used CPU time | the browser's own work without end: layout or style |
+| the same, and no renderer used CPU time | the page is frozen, or waits inside the browser |
+| `Stuck: nothing began or ended in this run for 300 s` | a wait no test limit counts for; `being loaded`, or no file begun, is a test file that never arrived: see the requests without an answer, and whether the browser ever set the window's size |
+
+On GitHub the definition of done prints each check as it runs and stops one after 15 minutes
+(`.claude/hooks/runCheck.mjs`).
 
 ## Test time
 

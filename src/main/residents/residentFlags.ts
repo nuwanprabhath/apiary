@@ -1,4 +1,4 @@
-import type { ChatPermissionMode } from '@shared/domain/chat'
+import { claudeModelArg, type ChatPermissionMode } from '@shared/domain/chat'
 
 /** What a start needs that the service decides: the MCP config file, the model, the kind's prompt and how it asks. */
 export interface ResidentLaunch {
@@ -26,7 +26,7 @@ export const RESIDENT_ALLOWED_TOOLS: readonly string[] = ['mcp__apiary__*']
 export function residentFlags(launch: ResidentLaunch, resume: string | null): string[] {
   return [
     '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--replay-user-messages',
-    '--model', launch.model,
+    '--model', claudeModelArg(launch.model),
     ...(launch.name !== undefined && launch.name !== '' ? ['--name', launch.name] : []),
     '--mcp-config', launch.mcpConfig, '--allowedTools', ...RESIDENT_ALLOWED_TOOLS,
     ...(launch.settingsFile !== undefined ? ['--settings', launch.settingsFile] : []),

@@ -75,6 +75,12 @@ export function askAside(sessionId: SessionId, question: string): void {
   )
 }
 
+/** What was asked in the session's thread, newest first, for its box's ↑/↓ history. The same question twice in a row is one entry. */
+export function askedAsides(sessionId: SessionId): string[] {
+  const questions = current(sessionId).turns.map((t) => t.question)
+  return questions.filter((q, i) => q !== questions[i + 1]).reverse()
+}
+
 /** Puts the card away; the thread stays, for the next `/btw`. */
 export function closeAside(sessionId: SessionId): void {
   const thread = threads.get()[sessionId]

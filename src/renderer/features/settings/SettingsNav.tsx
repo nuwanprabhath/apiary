@@ -2,8 +2,15 @@ import { type JSX, type RefObject, useRef, useState } from 'react'
 import type { SettingEntry } from './settingsIndex'
 import type { SectionHits } from './searchSettings'
 import { type Section, sectionGroups } from './registry'
+import { ProviderBadge } from '../../ui/ProviderBadge'
 import { useRovingList } from '../../ui/useRovingList'
 import { Highlighted, SettingsSearchField } from './SettingsSearch'
+
+/** The badge beside an agent's own page; its name is said by the words. */
+function NavBadge({ id, sections }: { id: string; sections: readonly Section[] }): JSX.Element | null {
+  const agent = sections.find((s) => s.id === id)?.agent
+  return agent === undefined ? null : <span aria-hidden="true"><ProviderBadge provider={agent} /></span>
+}
 
 /**
  * The search field and the sections under their group headings; while searching, the list is the
@@ -50,7 +57,7 @@ export function SettingsNav(
               data-active={false}
               onClick={() => { const first = hits[0]; if (first !== undefined) onOpen(first) }}
             >
-              <span><Highlighted text={s.label} words={words} /></span>
+              <span className="settings-nav-name"><NavBadge id={s.id} sections={sections} /><Highlighted text={s.label} words={words} /></span>
               <span className="settings-nav-count" data-testid={`settings-nav-count-${s.id}`}>{hits.length}</span>
             </button>
           ))
@@ -66,7 +73,7 @@ export function SettingsNav(
                   aria-current={activeId === s.id ? 'page' : undefined}
                   onClick={() => { onSection(s.id) }}
                 >
-                  {s.label}
+                  <span className="settings-nav-name"><NavBadge id={s.id} sections={sections} />{s.label}</span>
                 </button>
               ))}
             </div>

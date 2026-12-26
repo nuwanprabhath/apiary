@@ -19,6 +19,7 @@ const STYLE = `
   .ah { fill: #6e7781; }
   .life { stroke: #d0d7de; stroke-width: 1; stroke-dasharray: 4 4; }
   .note { fill: #fff8c5; stroke: #d4a72c; }
+  .next { fill: none; stroke: #8c959f; stroke-dasharray: 5 4; }
   @media (prefers-color-scheme: dark) {
     .bg { fill: #0d1117; }
     .t { fill: #e6edf3; }
@@ -33,6 +34,7 @@ const STYLE = `
     .ah { fill: #8b949e; }
     .life { stroke: #3d444d; }
     .note { fill: #3b2e00; stroke: #9e6a03; }
+    .next { stroke: #656c76; }
   }`
 
 export class Svg {
@@ -45,10 +47,10 @@ export class Svg {
     this.parts.push(`<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/>`)
     this.#lines(x + w / 2, y, h, title, subs)
   }
-  store(x, y, w, h, title, subs = []) {
+  store(x, y, w, h, title, subs = [], cls = 'box') {
     const ry = 7
-    this.parts.push(`<path class="box" d="M${x} ${y + ry} A${w / 2} ${ry} 0 0 1 ${x + w} ${y + ry} V${y + h - ry} A${w / 2} ${ry} 0 0 1 ${x} ${y + h - ry} Z"/>`)
-    this.parts.push(`<path class="box" style="fill:none" d="M${x} ${y + ry} A${w / 2} ${ry} 0 0 0 ${x + w} ${y + ry}"/>`)
+    this.parts.push(`<path class="${cls}" d="M${x} ${y + ry} A${w / 2} ${ry} 0 0 1 ${x + w} ${y + ry} V${y + h - ry} A${w / 2} ${ry} 0 0 1 ${x} ${y + h - ry} Z"/>`)
+    this.parts.push(`<path class="${cls}" style="fill:none" d="M${x} ${y + ry} A${w / 2} ${ry} 0 0 0 ${x + w} ${y + ry}"/>`)
     this.#lines(x + w / 2, y + 5, h - 5, title, subs)
   }
   #lines(cx, y, h, title, subs) {

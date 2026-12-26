@@ -14,7 +14,7 @@ const SETS_MARKER = /apiaryTestBuild["']?\s*[:=]/
 
 function releaseInputs(): string[] {
   const workflows = readdirSync(join(ROOT, '.github/workflows')).map((f) => join('.github/workflows', f))
-  return ['package.json', 'electron-builder.yml', ...workflows]
+  return ['package.json', 'config/build/electron-builder.yml', ...workflows]
 }
 
 describe('no release input marks the build as a test build', () => {

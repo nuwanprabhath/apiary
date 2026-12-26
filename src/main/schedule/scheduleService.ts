@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { errorMessage } from '@shared/errors'
 import type { ProviderId, SessionId } from '@shared/domain/ids'
-import { PROVIDER_CAPABILITIES, PROVIDER_TEXT } from '@shared/domain/provider'
+import type { ProviderCapabilities } from '@shared/domain/provider'
 import {
   SCHEDULE_MAX_AHEAD_MS, SCHEDULE_TEXT_MAX, anHourFromNow,
   type ScheduleDefault, type ScheduledMessage, type ScheduleNotice, type ScheduleRequest, type SchedulesState,
 } from '@shared/domain/schedule'
+import { PROVIDERS } from '@shared/providers'
 import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import { AFTER_RESET_MS } from './limitReset'
@@ -19,6 +20,12 @@ export const MISSED_AFTER_MS = 12 * 60 * 60_000
 export const MAX_TIMER_MS = 5 * 60_000
 /** How soon to look again while the OS job is sending a schedule. */
 const IN_FLIGHT_RECHECK_MS = 30_000
+/** How soon to try again a message its terminal could not take. */
+export const NOT_NOW_RETRY_MS = 30_000
+const CUT_OFF = 'Apiary stopped while sending this, so it may or may not have gone. Check the session before you send it again.'
+
+/** From `deliver`: nothing was sent, and the same message can be tried again later. */
+export class NotNowError extends Error {}
 
 export interface ScheduleServiceDeps {
   store: { load(): ScheduleFile; save(file: ScheduleFile): void }
@@ -32,9 +39,11 @@ export interface ScheduleServiceDeps {
   }
   /** The session's folder, account and provider, from main's own store (throws for an unknown session). */
   session: (sessionId: SessionId) => { cwd: string; account: string; provider?: ProviderId }
+  /** `ProviderRegistry.capabilities`. */
+  capabilities: (provider: ProviderId) => ProviderCapabilities
   /** What the OS job runs `claude` with, under the account: its environment comes from `AccountService.launchEnv`. */
   launch: (account: string) => Pick<JobLaunch, 'claudeBin' | 'shell' | 'env' | 'model'>
-  /** Sends into the session's live chat or terminal, or starts its chat headlessly and sends. */
+  /** Sends into the session's live chat or terminal, or starts its chat headlessly and sends. `NotNowError` keeps the message for another try. */
   deliver: (sessionId: SessionId, text: string) => Promise<void>
   /** When the session's limit resets, from the usage meter or the transcript; null when nothing says. */
   limitResetsAt: (sessionId: SessionId) => { at: number; source: 'usage' | 'transcript' } | null
@@ -51,23 +60,38 @@ export interface ScheduleServiceDeps {
  * sends nothing while Apiary's pid is alive, so a message goes once.
  */
 export class ScheduleService {
-  private file: ScheduleFile = { messages: [], notices: [] }
+  private file: ScheduleFile
   private osJobs = false
+  private osAvailable: Promise<boolean> | null = null
+  /** False until `start()`: nothing goes out before what the OS jobs sent has been read. */
+  private started = false
   private timer: ReturnType<typeof setTimeout> | null = null
   /** Schedules being sent now, so a timer and "Send now" cannot send one twice. */
   private readonly firing = new Set<string>()
+  /** Of those, the ones on their way out; on disk each is a notice, so a crash shows it and never sends it again. */
+  private readonly sending = new Set<string>()
+  /** When a message that could not go now is tried again, by id. */
+  private readonly retryAt = new Map<string, number>()
   private disposed = false
 
-  constructor(private readonly deps: ScheduleServiceDeps) {}
+  constructor(private readonly deps: ScheduleServiceDeps) {
+    // Read here, not in `start()`: a schedule set before then would be saved over the whole file.
+    this.file = deps.store.load()
+  }
 
   private now(): number { return (this.deps.now ?? Date.now)() }
 
-  /** Loads the file, turns what the OS jobs sent into notices, marks the long-overdue as missed, and arms the timer. */
+  /** Turns what the OS jobs sent into notices, marks the long-overdue as missed, and arms the timer. */
   async start(): Promise<void> {
-    this.file = this.deps.store.load()
-    this.osJobs = await this.deps.os.available()
+    this.osJobs = await this.osReady()
+    this.started = true
     this.reconcile()
     this.arm()
+  }
+
+  private osReady(): Promise<boolean> {
+    this.osAvailable ??= this.deps.os.available()
+    return this.osAvailable
   }
 
   /** After the machine wakes: what came due while it slept goes now. */
@@ -84,8 +108,11 @@ export class ScheduleService {
 
   state(sessionId: SessionId | null = null): SchedulesState {
     const mine = <T extends { sessionId: string }>(xs: T[]): T[] => (sessionId === null ? xs : xs.filter((x) => x.sessionId === sessionId))
+    // One going out is no longer waiting; one being tried again stays in view.
+    const waiting = this.file.messages.filter((m) => !this.sending.has(m.id) || this.retryAt.has(m.id))
+      .map((m) => (this.retryAt.has(m.id) && m.at <= this.now() ? { ...m, waitingFor: 'answer' as const } : m))
     return {
-      messages: mine(this.file.messages).sort((a, b) => a.at - b.at),
+      messages: mine(waiting).sort((a, b) => a.at - b.at),
       notices: mine(this.file.notices),
       osJobs: this.osJobs,
     }
@@ -99,13 +126,14 @@ export class ScheduleService {
     const now = this.now()
     if (request.at <= now) throw new Error('Pick a time in the future')
     if (request.at > now + SCHEDULE_MAX_AHEAD_MS) throw new Error('Pick a time within 30 days')
-    if (request.id !== null && !this.file.messages.some((m) => m.id === request.id)) throw new Error('That schedule is gone')
+    if (request.id !== null && (this.sending.has(request.id) || !this.file.messages.some((m) => m.id === request.id))) throw new Error('That schedule is gone')
     const { cwd, account, provider = 'claude' } = this.deps.session(request.sessionId)
-    const { schedule } = PROVIDER_CAPABILITIES[provider].sessions
-    if (schedule === 'never') throw new Error(`${PROVIDER_TEXT[provider].label} takes no scheduled messages`)
+    const { schedule } = this.deps.capabilities(provider).sessions
+    if (schedule === 'never') throw new Error(`${PROVIDERS[provider].text.label} takes no scheduled messages`)
     if (request.id !== null) await this.dropJob(request.id)
     const message: ScheduledMessage = { id: request.id ?? randomUUID(), sessionId: request.sessionId, text, at: request.at, createdAt: now, account, ...(options.auto === true ? { auto: true as const } : {}) }
     this.file = { ...this.file, messages: [...this.file.messages.filter((m) => m.id !== message.id), message] }
+    this.retryAt.delete(message.id)
     this.save()
     // A provider sent only while Apiary is open gets no OS job: nothing could run it closed.
     if (schedule === 'always' && !this.waitsForQuit(message)) await this.registerJob(message, cwd)
@@ -126,7 +154,7 @@ export class ScheduleService {
 
   /** Quit: adds the OS jobs that waited for it, so what is pending is sent with Apiary closed. */
   async registerForQuit(): Promise<void> {
-    const waiting = this.file.messages.filter((m) => m.missed !== true && m.at > this.now() && this.waitsForQuit(m))
+    const waiting = this.file.messages.filter((m) => m.missed !== true && m.at > this.now() && this.waitsForQuit(m) && !this.sending.has(m.id))
     await Promise.all(waiting.map(async (message) => {
       try {
         await this.registerJob(message, this.deps.session(message.sessionId).cwd)
@@ -137,7 +165,7 @@ export class ScheduleService {
   }
 
   autoFor(sessionId: SessionId): ScheduledMessage | undefined {
-    return this.file.messages.find((m) => m.auto === true && m.sessionId === sessionId && m.missed !== true)
+    return this.file.messages.find((m) => m.auto === true && m.sessionId === sessionId && m.missed !== true && !this.sending.has(m.id))
   }
 
   autoSessions(): SessionId[] {
@@ -146,7 +174,7 @@ export class ScheduleService {
 
   /** Arms the session's one auto continue at `at`, replacing the one it had; null for a provider that reports no limit reset. */
   async setAuto(sessionId: SessionId, text: string, at: number): Promise<ScheduledMessage | null> {
-    if (!PROVIDER_CAPABILITIES[this.deps.session(sessionId).provider ?? 'claude'].accounts.limitReset) return null
+    if (!this.deps.capabilities(this.deps.session(sessionId).provider ?? 'claude').accounts.limitReset) return null
     const existing = this.autoFor(sessionId)
     if (existing?.at === at) return existing
     return this.set({ id: existing?.id ?? null, sessionId, text, at }, { auto: true })
@@ -160,6 +188,7 @@ export class ScheduleService {
     const had = this.file.messages.some((m) => m.id === id) || this.file.notices.some((n) => n.id === id)
     if (!had) return
     await this.dropJob(id)
+    this.retryAt.delete(id)
     this.file = { messages: this.file.messages.filter((m) => m.id !== id), notices: this.file.notices.filter((n) => n.id !== id) }
     this.save()
     this.arm()
@@ -169,7 +198,8 @@ export class ScheduleService {
   async sendNow(id: string): Promise<void> {
     const message = this.file.messages.find((m) => m.id === id)
     if (message === undefined) throw new Error('That schedule is gone')
-    await this.fire(message)
+    const refused = await this.fire(message)
+    if (refused !== null) throw refused
   }
 
   /** The time the popup suggests: 5 minutes after the limit resets when that is known and ahead, else an hour from now. */
@@ -214,26 +244,30 @@ export class ScheduleService {
   private arm(): void {
     if (this.timer !== null) clearTimeout(this.timer)
     this.timer = null
-    if (this.disposed) return
+    if (this.disposed || !this.started) return
     const waiting = this.file.messages.filter((m) => m.missed !== true)
     if (waiting.length === 0) return
     const now = this.now()
     // One the OS job is sending is looked at again on the in-flight beat, not at its (past) time.
     const ours = waiting.filter((m) => this.deps.jobs.runningSince(m.id) === null)
-    const soonest = ours.length === 0 ? Infinity : Math.min(...ours.map((m) => m.at))
+    const soonest = ours.length === 0 ? Infinity : Math.min(...ours.map((m) => this.dueAt(m)))
     const cap = ours.length < waiting.length ? IN_FLIGHT_RECHECK_MS : MAX_TIMER_MS
     const delay = Math.min(Math.max(0, soonest - now), cap)
     this.timer = setTimeout(() => { this.timer = null; fireAndForget(this.fireDue(), 'schedule') }, delay)
   }
 
+  private dueAt(message: ScheduledMessage): number { return Math.max(message.at, this.retryAt.get(message.id) ?? 0) }
+
   private async fireDue(): Promise<void> {
     const now = this.now()
-    for (const message of this.file.messages.filter((m) => m.missed !== true && m.at <= now)) await this.fire(message)
+    for (const message of this.file.messages.filter((m) => m.missed !== true && this.dueAt(m) <= now)) await this.fire(message)
     this.arm()
   }
 
-  private async fire(message: ScheduledMessage): Promise<void> {
-    if (this.firing.has(message.id)) return
+  /** Sends it, unless the OS job did or is at it. Resolves with why when it could not go now and is kept. */
+  private async fire(message: ScheduledMessage): Promise<NotNowError | null> {
+    // Cancelled or edited while the ones due before it were being sent.
+    if (this.firing.has(message.id) || !this.file.messages.includes(message)) return null
     this.firing.add(message.id)
     try {
       const result = this.deps.jobs.result(message.id)
@@ -241,44 +275,88 @@ export class ScheduleService {
         this.toNotice(message, result)
         this.save()
         this.changed()
-        return
+        return null
       }
       const runningSince = this.deps.jobs.runningSince(message.id)
       if (runningSince !== null) {
         // The OS job is sending it; one that never finished may have sent it, so it is not sent again.
-        if (this.now() - runningSince < STALE_RUNNING_MS) return
+        if (this.now() - runningSince < STALE_RUNNING_MS) return null
         this.toNotice(message, { code: -1, at: runningSince, logTail: this.deps.jobs.logTail(message.id) || 'The send while Apiary was closed did not finish.' })
         this.save()
         this.changed()
-        return
+        return null
       }
+      this.sending.add(message.id)
       await this.dropJob(message.id)
-      this.file = { ...this.file, messages: this.file.messages.filter((m) => m.id !== message.id) }
+      if (!this.file.messages.some((m) => m.id === message.id)) return null
       this.save()
       this.changed()
-      await this.deliver(message)
+      return await this.deliver(message)
     } finally {
+      this.sending.delete(message.id)
       this.firing.delete(message.id)
       this.arm()
     }
   }
 
-  private async deliver(message: ScheduledMessage): Promise<void> {
+  private async deliver(message: ScheduledMessage): Promise<NotNowError | null> {
+    let failure: ScheduleNotice | null = null
     try {
       await this.deps.deliver(message.sessionId, message.text)
       log.info('schedule', 'sent', { id: message.id, sessionId: message.sessionId })
     } catch (error) {
+      if (error instanceof NotNowError) {
+        await this.keep(message, error)
+        return error
+      }
       const detail = errorMessage(error)
       log.warn('schedule', 'send failed', { id: message.id, sessionId: message.sessionId, error: detail })
-      const notice: ScheduleNotice = { id: message.id, sessionId: message.sessionId, text: message.text, at: this.now(), ok: false, whileClosed: false, detail }
-      this.file = { ...this.file, notices: [...this.file.notices.filter((n) => n.id !== message.id), notice] }
-      this.save()
-      this.changed()
+      failure = this.unsent(message, detail)
+    }
+    this.retryAt.delete(message.id)
+    this.file = {
+      messages: this.file.messages.filter((m) => m.id !== message.id),
+      notices: failure === null ? this.file.notices : [...this.file.notices.filter((n) => n.id !== message.id), failure],
+    }
+    this.save()
+    this.changed()
+    return null
+  }
+
+  private unsent(message: ScheduledMessage, detail: string): ScheduleNotice {
+    return { id: message.id, sessionId: message.sessionId, text: message.text, at: this.now(), ok: false, whileClosed: false, detail }
+  }
+
+  /** Nothing went: it waits for another try, and is shown as missed once it is too old to go on its own. */
+  private async keep(message: ScheduledMessage, why: NotNowError): Promise<void> {
+    log.info('schedule', 'not now', { id: message.id, sessionId: message.sessionId, reason: why.message })
+    this.sending.delete(message.id)
+    const now = this.now()
+    // Cancelled while it was being tried.
+    const kept = this.file.messages.some((m) => m.id === message.id)
+    if (kept && message.at < now - MISSED_AFTER_MS) {
+      this.retryAt.delete(message.id)
+      this.file = { ...this.file, messages: this.file.messages.map((m) => (m.id === message.id ? { ...m, missed: true } : m)) }
+    } else if (kept) {
+      this.retryAt.set(message.id, now + NOT_NOW_RETRY_MS)
+    }
+    this.save()
+    this.changed()
+    // "Send now" on one still ahead took its OS job away.
+    if (kept && message.at > now) await this.restoreJob(message)
+  }
+
+  private async restoreJob(message: ScheduledMessage): Promise<void> {
+    try {
+      const { cwd, provider = 'claude' } = this.deps.session(message.sessionId)
+      if (this.deps.capabilities(provider).sessions.schedule === 'always' && !this.waitsForQuit(message)) await this.registerJob(message, cwd)
+    } catch (error) {
+      log.warn('schedule', 'could not put the OS job back', { id: message.id, error: errorMessage(error) })
     }
   }
 
   private async registerJob(message: ScheduledMessage, cwd: string): Promise<void> {
-    if (!this.osJobs) return
+    if (!(await this.osReady())) return
     try {
       this.deps.jobs.write(message.id, {
         sessionId: message.sessionId, cwd, text: message.text, at: message.at, jobKind: this.deps.os.kind,
@@ -300,9 +378,18 @@ export class ScheduleService {
     this.deps.jobs.remove(id)
   }
 
+  private onDisk(): ScheduleFile {
+    const out = this.file.messages.filter((m) => this.sending.has(m.id))
+    if (out.length === 0) return this.file
+    return {
+      messages: this.file.messages.filter((m) => !this.sending.has(m.id)),
+      notices: [...this.file.notices.filter((n) => !out.some((m) => m.id === n.id)), ...out.map((m) => this.unsent(m, CUT_OFF))],
+    }
+  }
+
   private save(): void {
     try {
-      this.deps.store.save(this.file)
+      this.deps.store.save(this.onDisk())
     } catch (error) {
       log.warn('schedule', 'could not save the schedules', { error: errorMessage(error) })
     }

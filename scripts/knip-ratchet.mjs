@@ -1,19 +1,19 @@
-// Dead code that may only shrink. Runs knip (knip.json: unused files, exports, types, dependencies)
-// and compares its findings with `.knip-baseline.json`:
+// Dead code that may only shrink. Runs knip (config/lint/knip.json: unused files, exports, types,
+// dependencies) and compares its findings with `config/lint/.knip-baseline.json`:
 // - a finding not in the baseline fails: delete the dead code, or use it;
 // - a baseline entry knip no longer reports also fails, so the baseline cannot keep a stale entry
 //   that would later hide a new finding with the same name: run `npm run lint:dead:baseline`.
 // knip itself has no baseline mode; this is the same shrink-only contract as
-// eslint-suppressions.json and dependency-cruiser's known violations.
+// the ESLint suppressions and dependency-cruiser's known violations.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 
-const BASELINE = '.knip-baseline.json'
+const BASELINE = 'config/lint/.knip-baseline.json'
 const write = process.argv.includes('--write-baseline')
 
 let raw
 try {
-  raw = execFileSync('npx', ['knip', '--reporter', 'json', '--no-exit-code'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  raw = execFileSync('npx', ['knip', '--config', 'config/lint/knip.json', '--reporter', 'json', '--no-exit-code'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 } catch (e) {
   console.error('knip-ratchet: knip failed to run.\n', e instanceof Error ? e.message : e)
   process.exit(2)

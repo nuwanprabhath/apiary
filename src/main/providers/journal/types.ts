@@ -35,3 +35,10 @@ export interface EngineState {
   effort: string | null
   permissionMode: string | null
 }
+
+export interface EngineStates {
+  of: (sessionId: SessionId) => EngineState | null
+  update: (sessionId: SessionId, patch: Partial<EngineState>) => void
+  /** A terminal of Apiary's has had it since Apiary started. */
+  ranInTerminal: (sessionId: SessionId) => boolean
+}

@@ -1,7 +1,8 @@
 # Apiary
 
-One desktop app for every Claude Code session on your machine: find any conversation in seconds,
-pick it up where it left off, and work on several side by side, even on another computer.
+A desktop workspace for coding agents: Claude Code, Google Antigravity and, as previews, OpenAI's
+Codex and OpenCode. Find a session on your machine, pick it up where it left off, and work on several
+side by side, even on another computer.
 
 ![Apiary in its default Liquid Glass theme: a searchable sidebar with an Active section listing open sessions, Pinned and grouped sessions below it, and three sessions arranged in a layout — a chat in the large pane in the middle of a long run, with finished and pending tool calls, a thinking row, code and the working timer counting up above its message box; Claude Code's own terminal on the top right; and a chat on the bottom right where Claude asks a single multiple-choice question and the message box is folded away — with three fuzzy pets and the Claude plan-usage meter on the status bar along the bottom](docs/screenshot.png)
 
@@ -15,18 +16,22 @@ pick it up where it left off, and work on several side by side, even on another 
 
 ## Why Apiary
 
-- **Every session in one place.** Apiary reads the session files Claude Code already writes, groups
-  them by the folder they started in and nests git worktrees under their repository. There is
-  nothing to set up and nothing copied.
-- **Ask, don't search.** Regent knows every session: the merge requests and tickets they mention,
-  and digests of the topics inside long ones. Ask it to open the right one, or to answer from them.
+- **Every session in one place.** Apiary finds the sessions your agents already have, groups them by
+  the folder they started in and nests git worktrees under their repository.
+- **More than one agent.** Sessions of different agents share one sidebar, one search and the same
+  chats and terminals. A badge shows which agent runs each. Claude Code is always on. Google
+  Antigravity, Codex and OpenCode are off until you switch each on, on its own page in Settings.
+  Codex and OpenCode are **previews**: they were written from the programs' documentation and have
+  not yet been tried with the real programs, so expect things to be wrong.
+- **Hand work over.** Move a conversation from one agent to another with a note you can edit first,
+  for example when a usage limit is reached. The old session stays as it was.
+- **Ask, don't search.** Regent, an assistant that runs on Claude, knows your sessions: the merge
+  requests and tickets they mention, and digests of the topics inside long ones. Ask it to open the
+  right one, or to answer from them. It reads another agent's sessions only after you allow it.
 - **Find it again.** Fuzzy search over titles and your own notes, plus Pinned, Active and Recent
   lists, so last month's session is a few keystrokes away.
 - **Pick up where you left off.** Resume any session in its own working directory, in a terminal or
-  as a chat. Both drive the same `claude --resume`, so the transcript stays the one record.
-- **More than one agent.** Switch on Google Antigravity in Settings → Providers and its sessions sit
-  beside Claude's, in chats and terminals. Hand a conversation from one to the other with a note you
-  can edit first, for when a limit is reached.
+  as a chat. Both continue the same conversation, with one transcript.
 - **Several at once.** Tabs, layouts of up to four panes, windows of their own, and a shell beside
   every session.
 - **Your work machine, from home.** Open the Apiary on another computer over SSH or Tailscale, the
@@ -44,13 +49,16 @@ pick it up where it left off, and work on several side by side, even on another 
   sessions on its own.
 - **Transcripts** rendered as markdown, tool calls folded away, images inline.
 - **Chat** with a session while it works, with pasted or dropped images.
-- **Start, fork, rename, note, pin, hide** a session, or drag it to another worktree.
+- **Start, rename, note, pin, hide** a session.
+- **Schedule a message** for later. For agents other than Claude, Apiary has to be open at that time.
+- **Usage limits** on the status bar, where the agent reports them. For OpenCode that is only the
+  limits of its own Console.
 - **Git toolbar** per session: branch switcher, ahead and behind, pull, push, and help when a branch
   is checked out in another worktree.
 - **GitLab merge requests** for the current branch, and their status beside `!1234` in titles,
   through `glab` (no token stored).
-- **Residents** (optional, in Settings → Residents): always-on Claude agents with a badge on the
-  status bar, their own hours, and a chat panel. Right-click a badge for its quick actions, such
+- **Residents** (optional, in Settings → Residents): always-on agents, run on Claude, with a
+  badge on the status bar, their own hours, and a chat panel. Right-click a badge for its quick actions, such
   as turning it off, its settings, or the kind's own.
   - **Regent** answers from all your sessions. Click the bee or press ⌘⇧Space, or press ⌘↵ in the
     sidebar search. It opens a session or answers with chips that open the ones it used, and keeps
@@ -78,13 +86,24 @@ pick it up where it left off, and work on several side by side, even on another 
     with the machine and survives logging out (`apiary --uninstall-service` removes it).
 - **Open in VS Code**, locally or over Remote-SSH from a remote window.
 - **Themes**, including Liquid Glass, or describe one and Claude designs it.
-- **Pets** (optional): small 3D characters on the status bar that react to what Claude is doing.
-- **Several Claude accounts:** new sessions start in the default account from Settings, and any
-  session can move to another one from its `/` menu or tab, without signing out anywhere else.
+- **Pets** (optional): small 3D characters on the status bar that react to what your sessions are doing.
 - **Remembers everything** across restarts: windows, layouts, tabs, and sessions that were running.
 - **Keeps itself up to date** from GitHub releases.
 - **Errors in plain words**, with the raw error a click away, and an opt-in diagnostic log that
   never records your conversations.
+
+### What only Claude can do today
+
+- **Fork a session** (OpenCode can too, in a chat), or drag it to another worktree.
+- **Several accounts:** new sessions start in the default account from Settings, and any session can
+  move to another one from its `/` menu or tab, without signing out anywhere else.
+- **Continue by itself** when a usage limit resets (Codex can too), and send a scheduled message
+  with Apiary closed.
+- **Playbooks:** saved ways of working that sessions in a GitLab project follow.
+- **Side questions** (`/btw`) and the MCP card (`/mcp`) in a chat.
+- **Run Apiary's own helpers:** Regent and the other residents, the Slack connection's answers, topic
+  digests, and the design of new pets and themes. They use your Claude plan whichever agent your
+  sessions run on.
 
 ## Install
 
@@ -111,7 +130,19 @@ as long as the build requirements below are met.
 To run a prebuilt release:
 
 - macOS or Ubuntu 24.04
-- `claude` on your `PATH`
+- `claude` (Claude Code) on your `PATH`, signed in. It runs Claude's sessions and Apiary's own helpers.
+
+Optional, each for its own feature:
+
+- `agy` (Google Antigravity) 1.6.1 or newer, signed in, for its sessions. Switch it on in
+  Settings → Antigravity.
+- `codex` (OpenAI Codex, preview) 0.180.0 or newer, signed in. Switch it on in Settings → Codex.
+- `opencode` (OpenCode, preview) 2.6.7 or newer. Switch it on in Settings → OpenCode. Sign in to the
+  provider of the model you want; with none signed in, your messages go to the free models OpenCode
+  hosts.
+- `git`, for branches, worktrees and the git toolbar.
+- `glab`, signed in, for GitLab merge requests. The MR desk also needs `python3`.
+- `ssh`, for remote access.
 
 To build from source, additionally:
 
@@ -142,7 +173,7 @@ The two chat panes open on conversations written by `scripts/screenshot/stories.
 continue them with `scripts/screenshot/fake-claude-chat.mjs` (one turn that never finishes,
 one that ends in a question); the terminal pane runs `scripts/screenshot/fake-claude.sh`,
 which prints a fixed Claude Code screen. The usage meter shows numbers fed through
-`APIARY_FAKE_USAGE`, so nothing reads a real token. The real CLI needs an API key and a
+`APIARY_FAKE_USAGE`, so no real account is asked. The real CLI needs an API key and a
 network and would render something different every run, neither of which belongs in a
 committed image. The script waits about a minute so the chat's timer reads over a minute.
 `npm run screenshot:remote` makes the second picture for real: it builds and starts the
@@ -171,8 +202,9 @@ Apiary is an Electron app, so it has two halves:
 
 The renderer never touches the disk or starts a program. It can only make the calls listed in one
 contract (`src/shared/ipc/contract.ts`), which preload exposes as `window.apiary`. Main checks
-every argument against that contract before a handler runs. Everything Apiary shows comes from
-things it does not own: Claude Code's session files, the `claude` CLI, `git`, `glab` and `ssh`.
+every argument against that contract before a handler runs. What Apiary shows comes from programs
+and files outside it: the agents (`claude`, `agy`, `codex`, `opencode`) and their conversations,
+`git`, `glab` and `ssh`.
 
 In every picture, blue is the renderer, amber is the main process, and grey is outside Apiary.
 
@@ -180,9 +212,10 @@ In every picture, blue is the renderer, amber is the main process, and grey is o
 
 **Three rules hold everywhere.**
 
-- **A session's `.jsonl` file is the record.** Claude Code writes it, and Apiary only reads it:
-  titles, working folder and transcript all come from there. Apiary keeps its own state (layouts,
-  settings, pets, residents) in versioned JSON files under its userData folder.
+- **A session's `.jsonl` file is the record.** Titles, working folder and transcript all come from
+  there. Claude Code writes its own, and Apiary only reads them. For an agent whose files Apiary
+  cannot read, Apiary writes a journal in the same format. Its other state (layouts, settings, pets,
+  residents) is in versioned JSON files under its userData folder.
 - **Main pushes, the renderer listens.** A renderer subscribes to a push (`ptyData`, `chatChanged`,
   `activityChanged` and others), and main sends each one only to the windows that show that
   session.
@@ -192,6 +225,25 @@ In every picture, blue is the renderer, amber is the main process, and grey is o
   residents, pets and digests all start `claude` the same way. So moving a session to another
   account changes only who it signs in as, and every transcript stays in one place for the sidebar
   and search.
+
+### Many agents, one Apiary
+
+Whichever agent runs a session, you find it, open it, chat with it and search it the same way.
+
+![Many agents, one Apiary: the same screens sit on one adapter per agent. The Claude adapter speaks stream-json to claude, which writes its own files. The Antigravity and OpenCode adapters share one ACP engine to agy and opencode acp, and the Codex adapter speaks JSON-RPC to codex app-server; Apiary keeps a journal for these three. OpenCode and Codex are marked as previews, and there is room for the next agent](docs/architecture/img/providers.svg)
+
+- **The agents stay outside.** Apiary runs the program you installed. Each signs itself in, and Apiary
+  never reads its login.
+- **One adapter per agent.** It translates between that program and Apiary, and says what the agent
+  can do.
+- **One set of screens.** They ask what the agent can do, and do not offer what it cannot. A new
+  agent needs a new adapter, not new screens.
+
+To hand a conversation over, Apiary starts a new chat with the other agent and gives it a note. The
+note carries what both sides said, shortened when it is very long, and goes only when you press
+Continue. The details are in [docs/architecture/providers.md](docs/architecture/providers.md).
+
+![A hand-over: a chat with one agent, a note you can read and edit, and a chat with another agent that starts from it](docs/architecture/img/handover.svg)
 
 ### Windows and tabs
 
@@ -206,20 +258,22 @@ windows, the layout and the sessions that were running.
 
 ### Terminals
 
-A terminal pane is a real pty running `claude --resume <id>` through your login shell. Main keeps a
-second, headless copy of each screen. It reads that screen to tell whether the session is running,
-waiting for you or idle. That status drives the tab's dot, the sidebar and the pets.
+A terminal pane is a real pty running the agent's own program through your login shell, for example
+`claude --resume <id>`. Main keeps a second, headless copy of each screen. It reads that screen to
+tell whether the session is running, waiting for you or idle. That status drives the tab's dot, the
+sidebar and the pets.
 
-![Terminals: xterm, the pty in main, claude, and the activity read from the screen](docs/architecture/img/terminals.svg)
+![Terminals: xterm, the pty in main, the agent, and the activity read from the screen](docs/architecture/img/terminals.svg)
 
 ### Chat
 
-Chat drives the same session without a terminal. Main runs `claude` with streamed JSON in and out,
-and turns its output into one `ChatState`. Main sends only the fields that changed, to the windows
-showing that chat. The transcript still reads the `.jsonl`; the streamed state only fills the gap
-until the file catches up. A permission request from Claude shows up in the chat as a question.
+Chat drives the same session without a terminal. Main runs the agent's program and talks to it over
+stdin and stdout, and the adapter turns what it says into one `ChatState`. Main sends only the
+fields that changed, to the windows showing that chat. The transcript still reads the `.jsonl`; the
+streamed state only fills the gap until the file catches up. A permission request from the agent
+shows up in the chat as a question.
 
-![Chat: one message from the composer to claude and back](docs/architecture/img/chat.svg)
+![Chat: one message from the composer to the agent and back](docs/architecture/img/chat.svg)
 
 ### Remote access
 
@@ -233,17 +287,18 @@ as a local window's. The work machine answers only calls marked safe for remote 
 
 ### Resident agents
 
-A resident (Regent, the MR desk) is a long-running `claude` with its own folder, hours and chat
-panel. It acts in Apiary through tools served by Apiary's own MCP server on `127.0.0.1`. Its token
-names the resident, and the resident's kind decides which tools it may call. No tool takes a file
-path. A kind is data: its prompt, tools, quick actions and cycle are one entry, so a new kind needs
-no changes to the service or the UI.
+A resident (Regent, the MR desk) runs only on Claude: it is a long-running `claude` with its own
+folder, hours and chat panel. It acts in Apiary through tools served by Apiary's own MCP server on
+`127.0.0.1`. Its token names the resident, and the resident's kind decides which tools it may call.
+No tool takes a file path. A kind is data: its prompt, tools, quick actions and cycle are one entry,
+so a new kind needs no changes to the service or the UI.
 
-Regent answers from two things built from your transcripts. The search index holds every
-session's text plus its refs: the merge requests, issues and ticket keys it mentions, so a pasted
-link finds its session by an exact match. The topic digests are short summaries that a cheap model
-writes during Regent's hours, pausing when your 5-hour usage passes the level you set. A search
-rebuild never touches the digests, because they cost your quota to make.
+Regent answers from two things built from your transcripts. The search index holds every session's
+text plus its refs: the merge requests, issues and ticket keys it mentions, so a pasted link finds
+its session by an exact match. Residents and digests use another agent's sessions only after you
+allow it in Settings → Privacy. The topic digests are short summaries that a cheap model writes
+during Regent's hours, pausing when your 5-hour usage passes the level you set. A search rebuild
+never touches the digests, because they cost your quota to make.
 
 ![Resident agents: the MCP tools and the search index and digests they answer from](docs/architecture/img/residents.svg)
 
@@ -280,8 +335,9 @@ The security rules, in one place. Each is enforced by a check in the repo, liste
 - **A resident gets only its kind's tools.** Its token names it, the token is never on a command
   line, and no tool takes a path.
 - **Pets and themes are data, never code.** `validatePet` and `validateTheme` are the only way in.
-- **Claude's login token is read only after you agree**, for the usage meter, and is sent only to
-  Anthropic.
+- **Apiary never reads an agent's login.** Each program signs itself in, and Apiary asks that program
+  for its usage limits. The one sign-in Apiary keeps is a Claude token you paste in for an added
+  account, sealed by the system keychain.
 - **An update is installed only from a signed feed.** The app checks the release's signature before
   it trusts any hash in it.
 - **The diagnostic log never records your conversations.**
@@ -298,12 +354,22 @@ see [docs/packaging.md](docs/packaging.md).
 
 ## How it works
 
-Sessions are discovered by scanning the Claude config directory. Metadata is read
-with bounded head and tail reads rather than parsing whole files, because session
-files reach tens of megabytes. Titles come from the `ai-title` entries Claude Code
-writes. Working directories are always read from the `cwd` field inside the JSONL,
-never derived from the directory name, which is a lossy encoding of the path.
+Claude's sessions are found by scanning its config directory. Every other agent's are listed by its
+own program, and Apiary keeps a journal of each in the same format, so everything after this point is
+the same for all. The journal gets a conversation's text when you first open it, so until then search
+finds that session by its title only.
 
-Nothing appears in the sidebar until you import it through File, then Import Claude
-Sessions. Ticking a folder also marks it for auto-import, so sessions you start
-later in that folder show up on their own.
+Before it starts OpenCode, Apiary also reads OpenCode's configuration files. It keeps only the
+permission rules and agent names, so that a session is not given more freedom than the mode shown,
+and it does not start when it cannot read one. It cannot see rules set by an organisation, a macOS
+profile or a plugin.
+
+Metadata is read with bounded head and tail reads rather than parsing whole files, because session
+files reach tens of megabytes. Titles come from the `ai-title` entries in the file. Working
+directories are always read from the `cwd` field inside the JSONL, never derived from the directory
+name, which is a lossy encoding of the path.
+
+Nothing appears in the sidebar until you import it through File, then Import Sessions, which
+lists the sessions of every agent Apiary has found. Ticking a folder also marks it for auto-import, so sessions you start
+later in that folder show up on their own. A session you removed stays in that list, marked as removed, and
+comes back only when you tick it itself.

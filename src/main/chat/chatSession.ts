@@ -1,17 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import { asSessionId, UUID_RE, type AccountId, type ProviderId, type SessionId } from '@shared/domain/ids'
 import {
-  emptyChatState, type ChatDecision, type ChatEffort, type ChatElicitationAnswer, type ChatModel, type ChatPermissionMode, type ChatState,
+  emptyChatState, type ChatDecision, type ChatElicitationAnswer, type ChatModel, type ChatPermissionMode, type ChatState, type EffortId,
 } from '@shared/domain/chat'
 import type { DeathCause } from '../exec/processIsolation'
-import type { LaunchExtra, LaunchPolicy } from '../pty/resumeCommand'
+import type { LaunchExtra, LaunchPolicy } from '../providers/types'
 import { fireAndForget } from '../log/fireAndForget'
+import { plainAnswer } from '@shared/permissionOptions'
 import type { McpAnswer, McpRequest } from '@shared/domain/mcp'
 import { CHAT_STOPPED, ClaudeProcess, EMIT_EVERY_MS, type ClaudeExit, type ClaudeRun } from './claudeProcess'
 import { mcpControl, mcpServersOf, mcpSignInOf } from './mcpProtocol'
-import type { ReportedLimits } from './rateLimits'
+import { LimitedTurn, type ReportedLimits } from './rateLimits'
+import { UnreadTurn } from './unreadTurn'
 import {
-  appliedOf, commandsOf, contextUsageOf, elicitationReply, isNoticeResult, modelsOf, controlLine, permissionReply, permissionRequestOf, reduce, userLine, type Line, type PendingPermission,
+  appliedOf, commandsOf, contextUsageOf, elicitationReply, isNoticeResult, modelsOf, controlLine, permissionReply, permissionRequestOf, reduce, userLine, withoutModeChange, type Line, type PendingPermission,
 } from './protocol'
 
 /** The end of a turn claude never ended, applied as its own `result` would be. */
@@ -21,7 +23,7 @@ const SETTLED_BY_STOP = { type: 'result', subtype: 'error_during_execution', is_
 export interface ChatLaunch {
   cwd: string
   /** `extra`: the playbook flags it was started with (`PlaybookLaunch.prepare`). */
-  opts: { model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort; fresh?: true; forkOf?: SessionId; extra?: LaunchExtra; policy?: LaunchPolicy }
+  opts: { model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: EffortId; fresh?: true; forkOf?: SessionId; extra?: LaunchExtra; policy?: LaunchPolicy }
   /** Null for a provider without accounts. */
   account: AccountId | null
   provider: ProviderId
@@ -43,10 +45,13 @@ export class ChatSession {
   private emitTimer: NodeJS.Timeout | null = null
   /** Queued messages whose Send now stopped a turn: written when its result arrives, not into it. */
   private readonly sendNowIds = new Set<string>()
+  private readonly limited = new LimitedTurn()
+  private readonly unread = new UnreadTurn()
 
   constructor(
     public sessionId: SessionId,
-    run: ClaudeRun,
+    /** `keepsMode`: a session with a launch policy, whose cards must not change its permission mode. */
+    private readonly run: ClaudeRun & { keepsMode?: boolean },
     private readonly onChange: (state: ChatState) => void,
     /** Claude moved the chat onto a new session (`/clear`); the manager re-files it. */
     private readonly onRekey: (from: SessionId, to: SessionId) => void = () => {},
@@ -72,8 +77,10 @@ export class ChatSession {
   }
 
   /** An exit `stop` asked for is never an error, whatever code claude exits with (143 on SIGTERM, rather than dying of the signal). */
-  private ended({ code, signal, error, cause, stopped, stderr }: ClaudeExit): void {
+  private ended({ code, signal, error, cause, stopped, stderr, programMissing }: ClaudeExit): void {
     const clean = error === undefined && (stopped || code === 0)
+    // Each message is written to claude at once, so only one that never ran is sure to have read none.
+    const left = error !== undefined || programMissing === true ? 'unsent' : 'unsure'
     this.update({
       ...this.state,
       status: 'exited',
@@ -81,9 +88,11 @@ export class ChatSession {
       turnStartedAt: null,
       permissions: [],
       elicitations: [],
+      queued: this.state.queued.map((q) => ({ ...q, left })),
       error: clean ? null : (error !== undefined
         ? `claude could not be started: ${error.message}`
         : (killedText(cause) ?? (stderr.trim().split('\n').slice(-3).join('\n') || `claude exited (${String(code ?? signal)})`))),
+      errorCode: !clean && programMissing === true ? 'program-not-found' : null,
     }, true)
   }
 
@@ -198,14 +207,14 @@ export class ChatSession {
     if (answer.subtype !== 'success') throw new Error(errorOf(answer))
   }
 
-  setEffort(effort: ChatEffort): void {
+  setEffort(effort: EffortId): void {
     void this.claude.request({ subtype: 'apply_flag_settings', settings: { effortLevel: effort } }).then(() => { this.refreshApplied() })
   }
 
   respond(requestId: string, decision: ChatDecision): void {
     const pending = this.pending.get(requestId)
     if (pending === undefined) return
-    const reply = permissionReply(requestId, decision, pending)
+    const reply = permissionReply(requestId, plainAnswer(decision), pending)
     this.pending.delete(requestId)
     this.write(reply)
     this.update({ ...this.state, permissions: this.state.permissions.filter((p) => p.requestId !== requestId) }, true)
@@ -236,8 +245,8 @@ export class ChatSession {
   private read(lines: Iterable<Line>): void {
     let next = this.state
     let urgent = false
-    for (const event of lines) {
-      const step = this.consume(event, next)
+    for (const line of lines) {
+      const step = this.consume(this.run.keepsMode === true ? withoutModeChange(line) : line, next)
       next = step.next
       urgent ||= step.urgent
     }
@@ -271,7 +280,11 @@ export class ChatSession {
     if (prompt !== null || event.type === 'control_request' || event.type === 'control_cancel_request' || event.type === 'result' || event.type === 'system') urgent = true
     const waiting = event.type === 'result' ? this.takeSendNow(next) : []
     next = reduce(next, event)
+    this.limited.read(event)
+    this.unread.read(event, current.status === 'busy')
     if (event.type === 'result') {
+      const note = this.unread.take(event)
+      next = { ...next, ended: this.limited.take(), live: note === null ? next.live : [...next.live, note] }
       next = this.startSendNow(next, waiting)
       this.refreshContext()
     }
@@ -284,7 +297,7 @@ export class ChatSession {
    */
   private update(next: ChatState, now: boolean): void {
     if (this.state.status === 'exited') return
-    this.state = { ...next, seq: this.state.seq + 1 }
+    this.state = { ...next, ended: next.status === 'busy' ? null : next.ended, seq: this.state.seq + 1 }
     if (now) {
       if (this.emitTimer !== null) { clearTimeout(this.emitTimer); this.emitTimer = null }
       this.onChange(this.state)

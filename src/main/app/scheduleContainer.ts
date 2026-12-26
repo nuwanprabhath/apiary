@@ -1,6 +1,6 @@
-import { neutraliseFromRegent } from '@shared/domain/chat'
-import { UUID_RE, asAccountId, asSessionId, type ProviderId, type SessionId } from '@shared/domain/ids'
-import { PROVIDER_CAPABILITIES } from '@shared/domain/provider'
+import { neutraliseFromRegent, type ChatState } from '@shared/domain/chat'
+import { PROVIDER_IDS, UUID_RE, asAccountId, asSessionId, type SessionId, type SessionProvider } from '@shared/domain/ids'
+import { UNKNOWN_AGENT_TEXT } from '@shared/domain/provider'
 import { IPC } from '@shared/api'
 import type { AccountService } from '../accounts/accountService'
 import type { ChatService } from '../chat/chatService'
@@ -8,18 +8,22 @@ import { ptysOnSession } from '../claude/trackerAccounts'
 import { createExec } from '../exec/run'
 import { runWithInput } from '../exec/runWithInput'
 import { loginShell } from '../exec/loginShell'
+import type { ProviderRegistry } from '../providers/registry'
 import type { PtyManager } from '../pty/ptyManager'
 import { AUTO_CONTINUE_KEY, autoContinueOf } from '@shared/autoContinue'
+import { PROVIDERS } from '@shared/providers'
+import { effective, type ProviderOptionsMap, type SharedChoices } from '@shared/settings/providerOptions'
 import { ignoreErrors } from '@shared/ignoreErrors'
 import { fireAndForget } from '../log/fireAndForget'
-import { AutoContinue, lastLimitHit } from '../schedule/autoContinue'
+import { AutoContinue, lastLimitHit, limitInChat } from '../schedule/autoContinue'
 import { limitResetInTranscript, sessionFileTail } from '../schedule/limitReset'
-import { NO_OS_SCHEDULER, atScheduler, firstAvailable, launchdScheduler, systemdScheduler, type OsScheduler } from '../schedule/osScheduler'
+import { NO_OS_SCHEDULER, atScheduler, firstAvailable, launchdScheduler, onlyWhile, systemdScheduler, type OsScheduler } from '../schedule/osScheduler'
 import { ScheduledJobs } from '../schedule/scheduledJobs'
-import { ScheduleService } from '../schedule/scheduleService'
+import { NotNowError, ScheduleService } from '../schedule/scheduleService'
 import { createScheduleStore } from '../schedule/scheduleStore'
 import type { UsageFeed } from '../statusBar/claudeUsage/usageFeed'
 import type { SessionStore } from '../store/sessionStore'
+import { PromptRefusedError } from '../terminals/openQuestion'
 import { broadcast } from '../windows/broadcast'
 import type { ContainerPaths } from './containerPaths'
 import type { RuntimeEnv } from './env'
@@ -38,18 +42,38 @@ export function guardedDelivery(
 }
 
 /** A session nobody has a row for is Claude's. */
-const providerOf = (store: SessionStore, sessionId: SessionId): ProviderId => store.providers.providerOf(sessionId) ?? 'claude'
+const providerOf = (store: SessionStore, sessionId: SessionId): SessionProvider => store.providers.providerOf(sessionId) ?? 'claude'
 
 /**
- * Whether the session's account is known to be at its usage limit now: the usage meter says so, or
+ * Where a session's usage limit is said: by the usage of the account it runs under and in the file its program writes,
+ * or, for an agent whose sessions Apiary keeps, by its chat. Never by both: each would arm its own "continue".
+ */
+function limitIsInChat(store: SessionStore, sessionId: SessionId): boolean {
+  const provider = providerOf(store, sessionId)
+  return provider !== 'unknown' && PROVIDERS[provider].text.historyFolder === null
+}
+
+interface LimitSources {
+  store: SessionStore
+  providers: Pick<ProviderRegistry, 'capabilities'>
+  accounts: Pick<AccountService, 'accountOf'>
+  usage: Pick<UsageFeed, 'limitResetsAt'>
+  chat: { state(sessionId: SessionId): ChatState | null }
+}
+
+/** When the limit the session's chat stopped at lifts; null when it did not, or nobody knows. */
+function chatLimitLifts(chat: LimitSources['chat'], sessionId: SessionId): number | null {
+  const state = chat.state(sessionId)
+  return state === null ? null : limitInChat(state)?.resetsAt ?? null
+}
+
+/**
+ * Whether the session is known to be at its usage limit now: its account's meter or its chat says so, or
  * its file ends in a limit line nobody has answered. False for a provider that reports no reset.
  */
-export function atKnownLimit(
-  o: { store: SessionStore; accounts: Pick<AccountService, 'accountOf'>; usage: Pick<UsageFeed, 'limitResetsAt'> },
-  sessionId: SessionId,
-  now = Date.now(),
-): boolean {
-  if (!PROVIDER_CAPABILITIES[providerOf(o.store, sessionId)].accounts.limitReset) return false
+export function atKnownLimit(o: LimitSources, sessionId: SessionId, now = Date.now()): boolean {
+  if (!o.providers.capabilities(providerOf(o.store, sessionId)).accounts.limitReset) return false
+  if (limitIsInChat(o.store, sessionId)) return (chatLimitLifts(o.chat, sessionId) ?? 0) > now
   if ((o.usage.limitResetsAt(o.accounts.accountOf(sessionId)) ?? 0) > now) return true
   const file = o.store.getSession(sessionId)?.filePath
   if (file === undefined) return false
@@ -94,7 +118,7 @@ export function createSchedules(o: {
   store: SessionStore
   accounts: AccountService
   chat: ChatService
-  service: { pty: PtyManager; claudeBin: string | null; sendPrompt(ptyId: string, text: string): Promise<void>; plugins: { usage: UsageFeed } }
+  service: { pty: PtyManager; claudeBin: string | null; sendPrompt(ptyId: string, text: string): Promise<void>; usage: UsageFeed; providers: Pick<ProviderRegistry, 'capabilities'> }
   /** Test-only (`APIARY_SCHEDULE_MODEL`). */
   model: string | undefined
   /** Whether the session is one Regent's investigation (read-only): nothing is scheduled into it, since the OS job's claude carries no restriction. */
@@ -105,14 +129,16 @@ export function createSchedules(o: {
   const accountOf = (sessionId: SessionId): string => o.accounts.accountOf(sessionId)
   const service = new ScheduleService({
     store: createScheduleStore(o.paths.scheduledMessagesFile),
-    os: o.os === null ? NO_OS_SCHEDULER : osSchedulerFor({ platform: process.platform, script: jobs.script, homeDir: o.os.homeDir, uid: process.getuid?.() ?? 0 }),
+    os: o.os === null ? NO_OS_SCHEDULER : onlyWhile(osSchedulerFor({ platform: process.platform, script: jobs.script, homeDir: o.os.homeDir, uid: process.getuid?.() ?? 0 }), () => jobs.installable),
     jobs,
     session: (sessionId) => {
       if (o.isRestricted(sessionId)) throw new Error(RESTRICTED_NOTE)
       const found = o.store.getSession(sessionId)
       if (found === null || found.cwd === null) throw new Error(`Unknown session: ${sessionId}`)
-      return { cwd: found.cwd, account: accountOf(sessionId), provider: providerOf(o.store, sessionId) }
+      if (found.provider === 'unknown') throw new Error(UNKNOWN_AGENT_TEXT)
+      return { cwd: found.cwd, account: accountOf(sessionId), provider: found.provider }
     },
+    capabilities: (provider) => o.service.providers.capabilities(provider),
     launch: (account) => ({
       claudeBin: o.service.claudeBin ?? 'claude',
       shell: loginShell(),
@@ -121,8 +147,12 @@ export function createSchedules(o: {
     }),
     deliver: guardedDelivery(o.isRestricted, (sessionId, text) => deliver({ ...o, configRoot, providerOf: (id) => providerOf(o.store, id) }, sessionId, text)),
     limitResetsAt: (sessionId) => {
-      if (!PROVIDER_CAPABILITIES[providerOf(o.store, sessionId)].accounts.limitReset) return null
-      const usage = o.service.plugins.usage.limitResetsAt(o.accounts.accountOf(sessionId))
+      if (!o.service.providers.capabilities(providerOf(o.store, sessionId)).accounts.limitReset) return null
+      if (limitIsInChat(o.store, sessionId)) {
+        const at = chatLimitLifts(o.chat, sessionId)
+        return at === null ? null : { at, source: 'transcript' }
+      }
+      const usage = o.service.usage.limitResetsAt(o.accounts.accountOf(sessionId))
       if (usage !== null) return { at: usage, source: 'usage' }
       const file = o.store.getSession(sessionId)?.filePath
       const fromTranscript = file === undefined ? null : limitResetInTranscript(file)
@@ -142,23 +172,51 @@ export function sessionOfFile(path: string): SessionId | null {
   return UUID_RE.test(id) ? asSessionId(id) : null
 }
 
+/** What auto continue is told of. */
+interface AutoContinueEars {
+  chatChanged(chat: ChatState): Promise<void>
+  fileChanged(sessionId: SessionId, file: string): Promise<void>
+  sessionRemoved(sessionId: SessionId): Promise<void>
+}
+
+type AutoContinueSettings = SharedChoices & { providerOptions: ProviderOptionsMap }
+
 /**
- * Auto continue over the scheduled messages: on for a session when its chat says so, else when the
- * global setting does. A settings change re-checks the pending ones.
+ * Auto continue over the scheduled messages: on for a session when its chat says so, else when its
+ * agent's setting does (`effective`), and never for an agent that does not say when its limit lifts. A settings change
+ * re-checks the pending ones.
  */
 export function createAutoContinue(o: {
   schedules: ScheduleService
-  settings: { get(): { autoContinue: boolean }; onChange(fn: (next: { autoContinue: boolean }, prev: { autoContinue: boolean }) => void): unknown }
+  store: SessionStore
+  providers: Pick<ProviderRegistry, 'capabilities'>
+  chat: Pick<ChatService, 'state' | 'onState'>
+  settings: { get(): AutoContinueSettings; onChange(fn: (next: AutoContinueSettings, prev: AutoContinueSettings) => void): unknown }
   library: { snapshot(): { state: { chatSettings: Record<string, Record<string, boolean> | undefined> } }; onChange(fn: () => void): unknown }
-}): AutoContinue {
+}): AutoContinueEars {
   const auto = new AutoContinue({
-    enabled: (sessionId) => autoContinueOf(o.library.snapshot().state.chatSettings[sessionId]?.[AUTO_CONTINUE_KEY], o.settings.get().autoContinue).on,
+    enabled: (sessionId) => o.providers.capabilities(providerOf(o.store, sessionId)).accounts.limitReset && autoContinueOf(
+      o.library.snapshot().state.chatSettings[sessionId]?.[AUTO_CONTINUE_KEY], effective(o.settings.get(), providerOf(o.store, sessionId), 'autoContinue'),
+    ).on,
     schedules: o.schedules,
     readTail: (file) => ignoreErrors(() => sessionFileTail(file), 'a session file that is gone') ?? '',
   })
-  o.settings.onChange((next, prev) => { if (next.autoContinue !== prev.autoContinue) fireAndForget(auto.review(), 'schedule') })
+  o.settings.onChange((next, prev) => {
+    if (PROVIDER_IDS.some((id) => effective(next, id, 'autoContinue') !== effective(prev, id, 'autoContinue'))) fireAndForget(auto.review(), 'schedule')
+  })
   o.library.onChange(() => { fireAndForget(auto.review(), 'schedule') })
-  return auto
+  const chatChanged = (chat: ChatState): Promise<void> => (limitIsInChat(o.store, chat.sessionId) ? auto.chatChanged(chat) : Promise.resolve())
+  o.chat.onState((chat) => { fireAndForget(chatChanged(chat), 'schedule') })
+  return {
+    chatChanged,
+    fileChanged: (sessionId, file) => {
+      if (!limitIsInChat(o.store, sessionId)) return auto.transcriptChanged(sessionId, file)
+      // A new chat can meet its limit before its session is listed, and nothing can be scheduled into it until then.
+      const chat = o.chat.state(sessionId)
+      return chat === null ? Promise.resolve() : auto.chatChanged(chat)
+    },
+    sessionRemoved: (sessionId) => auto.sessionRemoved(sessionId),
+  }
 }
 
 /**
@@ -166,17 +224,17 @@ export function createAutoContinue(o: {
  * (with the schedules); before `attach` they reach nothing.
  */
 export function autoContinueSlot(): {
-  attach: (auto: AutoContinue) => void
+  attach: (auto: AutoContinueEars) => void
   filesChanged: (paths: string[]) => void
   sessionRemoved: (id: SessionId) => void
 } {
-  let auto: AutoContinue | null = null
+  let auto: AutoContinueEars | null = null
   return {
     attach: (a) => { auto = a },
     filesChanged: (paths) => {
       for (const path of paths) {
         const sessionId = sessionOfFile(path)
-        if (sessionId !== null && auto !== null) fireAndForget(auto.transcriptChanged(sessionId, path), 'schedule')
+        if (sessionId !== null && auto !== null) fireAndForget(auto.fileChanged(sessionId, path), 'schedule')
       }
     },
     sessionRemoved: (id) => { if (auto !== null) fireAndForget(auto.sessionRemoved(id), 'schedule') },
@@ -187,9 +245,10 @@ export function autoContinueSlot(): {
  * Sends a scheduled message the way the person would: into the session's running chat (queued if
  * it is busy, as the composer does), else typed into its terminal's claude, else its chat started
  * headlessly — which takes a terminal's claude over, one process per session — and sent.
+ * `NotNowError` while a question is open in that terminal, with nothing typed.
  */
 async function deliver(
-  o: { chat: ChatService; service: { pty: PtyManager; sendPrompt(ptyId: string, text: string): Promise<void> }; configRoot: string; accounts: AccountService; model: string | undefined; providerOf: (id: SessionId) => ProviderId },
+  o: { chat: ChatService; service: { pty: PtyManager; sendPrompt(ptyId: string, text: string): Promise<void> }; configRoot: string; accounts: AccountService; model: string | undefined; providerOf: (id: SessionId) => SessionProvider },
   sessionId: SessionId,
   text: string,
 ): Promise<void> {
@@ -201,7 +260,15 @@ async function deliver(
   const terminal = o.providerOf(sessionId) === 'claude'
     ? ptysOnSession(o.service.pty, o.configRoot, o.accounts, sessionId)[0]
     : o.chat.terminalsOf(sessionId)[0]
-  if (terminal !== undefined) { await o.service.sendPrompt(terminal, text); return }
+  if (terminal !== undefined) {
+    try {
+      await o.service.sendPrompt(terminal, text)
+    } catch (error) {
+      if (error instanceof PromptRefusedError && !error.typed) throw new NotNowError(error.message)
+      throw error
+    }
+    return
+  }
   await o.chat.start(sessionId, { takeOver: true, ...(o.model !== undefined ? { model: o.model } : {}) })
   o.chat.send(sessionId, text)
 }

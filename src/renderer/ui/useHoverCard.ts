@@ -98,7 +98,8 @@ let pointerOver: Element | null = null
  *
  * A click on a session row opens the session, which moves every row below under a pointer that has
  * not moved. The browser counts the row now under it as entered, and its card came up over the
- * pane the person was reaching for. A card is armed only by a pointer that has moved since its click.
+ * pane the person was reaching for. A card is armed only by a pointer that has moved since its click,
+ * and a settled scroll puts one back only for such a pointer: it reopened a picker Escape had closed.
  */
 let clickedAt: { x: number; y: number } | null = null
 /** How far the pointer must move after a click before hovering counts again: a hand's tremor less. */
@@ -188,6 +189,11 @@ export function useHoverCard<T extends HTMLElement>(options: HoverCardOptions = 
    * `scheduleClose` tell the two apart.
    */
   const lastKnownRect = useRef<DOMRect | null>(null)
+  /**
+   * Where the pointer was at a leave put down to the row's moving, while the card had yet to open. A pointer that
+   * has moved since was the one that left: it would have entered the row again, and armed it anew, had it stayed.
+   */
+  const leaveDoubtedAt = useRef<{ x: number; y: number } | null>(null)
 
   const clearTimers = (): void => {
     if (openTimer.current !== null) { window.clearTimeout(openTimer.current); openTimer.current = null }
@@ -202,6 +208,7 @@ export function useHoverCard<T extends HTMLElement>(options: HoverCardOptions = 
     // anywhere. Opening on it is what produced a trail of cards down the sidebar.
     if (scrolledJustNow()) return
     lastKnownRect.current = ref.current?.getBoundingClientRect() ?? null
+    leaveDoubtedAt.current = null
     if (openTimer.current !== null) window.clearTimeout(openTimer.current)
     const cancelArm = (): void => {
       if (openTimer.current !== null) { window.clearTimeout(openTimer.current); openTimer.current = null }
@@ -214,6 +221,8 @@ export function useHoverCard<T extends HTMLElement>(options: HoverCardOptions = 
       // the delay, and the browser sends the enter before the move, so a real move away from a
       // click has not been seen yet at arm time.
       if (scrolledJustNow() || popupOpen() || stillSinceClick()) return
+      const doubted = leaveDoubtedAt.current
+      if (doubted !== null && (doubted.x !== pointer.x || doubted.y !== pointer.y)) return
       const rect = ref.current?.getBoundingClientRect()
       if (rect !== undefined && !isDegenerate(rect)) { lastKnownRect.current = rect; setAnchor(rect) }
     }, isWarm() ? WARM_DELAY_MS : HOVER_DELAY_MS)
@@ -233,6 +242,8 @@ export function useHoverCard<T extends HTMLElement>(options: HoverCardOptions = 
       if (!isDegenerate(now) && (now.top !== previous.top || now.left !== previous.left)) {
         lastKnownRect.current = now
         if (anchor !== null) setAnchor(now)
+        // The browser sends the leave before the move, so this is still where the pointer was before it.
+        else leaveDoubtedAt.current = { ...pointer }
         return
       }
     }
@@ -285,7 +296,7 @@ export function useHoverCard<T extends HTMLElement>(options: HoverCardOptions = 
     const onSettle = (e: Event): void => {
       // The innermost card under the pointer decides; the row around a button's picker would otherwise open its own card over it.
       e.stopPropagation()
-      if (scrolledJustNow() || popupOpen()) return
+      if (scrolledJustNow() || popupOpen() || stillSinceClick()) return
       const rect = el.getBoundingClientRect()
       if (!isDegenerate(rect)) { lastKnownRect.current = rect; setAnchor(rect) }
     }
@@ -306,12 +317,7 @@ export function useHoverCard<T extends HTMLElement>(options: HoverCardOptions = 
    * paints the new one — never a frame with both.
    */
   const closeSelf = useRef({
-    current: (): void => {
-      if (openTimer.current !== null) { window.clearTimeout(openTimer.current); openTimer.current = null }
-      if (closeTimer.current !== null) { window.clearTimeout(closeTimer.current); closeTimer.current = null }
-      lastKnownRect.current = null
-      setAnchor(null)
-    },
+    current: hideNow,
     row: (): HTMLElement | null => ref.current,
   })
   useLayoutEffect(() => {

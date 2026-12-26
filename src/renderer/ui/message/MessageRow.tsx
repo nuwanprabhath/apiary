@@ -1,9 +1,10 @@
 import { createContext, type JSX, memo, use, useMemo, useState } from 'react'
 import type { TranscriptMessage } from '@shared/types'
 import { textFromRegent } from '@shared/domain/chat'
-import type { ProviderId } from '@shared/domain/ids'
-import { PROVIDER_BUSY, type ProviderBusy } from '@shared/domain/busyAnimation'
-import { HANDOVER_CLOSING_LINE, PROVIDER_TEXT } from '@shared/domain/provider'
+import type { SessionProvider } from '@shared/domain/ids'
+import { CHOSEN_BUSY, type ProviderBusy } from '@shared/domain/busyAnimation'
+import { HANDOVER_CLOSING_LINE } from '@shared/domain/provider'
+import { agentText, PROVIDERS } from '@shared/providers'
 import { carryOnNoteShown } from '@shared/carryOnNote'
 import { imagePathOf } from '@shared/imagePath'
 import { FOLLOWING_TOOL, parseFollowingHeader } from '@shared/playbooks/followingHeader'
@@ -48,7 +49,7 @@ export function TextBlock(
 
 /** Whose conversation a pane shows. Claude alone, for anything drawn outside a pane. */
 export interface AgentPane {
-  provider: ProviderId
+  provider: SessionProvider
   /** The agent this session was switched from, when it carries on another; null when it does not. */
   handoverFrom: string | null
   /** Starts a new session of the same agent in the same folder. */
@@ -59,12 +60,13 @@ export const AgentContext = createContext<AgentPane>({ provider: 'claude', hando
 
 /** The name the pane's agent goes by, for any sentence about it. */
 export function useAgentName(): string {
-  return PROVIDER_TEXT[use(AgentContext).provider].label
+  return agentText(use(AgentContext).provider).label
 }
 
 /** The glyph and words of the pane's agent at work. */
 export function useAgentBusy(): ProviderBusy {
-  return PROVIDER_BUSY[use(AgentContext).provider]
+  const { provider } = use(AgentContext)
+  return provider === 'unknown' ? CHOSEN_BUSY : PROVIDERS[provider].busy
 }
 
 /** How Apiary's own draft note opens (`main/sessions/handover.ts`); an agent's note ends with the closing line. */

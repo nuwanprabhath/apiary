@@ -2,7 +2,8 @@ import Database from 'better-sqlite3'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { ProjectInfo, SessionMeta } from '@shared/types'
-import { asSessionId, isProviderId, type ProviderId, type SessionId } from '@shared/domain/ids'
+import { asSessionId, sessionProvider, type ProviderId, type SessionId, type SessionProvider } from '@shared/domain/ids'
+import { NativeIds } from './nativeIds'
 import { ProviderStore } from './providerStore'
 import { SCHEMA } from './schema'
 
@@ -16,16 +17,13 @@ export interface StoredSession extends SessionMeta {
   archived: boolean
   /** The user's own note about the session. Null when they have not written one. */
   note: string | null
-  provider: ProviderId
+  provider: SessionProvider
   /** The session this one was switched from; null when it began on its own. */
   continuedFrom: SessionId | null
 }
 
 /** What a scan hands in; a meta that names no provider is Claude's. */
 export type ScannedMeta = SessionMeta & { provider?: ProviderId }
-
-/** A provider a newer Apiary wrote reads as the one with no terminal or chat, so nothing takes it for Claude. */
-const UNSTARTABLE: ProviderId = 'codex'
 
 interface ProjectRow {
   path: string; repo_root: string | null; is_worktree: number
@@ -71,7 +69,7 @@ const toSession = (r: SessionRow): StoredSession => ({
   imported: r.imported === 1,
   archived: r.archived === 1,
   note: r.note,
-  provider: isProviderId(r.provider) ? r.provider : UNSTARTABLE,
+  provider: sessionProvider(r.provider),
   continuedFrom: r.from_session_id === null ? null : asSessionId(r.from_session_id),
 })
 
@@ -95,6 +93,7 @@ const MIGRATIONS: ((db: Database.Database) => void)[] = [
 export class SessionStore {
   private db: Database.Database
   readonly providers: ProviderStore
+  readonly nativeIds: NativeIds
   // Prepared once, after `migrate()` has settled the schema; `getSession` sits behind `requireSession`, which most IPC handlers call.
   private readonly stmtUpsertProject: Database.Statement
   private readonly stmtUpsertSession: Database.Statement
@@ -111,6 +110,7 @@ export class SessionStore {
     this.db.exec(SCHEMA)
     this.migrate()
     this.providers = new ProviderStore(this.db)
+    this.nativeIds = new NativeIds(this.db)
 
     this.stmtUpsertProject = this.db.prepare(`
       INSERT INTO project (path, repo_root, is_worktree, branch, exists_flag)
@@ -201,6 +201,7 @@ export class SessionStore {
         delSession.run(r.session_id)
         delAccount.run(r.session_id)
         this.providers.forget(r.session_id)
+        this.nativeIds.forget(r.session_id)
         removed.push(r.session_id)
       }
       this.db.exec(`DELETE FROM project WHERE auto_import = 0

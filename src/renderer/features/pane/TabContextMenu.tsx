@@ -2,15 +2,20 @@ import type { JSX } from 'react'
 import { hasSeveralAccounts, useAccounts, useSessionAccount } from '../../state/accountsStore'
 import { pickAccount, sessionOfTabKey } from '../../state/sessionBusy'
 import { ContextMenu } from '../../ui/ContextMenu'
+import { previewTag } from '../../ui/PreviewTag'
 import type { ContextMenuItem } from '../../ui/contextMenuItem'
 import { useNotifications } from '../../ui/notifications'
 import { reloadSession } from '../../state/sessions'
+import { useDialogActions } from '../dialogs'
 import { useWorkspaceSelector } from '../workspace'
 import { scheduleMenuItem } from '../../state/scheduleStore'
 import { requestTitleEdit } from '../../state/titleEdit'
-import { canFork, canStart, PROVIDER_CAPABILITIES, PROVIDER_TEXT } from '@shared/domain/provider'
-import { useProviders } from '../../state/providersStore'
-import { notReadyReason, providerChoices, requestProviderSwitch, signInHint } from '../../state/providerSwitchStore'
+import type { ProviderId } from '@shared/domain/ids'
+import { canStart, type ProviderInfo } from '@shared/domain/provider'
+import { agentText, canFork, PROVIDERS } from '@shared/providers'
+import { useCapabilities, useOffAgent, useProviders } from '../../state/providersStore'
+import { notReadyReason, requestProviderSwitch, signInHint, switchTargets } from '../../state/providerSwitchStore'
+import { switchOnItems } from '../../state/switchOnAgent'
 import { tabProvider } from './paneTypes'
 
 interface Props {
@@ -30,6 +35,25 @@ interface Props {
   onDismiss: () => void
 }
 
+/** A line for each agent the session can go on in, or one that opens on them when they are many. */
+function continueItems(targets: readonly ProviderInfo[], onPick: (to: ProviderId) => void): ContextMenuItem[] {
+  const beside = targets.length > 2
+  const items = targets.map((p, i): ContextMenuItem => {
+    const name = `${PROVIDERS[p.id].text.label}…`
+    return {
+      id: `switch-${p.id}`,
+      label: beside ? name : `Continue in ${name}`,
+      tag: previewTag(p.id),
+      separator: !beside && i === 0,
+      detail: signInHint(p),
+      disabled: !canStart(p.readiness),
+      disabledReason: notReadyReason(p),
+      run: () => { onPick(p.id) },
+    }
+  })
+  return beside ? [{ id: 'switch', label: 'Continue in', separator: true, submenu: items }] : items
+}
+
 /** The right-click menu of a session tab. */
 export function TabContextMenu(
   { menu, isPending, pinnedKeys, onClose, onTogglePin, onFork, onDetach, onArrange, onActivate, onDismiss }: Props,
@@ -42,21 +66,13 @@ export function TabContextMenu(
   const sessionId = menu === null || isPending(menu.key) ? null : sessionOfTabKey(menu.key)
   const currentId = useSessionAccount(sessionId)
   const provider = useWorkspaceSelector((s) => (menu === null ? 'claude' : tabProvider(s, menu.key)))
-  const { label } = PROVIDER_TEXT[provider]
-  const can = PROVIDER_CAPABILITIES[provider]
-  const choices = providerChoices(useProviders())
-  const switchItems: ContextMenuItem[] = sessionId === null ? [] : choices
-    .filter((p) => p.id !== provider && p.capabilities.chat !== null)
-    .map((p, i) => ({
-      id: `switch-${p.id}`,
-      label: `Continue in ${PROVIDER_TEXT[p.id].label}…`,
-      separator: i === 0,
-      detail: signInHint(p),
-      disabled: !canStart(p.readiness),
-      disabledReason: notReadyReason(p),
-      run: () => { requestProviderSwitch(sessionId, p.id) },
-    }))
-  const accountItem: ContextMenuItem[] = sessionId === null || !can.accounts.customConfigDir || !hasSeveralAccounts(accounts) ? [] : [{
+  const { label } = agentText(provider)
+  const can = useCapabilities(provider)
+  const off = useOffAgent(provider)
+  const { openSettings } = useDialogActions()
+  const targets = switchTargets(useProviders(), provider)
+  const switchItems = sessionId === null ? [] : continueItems(targets, (to) => { requestProviderSwitch(sessionId, to) })
+  const accountItem: ContextMenuItem[] = sessionId === null || off !== null || !can.accounts.customConfigDir || !hasSeveralAccounts(accounts) ? [] : [{
     id: 'account',
     label: 'Account',
     submenu: accounts.accounts.map((a) => ({
@@ -77,7 +93,8 @@ export function TabContextMenu(
           label: 'Rename…',
           run: () => { onActivate(menu.key); requestTitleEdit(menu.key) },
         },
-        ...(!canFork(provider) ? [] : [{
+        ...switchOnItems(off, openSettings),
+        ...(off !== null || !canFork(can) ? [] : [{
           id: 'fork',
           label: 'Fork session',
           // A session that has not written its JSONL yet has no id to fork from — Claude mints
@@ -86,7 +103,7 @@ export function TabContextMenu(
           disabledReason: 'Available once the session has started — send it a message first',
           run: () => onFork(menu.key),
         }]),
-        {
+        ...(off !== null || provider === 'unknown' ? [] : [{
           id: 'reload',
           label: 'Reload session',
           // Claude reads its settings and MCP servers when it starts: a server added since is
@@ -105,10 +122,10 @@ export function TabContextMenu(
               })
             }, (e: unknown) => { notifyError(e, 'Could not reload this session') })
           },
-        },
+        }]),
         ...accountItem,
         ...switchItems,
-        scheduleMenuItem(sessionId),
+        ...(off !== null || can.sessions.schedule === 'never' ? [] : [scheduleMenuItem(sessionId)]),
         {
           id: 'detach',
           label: 'Move into New Window',

@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { writeFileSync, chmodSync, readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { launchApiary, importAll, relaunchApiary, must, type Harness } from './helpers'
+import { pointClaudeAt } from './pointClaudeAt'
 import { BUILTIN_THEMES } from '@shared/theme/builtins'
 
 /**
@@ -37,11 +38,7 @@ async function useStandIn(): Promise<void> {
     '',
   ].join('\n'))
   chmodSync(script, 0o755)
-  await h.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0]?.webContents.send('apiary:open-settings-dialog') })
-  await h.page.getByTestId('settings-nav-general').click()
-  await h.page.getByTestId('claude-bin-input').fill(script)
-  await h.page.getByTestId('settings-save').click()
-  await expect(h.page.getByTestId('settings-dialog')).toHaveCount(0)
+  await pointClaudeAt(h, script)
 }
 
 test.beforeEach(async () => {

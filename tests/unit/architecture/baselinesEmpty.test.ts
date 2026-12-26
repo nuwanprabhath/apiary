@@ -26,11 +26,13 @@ function size(file: string): number {
 // here, so grandfathering is a decision someone makes in this file, never a side effect of a script.
 describe('the lint baselines grandfather nothing', () => {
   it.each([
-    ['eslint-suppressions.json', 'npm run lint:prune after fixing; never `eslint --suppress-*`'],
-    ['stylelint-suppressions.json', 'fix the declaration; never `stylelint --suppress`'],
-    ['.dependency-cruiser-known-violations.json', 'fix the import; never `npm run lint:arch:baseline` to hide one'],
-    ['.knip-baseline.json', 'delete or use the export; never `npm run lint:dead:baseline` to hide one'],
+    ['config/lint/eslint-suppressions.json', 'npm run lint:prune after fixing; never `eslint --suppress-*`'],
+    ['config/lint/stylelint-suppressions.json', 'fix the declaration; never `stylelint --suppress`'],
+    ['config/lint/.dependency-cruiser-known-violations.json', 'fix the import; never `npm run lint:arch:baseline` to hide one'],
+    ['config/lint/.knip-baseline.json', 'delete or use the export; never `npm run lint:dead:baseline` to hide one'],
   ])('%s is empty', (file, how) => {
+    // A missing file counts as empty, so a moved one must not pass by being looked for in the wrong place.
+    expect(existsSync(join(ROOT, file)), `${file} is not where this test looks`).toBe(true)
     expect(size(file), `${file} grandfathers violations: fix them instead (${how}). A new rule the maintainer adopts with existing violations is baselined here on purpose, by changing this test, with the plan to empty it.`).toBe(0)
   })
 })

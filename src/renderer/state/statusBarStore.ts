@@ -27,9 +27,3 @@ export const statusBarPanel = (pluginId: string, itemId: string): Promise<Status
 export function refreshStatusBarItem(pluginId: string): void {
   surface(window.apiary.statusBarRefresh(pluginId), 'Could not refresh the status bar')
 }
-
-/** The user's answer to a plugin's consent prompt. Declining switches the plugin off in main; either
- *  way the bar re-reads through `statusBarChanged`. A failure is shown: the question would come back. */
-export function answerStatusBarConsent(pluginId: string, allow: boolean): void {
-  surface(window.apiary.statusBarConsent(pluginId, allow), 'Could not save your answer')
-}

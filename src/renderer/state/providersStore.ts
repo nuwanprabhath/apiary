@@ -1,14 +1,19 @@
-import { PROVIDER_IDS, type ProviderId } from '@shared/domain/ids'
-import { PROVIDER_CAPABILITIES, type ProviderInfo, type ProvidersState } from '@shared/domain/provider'
-import { useActiveTabs } from './activeTabsStore'
+import { useCallback, useEffect, useRef } from 'react'
+import { PROVIDER_IDS, type ProviderId, type SessionProvider } from '@shared/domain/ids'
+import type { ProviderCapabilities, ProviderInfo, ProvidersState } from '@shared/domain/provider'
+import { capabilitiesOf, PROVIDERS } from '@shared/providers'
+import { useOpenProviders } from './activeTabsStore'
 import { createIpcStore } from './createIpcStore'
+import { background } from './policy'
+import { providerSet } from './providerSet'
+import { treeStore } from './treeStore'
 
 /** What a window knows before main answers: Claude alone, as for someone who switched nothing on. */
 const INITIAL: ProvidersState = {
   defaultProvider: 'claude',
   providers: PROVIDER_IDS.map((id) => ({
-    id, enabled: id === 'claude', readiness: id === 'claude' ? 'ready' : 'not-available',
-    version: null, capabilities: PROVIDER_CAPABILITIES[id], models: null,
+    id, enabled: PROVIDERS[id].alwaysOn, readiness: PROVIDERS[id].alwaysOn ? 'ready' : 'not-available',
+    version: null, capabilities: PROVIDERS[id].capabilities, models: null,
   })),
 }
 
@@ -33,9 +38,46 @@ export function useProviderInfo(id: ProviderId): ProviderInfo {
   return found
 }
 
-/** True once a provider has to be named on screen: a second one is on, or a session of one is open. */
-export function useSeveralProviders(): boolean {
+/** What can be done now with a session of whichever agent is asked about, for a list of them. */
+export function useCapabilitiesOf(): (provider: SessionProvider) => ProviderCapabilities {
   const { providers } = useProviders()
-  const tabs = useActiveTabs()
-  return providers.filter((p) => p.enabled).length > 1 || tabs.some((t) => t.provider !== 'claude')
+  return useCallback((provider) => providers.find((p) => p.id === provider)?.capabilities ?? capabilitiesOf(provider), [providers])
+}
+
+/** What can be done with a session of `provider` now. */
+export const useCapabilities = (provider: SessionProvider): ProviderCapabilities => useCapabilitiesOf()(provider)
+
+/**
+ * The agent asked about when it is not switched on here, so that nothing can be started with it; null
+ * when it is, when this build does not know it, and until main has answered.
+ */
+export function useOffAgentOf(): (provider: SessionProvider) => ProviderInfo | null {
+  const { providers } = useProviders()
+  const loaded = providersStore.useLoaded()
+  return useCallback((provider) => (loaded ? providers.find((p) => p.id === provider && !p.enabled) ?? null : null), [loaded, providers])
+}
+
+export const useOffAgent = (provider: SessionProvider): ProviderInfo | null => useOffAgentOf()(provider)
+
+/** The agents with a place on screen: switched on, open in a tab, or with a session listed. */
+export function useProvidersInUse(): ReadonlySet<SessionProvider> {
+  const { providers } = useProviders()
+  const on = providers.filter((p) => p.enabled).map((p) => p.id)
+  return providerSet([...on, ...useOpenProviders(), ...treeStore.useListedProviders()])
+}
+
+/** True once a session's agent has to be named on screen, because there is more than one. */
+export const useSeveralProviders = (): boolean => useProvidersInUse().size > 1
+
+/** Looks once for the program of every agent this Apiary can run, switched on or not. */
+export function useLookForPrograms(): void {
+  const { providers } = useProviders()
+  const looked = useRef(new Set<ProviderId>())
+  useEffect(() => {
+    for (const { id, readiness } of providers) {
+      if (readiness === 'not-available' || looked.current.has(id)) continue
+      looked.current.add(id)
+      background(probeProvider(id), 'app')
+    }
+  }, [providers])
 }

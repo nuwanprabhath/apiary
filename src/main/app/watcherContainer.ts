@@ -20,8 +20,8 @@ export function watchSessions([dir, ...others]: [string, ...string[]], service: 
     onChange: (changed) => {
       // A background task starting or finishing writes the session file while its terminal may be quiet.
       broadcast(IPC.activeTabsChanged)
-      filesChanged(changed)
-      fireAndForget(service.refresh({ paths: changed }).then(() => { broadcast(IPC.treeChanged, treeChangeOfPaths(changed)) }), 'watcher')
+      // After the scan: a session has to be listed before anything can be scheduled into it.
+      fireAndForget(service.refresh({ paths: changed }).then(() => { broadcast(IPC.treeChanged, treeChangeOfPaths(changed)) }).finally(() => { filesChanged(changed) }), 'watcher')
     },
   })
 }

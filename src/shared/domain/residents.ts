@@ -1,5 +1,6 @@
 import type { SessionId } from './ids'
 import type { ChatPermissionMode } from './chat'
+import type { UsageGap } from './provider'
 
 export type { TicketAction, TicketList } from './residentTickets'
 
@@ -179,6 +180,8 @@ export interface ResidentStatus {
   digest: { done: number; total: number } | null
   /** Why the background digest is held ('consent': waiting for the OK in Settings → Privacy; 'usage': over the usage limit), else null. */
   digestPaused: 'consent' | 'usage' | null
+  /** Why it has no usage to pause at (`pauseAboveUsagePercent`), so that it never pauses; null when it has, or does not digest. */
+  usageGap: UsageGap | null
   /** What it needs the user for, or null. */
   attention: ResidentAttention | null
   /** What waits on the user to finish, or null. */

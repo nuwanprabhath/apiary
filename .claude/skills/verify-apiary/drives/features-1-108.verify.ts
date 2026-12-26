@@ -70,11 +70,11 @@ test('settings: Cancel with an open edit asks first; Save commits it', async () 
   const h = await launchApiary()
   const p = h.page
   try {
-    await openSettings(h, 'accounts')
+    await openSettings(h, 'provider-claude')
     await p.getByTestId('account-add').click()
     await p.getByTestId('account-name').fill('Work')
     await p.getByTestId('settings-nav-search').click()
-    await p.getByTestId('settings-nav-accounts').click()
+    await p.getByTestId('settings-nav-provider-claude').click()
     await expect(p.getByTestId('account-name')).toHaveValue('Work')
     await p.getByTestId('settings-cancel').click()
     await expect(p.getByTestId('settings-discard-dialog')).toBeVisible()
@@ -94,7 +94,7 @@ test('settings: Cancel with an open edit asks first; Save commits it', async () 
 test('status bar: Reset size only away from Compact; a click beside the rows focuses the terminal', async () => {
   const inHours = (n: number): string => new Date(Date.now() + n * 3_600_000).toISOString()
   // The bar shows only with something in it; the harness turns the usage plugin off.
-  process.env.APIARY_FAKE_USAGE = JSON.stringify({ five_hour: { utilization: 80, resets_at: inHours(2) }, seven_day: { utilization: 31, resets_at: inHours(80) } })
+  process.env.APIARY_FAKE_USAGE = JSON.stringify({ limits: [{ kind: 'session', percent: 80, resets_at: inHours(2) }, { kind: 'weekly_all', percent: 31, resets_at: inHours(80) }] })
   const h = await launchApiary({ settings: { plugins: { 'claude-usage': true } } })
   delete process.env.APIARY_FAKE_USAGE
   const p = h.page

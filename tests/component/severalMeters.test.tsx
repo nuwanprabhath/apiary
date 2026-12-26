@@ -3,7 +3,9 @@ import { page, userEvent } from 'vitest/browser'
 import type { StatusBarItem } from '@shared/domain/statusBar'
 import { asAccountId } from '@shared/domain/ids'
 import { renderApp } from './renderApp'
-import { mouse, until } from './helpers'
+import { mouse, sidebarSession, until } from './helpers'
+import { STANDARD_SESSIONS as STD } from '../fixtures/standard'
+import { agentInfo, fiveAgents, meterOf, withAgents } from './moreAgents'
 
 const CLAUDE: StatusBarItem = {
   pluginId: 'claude-usage', provider: 'claude', id: 'usage', icon: 'gauge', text: '5h 91% (2:20 pm) · 7d 2%', short: '91%',
@@ -68,5 +70,45 @@ describe('several meters', () => {
     })
     await until(() => items().length === 2)
     expect(order()).toEqual(['status-item-claude-usage-usage', 'status-item-antigravity-usage-usage'])
+  })
+
+  describe('of more than two agents', () => {
+    const meter = (provider: string): string => `status-item-${provider}-usage-usage`
+    const REFRESH: StatusBarItem = { ...CLAUDE, id: 'refresh', icon: 'refresh', text: '', title: 'Refresh Claude usage now', tone: 'normal', action: { kind: 'refresh' } }
+    const open = async (hot: string[] = []) => {
+      await page.viewport(1400, 800)
+      const agents = fiveAgents()
+      return renderApp({ statusBar: [{ ...CLAUDE, tone: 'normal' }, REFRESH, ...agents.slice(1).map((id) => meterOf(id, hot.includes(id) ? { tone: 'warning' } : {}))] }, (f) => {
+        withAgents(agents.map((id) => agentInfo(id)))(f)
+        for (const s of f.state.sessions) if (s.sessionId === STD.csv.id) s.provider = 'antigravity'
+      })
+    }
+
+    it('shows the focused session\'s first and in full, and the rest behind one button', async () => {
+      const { fake } = await open()
+      await until(() => order().length === 2)
+      expect(order()).toEqual([meter('claude'), 'status-item-claude-usage-refresh'])
+      await userEvent.click(sidebarSession(STD.csv.title))
+      await until(() => order()[0] === meter('antigravity'))
+      expect(order()).toEqual([meter('antigravity')])
+      expect(shown(meter('antigravity'))).toBe('Five Hour 12% (3:10 pm)')
+      const more = page.getByRole('button', { name: 'Usage of 4 more agents' })
+      await userEvent.click(more)
+      const rows = [...document.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent)
+      expect(rows).toEqual([`Claude${CLAUDE.text}`, 'CodexFive Hour 12% (3:10 pm)', 'OpenCodeFive Hour 12% (3:10 pm)', 'Fifth AgentFive Hour 12% (3:10 pm)'])
+      const menu = page.getByTestId('more-usage-menu').element().getBoundingClientRect()
+      expect(menu.bottom).toBeLessThanOrEqual(more.element().getBoundingClientRect().top)
+      await userEvent.keyboard('{ArrowDown}{Enter}')
+      await until(() => fake.callsTo('statusBarPanel').length === 1)
+      expect(fake.callsTo('statusBarPanel')[0]).toEqual(['codex-usage', 'usage'])
+    })
+
+    it('never hides one that warns', async () => {
+      await open(['opencode', 'codex'])
+      await until(() => order().length === 4)
+      expect(order()).toEqual([meter('claude'), 'status-item-claude-usage-refresh', meter('codex'), meter('opencode')])
+      expect(shown(meter('opencode'))).toBe('12%')
+      await expect.element(page.getByRole('button', { name: 'Usage of 2 more agents' })).toBeVisible()
+    })
   })
 })

@@ -30,6 +30,16 @@ export const NO_OS_SCHEDULER: OsScheduler = {
 
 const xml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
+/** `os`, which counts as absent while `possible` says no job could run. */
+export function onlyWhile(os: OsScheduler, possible: () => boolean): OsScheduler {
+  return {
+    get kind() { return os.kind },
+    available: async () => possible() && os.available(),
+    register: (id, at) => os.register(id, at),
+    remove: (id) => os.remove(id),
+  }
+}
+
 /**
  * A LaunchAgent whose `StartCalendarInterval` names the minute (local time). Such an interval
  * repeats every year, so the script removes the job once it has run; launchd runs a job missed

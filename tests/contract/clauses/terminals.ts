@@ -28,12 +28,15 @@ export function defineTerminalClauses(ctx: Ctx): void {
       ctx.api.ptyKill(NOBODY)
       ctx.api.ptyDetach(NOBODY)
       ctx.api.renameTerminalInClaude(NOBODY, 'a new name')
-      expect(await ctx.api.sendPrompt(NOBODY, 'hello')).toBeUndefined()
       expect(await ctx.api.ptyRunning([NOBODY])).toEqual([])
       expect(ctx.heard.count('ptyExit')).toBe(0)
       expect(ctx.heard.count('ptyData')).toBe(0)
       // A link comes only from a program a running terminal starts (`$BROWSER`, tests/integration/ptyManager.test.ts).
       expect(ctx.heard.count('ptyLink')).toBe(0)
+    })
+
+    it('says so when a message cannot be typed, so the window can keep it', async () => {
+      await expect(ctx.api.sendPrompt(NOBODY, 'hello')).rejects.toThrow('This session is not running.')
     })
 
     it('refuses to resume, or open a shell for, a session or terminal the app does not know', async () => {

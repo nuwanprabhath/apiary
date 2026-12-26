@@ -37,6 +37,11 @@ describe('what a push runs on this machine first', () => {
     expect(prePush([to('refs/heads/release/1.2.3', NONE)])).toEqual({ status: 0, calls: [] })
   })
 
+  it('nothing for chosen checks, which CI runs, nor for deleting their branch', () => {
+    expect(prePush([to('refs/heads/ci/my-branch-1234567890')])).toEqual({ status: 0, calls: [] })
+    expect(prePush([to('refs/heads/ci/my-branch-1234567890', NONE)])).toEqual({ status: 0, calls: [] })
+  })
+
   it('only the gates for a release: main and its tag on a commit CI passed', () => {
     const { status, calls } = prePush([to('refs/heads/main'), to('refs/tags/v1.2.3')])
     expect(status).toBe(0)

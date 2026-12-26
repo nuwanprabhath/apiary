@@ -8,6 +8,9 @@
  * not seen by the second; the first is what stops an arbitrary path from ever being started.
  */
 import { execFileSync } from 'node:child_process'
+import { isRecord } from '@shared/guards'
+import { isProviderId, PROVIDER_IDS, type ProviderId } from '@shared/domain/ids'
+import { PROVIDERS } from '@shared/providers'
 import { FAKE_PROVIDER_SETTINGS } from '../fixtures/fakeProviders'
 
 export interface ProcessRow {
@@ -16,27 +19,36 @@ export interface ProcessRow {
   args: string
 }
 
-/** The program each provider may start in a test: its fake, or none (a provider with no program is "not found"). */
-const FAKE_BINARY: Readonly<Record<string, string | null>> = {
-  antigravity: FAKE_PROVIDER_SETTINGS.antigravity.binary,
-  codex: FAKE_PROVIDER_SETTINGS.codex.binary,
+/**
+ * The program each provider may start in a test: its fake, or none (a provider with no program is
+ * "not found"). A new provider does not compile here until the fakes' settings have it.
+ */
+const fakeOf = (id: ProviderId): string | null => FAKE_PROVIDER_SETTINGS[id].binary
+const FAKE_PATHS: readonly string[] = PROVIDER_IDS.flatMap((id) => fakeOf(id) ?? [])
+
+/** Every agent's program but `claude`, which a live spec starts for real. */
+const PROGRAMS = PROVIDER_IDS.filter((id) => id !== 'claude').map((id) => PROVIDERS[id].text.command)
+/** One of them as a word of the command line: `agy`, `agy.js`, from any directory. */
+const AGENT_PROGRAM = new RegExp(`(^|[\\s/])(${PROGRAMS.join('|')})(\\.[a-z]+)?(\\s|$)`)
+/** The shell that becomes an ACP agent, whatever its program is called: the name `stripThenRun` gives it, the program, `acp`. */
+const ACP_LAUNCHER = / apiary \S+ acp(\s|$)/
+
+/** The `providers` a launch starts with: the fakes, what the spec seeds over them, and the spec's own `claude` (null: the one on the PATH). */
+export function launchProviders(claude: string | null, seeded: unknown): Record<string, unknown> {
+  const providers = { ...FAKE_PROVIDER_SETTINGS, ...(isRecord(seeded) ? seeded : {}) }
+  return claude === null ? providers : { ...providers, claude: { ...providers.claude, binary: claude } }
 }
-const FAKE_PATHS: readonly string[] = [FAKE_PROVIDER_SETTINGS.antigravity.binary, FAKE_PROVIDER_SETTINGS.codex.binary]
 
-/** An agent's program as a word of the command line: `agy`, `agy.js`, `codex`, from any directory. */
-const AGENT_PROGRAM = /(^|[\s/])(agy|codex)(\.[a-z]+)?(\s|$)/
-/** The name `startAcp` gives the login shell that runs `agy acp` (`src/main/providers/acp/acpProcess.ts`). */
-const ACP_LAUNCHER = 'apiary-acp'
-
-/** What the settings name for each provider's program, checked against what each may start. */
+/** What the settings name for each provider's program, checked against what each may start; `claude` is each spec's own stand-in. */
 export function settingsProgramProblems(providers: unknown): string[] {
   if (typeof providers !== 'object' || providers === null) return []
   const problems: string[] = []
   const entries: [string, unknown][] = Object.entries(providers)
   for (const [provider, entry] of entries) {
+    if (provider === 'claude') continue
     const binary: unknown = typeof entry === 'object' && entry !== null && 'binary' in entry ? entry.binary : null
     if (binary === null || binary === undefined) continue
-    const allowed = FAKE_BINARY[provider] ?? null
+    const allowed = isProviderId(provider) ? fakeOf(provider) : null
     const shown = typeof binary === 'string' ? binary : JSON.stringify(binary)
     if (binary !== allowed) problems.push(`${provider} would start ${shown}, not its fake (${allowed ?? 'no program'})`)
   }
@@ -44,7 +56,7 @@ export function settingsProgramProblems(providers: unknown): string[] {
 }
 
 function isAgentLaunch(args: string): boolean {
-  return AGENT_PROGRAM.test(args) || args.includes(ACP_LAUNCHER)
+  return AGENT_PROGRAM.test(args) || ACP_LAUNCHER.test(args)
 }
 
 /** The agent programs started under `root` (not `root` itself) that are not one of the fakes. */

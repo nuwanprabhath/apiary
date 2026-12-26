@@ -36,6 +36,7 @@ function load(name: string): { raw: string; meta: Meta } {
  */
 const CASES: { name: string; expected: ActivityStatus }[] = [
   { name: 'trust-prompt', expected: 'waiting' },
+  { name: 'trust-prompt-lower-case', expected: 'waiting' },
   { name: 'startup-idle', expected: 'idle' },
   { name: 'idle-after-answer', expected: 'idle' },
   { name: 'working', expected: 'running' },

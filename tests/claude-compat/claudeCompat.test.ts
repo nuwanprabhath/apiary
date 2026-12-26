@@ -3,6 +3,7 @@ import type { TranscriptMessage } from '@shared/domain/transcript'
 import { runningBackgroundTasks } from '@shared/backgroundTasks'
 import { latestSessionModel, stillQueued } from '@shared/chatTimeline'
 import { readTerminalNotice } from '@shared/terminalNotice'
+import { readTerminalPrompt } from '@shared/terminalPrompt'
 import { classifyActivity } from '@shared/activity'
 import { MODEL, claudePrint, cleanup, newSession, readSession, LiveTerminal } from './liveClaude'
 
@@ -109,6 +110,14 @@ describe.skipIf(!LIVE)('Apiary reading what the installed Claude Code writes', (
     await t.sendAsApiary(PASTE)
     await vi.waitFor(() => { const texts = userTexts(readSession(s.id)); expect(texts, JSON.stringify(texts)).toContain(PASTE) }, { timeout: 120_000, interval: 500 })
     expect(stillQueued([{ id: 'terminal-1', text: PASTE, sentAt }], readSession(s.id))).toEqual([])
+  })
+
+  it('reads the question about a new folder as waiting, with its choices', async () => {
+    const t = new LiveTerminal(newSession())
+    terminals.push(t)
+    const screen = await t.trustQuestion()
+    expect(classifyActivity(screen, 0, Date.now(), true)).toBe('waiting')
+    expect(readTerminalPrompt(screen)?.options.map((o) => o.label)).toEqual(['No, exit', 'Yes, I trust this folder'])
   })
 
   it('finds no heads-up note on a plain idle screen', async () => {

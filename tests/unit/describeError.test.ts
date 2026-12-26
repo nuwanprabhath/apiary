@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { describeError } from '../../src/renderer/ui/errors'
+import { errorMessage } from '@shared/errors'
+
+describe('errorMessage', () => {
+  it('says what main said, without Electron\'s wrapping around it', () => {
+    const wrapped = "Error invoking remote method 'apiary:chat-aside': Error: Claude did not answer the side question.\nTry again."
+    expect(errorMessage(new Error(wrapped))).toBe('Claude did not answer the side question.\nTry again.')
+    expect(errorMessage(new Error('Error: as it was thrown'))).toBe('Error: as it was thrown')
+  })
+})
 
 describe('describeError', () => {
   it('strips the IPC plumbing an Electron invoke wraps a main-process failure in', () => {

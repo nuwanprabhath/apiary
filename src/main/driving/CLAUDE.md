@@ -45,7 +45,7 @@ A watched session with no live chat (a terminal) is read from its rendered scree
 (`every`, 20 s, running only while something is watched). When `classifyActivity` says `waiting`, the driver
 emits `{ kind: 'prompt', screen }` (the bottom 40 lines, at most 3000 characters) once per distinct prompt text,
 and again after it cleared and came back. `answerPrompt` is Regent's answer: on a terminal it re-reads the screen
-and refuses without a prompt, then types a digit (`typeKey`) or the text (`typeIntoTerminal`); on a chat it
+and refuses without a prompt, then types a digit (`typeKey`), never text, whose Enter would take the highlighted option; on a chat it
 answers the open request. `slackDesk.ts` turns a `prompt` (and a task-less chat `permission`) into a
 `[Session prompt]` note for any driven session.
 

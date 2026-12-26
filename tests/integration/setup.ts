@@ -31,7 +31,7 @@ vi.mock('electron-updater', () => ({
 process.env.APIARY_NO_PATH_PROVIDERS = '1'
 
 /**
- * `vi.waitFor` as patient as `expect.poll` is here (`vitest.config.ts`): it has a 1 s default of its
+ * `vi.waitFor` as patient as `expect.poll` is here (`config/vitest/unit.config.ts`): it has a 1 s default of its
  * own that no config reaches, and a login shell with the script it runs can take longer than that.
  */
 const waitFor = vi.waitFor.bind(vi)

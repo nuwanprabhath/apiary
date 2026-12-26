@@ -60,3 +60,6 @@ export function quoted(text: string, max = 40): string {
   const line = text.trim().split('\n')[0] ?? ''
   return `“${line.length > max ? `${line.slice(0, max - 1)}…` : line}”`
 }
+
+/** What a message held back by an open question does; its time has passed, so it is not said. */
+export const heldBackWords = (text: string): string => `Waits for an answer in the terminal, then sends ${quoted(text)}`

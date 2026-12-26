@@ -30,11 +30,13 @@ export function PermissionCards({ residentId, requests }: { residentId: string; 
 }
 
 /** Why the resident cannot run yet, at the top of the popup, with the way to fix it. */
-export function SetupBanner({ text, onOpenSettings }: { text: string; onOpenSettings: () => void }): JSX.Element {
+export function SetupBanner({ text, action = 'Open Settings', onOpenSettings }: {
+  text: string; action?: string; onOpenSettings: () => void
+}): JSX.Element {
   return (
     <div className="resident-setup" data-testid="resident-setup" role="status">
       <span className="resident-setup-text">{text}</span>
-      <button type="button" className="btn small" data-testid="resident-setup-open" onClick={onOpenSettings}>Open Settings</button>
+      <button type="button" className="btn small" data-testid="resident-setup-open" onClick={onOpenSettings}>{action}</button>
     </div>
   )
 }

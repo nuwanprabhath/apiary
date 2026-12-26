@@ -1,17 +1,17 @@
 /** What a chat of a given provider is started with: what its capabilities allow of Claude's extras. */
 import type { AccountId, ProviderId, SessionId } from '@shared/domain/ids'
-import { CHAT_MODELS, type ChatModel, type ChatPermissionMode } from '@shared/domain/chat'
-import { PROVIDER_TEXT } from '@shared/domain/provider'
-import { ownModel } from '../providers/capabilityRefusals'
+import type { ChatModel, ChatPermissionMode, EffortId } from '@shared/domain/chat'
+import { PROVIDERS } from '@shared/providers'
+import { takesModel } from '@shared/providers/accepts'
+import { refuseForeignPick, requireAgent, type AskCapabilities } from '../providers/capabilityRefusals'
 import type { ProviderRegistry } from '../providers/registry'
-import type { ProviderAdapter } from '../providers/types'
-import type { LaunchPolicy } from '../pty/resumeCommand'
+import type { LaunchPolicy, ProviderAdapter } from '../providers/types'
 import type { ChatManager } from './chatManager'
 import type { ChatLaunch } from './chatSession'
 import { chatStartMode } from './startMode'
 
 export function requireChat(adapter: ProviderAdapter): NonNullable<ProviderAdapter['chat']> {
-  if (adapter.chat === null) throw new Error(`${PROVIDER_TEXT[adapter.id].label} has no chat`)
+  if (adapter.chat === null) throw new Error(`${PROVIDERS[adapter.id].text.label} has no chat`)
   return adapter.chat
 }
 
@@ -20,12 +20,15 @@ export function chatProvider(
   chats: Pick<ChatManager, 'launchOf'>, providers: Pick<ProviderRegistry, 'get' | 'ofSession'>, sessionId: SessionId,
 ): ProviderAdapter {
   const running = chats.launchOf(sessionId)?.provider
-  return running === undefined ? providers.ofSession(sessionId) : providers.get(running)
+  return running === undefined ? requireAgent(providers.ofSession(sessionId)) : providers.get(running)
 }
 
-/** The model to send: nothing when it is another provider's. */
-export function modelFor(providers: Pick<ProviderRegistry, 'state'>, provider: ProviderId, model: ChatModel | undefined): ChatModel | undefined {
-  return model === undefined ? undefined : ownModel(providers.state().providers, provider, model)
+/** A model or an effort picked in a running chat, which its own program may have listed. */
+export function refusePick(
+  { chats, providers }: { chats: Pick<ChatManager, 'launchOf' | 'state'>; providers: Pick<ProviderRegistry, 'get' | 'ofSession' | 'state'> },
+  sessionId: SessionId, picked: { model?: ChatModel; effort?: EffortId },
+): void {
+  refuseForeignPick(providers.state().providers, chatProvider(chats, providers, sessionId).id, picked, chats.state(sessionId)?.models)
 }
 
 /**
@@ -35,11 +38,12 @@ export function modelFor(providers: Pick<ProviderRegistry, 'state'>, provider: P
 export function newChatModel(
   providers: Pick<ProviderRegistry, 'state' | 'defaultModel'>, provider: ProviderId, picked: ChatModel | undefined,
 ): ChatModel | undefined {
-  const own = modelFor(providers, provider, picked)
-  if (own !== undefined) return own
+  if (picked !== undefined) return picked
   const preferred = providers.defaultModel(provider)
-  if (preferred === null) return undefined
-  const offered = providers.state().providers.find((p) => p.id === provider)?.models ?? (provider === 'claude' ? CHAT_MODELS : null)
+  const all = providers.state().providers
+  if (preferred === null || !takesModel(all, provider, preferred)) return undefined
+  const { knownModels } = PROVIDERS[provider]
+  const offered = all.find((p) => p.id === provider)?.models ?? (knownModels.length > 0 ? knownModels : null)
   return offered === null || offered.some((m) => m.value === preferred || m.resolvedModel === preferred) ? preferred : undefined
 }
 
@@ -47,16 +51,23 @@ export function accountFor(adapter: ProviderAdapter, account: () => AccountId): 
   return adapter.accounts === null ? null : account()
 }
 
-/** Claude's settings pick its mode; another provider starts in its own. */
-export function startMode(adapter: ProviderAdapter, configRoot: string, cwd: string): ChatPermissionMode | undefined {
-  return adapter.id === 'claude' ? chatStartMode(configRoot, cwd) : undefined
+/**
+ * The mode of a chat nobody picked one for: the person's choice for its agent while the agent has that mode,
+ * then what Claude Code's settings leave open. Undefined: the agent starts in its own.
+ */
+export function startMode(
+  providers: Pick<ProviderRegistry, 'capabilities' | 'defaultMode'>, { id }: ProviderAdapter, configRoot: string, cwd: string,
+): ChatPermissionMode | undefined {
+  const chosen = providers.defaultMode(id)
+  if (chosen !== null && providers.capabilities(id).chat?.permissionModes.includes(chosen) === true) return chosen
+  return id === 'claude' ? chatStartMode(configRoot, cwd) : undefined
 }
 
 /** `prepare` is called only for a provider that follows playbooks. */
 export async function playbookExtra(
-  adapter: ProviderAdapter, prepare: () => Promise<NonNullable<ChatLaunch['opts']['extra']> | null>,
+  providers: AskCapabilities, id: ProviderId, prepare: () => Promise<NonNullable<ChatLaunch['opts']['extra']> | null>,
 ): Promise<Pick<ChatLaunch['opts'], 'extra'>> {
-  const extra = adapter.capabilities.chat?.playbooks === true ? await prepare() : null
+  const extra = providers.capabilities(id).chat?.playbooks === true ? await prepare() : null
   return extra !== null ? { extra } : {}
 }
 

@@ -21,6 +21,20 @@ export function defineSettingsClauses(ctx: Ctx): void {
       expect({ ...after, terminalShortenPath: before.terminalShortenPath }).toEqual(before)
     })
 
+    it('a save says so, for the other windows', async () => {
+      const before = ctx.heard.count('machineSettingsChanged')
+      await ctx.api.settingsSet({ recentSectionHours: 7 } as never)
+      // Answered on this machine, heard over the network in a remote window: behind the answer.
+      await expect.poll(() => ctx.heard.count('machineSettingsChanged')).toBeGreaterThan(before)
+    })
+
+    it('a save of this computer\'s settings says so on this computer, to a window on a work machine too', async () => {
+      const before = ctx.heard.count('localSettingsChanged')
+      await ctx.api.settingsSet({ recentSectionHours: 8 } as never)
+      await expect.poll(() => ctx.heard.count('localSettingsChanged')).toBeGreaterThan(before)
+      expect(ctx.bridge.remote?.askedOfWorkMachine() ?? []).not.toContain('settingsSet')
+    })
+
     it('a key sent as undefined leaves the stored value alone', async () => {
       await ctx.api.settingsSet({ searchSessionNotes: false } as never)
       await ctx.api.settingsSet({ searchSessionNotes: undefined } as never)
@@ -43,12 +57,14 @@ export function defineSettingsClauses(ctx: Ctx): void {
     })
 
     it('the path to claude must be absolute, or null', async () => {
-      await ctx.api.settingsSet({ claudeBin: 'claude' } as never)
-      expect((await ctx.api.settingsGet()).claudeBin).toBeNull()
-      await ctx.api.settingsSet({ claudeBin: '/opt/claude/bin/claude' } as never)
-      expect((await ctx.api.settingsGet()).claudeBin).toBe('/opt/claude/bin/claude')
-      await ctx.api.settingsSet({ claudeBin: null } as never)
-      expect((await ctx.api.settingsGet()).claudeBin).toBeNull()
+      const kept = async (binary: string | null): Promise<string | null> => {
+        const { providers } = await ctx.api.settingsGet()
+        await ctx.api.settingsSet({ providers: { ...providers, claude: { ...providers.claude, binary } } } as never)
+        return (await ctx.api.settingsGet()).providers.claude.binary
+      }
+      expect(await kept('claude')).toBeNull()
+      expect(await kept('/opt/claude/bin/claude')).toBe('/opt/claude/bin/claude')
+      expect(await kept(null)).toBeNull()
     })
 
     it('switching auto-import on imports everything discovered, and says the tree changed', async () => {

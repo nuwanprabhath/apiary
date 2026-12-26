@@ -2,9 +2,9 @@ import type { ProviderId, SessionId } from './ids'
 import type { TranscriptMessage } from './transcript'
 import type { BackgroundTask } from '../backgroundTasks'
 
-/** Where a session runs that Apiary did not start. */
-export type SessionPlace = 'VS Code' | 'another terminal' | 'another program'
-/** What its claude is doing there; `waiting` is a question or permission prompt, null is not known. */
+/** Where a session runs that Apiary did not start. A person can also run an agent by hand in one of Apiary's shell tabs. */
+export type SessionPlace = 'VS Code' | 'another terminal' | 'a shell tab in Apiary' | 'another program'
+/** What its agent is doing there; `waiting` is a question or permission prompt, null is not known. */
 export type ElsewhereStatus = 'idle' | 'busy' | 'waiting' | null
 export interface OpenElsewhere { where: SessionPlace; status: ElsewhereStatus }
 
@@ -41,18 +41,26 @@ export interface QueuedMessage {
   id: string
   text: string
   sentAt: number
+  /**
+   * Set once its chat has ended. `unsent`: the program never got it, and the next chat on the session sends it.
+   * `unsure`: the program got it and nobody knows whether it was read, so only the person sends it again.
+   */
+  left?: 'unsent' | 'unsure'
 }
 
 export function isChatPermissionMode(value: unknown): value is ChatPermissionMode {
   return typeof value === 'string' && (CHAT_PERMISSION_MODES as readonly string[]).includes(value)
 }
 
-/**
- * A model as `claude --model` / `set_model` takes it: an alias (`default`, `opus`, `haiku`) or a
- * full id (`claude-fable-5-1`). The list a running chat offers comes from claude itself
- * (`ChatState.models`); `CHAT_MODELS` is only what the picker shows before it has started.
- */
+/** A model by the id its agent knows it by (`opus`, `gpt-6.1-sol`, `vendor/model`). */
 export type ChatModel = string
+
+/** What any id that crosses IPC must be; whether an agent takes it is `shared/providers/accepts.ts`. */
+const isPlainId = (value: unknown, max: number): value is string =>
+  typeof value === 'string' && value.length > 0 && value.length <= max && !value.startsWith('-') && !/\p{Cc}/u.test(value)
+export const isModelId = (value: unknown): value is ChatModel => isPlainId(value, 200)
+
+/** Claude's aliases, shown before a chat has run; a running one says its own list (`ChatState.models`). */
 export const CHAT_MODELS: readonly ChatModelInfo[] = [
   { value: 'default', displayName: 'Default (recommended)', description: 'Claude Code’s own choice', efforts: [] },
   { value: 'opus', displayName: 'Opus', description: 'For complex work and everyday tasks', efforts: [] },
@@ -60,18 +68,29 @@ export const CHAT_MODELS: readonly ChatModelInfo[] = [
   { value: 'haiku', displayName: 'Haiku', description: 'Fastest for quick answers', efforts: [] },
 ]
 
-/** Safe to put on a command line: what model ids and aliases look like, and nothing else. */
-const MODEL_ID = /^[a-zA-Z][a-zA-Z0-9.\-[\]]{0,63}$/
-export function isChatModel(value: unknown): value is ChatModel {
-  return typeof value === 'string' && MODEL_ID.test(value)
+/** What Claude's model ids and aliases look like, and nothing else: one reaches a command line, and `/model` typed in a terminal. */
+export const MODEL_ID = /^[a-zA-Z0-9][\w.\-[\]]{0,79}$/
+export const isClaudeModel = (value: unknown): value is ChatModel => typeof value === 'string' && MODEL_ID.test(value)
+
+/** The value of every `--model` Apiary starts a `claude` with. */
+export function claudeModelArg(model: string): string {
+  if (!MODEL_ID.test(model)) throw new Error(`Invalid model: ${model}`)
+  return model
 }
 
-/** How hard Claude thinks (`--effort`, `effortLevel`), lowest first. */
-export const CHAT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
-export type ChatEffort = (typeof CHAT_EFFORTS)[number]
-export function isChatEffort(value: unknown): value is ChatEffort {
-  return typeof value === 'string' && (CHAT_EFFORTS as readonly string[]).includes(value)
-}
+/** How hard an agent thinks, by the id its program knows it by. */
+export type EffortId = string
+export const isEffortId = (value: unknown): value is EffortId => isPlainId(value, 64)
+export interface ChatEffort { id: EffortId; label: string }
+
+/** Claude's (`--effort`, `effortLevel`), lowest first. */
+export const CLAUDE_EFFORTS: readonly ChatEffort[] = [
+  { id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' },
+  { id: 'xhigh', label: 'Extra high' }, { id: 'max', label: 'Max' },
+]
+
+/** One not in `known` is called by its own id. */
+export const effortLabel = (id: EffortId, known: readonly ChatEffort[]): string => known.find((e) => e.id === id)?.label ?? id
 
 /** A background task's id as claude names it (`b9x2k`, an agent's hex id). */
 export function isBackgroundTaskId(value: unknown): value is string {
@@ -85,9 +104,14 @@ export interface ChatModelInfo {
   description: string
   /** The model this entry runs, when claude says (`default` → `claude-opus-5-5`). */
   resolvedModel?: string
-  /** Effort levels it supports; empty when it has none (Haiku). */
-  efforts: ChatEffort[]
+  /** Effort levels it supports, lowest first; empty when it has none (Haiku). */
+  efforts: readonly ChatEffort[]
 }
+
+/** `unknown`: a kind Apiary has no word for. The person may choose it; nothing else ever does. */
+export type PermissionOptionKind = 'allow-once' | 'allow-always' | 'reject-once' | 'reject-always' | 'unknown'
+/** One choice of a permission card, as the agent words it. */
+export interface PermissionOption { id: string; kind: PermissionOptionKind; label: string }
 
 /** A tool Claude is waiting for permission to use. */
 export interface ChatPermissionRequest {
@@ -98,11 +122,21 @@ export interface ChatPermissionRequest {
   input: unknown
   /** Claude offered a rule to stop asking (its `permission_suggestions`) — "Always allow" applies it. */
   canAlwaysAllow: boolean
+  /** The agent's own choices, shown in place of Apiary's buttons. Left out: Apiary's, and always for a question, whose answer is words. */
+  options?: readonly PermissionOption[]
+  /** What the choices cover, a line each: how long "always" lasts, what a refusal ends. */
+  terms?: readonly string[]
 }
 
-export type ChatDecision =
+/** An answer in Apiary's words, from a button, from Regent or from Slack. */
+export type PlainDecision =
   | { behavior: 'allow'; always?: boolean; /** AskUserQuestion: question text to chosen label(s) or typed text. */ answers?: Record<string, string> }
   | { behavior: 'deny'; message?: string }
+/** One of the card's own `options`. */
+export interface ChosenOption { behavior: 'choose'; optionId: string; message?: string }
+export type ChatDecision = PlainDecision | ChosenOption
+
+export const MAX_OPTION_ID = 200
 
 function isAnswers(value: unknown): boolean {
   if (value === undefined) return true
@@ -115,7 +149,8 @@ export function isChatDecision(value: unknown): value is ChatDecision {
   if (value === null || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
   if (v.behavior === 'allow') return (v.always === undefined || typeof v.always === 'boolean') && isAnswers(v.answers)
-  if (v.behavior === 'deny') return v.message === undefined || (typeof v.message === 'string' && v.message.length <= 10_000)
+  if (v.behavior === 'choose' && (typeof v.optionId !== 'string' || v.optionId === '' || v.optionId.length > MAX_OPTION_ID)) return false
+  if (v.behavior === 'deny' || v.behavior === 'choose') return v.message === undefined || (typeof v.message === 'string' && v.message.length <= 10_000)
   return false
 }
 
@@ -156,6 +191,13 @@ export function isChatElicitationAnswer(value: unknown): value is ChatElicitatio
 
 export type ChatStatus = 'starting' | 'idle' | 'busy' | 'exited'
 export type ChatStopReason = 'done' | 'interrupted' | 'denied' | 'quota' | 'length' | 'refused' | 'failed'
+/** Why a chat stopped, where a window does more than show the words. */
+export type ChatErrorCode = 'conversation-gone' | 'program-not-found'
+/** How a turn ended. `resetsAtMs`: when a usage limit lifts, where the program says. */
+export interface TurnEnd { reason: ChatStopReason; error: string | null; resetsAtMs: number | null }
+
+/** The agent's last try failed and it makes another by itself. `nextAtMs`: when, where it says. */
+export interface ChatRetry { nextAtMs: number | null; reason: string }
 
 export interface ChatState {
   sessionId: SessionId
@@ -167,7 +209,7 @@ export interface ChatState {
    *  `claude-haiku-4-5-20251001` — not whatever the picker last asked for. */
   model: string | null
   /** The effort level in effect, when the model has one. */
-  effort: ChatEffort | null
+  effort: EffortId | null
   /** Every model claude offers, with its effort levels; null until it has said. */
   models: ChatModelInfo[] | null
   permissionMode: string | null
@@ -192,6 +234,8 @@ export interface ChatState {
   contextWindow: number | null
   /** Why the process stopped, when it stopped on its own. */
   error: string | null
+  /** What `error` is, when it is one of these; null for any other. */
+  errorCode: ChatErrorCode | null
   /** Set when Claude moved this chat onto a new session (`/clear`): the id it was before, so a
    *  window showing that session can follow it to `sessionId`. */
   previousSessionId: SessionId | null
@@ -215,8 +259,10 @@ export interface ChatState {
   promptSuggestion: string | null
   /** Nothing heard since then, with no tool running and no card open; null otherwise. Claude's chat leaves it null. */
   quietSince: number | null
-  /** Why the latest turn stopped. Claude's chat leaves it null. */
-  ended: { reason: ChatStopReason; error: string | null } | null
+  /** The wait before an agent's next try, during a turn; null otherwise. Claude's chat leaves it null. */
+  retry: ChatRetry | null
+  /** Why the latest turn stopped. Claude's chat says it only for a usage limit. */
+  ended: TurnEnd | null
 }
 
 /**
@@ -274,6 +320,7 @@ export function emptyChatState(sessionId: SessionId, provider: ProviderId = 'cla
     contextUsed: null,
     contextWindow: null,
     error: null,
+    errorCode: null,
     previousSessionId: null,
     commands: null,
     queued: [],
@@ -281,6 +328,7 @@ export function emptyChatState(sessionId: SessionId, provider: ProviderId = 'cla
     lastTurn: null,
     promptSuggestion: null,
     quietSince: null,
+    retry: null,
     ended: null,
   }
 }
@@ -297,9 +345,9 @@ export function runningModelEntry(model: string, models: readonly ChatModelInfo[
 }
 
 /**
- * The name a model goes by, as the pill shows it — always with its version ("Opus 5.5"). claude's
- * own `displayName` when that has one; some versions name an alias by family alone ("Opus"), and
- * then the version comes from the model the entry runs (`resolvedModel`), or its description
+ * The name a model goes by, as the pill shows it: the agent's own `displayName`, else its id. Claude's
+ * always comes with its version ("Opus 5.5"): some versions name an alias by family alone ("Opus"),
+ * and then the version comes from the model the entry runs (`resolvedModel`), or its description
  * ("Opus 5.5 · Best for…"), or the id itself tidied up (`claude-haiku-4-5-20251001` → "Haiku 4.5").
  */
 export function modelLabel(model: string | null, models: readonly ChatModelInfo[] | null): string {
@@ -309,19 +357,19 @@ export function modelLabel(model: string | null, models: readonly ChatModelInfo[
   if (named.value !== 'default' && /\d/.test(named.displayName)) return named.displayName
   if (named.resolvedModel !== undefined) return tidyModelId(named.resolvedModel)
   const described = /^([A-Za-z]+ \d+(?:\.\d+)*) ·/.exec(named.description)
-  return described?.[1] ?? tidyModelId(model)
+  return described?.[1] ?? (isClaudeName(model) ? tidyModelId(model) : named.displayName)
 }
 
+const isClaudeName = (model: string): boolean => model.startsWith('claude-') || CHAT_MODELS.some((m) => m.value === model)
+
+/** Only Claude's ids are known well enough to be tidied; another agent's is shown as it is. */
 function tidyModelId(model: string): string {
+  if (!isClaudeName(model)) return model
   const parts = model.replace(/^claude-/, '').replace(/-\d{8}$/, '').replace(/\[.*\]$/, '').split('-')
   const name = parts.filter((p) => !/^\d+$/.test(p))
   const version = parts.filter((p) => /^\d+$/.test(p))
   const title = name.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
   return version.length > 0 ? `${title} ${version.join('.')}` : title
-}
-
-export const CHAT_EFFORT_LABELS: Record<ChatEffort, string> = {
-  low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max',
 }
 
 /** One earlier exchange of a side question's thread (`/btw`), sent back so a follow-up has it. */

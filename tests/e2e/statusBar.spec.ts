@@ -3,10 +3,8 @@ import { launchApiary, relaunchApiary, type Harness } from './helpers'
 
 /**
  * The status bar's real wiring: main starts the Claude usage plugin and the window draws what it
- * says. It first asks whether it may read Claude Code's sign-in (nothing is read before the answer);
- * the fixture home has no sign-in, so once allowed it must say so — and, not reading the Keychain
- * for a fixture config root, must never put a permission prompt on the screen, nor send anything
- * anywhere.
+ * says. A fresh profile is in privacy mode, which holds the meter, so no `claude` is started here:
+ * the item says so and leads to where it is allowed.
  */
 
 let h: Harness
@@ -15,36 +13,33 @@ test.beforeEach(async () => { h = await launchApiary({ settings: { plugins: { 'c
 
 test.afterEach(async () => { await h.close() })
 
-test('asks before reading Claude Code\'s sign-in; once allowed it shows Claude usage, and the plugin has its settings under Plugins', async () => {
+test('privacy mode holds Claude usage: the item leads to Settings, Privacy, and the plugin has its settings on Claude’s page', async () => {
   const usage = h.page.getByTestId('status-item-claude-usage-usage')
-  await expect(usage).toHaveText(/Claude usage: allow access\?/)
-  await expect(h.page.getByTestId('status-consent')).toBeVisible()
+  await expect(usage).toHaveText(/Claude usage: allow in Settings/)
   await expect(h.page.getByTestId('status-item-claude-usage-refresh')).toHaveCount(0)
-
-  await h.page.getByTestId('status-consent-allow').click()
-  await expect(h.page.getByTestId('status-consent')).toHaveCount(0)
-  await expect(usage).toHaveText(/Claude: sign in/)
-  await expect(h.page.getByTestId('status-item-claude-usage-refresh')).toBeVisible()
+  await usage.click()
+  await expect(h.page.getByTestId('privacy-row-claudeUsage')).toBeVisible()
+  await h.page.getByTestId('settings-cancel').click()
 
   await h.app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0]?.webContents.send('apiary:open-settings-dialog')
   })
-  await h.page.getByTestId('settings-nav-plugins').click()
+  await h.page.getByTestId('settings-nav-provider-claude').click()
   await expect(h.page.getByTestId('plugin-claude-usage')).toBeVisible()
   await expect(h.page.getByTestId('plugin-claude-usage')).toContainText('Refresh every (minutes)')
 })
 
-test('declining the question turns the plugin off, and Settings shows it off', async () => {
-  await expect(h.page.getByTestId('status-consent')).toBeVisible()
-  await h.page.getByTestId('status-consent-deny').click()
-  await expect(h.page.getByTestId('status-consent')).toHaveCount(0)
-  await expect(h.page.getByTestId('status-item-claude-usage-usage')).toHaveCount(0)
-
+test('switching the plugin off in Settings takes the meter off the bar', async () => {
+  const usage = h.page.getByTestId('status-item-claude-usage-usage')
+  await expect(usage).toBeVisible()
   await h.app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0]?.webContents.send('apiary:open-settings-dialog')
   })
-  await h.page.getByTestId('settings-nav-plugins').click()
+  await h.page.getByTestId('settings-nav-provider-claude').click()
+  await h.page.getByTestId('setting-plugin-claude-usage').uncheck()
   await expect(h.page.getByTestId('setting-plugin-claude-usage')).not.toBeChecked()
+  await h.page.getByTestId('settings-save').click()
+  await expect(usage).toHaveCount(0)
 })
 
 test('the status bar runs the whole width of the window along its bottom edge, under the sidebar too', async () => {
@@ -61,7 +56,6 @@ test('the status bar runs the whole width of the window along its bottom edge, u
 })
 
 test('right-click the bar, choose Tall: the bar is 52 px, and still 52 px after a relaunch', async () => {
-  await h.page.getByTestId('status-consent-allow').click()
   await h.page.getByTestId('status-bar-floor').click({ button: 'right' })
   await h.page.getByTestId('context-menu-tall').click()
   const height = (): Promise<number> => h.page.evaluate(() => document.querySelector('[data-testid="status-bar"]')!.getBoundingClientRect().height)

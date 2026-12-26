@@ -22,10 +22,10 @@ describe('settings', () => {
     await openSettings(fake)
     // Sessions first, since that is what the app is for.
     await expect.element(page.getByTestId('settings-pane')).toMatchTextContent('Automatically import all sessions')
-    expect(page.getByTestId('claude-bin-input').elements()).toHaveLength(0)
+    expect(page.getByTestId('setting-hide-tool-call-io').elements()).toHaveLength(0)
 
-    await userEvent.click(page.getByTestId('settings-nav-general'))
-    await expect.element(page.getByTestId('claude-bin-input')).toBeVisible()
+    await userEvent.click(page.getByTestId('settings-nav-providers'))
+    await expect.element(page.getByTestId('setting-hide-tool-call-io')).toBeVisible()
     await expect.element(page.getByTestId('settings-pane')).not.toMatchTextContent('Automatically import all sessions')
   })
 

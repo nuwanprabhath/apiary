@@ -18,6 +18,7 @@
   .ah { fill: #6e7781; }
   .life { stroke: #d0d7de; stroke-width: 1; stroke-dasharray: 4 4; }
   .note { fill: #fff8c5; stroke: #d4a72c; }
+  .next { fill: none; stroke: #8c959f; stroke-dasharray: 5 4; }
   @media (prefers-color-scheme: dark) {
     .bg { fill: #0d1117; }
     .t { fill: #e6edf3; }
@@ -32,6 +33,7 @@
     .ah { fill: #8b949e; }
     .life { stroke: #3d444d; }
     .note { fill: #3b2e00; stroke: #9e6a03; }
+    .next { stroke: #656c76; }
   }
 </style>
 <rect class="bg" x="0" y="0" width="880" height="360" rx="12"/>
@@ -45,7 +47,7 @@
 <text class="s" x="480" y="95" text-anchor="middle">session-layout.json</text>
 <rect class="box" x="620" y="50" width="220" height="62" rx="8"/>
 <text class="t" x="730" y="78" text-anchor="middle">Chat · session B</text>
-<text class="s" x="730" y="95" text-anchor="middle">claude, streamed JSON</text>
+<text class="s" x="730" y="95" text-anchor="middle">its agent, over a pipe</text>
 <rect class="grp ui" x="20" y="196" width="840" height="96" rx="12"/>
 <path class="a" d="M150 132 L150 212"/>
 <path class="ah" d="M150.0 212.0 L154.5 203.0 L145.5 203.0 Z"/>

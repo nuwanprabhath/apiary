@@ -57,6 +57,67 @@ describe('/btw', () => {
     expect((page.getByTestId('chat-aside-input').element() as HTMLTextAreaElement).value).toBe('')
   })
 
+  it('Up in its box goes back through the side questions asked, Down comes forward to the draft, and the chat keeps its own', async () => {
+    const { fake } = await openChat()
+    fake.override('chatAside', async (_id, question) => { if (question === 'second?') throw new Error('No answer.'); return 'Yes.' })
+    const box = (): HTMLTextAreaElement => page.getByTestId('chat-aside-input').element() as HTMLTextAreaElement
+    const ask = async (question: string, n: number): Promise<void> => {
+      await userEvent.fill(box(), question)
+      await userEvent.keyboard('{Enter}')
+      await expect.poll(answers).toHaveLength(n)
+      await expect.poll(() => answers().at(-1)).toMatch(/^(Yes|No answer)\.$/)
+    }
+    await inBox('/btw first?')
+    await expect.poll(answers).toEqual(['Yes.'])
+    await ask('second?', 2)
+    // Asked twice in a row it is one entry, as in the message box.
+    await ask('third?', 3)
+    await ask('third?', 4)
+
+    await userEvent.type(box(), 'my draft')
+    for (const shown of ['third?', 'second?', 'first?', 'first?']) {
+      await userEvent.keyboard('{ArrowUp}')
+      await expect.poll(() => box().value).toBe(shown)
+    }
+    for (const shown of ['second?', 'third?', 'my draft']) {
+      await userEvent.keyboard('{ArrowDown}')
+      await expect.poll(() => box().value).toBe(shown)
+    }
+
+    await userEvent.keyboard('{ArrowUp}{Enter}')
+    await expect.poll(questions).toEqual(['first?', 'second?', 'third?', 'third?', 'third?'])
+    expect(box().value).toBe('')
+    expect(fake.callsTo('chatSend')).toEqual([])
+  })
+
+  it("Up shows only this session's questions, and none once the thread is cleared", async () => {
+    await openChat()
+    const box = (): HTMLTextAreaElement => page.getByTestId('chat-aside-input').element() as HTMLTextAreaElement
+    for (const question of ['one of this', 'two of this']) await inBox(`/btw ${question}`)
+    await expect.poll(answers).toHaveLength(2)
+    await userEvent.click(box())
+    await userEvent.keyboard('{ArrowUp}')
+    await expect.poll(() => box().value).toBe('two of this')
+    await userEvent.fill(box(), '')
+    await userEvent.keyboard('{ArrowUp}')
+    await expect.poll(() => box().value).toBe('two of this')
+
+    await userEvent.click(sidebarSession(OTHER))
+    await inBox('/btw of the other')
+    await expect.poll(questions).toEqual(['of the other'])
+    await userEvent.click(box())
+    await userEvent.keyboard('{ArrowUp}')
+    await expect.poll(() => box().value).toBe('of the other')
+
+    await userEvent.fill(box(), '')
+    await userEvent.click(page.getByTestId('chat-aside-clear'))
+    await expect.poll(questions).toEqual([])
+    await userEvent.click(box())
+    await userEvent.type(box(), 'x')
+    await userEvent.keyboard('{ArrowUp}')
+    expect(box().value).toBe('x')
+  })
+
   it('can be asked while Claude is working, without queueing, interrupting or joining the turn', async () => {
     const { fake } = await openChat({ busy: true })
     await inBox('/btw is this safe?')

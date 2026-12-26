@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { LogScope } from '@shared/domain/log'
+import { CLAUDE_ENV } from '../exec/envRules'
 import type { LoginShellCommand } from '../exec/loginShell'
 import { spawnLoginShell, type LoginShellSpawn, type LoginShellSpec, type PipedLoginShell } from '../exec/spawnLoginShell'
 import { log } from '../log/logger'
@@ -24,6 +25,8 @@ export const CHAT_STOPPED = 'This chat has stopped'
 
 export interface ClaudeRun {
   command: LoginShellCommand
+  /** The program `command` runs, for an owner that says when there is none. */
+  program?: string
   cwd: string
   /** The environment of the account it runs under, and whatever its owner adds: required, so no claude starts under the wrong login. */
   env: Record<string, string>
@@ -73,7 +76,7 @@ export class ClaudeProcess {
   constructor(run: ClaudeRun, private readonly events: ClaudeProcessEvents) {
     this.buffer = new LineBuffer((length) => { log.warn(events.scope, `dropped an output line of ${String(length)} characters`) })
     this.shell = spawnLoginShell({
-      command: run.command, cwd: run.cwd, extraEnv: run.env, ...(run.isolate !== undefined ? { isolate: run.isolate } : {}),
+      command: run.command, program: run.program, cwd: run.cwd, extraEnv: run.env, envRules: CLAUDE_ENV, ...(run.isolate !== undefined ? { isolate: run.isolate } : {}),
     }, run.spawn)
     const { child } = this.shell
     child.stdout.setEncoding('utf8')

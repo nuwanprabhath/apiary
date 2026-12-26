@@ -1,7 +1,7 @@
 import { clamp, isFiniteNumber, isRecord } from '../guards'
 import type { Guard } from '../ipc/guards'
 import { CYCLE_MINUTES, isResidentKindId, type ResidentConfig, type ResidentSchedule } from '../domain/residents'
-import { isChatPermissionMode } from '../domain/chat'
+import { isChatPermissionMode, isClaudeModel } from '../domain/chat'
 import { isDigestLookback } from '../digestLookback'
 
 /**
@@ -49,9 +49,6 @@ function isRunnable(v: unknown): v is SavedResidentConfig & Pick<ResidentConfig,
 export const isResidentList: Guard<ResidentConfig[]> = (v): v is ResidentConfig[] =>
   Array.isArray(v) && v.every(hasConfigShape)
 
-/** A model alias or id is one `claude --model` value: no spaces, nothing a shell would read. */
-const MODEL_RE = /^[a-zA-Z0-9][a-zA-Z0-9.[\]_-]{0,79}$/
-
 /** The kind's options that are strings under a slug key, capped; anything else is dropped. */
 function cleanOptions(options: unknown): Record<string, string> {
   if (!isRecord(options)) return {}
@@ -63,7 +60,7 @@ function cleanOptions(options: unknown): Record<string, string> {
 function normalise(c: SavedResidentConfig & Pick<ResidentConfig, 'kind'>): ResidentConfig | null {
   const name = c.name.trim().slice(0, RESIDENT_NAME_MAX).trim()
   if (name === '' || !TIME_RE.test(c.schedule.start) || !TIME_RE.test(c.schedule.end)) return null
-  if (!MODEL_RE.test(c.model) || !MODEL_RE.test(c.digestModel)) return null
+  if (!isClaudeModel(c.model) || !isClaudeModel(c.digestModel)) return null
   const days = [...new Set(c.schedule.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b)
   return {
     id: c.id, kind: c.kind, name, enabled: c.enabled, model: c.model, digestModel: c.digestModel,

@@ -1,11 +1,15 @@
 import type { SessionId } from '@shared/domain/ids'
 import type { TranscriptFindResult, TranscriptPage } from '@shared/domain/transcript'
 import type { BackgroundTaskModel, BackgroundTaskOutput } from '@shared/backgroundTasks'
+import { sentPrompts } from '@shared/chatTimeline'
 import { bestEffort } from './policy'
 
 /** A page of a session's transcript; the transcript view shows a failure inline. */
 export const loadTranscript = (sessionId: SessionId, beforeIndex?: number): Promise<TranscriptPage> =>
   window.apiary.transcript(sessionId, beforeIndex)
+
+/** What a session's own file says you sent, newest first (its latest page, as the transcript shows it). */
+export const sessionSentPrompts = (sessionId: SessionId): Promise<string[]> => loadTranscript(sessionId).then((page) => sentPrompts(page.messages))
 
 /** The newest page for a person who opened the session: text only its agent has is loaded first. */
 export const openTranscript = (sessionId: SessionId): Promise<TranscriptPage> =>

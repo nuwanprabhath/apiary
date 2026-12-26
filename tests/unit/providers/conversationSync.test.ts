@@ -1,10 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { asPtyId, asSessionId, type ProviderId, type SessionId } from '@shared/domain/ids'
 import type { TranscriptMessage } from '@shared/domain/transcript'
+import { capabilitiesOf } from '@shared/providers'
 import { realPathOrSelf } from '../../../src/main/git/gitService'
+import { log } from '../../../src/main/log/logger'
 import { ConversationSync, type SyncRow } from '../../../src/main/providers/conversationSync'
 import type { EngineState, JournalHead, SessionJournal } from '../../../src/main/providers/journal/types'
 import type { ListedConversation, ProviderAdapter } from '../../../src/main/providers/types'
@@ -28,6 +30,7 @@ function setup() {
     opening: new Set<SessionId>(),
     ptys: new Set<string>([PTY]),
     enabled: true,
+    imports: true,
     now: 1000,
   }
   const list = vi.fn(async () => [...world.conversations])
@@ -46,6 +49,7 @@ function setup() {
     registry: {
       all: () => [adapter('claude'), adapter('antigravity')],
       isEnabled: (id) => id === 'claude' || world.enabled,
+      capabilities: (id) => { const can = capabilitiesOf(id); return { ...can, sessions: { ...can.sessions, import: world.imports } } },
       ofSession: (id) => adapter(world.rows.get(id)?.provider ?? 'claude'),
     },
     journalOf: (id) => (id === 'antigravity' ? journal : null),
@@ -87,6 +91,14 @@ describe('ConversationSync', () => {
     expect(world.engines.size).toBe(0)
   })
 
+  it('asks a program that said it cannot list its conversations for none', async () => {
+    const { sync, world, list } = setup()
+    world.conversations = [listed(A)]
+    world.imports = false
+    expect(await sync.discover()).toBe(false)
+    expect(list).not.toHaveBeenCalled()
+  })
+
   it('auto-import adds rows and loads no text', async () => {
     const { sync, world, load, added } = setup()
     world.conversations = [listed(A), listed(B)]
@@ -116,6 +128,18 @@ describe('ConversationSync', () => {
     expect([...world.rows.keys()]).toEqual([B, A])
     expect(added).toHaveBeenCalledTimes(2)
     await expect(sync.discover()).resolves.toBe(false)
+  })
+
+  it('says which conversation a scan left out, and of which agent', async () => {
+    const { sync, world, added } = setup()
+    const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
+    onTestFinished(() => { warn.mockRestore() })
+    world.conversations = [listed(A), listed(B)]
+    added.mockImplementation(async () => { world.rows.set(B, { cwd: '/work', lastActiveAtMs: 1, provider: 'antigravity' }) })
+    await sync.discover()
+    expect(warn.mock.calls).toEqual([
+      ['auto-import', 'could not add a conversation', { provider: 'antigravity', sessionId: A, error: 'a scan did not list it' }],
+    ])
   })
 
   it('an import dialog opens even when what was found cannot be scanned', async () => {
@@ -263,6 +287,20 @@ describe('ConversationSync', () => {
     expect(sync.terminalSession(PTY)).toBe(A)
   })
 
+  it('knows which conversations a terminal of its own has run', async () => {
+    const { sync, world, known } = setup()
+    const elsewhere = asSessionId('c')
+    known(elsewhere)
+    sync.terminalStarting(PTY, '/work', 'antigravity')
+    world.conversations = [listed(A)]
+    await sync.settle(PTY)
+    world.ptys.delete(PTY)
+    expect([sync.ranInTerminal(A), sync.ranInTerminal(B), sync.ranInTerminal(elsewhere)]).toEqual([true, false, false])
+    await sync.terminalNamed(B, '/work', 'antigravity')
+    sync.markUsedInTerminal(elsewhere)
+    expect([sync.ranInTerminal(B), sync.ranInTerminal(elsewhere)]).toEqual([true, true])
+  })
+
   it('matches only what was unknown when the terminal started, of its folder, updated since, not a chat', async () => {
     const { sync, world, known } = setup()
     known(A)
@@ -273,6 +311,23 @@ describe('ConversationSync', () => {
     await sync.settle(PTY)
     expect(sync.terminalSession(PTY)).toBe(B)
     expect(world.heads.map((h) => h.sessionId)).toEqual([B])
+  })
+
+  it('a session Apiary named for a terminal is listed at once, with its text still to be read, and is never another terminal\'s', async () => {
+    const { sync, world, added } = setup()
+    sync.terminalStarting(PTY, '/work', 'antigravity')
+    await sync.terminalNamed(A, '/work', 'antigravity')
+    expect(added).toHaveBeenCalledTimes(1)
+    expect(world.heads).toEqual([{ sessionId: A, cwd: '/work', title: null, startedAtMs: world.now }])
+    expect(world.engines.get(A)?.needsLoad).toBe(true)
+    // Its own terminal has ended, and it is all there is.
+    world.conversations = [listed(A)]
+    await sync.settle(PTY)
+    expect(sync.terminalSession(PTY)).toBeNull()
+    await expect(sync.requireFree(A)).resolves.toBeUndefined()
+    world.conversations = [listed(A), listed(B)]
+    await sync.settle(PTY)
+    expect(sync.terminalSession(PTY)).toBe(B)
   })
 
   it('a candidate of an unmatched terminal is refused until it ends', async () => {

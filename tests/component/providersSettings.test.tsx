@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { PROVIDER_CAPABILITIES, type ProvidersState } from '@shared/domain/provider'
+import type { PluginInfoPayload } from '@shared/api'
+import type { ProviderId } from '@shared/domain/ids'
+import type { ProvidersState } from '@shared/domain/provider'
+import { PROVIDERS } from '@shared/providers'
 import { renderApp } from './renderApp'
-import { until } from './helpers'
+import { nextFrames, until } from './helpers'
+import { stays } from '../fixtures/stays'
+import { must } from './must'
+import { agentSection } from '../../src/renderer/state/agentSection'
 import type { FakeApiary } from './fakeApiary'
 import { AGY_OFF, AGY_ON, arrangeProviders, providersState, type Changes } from './providersKit'
 
 const q = (testId: string): HTMLElement | null => document.querySelector(`[data-testid="${testId}"]`)
+const METERS: PluginInfoPayload[] = [
+  { id: 'claude-usage', name: 'Claude usage', description: 'Your limits, in the status bar.', enabled: true, values: {}, fields: [] },
+  { id: 'gitlab-mr', name: 'GitLab merge requests', description: null, enabled: true, values: {}, fields: [] },
+]
 const text = (testId: string): string => q(testId)?.textContent ?? ''
 
 async function openSettings(arrange?: (fake: FakeApiary) => void): Promise<FakeApiary> {
@@ -21,9 +31,9 @@ async function openSection(id: string, marker: string): Promise<void> {
   await until(() => q(marker) !== null)
 }
 
-async function openProviders(changes: Changes = { antigravity: AGY_ON }, arrange?: (fake: FakeApiary) => void): Promise<FakeApiary> {
+async function openAgent(id: ProviderId, changes: Changes = { antigravity: AGY_ON }, arrange?: (fake: FakeApiary) => void): Promise<FakeApiary> {
   const fake = await openSettings((f) => { arrangeProviders(f, changes); arrange?.(f) })
-  await openSection('providers', 'providers-section')
+  await openSection(agentSection(id), `provider-block-${id}`)
   return fake
 }
 
@@ -37,34 +47,35 @@ function probing(fake: FakeApiary, answer: (path: string | null) => Promise<Prov
   })
 }
 
-describe('Settings → Providers', () => {
-  it('nothing is offered while a provider is not released', async () => {
-    await openSettings((f) => { arrangeProviders(f, { antigravity: { enabled: false, readiness: 'not-available' } }) })
-    await until(() => q('settings-nav-general') !== null)
-    expect(q('settings-nav-providers')).toBeNull()
-    await userEvent.fill(page.getByTestId('settings-search'), 'antigravity')
-    await expect.element(page.getByTestId('settings-pane')).not.toHaveTextContent('New sessions use')
+describe('Settings → Agents → one agent', () => {
+  it('says it is a preview, and what that means, until it has been tried; one that has been does not', async () => {
+    const fake = await openAgent('codex', { antigravity: { enabled: true, readiness: 'checking' }, codex: { enabled: false, capabilities: PROVIDERS.antigravity.capabilities } })
+    expect(q('provider-block-codex')?.querySelector('.provider-preview')?.textContent).toBe('Preview')
+    expect(text('provider-block-codex')).toContain('not yet tried with the real program')
+    await userEvent.click(page.getByTestId('provider-switch-codex'))
+    await until(() => fake.state.settings.providers.codex.enabled)
+    await openSection('provider-antigravity', 'provider-block-antigravity')
+    expect(text('provider-state-antigravity')).toBe('Checking…')
+    expect(q('provider-block-antigravity')?.querySelector('.provider-preview')).toBeNull()
   })
 
-  it('a provider that is not available has a disabled switch and its reason', async () => {
-    await openProviders()
-    const codex = q('provider-switch-codex')
-    expect(codex instanceof HTMLInputElement && codex.disabled).toBe(true)
-    expect(text('provider-state-codex')).toBe('Not available in this version')
-    expect(text('provider-state-antigravity')).toBe('Ready, 1.6.3')
+  it('one that is off shows its switch and what it is, and no choices', async () => {
+    await openAgent('antigravity', { antigravity: AGY_OFF })
+    expect(text('provider-state-antigravity')).toBe('Off')
+    const controls = [...must(q('provider-block-antigravity')).querySelectorAll<HTMLElement>('input, select, button')].map((c) => c.dataset.testid)
+    expect(controls).toEqual(['provider-switch-antigravity'])
   })
 
   it('says who receives the text, that usage is asked for, and how terminals start', async () => {
-    await openProviders({ antigravity: AGY_OFF })
+    await openAgent('antigravity', { antigravity: AGY_OFF })
     const block = text('provider-block-antigravity')
     expect(block).toContain('What you type to it goes to Google')
     expect(block).toContain('asks it for your usage every few minutes')
-    expect(block).toContain('New terminals start in the mode set in agy, which may run commands without asking. Chats here ask first.')
-    expect(text('providers-section')).toContain('Themes, pets, summaries and residents use Claude.')
+    expect(block).toContain('New terminals start in the mode set in agy, which may run commands without asking. Chats here ask first, unless another mode is chosen.')
   })
 
   it('switching a provider on saves at once and looks for its program', async () => {
-    const fake = await openProviders({ antigravity: AGY_OFF })
+    const fake = await openAgent('antigravity', { antigravity: AGY_OFF })
     probing(fake, async () => providersState({ antigravity: { enabled: true, readiness: 'not-found' } }))
     await userEvent.click(page.getByTestId('provider-switch-antigravity'))
     await expect.poll(() => fake.state.settings.providers.antigravity.enabled).toBe(true)
@@ -72,7 +83,7 @@ describe('Settings → Providers', () => {
   })
 
   it('a program that is not found says so: Check looks at the path just typed', async () => {
-    const fake = await openProviders()
+    const fake = await openAgent('antigravity')
     const asked: Array<string | null> = []
     probing(fake, async (path) => {
       asked.push(path)
@@ -86,7 +97,7 @@ describe('Settings → Providers', () => {
   })
 
   it('only the answer for the path on screen counts', async () => {
-    const fake = await openProviders()
+    const fake = await openAgent('antigravity')
     const held: Array<(s: ProvidersState) => void> = []
     probing(fake, (path) => (path === '/old'
       ? new Promise((resolve) => { held.push(resolve) })
@@ -106,102 +117,126 @@ describe('Settings → Providers', () => {
     expect(text('provider-state-antigravity')).toBe('Ready, 1.6.3')
   })
 
+  it('the path of claude is set as any other program\'s: checked, trimmed and saved at once', async () => {
+    const fake = await openAgent('claude')
+    await userEvent.fill(page.getByTestId('provider-path-claude'), 'claude')
+    await userEvent.click(page.getByTestId('provider-check-claude'))
+    await until(() => text('provider-block-claude').includes('Use the full path, starting with /'))
+    expect(fake.state.settings.providers.claude.binary).toBeNull()
+    await userEvent.fill(page.getByTestId('provider-path-claude'), ' /opt/claude ')
+    await userEvent.click(page.getByTestId('provider-check-claude'))
+    await expect.poll(() => fake.state.settings.providers.claude.binary).toBe('/opt/claude')
+    await expect.poll(() => fake.callsTo('providersProbe').at(-1)).toEqual(['claude'])
+  })
+
+  it.each(['claude', 'antigravity'] as const)('Save pressed right after typing the path of %s keeps it, however slow main is', async (id) => {
+    const fake = await openAgent(id)
+    // What main held when it was asked, a while later: as a busy main answers.
+    fake.override('settingsGet', async () => {
+      const held = { ...fake.state.settings }
+      await nextFrames(4)
+      return held
+    })
+    await userEvent.fill(page.getByTestId(`provider-path-${id}`), '/opt/typed')
+    await userEvent.click(page.getByTestId('settings-save'))
+    await until(() => q('settings-dialog') === null)
+    await stays(() => fake.state.settings.providers[id].binary === '/opt/typed', 200, 'the typed path stays saved')
+  })
+
+  it.each(['claude', 'antigravity'] as const)('Save with a path of %s that cannot be used stays open and says why; Cancel asks first', async (id) => {
+    const fake = await openAgent(id)
+    await userEvent.fill(page.getByTestId(`provider-path-${id}`), 'bin/agent')
+    // From another section too: Save goes back to the one that needs a look.
+    await openSection('general', 'proofing-language-select')
+    await userEvent.click(page.getByTestId('settings-save'))
+    await until(() => text(`provider-block-${id}`).includes('Use the full path, starting with /'))
+    await expect.element(page.getByTestId(`provider-path-${id}`)).toHaveValue('bin/agent')
+    await userEvent.click(page.getByTestId('settings-cancel'))
+    await until(() => q('settings-discard-dialog') !== null)
+    expect(fake.state.settings.providers[id].binary).toBeNull()
+  })
+
   it('a path that is not absolute is refused with words, and not saved', async () => {
-    const fake = await openProviders()
+    const fake = await openAgent('antigravity')
     await userEvent.fill(page.getByTestId('provider-path-antigravity'), 'agy')
     await userEvent.click(page.getByTestId('provider-check-antigravity'))
     await until(() => text('provider-block-antigravity').includes('Use the full path, starting with /'))
     expect(text('provider-state-antigravity')).toBe('Not checked')
     expect(fake.state.settings.providers.antigravity.binary).toBeNull()
+    // The words are the field's, for a screen reader too.
+    const field = must(q('provider-path-antigravity'))
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    const said = (field.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '')
+    expect(said[0]).toContain('Use the full path, starting with /')
+    expect(said[1]).toContain('agy')
   })
 
   it('signed out names the command to run, as code and without markup left in the words', async () => {
-    await openProviders({ antigravity: { enabled: true, readiness: 'signed-out' } })
+    await openAgent('antigravity', { antigravity: { enabled: true, readiness: 'signed-out' } })
     await expect.poll(() => text('provider-state-antigravity')).toBe('Signed out: run agy in a terminal')
     expect(document.querySelector('[data-testid="provider-state-antigravity"] code')?.textContent).toBe('agy')
   })
 
   it('turning off the default provider sets the default to Claude and says so', async () => {
-    const fake = await openProviders({ antigravity: AGY_ON }, (f) => {
+    const fake = await openAgent('antigravity', { antigravity: AGY_ON }, (f) => {
       f.state.settings.providers = { ...f.state.settings.providers, antigravity: { enabled: true, binary: null, defaultModel: null } }
       f.state.settings.defaultProvider = 'antigravity'
     })
     await userEvent.click(page.getByTestId('provider-switch-antigravity'))
     await until(() => fake.state.settings.defaultProvider === 'claude')
     expect(fake.state.settings.providers.antigravity.enabled).toBe(false)
-    expect(text('providers-section')).toContain('New sessions now use Claude')
+    expect(text('provider-block-antigravity')).toContain('New sessions now use Claude')
   })
 
-  it('the default provider and model save at once, without Save', async () => {
+  it('the default model saves at once, without Save', async () => {
     const models = [{ value: 'gemini-3-pro', displayName: 'Gemini 3 Pro', description: '', efforts: [] }]
-    const fake = await openProviders({ antigravity: { ...AGY_ON, models } })
-    await userEvent.selectOptions(page.getByTestId('provider-default'), 'antigravity')
-    await expect.poll(() => fake.state.settings.defaultProvider).toBe('antigravity')
+    const fake = await openAgent('antigravity', { antigravity: { ...AGY_ON, models } })
     await userEvent.selectOptions(page.getByTestId('provider-model-antigravity'), 'gemini-3-pro')
     await expect.poll(() => fake.state.settings.providers.antigravity.defaultModel).toBe('gemini-3-pro')
   })
 
-  it('accounts and the usage meter are linked only where the provider has them', async () => {
-    const fake = await openProviders()
-    expect(q('provider-accounts-claude')).not.toBeNull()
-    expect(q('provider-accounts-antigravity')).toBeNull()
-    expect(q('provider-meter-claude')).not.toBeNull()
-    expect(q('provider-meter-antigravity')).not.toBeNull()
+  it('the mode new chats start in is saved at once, offers only what the agent has now, and says what no choice means', async () => {
+    const fake = await openAgent('claude')
+    const offered = (): string[] => [...(q('provider-mode-claude') as HTMLSelectElement).options].map((o) => o.text)
+    expect(offered()).toEqual(['Its own default', 'Auto', 'Manual', 'Edit automatically', 'Plan'])
+    expect(text('provider-block-claude')).toContain('Its own default: Claude Code’s settings, else Auto.')
+    await userEvent.selectOptions(page.getByTestId('provider-mode-claude'), 'plan')
+    await expect.poll(() => fake.state.settings.providerOptions).toEqual({ claude: { defaultMode: 'plan' } })
+    await userEvent.selectOptions(page.getByTestId('provider-mode-claude'), '')
+    await expect.poll(() => fake.state.settings.providerOptions).toEqual({})
+
+    const chat = must(PROVIDERS.claude.capabilities.chat)
+    const having = (permissionModes: typeof chat.permissionModes) => providersState({ antigravity: AGY_ON, claude: { capabilities: { ...PROVIDERS.claude.capabilities, chat: { ...chat, permissionModes } } } })
+    fake.emit('providersChanged', having(['manual', 'plan']))
+    await until(() => offered().length === 3)
+    expect(offered()).toEqual(['Its own default', 'Manual', 'Plan'])
+    fake.emit('providersChanged', having([]))
+    await until(() => q('provider-mode-claude') === null)
+  })
+
+  it('shows accounts, the usage meter and auto continue only while the agent has them', async () => {
+    const fake = await openAgent('claude', { antigravity: AGY_ON }, (f) => { f.state.plugins = METERS })
+    expect(q('accounts-section')).not.toBeNull()
+    expect(q('setting-plugin-claude-usage')).not.toBeNull()
+    expect(q('provider-autoContinue-claude')).not.toBeNull()
     fake.emit('providersChanged', providersState({
       antigravity: AGY_ON,
-      claude: { capabilities: { ...PROVIDER_CAPABILITIES.claude, accounts: { customConfigDir: false, signInToken: false, usageMeter: false, limitReset: false } } },
+      claude: { capabilities: { ...PROVIDERS.claude.capabilities, accounts: { customConfigDir: false, signInToken: false, usageMeter: false, limitReset: false } } },
     }))
-    await until(() => q('provider-accounts-claude') === null)
-    expect(q('provider-meter-claude')).toBeNull()
-    await openSection('accounts', 'accounts-section')
-    expect(q('account-add')).toBeNull()
-    expect(q('account-token-main')).toBeNull()
-    await openSection('general', 'setting-hide-tool-call-io')
-    expect(q('setting-auto-continue')).toBeNull()
-  })
-})
-
-describe('the helpers’ consent and the journals', () => {
-  async function openPrivacy(changes: Changes, sessions = false): Promise<FakeApiary> {
-    const fake = await openSettings((f) => {
-      arrangeProviders(f, changes)
-    })
-    if (sessions) {
-      const projects = await fake.tree()
-      const first = projects[0]?.sessions[0]
-      if (first === undefined) throw new Error('no session to hand to Antigravity')
-      first.provider = 'antigravity'
-      fake.override('tree', async () => projects)
-      fake.emit('treeChanged', { sessions: null })
-    }
-    await openSection('privacy', 'privacy-section')
-    return fake
-  }
-
-  it('show nothing while Antigravity is off and has no sessions', async () => {
-    await openPrivacy({ antigravity: AGY_OFF })
-    expect(q('privacy-row-helpersReadAntigravity')).toBeNull()
-    await userEvent.click(page.getByTestId('privacy-purge'))
-    await until(() => q('privacy-purge-dialog') !== null)
-    expect(q('privacy-purge-providerJournals')).toBeNull()
+    await until(() => q('accounts-section') === null)
+    expect(q('setting-plugin-claude-usage')).toBeNull()
+    expect(q('provider-autoContinue-claude')).toBeNull()
+    await openSection('provider-antigravity', 'provider-block-antigravity')
+    expect(q('accounts-section')).toBeNull()
   })
 
-  it('show once Antigravity has sessions, even when off, and erasing says lost messages go for good', async () => {
-    const fake = await openPrivacy({ antigravity: AGY_OFF }, true)
-    await until(() => q('privacy-row-helpersReadAntigravity') !== null)
-    await userEvent.click(page.getByTestId('privacy-purge'))
-    await until(() => q('privacy-purge-providerJournals') !== null)
-    const box = q('privacy-purge-providerJournals')
-    expect(box instanceof HTMLInputElement && box.checked).toBe(false)
-    expect(box?.closest('label')?.textContent).toContain('Messages Antigravity has lost are gone for good')
-    await userEvent.click(page.getByTestId('privacy-purge-providerJournals'))
-    await userEvent.click(page.getByTestId('privacy-purge-confirm'))
-    await until(() => fake.callsTo('privacyPurge').length === 1)
-    expect(fake.callsTo('privacyPurge')[0]?.[0]).toMatchObject({ providerJournals: true })
-  })
-
-  it('show once Antigravity is on', async () => {
-    await openPrivacy({ antigravity: AGY_ON })
-    await expect.element(page.getByTestId('privacy-row-helpersReadAntigravity')).toBeVisible()
+  it('a usage meter is on its agent’s page and not in Plugins, and is saved with Save', async () => {
+    const fake = await openAgent('claude', { antigravity: AGY_ON }, (f) => { f.state.plugins = METERS })
+    await userEvent.click(page.getByTestId('setting-plugin-claude-usage'))
+    await openSection('plugins', 'plugin-gitlab-mr')
+    expect(q('plugin-claude-usage')).toBeNull()
+    await userEvent.click(page.getByTestId('settings-save'))
+    await until(() => q('settings-dialog') === null)
+    expect(fake.state.settings.plugins['claude-usage']).toBe(false)
   })
 })

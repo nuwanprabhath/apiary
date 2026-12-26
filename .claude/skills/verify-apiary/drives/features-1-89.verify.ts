@@ -23,7 +23,7 @@ const clock = (ms: number): string => {
 }
 
 test('usage: numbers, a limit Claude Code hit, the panel on click, size presets and resize mode', async () => {
-  process.env.APIARY_FAKE_USAGE = JSON.stringify({ five_hour: { utilization: 80, resets_at: inHours(2) }, seven_day: { utilization: 31, resets_at: inHours(80) } })
+  process.env.APIARY_FAKE_USAGE = JSON.stringify({ limits: [{ kind: 'session', percent: 80, resets_at: inHours(2) }, { kind: 'weekly_all', percent: 31, resets_at: inHours(80) }] })
   const h = await launchApiary({ settings: { plugins: { 'claude-usage': true } } })
   delete process.env.APIARY_FAKE_USAGE
   const q = h.page
@@ -86,13 +86,13 @@ test('settings: the Slack section, search, and the settings version', async () =
     await p.getByTestId('settings-search').press('Enter')
     await expect(p.getByTestId('settings-nav-slack')).toHaveAttribute('data-active', 'true')
     await p.getByTestId('settings-search').fill('')
-    await p.getByTestId('settings-nav-general').click()
+    await p.getByTestId('settings-nav-providers').click()
     await p.getByTestId('setting-hide-tool-call-io').click()
     await p.getByTestId('settings-save').click()
     await expect(p.getByTestId('settings-dialog')).toHaveCount(0)
     const saved = JSON.parse(readFileSync(join(h.home, 'userdata', 'settings.json'), 'utf8')) as { schemaVersion?: number }
     note('settings-version', saved.schemaVersion)
-    expect(saved.schemaVersion).toBe(4)
+    expect(saved.schemaVersion).toBe(5)
   } finally { await h.close() }
 })
 

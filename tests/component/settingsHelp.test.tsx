@@ -4,7 +4,7 @@ import { renderApp } from './renderApp'
 import { until } from './helpers'
 import { AGY_ON, arrangeProviders } from './providersKit'
 import { asLinux } from './platform'
-import { SECTIONS } from '../../src/renderer/features/settings/registry'
+import { listedSections, everySwitchOn } from './settingsPages'
 import { entryOwns, SEARCH_ENTRIES } from '../../src/renderer/features/settings/settingsIndex'
 import { SETTINGS } from '@shared/settings/schema'
 
@@ -41,16 +41,12 @@ const rowOf = (pane: HTMLElement, control: HTMLElement, ownId: string, section: 
 describe('every setting says what it does', () => {
   it('has a help line in the row or card of every control', async () => {
     asLinux()
-    // Providers is a section only once there is a second one to choose.
     const { fake } = await renderApp({}, (f) => { arrangeProviders(f, { antigravity: AGY_ON }) })
-    for (const [key, def] of Object.entries(SETTINGS)) {
-      if (typeof def.default === 'boolean') (fake.state.settings as unknown as Record<string, unknown>)[key] = true
-    }
-    fake.state.settings.autoImportIntervalMinutes = 5
+    everySwitchOn(fake, SETTINGS)
     fake.emit('openSettingsDialog')
     await until(() => document.querySelector('[data-testid="settings-dialog"]') !== null)
     const missing: string[] = []
-    for (const section of SECTIONS) {
+    for (const section of listedSections({ antigravity: AGY_ON })) {
       if (section.id === 'plugins') continue
       await userEvent.click(page.getByTestId(`settings-nav-${section.id}`))
       await until(() => document.querySelector('[data-testid="settings-pane"] .empty') === null)

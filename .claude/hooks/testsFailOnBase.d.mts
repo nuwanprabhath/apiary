@@ -5,4 +5,4 @@ export function testsFailOnBase(opts: {
   base: string | null
   changed: string[]
   git: (args: string[]) => string
-}): string | null
+}): Promise<string | null>

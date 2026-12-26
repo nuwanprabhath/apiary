@@ -1,11 +1,16 @@
 import { type JSX, useState } from 'react'
 import type { PurgeItem, PurgeRequest, PurgeResult } from '@shared/domain/privacy'
-import { useProviderInUse } from '../providerPresence'
+import type { SessionProvider } from '@shared/domain/ids'
+import { PROVIDERS } from '@shared/providers'
+import { useProvidersInUse } from '../../../state/providersStore'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Modal } from '../../../ui/Modal'
 import { focusAskedFor } from '../../../ui/focusUnlessTyping'
 import { errorMessage } from '@shared/errors'
 import { purgePrivacyData } from '../../../state/privacyStore'
+
+/** Why deleting a chat's copy can lose it, whichever agent it was with. */
+export const ONLY_COPY = 'For some chats Apiary’s copy may be the only one left.'
 
 const ITEMS: { key: PurgeItem; label: string }[] = [
   { key: 'searchIndex', label: 'Search index (rebuilt from your sessions)' },
@@ -17,7 +22,7 @@ const ITEMS: { key: PurgeItem; label: string }[] = [
   { key: 'scheduledLogs', label: 'Scheduled-message logs' },
   { key: 'sessionMetadata', label: 'Session names and notes' },
   { key: 'proactiveData', label: 'Proactive mode: offers, goals, activity, learned rules, routines, status commands and the GitLab token' },
-  { key: 'providerJournals', label: 'Apiary’s copies of Antigravity chats. Messages Antigravity has lost are gone for good.' },
+  { key: 'providerJournals', label: `Apiary’s copies of chats. ${ONLY_COPY} Once purged, they cannot be brought back.` },
 ]
 
 const DEFAULTS: PurgeRequest = {
@@ -33,14 +38,27 @@ function size(bytes: number): string {
 
 export const labelOf = (key: PurgeItem | 'slackPosts'): string => (key === 'slackPosts' ? 'Regent’s Slack posts' : ITEMS.find((i) => i.key === key)?.label ?? key)
 
+/** Apiary keeps a copy of the chats that only the agent's own program can open. */
+const isCopied = (provider: SessionProvider): boolean => provider === 'unknown' || PROVIDERS[provider].text.historyFolder === null
+
+/** ", such as Claude’s sessions in ~/.claude/projects": the folders a person can check for themselves. */
+function ownFolders(providers: readonly SessionProvider[]): string {
+  const folders = providers.flatMap((p) => {
+    if (p === 'unknown') return []
+    const { label, historyFolder } = PROVIDERS[p].text
+    return historyFolder === null ? [] : [`${label}’s sessions in ${historyFolder}`]
+  })
+  return folders.length === 0 ? '' : `, such as ${folders.join(' and ')}`
+}
+
 /** Pick what to delete, confirm, then read what was freed and what could not be removed. */
 export function PurgeDialog({ onClose, initialResult }: { onClose: () => void; initialResult?: PurgeResult }): JSX.Element {
   const [request, setRequest] = useState<PurgeRequest>(DEFAULTS)
   const [result, setResult] = useState<PurgeResult | null>(initialResult ?? null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const antigravity = useProviderInUse('antigravity')
-  const items = ITEMS.filter((i) => i.key !== 'providerJournals' || antigravity)
+  const inUse = [...useProvidersInUse()]
+  const items = ITEMS.filter((i) => i.key !== 'providerJournals' || inUse.some(isCopied))
   const anyChecked = items.some((i) => request[i.key])
 
   const confirm = (): void => {
@@ -66,7 +84,7 @@ export function PurgeDialog({ onClose, initialResult }: { onClose: () => void; i
                 </label>
               ))}
             </div>
-            <p className="settings-help">Your Claude Code transcripts in ~/.claude are not touched.</p>
+            <p className="settings-help">What an agent keeps itself is not touched{ownFolders(inUse)}.</p>
             {error !== null && <p className="settings-help privacy-error" role="alert" data-testid="privacy-purge-error">{error}</p>}
             <div className="modal-actions">
               <button className="btn" data-testid="privacy-purge-cancel" ref={focusAskedFor} onClick={onClose}>Cancel</button>

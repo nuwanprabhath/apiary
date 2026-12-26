@@ -2,6 +2,7 @@ import type { JSX } from 'react'
 import type { PluginInfoPayload } from '@shared/api'
 import { SettingGroup, SettingRow, SwitchBox } from '../../../ui/SettingRows'
 import { PluginField } from '../fields/PluginField'
+import { agentOfMeter, useAgentPages } from '../agentPages'
 import type { DraftEdit } from '../controls/draftFields'
 import { pluginEdit } from '../controls/pluginEdit'
 
@@ -12,31 +13,32 @@ import { pluginEdit } from '../controls/pluginEdit'
  * on every visit instead.
  */
 export function PluginsSection(
-  { draft, patch, plugins }: DraftEdit & { plugins: PluginInfoPayload[] },
+  { draft, patch, plugins, machineHost }: DraftEdit & { plugins: PluginInfoPayload[]; machineHost: string | null },
 ): JSX.Element {
-  if (plugins.length === 0) return <p className="empty">No plugins are installed.</p>
+  const pages = useAgentPages(machineHost)
+  // A usage meter is on its agent's page, where there is one.
+  const here = plugins.filter(({ id }) => !pages.some((p) => p.id === agentOfMeter(id)))
+  if (here.length === 0) return <p className="empty">No plugins are installed.</p>
+  return <SettingGroup>{here.map((plugin) => <PluginRow key={plugin.id} plugin={plugin} draft={draft} patch={patch} />)}</SettingGroup>
+}
+
+export function PluginRow({ plugin, draft, patch }: DraftEdit & { plugin: PluginInfoPayload }): JSX.Element {
+  const { enabled, setEnabled, valueOf, setValue } = pluginEdit(plugin, { draft, patch })
   return (
-    <SettingGroup>
-      {plugins.map((plugin) => {
-        const { enabled, setEnabled, valueOf, setValue } = pluginEdit(plugin, { draft, patch })
-        return (
-          <SettingRow
-            key={plugin.id} testId={`plugin-${plugin.id}`} as="label"
-            label={plugin.name} help={plugin.description}
-            control={<SwitchBox testId={`setting-plugin-${plugin.id}`} checked={enabled} onChange={setEnabled} />}
-            // Only while it is on: configuring something switched off is a question nobody asked.
-            dependent={enabled && plugin.fields.length > 0 && plugin.fields.map((field) => (
-              <PluginField
-                key={field.key}
-                pluginId={plugin.id}
-                field={field}
-                value={valueOf(field)}
-                onChange={(value) => { setValue(field.key, value) }}
-              />
-            ))}
-          />
-        )
-      })}
-    </SettingGroup>
+    <SettingRow
+      testId={`plugin-${plugin.id}`} as="label"
+      label={plugin.name} help={plugin.description}
+      control={<SwitchBox testId={`setting-plugin-${plugin.id}`} checked={enabled} onChange={setEnabled} />}
+      // Only while it is on: configuring something switched off is a question nobody asked.
+      dependent={enabled && plugin.fields.length > 0 && plugin.fields.map((field) => (
+        <PluginField
+          key={field.key}
+          pluginId={plugin.id}
+          field={field}
+          value={valueOf(field)}
+          onChange={(value) => { setValue(field.key, value) }}
+        />
+      ))}
+    />
   )
 }

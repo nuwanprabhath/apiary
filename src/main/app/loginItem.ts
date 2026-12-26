@@ -37,7 +37,7 @@ export function autostartEntry(exePath: string, appImage = false): string {
     '[Desktop Entry]',
     'Type=Application',
     'Name=Apiary',
-    'Comment=Browse and resume Claude Code sessions',
+    'Comment=A desktop workspace for coding agents',
     'Exec=' + execValue(exePath) + (appImage ? ' --no-sandbox' : ''),
     'X-GNOME-Autostart-enabled=true',
     MARKER,

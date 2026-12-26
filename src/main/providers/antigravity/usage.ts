@@ -1,10 +1,11 @@
 /** The limits `agy usage --json` reports: it asks the program, never a token or an endpoint. */
 import type { ProviderUsage, UsageWindow } from '@shared/domain/provider'
 import { isRecord } from '@shared/guards'
-import { agyProgram, type AgyProgram, type AgyRun } from './runAgy'
+import type { ProgramRun } from '../program/programRuns'
+import { agyProgram, type AgyProgram } from './runAgy'
 
 export interface AntigravityUsageDeps extends AgyProgram {
-  run: AgyRun
+  run: ProgramRun
   now: () => number
 }
 

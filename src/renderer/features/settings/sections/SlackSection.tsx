@@ -6,6 +6,7 @@ import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { usePrivacy } from '../../../state/privacyStore'
 import { SettingGroup, SettingRow } from '../../../ui/SettingRows'
 import { Switch } from '../../../ui/Switch'
+import { HelperNotice } from '../../../ui/HelperNotice'
 import { useHeldText } from '../openEdits'
 
 const SETUP_DOC = 'https://github.com/nuwanprabhath/apiary/blob/main/docs/slack.md'
@@ -135,6 +136,7 @@ export function SlackSection({ onOpenSection }: { onOpenSection: (id: string) =>
   return (
     <ErrorBoundary compact label="Slack settings">
       <div className="settings-groups" data-testid="slack-section">
+        <HelperNotice kind="assistant" />
         <SettingGroup>
           <SettingRow
             label={<StatusLine status={status} />}

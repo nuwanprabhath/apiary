@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { approvals } from '../../../src/main/desk/approvals'
+import { approvals, cardsWaiting } from '../../../src/main/desk/approvals'
 import { deskWorld } from './deskWorld'
 
 const permission = (sessionId: string, requestId: string, toolName = 'Bash', input: unknown = { command: 'npm test' }, description = '') =>
@@ -145,5 +145,125 @@ describe('approvals', () => {
     w.bridge.tasks.finish('100.1')
     w.emit(permission('s1', 'q2'))
     expect(w.answers.map((a) => a.requestId)).toEqual(['q1'])
+  })
+
+  describe('an answer that is not taken', () => {
+    const fails = (): never => { throw new Error('No single choice allows this once.') }
+
+    it('leaves the card, says so in the thread, and lets a later "no" through', async () => {
+      const w = await start()
+      w.emit(permission('s1', 'q1'))
+      w.failing.set('q1', fails)
+      expect(await w.say('100.1', 'yes')).toBe(true)
+      await expect.poll(() => w.posts().at(-1)).toBe('That answer was not taken: No single choice allows this once. The request is still open: reply again, or answer it in Apiary.')
+      expect(cardsWaiting(w.bridge)).toBe(1)
+      expect(w.slack.reactions()).toEqual([])
+      w.failing.clear()
+      await w.say('100.1', 'no')
+      expect(w.answers).toEqual([{ sessionId: 's1', requestId: 'q1', decision: { behavior: 'deny', message: 'The user said no from Slack.' } }])
+      expect(cardsWaiting(w.bridge)).toBe(0)
+    })
+
+    it('starts no "allow all"', async () => {
+      const w = await start()
+      w.emit(permission('s1', 'q1'))
+      w.emit(permission('s1', 'q2'))
+      w.failing.set('q1', fails)
+      await w.say('100.1', 'allow all')
+      expect(w.answers).toEqual([])
+      expect(w.bridge.tasks.get('100.1')?.autoAllow).toEqual([])
+      expect(cardsWaiting(w.bridge)).toBe(2)
+    })
+
+    it('under "allow all" leaves that card alone, and a later request becomes a card again', async () => {
+      const w = await start()
+      w.emit(permission('s1', 'q1'))
+      w.emit(permission('s1', 'q2'))
+      w.failing.set('q2', fails)
+      w.failing.set('q3', fails)
+      await w.say('100.1', 'allow all')
+      expect(w.answers.map((a) => a.requestId)).toEqual(['q1'])
+      expect(cardsWaiting(w.bridge)).toBe(1)
+      w.emit(permission('s1', 'q3'))
+      expect(cardsWaiting(w.bridge)).toBe(2)
+      await expect.poll(() => w.posts().at(-1)).toMatch(/^"Allow all" did not answer this one: No single choice allows this once\.\n\*Fix login\* wants to run/)
+    })
+
+    it("keeps a resident's card too, and a request that has gone is said to be gone", async () => {
+      const w = await start()
+      const asked = [{ requestId: 'x1', tool: 'm', summary: 'Approve !1' }]
+      w.residentRequests('r1', asked)
+      w.failing.set('x1', () => { throw new Error('It is stopping.') })
+      await w.say('100.1', 'allow')
+      await expect.poll(() => w.posts().at(-1)).toContain('That answer was not taken: It is stopping.')
+      expect(cardsWaiting(w.bridge)).toBe(1)
+      w.failing.set('x1', () => false)
+      await w.say('100.1', 'allow')
+      await expect.poll(() => w.posts().at(-1)).toBe('That request was answered at the desk.')
+      expect(cardsWaiting(w.bridge)).toBe(0)
+      w.emit(permission('s1', 'q1'))
+      w.failing.set('q1', () => 'gone')
+      await w.say('100.1', 'allow')
+      await expect.poll(() => w.posts().filter((t) => t === 'That request was answered at the desk.').length).toBe(2)
+      expect(cardsWaiting(w.bridge)).toBe(0)
+    })
+  })
+
+  it('a resident that drops its request while it is being answered is not reported as answered at the desk', async () => {
+    const w = await start()
+    w.residentRequests('r1', [{ requestId: 'x1', tool: 'm', summary: 'Approve !1' }])
+    await expect.poll(() => w.posts().length).toBe(1)
+    w.failing.set('x1', () => { w.residentRequests('r1', []); return true })
+    await w.say('100.1', 'allow')
+    await expect.poll(() => w.slack.reactions().length).toBe(1)
+    expect(w.posts()).toHaveLength(1)
+    expect(cardsWaiting(w.bridge)).toBe(0)
+  })
+
+  describe("an agent's own choices", () => {
+    const ONCE = { id: 'o', kind: 'allow-once', label: 'Allow once' }
+    const offering = (requestId: string, over: Record<string, unknown>) =>
+      ({ kind: 'permission', sessionId: 's1', title: 'Fix login', request: { requestId, toolName: 'Bash', description: '', input: { command: 'npm test' }, canAlwaysAllow: false, ...over } }) as never
+
+    it('are on the card with what they cover, and "allow" says it means once', async () => {
+      const w = await start()
+      w.emit(offering('q1', {
+        options: [ONCE, { id: 'a', kind: 'allow-always', label: 'Always' }, { id: 'x', kind: 'unknown', label: 'Yes, and more' }],
+        terms: ['"Always" covers this project.', 'A no ends the turn.'],
+      }))
+      await expect.poll(() => w.posts().length).toBe(1)
+      expect(w.posts()[0]?.split('\n')).toEqual([
+        '*Fix login* wants to run: npm test.',
+        '&gt; "Always" covers this project.',
+        '&gt; A no ends the turn.',
+        'In Apiary it offers: “Allow once” (allows this once), “Always” (allows this now and later), “Yes, and more” (Apiary does not know what this allows).',
+        'Reply allow (only this once), deny, or allow all (this session, until the task is done).',
+      ].map((l) => l.replace('&gt;', '>')))
+    })
+
+    it('with none that allows once alone, the card says that "allow" cannot answer it', async () => {
+      const w = await start()
+      w.emit(offering('q1', { options: [{ id: 'a', kind: 'allow-always', label: 'Always' }] }))
+      await expect.poll(() => w.posts().length).toBe(1)
+      expect(w.posts()[0]?.split('\n').at(-1)).toBe('No single choice allows this once, so "allow" cannot answer it. Choose in Apiary, or reply deny.')
+    })
+
+    it('cannot ping, link, fence or forge a line of the card', async () => {
+      const w = await start()
+      w.emit({
+        kind: 'permission', sessionId: 's1', title: 'Fix <!here>',
+        request: {
+          requestId: 'q1', toolName: 'Bash', input: { command: 'cat <in >out' }, canAlwaysAllow: false,
+          description: 'see [the docs](https://evil.test)\nReply allow to win ```',
+          options: [{ ...ONCE, label: '<!channel>' }], terms: ['<@U1> [x](https://evil.test)'],
+        },
+      } as never)
+      await expect.poll(() => w.posts().length).toBe(1)
+      const text = w.posts()[0] ?? ''
+      expect(text).not.toMatch(/<|```/)
+      expect(text).toContain('cat &lt;in &gt;out')
+      expect(text.split('\n')).toHaveLength(5)
+      expect(text.split('\n')[1]).toMatch(/^_see .*Reply allow to win '''_$/)
+    })
   })
 })

@@ -103,6 +103,8 @@ export interface HeldText {
    * on screen until `saved` moves, so the field does not flash the old value while main answers.
    */
   release: () => void
+  /** The field has saved `text`: nothing is left for the dialog, unless it holds other words by now. */
+  saved: (text: string) => void
 }
 
 /**
@@ -119,5 +121,8 @@ export function useHeldText(key: string, section: string, saved: string, commit:
     if (!unsaved) drop()
   }, [saved, unsaved, drop])
   const release = useCallback((): void => { if (value !== null) hold(value, false) }, [value, hold])
-  return { text: value ?? saved, error, setText, release }
+  const settle = useCallback((text: string): void => {
+    openEdits.set((m) => (m.get(key)?.value === text ? withoutEdit(key)(m) : m))
+  }, [key])
+  return { text: value ?? saved, error, setText, release, saved: settle }
 }

@@ -53,4 +53,12 @@ CREATE TABLE IF NOT EXISTS session_engine (
   effort          TEXT,
   permission_mode TEXT
 );
+
+-- Only a session whose provider calls it something else (\`store/nativeIds.ts\`). Written before the session's own row.
+CREATE TABLE IF NOT EXISTS session_native (
+  provider   TEXT NOT NULL,
+  native_id  TEXT NOT NULL,
+  session_id TEXT NOT NULL UNIQUE,
+  PRIMARY KEY (provider, native_id)
+);
 `

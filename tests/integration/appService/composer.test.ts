@@ -117,6 +117,22 @@ describe('composer: images and prompt delivery', () => {
     service.pty.kill('tui-probe')
   }, 15000)
 
+  it('never presses Enter on a permission box a real terminal is showing', async () => {
+    const received = join(home, 'box-received.log')
+    const box = join(home, 'box-tui.cjs')
+    writeFileSync(received, '')
+    writeFileSync(box, `
+      process.stdin.setRawMode(true)
+      process.stdout.write('\\u001b[?1049h\\u001b[HBash command\\r\\n\\r\\n  git push --force\\r\\n\\r\\nDo you want to proceed?\\r\\n\\u276f 1. Yes\\r\\n  2. No\\r\\n\\r\\nEsc to cancel')
+      process.stdin.on('data', (d) => require('fs').appendFileSync(${JSON.stringify(received)}, d.toString('binary')))
+      setTimeout(() => process.exit(0), 10000)
+    `)
+    service.pty.spawn({ id: 'box-probe', cwd: workdir, command: `exec ${JSON.stringify(process.execPath)} ${JSON.stringify(box)}`, tui: true })
+    await expect(service.sendPrompt('box-probe', 'carry on')).rejects.toThrow('Claude is waiting for an answer')
+    expect(readFileSync(received, 'latin1')).toBe('')
+    service.pty.kill('box-probe')
+  }, 30000)
+
   it('strips an ESC[201~ already in the prompt, so it cannot close the bracketed paste early (SEC-6)', async () => {
     makeSession(projects(), '-w', {
       sessionId: '22222222-2222-2222-2222-222222222222', cwd: workdir, title: 'Paste bypass',

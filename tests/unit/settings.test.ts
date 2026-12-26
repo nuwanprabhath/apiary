@@ -6,9 +6,13 @@ import {
   createSettingsStore, saveSettings, DEFAULT_SETTINGS, migrateSettings, SETTINGS_VERSION,
   clampRecentHours, mergeSettingsPayload,
 } from '../../src/main/settings'
+import { createPrivacyGate } from '../../src/main/privacy/privacyGate'
+import { DEFAULT_PROVIDER_PREFS, type ProviderPrefsMap } from '@shared/settings/providers'
+import { SettingsService } from '../../src/main/settings/settingsService'
 
 let dir: string
 const file = () => join(dir, 'settings.json')
+const withClaude = (binary: string | null): ProviderPrefsMap => ({ ...DEFAULT_PROVIDER_PREFS, claude: { ...DEFAULT_PROVIDER_PREFS.claude, binary } })
 
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'apiary-settings-')) })
 afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
@@ -24,7 +28,7 @@ describe('settings', () => {
     // that the store keeps what it is given, main-only fields included.
     const stored = {
       ...DEFAULT_SETTINGS,
-      claudeBin: '/opt/claude',
+      providers: withClaude('/opt/claude'),
       autoImportAll: true,
       autoImportIntervalMinutes: 30,
       recentSectionHours: 12,
@@ -54,7 +58,7 @@ describe('settings', () => {
     // lookups as a migrated consent.
     expect(createSettingsStore(file()).load()).toEqual({
       ...DEFAULT_SETTINGS,
-      claudeBin: '/opt/claude',
+      providers: withClaude('/opt/claude'),
       privacyConsents: { gitlabLookups: { grantedAt: expect.any(Number) as number, source: 'migrated' } },
     })
   })
@@ -70,7 +74,7 @@ describe('settings', () => {
     const loaded = createSettingsStore(file()).load()
     expect(loaded.autoImportAll).toBe(false)
     expect(loaded.autoImportIntervalMinutes).toBe(null)
-    expect(loaded.claudeBin).toBe('/opt/claude')
+    expect(loaded.providers.claude.binary).toBe('/opt/claude')
   })
 
   it('heals an already-bad recentSectionHours on load, since a missing-field fill-in would leave it alone', () => {
@@ -89,18 +93,18 @@ describe('saveSettings writes atomically (MAIN-16)', () => {
   })
 
   it('a crash between write and rename keeps the old file, rather than a truncated one', () => {
-    saveSettings(createSettingsStore(file()), { ...DEFAULT_SETTINGS, claudeBin: '/opt/claude' })
+    saveSettings(createSettingsStore(file()), { ...DEFAULT_SETTINGS, providers: withClaude('/opt/claude') })
     // Simulate the write half of tmp+rename failing (e.g. a full disk) by making the directory
     // unwritable, so the temp file itself cannot be created.
     chmodSync(dir, 0o500)
     try {
-      saveSettings(createSettingsStore(file()), { ...DEFAULT_SETTINGS, claudeBin: '/opt/other' })
+      saveSettings(createSettingsStore(file()), { ...DEFAULT_SETTINGS, providers: withClaude('/opt/other') })
     } finally {
       chmodSync(dir, 0o700)
     }
     // The previous, valid settings are still there — never a half-written file that would read
     // back as corrupt (and then get silently replaced by defaults, per loadSettings's fallback).
-    expect(createSettingsStore(file()).load().claudeBin).toBe('/opt/claude')
+    expect(createSettingsStore(file()).load().providers.claude.binary).toBe('/opt/claude')
     expect(readdirSync(dir)).toEqual(['settings.json'])
   })
 })
@@ -189,19 +193,21 @@ describe('mergeSettingsPayload', () => {
     expect(mergeSettingsPayload(current, { searchChatContent: false }, noPlugins).searchChatContent).toBe(false)
   })
 
-  it('claudeBin: null sticks — it is a real value ("find it on PATH"), not a missing field', () => {
-    const current = { ...DEFAULT_SETTINGS, claudeBin: '/opt/claude' }
-    expect(mergeSettingsPayload(current, { claudeBin: null }, noPlugins).claudeBin).toBe(null)
+  it('a null program path sticks: it is a real value ("find it on PATH"), not a missing field', () => {
+    const current = { ...DEFAULT_SETTINGS, providers: withClaude('/opt/claude') }
+    expect(mergeSettingsPayload(current, { providers: withClaude(null) }, noPlugins).providers.claude.binary).toBe(null)
   })
 
-  it('claudeBin stays put when the payload omits it altogether', () => {
-    const current = { ...DEFAULT_SETTINGS, claudeBin: '/opt/claude' }
-    expect(mergeSettingsPayload(current, {}, noPlugins).claudeBin).toBe('/opt/claude')
+  it('a program path stays put when the payload omits the providers altogether', () => {
+    const current = { ...DEFAULT_SETTINGS, providers: withClaude('/opt/claude') }
+    expect(mergeSettingsPayload(current, {}, noPlugins).providers.claude.binary).toBe('/opt/claude')
   })
 
-  it('a non-absolute claudeBin is dropped (SEC-8), same as a missing field', () => {
-    const current = { ...DEFAULT_SETTINGS, claudeBin: '/opt/claude' }
-    expect(mergeSettingsPayload(current, { claudeBin: 'claude' }, noPlugins).claudeBin).toBe('/opt/claude')
+  it('a program path that is not absolute, or is too long, is never kept (SEC-8)', () => {
+    const current = { ...DEFAULT_SETTINGS, providers: withClaude('/opt/claude') }
+    for (const path of ['claude', './claude', `/${'x'.repeat(4096)}`]) {
+      expect(mergeSettingsPayload(current, { providers: withClaude(path) }, noPlugins).providers.claude.binary).toBeNull()
+    }
   })
 
   it('recentSectionHours is clamped when present, not just kept as sent', () => {
@@ -270,10 +276,10 @@ describe('terminalMinimalPrompt', () => {
 
 describe('settings file versions', () => {
   it('stores its version as schemaVersion, and backs up a file from a newer Apiary before rewriting it', () => {
-    writeFileSync(file(), JSON.stringify({ schemaVersion: SETTINGS_VERSION + 1, claudeBin: '/opt/claude', futureSetting: true }))
+    writeFileSync(file(), JSON.stringify({ schemaVersion: SETTINGS_VERSION + 1, logRetentionDays: 14, futureSetting: true }))
     const store = createSettingsStore(file())
     const loaded = store.load()
-    expect(loaded.claudeBin).toBe('/opt/claude')
+    expect(loaded.logRetentionDays).toBe(14)
     saveSettings(store, loaded)
     expect(JSON.parse(readFileSync(file(), 'utf8'))).toMatchObject({ schemaVersion: SETTINGS_VERSION })
     expect(JSON.parse(readFileSync(`${file()}.v${String(SETTINGS_VERSION + 1)}.bak`, 'utf8'))).toMatchObject({ futureSetting: true })
@@ -284,22 +290,42 @@ describe('settings file versions', () => {
     expect(createSettingsStore(file()).load()).toEqual(DEFAULT_SETTINGS)
   })
 })
-describe('the Claude usage consent answer (ADR-0019)', () => {
-  it('is "unknown" in a file written before the prompt existed, so an install that ran the plugin is asked too', () => {
-    writeFileSync(file(), JSON.stringify({ schemaVersion: SETTINGS_VERSION, plugins: { 'claude-usage': true } }))
-    expect(createSettingsStore(file()).load().claudeUsageConsent).toBe('unknown')
+describe('the old answer about reading Claude Code\'s token', () => {
+  const stored = (over: Record<string, unknown>): void => {
+    writeFileSync(file(), JSON.stringify({ schemaVersion: SETTINGS_VERSION, ...over }))
+  }
+
+  it('allows the usage meter when it was Allow, and is gone from the file at the next write', () => {
+    stored({ claudeUsageConsent: 'granted', gdprStrictMode: true })
+    const loaded = createSettingsStore(file()).load()
+    expect(loaded).not.toHaveProperty('claudeUsageConsent')
+    expect(loaded.privacyConsents).toEqual({ claudeUsage: { grantedAt: expect.any(Number) as number, source: 'migrated' } })
+    saveSettings(createSettingsStore(file()), loaded)
+    expect(readFileSync(file(), 'utf8')).not.toContain('claudeUsageConsent')
   })
 
-  it('keeps a recorded answer across launches, and reads anything else as "not asked", never as a grant', () => {
-    saveSettings(createSettingsStore(file()), { ...DEFAULT_SETTINGS, claudeUsageConsent: 'granted' })
-    expect(createSettingsStore(file()).load().claudeUsageConsent).toBe('granted')
-    writeFileSync(file(), JSON.stringify({ schemaVersion: SETTINGS_VERSION, claudeUsageConsent: true }))
-    expect(createSettingsStore(file()).load().claudeUsageConsent).toBe('unknown')
+  it('allows nothing when it was anything else, and "Don\'t allow" keeps the meter off', () => {
+    for (const answer of ['declined', 'unknown', true, null]) {
+      stored({ claudeUsageConsent: answer, plugins: { 'claude-usage': false } })
+      const loaded = createSettingsStore(file()).load()
+      expect(loaded).not.toHaveProperty('claudeUsageConsent')
+      expect(loaded.privacyConsents).toEqual({})
+      expect(loaded.plugins['claude-usage']).toBe(false)
+    }
   })
 
-  it('cannot be granted through settingsSet: the dialog\'s payload never reaches it', () => {
-    const merged = mergeSettingsPayload(DEFAULT_SETTINGS, { claudeUsageConsent: 'granted' } as never, new Set())
-    expect(merged.claudeUsageConsent).toBe('unknown')
+  it('leaves the other consents and a newer answer for the meter as they are', () => {
+    const privacyConsents = { claudeUsage: { grantedAt: 5, source: 'user' }, gitlabLookups: { grantedAt: 7, source: 'user' } }
+    stored({ claudeUsageConsent: 'granted', privacyConsents })
+    expect(createSettingsStore(file()).load().privacyConsents).toEqual(privacyConsents)
+  })
+
+  it('does not allow the meter again at the next start once the person withdrew it', async () => {
+    stored({ claudeUsageConsent: 'granted', gdprStrictMode: true })
+    const gate = createPrivacyGate(new SettingsService(file()))
+    expect(gate.allows('claudeUsage')).toBe(true)
+    await gate.revoke('claudeUsage')
+    expect(createPrivacyGate(new SettingsService(file())).allows('claudeUsage')).toBe(false)
   })
 })
 

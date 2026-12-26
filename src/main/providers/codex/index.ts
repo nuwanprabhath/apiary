@@ -1,22 +1,41 @@
-/** Codex has no parts yet: it is known to the registry, does nothing and starts nothing. */
-import { PROVIDER_CAPABILITIES } from '@shared/domain/provider'
-import { SCREEN_PROFILES } from '@shared/screenProfiles'
-import type { ProviderAdapter } from '../types'
+/** Codex as a provider: its parts, and its sessions read from Apiary's journals of them. */
+import { UUID_RE } from '@shared/domain/ids'
+import { PROVIDERS } from '@shared/providers'
+import type { AgentProvider } from '../agent'
+import type { ProviderContext } from '../types'
+import { createCodexChat } from './chat'
+import { createCodexConversations } from './conversations'
+import { createCodexLaunch } from './launch'
+import { createCodexUsage } from './usage'
+import { probeCodex } from './probe'
+import { CODEX_ENV } from './process'
+import { CodexRuns } from './server'
 
-export function createCodexAdapter(): ProviderAdapter {
+/** For each of the two short commands a look runs. */
+const LOOK_LIMIT_MS = 8_000
+
+export function createCodexAdapter(context: ProviderContext): AgentProvider {
+  const { capabilities, screen } = PROVIDERS.codex
+  const runs = new CodexRuns(context)
+  const unsaid = new Set<string>()
   return {
     id: 'codex',
-    capabilities: PROVIDER_CAPABILITIES.codex,
-    source: null,
-    screen: SCREEN_PROFILES.codex,
-    launch: null,
-    chat: null,
-    conversations: null,
+    capabilities,
+    nativeId: UUID_RE,
+    env: CODEX_ENV,
+    source: context.source,
+    journal: context.journal,
+    screen,
+    launch: createCodexLaunch({ ...context, isUnsaid: (nativeId) => unsaid.has(nativeId) }),
+    chat: createCodexChat({ ...context, unsaid }),
+    conversations: createCodexConversations({ runs, isOn: context.isOn }),
     accounts: null,
+    // Every way Codex runs a prompt lets it use its tools.
     oneShot: null,
     handover: null,
-    usage: null,
-    probe: () => Promise.resolve({ readiness: 'not-available', version: null }),
-    close: null,
+    processes: null,
+    usage: createCodexUsage(runs, context.now),
+    probe: () => probeCodex((args) => runs.output(args, LOOK_LIMIT_MS)),
+    close: () => runs.stop(),
   }
 }

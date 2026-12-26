@@ -7,6 +7,7 @@ import 'vitest/browser'
 declare module 'vitest/internal/browser' {
   interface BrowserCommands {
     ownFrame: () => Promise<void>
+    browserAnswers: () => Promise<string>
     mouse: (action: 'move' | 'down' | 'up' | 'wheel', x?: number, y?: number, steps?: number) => Promise<void>
     emulateMedia: (reduceMotion: 'reduce' | 'no-preference') => Promise<void>
   }

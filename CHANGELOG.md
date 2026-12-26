@@ -4,6 +4,167 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] - 2026-12-27
+
+### Added
+
+- Codex (preview): switch it on in Settings to use OpenAI's Codex next to Claude and Antigravity, in a
+  chat or in a terminal, and move a conversation between the two. Permission cards, models, efforts,
+  import, scheduled messages and "Continue in" work, its usage limits are in the status bar, and Auto
+  continue works in its chats. It was built from Codex's documentation and has not been tried with the
+  real program yet.
+- OpenCode (preview): switch it on in Settings to use it like the other agents, in a chat or in a
+  terminal. It was built from OpenCode's documentation and has not been tried with the real program yet.
+- Agents that are a preview say so wherever you can choose one.
+- With three or more agents in use, the status bar shows the focused session's usage and any warning,
+  with the rest behind one button.
+- A chat says when its agent will try again by itself, and why.
+- Each agent has its own page in Settings, with its own choices and a default permission mode for its
+  chats. All agents holds what applies to each agent with no choice of its own.
+- An agent can be left out of the start menus. It then has no place in any "+" menu, the new worktree
+  dialog or the File menu; its sessions stay.
+- File > New Session in Folder lets you choose the agent when more than one can start.
+- With nothing imported, the sidebar shows the agents and sessions on this computer, with a button to
+  import them.
+- When Claude or another agent that is on was not found, the empty sidebar offers "Set it up" beside it.
+- An agent's own choice of chat or terminal, and of auto continue, applies to its sessions.
+- A filter box in the model picker when an agent has more than 12 models.
+- Claude's usage meter shows the weekly limit of a single model.
+- A Claude chat stopped by a usage limit says when the limit resets, where Claude Code reports it.
+- The diagnostic log says when Apiary was started from one of its own added Claude accounts and is using
+  it as the main one.
+
+### Changed
+
+- Claude's usage is now asked of Claude Code itself. Apiary no longer reads Claude Code's sign-in token
+  and no longer asks about it at first start. In privacy mode, allow the meter in Settings → Privacy; an
+  earlier Allow is kept.
+- The usage meter needs Claude Code 2.1.358 or later and says so to an older one, refreshes at most once
+  a minute, and appears once Claude is found on this computer.
+- A weekly limit for a single model is shown but no longer pauses residents or schedules.
+- Claude accounts and the usage meter are on Claude's page in Settings. Privacy says what each agent
+  sends, and that the clean-up treats every agent's chats the same.
+- The model and effort pickers show each agent's own models and efforts, under the agent's own names. A
+  model or effort an agent does not have is refused with a sentence that says so.
+- Claude is shown as "Not found" when it is not installed or its path is wrong. Themes, Pets, Residents,
+  Slack, residents' popups and chats say so too, with "Set it up". A new worktree starts an agent that
+  can start, and is not made when none can.
+- "Import Claude Sessions" is now "Import Sessions", since it lists the sessions of every agent.
+- Antigravity older than 1.6.1 is refused, with how to update it, and is no longer asked for its
+  conversations.
+- When Antigravity offers more than one way to allow or refuse something, the permission card shows its
+  own choices.
+- Permission requests in Slack show the agent's own choices and what they cover.
+- "Set it up" and "Switch on…" open that agent's own page in Settings. The agent menu in a chat lists
+  only the agents that are on, with a way to set up another.
+- A Claude turn that Apiary cannot read says so.
+- If you go back to 2.0.0, Apiary asks again for Claude's path and for your answer about the usage
+  meter. Sessions, notes, schedules and chats are kept.
+- Up and Down in a side question's box (`/btw`) go through the questions asked there, as in the message
+  box.
+- The README and the app's description are about coding agents in general.
+- Internal reorganisation so that more coding agents can be added, with more tests.
+- Settings → Residents says when a resident cannot pause for usage, why, and what to do about it.
+- The Remove dialog says when Antigravity is running somewhere without saying which conversation it has
+  open.
+
+### Fixed
+
+- A conversation that is read back from its agent under other ids no longer loses or repeats what the
+  agent ran.
+- A scheduled or typed message no longer presses Enter on a permission, question, plan approval or
+  folder trust box, in Claude's or Antigravity's terminal. A scheduled message or auto continue waits
+  and says so; the message box keeps your text.
+- A terminal where Claude asks whether to trust a folder shows as waiting again.
+- A message is no longer sent twice when you switch tabs or drag the tab to another window while it is
+  on its way.
+- Scheduled messages are no longer lost when another is scheduled while Apiary is starting. If Apiary
+  stops while sending one, it now tells you.
+- An Antigravity turn that failed or ran out of quota is no longer shown as finished. The chat says so,
+  and when the limit resets. A handover note that did not get through comes back to you.
+- When Antigravity answers in a way Apiary cannot read, the chat says so instead of showing nothing.
+- A late answer to an Antigravity permission card can no longer be taken as the answer to another card.
+- Push, pull, merge, checkout and New worktree are no longer cut off after 15 seconds. A command that
+  does run out of time says so, and a worktree that was created is no longer reported as failed.
+- A push or pull that needs a password fails at once instead of waiting.
+- Removing a session ends a chat that is only waiting, and is refused while the session is working or
+  open in a terminal or another program. Where Apiary cannot tell whether a session is open elsewhere,
+  Remove and Move say why and ask you first.
+- Erasing chats, and the automatic clean-up, say which chats were left and why instead of counting them
+  as erased.
+- A removed session can be brought back with File > Import Sessions, as the remove dialog says. It is
+  marked "Removed" there and comes back only when you tick it yourself, not with "Select every session".
+- A chat whose agent is switched off no longer sends what you type to it. It says the agent is off,
+  offers to switch it on and keeps your text, and the session keeps its badge.
+- A chat started by "Continue in", by Regent or by a schedule shows even with "Run sessions as a chat"
+  off, with its permission requests.
+- Switching the account of a session started from "+" restarts its terminal under the new account.
+- A missing session folder no longer costs you the terminal or the chat when you move between them.
+- In a remote window, "New session in a folder..." starts the agent you chose, not your default one.
+- File > New Session in Folder with a remote window in front no longer opens the session's tab in the
+  remote window. It now says why a session did not start, and the folder picker no longer names Claude
+  for another agent.
+- Messages no longer name Claude for another agent's session.
+- Ctrl+Z in a new Antigravity terminal no longer asks "Suspend Claude Code?".
+- A setting saved in one window now holds in the others, including windows on a work machine, and an
+  open Settings keeps both changes.
+- Settings: Save keeps a program path you have just typed, and says why when it cannot use one.
+- Settings: Privacy and Purge also count an agent's sessions that are only in a worktree of its
+  repository.
+- A long model name no longer breaks the message box or the model picker.
+- The Send button no longer crosses the message box's edge in a narrow window with the Paper theme.
+- Apiary now quits when Slack, a resident or a chat does not answer, and still ends terminals and closes
+  its database. A handover note or side question no longer carries on after it quits.
+- A full or read-only disk no longer stops Apiary from starting; scheduled messages are then sent only
+  while it is open.
+- Quitting while Apiary is still starting no longer carries on the start.
+- With fish as your login shell, sign-ins, resident agents, one-off Claude work and the remote
+  connection start.
+- A late "yes" to Slack's "Still want it?" is carried out once, and is tried again if it could not be
+  taken in.
+- When an answer from Slack does not reach a session or a resident, the request stays open and the
+  thread says why; a later "no" is no longer lost. Regent is told when a request it answers is no longer
+  open.
+- A settings or state file is no longer replaced by a partly written one when the disk takes only some
+  of it.
+- A settings file from a newer Apiary keeps its extra agents and default agent. A session of an agent
+  this version does not know is shown with a "?" and can be read and removed, not shown as a Codex
+  session.
+- A folder Apiary cannot watch for changes is written to the log, and changing an update setting during
+  a check no longer leaves two update checks scheduled.
+- On a session tab, the time Regent nudged the session no longer covers the button that arranges the
+  tab, or its close button.
+- A tab's layout picker you closed with Escape no longer opens again by itself after the tabs have
+  scrolled.
+- A sidebar row's hover card no longer opens after the pointer has left the row, which happened when the
+  row had just moved.
+- An Antigravity terminal no longer sees Claude or Anthropic settings that your shell profile exports,
+  the same as an Antigravity chat.
+- An Antigravity session that is open outside Apiary is marked as running, and "Open anyway" works for
+  it as it does for Claude.
+- An agent you run by hand in a shell tab is noticed, so Apiary asks before it opens the same session a
+  second time.
+- A chat and a terminal can no longer both start on one session while its last chat is ending.
+- A tab no longer says it is waiting for you because Claude's or Antigravity's last reply contains the
+  words of a question.
+- A new session whose program was not found says so, instead of opening a tab that closes at once.
+- An Antigravity session you started in Apiary's own terminal no longer says in its chat that it may be
+  open elsewhere.
+- Errors in side questions, in Settings and on cards say only what went wrong.
+- A fork of a session with no name is named by its first prompt.
+- "Open new sessions in the chat" also holds for File > New Session in Folder.
+- A message sent while an agent's program is missing is no longer lost: it goes with your next one. One
+  that the agent may not have read says so, with "Send again".
+- "Terminal" in the switch between Chat and Terminal puts the keyboard in the terminal.
+
+### Security
+
+- An investigation now asks before it acts. It could start in Auto, or be switched to Auto, and "Always
+  allow" on a card could change its mode.
+- An added Claude account's settings file that cannot be read is left as it is instead of being
+  replaced, which lost its sign-in. The file stays readable only by you.
+- Text an agent wrote can no longer make links or mentions in Slack's permission cards.
+
 ## [2.0.0] - 2026-12-26
 
 ### Added

@@ -4,14 +4,18 @@ import { join, resolve } from 'node:path'
 import { dropOuterGitEnv, OUTER_REPO_VARS } from '../../fixtures/outerGitEnv'
 
 const ROOT = resolve(__dirname, '../../..')
-const FIRST_LINE = "import './tests/fixtures/outerGitEnv'"
+const FIRST_LINE = "import '../../tests/fixtures/outerGitEnv'"
+const CONFIG = /\.config\.ts$/
 
 describe('no test run can write to the repository it is run from', () => {
   it('every vitest and playwright config drops the outer GIT_DIR before anything else loads', () => {
-    const configs = readdirSync(ROOT).filter((f) => /^(vitest|playwright)(\.[\w-]+)?\.config\.ts$/.test(f))
-    expect(configs.length).toBeGreaterThan(5)
+    const configs = ['config/vitest', 'config/playwright']
+      .flatMap((dir) => readdirSync(join(ROOT, dir)).filter((f) => CONFIG.test(f)).map((f) => join(dir, f)))
+    expect(configs.length).toBeGreaterThan(12)
     const missing = configs.filter((f) => readFileSync(join(ROOT, f), 'utf8').split('\n')[0] !== FIRST_LINE)
     expect(missing, `make \`${FIRST_LINE}\` the first line of these configs: a test that inherits GIT_DIR (git bisect run, a worktree hook) writes its fixture repos' config into this repo`).toEqual([])
+    const stray = readdirSync(ROOT).filter((f) => /^(vitest|playwright)(\.[\w-]+)?\.config\.ts$/.test(f))
+    expect(stray, 'a test config goes in config/vitest or config/playwright, where this test reads it').toEqual([])
   })
 
   it("every bundled resident program's Python tests drop the same variables before any test runs git", () => {

@@ -3,6 +3,7 @@ import { ORIGINAL_THEME, type ThemeSpec } from '@shared/theme/spec'
 import { useThemeState } from './useTheme'
 import { applyTheme } from './applyTheme'
 import { SettingGroup } from '../ui/SettingRows'
+import { HelperNotice } from '../ui/HelperNotice'
 import { describeError } from '../ui/errors'
 import { ThemeCurrent, type Naming } from './ThemeCurrent'
 import { ThemeDescribe } from './ThemeDescribe'
@@ -96,6 +97,8 @@ export function ThemesSection(): JSX.Element {
           Started with --safe-theme: showing the original look for this run. Your theme choice below is kept.
         </p>
       )}
+
+      <HelperNotice kind="utility" />
 
       <SettingGroup>
         <ThemeDescribe

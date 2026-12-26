@@ -29,6 +29,18 @@ unless a background task is still in flight (below).
 Only the bottom fifteen non-blank lines are scanned, because that is where the furniture lives and
 everything above it is conversation.
 
+**Whether a question is open has one answer**, the screen profile's `waiting`
+(`ScreenProfile.explain`, `src/shared/screenProfiles.ts`). The dot, the chat's question card, Regent's prompt notes and
+every message typed into a terminal (`refuseOverQuestion` in `src/main/terminals/openQuestion.ts`: the message box,
+scheduled messages, auto continue, the note after an update) read it, and nothing keeps a second reading.
+The words alone do not decide it, since a reply can say or quote them. A question takes the place of
+the agent's message box, so with a message box drawn, what is above it is conversation and what is in it is being typed
+(`questionPart` in `src/shared/claudeMessageBox.ts`, `composerEnd` in `src/shared/antigravityScreen.ts`). Enter answers
+an open question, so a screen that cannot tell counts as one: no message box, a choice's keys under it, or a choice
+Claude drew right above it. For an agent whose questions Apiary may not all know (Codex), `takesMessage` also has to
+see its message box before anything is typed. `tests/unit/questionOnScreen.test.ts` holds every recorded question, open and quoted, to
+all three readers.
+
 **Do not add a "looks like a question" heuristic back.** That was the bug, twice.
 
 **The tests for this are recordings, not inventions.** `scripts/capture-activity-fixtures.mjs`

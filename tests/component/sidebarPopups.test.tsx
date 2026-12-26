@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser'
 import { renderApp } from './renderApp'
 import { nextFrames, sidebarSession, sessionRow, mouse, stays, until } from './helpers'
 import { FIXTURE_SESSIONS } from './fakeApiary'
+import { must } from './must'
 
 /** The row wrapper holding a session — where its hover-only action buttons live. */
 async function rowWrap(title: string): Promise<HTMLElement> {
@@ -35,6 +36,50 @@ describe('sidebarPopups', () => {
     await mouse.move(900, 700, 10)
     await until(() => page.getByTestId('layout-picker').elements().length === 0)
     expect(page.getByTestId('layout-picker').elements()).toHaveLength(0)
+  })
+
+  it.each(['before it opened', 'as it closed'])('a layout picker opened with a click and put away with Escape stays away, though the tabs scrolled %s', async (when) => {
+    const pickers = (): number => page.getByTestId('layout-picker').elements().length
+    // What bringing a tab into view does: a scroll asks, once settled, for whatever is under the pointer.
+    const scroll = (): void => { document.dispatchEvent(new Event('scroll')) }
+    await renderApp()
+    await userEvent.click(await sessionRow('Fix CSV export bug'))
+    await userEvent.hover(page.getByTestId('session-tab'))
+    const button = page.getByTestId('session-tab-layout')
+    await userEvent.hover(button)
+    if (when === 'before it opened') scroll()
+    await userEvent.click(button)
+    await until(() => pickers() === 1)
+    await userEvent.keyboard('{Escape}')
+    await until(() => pickers() === 0)
+    if (when === 'as it closed') scroll()
+    // Past the check that follows a settled scroll.
+    await stays(() => pickers() === 0, 2 * HOVER_DELAY_MS + 300, 'the picker to stay closed')
+  })
+
+  /** Hovers the folder's row, and slides the whole tree down the moment the pointer is on it, as a session joining Active does. */
+  async function hoverAsTheTreeSlides(by: number): Promise<void> {
+    const row = must([...document.querySelectorAll<HTMLElement>('.project-row-wrap')].find((r) => r.textContent.includes('work-a')))
+    const tree = must(row.closest<HTMLElement>('[role="tree"]'))
+    row.addEventListener('mouseenter', () => { tree.style.marginTop = `${String(by)}px` }, { once: true })
+    const r = row.getBoundingClientRect()
+    await mouse.move(r.x + r.width / 2, r.y + r.height / 2)
+  }
+  const folderCards = (): number => page.getByTestId('folder-hover-card').elements().length
+
+  it('no card opens for a row the pointer has left, though the row moved while the pointer was on it', async () => {
+    await renderApp()
+    await hoverAsTheTreeSlides(6)
+    await mouse.move(900, 700, 4)
+    // On a slow machine it may have opened before the pointer left.
+    await until(() => folderCards() === 0)
+    await stays(() => folderCards() === 0, 2 * HOVER_DELAY_MS, 'no card')
+  })
+
+  it('a row that slides from under a pointer that rests still shows its card', async () => {
+    await renderApp()
+    await hoverAsTheTreeSlides(60)
+    await expect.poll(folderCards).toBe(1)
   })
 
   it('the row hover card gives way to the layout picker rather than overlapping it', async () => {

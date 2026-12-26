@@ -71,6 +71,14 @@ describe('UI: scheduled messages', () => {
     })
   })
 
+  it('the chip, held back by a question, alone and with a long message', async () => {
+    const held = { ...scheduled(ID_A, 'Please carry on with the CSV exporter fix where you stopped', -5), waitingFor: 'answer' as const }
+    await renderApp({ settings: { transcriptChat: true }, schedules: { messages: [held] } })
+    await openChat()
+    await until(() => q('schedule-chip') !== null)
+    await reviewUi('schedule chip waiting for an answer', { widths: [620, 1000] })
+  })
+
   it('the chip, two schedules, with notices above it', async () => {
     const notices: ScheduleNotice[] = [
       { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', sessionId: asSessionId(STD.csv.id), text: 'continue', at: Date.now() - 30 * MINUTE, ok: true, whileClosed: true, detail: null },

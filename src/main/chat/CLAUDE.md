@@ -7,15 +7,22 @@ message sent mid-turn, subagent messages) are in [`src/main/CLAUDE.md`](../CLAUD
 
 ## What lives here
 
-- `chatService.ts`: `ChatService`. Decides whether and how a chat starts (take-over, folder check,
-  permission default), the actions, `terminalBusy`, `reload` (start the session's claude again for
-  new MCP servers) and `/clear` adoption.
+- `chatService.ts`: `ChatService`, what the rest of main asks: the actions, `terminalBusy`, `reload` (start the
+  session's claude again for new MCP servers), going to a terminal, and who hears a state.
+- `chatStarts.ts`: `ChatStarts`. Whether and how a chat starts, existing, new or a fork: take-over, folder check, permission default.
+- `chatAdoptions.ts`: the sessions chats made (`/clear`, a fork, an agent's own id) become part of the library.
 - `chatDelivery.ts`: `ChatDelivery`, per-window delivery, the lifecycle announcements and pruning of exited chats.
 - `chatManager.ts`: `ChatManager`. The chats by session id, each a `ChatEngine` its provider opened
   ([`src/main/providers/`](../providers/CLAUDE.md)). Holds processes; decides nothing.
 - `chatLaunch.ts`: what a chat of a given provider is started with (model, account, mode, playbooks).
 - `chatRestart.ts`: `restartChatOn`, a running chat started again on the same conversation.
 - `liveSessions.ts`: which terminals and accounts are in use.
+- `surfaceClaims.ts`: which surface a session is being opened on. Every start, restart and respawn runs inside
+  `claims.during`, taken before its first wait, so a chat and a terminal never both start on one session.
+- `sessionInUse.ts`: whether a conversation is open or working, and the sentence that says so. Removing a
+  session (`ChatService.keptBy`), erasing and the retention sweep (`ChatService.inUse`) all ask it; do not ask it another way.
+  Where nobody can tell, a person is asked (Remove anyway, Move anyway); what runs with nobody there is refused, with the cause.
+  Remove and Erase end a chat that only waits (`endIdleChat`); the sweep never ends one.
 - `claudeChat.ts`, `claudeHandover.ts`: Claude's `ProviderChat` and its note for another agent.
 - `chatSession.ts`: `ChatSession`, Claude's `ChatEngine`. One chat: what claude prints to `ChatState`, actions to lines for it.
 - `claudeProcess.ts`: `ClaudeProcess`, the one owner of a long-lived stream-json `claude`, under chats and
@@ -25,9 +32,9 @@ message sent mid-turn, subagent messages) are in [`src/main/CLAUDE.md`](../CLAUD
   resident does not), stay with the owner.
 - `protocol.ts`: the stream-json protocol, pure. Read its header before changing anything.
 - `rateLimits.ts`: `rateLimitsOf`, the account's limits from the `rate_limit_event` claude prints each turn;
-  `ClaudeProcess` reads them, and `ChatManager` and `ResidentChat` hand them on (`onLimits`) to the Claude usage item's `UsageFeed.reported`.
+  `ClaudeProcess` reads them, and `ChatManager` and `ResidentChat` hand them on (`onLimits`) to the Claude usage item's `UsageFeed.reported`. `LimitedTurn` is why a turn a limit stopped ends as `quota`.
 - `mcpProtocol.ts`: the MCP control requests behind the `/mcp` card (`ChatSession.mcp`), pure.
-- `openElsewhere.ts`: `SessionOpenElsewhereError`, thrown when a claude Apiary did not start has the session.
+- `openElsewhere.ts`: `refuseElsewhere`, which throws `SessionOpenElsewhereError` when a program Apiary did not start has the session, any agent's.
 - `aside.ts`: a `/btw` question, answered by a one-shot claude apart from the session.
 - `startMode.ts`: `chatStartMode`, the permission mode a chat starts in.
 
@@ -38,13 +45,15 @@ message sent mid-turn, subagent messages) are in [`src/main/CLAUDE.md`](../CLAUD
   with `npm run new -- ipc <name>`; add a command in `src/renderer/state/chatStore.ts`.
 - **A new thing to read from claude's output**: extend `reduce` in `protocol.ts` and the fields of
   `ChatState` in `shared/domain/chat.ts`. Measure the real output first and put the claude version in
-  the comment, as the existing cases do. Unknown lines must leave the state as it was.
+  the comment, as the existing cases do. Unknown lines must leave the state as it was; a turn
+  of nothing else says so at its end (`unreadTurn.ts`, whose list names every kind of line that is known and unused).
 - **A session's launch policy (investigations) applies on every start, fresh or resumed.**
-  `ChatService` asks `deps.launchPolicy(sessionId)` in `start`, `startNew` and `restartChat`, and
+  `ChatStarts` asks `deps.launchPolicy(sessionId)` in `start`, `startNew` and `startFork`, `restartChatOn` too, and
   `TerminalService` asks it in `respawn`, `resume` and fork (so a terminal-mode `reload` is covered).
   The policy (`LaunchPolicy`, `pty/resumeCommand.ts`) gives `--disallowedTools`, `--settings` (the
-  shell guard hook), `env` merged after the account's, and a permission mode that never skips prompts
-  (`restrictedMode`). A new start path asks the policy too.
+  shell guard hook), `env` merged after the account's, and a permission mode that asks: Manual
+  or Plan only, whatever was chosen in Settings or picked (`restrictedMode`; `ChatManager` holds every start and
+  `setPermissionMode` to it, and a card's "Always allow" cannot change it: `withoutModeChange`). A new start path asks the policy too.
 - **`[From Regent]` is added in one place, `SessionDriver`**, and a person's text has a leading one
   neutralised (`neutraliseFromRegent`) in the `chatSend`, `sendPrompt` and `ptyWrite` handlers.
 - **Starting the process**: only `new ClaudeProcess` (the `one-claude-process` rule in `.dependency-cruiser.cjs`).
@@ -75,14 +84,15 @@ message sent mid-turn, subagent messages) are in [`src/main/CLAUDE.md`](../CLAUD
 - **A failed start must still end the chat.** `ClaudeProcess.exited` settles on spawn errors too; without
   that, `stopAll` hangs and the app cannot quit. A stdin write after exit is swallowed by a listener.
 - **Two `claude`s on one session corrupt the file.** Stop the terminal before a chat starts and the
-  chat before a terminal resumes. `start` and `resumeInTerminal` refuse a session a claude outside
-  Apiary has open (`deps.elsewhere`, from `claude/live/liveSessionDetector.ts`), before anything of
-  Apiary's own is stopped. Only a person's "Open anyway" passes it (`anyway`), and then only that
-  person's own sends (`person`) keep passing. A failed look refuses nothing. A new start path on an
+  chat before a terminal resumes. `start` and `resumeInTerminal` refuse a session a program outside
+  Apiary has open, or one the person runs by hand in a shell tab (`deps.running`, `providers/runningSessions.ts`), before
+  anything of Apiary's own is stopped. Only a person's "Open anyway" passes it (`anyway`), and then only that
+  person's own sends (`person`) keep passing. Any program with an agent's name can look like one, so that way out
+  has to hold for a chat and a terminal alike. A failed look refuses nothing. `TerminalService` does not ask. A new start path on an
   existing session goes through one of these two.
 - **`exited` can come before the process has gone** (agy, up to 3 s when it ignores SIGTERM; claude never).
   `ChatManager.ended` waits for it, and a start on an existing session asks that last. Nothing starts after
-  `stopAll`, which also aborts a `create` under way (`tests/integration/providers/agyProcesses.test.ts`).
+  `stopAll`, which also aborts a `create` under way (`tests/conformance/cases/processes.ts`).
 - **A `/clear` changes the session id mid-chat.** The manager re-files the chat; both keys receive
   the state until the tab follows. Mint the new id once, after the UUID check, with `asSessionId`.
 - **A turn can start with nothing sent** (a background task finished), so busy starts at the first
@@ -101,7 +111,13 @@ message sent mid-turn, subagent messages) are in [`src/main/CLAUDE.md`](../CLAUD
   that the guard cancels, so `windowLifetimeWatcher` listens to `did-navigate`, not
   `did-start-navigation`, or the chat stops reaching the window
   ([windows and tabs](../../../docs/architecture/windows-and-tabs.md)).
-- **An exited chat nobody shows is forgotten**, so its error text is gone when a tab opens later.
+- **An exited chat nobody shows is forgotten**, so its error text is gone when a tab opens later; not while it
+  still holds a queued message, which exists nowhere else until Apiary quits.
+- **A message left when a chat ends says what became of it** (`QueuedMessage.left`, set at the exit). `unsent`: the
+  program never got it, and `ChatManager.start` sends it before anything else. `unsure`: it was written to a claude
+  that ran, so it is shown beside the next chat's own and only the person sends it again. An engine that speaks
+  `NormalizedChatEvent` says `taken` before it hands a message over, never after, or it is sent twice
+  (`tests/conformance/cases/failure.ts`).
 - **The default mode is `auto`** unless Claude Code's own settings pick one
   ([ADR-0017](../../../docs/adr/0017-chat-defaults-to-auto-permission-mode.md)).
 

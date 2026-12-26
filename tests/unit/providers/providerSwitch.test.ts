@@ -2,9 +2,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { asPtyId, asSessionId, type ProviderId, type SessionId } from '@shared/domain/ids'
+import { asPtyId, asSessionId, PROVIDER_IDS, type ProviderId, type SessionId } from '@shared/domain/ids'
 import { emptyChatState, type ChatState } from '@shared/domain/chat'
-import { PROVIDER_CAPABILITIES, type ProviderReadiness, type ProviderSwitch } from '@shared/domain/provider'
+import type { ProviderReadiness, ProviderSwitch } from '@shared/domain/provider'
+import { PROVIDERS } from '@shared/providers'
 import { createClaudeHandover } from '../../../src/main/chat/claudeHandover'
 import { HandoverError, type HandoverWriter, type ProviderAdapter } from '../../../src/main/providers/types'
 import { CLOSING_LINE } from '../../../src/main/sessions/handover'
@@ -49,7 +50,7 @@ function world(w: World = {}) {
   const off = new Set(w.off ?? [])
   const adapter = (id: ProviderId): ProviderAdapter => ({
     id, chat: {}, handover: id === 'claude' ? (w.writer === undefined ? writes('CLAUDE-NOTE') : w.writer) : null,
-    capabilities: PROVIDER_CAPABILITIES[id],
+    capabilities: PROVIDERS[id].capabilities,
   } as Partial<ProviderAdapter> as ProviderAdapter)
   const deps: ProviderSwitchDeps = {
     registry: {
@@ -59,8 +60,8 @@ function world(w: World = {}) {
       requireEnabled: (id) => { if (off.has(id)) throw new Error(`${id} is switched off`) },
       state: () => ({
         defaultProvider: 'claude',
-        providers: (['claude', 'antigravity', 'codex'] as const).map((id) => ({
-          id, enabled: !off.has(id), readiness: w.readiness?.[id] ?? 'ready', version: null, capabilities: PROVIDER_CAPABILITIES[id], models: null,
+        providers: PROVIDER_IDS.map((id) => ({
+          id, enabled: !off.has(id), readiness: w.readiness?.[id] ?? 'ready', version: null, capabilities: PROVIDERS[id].capabilities, models: null,
         })),
       }),
     },
@@ -221,6 +222,7 @@ describe('switching', () => {
   it.each([
     ['not found', { readiness: { antigravity: 'not-found' as const } }, to()],
     ['switched off', { off: ['antigravity' as const] }, to()],
+    ['too old', { readiness: { antigravity: 'too-old' as const } }, to()],
     ['receiver', {}, to({ agreedRecipient: 'claude' })],
     ['already', {}, to({ provider: 'claude', agreedRecipient: 'claude' })],
   ])('refuses before anything starts: %s', async (_name, w: World, request) => {
@@ -252,8 +254,8 @@ describe('switching', () => {
   it.each([
     ['an error', { error: 'quota exhausted' }, 'quota exhausted'],
     ['an exit', { status: 'exited' as const, error: 'agy ended' }, 'agy ended'],
-    ['a quota ending', { ended: { reason: 'quota' as const, error: null } }, 'The usage limit is reached'],
-    ['Claude’s limit line', { live: [{ uuid: 'l', role: 'assistant' as const, timestampMs: 0, isSidechain: false, blocks: [{ type: 'text' as const, text: "You've hit your 5-hour limit · resets 3pm" }] }] }, "You've hit your 5-hour limit · resets 3pm"],
+    ['a quota ending', { ended: { reason: 'quota' as const, error: null, resetsAtMs: null } }, 'The usage limit is reached'],
+    ['a failed ending', { ended: { reason: 'failed' as const, error: 'NOT_FOUND (code 404)', resetsAtMs: null } }, 'NOT_FOUND (code 404)'],
   ])('a refused note comes back unsent: %s', async (_name, answer: Partial<ChatState>, error) => {
     const h = world({ answer })
     expect(await h.service.switchProvider(OLD, to())).toMatchObject({ unsentNote: 'THE NOTE', error, session: { sessionId: NEW } })
@@ -263,6 +265,12 @@ describe('switching', () => {
     const h = world()
     h.deps.send = () => { throw new Error('no chat') }
     expect(await h.service.switchProvider(OLD, to())).toMatchObject({ unsentNote: 'THE NOTE', error: 'no chat' })
+  })
+
+  it('a reply that only quotes a limit still took the note', async () => {
+    const live: ChatState['live'] = [{ uuid: 'l', role: 'assistant', timestampMs: 0, isSidechain: false, blocks: [{ type: 'text', text: "You've hit your 5-hour limit · resets 3pm" }] }]
+    const h = world({ answer: { live, ended: { reason: 'done', error: null, resetsAtMs: null } } })
+    expect(await h.service.switchProvider(OLD, to())).toMatchObject({ unsentNote: null, error: null })
   })
 
   it('waits no longer than 10 s for the note to be taken', async () => {

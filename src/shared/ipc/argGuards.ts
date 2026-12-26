@@ -4,8 +4,8 @@ import { isTerminalRef, type PtyId, type SessionId, type TerminalRef } from '../
 import type { ReportedTab } from '../domain/tabs'
 import { isGitTarget, type GitTarget } from '../domain/git'
 import {
-  isChatDecision, isChatEffort, isChatModel, isChatPermissionMode,
-  type AsideTurn, type ChatDecision, type ChatEffort, type ChatModel, type ChatPermissionMode,
+  isChatDecision, isChatPermissionMode, isEffortId, isModelId,
+  type AsideTurn, type ChatDecision, type ChatModel, type ChatPermissionMode, type EffortId,
 } from '../domain/chat'
 import { isResidentKindId, type ResidentKindId } from '../domain/residents'
 import { isTicketAction, type TicketAction } from '../domain/residentTickets'
@@ -31,19 +31,19 @@ export const residentTextArg: Guard<string> = (v): v is string => typeof v === '
 export const residentTokenArg: Guard<string> = (v): v is string => typeof v === 'string' && /^[\w.:-]{1,200}$/.test(v)
 export const ticketActionArg: Guard<TicketAction> = isTicketAction
 
-export type ChatStartOptions = { takeOver: boolean; model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: ChatEffort }
+export type ChatStartOptions = { takeOver: boolean; model?: ChatModel; permissionMode?: ChatPermissionMode; effort?: EffortId }
 export const chatStartOptions: Guard<ChatStartOptions> = (v): v is ChatStartOptions => {
   if (v === null || typeof v !== 'object') return false
   const o = v as Record<string, unknown>
   return typeof o.takeOver === 'boolean'
-    && (o.model === undefined || isChatModel(o.model))
+    && (o.model === undefined || isModelId(o.model))
     && (o.permissionMode === undefined || isChatPermissionMode(o.permissionMode))
-    && (o.effort === undefined || isChatEffort(o.effort))
+    && (o.effort === undefined || isEffortId(o.effort))
 }
 export const chatDecisionArg: Guard<ChatDecision> = isChatDecision
-export const chatModelArg: Guard<ChatModel> = isChatModel
+export const chatModelArg: Guard<ChatModel> = isModelId
 export const chatModeArg: Guard<ChatPermissionMode> = isChatPermissionMode
-export const chatEffortArg: Guard<ChatEffort> = isChatEffort
+export const chatEffortArg: Guard<EffortId> = isEffortId
 
 export const point: Guard<{ x: number; y: number }> = (v): v is { x: number; y: number } =>
   typeof v === 'object' && v !== null

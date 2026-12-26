@@ -346,7 +346,7 @@ const scenarios: Record<string, () => Promise<unknown>> = {
         await sleep(1000)
         out[name] = { killResult: result, ownGroupToolSurvived: own.some(aliveSafe), sameGroupToolSurvived: same.some(aliveSafe) }
       }
-      const chat = spawnLoginShell({ command: { bin: 'node', flags: ['-e', `const cp=require('child_process');cp.spawn('sleep',['${nth(markers, 4)}'],{detached:true,stdio:'ignore'}).unref();cp.spawn('sleep',['${nth(markers, 5)}'],{stdio:'ignore'});setInterval(()=>{},1000)`], positional: [] }, cwd: BENCH, detached: true, stdin: 'ignore', isolate: { isolation: unscopedIsolation(), owner: { kind: 'chat', ref: 'bench' } } })
+      const chat = spawnLoginShell({ command: { bin: 'node', flags: ['-e', `const cp=require('child_process');cp.spawn('sleep',['${nth(markers, 4)}'],{detached:true,stdio:'ignore'}).unref();cp.spawn('sleep',['${nth(markers, 5)}'],{stdio:'ignore'});setInterval(()=>{},1000)`], positional: [] }, cwd: BENCH, detached: true, stdin: 'ignore', envRules: null, isolate: { isolation: unscopedIsolation(), owner: { kind: 'chat', ref: 'bench' } } })
       await sleep(2500)
       const own = watch(nth(markers, 4)), same = watch(nth(markers, 5))
       await chat.stop(1500); await sleep(1000)

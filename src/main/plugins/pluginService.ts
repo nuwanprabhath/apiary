@@ -1,47 +1,23 @@
-import type { ProviderId, TerminalRef } from '@shared/domain/ids'
-import type { AntigravityUsagePluginDeps } from '../statusBar/antigravityUsage/plugin'
+import type { TerminalRef } from '@shared/domain/ids'
 import type { StatusBarItem, StatusBarPanel } from '@shared/domain/statusBar'
 import type { GitService } from '../git/gitService'
 import type { SessionResolver } from '../sessions/sessionResolver'
-import { BUILTIN_STATUS_BAR_PLUGINS } from '../statusBar/builtin'
-import type { RemoteClientsFeed } from '../statusBar/remoteClients'
+import { builtinStatusBarPlugins, type BuiltinStatusBarDeps } from '../statusBar/builtin'
 import type { StatusBarRegistry } from '../statusBar/registry'
-import { ConsentStore, memoryConsentStorage, type ConsentStorage } from '../statusBar/claudeUsage/consent'
-import type { UsageAccounts } from '../statusBar/claudeUsage/plugin'
-import { usageStandIn } from '../statusBar/claudeUsage/standIn'
-import { UsageFeed } from '../statusBar/claudeUsage/usageFeed'
 import { BUILTIN_PLUGINS } from './builtin'
 import type { PrivacyGate } from '../privacy/privacyGate'
 import type { PluginRegistry } from './registry'
 import type { PluginBarItem, PluginSettingValues } from './types'
 
-interface BuiltinPluginConfig {
+interface BuiltinPluginConfig extends BuiltinStatusBarDeps {
   /** Which plugins are switched on, by plugin id (`settings.plugins`). */
   enabled: Record<string, boolean> | undefined
   /** Each plugin's own settings, by plugin id (`settings.pluginSettings`). */
   settings: Record<string, PluginSettingValues> | undefined
   /** Path to `glab`, for anyone whose install is not on PATH (and for tests). */
   glabPath: string | undefined
-  /** Claude Code's config root, for the usage plugin. */
-  configRoot: string
-  /** Whether the usage plugin may read the macOS Keychain (never against a test fixture's root). */
-  useKeychain: boolean
-  /** The Claude accounts the usage meter follows; null where there are none (a test harness). */
-  accounts: UsageAccounts | null
-  /** Where the usage plugin's consent answer is remembered. Omitted: in memory, asked each launch. */
-  consent?: ConsentStorage
-  /** Test-only: what the usage plugin reads and fetches instead of the real sign-in and endpoint. */
-  fakeUsage?: string
-  /** Remembers that a plugin was switched off by the user's own answer (a declined consent), so it
-   *  stays off at the next launch. Omitted: only this run. */
-  persistEnabled?: (pluginId: string, enabled: boolean) => void
-  /** Who is connected over remote access, for the status bar. */
-  remoteClients?: RemoteClientsFeed
-  /** What the GitLab plugin asks before it looks a branch up. Omitted in a test without settings. */
+  /** What the merge-request plugin asks before it sends anything. Omitted in a test without settings. */
   privacyGate?: PrivacyGate
-  /** A status-bar plugin of a provider that cannot be switched on is not registered, so Settings does not list it. */
-  providerSelectable: (id: ProviderId) => boolean
-  antigravityUsage: AntigravityUsagePluginDeps
 }
 
 export interface PluginServiceDeps {
@@ -67,16 +43,12 @@ export class PluginService {
   private readonly statusBar: StatusBarRegistry
   private readonly resolver: SessionResolver
   private readonly git: GitService
-  private readonly persistEnabled: (pluginId: string, enabled: boolean) => void
-  /** The limits the usage plugin last fetched, for code that must not fetch them (the residents' usage pause). */
-  readonly usage = new UsageFeed()
 
   constructor(deps: PluginServiceDeps) {
     this.plugins = deps.plugins
     this.statusBar = deps.statusBar
     this.resolver = deps.resolver
     this.git = deps.git
-    this.persistEnabled = deps.builtins?.persistEnabled ?? (() => {})
     const config = deps.builtins
     if (config === undefined) return
     // What the user has set wins over the plugin's own `defaultEnabled`.
@@ -84,19 +56,7 @@ export class PluginService {
       const plugin = factory({ glabPath: config.glabPath, allowed: () => config.privacyGate?.allows('gitlabLookups') ?? true })
       this.plugins.register(plugin, config.enabled?.[plugin.id] ?? plugin.defaultEnabled ?? true)
     }
-    for (const factory of BUILTIN_STATUS_BAR_PLUGINS) {
-      const plugin = factory({
-        configRoot: config.configRoot,
-        useKeychain: config.fakeUsage !== undefined || config.useKeychain,
-        ...(config.fakeUsage !== undefined ? usageStandIn(config.fakeUsage) : {}),
-        accounts: config.accounts,
-        consent: new ConsentStore(config.fakeUsage !== undefined ? memoryConsentStorage('granted') : config.consent ?? memoryConsentStorage()),
-        remoteClients: config.remoteClients,
-        feed: this.usage,
-        antigravityUsage: config.antigravityUsage,
-      })
-      // Claude can always be switched on; its meter is never left out.
-      if (plugin.provider !== undefined && plugin.provider !== 'claude' && !config.providerSelectable(plugin.provider)) continue
+    for (const plugin of builtinStatusBarPlugins(config)) {
       this.statusBar.register(plugin, config.enabled?.[plugin.id] ?? plugin.defaultEnabled ?? true)
     }
     for (const [id, values] of Object.entries(config.settings ?? {})) this.setSettings(id, values)
@@ -150,17 +110,6 @@ export class PluginService {
 
   async statusBarRefresh(pluginId: string): Promise<void> {
     return this.statusBar.refresh(pluginId)
-  }
-
-  /**
-   * The user's answer to a status-bar plugin's consent prompt. Declining switches the plugin off
-   * and remembers that it is off; the plugin asks again only if the user turns it back on.
-   */
-  statusBarConsent(pluginId: string, allow: boolean): void {
-    if (!this.statusBar.answerConsent(pluginId, allow)) return
-    if (allow) return
-    this.statusBar.setEnabled(pluginId, false)
-    this.persistEnabled(pluginId, false)
   }
 
   async statusBarPanel(pluginId: string, itemId: string): Promise<StatusBarPanel | null> {

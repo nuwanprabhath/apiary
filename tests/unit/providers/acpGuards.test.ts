@@ -9,7 +9,7 @@ describe('readMessage', () => {
     expect(read({ jsonrpc: '2.0', method: 'm' })).toEqual({ kind: 'notification', method: 'm', params: undefined })
     expect(read({ jsonrpc: '2.0', id: 1, result: null })).toEqual({ kind: 'result', id: 1, result: null })
     expect(read({ jsonrpc: '2.0', id: 1, error: { code: -32002, message: 'gone', data: 'x' } }))
-      .toEqual({ kind: 'error', id: 1, code: -32002, message: 'gone' })
+      .toEqual({ kind: 'error', id: 1, code: -32002, message: 'gone', data: 'x' })
   })
 
   it.each([

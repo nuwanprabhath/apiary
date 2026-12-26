@@ -1,7 +1,8 @@
-import type { PtyId } from '@shared/domain/ids'
+import { asPtyId, type PtyId } from '@shared/domain/ids'
 import { useCallback, useEffect } from 'react'
 import type { NewSessionInfo, ProjectNode, SessionNode } from '@shared/types'
 import { findSessionById } from '@shared/treeWalk'
+import { useOpensInChat } from '../../state/agentSettings'
 import { onceListed } from '../../state/sessionArrival'
 import { treeStore } from '../../state/treeStore'
 import { fireAndForget } from '../../ui/fireAndForget'
@@ -15,6 +16,7 @@ export function usePendingSessions(): {
   setPendingTitle: (ptyId: PtyId, title: string) => void
 } {
   const dispatch = useWorkspaceDispatch()
+  const opensInChat = useOpensInChat()
 
   const addPending = useCallback((
     info: NewSessionInfo,
@@ -26,7 +28,15 @@ export function usePendingSessions(): {
     const id = info.sessionId
     if (id === null) { dispatch({ type: 'pending/add', info, nodes, ...opts }); opened?.(); return }
     // The session is known already, so there is no new one to look out for: its tab opens as soon as it is listed.
-    const open = (session: SessionNode): void => { dispatch({ type: 'session/open', session, split: false }); opened?.() }
+    const open = (session: SessionNode): void => {
+      dispatch({ type: 'session/open', session, split: false })
+      // Under its session's own id it is that session's terminal, and nobody has said a word in it yet.
+      if (info.ptyId === asPtyId(id)) {
+        dispatch({ type: 'resumed/add', key: id })
+        dispatch({ type: 'tab/showView', key: id, view: 'terminal' })
+      }
+      opened?.()
+    }
     const session = findSessionById(nodes, id)
     if (session !== null) open(session)
     else onceListed(id, open)
@@ -37,8 +47,8 @@ export function usePendingSessions(): {
   useEffect(() => onNewSessionStarted((info) => {
     // Fires once per session main already started, with no retry on the next treeChanged, so a
     // failure drops the tab of a running pty: worth finding in the log.
-    fireAndForget(treeStore.current().then((nodes) => { addPending(info, nodes) }), 'tabs')
-  }), [addPending])
+    fireAndForget(treeStore.current().then((nodes) => { addPending(info, nodes, { inChat: opensInChat(info.provider) }) }), 'tabs')
+  }), [addPending, opensInChat])
 
   // The rename is held in memory (PendingSession.titleOverride) until a real id exists.
   const setPendingTitle = useCallback((ptyId: PtyId, title: string) => {

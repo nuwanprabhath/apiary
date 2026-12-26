@@ -7,7 +7,8 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PROVIDER_IDS, asSessionId, type ProviderId } from '@shared/domain/ids'
-import { PROVIDER_CAPABILITIES, type SessionStart } from '@shared/domain/provider'
+import type { SessionStart } from '@shared/domain/provider'
+import { PROVIDERS } from '@shared/providers'
 import { DEFAULT_PROVIDER_PREFS } from '@shared/settings/providers'
 import { ProviderRegistry } from '../../../src/main/providers/registry'
 import type { ProviderAdapter, TerminalRequest } from '../../../src/main/providers/types'
@@ -21,6 +22,7 @@ import { stubAccounts } from '../../fixtures/launchAccounts'
 import { claudeAdapterStub } from '../../fixtures/claudeAdapterStub'
 
 const SID = '11111111-1111-4111-8111-111111111111'
+const FORKED = asSessionId('22222222-2222-4222-8222-222222222222')
 const worktrees = new WorktreeResolver({ exec: async () => { throw new Error('not a git repository') } })
 
 let dir = ''
@@ -31,10 +33,11 @@ function registry(sessionsAre: ProviderId = 'claude', on: ProviderId[] = ['antig
   const launched = vi.fn<(id: ProviderId, request: TerminalRequest) => void>()
   const adapters = Object.fromEntries(PROVIDER_IDS.map((id) => [id, {
     id,
-    capabilities: PROVIDER_CAPABILITIES[id],
+    capabilities: PROVIDERS[id].capabilities,
     accounts: id === 'claude' ? {} : null,
     launch: {
-      heldElsewhere: async () => false,
+      namesSession: id === 'opencode',
+      newSession: () => (id === 'opencode' ? asSessionId(SID) : null),
       terminal: (request: TerminalRequest) => {
         launched(id, request)
         if (id === 'claude') return claudeAdapterStub().launch?.terminal(request)
@@ -42,10 +45,10 @@ function registry(sessionsAre: ProviderId = 'claude', on: ProviderId[] = ['antig
       },
     },
   } as unknown as ProviderAdapter])) as Record<ProviderId, ProviderAdapter>
-  const prefs = { ...DEFAULT_PROVIDER_PREFS, antigravity: { enabled: on.includes('antigravity'), binary: null, defaultModel: null } }
+  const prefs = { ...DEFAULT_PROVIDER_PREFS, antigravity: { enabled: on.includes('antigravity'), binary: null, defaultModel: null }, opencode: { enabled: on.includes('opencode'), binary: null, defaultModel: null } }
   const providers = new ProviderRegistry({
     adapters,
-    settings: () => ({ claudeBin: null, providers: prefs, defaultProvider: 'claude' }),
+    settings: () => ({ providers: prefs, providerOptions: {}, defaultProvider: 'claude' }),
     selectable: new Set(PROVIDER_IDS),
     providerOf: () => sessionsAre,
     changed: () => {},
@@ -53,9 +56,10 @@ function registry(sessionsAre: ProviderId = 'claude', on: ProviderId[] = ['antig
   return { providers, launched }
 }
 
-function terminals(sessionsAre: ProviderId = 'claude', over: { on?: ProviderId[]; inUse?: boolean } = {}) {
+function terminals(sessionsAre: ProviderId = 'claude', over: { on?: ProviderId[]; inUse?: boolean; opensInChat?: boolean } = {}) {
   const spawned: SpawnOptions[] = []
   const killed: string[] = []
+  const titles: [string, string][] = []
   const pty = {
     has: () => false,
     tuiProcesses: () => new Map(),
@@ -63,27 +67,31 @@ function terminals(sessionsAre: ProviderId = 'claude', over: { on?: ProviderId[]
     killAndWait: async (id: string) => { killed.push(id) },
     sizeOf: () => ({ cols: 80, rows: 24 }),
   } as unknown as PtyManager
+  const session: Record<string, unknown> = { sessionId: SID, cwd: dir, title: 'A title', firstPrompt: null }
   const store = {
-    getSession: () => ({ sessionId: SID, cwd: dir, title: 'A title' }),
+    getSession: () => session,
     getProject: () => null,
     setAutoImport: () => {},
+    setCustomTitle: (id: string, title: string) => { titles.push([id, title]) },
     syncProject: () => {},
     isRepoRootOfWorktree: () => false,
   } as unknown as SessionStore
   const conversations = {
     terminalStarting: vi.fn(),
+    terminalNamed: vi.fn(async () => {}),
     requireFree: vi.fn(async () => { if (over.inUse === true) throw new Error('open in another terminal') }),
     markUsedInTerminal: vi.fn(),
     terminalSession: () => null,
   }
   const startChat = vi.fn<TerminalServiceDeps['startChat']>(async (cwd, provider) => ({ ptyId: 'new:x' as never, cwd, label: 'chat', provider, sessionId: asSessionId(SID) }))
+  const forkChat = vi.fn<TerminalServiceDeps['forkChat']>(async () => FORKED)
   const { providers, launched } = registry(sessionsAre, over.on)
   const service = new TerminalService({
     pty, store, worktrees, resolver: new SessionResolver({ store, pty }), accounts: stubAccounts(), homeDir: dir,
     playbooks: { prepare: async () => ({ mcpConfigPath: '/playbooks.json', playbooks: true }) },
-    providers, conversations, startChat, chatOpening: () => false,
+    providers, conversations, opensInChat: () => over.opensInChat === true, startChat, forkChat, chatOpening: () => false,
   })
-  return { service, spawned, killed, launched, conversations, startChat }
+  return { service, spawned, killed, launched, conversations, startChat, forkChat, titles, providers, session }
 }
 
 /** What reaches the pty, without the fresh pty id each start mints. */
@@ -132,11 +140,31 @@ describe('starting another provider\'s session', () => {
     expect(spawned).toHaveLength(0)
   })
 
+  it('says a program is not there rather than open a terminal that closes at once', async () => {
+    const { service, spawned, providers } = terminals()
+    providers.report('antigravity', { readiness: 'not-found' })
+    vi.spyOn(providers, 'probe').mockResolvedValue()
+    await expect(service.newSessionInFolder(dir, { provider: 'antigravity' })).rejects.toThrow('Antigravity was not found')
+    expect(spawned).toHaveLength(0)
+  })
+
   it('starts a chat when asked for one, and no terminal', async () => {
     const { service, spawned, startChat } = terminals()
     await service.newSessionInFolder(dir, { surface: 'chat' })
     expect(startChat).toHaveBeenCalledWith(dir, 'claude')
     expect(spawned).toHaveLength(0)
+  })
+
+  it('starts a chat with no surface named, where Settings say so and no tab waits for a first message', async () => {
+    const start = async (provider: ProviderId, opensInChat: boolean, surface?: 'terminal') => {
+      const { service, spawned, startChat } = terminals('claude', { on: ['opencode', 'antigravity'], opensInChat })
+      await service.newSessionInFolder(dir, { provider, ...(surface === undefined ? {} : { surface }) })
+      return { chats: startChat.mock.calls.length, terminals: spawned.length }
+    }
+    expect(await start('opencode', true)).toEqual({ chats: 1, terminals: 0 })
+    expect(await start('opencode', false)).toEqual({ chats: 0, terminals: 1 })
+    expect(await start('opencode', true, 'terminal')).toEqual({ chats: 0, terminals: 1 })
+    expect(await start('antigravity', true)).toEqual({ chats: 0, terminals: 1 })
   })
 
   it('resumes through its adapter once the conversation is free', async () => {
@@ -167,6 +195,20 @@ describe('starting another provider\'s session', () => {
     await expect(service.forkSession(SID)).rejects.toThrow('cannot fork')
     expect(spawned).toHaveLength(0)
     expect(killed).toHaveLength(0)
+  })
+
+  it('forks one whose agent forks only in a chat as a chat, under a name of its own', async () => {
+    const { service, spawned, forkChat, titles } = terminals('opencode', { on: ['opencode'] })
+    await expect(service.forkSession(SID)).resolves.toMatchObject({ cwd: dir, provider: 'opencode', sessionId: FORKED, label: 'fork: A title' })
+    expect(forkChat).toHaveBeenCalledWith(SID)
+    expect(titles).toEqual([[FORKED, 'fork: A title']])
+    expect(spawned).toHaveLength(0)
+  })
+
+  it('names the fork of a session nobody named by what it was asked first', async () => {
+    const { service, session } = terminals('opencode', { on: ['opencode'] })
+    Object.assign(session, { title: null, firstPrompt: 'Check the CSV export' })
+    await expect(service.forkSession(SID)).resolves.toMatchObject({ label: 'fork: Check the CSV export' })
   })
 
   it('reloads it through its adapter', async () => {

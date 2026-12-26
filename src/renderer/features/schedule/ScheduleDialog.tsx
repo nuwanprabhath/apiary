@@ -7,7 +7,7 @@ import { focusAskedFor } from '../../ui/focusUnlessTyping'
 import {
   cancelSchedule, saveSchedule, suggestScheduleTime, useSchedules, type ScheduleDialogRequest,
 } from '../../state/scheduleStore'
-import { useProviderInfo } from '../../state/providersStore'
+import { useCapabilities } from '../../state/providersStore'
 import { useSecondsClock } from '../../state/secondsClock'
 import { treeStore } from '../../state/treeStore'
 import { dateField, fromFields, timeField, tomorrowNine, whenWords } from './scheduleTime'
@@ -42,7 +42,7 @@ export function ScheduleDialog({ request, onClose }: Props): JSX.Element {
   const [saving, setSaving] = useState(false)
   const { osJobs } = useSchedules()
   // An agent with no OS job to send for it, or a system with none at all, needs Apiary running.
-  const { schedule } = useProviderInfo(treeStore.findSessionById(request.sessionId)?.provider ?? 'claude').capabilities.sessions
+  const { schedule } = useCapabilities(treeStore.findSessionById(request.sessionId)?.provider ?? 'claude').sessions
   const openOnly = !osJobs || schedule === 'while-open'
   const now = useSecondsClock()
 

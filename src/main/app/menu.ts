@@ -14,7 +14,7 @@ export function buildMenu(
   onImport: () => void,
   onRefresh: () => void,
   onSettings: () => void,
-  onNewSessionInFolder: () => void,
+  newSession: MenuItemConstructorOptions,
   onNewWindow: () => void,
   onCheckForUpdates: () => void,
   onToggleSidebar: () => void = () => {},
@@ -54,7 +54,7 @@ export function buildMenu(
         { label: 'Open Remote Session', submenu: remoteSessionItems(remote.hosts, remote.onOpenHost, remote.onOtherHost, remote.onForgetHost) },
         { type: 'separator' },
         {
-          label: 'Import Claude Sessions...',
+          label: 'Import Sessions...',
           accelerator: 'CmdOrCtrl+I',
           click: onImport,
         },
@@ -64,12 +64,8 @@ export function buildMenu(
           click: onRefresh,
         },
         { type: 'separator' },
-        {
-          id: 'new-session-in-folder',
-          label: 'New Session in Folder...',
-          accelerator: 'CmdOrCtrl+Shift+N',
-          click: onNewSessionInFolder,
-        },
+        // One item, or a choice of agent (`newSessionItem`).
+        newSession,
         { type: 'separator' },
         {
           label: 'Settings...',

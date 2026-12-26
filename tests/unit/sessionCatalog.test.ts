@@ -26,7 +26,7 @@ interface Harness {
   scans: Array<() => void>
   passes: () => number
   setDisposed: () => void
-  live: Map<string, number>
+  live: Set<string>
   detects: () => number
   liveChanged: () => number
 }
@@ -37,7 +37,7 @@ function harness(opts: { failFirst?: boolean; liveMinIntervalMs?: number } = {})
   let disposed = false
   let detects = 0
   let liveChanged = 0
-  const live = new Map<string, number>()
+  const live = new Set<string>()
   const source = {
     id: 'claude',
     owns: () => false,
@@ -53,7 +53,7 @@ function harness(opts: { failFirst?: boolean; liveMinIntervalMs?: number } = {})
     store: fakeStore(),
     sources: [source],
     worktrees: new WorktreeResolver({ exec: async () => { throw new Error('no git in this test') } }),
-    detectLive: async () => { detects += 1; return new Map(live) },
+    detectLive: async () => { detects += 1; return new Set(live) },
     liveMinIntervalMs: opts.liveMinIntervalMs,
     onLiveChanged: () => { liveChanged += 1 },
     isDisposed: () => disposed,
@@ -140,7 +140,7 @@ describe('SessionCatalog live map', () => {
   it('is replaced wholesale at the end of a pass and read through isLive', async () => {
     const h = harness()
     expect(h.catalog.isLive('s1')).toBe(false)
-    h.live.set('s1', 4242)
+    h.live.add('s1')
     const p = h.catalog.refresh()
     await tick()
     must(h.scans[0])()
@@ -174,7 +174,7 @@ describe('SessionCatalog live-session detection is throttled (MAIN-1)', () => {
   it('a session that starts inside the window still turns live when the window ends, and the tree is told', async () => {
     const h = harness({ liveMinIntervalMs: 40 })
     await h.catalog.refresh({ paths: scoped })
-    h.live.set('11111111-1111-4111-8111-111111111111', 4242)
+    h.live.add('11111111-1111-4111-8111-111111111111')
     await h.catalog.refresh({ paths: scoped }) // inside the window: no scan yet
     expect(h.detects()).toBe(1)
     expect(h.catalog.isLive('11111111-1111-4111-8111-111111111111')).toBe(false)
@@ -216,7 +216,7 @@ describe('SessionCatalog scoped and full passes', () => {
     const catalog = new SessionCatalog({
       store, sources: [source],
       worktrees: new WorktreeResolver({ exec: async () => { throw new Error('no git') } }),
-      detectLive: async () => new Map(), isDisposed: () => false,
+      detectLive: async () => new Set(), isDisposed: () => false,
       updateSearchIndex: async (scope) => { updates.push(scope) },
     })
     return { catalog, removeMissing, updates }
@@ -278,7 +278,7 @@ describe('SessionCatalog over several sources', () => {
     const catalog = new SessionCatalog({
       store, sources: [source('claude', 3), source('antigravity', other.seen, other.fails)],
       worktrees: new WorktreeResolver({ exec: async () => { throw new Error('no git') } }),
-      detectLive: async () => new Map(), isDisposed: () => false, updateSearchIndex: async () => {},
+      detectLive: async () => new Set(), isDisposed: () => false, updateSearchIndex: async () => {},
     })
     return { catalog, pruned, read }
   }

@@ -1,13 +1,20 @@
-import type { ClaudeUsageDeps } from './plugin'
+import { parseRateLimits } from './limits'
+import type { UsageSource } from './usageCommand'
 
 /**
- * `APIARY_FAKE_USAGE` (test-only): the usage plugin shows this JSON, shaped like the usage
- * endpoint's answer, and nothing real is read or sent. The sign-in is a made-up string that only
- * this function's `fetchImpl` ever sees.
+ * `APIARY_FAKE_USAGE` (test-only): the usage plugin shows this JSON, shaped like the `rate_limits`
+ * of Claude Code's usage report, and no program is started.
  */
-export function usageStandIn(json: string): Pick<ClaudeUsageDeps, 'fetchImpl' | 'readKeychain'> {
+export function usageStandIn(json: string): UsageSource {
   return {
-    readKeychain: () => Promise.resolve(JSON.stringify({ claudeAiOauth: { accessToken: 'stand-in' } })),
-    fetchImpl: () => Promise.resolve(new Response(json, { status: 200, headers: { 'Content-Type': 'application/json' } })),
+    allowed: () => true,
+    found: () => true,
+    looked: () => true,
+    version: () => null,
+    onAllowedChanged: () => () => {},
+    read: async () => {
+      const limits = parseRateLimits(JSON.parse(json), Date.now())
+      return limits === null ? { kind: 'none', version: null } : { kind: 'limits', limits }
+    },
   }
 }

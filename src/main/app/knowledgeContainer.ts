@@ -92,7 +92,7 @@ export interface KnowledgeInputs extends KnowledgePaths {
 
 /** A session of Claude's, as far as its row says; a provider this version does not know is not. */
 const claudeOwn = (store: SessionStore, id: SessionId): boolean =>
-  (store.providers.providerOf(id) ?? 'claude') === 'claude' && !store.providers.isUnknownProvider(id)
+  (store.providers.providerOf(id) ?? 'claude') === 'claude'
 
 /**
  * The knowledge index's part of the composition root (`createServices` calls it). Nothing here

@@ -1,6 +1,6 @@
 import { terminalRef } from '@shared/domain/ids'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -26,7 +26,7 @@ import type { PtyManager } from '../../src/main/pty/ptyManager'
 const branchOps = {
   status: vi.fn(), listRefs: vi.fn(), checkoutBranch: vi.fn(), worktreeForBranch: vi.fn(), pull: vi.fn(),
   checkoutRemote: vi.fn(), checkoutDetached: vi.fn(), createBranch: vi.fn(), updateBranch: vi.fn(),
-  pullFastForward: vi.fn(), listWorktrees: vi.fn(), push: vi.fn(), merge: vi.fn(), fetch: vi.fn(),
+  pullFastForward: vi.fn(), listWorktrees: vi.fn(), listBranchNames: vi.fn(), addWorktree: vi.fn<() => Promise<void>>(), push: vi.fn(), merge: vi.fn(), fetch: vi.fn(),
 }
 
 /** A resolver whose `resolveShellCwd`/`requireFolder` always answer with a real, existing
@@ -142,5 +142,39 @@ describe('GitService', () => {
     expect(result.map((w) => w.path)).toEqual([otherDir])
     expect(resolver.isKnownWorktree(otherDir)).toBe(true)
     rmSync(otherDir, { recursive: true, force: true })
+  })
+
+  describe('createWorktree when `git worktree add` fails', () => {
+    const request = { name: 'ticket-1', branch: { kind: 'new' as const, branch: 'ticket-1' } }
+    const target = (): string => join(`${cwd}.worktrees`, 'ticket-1')
+
+    /** git fails; `made` says whether the folder is there, `listed` whether git lists it. */
+    function failing({ made, listed }: { made: boolean; listed: boolean }): void {
+      const main = { path: cwd, branch: 'main' }
+      vi.mocked(branchOps.listBranchNames).mockResolvedValue({ local: ['main'], remote: [] })
+      vi.mocked(branchOps.listWorktrees).mockResolvedValue([main])
+      vi.mocked(branchOps.addWorktree).mockImplementation(async () => {
+        if (made) mkdirSync(target(), { recursive: true })
+        if (listed) vi.mocked(branchOps.listWorktrees).mockResolvedValue([main, { path: target(), branch: 'ticket-1' }])
+        throw new Error('timed out after 600 s')
+      })
+    }
+
+    afterEach(() => { rmSync(`${cwd}.worktrees`, { recursive: true, force: true }) })
+
+    it('succeeds when the worktree was made all the same', async () => {
+      failing({ made: true, listed: true })
+      await expect(git.createWorktree(cwd, request)).resolves.toBe(target())
+    })
+
+    it('reports the failure when git does not list it', async () => {
+      failing({ made: true, listed: false })
+      await expect(git.createWorktree(cwd, request)).rejects.toThrow('timed out after 600 s')
+    })
+
+    it('reports the failure when git lists a folder that is gone', async () => {
+      failing({ made: false, listed: true })
+      await expect(git.createWorktree(cwd, request)).rejects.toThrow('timed out after 600 s')
+    })
   })
 })

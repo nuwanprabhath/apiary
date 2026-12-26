@@ -116,6 +116,8 @@ export class UpdateService {
   private readonly capability: Capability
   private timer: NodeJS.Timeout | number | null = null
   private inFlight = false
+  /** Counts `stop()`s, so a check that outlived one does not arm a second timer. */
+  private schedule = 0
   private readonly installed: InstalledWatch
   private readonly cleanup: InstallerCleanup
   /** The version `status.downloadedPath` holds; read only while that is set. */
@@ -171,6 +173,7 @@ export class UpdateService {
   }
 
   stop(): void {
+    this.schedule += 1
     if (this.timer !== null) {
       this.timers.clearTimeout(this.timer)
       this.timer = null
@@ -215,7 +218,9 @@ export class UpdateService {
   }
 
   private async runScheduled(): Promise<void> {
+    const schedule = this.schedule
     await this.check({ manual: false })
+    if (schedule !== this.schedule) return
     // Re-armed from here rather than with an interval, so a slow check cannot stack up behind
     // itself: the next wait starts when this one finishes.
     if (this.opts.settings().automaticChecks && this.capability.kind !== 'unsupported') {

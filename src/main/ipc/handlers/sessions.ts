@@ -18,7 +18,7 @@ export interface SessionsDeps {
 }
 
 type HandledKeys =
-  | 'refresh' | 'tree' | 'searchContent' | 'discovered' | 'importSessions' | 'transcript' | 'transcriptAfter' | 'transcriptFind' | 'backgroundTaskOutput' | 'backgroundTaskModel' | 'checkConflict'
+  | 'refresh' | 'tree' | 'searchContent' | 'discovered' | 'importSessions' | 'transcript' | 'transcriptAfter' | 'transcriptFind' | 'backgroundTaskOutput' | 'backgroundTaskModel' | 'checkConflict' | 'mayBeOpenElsewhere'
   | 'resume' | 'renameSession' | 'removeSession' | 'moveSession' | 'setSessionNote' | 'sessionNote'
   | 'searchRebuild' | 'searchStatus' | 'saveImage' | 'readImage' | 'newSessionInProject' | 'forkSession'
   | 'copyToClipboard' | 'copyRichToClipboard' | 'openTerminalLink' | 'newSessionInPickedFolder'
@@ -53,7 +53,8 @@ export function sessionsHandlers(deps: SessionsDeps): Pick<Handlers, HandledKeys
         projectPath: s.projectPath,
         title: sessionTitle(s),
         lastActiveAtMs: s.lastActiveAtMs,
-        imported: s.imported,
+        imported: s.imported && !s.archived,
+        removed: s.archived,
         provider: s.provider,
       }))
     },
@@ -71,6 +72,7 @@ export function sessionsHandlers(deps: SessionsDeps): Pick<Handlers, HandledKeys
     backgroundTaskOutput: (_e, id, taskId) => service.backgroundTaskOutput(id, taskId),
     backgroundTaskModel: (_e, id, taskId) => service.backgroundTaskModel(id, taskId),
     checkConflict: (_e, id) => service.checkConflict(id),
+    mayBeOpenElsewhere: (_e, id) => service.chat.mayBeOpenElsewhere(id),
     resume: (_e, id, ptyId, anyway) => service.resume(id, ptyId, anyway === true),
     renameSession: async (_e, id, title) => {
       await service.renameSession(id, title)
@@ -84,14 +86,17 @@ export function sessionsHandlers(deps: SessionsDeps): Pick<Handlers, HandledKeys
       // Nothing on disk changed, so the filesystem watcher never fires: push its "tree changed" signal.
       broadcast(IPC.treeChanged, { sessions: [id] })
     },
-    removeSession: async (_e, id) => {
-      await service.removeSession(id)
-      broadcast(IPC.treeChanged, { sessions: [id] })
+    removeSession: async (_e, id, anyway) => {
+      const asked = await service.removeSession(id, anyway === true)
+      if (asked === null) broadcast(IPC.treeChanged, { sessions: [id] })
+      return asked
     },
-    moveSession: async (_e, id, targetPath) => {
-      await service.moveSession(id, targetPath)
+    moveSession: async (_e, id, targetPath, anyway) => {
+      const asked = await service.moveSession(id, targetPath, anyway === true)
+      if (asked !== null) return asked
       await service.refresh()
       broadcast(IPC.treeChanged, { sessions: null })
+      return null
     },
     setSessionNote: async (_e, id, note) => {
       await service.setSessionNote(id, note)

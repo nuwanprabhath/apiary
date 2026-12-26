@@ -11,10 +11,13 @@ import type { ContextMenuItem } from './contextMenuItem'
 import { NameText } from './NameText'
 import { tooltip } from '@shared/text'
 
+/** `above`: the menu ends at `y`, for one opened from a button at the window's bottom. */
+export interface MenuPosition { x: number; y: number; above?: boolean }
+
 interface Props {
   items: ContextMenuItem[]
   /** Where the right-click happened, in viewport coordinates. Null closes the menu. */
-  position: { x: number; y: number } | null
+  position: MenuPosition | null
   onClose: () => void
   testId?: string
   /** Whether the menu takes focus when it opens. Off for a menu opened beside a text field the user
@@ -53,9 +56,11 @@ export function ContextMenu({ items, position, onClose, testId, focusOnOpen = tr
       const left = position.x + rect.width > window.innerWidth
         ? Math.max(0, window.innerWidth - rect.width - 4)
         : position.x
-      const top = position.y + rect.height > window.innerHeight
-        ? Math.max(0, window.innerHeight - rect.height - 4)
-        : position.y
+      const top = position.above === true
+        ? Math.max(0, position.y - rect.height)
+        : position.y + rect.height > window.innerHeight
+          ? Math.max(0, window.innerHeight - rect.height - 4)
+          : position.y
       setNudge((cur) => {
         const next = left === position.x && top === position.y ? null : { top, left }
         return cur?.top === next?.top && cur?.left === next?.left ? cur : next
@@ -118,10 +123,13 @@ function ContextMenuPanel({ items, onClose, testId, focusOnOpen, rootRef, style 
 }
 
 function itemText(item: ContextMenuItem): JSX.Element {
-  if (item.detail === undefined) return <NameText text={item.label} />
+  const label = item.tag === undefined
+    ? <NameText {...(item.detail === undefined ? {} : { className: 'context-menu-label' })} text={item.label} />
+    : <span className="context-menu-tagged"><NameText text={item.label} /><span className="provider-preview">{item.tag}</span></span>
+  if (item.detail === undefined) return label
   return (
     <>
-      <NameText className="context-menu-label" text={item.label} />
+      {label}
       <span className="context-menu-detail" title={tooltip(item.detail)}>{item.detail}</span>
     </>
   )
@@ -233,7 +241,7 @@ function ContextMenuEntry({ item, open, onOpen, onClose, onInfo }: EntryProps): 
               onClick={() => { sub.run?.(); onClose() }}
             >
               {sub.checked !== undefined && <CheckIcon className="context-menu-check" on={sub.checked} />}
-              {sub.label}
+              {sub.tag === undefined && sub.detail === undefined ? sub.label : itemText(sub)}
             </button>
           ))}
         </Menu>

@@ -1,5 +1,16 @@
 import { chmodSync, closeSync, fsyncSync, mkdirSync, openSync, renameSync, rmSync, writeSync } from 'node:fs'
 
+/** One `writeSync` may take only part of it (a nearly full disk, a network folder), and says how much. */
+function writeAll(fd: number, bytes: Uint8Array): void {
+  let written = 0
+  while (written < bytes.length) {
+    const took = writeSync(fd, bytes, written, bytes.length - written)
+    // Nothing taken and no error would loop for ever.
+    if (took <= 0) throw new Error(`could not write the whole file: ${String(written)} of ${String(bytes.length)} bytes`)
+    written += took
+  }
+}
+
 /**
  * Writes `text` to `file` via a temp file, an `fsync` of that temp file and a rename, so a crash or
  * power loss mid-write can never leave `file` truncated or invalid. Without this, a loader that
@@ -18,8 +29,7 @@ function writeTextAtomic(file: string, text: string | Uint8Array, mode?: number)
   const fd = openSync(tmp, 'w', mode)
   let open = true
   try {
-    if (typeof text === 'string') writeSync(fd, text)
-    else writeSync(fd, text)
+    writeAll(fd, typeof text === 'string' ? Buffer.from(text, 'utf8') : text)
     fsyncSync(fd)
     open = false
     closeSync(fd)

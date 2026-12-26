@@ -1,6 +1,7 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback } from 'react'
 import type { ProviderId, SessionId } from '@shared/domain/ids'
-import { PROVIDER_TEXT, type SessionStart } from '@shared/domain/provider'
+import type { SessionStart } from '@shared/domain/provider'
+import { PROVIDERS } from '@shared/providers'
 import { lastPathSegment } from '@shared/text'
 import type { NewSessionInfo } from '@shared/types'
 import type { usePendingSessions } from '../features/workspace/usePendingSessions'
@@ -9,7 +10,7 @@ import { useProviders } from '../state/providersStore'
 import { treeStore } from '../state/treeStore'
 import { forkSession as forkSessionCommand, startSessionInPickedFolder, startSessionInProject } from '../state/sessions'
 import type { useNotifications } from '../ui/notifications'
-import { useAppSettings } from '../state/settingsStore'
+import { useOpensInChat } from '../state/agentSettings'
 import { useStartNotice } from './useStartNotice'
 
 type Notifications = ReturnType<typeof useNotifications>
@@ -18,11 +19,11 @@ interface Deps {
   addPending: ReturnType<typeof usePendingSessions>['addPending']
   notify: Notifications['notify']
   notifyError: Notifications['notifyError']
-  requestFolder: () => Promise<NewSessionInfo | null>
+  requestFolder: (start?: SessionStart) => Promise<NewSessionInfo | null>
   rememberCreatedWorktree: (folder: string, cwd: string) => void
 }
 
-const startingIn = (agent: ProviderId, folder: string): string => `Starting ${PROVIDER_TEXT[agent].label} in ${lastPathSegment(folder)}…`
+const startingIn = (agent: ProviderId, folder: string): string => `Starting ${PROVIDERS[agent].text.label} in ${lastPathSegment(folder)}…`
 
 /**
  * Every way a brand-new session (a fresh one, a fork, one in a picked folder or a new worktree)
@@ -30,11 +31,10 @@ const startingIn = (agent: ProviderId, folder: string): string => `Starting ${PR
  * the ones that already existed.
  */
 export function useSessionStarters({ addPending, notify, notifyError, requestFolder, rememberCreatedWorktree }: Deps) {
-  const { transcriptChat, newSessionsInChat } = useAppSettings()
   const { defaultProvider } = useProviders()
   const startNotice = useStartNotice()
-  // A fresh session opens on its Chat tab when both settings say so; a fork, which has a conversation already, does not.
-  const fresh = useMemo(() => ({ inChat: transcriptChat && newSessionsInChat }), [transcriptChat, newSessionsInChat])
+  // Asked for a fresh session only: a fork has a conversation already, which its terminal shows.
+  const opensInChat = useOpensInChat()
   const onNewSession = useCallback(async (path: string, start?: SessionStart) => {
     const agent = start?.provider ?? defaultProvider
     const opened = startNotice(agent, startingIn(agent, path))
@@ -43,29 +43,30 @@ export function useSessionStarters({ addPending, notify, notifyError, requestFol
         startSessionInProject(path, ...(start === undefined ? [] : [start])),
         treeStore.reloadNow(),
       ])
-      addPending(info, nodes, { ...fresh, opened })
+      addPending(info, nodes, { inChat: opensInChat(agent), opened })
     } catch (e) {
       opened()
       notifyError(e, 'Could not start a new session')
     }
-  }, [addPending, notifyError, fresh, startNotice, defaultProvider])
+  }, [addPending, notifyError, opensInChat, startNotice, defaultProvider])
 
   /** Opens the tab of a session that main has started, saying so for as long as its tab takes. */
   const openStarted = useCallback(async (info: NewSessionInfo) => {
     const opened = startNotice(info.provider, startingIn(info.provider, info.cwd))
     try {
-      addPending(info, await treeStore.reloadNow(), { ...fresh, opened })
+      addPending(info, await treeStore.reloadNow(), { inChat: opensInChat(info.provider), opened })
     } catch (e) {
       opened()
       throw e
     }
-  }, [addPending, startNotice, fresh])
+  }, [addPending, startNotice, opensInChat])
 
   // The fork has no session id until Claude writes the JSONL, so it goes through the pending
   // bookkeeping; `titleOverride` is applied as a rename on resolve, so the fork and its original
   // are never two rows with the same name.
   const forkSession = useCallback(async (sessionId: SessionId) => {
-    const opened = startNotice('claude', 'Forking this session…')
+    const agent = treeStore.findSessionById(sessionId)?.provider ?? null
+    const opened = startNotice(agent === 'unknown' ? null : agent, 'Forking this session…')
     try {
       const [info, nodes] = await Promise.all([
         forkSessionCommand(sessionId),
@@ -82,7 +83,8 @@ export function useSessionStarters({ addPending, notify, notifyError, requestFol
   const onNewSessionInPickedFolder = useCallback(async (start?: SessionStart): Promise<string | null> => {
     try {
       // The native picker would open on the work machine's screen, so a remote window browses it in-app.
-      const info = await (remoteHost() === null ? startSessionInPickedFolder(...(start === undefined ? [] : [start])) : requestFolder())
+      const asked: [start?: SessionStart] = start === undefined ? [] : [start]
+      const info = await (remoteHost() === null ? startSessionInPickedFolder(...asked) : requestFolder(...asked))
       if (info === null) return null
       await openStarted(info)
       return info.cwd

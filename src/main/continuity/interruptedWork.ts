@@ -1,8 +1,8 @@
 import type { BackgroundTask } from '@shared/backgroundTasks'
 import type { ChatState } from '@shared/domain/chat'
-import type { ProviderId } from '@shared/domain/ids'
+import type { ProviderId, SessionProvider } from '@shared/domain/ids'
 import type { ResidentPermissionRequest } from '@shared/domain/residents'
-import { SCREEN_PROFILES } from '@shared/screenProfiles'
+import { PROVIDERS } from '@shared/providers'
 
 export type WorkKind = 'terminal' | 'chat' | 'resident'
 
@@ -17,7 +17,7 @@ export interface JobSource {
 }
 
 /** CronCreate is Claude Code's: a session of another provider has no scheduled job to bring back. */
-export function claudeJobsOnly(providerOf: (sessionId: string) => ProviderId | null, source: JobSource): JobSource {
+export function claudeJobsOnly(providerOf: (sessionId: string) => SessionProvider | null, source: JobSource): JobSource {
   const claude = (id: string): boolean => (providerOf(id) ?? 'claude') === 'claude'
   return {
     read: (id, now) => (claude(id) ? source.read(id, now) : Promise.resolve([])),
@@ -82,7 +82,7 @@ export interface TerminalReading {
 
 /** A terminal session's pty: mid-turn, waiting on a prompt, or idle, with the background tasks it runs and the jobs it scheduled. */
 export async function classifyTerminal(r: TerminalReading): Promise<InterruptedEntry | null> {
-  const profile = SCREEN_PROFILES[r.provider ?? 'claude']
+  const profile = PROVIDERS[r.provider ?? 'claude'].screen
   const { status } = profile.explain(r.screen, r.lastOutputAt, r.now, r.alive)
   if (status !== 'running' && status !== 'waiting' && status !== 'idle') return null
   return entryOrNull({

@@ -20,7 +20,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
  * - build scripts (plain Node ESM).
  *
  * Type-aware throughout (typescript-eslint's project service reads tsconfig.json and
- * tsconfig.node.json), because the rules that catch real bugs here — floating promises in IPC
+ * config/tsconfig.node.json), because the rules that catch real bugs here — floating promises in IPC
  * handlers, misused async callbacks in React props — need types.
  */
 export default defineConfig([
@@ -43,9 +43,9 @@ export default defineConfig([
     languageOptions: {
       parserOptions: {
         // Both projects, named explicitly: the project service only finds files a `tsconfig.json`
-        // includes, and the main process and its tests live in tsconfig.node.json. The root tool
-        // configs and the screenshot spec are in neither, so tsconfig.eslint.json adds them.
-        project: ['./tsconfig.json', './tsconfig.node.json', './tsconfig.eslint.json'],
+        // includes, and the main process and its tests live in config/tsconfig.node.json. The tool
+        // configs and the screenshot spec are in neither, so config/lint/tsconfig.eslint.json adds them.
+        project: ['./tsconfig.json', './config/tsconfig.node.json', './config/lint/tsconfig.eslint.json'],
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -83,7 +83,7 @@ export default defineConfig([
 
   // "One sanctioned way to do X": the `apiary/*` rules (eslint/sanctioned.js is the table, with each
   // rule's allowlist and the message an agent sees). Each rule scopes itself, so one block turns them
-  // all on. Violations older than a rule are baselined in eslint-suppressions.json, which can only
+  // all on. Violations older than a rule are baselined in config/lint/eslint-suppressions.json, which can only
   // shrink: `npm run lint:prune` after fixing one, never a hand edit to add one.
   {
     files: ['src/**/*.{ts,tsx}', 'tests/**/*.{ts,tsx}'],
@@ -184,7 +184,7 @@ export default defineConfig([
 
   // Unit and integration tests.
   {
-    files: ['tests/unit/**/*.{ts,tsx}', 'tests/integration/**/*.ts'],
+    files: ['tests/unit/**/*.{ts,tsx}', 'tests/integration/**/*.ts', 'tests/conformance/**/*.test.ts'],
     extends: [vitest.configs.recommended],
     languageOptions: { globals: { ...globals.node, ...vitest.environments.env.globals } },
     rules: { 'vitest/expect-expect': ['error', { assertFunctionNames: ['expect', 'stays'] }] },

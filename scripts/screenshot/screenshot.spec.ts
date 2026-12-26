@@ -38,10 +38,10 @@ function writeSession(h: Harness, s: { id: string; folder: string; title: string
   writeFileSync(join(dir, `${s.id}.jsonl`), `${[...lines, tail].join('\n')}\n`)
 }
 
-/** What the usage endpoint would answer, for the plugin's stand-in (`APIARY_FAKE_USAGE`): nothing real is read or sent. */
+/** What Claude Code would report, for the plugin's stand-in (`APIARY_FAKE_USAGE`): no real account is asked. */
 function standInUsage(): string {
   const inHours = (h: number): string => new Date(Date.now() + h * 3_600_000).toISOString()
-  return JSON.stringify({ five_hour: { utilization: 42, resets_at: inHours(2.4) }, seven_day: { utilization: 18, resets_at: inHours(80) } })
+  return JSON.stringify({ limits: [{ kind: 'session', percent: 42, resets_at: inHours(2.4) }, { kind: 'weekly_all', percent: 18, resets_at: inHours(80) }] })
 }
 
 /**
@@ -96,7 +96,7 @@ async function send(column: ReturnType<Harness['page']['getByTestId']>, text: st
  * the README's picture of the app should catch up.
  *
  * It lives here rather than under `tests/e2e/` deliberately: Playwright's config points its
- * default test run at `tests/e2e` (see `playwright.config.ts`), so `npm run test:e2e` never
+ * default test run at `tests/e2e` (see `config/playwright/e2e.config.ts`), so `npm run test:e2e` never
  * discovers this file, and it asserts nothing anyway — its only job is the PNG it writes.
  */
 test('capture the README screenshot', async () => {

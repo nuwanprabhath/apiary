@@ -1,13 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { NormalizedChatEvent } from '@shared/domain/chatEvents'
 import type { TranscriptMessage } from '@shared/domain/transcript'
-import {
-  AcpUpdates, errorEnd, optionIdFor, agyPermissionRequest, stopReasonOf,
-} from '../../../src/main/providers/antigravity/acpEvents'
+import { AcpUpdates, optionIdFor, permissionRequest, stopReasonOf } from '../../../src/main/providers/acp/acpEvents'
+import { agyWords } from '../../../src/main/providers/antigravity/dialect'
 import { log } from '../../../src/main/log/logger'
 
 let ids = 0
-const mapper = (replay = false): AcpUpdates => new AcpUpdates({ replay, newId: () => `id-${String(++ids)}`, now: () => 5000 })
+const mapper = (replay = false): AcpUpdates => new AcpUpdates({ replay, nativeId: () => 's1', newId: () => `id-${String(++ids)}`, now: () => 5000 }, agyWords)
 
 const chunk = (kind: string, text: string, messageId?: string) => ({ sessionUpdate: kind, content: { type: 'text', text }, ...(messageId === undefined ? {} : { messageId }) })
 const messagesOf = (events: NormalizedChatEvent[]): TranscriptMessage[] => events.flatMap((e) => (e.type === 'message' ? [e.message] : []))
@@ -89,12 +88,12 @@ describe('ACP updates to events', () => {
       .toEqual([{ type: 'options', permissionMode: 'acceptEdits' }])
     const configOptions = [
       { id: 'model', currentValue: 'gemini-a', options: [{ value: 'gemini-a', name: 'A' }] },
-      { id: 'thought_level', currentValue: 'high', options: [{ value: 'low' }, { value: 'high' }] },
+      { id: 'thought_level', currentValue: 'high', options: [{ value: 'low', name: 'Low' }, { value: 'ultra_2' }, { name: 'No id' }] },
       { id: 'mode', currentValue: 'default', options: [] },
     ]
     expect(mapper().update({ sessionUpdate: 'config_option_update', configOptions })).toEqual([{
       type: 'options', model: 'gemini-a', effort: 'high', permissionMode: 'manual',
-      models: [{ value: 'gemini-a', displayName: 'A', description: '', efforts: ['low', 'high'] }],
+      models: [{ value: 'gemini-a', displayName: 'A', description: '', efforts: [{ id: 'low', label: 'Low' }, { id: 'ultra_2', label: 'ultra_2' }] }],
     }])
   })
 
@@ -126,9 +125,32 @@ describe('ACP updates to events', () => {
     expect(stopReasonOf({ stopReason }, denied)).toBe(reason)
   })
 
-  it('a prompt error is quota when it names a limit, else failed, with its text', () => {
-    expect(errorEnd(new Error('Weekly quota limit reached'))).toEqual({ reason: 'quota', error: 'Weekly quota limit reached' })
-    expect(errorEnd(new Error('boom'))).toEqual({ reason: 'failed', error: 'boom' })
+  it('streams nothing while the reply may be a notice of agy\'s, then all of it', () => {
+    const m = mapper()
+    const say = (text: string) => m.update(chunk('agent_message_chunk', text))
+    expect(say('\n')).toEqual([])
+    expect(say('⚠ Back up fir')).toEqual([])
+    expect(say('st.\nThen')).toEqual([{ type: 'text-delta', text: '\n⚠ Back up first.\nThen' }])
+    expect(say(' run it.')).toEqual([{ type: 'text-delta', text: ' run it.' }])
+  })
+
+  it('a turn is unreadable only when something was dropped and nothing was said', () => {
+    const drop = { sessionUpdate: 'renamed_chunk' }
+    const after = (...updates: Record<string, unknown>[]): boolean => {
+      const m = mapper()
+      for (const u of updates) m.update(u)
+      return m.unreadable
+    }
+    expect(after()).toBe(false)
+    expect(after(drop)).toBe(true)
+    expect(after({ sessionUpdate: 'agent_message_chunk', content: { type: 'markdown', body: 'hi' } })).toBe(true)
+    expect(after(drop, chunk('agent_message_chunk', 'Hi'))).toBe(false)
+    expect(after(drop, call())).toBe(false)
+    const m = mapper()
+    m.noteStop({ stopReason: 'end_turn' })
+    expect(m.unreadable).toBe(false)
+    m.noteStop({ stopReason: 'finished' })
+    expect(m.unreadable).toBe(true)
   })
 })
 
@@ -166,10 +188,10 @@ describe('permission requests', () => {
   const offered = [{ optionId: 'allow', kind: 'allow_once' }, { optionId: 'deny', kind: 'reject_once' }]
 
   it('carries the translated name and input, and offers no "Always allow"', () => {
-    expect(agyPermissionRequest(params(offered), 'r1')).toMatchObject({
-      requestId: 'r1', toolName: 'Write', input: { file_path: '/a', content: 'h' }, canAlwaysAllow: false,
+    expect(permissionRequest(params(offered), agyWords.tools)).toMatchObject({
+      toolName: 'Write', input: { file_path: '/a', content: 'h' }, canAlwaysAllow: false,
     })
-    expect(agyPermissionRequest(params([...offered, { optionId: 'aa', kind: 'allow_always' }]), 'r1').canAlwaysAllow).toBe(true)
+    expect(permissionRequest(params([...offered, { optionId: 'aa', kind: 'allow_always' }]), agyWords.tools).canAlwaysAllow).toBe(true)
   })
 
   it('a button never picks a wider permission', () => {
@@ -177,5 +199,9 @@ describe('permission requests', () => {
     expect(optionIdFor(params(offered), { behavior: 'allow', always: true })).toBe('allow')
     expect(optionIdFor(params(offered), { behavior: 'deny' })).toBe('deny')
     expect(optionIdFor(params([{ optionId: 'aa', kind: 'allow_always' }]), { behavior: 'allow' })).toBeNull()
+    // Two of a kind reach differently far; a refusal is one either way.
+    expect(optionIdFor(params([...offered, { optionId: 'wide', kind: 'allow_once' }]), { behavior: 'allow' })).toBeNull()
+    expect(optionIdFor(params([...offered, { optionId: 'deny-too', kind: 'reject_once' }]), { behavior: 'deny' })).toBe('deny')
+    expect(optionIdFor(params([{ kind: 'allow_once' }]), { behavior: 'allow' })).toBeNull()
   })
 })

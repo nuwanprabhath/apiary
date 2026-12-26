@@ -1,9 +1,9 @@
 /** The provider switch a person asked for, from whichever control, until the popup that draws it closes. */
-import type { ProviderId, SessionId } from '@shared/domain/ids'
+import type { ProviderId, SessionId, SessionProvider } from '@shared/domain/ids'
 import {
-  canStart, NOT_READY_TEXT, PROVIDER_TEXT, signInAsk, type HandoverDraft, type HandoverNote, type ProviderInfo, type ProviderSwitch,
-  type ProvidersState, type SwitchResult,
+  canStart, type HandoverDraft, type HandoverNote, type ProviderInfo, type ProviderSwitch, type ProvidersState, type SwitchResult,
 } from '@shared/domain/provider'
+import { notReadyText, signInAsk } from '@shared/providers'
 import { createLocalStore } from './createLocalStore'
 import { background } from './policy'
 
@@ -28,12 +28,9 @@ export function useProviderSwitchRequest(): ProviderSwitchRequest | null {
   return requestStore.useStore()
 }
 
-/** What an agent's own program is called, where the words name the program rather than who answers. */
-export const AGENT_PRODUCT: Record<ProviderId, string> = { claude: 'Claude Code', antigravity: 'Antigravity', codex: 'Codex' }
-
 /** Why a session cannot be started in this provider, in words; undefined when it can. */
 export function notReadyReason({ id, readiness }: Pick<ProviderInfo, 'id' | 'readiness'>): string | undefined {
-  return canStart(readiness) ? undefined : `${PROVIDER_TEXT[id].label} ${NOT_READY_TEXT[readiness]}`
+  return canStart(readiness) ? undefined : notReadyText(id, readiness)
 }
 
 /** What to say beside an agent that can be started but was last seen signed out. */
@@ -41,12 +38,15 @@ export function signInHint({ id, readiness }: Pick<ProviderInfo, 'id' | 'readine
   return readiness === 'signed-out' ? `Signed out: ${signInAsk(id)}` : undefined
 }
 
-/** The switched-on providers with the default first, or none while there is only one to choose. */
-export function providerChoices({ defaultProvider, providers }: ProvidersState): ProviderInfo[] {
+/** The switched-on providers, the default first. */
+export function agentsOn({ defaultProvider, providers }: ProvidersState): ProviderInfo[] {
   const on = providers.filter((p) => p.enabled)
-  if (on.length < 2) return []
   return [...on.filter((p) => p.id === defaultProvider), ...on.filter((p) => p.id !== defaultProvider)]
 }
+
+/** The agents that can carry on a session of `from`; hiding one from the start menus is only about new sessions. */
+export const switchTargets = (state: ProvidersState, from: SessionProvider): ProviderInfo[] =>
+  (from === 'unknown' ? [] : agentsOn(state).filter((p) => p.id !== from && p.capabilities.chat !== null))
 
 export const fetchHandoverDraft = (sessionId: SessionId): Promise<HandoverDraft> => window.apiary.sessionHandover(sessionId)
 export const writeHandoverNote = (sessionId: SessionId): Promise<HandoverNote> => window.apiary.sessionHandoverNote(sessionId)

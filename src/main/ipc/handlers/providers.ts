@@ -8,10 +8,7 @@ export function providersHandlers({ service }: { service: AppService }): Pick<Ha
   return {
     providersState: () => providers.state(),
     providersProbe: async (_e, id) => {
-      // A provider that cannot be switched on here has no program to look for.
-      if (providers.state().providers.some((p) => p.id === id && p.readiness !== 'not-available')) {
-        providers.report(id, await providers.get(id).probe())
-      }
+      await providers.probe(id)
       return providers.state()
     },
     sessionHandover: (_e, id) => providerSwitch.handover(id),

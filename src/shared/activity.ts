@@ -1,5 +1,7 @@
 import type { BackgroundTask } from './backgroundTasks'
+import { CANCEL_KEY, questionPart } from './claudeMessageBox'
 import type { ChatState } from './domain/chat'
+import { readTerminalPrompt } from './terminalPrompt'
 
 /** `background`: Claude is done, and only commands it left running go on. */
 export type ActivityStatus = 'running' | 'waiting' | 'background' | 'idle' | 'stopped'
@@ -10,6 +12,7 @@ export const RUNNING_WINDOW_MS = 2000
 /**
  * How much of the screen the patterns below look at. Claude Code's state lives at the bottom (the
  * composer, the spinner line, a prompt box); above it is conversation, which could match a pattern.
+ * What is asked is looked for only where a question can be (`questionPart`).
  */
 const TAIL_LINES = 15
 
@@ -23,15 +26,19 @@ function tail(screen: string): string {
  *
  * - `Do you want to proceed?` — the permission box's question line.
  * - `Enter to confirm · Esc to cancel` — the footer under any selection list, including the
- *   folder-trust prompt at startup, whose options are words rather than numbers.
+ *   folder-trust prompt at startup, whose options are words rather than numbers. Claude Code
+ *   2.1.358 writes it in lower case, which counts only as the whole footer: prose says it too.
  * - `❯ 1.` — the option cursor on a numbered choice, counted only with the menu's own footer
- *   (`OPTION_CURSOR`, `MENU_FOOTER`).
+ *   (`OPTION_CURSOR`, `CANCEL_KEY`).
  *
  * These are contiguous strings only because the classifier is handed a *rendered screen*. In the
  * raw pty stream they are not: Claude positions each word with its own cursor-move escape, so
  * `Do you want to proceed?` never appears as those bytes in that order anywhere.
  */
-const PROMPT_PATTERN = /Do you want to proceed\?|Enter to confirm/
+const PROMPT_PATTERN = /Do you want to proceed\?|Enter to confirm|enter to confirm · esc to cancel/
+
+/** A plan's approval, known by its question and the cursor on a choice under it: its footer has not been recorded. */
+const PLAN_APPROVAL = /Would you like to proceed\?[^\n]*\n(?:\s*\d+\.[^\n]*\n){0,4}\s*❯\s*\d+\./
 
 /**
  * Claude Code shows each message you sent with `❯ ` before it, so a message that starts a numbered
@@ -41,7 +48,6 @@ const PROMPT_PATTERN = /Do you want to proceed\?|Enter to confirm/
  * `tests/fixtures/activity/`), and a sent message never does.
  */
 const OPTION_CURSOR = /❯\s*\d+\./
-const MENU_FOOTER = /esc to cancel/i
 
 /**
  * Claude actively working: the spinner line carries a live elapsed timer in parentheses
@@ -84,6 +90,11 @@ export function classifyActivity(
   return explainActivity(screen, lastOutputAtMs, now, ptyAlive).status
 }
 
+function fromBottom(text: string, pattern: RegExp): number | null {
+  const at = text.split('\n').reverse().findIndex((line) => pattern.test(line))
+  return at === -1 ? null : at + 1
+}
+
 /** Which rule of `classifyActivity` decided a status. */
 export type ActivityRule = 'gone' | 'prompt' | 'spinner' | 'output' | 'quiet'
 
@@ -99,15 +110,14 @@ export function explainActivity(
   ptyAlive: boolean,
 ): { status: ActivityStatus; rule: ActivityRule; line: number | null } {
   if (!ptyAlive) return { status: 'stopped', rule: 'gone', line: null }
-  const lines = tail(screen).split('\n')
-  const fromBottom = (pattern: RegExp): number | null => {
-    for (let at = lines.length - 1; at >= 0; at -= 1) if (pattern.test(lines[at] ?? '')) return lines.length - at
-    return null
+  const text = tail(questionPart(screen))
+  const asks = PROMPT_PATTERN.test(text) || PLAN_APPROVAL.test(text) || (OPTION_CURSOR.test(text) && CANCEL_KEY.test(text))
+  // A long choice has its cursor further up than the tail.
+  if (asks || readTerminalPrompt(screen) !== null) {
+    return { status: 'waiting', rule: 'prompt', line: fromBottom(text, PROMPT_PATTERN) ?? fromBottom(text, OPTION_CURSOR) ?? fromBottom(text, CANCEL_KEY) }
   }
-  const text = lines.join('\n')
-  const prompt = PROMPT_PATTERN.test(text) || (OPTION_CURSOR.test(text) && MENU_FOOTER.test(text))
-  if (prompt) return { status: 'waiting', rule: 'prompt', line: fromBottom(PROMPT_PATTERN) ?? fromBottom(OPTION_CURSOR) }
-  if (WORKING_PATTERN.test(text)) return { status: 'running', rule: 'spinner', line: fromBottom(WORKING_PATTERN) }
+  const whole = tail(screen)
+  if (WORKING_PATTERN.test(whole)) return { status: 'running', rule: 'spinner', line: fromBottom(whole, WORKING_PATTERN) }
   if (now - lastOutputAtMs <= RUNNING_WINDOW_MS) return { status: 'running', rule: 'output', line: null }
   return { status: 'idle', rule: 'quiet', line: null }
 }

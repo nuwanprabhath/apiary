@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { asSessionId } from '@shared/domain/ids'
 import {
-  createRetentionSweeper, FIRST_SWEEP_MS, journalFilesIn, SWEEP_EVERY_MS, trimJournals, type RetentionSweeperDeps, type TrimmableJournals,
+  createRetentionSweeper, FIRST_SWEEP_MS, journalFilesIn, journalPurgeTarget, journalRetention, SWEEP_EVERY_MS, trimJournals, type RetentionSweeperDeps, type TrimmableJournals,
 } from '../../../src/main/privacy/retentionSweeper'
 import { createSessionJournal } from '../../../src/main/providers/journal/journal'
 import { ImageStore } from '../../../src/main/media/imageStore'
@@ -187,6 +187,47 @@ describe('the retention sweeper', () => {
   })
 })
 
+describe('a journal that was not trimmed', () => {
+  const ids = ['44444444-4444-4444-8444-444444444444', '55555555-5555-4555-8555-555555555555', '66666666-6666-4666-8666-666666666666']
+
+  const journalsIn = (provider: string): string => {
+    const dir = join(root, 'journals')
+    mkdirSync(join(dir, provider, '-w'), { recursive: true })
+    for (const id of ids) writeFileSync(join(dir, provider, '-w', `${id}.jsonl`), '{"type":"user"}\n')
+    return dir
+  }
+
+  it('is not counted, and the rest are still trimmed when one fails', async () => {
+    const trimmable: TrimmableJournals = {
+      dir: journalsIn('antigravity'), inUse: async () => null, isLoading: () => false,
+      trim: async ({ id }) => {
+        if (id === ids[0]) throw new Error('disk full')
+        return id !== ids[1]
+      },
+    }
+    const result = await trimJournals(trimmable, null)
+    expect(result.trimmed).toEqual([ids[2]])
+    expect(result.left.map((l) => l.id).sort()).toEqual([ids[0], ids[1]])
+  })
+
+  it('asks to end a waiting chat for the erase, never for the clean-up', async () => {
+    const asked: boolean[] = []
+    const trimmable: TrimmableJournals = {
+      dir: journalsIn('antigravity'), isLoading: () => false, trim: async () => true,
+      inUse: async (_id, endIdleChat) => { asked.push(endIdleChat); return null },
+    }
+    await journalRetention(trimmable, async () => {}).trimUnusedSince(Date.now() + DAY)
+    expect(asked).toEqual([false, false, false])
+    await journalPurgeTarget(trimmable, async () => {}).run()
+    expect(asked.slice(3)).toEqual([true, true, true])
+  })
+
+  it('makes the erase say how many are left and why, naming the agent', async () => {
+    const trimmable: TrimmableJournals = { dir: journalsIn('codex'), inUse: async () => null, isLoading: () => false, trim: async () => false }
+    await expect(journalPurgeTarget(trimmable, async () => {}).run()).rejects.toThrow(/^3 chats were not erased\. .*Codex/)
+  })
+})
+
 describe('the journals of non-Claude chats', () => {
   const OLD = asSessionId('44444444-4444-4444-8444-444444444444')
   const FRESH = asSessionId('55555555-5555-4555-8555-555555555555')
@@ -207,7 +248,9 @@ describe('the journals of non-Claude chats', () => {
     stampedNow(dir)
     aged(file(OLD), 40)
     aged(file(OPEN), 40)
-    const trimmable: TrimmableJournals = { dir, isOpen: (id) => id === OPEN, isLoading: () => false, trim: ({ id }) => journal.trim(id) }
+    const trimmable: TrimmableJournals = {
+      dir, inUse: async (id) => (id === OPEN ? 'open' : null), isLoading: () => false, trim: ({ id }) => journal.trim(id).then(() => true),
+    }
     const w = world({ journals: { trimUnusedSince: async (cutoff) => (await trimJournals(trimmable, cutoff)).trimmed.length } })
 
     const report = await createRetentionSweeper(w).runOnce()
@@ -218,6 +261,6 @@ describe('the journals of non-Claude chats', () => {
     expect(readFileSync(file(FRESH), 'utf8')).toContain('quokka')
     expect(readFileSync(file(OPEN), 'utf8')).toContain('quokka')
     // A trimmed journal holds nothing to trim again, and an erase reports the open one.
-    expect(await trimJournals(trimmable, null)).toEqual({ trimmed: [FRESH], open: 1 })
+    expect(await trimJournals(trimmable, null)).toEqual({ trimmed: [FRESH], left: [{ id: OPEN, why: 'open' }] })
   })
 })

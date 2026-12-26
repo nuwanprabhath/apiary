@@ -3,6 +3,8 @@ import { CHAT_PERMISSION_MODES, CHAT_PERMISSION_MODE_LABELS } from '@shared/doma
 import {
   CYCLE_ACTION_ID, CYCLE_MINUTES, type DigestLookback, type ResidentConfig, type ResidentCycle, type ResidentOptionField,
 } from '@shared/domain/residents'
+import { ASSISTANT_PROVIDER, type UsageGap } from '@shared/domain/provider'
+import { agentPlace, PROVIDERS, updateCommand } from '@shared/providers'
 import { clockText, dayClock } from '@shared/residentSchedule'
 import { runQuickAction } from '../../../state/residentChat'
 import { pickResidentFolder, setResidentFolderFromBrowse, updateResident } from '../../../state/residentSettings'
@@ -33,6 +35,16 @@ const CUSTOM = 'custom'
 function presetOf(value: DigestLookback | null): string {
   const match = LOOKBACK_PRESETS.find(([, , p]) => (p === null ? value === null : value !== null && p.amount === value.amount && p.unit === value.unit))
   return match?.[0] ?? CUSTOM
+}
+
+/** The preset options, plus the stored value as its own option when it is not one of them. */
+export function Options<T extends string | number>({ choices, value }: { choices: [T, string][]; value: T }): JSX.Element {
+  return (
+    <>
+      {choices.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+      {!choices.some(([v]) => v === value) && <option value={value}>{String(value)}</option>}
+    </>
+  )
 }
 
 /** What its claude may do without asking, as chat mode offers. */
@@ -129,6 +141,50 @@ export function DigestPausedLine({ config, paused, onOpenSection }: {
       testId={`resident-digest-paused-${config.id}`}
       label={<span className="settings-needs-you">Digest paused: needs your OK</span>}
       control={<button className="btn small" data-testid={`resident-digest-paused-open-${config.id}`} onClick={() => { onOpenSection('privacy') }}>Open Privacy</button>}
+    />
+  )
+}
+
+const PAUSE_LEVELS: [number, string][] = [
+  [0, 'Never'], [50, '50% of the 5-hour limit'], [60, '60% of the 5-hour limit'], [70, '70% of the 5-hour limit'],
+  [80, '80% of the 5-hour limit'], [90, '90% of the 5-hour limit'],
+]
+
+/** Why it cannot pause now, and what puts that right. */
+function gapText(gap: UsageGap): string {
+  const { label, product } = PROVIDERS[ASSISTANT_PROVIDER].text
+  const place = agentPlace(ASSISTANT_PROVIDER)
+  const [why, until] = {
+    'meter-off': [`The ${label} usage meter is off`, `you turn it on in ${place}`],
+    held: [`Privacy mode holds the ${label} usage meter`, 'you allow it in Settings → Privacy'],
+    'not-found': [`${product} was not found`, `you set its path in ${place}`],
+    'too-old': [`${product} is too old to report usage`, `you run ${updateCommand(ASSISTANT_PROVIDER)} in a terminal`],
+    'signed-out': [`The default ${label} account is not signed in`, `you log in from ${place}`],
+    'not-reported': [`${product} gave no usage when asked`, 'it does; Refresh in the status bar asks again'],
+  }[gap]
+  return `${why}, so this never pauses until ${until}.`
+}
+
+/** The usage at which its background work waits. */
+export function PauseRow({ config, gap, save }: { config: ResidentConfig; gap: UsageGap | null; save: Save }): JSX.Element {
+  const said = config.pauseAboveUsagePercent > 0 ? gap : null
+  return (
+    <SettingRow
+      as="label" label="Pause above usage"
+      help={(
+        <>
+          Background digesting pauses when your {PROVIDERS[ASSISTANT_PROVIDER].text.label} usage is this high.
+          {said !== null && <> <span className="settings-needs-you" data-testid={`resident-usage-gap-${config.id}`}>{gapText(said)}</span></>}
+        </>
+      )}
+      control={(
+        <select
+          className="theme-model" data-testid={`resident-pause-${config.id}`}
+          value={config.pauseAboveUsagePercent} onChange={(e) => { save({ pauseAboveUsagePercent: Number(e.target.value) }) }}
+        >
+          <Options choices={PAUSE_LEVELS} value={config.pauseAboveUsagePercent} />
+        </select>
+      )}
     />
   )
 }

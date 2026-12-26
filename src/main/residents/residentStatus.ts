@@ -62,7 +62,7 @@ function attentionOf(r: Resident): ResidentAttention | null {
 
 /** What the renderer sees of a resident now; the one place a `working` status is made to say what it does. */
 export function residentStatus(
-  r: Resident, now: Date, ctx: { digestActivity: string | null; digest: DigestJob | null; pending: ResidentPending | null; digestPaused: ResidentStatus['digestPaused']; cycleConsent: boolean },
+  r: Resident, now: Date, ctx: { digestActivity: string | null; digest: DigestJob | null; pending: ResidentPending | null; digestPaused: ResidentStatus['digestPaused']; usageGap: ResidentStatus['usageGap']; cycleConsent: boolean },
 ): ResidentStatus {
   const onDuty = isOnDuty(r.config.schedule, now)
   const digestActivity = r.kind.digests && r.config.enabled && onDuty ? ctx.digestActivity : null
@@ -89,6 +89,7 @@ export function residentStatus(
     appearance: r.kind.appearance,
     digest: r.kind.digests && ctx.digest !== null ? ctx.digest.progress() : null,
     digestPaused: r.kind.digests && r.config.enabled ? ctx.digestPaused : null,
+    usageGap: r.kind.digests ? ctx.usageGap : null,
     attention: attentionOf(r),
     pending: r.config.enabled ? pendingOf(r, ctx.pending) : null,
     permissions: r.chat.permissions(),

@@ -1,6 +1,7 @@
 import type { AccountInfo, AccountsState } from '@shared/domain/accounts'
-import type { ProviderId, SessionId } from '@shared/domain/ids'
-import { PROVIDER_CAPABILITIES, PROVIDER_TEXT, type ProviderCapabilities } from '@shared/domain/provider'
+import type { SessionId, SessionProvider } from '@shared/domain/ids'
+import type { ProviderCapabilities } from '@shared/domain/provider'
+import { agentText } from '@shared/providers'
 import { fuzzyScore } from '@shared/fuzzy'
 import { hasSeveralAccounts } from '../../state/accountsStore'
 import { openSessionInVsCode, reloadSession } from '../../state/sessions'
@@ -16,13 +17,10 @@ export interface PaletteContext {
   /** Every account, and the one this session runs under (null while it loads). */
   accounts: AccountsState
   account: AccountInfo | null
-  /** The chat's agent and what it can do; absent means Claude. */
-  provider?: ProviderId
-  capabilities?: ProviderCapabilities
+  /** The chat's agent, and what it can do now. */
+  provider: SessionProvider
+  capabilities: ProviderCapabilities
 }
-
-const agentOf = (ctx: PaletteContext): string => PROVIDER_TEXT[ctx.provider ?? 'claude'].label
-const offers = (ctx: PaletteContext): ProviderCapabilities => ctx.capabilities ?? PROVIDER_CAPABILITIES.claude
 
 /** One entry of the "/" menu's Actions group. The next action is one more entry in `PALETTE_ACTIONS`. */
 export interface PaletteAction {
@@ -51,7 +49,7 @@ const ACCOUNT: PaletteAction = {
   label: (ctx) => `Account: ${ctx.account?.label ?? '…'}`,
   description: (ctx) => (ctx.account === null ? '' : ctx.account.email ?? 'Not logged in'),
   opensList: true,
-  available: (ctx) => offers(ctx).accounts.customConfigDir && hasSeveralAccounts(ctx.accounts),
+  available: (ctx) => ctx.capabilities.accounts.customConfigDir && hasSeveralAccounts(ctx.accounts),
   run: () => {},
 }
 
@@ -59,8 +57,8 @@ const ACCOUNT: PaletteAction = {
 const RELOAD: PaletteAction = {
   id: 'reload-session',
   label: () => 'Reload session',
-  description: (ctx) => `Start ${agentOf(ctx)} again here, with new MCP servers and settings`,
-  available: (ctx) => ctx.folderExists && offers(ctx).chat?.reload === true,
+  description: (ctx) => `Start ${agentText(ctx.provider).label} again here, with new MCP servers and settings`,
+  available: (ctx) => ctx.folderExists && ctx.capabilities.chat?.reload === true,
   run: (ctx) => { surface(reloadSession(ctx.sessionId, null), 'Could not reload this session') },
 }
 
@@ -68,8 +66,8 @@ const RELOAD: PaletteAction = {
 const SCHEDULE: PaletteAction = {
   id: 'schedule-message',
   label: () => 'Schedule a message…',
-  description: (ctx) => `Sends it at a time you pick, ${offers(ctx).sessions.schedule === 'while-open' ? 'while Apiary is open' : 'Apiary open or closed'}`,
-  available: (ctx) => ctx.folderExists && offers(ctx).sessions.schedule !== 'never',
+  description: (ctx) => `Sends it at a time you pick, ${ctx.capabilities.sessions.schedule === 'while-open' ? 'while Apiary is open' : 'Apiary open or closed'}`,
+  available: (ctx) => ctx.folderExists && ctx.capabilities.sessions.schedule !== 'never',
   run: (ctx) => { openScheduleDialog(ctx.sessionId) },
 }
 

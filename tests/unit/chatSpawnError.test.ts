@@ -26,6 +26,8 @@ describe('ChatManager when the process cannot be started (MAIN-19)', () => {
     manager.start(SESSION, process.cwd())
     await vi.waitFor(() => { expect(states[states.length - 1]?.status).toBe('exited') })
     expect(states[states.length - 1]?.error).toContain('ENOENT')
+    // The shell or the folder, not claude: a claude that is not there is exit 127.
+    expect(states[states.length - 1]?.errorCode).toBeNull()
     expect(manager.has(SESSION)).toBe(false)
     await expect(manager.stopAll()).resolves.toBeUndefined()
   })

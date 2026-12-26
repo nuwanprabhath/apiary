@@ -7,7 +7,7 @@ import { asAccountId } from '@shared/domain/ids'
 import { renderApp } from '../renderApp'
 import { until } from '../helpers'
 import type { FakeApiary } from '../fakeApiary'
-import { deskConfig, mrDeskStatus, withDeskFields } from '../residentFixtures'
+import { deskConfig, mrDeskStatus, regentStatus, withDeskFields } from '../residentFixtures'
 import { reviewUi, type UiWidth } from './review'
 
 const regent: ResidentConfig = {
@@ -31,12 +31,22 @@ describe('UI: Settings → Residents', () => {
     const { fake } = await openResidents([regent, deskConfig({ project: 'a/b', repoPath: '/x' })])
     fake.emit('residentsChanged', [
       { id: 'regent', kind: REGENT_KIND, name: 'Regent', enabled: true, state: 'idle', activity: null, phase: null, progress: null, onDuty: true,
-        appearance: { glyph: 'bee', palette: 'gold', animation: 'halo' }, digest: null, digestPaused: 'consent', attention: null, pending: null,
+        appearance: { glyph: 'bee', palette: 'gold', animation: 'halo' }, digest: null, digestPaused: 'consent', usageGap: null, attention: null, pending: null,
         permissions: [], quickActions: [], setupNeeded: null, hasTickets: false, cycle: null, refusals: [] },
       mrDeskStatus('idle', { cycle: { everyMinutes: 15, nextAt: null, running: false, paused: 'consent' } }),
     ])
     await until(() => document.querySelector('[data-testid="resident-digest-paused-regent"]') !== null)
     await reviewUi('residents paused for consent', { widths: WIDTHS })
+  })
+
+  it('residents: no usage reading to pause at', async () => {
+    const { fake } = await openResidents([regent])
+    fake.emit('residentsChanged', [{ ...regentStatus('idle'), usageGap: 'too-old' }])
+    await until(() => document.querySelector('[data-testid="resident-usage-gap-regent"]') !== null)
+    await reviewUi('residents no usage reading', {
+      widths: WIDTHS,
+      open: () => { document.querySelector('[data-testid="resident-usage-gap-regent"]')?.scrollIntoView({ block: 'center' }); return Promise.resolve() },
+    })
   })
 
   it('residents: empty with Add Regent', async () => {
@@ -57,7 +67,7 @@ describe('UI: Settings → Residents', () => {
     const { fake } = await openResidents([regent])
     fake.emit('residentsChanged', [{
       id: 'regent', kind: REGENT_KIND, name: 'Regent', enabled: true, state: 'working', activity: 'Reading', phase: null, progress: null, onDuty: true,
-      appearance: { glyph: 'bee', palette: 'gold', animation: 'halo' }, digest: { done: 612, total: 840 }, digestPaused: null, attention: null, pending: null, permissions: [], quickActions: [], setupNeeded: null, hasTickets: false, cycle: null, refusals: [],
+      appearance: { glyph: 'bee', palette: 'gold', animation: 'halo' }, digest: { done: 612, total: 840 }, digestPaused: null, usageGap: null, attention: null, pending: null, permissions: [], quickActions: [], setupNeeded: null, hasTickets: false, cycle: null, refusals: [],
     }])
     await until(() => (document.body.textContent ?? '').includes('Digested 612 of 840 sessions'))
     await reviewUi('residents mid-digest', { widths: WIDTHS })

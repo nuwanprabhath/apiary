@@ -26,7 +26,9 @@ import type { ResidentAttention, ResidentMessage, ResidentPending, ResidentProgr
 import type { TicketList } from '@shared/domain/residentTickets'
 import type { PetSpec } from '@shared/pets/spec'
 import type { PetsState } from '@shared/pets/state'
-import type { ProviderId, TerminalRef } from '@shared/domain/ids'
+import type { ProviderId, TerminalRef, SessionProvider } from '@shared/domain/ids'
+import type { SessionStart } from '@shared/domain/provider'
+import type { ProgramReport } from './providers'
 import type { FolderWorktree, GitRefs, NewSessionInfo, TranscriptMessage } from '@shared/types'
 
 export interface FakeSession {
@@ -43,8 +45,8 @@ export interface FakeSession {
   messages?: TranscriptMessage[]
   /** Text only its agent has, as after an erase: a person opening the session loads it. */
   agentKeeps?: TranscriptMessage[]
-  /** Claude when not said. */
-  provider?: ProviderId
+  /** Claude when not said; `unknown` is a newer Apiary's agent, which nothing here may start. */
+  provider?: SessionProvider
   /** The session this one was switched from. */
   continuedFrom?: string
 }
@@ -215,8 +217,6 @@ export interface FakeState {
   playbooksPaused: Set<string>
   /** The schedules "Send now" sent, in order. */
   scheduleSent: string[]
-  /** The usage meter's consent answer `privacyStatus` reports; a test sets it. */
-  usageConsent: 'allowed' | 'denied' | 'unasked'
   /** Each resident's chat (`residentHistory`), and the residents answering now. */
   residentHistory: Map<string, ResidentMessage[]>
   residentBusy: Set<string>
@@ -282,6 +282,18 @@ export interface FakeState {
   chatAttached: Set<string>
   /** What `terminalBusy` answers, by session id; not busy when absent. */
   terminalBusy: Map<string, TerminalBusy>
+  /** What each provider's program on this machine is, found by the next look for it. */
+  programs: Record<ProviderId, ProgramReport>
+  /** What main last saw of each program (`providersState`). */
+  providerReports: Partial<Record<ProviderId, ProgramReport>>
+  /** Why a running terminal refuses what `sendPrompt` types (a question is open there); null when it takes it. */
+  promptRefusal: string | null
+  /** Sessions `resume` started in a terminal, which `sendPrompt` can then type into. */
+  resumed: Set<string>
+  /** Agents with a program outside Apiary that does not say which conversation it has open (`mayBeOpenElsewhere`). */
+  unnamedPrograms: Set<ProviderId>
+  /** Why main cannot tell whether a session runs elsewhere, which Remove and Move then ask about; null when it can. */
+  notChecked: string | null
   /** Sessions the person opened beside the other process that has them ("Open anyway"). */
   openedBeside: Set<string>
   statusBarPanel: StatusBarPanel | null
@@ -311,15 +323,28 @@ export interface FakeState {
   copiedHtml: string[]
 }
 
+/** What the rest of the fake asks of its chats. */
+export interface FakeChats {
+  /** A new session's chat: listed at once, or (Claude's) from its first message, as its file is. */
+  open: (session: FakeSession) => void
+  /** What a switch records on the new session, listed or not yet. */
+  link: (sessionId: string, patch: Pick<FakeSession, 'continuedFrom' | 'title'>) => void
+  /** A message the agent takes and answers, ending its turn. */
+  take: (sessionId: string, text: string) => void
+  busy: (sessionId: string) => boolean
+  stop: (sessionId: string) => Promise<void>
+}
+
 /** What each area of the fake is handed. */
 export interface Env {
   state: FakeState
   emit: <K extends FakeEvent>(event: K, ...args: PayloadOf<K>) => void
   find: (id: string) => FakeSession | undefined
-  /** Mints a pending terminal for a session started in `cwd`. */
-  newSession: (cwd: string) => NewSessionInfo
-  /** The pending terminals `newSession` has minted, and the folder each was started in. */
+  /** Starts a session in `cwd`: a pending terminal, or a chat with its session. */
+  newSession: (cwd: string, start?: SessionStart) => NewSessionInfo
+  /** The pending terminals `newSession` has minted: the folder each was started in, and its provider. */
   pendingPtys: Map<string, string>
+  ptyProviders: Map<string, ProviderId>
   /** The folder a git call acts on, when the app knows it. */
   projectOf: (target: GitTarget | TerminalRef) => FakeProject | undefined
 }

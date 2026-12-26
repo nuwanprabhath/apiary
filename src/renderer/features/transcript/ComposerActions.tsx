@@ -1,13 +1,9 @@
 import type { PtyId } from '@shared/domain/ids'
 import { type JSX, type ReactNode, use, useCallback, useState } from 'react'
-import { useProviderInfo } from '../../state/providersStore'
+import { useCapabilities } from '../../state/providersStore'
 import { AgentContext, useAgentName } from '../../ui/message/MessageRow'
 import { useNotifications } from '../../ui/notifications'
 import { sendPrompt } from '../../state/terminals'
-
-/** Model choices offered by the picker. `null` means "leave whatever the session is using". */
-const MODELS = ['default', 'opus', 'sonnet', 'haiku'] as const
-type Model = (typeof MODELS)[number]
 
 interface Props {
   ptyId: PtyId | null
@@ -36,13 +32,12 @@ interface Props {
 export function ComposerActions(p: Props): JSX.Element {
   const { running, chatMode, busy, hint, sending } = p
   const agent = useAgentName()
-  // Apiary picks a terminal's model by typing Claude Code's command into it, which only holds where it can type commands.
-  const typesCommands = useProviderInfo(use(AgentContext).provider).capabilities.terminal?.rename === true
+  const models = useCapabilities(use(AgentContext).provider).terminal?.modelCommand ?? null
   return (
     <div className="composer-actions">
       {p.leading}
       {p.chatControls}
-      {!chatMode && typesCommands && <TerminalModelSelect ptyId={p.ptyId} running={running} />}
+      {!chatMode && models !== null && <TerminalModelSelect models={models} ptyId={p.ptyId} running={running} />}
       {p.playbooks}
       {p.peek ?? <span className="composer-hint muted" data-testid="composer-hint"><span className="composer-hint-text">{hint}</span></span>}
       {p.modeMenu}
@@ -67,10 +62,11 @@ export function ComposerActions(p: Props): JSX.Element {
 }
 
 /** The model switch for a session in its terminal: types Claude Code's own `/model`. */
-function TerminalModelSelect({ ptyId, running }: { ptyId: PtyId | null, running: boolean }): JSX.Element {
+function TerminalModelSelect({ models, ptyId, running }: { models: readonly string[], ptyId: PtyId | null, running: boolean }): JSX.Element {
   const { notify, notifyError } = useNotifications()
-  const [model, setModel] = useState<Model>('default')
-  const choose = useCallback(async (next: Model): Promise<void> => {
+  const [model, setModel] = useState('default')
+  const choose = useCallback(async (next: string): Promise<void> => {
+    const before = model
     setModel(next)
     if (!running || ptyId === null) return
     try {
@@ -78,9 +74,10 @@ function TerminalModelSelect({ ptyId, running }: { ptyId: PtyId | null, running:
       await sendPrompt(ptyId, `/model ${next}`)
       notify({ kind: 'info', message: `Asked the session to switch to ${next}.` })
     } catch (e) {
+      setModel(before)
       notifyError(e, 'Could not switch model')
     }
-  }, [running, ptyId, notify, notifyError])
+  }, [model, running, ptyId, notify, notifyError])
   return (
     <label className="composer-model">
       <span className="muted">Model</span>
@@ -89,9 +86,9 @@ function TerminalModelSelect({ ptyId, running }: { ptyId: PtyId | null, running:
         value={model}
         disabled={!running}
         title={running ? 'Switch this session’s model' : 'Resume the session to change its model'}
-        onChange={(e) => { void choose(e.target.value as Model) }}
+        onChange={(e) => { void choose(e.target.value) }}
       >
-        {MODELS.map((m) => <option key={m} value={m}>{m}</option>)}
+        {models.map((m) => <option key={m} value={m}>{m}</option>)}
       </select>
     </label>
   )

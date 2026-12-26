@@ -3,6 +3,8 @@ export interface ContextMenuItem {
   label: string
   /** A second, muted line under the label: what the item is about ("The build finished: …"). */
   detail?: string
+  /** A word in a small frame after the label ("Preview"). */
+  tag?: string
   /** Absent for a submenu parent, which opens rather than acts. */
   run?: () => void
   /** Opens a panel beside this item, one level deep, instead of running it. */

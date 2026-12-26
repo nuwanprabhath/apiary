@@ -1,8 +1,9 @@
 import { type JSX, useState } from 'react'
 import type { AppSettingsPayload } from '@shared/api'
-import { HELPERS_READ_CONSENT, PRIVACY_FEATURES, PRIVACY_DISCLOSURES, type PrivacyFeature, type PrivacyStatus } from '@shared/domain/privacy'
+import { PRIVACY_FEATURES, PRIVACY_DISCLOSURES, type PrivacyFeature } from '@shared/domain/privacy'
+import { PROVIDER_IDS, type ProviderId } from '@shared/domain/ids'
 import { errorMessage } from '@shared/errors'
-import { formatDay } from '@shared/time'
+import { PROVIDERS } from '@shared/providers'
 import { ErrorBoundary } from '../../../ui/ErrorBoundary'
 import { Switch } from '../../../ui/Switch'
 import { focusAskedFor } from '../../../ui/focusUnlessTyping'
@@ -10,10 +11,11 @@ import { SettingGroup, SettingRow } from '../../../ui/SettingRows'
 import { NumberRow } from '../fields/NumberSetting'
 import { saveInstantSetting } from '../../../state/settingsStore'
 import { exportPrivacyData, grantPrivacy, revokePrivacy, setStrictMode, usePrivacy } from '../../../state/privacyStore'
-import { useProviderInUse } from '../providerPresence'
+import { useProvidersInUse } from '../../../state/providersStore'
 import { Modal } from '../../../ui/Modal'
 import { PrivacyConsentDialog } from './PrivacyConsentDialog'
-import { labelOf, PurgeDialog } from './PurgeDialog'
+import { ConsentState, State } from './PrivacyState'
+import { labelOf, ONLY_COPY, PurgeDialog } from './PurgeDialog'
 
 type Dialog =
   | { kind: 'all' }
@@ -21,13 +23,6 @@ type Dialog =
   | { kind: 'withdraw'; feature: PrivacyFeature }
   | { kind: 'purge' }
   | null
-
-function stateLine(status: PrivacyStatus, feature: PrivacyFeature): string {
-  if (!status.strict) return 'Allowed (privacy mode is off)'
-  const consent = status.consents[feature]
-  if (consent === undefined) return 'Not allowed'
-  return consent.source === 'migrated' ? 'Allowed — you had this on before privacy mode' : `Allowed on ${formatDay(consent.grantedAt)}`
-}
 
 /** What the withdraw box offers to delete, for a feature whose data is not just "what it produced". */
 const PROACTIVE_DATA_LABEL = 'Also delete proactive mode’s offers, goals, activity and learned rules'
@@ -76,9 +71,21 @@ function WithdrawDialog({ feature, onCancel }: { feature: PrivacyFeature; onCanc
   )
 }
 
-/** Whether a row's data may leave, beside the button that changes it. */
-function State({ on, children }: { on: boolean; children: string }): JSX.Element {
-  return <span className="privacy-state" data-on={on}>{children}</span>
+/** What a person types goes to the agent's company; so does what Apiary asks it for without a consent of its own. */
+function OwnSessionsRow({ id }: { id: ProviderId }): JSX.Element {
+  const { text: { label, command, recipient }, fields } = PROVIDERS[id]
+  const asksUsage = fields.some((f) => f.kind === 'meter' && f.consent === null)
+  return (
+    <SettingRow
+      testId={`privacy-row-sessions-${id}`} label={`Your own ${label} sessions`}
+      help={(
+        <>
+          <span className="settings-line">Sent to {recipient} when you send a message.</span>
+          {asksUsage && <span className="settings-line">While its usage meter is on, Apiary asks {command} for your usage every few minutes.</span>}
+        </>
+      )}
+    />
+  )
 }
 
 /** "Goes to Anthropic, in the background …"; a recipient that is nobody reads on as a sentence too. */
@@ -99,12 +106,13 @@ export function PrivacySection(
   const [dialog, setDialog] = useState<Dialog>(null)
   const [exported, setExported] = useState<string | null>(null)
   const close = (): void => { setDialog(null) }
-  // A consent about a provider that is off and has no sessions has nothing to be about; one already
+  // A consent about an agent that is off and has no sessions has nothing to be about; one already
   // given stays listed, so it can be withdrawn.
-  const antigravity = useProviderInUse('antigravity')
-  const features = PRIVACY_FEATURES.filter((f) => f !== HELPERS_READ_CONSENT.antigravity || antigravity || status.consents[f] !== undefined)
+  const inUse = useProvidersInUse()
+  const isIdle = (f: PrivacyFeature): boolean => PROVIDER_IDS.some((id) => PROVIDERS[id].helpersRead === f && !inUse.has(id))
+  const features = PRIVACY_FEATURES.filter((f) => !isIdle(f) || status.consents[f] !== undefined)
+  const talkedTo = PROVIDER_IDS.filter((id) => PROVIDERS[id].alwaysOn || draft.providers[id].enabled)
   const notAllowed = features.filter((f) => status.consents[f] === undefined)
-  const usage = status.usageConsent === 'allowed' ? 'Allowed' : status.usageConsent === 'denied' ? 'Not allowed' : 'Not asked yet'
 
   return (
     <ErrorBoundary compact label="Privacy settings">
@@ -132,29 +140,24 @@ export function PrivacySection(
               <SettingRow
                 key={f} testId={`privacy-row-${f}`} label={d.label}
                 help={<><span className="settings-line">Sends {d.sends}.</span><span className="settings-line">{goesTo(d.recipient, d.when)}</span></>}
-                control={<><State on={!status.strict || allowed}>{stateLine(status, f)}</State>{status.strict && (allowed
+                control={<><ConsentState status={status} feature={f} />{status.strict && (allowed
                   ? <button className="btn small quiet" data-testid={`privacy-withdraw-${f}`} onClick={() => { setDialog({ kind: 'withdraw', feature: f }) }}>Withdraw</button>
                   : <button className="btn small" data-testid={`privacy-allow-${f}`} onClick={() => { setDialog({ kind: 'one', feature: f }) }}>Allow…</button>)}</>}
               />
             )
           })}
           <SettingRow
-            testId="privacy-row-usage" label="Claude usage meter"
-            help="Reads Claude Code's sign-in to ask Anthropic for your usage limits."
-            control={<><State on={status.usageConsent === 'allowed'}>{usage}</State><button className="btn quiet small" data-testid="privacy-open-plugins" onClick={() => { onOpenSection('plugins') }}>Plugins</button></>}
-          />
-          <SettingRow
             testId="privacy-row-updates" label="Update checks"
             help={`GitHub sees your IP address and Apiary version every ${String(draft.updateCheckIntervalHours)} hours.`}
             control={<><State on={draft.updateAutomaticChecks}>{draft.updateAutomaticChecks ? 'On' : 'Off'}</State><button className="btn quiet small" data-testid="privacy-open-updates" onClick={() => { onOpenSection('updates') }}>Updates</button></>}
           />
-          <SettingRow testId="privacy-row-sessions" label="Your own Claude sessions" help="Sent to Anthropic when you send a message." />
+          {talkedTo.map((id) => <OwnSessionsRow key={id} id={id} />)}
         </SettingGroup>
 
         <SettingGroup title="Your data">
           <NumberRow
             testId="privacy-retention" label="Keep Apiary's own data for" unit="days" min={1} max={3650}
-            help="Digests, pasted images, scheduled-message logs, resident chats. Your Claude Code transcripts in ~/.claude follow Claude Code's own setting."
+            help={`Digests, pasted images, scheduled-message logs, resident chats, and Apiary’s copies of chats, whichever agent they are with. ${ONLY_COPY} What an agent keeps itself follows its own settings.`}
             value={status.retentionDays}
             onChange={(dataRetentionDays) => { void saveInstantSetting({ dataRetentionDays }) }}
           />

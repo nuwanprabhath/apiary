@@ -1,4 +1,4 @@
-import type { JSX, ReactNode } from 'react'
+import type { CSSProperties, JSX, ReactNode } from 'react'
 import { accountById, hasSeveralAccounts, useAccounts, useSessionAccount } from '../../state/accountsStore'
 import { sessionOfTabKey } from '../../state/sessionBusy'
 import { CloseIcon } from '../../ui/icons'
@@ -8,11 +8,11 @@ import { useMrStatuses } from '../../state/useMrStatuses'
 import type { TabTransfer } from '@shared/types'
 import { useSeveralProviders } from '../../state/providersStore'
 import { ProviderBadge } from '../../ui/ProviderBadge'
-import { PROVIDER_TEXT } from '@shared/domain/provider'
 import { useWorkspaceSelector } from '../workspace'
 import { type SessionTabView, tabProvider } from './paneTypes'
 import { TAB_MIME, TRANSFER_MIME, readTransfer } from './tabDrag'
 import { tooltip } from '@shared/text'
+import { agentText } from '@shared/providers'
 
 const TAB_STATE = { running: 'running', waiting: 'waiting for you', background: 'background command running' } as const
 
@@ -52,9 +52,9 @@ export function SessionTab(p: Props): JSX.Element {
   const provider = useWorkspaceSelector((s) => tabProvider(s, tab.key))
   // What the tab shows, MR states and all, since a tab too narrow for its title ellipsizes it.
   const shown = mrRefPlainText(tab.label, mrStatuses)
-  // With several agents the tab's name starts with its own, then says what it shows and is doing.
+  // With a badge the tab's name starts with its own, then says what it shows and is doing.
   const doing = tab.activity === 'idle' || tab.activity === 'stopped' ? [] : [TAB_STATE[tab.activity]]
-  const name = several ? [PROVIDER_TEXT[provider].label, shown, ...doing].join(', ') : undefined
+  const name = several ? [agentText(provider).label, shown, ...doing].join(', ') : undefined
   const nudgedAt = useLibraryState().regentNudged[tab.key]
   const nudgedTime = nudgedAt === undefined ? '' : new Date(nudgedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   const nudgeNote = nudgedAt === undefined ? '' : `\nRegent nudged · ${nudgedTime}`
@@ -64,6 +64,7 @@ export function SessionTab(p: Props): JSX.Element {
       ref={isActive ? p.activeRef : null}
       className="session-tab"
       data-testid="session-tab"
+      style={nudgedAt === undefined ? undefined : { '--tab-nudge-letters': nudgedTime.length } as CSSProperties}
       data-own-context-menu
       data-active={isActive}
       data-activity={tab.activity}

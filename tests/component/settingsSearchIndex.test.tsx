@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser'
 import { renderApp } from './renderApp'
 import { until } from './helpers'
 import { AGY_ON, arrangeProviders } from './providersKit'
+import { everySwitchOn, listedSections } from './settingsPages'
 import { SECTIONS } from '../../src/renderer/features/settings/registry'
 import { entryOwns, SEARCH_ENTRIES } from '../../src/renderer/features/settings/settingsIndex'
 import { pluginEntries } from '../../src/renderer/features/settings/searchSettings'
@@ -29,18 +30,13 @@ describe('every setting is searchable', () => {
   })
 
   it('has an entry for every control a section draws, and each label is on its section', async () => {
-    // Providers is a section only once there is a second one to choose.
     const { fake } = await renderApp({}, (f) => { arrangeProviders(f, { antigravity: AGY_ON }) })
-    // Everything on, so the controls that appear only with another setting are drawn too.
-    for (const [key, def] of Object.entries(SETTINGS)) {
-      if (typeof def.default === 'boolean') (fake.state.settings as unknown as Record<string, unknown>)[key] = true
-    }
-    fake.state.settings.autoImportIntervalMinutes = 5
+    everySwitchOn(fake, SETTINGS)
     fake.emit('openSettingsDialog')
     await until(() => document.querySelector('[data-testid="settings-dialog"]') !== null)
     const unowned: string[] = []
     const absent: string[] = []
-    for (const section of SECTIONS) {
+    for (const section of listedSections({ antigravity: AGY_ON })) {
       if (section.id === 'plugins') continue
       await userEvent.click(page.getByTestId(`settings-nav-${section.id}`))
       await until(() => document.querySelector('[data-testid="settings-pane"] .empty') === null)
@@ -65,7 +61,7 @@ describe('every setting is searchable', () => {
 
   it('searches what a plugin declares', async () => {
     const { fake } = await renderApp()
-    const entries = pluginEntries(fake.state.plugins)
+    const entries = pluginEntries(fake.state.plugins, [])
     for (const p of fake.state.plugins) {
       expect(entries.some((e) => e.label === p.name)).toBe(true)
       for (const f of p.fields) expect(entries.some((e) => e.label === f.label && e.testIds.includes(`plugin-setting-${p.id}-${f.key}`))).toBe(true)

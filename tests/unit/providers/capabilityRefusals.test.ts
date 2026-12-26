@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { asSessionId } from '@shared/domain/ids'
-import { refuseHeldElsewhere } from '../../../src/main/providers/capabilityRefusals'
-import type { ProviderAdapter } from '../../../src/main/providers/types'
+import { capabilitiesOf } from '@shared/providers'
+import { refuseTerminalModel, requireTypedInput } from '../../../src/main/providers/capabilityRefusals'
 
-const adapter = (held: boolean): Pick<ProviderAdapter, 'id' | 'launch'> => ({
-  id: 'antigravity',
-  launch: { heldElsewhere: async () => held, sessionOf: () => null, terminal: () => { throw new Error('not used') } },
-})
+describe('what only some terminals have', () => {
+  const providers = { capabilities: capabilitiesOf }
 
-describe('a conversation open in a program Apiary did not start', () => {
-  it('is refused, naming the agent and what to do', async () => {
-    await expect(refuseHeldElsewhere(adapter(true), asSessionId('a')))
-      .rejects.toThrow('This conversation is open in Antigravity outside Apiary. Close it there first.')
-    await expect(refuseHeldElsewhere(adapter(false), asSessionId('a'))).resolves.toBeUndefined()
+  it('is refused by name where the window should not have offered it', () => {
+    expect(() => { requireTypedInput(providers, 'antigravity') }).toThrow('Antigravity')
+    expect(() => { requireTypedInput(providers, 'claude') }).not.toThrow()
+    for (const text of ['/model opus', '/model', ' /model\topus']) expect(() => { refuseTerminalModel(providers, 'antigravity', text) }).toThrow('Antigravity')
+  })
+
+  it('leaves every other message alone', () => {
+    expect(() => { refuseTerminalModel(providers, 'claude', '/model opus') }).not.toThrow()
+    for (const text of ['/models', 'what does /model do?', '']) expect(() => { refuseTerminalModel(providers, 'antigravity', text) }).not.toThrow()
   })
 })

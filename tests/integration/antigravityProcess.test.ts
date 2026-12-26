@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createAntigravityChat } from '../../src/main/providers/antigravity/chat'
 import { ShortLivedAgy } from '../../src/main/providers/antigravity/shortLived'
 import { antigravityDeps } from '../fixtures/scriptedAgy'
+import { asSessionId } from '@shared/domain/ids'
 
 /** A program that notes its pid and environment, then does `then`. */
 function program(then: string): { binary: string; pid: () => number; env: () => string } {
@@ -32,7 +33,7 @@ const alive = (pid: number): boolean => {
 function creating(binary: string) {
   const { deps } = antigravityDeps()
   const chat = createAntigravityChat({ ...deps, binary: () => binary, start: undefined })
-  const request = { cwd: tmpdir(), account: null, policy: null, extra: null, options: {} }
+  const request = { cwd: tmpdir(), account: null, policy: null, extra: null, options: {}, forkOf: null, named: asSessionId }
   return chat.create?.(request, { changed: () => {}, moved: () => {} }, new AbortController().signal)
 }
 

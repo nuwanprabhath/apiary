@@ -4,11 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MAIN_ACCOUNT_ID, type AccountsState } from '@shared/domain/accounts'
 import { asAccountId, asSessionId } from '@shared/domain/ids'
-import { ConsentStore, memoryConsentStorage } from '../../src/main/statusBar/claudeUsage/consent'
 import { parseLimitHit, withLimitHits } from '../../src/main/statusBar/claudeUsage/limitHits'
-import { retryAfterMs } from '../../src/main/statusBar/claudeUsage/limits'
 import { createClaudeUsagePlugin } from '../../src/main/statusBar/claudeUsage/plugin'
 import { UsageFeed } from '../../src/main/statusBar/claudeUsage/usageFeed'
+import { fakeUsageSource, limitsAnswer } from './support/usageReport'
 
 /** A limit record as Claude Code writes it (shape copied from a real transcript). */
 const hitLine = (timestamp: string, text: string, sessionId = 's1'): Record<string, unknown> => ({
@@ -60,21 +59,12 @@ describe('the shown limits', () => {
   })
 })
 
-describe('Retry-After', () => {
-  it('reads seconds and dates', () => {
-    expect(retryAfterMs('120', 0)).toBe(120_000)
-    expect(retryAfterMs(new Date(90_000).toUTCString(), 30_000)).toBe(60_000)
-    expect(retryAfterMs(null, 0)).toBeUndefined()
-    expect(retryAfterMs('soon', 0)).toBeUndefined()
-  })
-})
-
 const dirs: string[] = []
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }) })
 
 /**
- * The work machine on 25 November: the endpoint answered 80% at 11:20, then turned every poll and
- * every refresh away with HTTP 429, and the bar said 80% while Claude Code had hit the limit at 12:43.
+ * The work machine on 25 November: the limits were read as 80% at 11:20, then every poll and every
+ * refresh failed, and the bar said 80% while Claude Code had hit the limit at 12:43.
  */
 function stuckAt80(o: { sessions?: Record<string, string> } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'apiary-usage-hits-'))
@@ -82,17 +72,18 @@ function stuckAt80(o: { sessions?: Record<string, string> } = {}) {
   const project = join(root, 'projects', '-home-me-repo')
   mkdirSync(project, { recursive: true })
   writeFileSync(join(project, 's1.jsonl'), `${JSON.stringify({ type: 'user', timestamp: iso(local(2026, 11, 25, 11)), sessionId: 's1', message: { content: 'hi' } })}\n`)
-  writeFileSync(join(root, '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: 'tok' } }))
   let clock = local(2026, 11, 25, 11, 20)
-  let answer: Response | (() => Response) = () => new Response(JSON.stringify({ five_hour: { utilization: 80, resets_at: iso(local(2026, 11, 25, 14, 20)) }, seven_day: { utilization: 31 } }))
-  const fetchImpl = (async () => (typeof answer === 'function' ? answer() : answer)) as unknown as typeof fetch
+  let failing = false
+  const usage = fakeUsageSource(() => {
+    if (failing) throw new Error('Claude Code took too long to report usage.')
+    return limitsAnswer({ fiveHour: { utilization: 80, resetsAt: iso(local(2026, 11, 25, 14, 20)) }, sevenDay: { utilization: 31 } }, clock)
+  })
   const feed = new UsageFeed()
   const state: AccountsState = { accounts: [{ id: MAIN_ACCOUNT_ID, label: 'Main', email: 'me@x', isMain: true, signIn: null }, { id: asAccountId('work'), label: 'Work', email: 'w@x', isMain: false, signIn: null }], defaultId: MAIN_ACCOUNT_ID }
   const plugin = createClaudeUsagePlugin({
-    configRoot: root, useKeychain: false, fetchImpl, feed, now: () => new Date(clock),
-    consent: new ConsentStore(memoryConsentStorage('granted')),
+    configRoot: root, usage: usage.source, feed, now: () => new Date(clock),
     accounts: o.sessions === undefined ? null : {
-      list: () => state, configRootFor: () => root, onChanged: () => () => {},
+      list: () => state, launchEnv: () => ({}), onChanged: () => () => {},
       accountOf: (id) => asAccountId(o.sessions?.[id] ?? MAIN_ACCOUNT_ID),
     },
     setTimeout: () => ({}), clearTimeout: () => {},
@@ -103,18 +94,18 @@ function stuckAt80(o: { sessions?: Record<string, string> } = {}) {
   }
   return {
     plugin, feed, hitLimit,
-    turnAway: () => { answer = () => new Response('', { status: 429, headers: { 'retry-after': '600' } }) },
+    fail: () => { failing = true },
     at: (ms: number) => { clock = ms },
   }
 }
 
-describe('the usage plugin while the endpoint turns it away', () => {
+describe('the usage plugin while the limits cannot be read', () => {
   it('Refresh shows 100% once Claude Code has hit the limit, and the hover says why', async () => {
     const h = stuckAt80()
     await h.plugin.refresh()
     expect(h.plugin.items()[0]?.text).toMatch(/^5h 80% .* · 7d 31%$/)
 
-    h.turnAway()
+    h.fail()
     h.at(local(2026, 11, 25, 12, 43))
     h.hitLimit(local(2026, 11, 25, 12, 43))
     h.at(local(2026, 11, 25, 13, 59))
@@ -124,7 +115,7 @@ describe('the usage plugin while the endpoint turns it away', () => {
     expect(item?.text).toMatch(/^5h 100% .* · 7d 31%$/)
     expect(item).toMatchObject({ tone: 'danger', stale: true })
     const notes = item?.detail.flatMap((s) => (s.kind === 'note' ? [s.text] : [])) ?? []
-    expect(notes.join('\n')).toContain('turning Apiary away for now (HTTP 429)')
+    expect(notes.join('\n')).toContain('Claude Code took too long to report usage.')
     expect(notes.join('\n')).toContain('Claude Code reported hitting the limit')
     expect(h.feed.limitResetsAt(MAIN_ACCOUNT_ID)).toBe(local(2026, 11, 25, 14, 20))
     h.plugin.stop()
@@ -133,7 +124,7 @@ describe('the usage plugin while the endpoint turns it away', () => {
   it('a hit in a session of another account leaves this account\'s meter alone', async () => {
     const h = stuckAt80({ sessions: { s1: 'work' } })
     await h.plugin.refresh()
-    h.turnAway()
+    h.fail()
     h.hitLimit(local(2026, 11, 25, 12, 43))
     h.at(local(2026, 11, 25, 13, 59))
     await h.plugin.refresh()

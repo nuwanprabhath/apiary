@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import type { PluginInfoPayload } from '@shared/api'
+import type { ProviderInfo } from '@shared/domain/provider'
 import { queryWords, searchSettings, visibleEntries, type SectionHits } from './searchSettings'
 import type { SettingEntry } from './settingsIndex'
 import { useRevealSetting } from './useRevealSetting'
@@ -25,9 +26,11 @@ interface SettingsSearch {
  * query puts them back where they were.
  */
 export function useSettingsSearch(
-  { plugins, sections, machineHost, ready, setSection }: {
+  { plugins, sections, pages, machineHost, ready, setSection }: {
     plugins: readonly PluginInfoPayload[]
     sections: ReadonlyArray<{ id: string; label: string }>
+    /** The agents with a page on this view. */
+    pages: readonly ProviderInfo[]
     machineHost: string | null
     /** The settings are loaded, so a section is drawn and can be scrolled. */
     ready: boolean
@@ -41,9 +44,9 @@ export function useSettingsSearch(
   const words = queryWords(query)
   const searching = words.length > 0
   const groups = useMemo(() => {
-    const entries = visibleEntries(plugins, new Set(sections.map((s) => s.id)), machineHost === null)
+    const entries = visibleEntries(plugins, new Set(sections.map((s) => s.id)), machineHost === null, pages)
     return searchSettings(entries, sections, query)
-  }, [plugins, sections, machineHost, query])
+  }, [plugins, sections, pages, machineHost, query])
 
   // Escape clears the search first; the next one closes the dialog.
   useEscape(() => { setQuery('') }, { enabled: query !== '' })

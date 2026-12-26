@@ -18,7 +18,7 @@ function sink() {
   return { s, moved }
 }
 
-const request = (options: ChatOptions = {}) => ({ cwd: CWD, account: null, policy: null, extra: null, options })
+const request = (options: ChatOptions = {}) => ({ cwd: CWD, account: null, policy: null, extra: null, options, forkOf: null, named: asSessionId })
 
 async function created(agy = new ScriptedAgy(), options: ChatOptions = {}) {
   const world = antigravityDeps(agy)
@@ -32,7 +32,7 @@ async function created(agy = new ScriptedAgy(), options: ChatOptions = {}) {
 async function opened(world: ReturnType<typeof antigravityDeps>, options: ChatOptions = {}) {
   const heard = sink()
   const engine = createAntigravityChat(world.deps).open(
-    { ...request(options), sessionId: ID, fresh: false, forkOf: null }, heard.s,
+    { ...request(options), sessionId: ID, nativeId: AGY_ID, fresh: false }, heard.s,
   )
   await vi.waitFor(() => { expect(engine.current.status).not.toBe('starting') })
   return { engine, ...heard }
@@ -43,7 +43,7 @@ const toolCall = (status: string, over: Record<string, unknown> = {}) => ({
   args: { CommandLine: 'touch x' }, title: 'touch x', ...over,
 })
 
-const askPermission = (agy: ScriptedAgy, options = [{ optionId: 'allow', kind: 'allow_once' }, { optionId: 'deny', kind: 'reject_once' }]): void => {
+const askPermission = (agy: ScriptedAgy, options: { optionId: string; kind: string; name?: string }[] = [{ optionId: 'allow', kind: 'allow_once' }, { optionId: 'deny', kind: 'reject_once' }]): void => {
   agy.say({ id: '1', method: 'session/request_permission', params: { sessionId: AGY_ID, toolCall: toolCall('pending'), options } })
 }
 
@@ -89,6 +89,12 @@ describe('a new chat', () => {
     expect(world.reports).toContainEqual({ readiness: 'signed-out' })
   })
 
+  it('cannot be a fork, since agy has none, and starts nothing', async () => {
+    const world = antigravityDeps(new ScriptedAgy())
+    await expect(createAntigravityChat(world.deps).create?.({ ...request(), forkOf: AGY_ID }, sink().s, new AbortController().signal)).rejects.toThrow('cannot fork')
+    expect(world.starts).toEqual([])
+  })
+
   it('initialize narrows the capabilities and never widens them', async () => {
     const agy = new ScriptedAgy({
       initialize: (m, a) => { a.result(m, { agentCapabilities: { loadSession: false, sessionCapabilities: { fork: {} } }, agentInfo: { version: '1.6.3' } }) },
@@ -114,7 +120,7 @@ describe('a permission mode agy refuses', () => {
 
   it('stops a chat opened again, and sends none of its waiting messages', async () => {
     const agy = refusing()
-    const engine = createAntigravityChat(antigravityDeps(agy).deps).open({ ...request(), sessionId: ID, fresh: false, forkOf: null }, sink().s)
+    const engine = createAntigravityChat(antigravityDeps(agy).deps).open({ ...request(), sessionId: ID, nativeId: AGY_ID, fresh: false }, sink().s)
     engine.send('run it')
     await vi.waitFor(() => { expect(engine.current.status).toBe('exited') })
     expect(state(engine)).toMatchObject({ status: 'exited', error: expect.stringContaining('did not accept the permission mode') as string })
@@ -137,7 +143,7 @@ describe('an existing chat', () => {
     const agy = new ScriptedAgy()
     const world = antigravityDeps(agy)
     world.engines.set(ID, { needsLoad: true, model: 'gemini-b', effort: 'low', permissionMode: 'plan' })
-    const engine = createAntigravityChat(world.deps).open({ ...request({ model: 'gemini-a' }), sessionId: ID, fresh: false, forkOf: null }, sink().s)
+    const engine = createAntigravityChat(world.deps).open({ ...request({ model: 'gemini-a' }), sessionId: ID, nativeId: AGY_ID, fresh: false }, sink().s)
     engine.send('early')
     expect(state(engine).queued).toHaveLength(1)
     await vi.waitFor(() => { expect(agy.calls('session/prompt')).toHaveLength(1) })
@@ -153,8 +159,18 @@ describe('an existing chat', () => {
     expect(state(engine).status).toBe('busy')
   })
 
+  it('a stored effort agy does not offer is left out, and nothing is said of it', async () => {
+    const agy = new ScriptedAgy()
+    const world = antigravityDeps(agy)
+    world.engines.set(ID, { needsLoad: true, model: null, effort: 'gone', permissionMode: null })
+    const engine = createAntigravityChat(world.deps).open({ ...request({}), sessionId: ID, nativeId: AGY_ID, fresh: false }, sink().s)
+    await vi.waitFor(() => { expect(state(engine).status).toBe('idle') })
+    expect(agy.calls('session/set_config_option')).toEqual([])
+    expect(state(engine)).toMatchObject({ error: null, live: [] })
+  })
+
   it('says a conversation Apiary never ran may be open elsewhere, and only that one', async () => {
-    const notes = async (ranHere: boolean): Promise<string[]> => {
+    const notes = async (ranIn: 'chat' | 'terminal' | null): Promise<string[]> => {
       const agy = new ScriptedAgy({
         'session/load': (m, a) => {
           a.say({ method: 'session/update', params: { sessionId: AGY_ID, update: { sessionUpdate: 'user_message_chunk', content: { type: 'text', text: 'hi' } } } })
@@ -162,7 +178,8 @@ describe('an existing chat', () => {
         },
       })
       const world = antigravityDeps(agy)
-      if (ranHere) world.engines.set(ID, { needsLoad: true, model: null, effort: null, permissionMode: 'manual' })
+      if (ranIn === 'terminal') world.ranInTerminal.add(ID)
+      if (ranIn === 'chat') world.engines.set(ID, { needsLoad: true, model: null, effort: null, permissionMode: 'manual' })
       // What reading its transcript leaves behind, for a conversation found on disk.
       await world.journal.create({ sessionId: ID, cwd: CWD, title: null, startedAtMs: 0 })
       await world.journal.append(ID, [{ uuid: 'u', role: 'user', timestampMs: 1, isSidechain: false, blocks: [{ type: 'text', text: 'hi' }] }])
@@ -170,8 +187,9 @@ describe('an existing chat', () => {
       await vi.waitFor(() => { expect(state(engine).status).toBe('idle') })
       return state(engine).live.flatMap((m) => m.blocks.flatMap((b) => (b.type === 'recap' ? [b.text] : [])))
     }
-    await expect(notes(false)).resolves.toEqual([OUTSIDE_CONVERSATION_TEXT])
-    await expect(notes(true)).resolves.toEqual([])
+    await expect(notes(null)).resolves.toEqual([OUTSIDE_CONVERSATION_TEXT])
+    await expect(notes('chat')).resolves.toEqual([])
+    await expect(notes('terminal')).resolves.toEqual([])
   })
 
   it('an unknown conversation with nothing in the journal starts afresh under a new id', async () => {
@@ -194,6 +212,7 @@ describe('an existing chat', () => {
     const { engine } = await opened(world)
     await vi.waitFor(() => { expect(state(engine).status).toBe('exited') })
     expect(state(engine).error).toMatch(/no longer has this conversation.*new session/i)
+    expect(state(engine).errorCode).toBe('conversation-gone')
     expect(agy.calls('session/new')).toEqual([])
     expect(agy.stopped).toBe(true)
   })
@@ -260,7 +279,7 @@ describe('a turn', () => {
     const { engine } = await created(agy)
     engine.send('go')
     await settle()
-    expect(state(engine)).toMatchObject({ status: 'idle', ended: { reason: 'quota', error: 'quota exceeded' } })
+    expect(state(engine)).toMatchObject({ status: 'idle', ended: { reason: 'quota', error: 'quota exceeded', resetsAtMs: null } })
   })
 
   it('the process ending closes the chat with a plain reason', async () => {
@@ -270,7 +289,7 @@ describe('a turn', () => {
     await settle()
     agy.die()
     await settle()
-    expect(state(engine)).toMatchObject({ status: 'exited', permissions: [], error: 'agy stopped (code 1)' })
+    expect(state(engine)).toMatchObject({ status: 'exited', permissions: [], error: 'agy stopped (code 1)', errorCode: null })
     expect(engine.running).toBe(false)
     expect(() => { engine.send('more') }).toThrow()
   })
@@ -282,11 +301,9 @@ describe('a turn', () => {
     expect(state(engine)).toMatchObject({ status: 'exited', error: null })
   })
 
-  it('what agy lacks does nothing', async () => {
+  it('what agy lacks is not there, so it can be refused', async () => {
     const { engine } = await created()
-    engine.sendNow('x')
-    await expect(engine.stopTask('t')).resolves.toBeUndefined()
-    await expect(engine.mcp({ kind: 'status' })).resolves.toEqual({ servers: [], signIn: null })
+    expect(['sendNow', 'stopTask', 'mcp'].filter((part) => part in engine)).toEqual([])
   })
 })
 
@@ -359,7 +376,7 @@ describe('silence', () => {
   it('a long load is given more time than a new conversation', async () => {
     const agy = new ScriptedAgy({ 'session/load': (m, a) => { setTimeout(() => { a.result(m, {}) }, 60_000) } })
     const world = antigravityDeps(agy)
-    const engine = createAntigravityChat(world.deps).open({ ...request(), sessionId: ID, fresh: false, forkOf: null }, sink().s)
+    const engine = createAntigravityChat(world.deps).open({ ...request(), sessionId: ID, nativeId: AGY_ID, fresh: false }, sink().s)
     await vi.waitFor(() => { expect(agy.calls('session/load')).toHaveLength(1) })
     await settle(61_000)
     await vi.waitFor(() => { expect(state(engine).status).toBe('idle') })
@@ -382,7 +399,7 @@ describe('silence', () => {
 })
 
 describe('permission', () => {
-  async function asked(options?: { optionId: string; kind: string }[]) {
+  async function asked(options?: { optionId: string; kind: string; name?: string }[]) {
     const world = await created()
     world.engine.send('go')
     askPermission(world.agy, options)
@@ -401,6 +418,37 @@ describe('permission', () => {
     agy.endTurn()
     await settle()
     expect(state(engine).ended?.reason).toBe('denied')
+  })
+
+  it('shows agy\'s own choices when two of them do the same, and sends back the chosen one', async () => {
+    const { engine, agy, card } = await asked([
+      { optionId: 'a1', kind: 'allow_once', name: 'Allow' }, { optionId: 'a2', kind: 'allow_once', name: 'Allow with the network' }, { optionId: 'no', kind: 'reject_once', name: 'Deny' },
+    ])
+    expect(card.options).toEqual([
+      { id: 'a1', kind: 'allow-once', label: 'Allow' }, { id: 'a2', kind: 'allow-once', label: 'Allow with the network' }, { id: 'no', kind: 'reject-once', label: 'Deny' },
+    ])
+    expect(() => { engine.respond(card.requestId, { behavior: 'choose', optionId: 'other' }) }).toThrow('not offered')
+    engine.respond(card.requestId, { behavior: 'choose', optionId: 'a2' })
+    await settle()
+    expect(agy.answerTo('1')?.result).toEqual({ outcome: { outcome: 'selected', optionId: 'a2' } })
+    agy.endTurn()
+    await settle()
+    expect(state(engine).ended?.reason).toBe('done')
+  })
+
+  it('a chosen refusal ends the turn as denied, as a plain No does', async () => {
+    const { engine, agy, card } = await asked([{ optionId: 'n1', kind: 'reject_once', name: 'Deny' }, { optionId: 'x', kind: 'something_new', name: 'Ask me later' }])
+    expect(card.options?.map((o) => o.kind)).toEqual(['reject-once', 'unknown'])
+    engine.respond(card.requestId, { behavior: 'choose', optionId: 'n1' })
+    agy.endTurn()
+    await settle()
+    expect(state(engine).ended?.reason).toBe('denied')
+  })
+
+  it('keeps Apiary\'s three buttons while each kind is there once', async () => {
+    const { card } = await asked([{ optionId: 'a', kind: 'allow_once' }, { optionId: 'aa', kind: 'allow_always' }, { optionId: 'no', kind: 'reject_once' }])
+    expect(card).toMatchObject({ canAlwaysAllow: true })
+    expect(card.options).toBeUndefined()
   })
 
   it('never answers wider than the button: a card without that option stays and says so', async () => {

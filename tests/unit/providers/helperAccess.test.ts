@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { HELPERS_READ_CONSENT, PRIVACY_FEATURES, privacyAllows } from '@shared/domain/privacy'
+import { ECHO } from '../../fixtures/echoProvider'
+import { PROVIDER_IDS } from '@shared/domain/ids'
+import { privacyAllows } from '@shared/domain/privacy'
+import { PROVIDERS } from '@shared/providers'
 import { createHelperAccess } from '../../../src/main/providers/helperAccess'
 
 describe('helpersMayRead', () => {
@@ -28,10 +31,18 @@ describe('helpersMayRead', () => {
     expect(allows).toHaveBeenCalledWith('helpersReadAntigravity')
   })
 
+  it('asks for the consent each provider\'s descriptor names, and no other', () => {
+    for (const id of PROVIDER_IDS) {
+      const allows = vi.fn(() => true)
+      const { helpersRead } = PROVIDERS[id]
+      expect(createHelperAccess({ isEnabled: () => true, gate: { allows } })(id)).toBe(helpersRead !== null)
+      expect(allows.mock.calls).toEqual(helpersRead === null || helpersRead === 'free' ? [] : [[helpersRead]])
+    }
+  })
+
   it('never reads a provider with no consent to give', () => {
     const may = createHelperAccess({ isEnabled: () => true, gate: { allows: () => true } })
-    expect(HELPERS_READ_CONSENT.codex).toBeNull()
-    expect(may('codex')).toBe(false)
-    expect(PRIVACY_FEATURES).toContain(HELPERS_READ_CONSENT.antigravity)
+    expect(PROVIDERS[ECHO].helpersRead).toBeNull()
+    expect(may(ECHO)).toBe(false)
   })
 })

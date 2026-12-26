@@ -1,27 +1,28 @@
 import { existsSync } from 'node:fs'
 import * as pty from 'node-pty'
 import { ignoreErrors } from '@shared/ignoreErrors'
+import { CLAUDE_ENV, type EnvRules } from '../exec/envRules'
 import { loginShellInvocation, type LoginShellCommand } from '../exec/loginShell'
 import { reapRule, unscopedIsolation, type ProcessIsolation, type ProcessOwner, type ReapRule } from '../exec/processIsolation'
 import { fireAndForget } from '../log/fireAndForget'
 import { log } from '../log/logger'
 import type { AccountId, ProviderId } from '@shared/domain/ids'
-import { PROVIDER_CAPABILITIES } from '@shared/domain/provider'
 import { within } from '@shared/within'
 import { ScreenBuffers, type ScreenSnapshot } from './screen'
-import { strippedMarkers, withoutClaudeValues } from '../exec/childEnv'
+import { strippedMarkers } from '../exec/childEnv'
 import { REPLY_WINDOW_MS, asksTerminal, isTerminalReply } from './terminalReplies'
 import { linkHelperEnv, takeLinks, type LinkHelper } from './linkHelper'
 
 export type { LinkHelper }
 
-export interface SpawnOptions {
+/** Another agent's program is named with what it may not see (`ProviderBase.env`); a `tui` one with neither is Claude's. */
+type WhoseProgram = { provider: ProviderId; envRules: EnvRules } | { provider?: undefined; envRules?: undefined }
+
+export type SpawnOptions = WhoseProgram & {
   id: string
   cwd: string
   /** Payload passed to `$SHELL -l -c`, or a program with its arguments. */
   command: LoginShellCommand
-  /** Whose program this is; a `tui` one is Claude's when not said. */
-  provider?: ProviderId
   cols?: number
   rows?: number
   /** A full-screen program that reads keys itself (Claude Code), not a plain shell: see `whenQuiet()`. Set only when the command starts an agent. */
@@ -170,6 +171,11 @@ export class PtyManager {
     return entry !== undefined && entry.child !== null ? entry.accountId : null
   }
 
+  /** The process of every plain shell that runs: what is below one was started by the person. */
+  shellPids(): Set<number> {
+    return new Set([...this.entries.values()].flatMap(({ child, expectTui }) => (child === null || expectTui ? [] : [child.pid])))
+  }
+
   /** The provider whose program a live pty runs; null for a plain shell. */
   providerOf(id: string): ProviderId | null {
     const entry = this.entries.get(id)
@@ -196,9 +202,8 @@ export class PtyManager {
     const extraEnv = this.links === null ? opts.env : { ...linkHelperEnv(this.links), ...opts.env }
     const owner = opts.owner ?? { kind: 'terminal', ref: opts.id }
     const provider = opts.provider ?? (opts.tui === true ? 'claude' : null)
-    const invocation = loginShellInvocation(opts.command, { extraEnv })
-    const other = provider !== null && provider !== 'claude'
-    const shell = this.isolation.launch(other ? { ...invocation, env: withoutClaudeValues(invocation.env) } : invocation, owner)
+    const envRules = opts.envRules ?? (provider === 'claude' ? CLAUDE_ENV : null)
+    const shell = this.isolation.launch(loginShellInvocation(opts.command, { extraEnv, envRules }), owner)
     const child = pty.spawn(shell.file, shell.args, {
       name: 'xterm-256color',
       cwd: opts.cwd,
@@ -419,14 +424,11 @@ export class PtyManager {
    *
    * The group, not just the pid: the process is the session leader, so its pid is the group id
    * and anything it started (a tool call's shell) is continued too.
-   *
-   * A provider's program without that guard is left alone.
    */
   resume(id: string): void {
     const entry = this.entries.get(id)
     const child = entry?.child
     if (!child) return
-    if (entry.provider !== null && PROVIDER_CAPABILITIES[entry.provider].terminal?.suspendGuard !== true) return
     log.info('pty', 'resuming', { id })
     try {
       process.kill(-child.pid, 'SIGCONT')

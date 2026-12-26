@@ -1,4 +1,5 @@
 import { signInDaysLeft, type AccountsState } from '@shared/domain/accounts'
+import { agentPlace } from '@shared/providers'
 
 const CHECK_EVERY_MS = 12 * 60 * 60 * 1000
 
@@ -11,7 +12,7 @@ export function signInWarnings(state: AccountsState, now: number): Array<{ id: s
     return [{
       id: a.id,
       title: `${a.label}: Claude sign-in token ${when}`,
-      body: 'Run claude setup-token in a terminal and paste the new token in Settings → Accounts.',
+      body: `Run claude setup-token in a terminal and paste the new token in ${agentPlace('claude')} → Accounts.`,
     }]
   })
 }

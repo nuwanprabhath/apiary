@@ -1,6 +1,7 @@
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
 import * as pty from 'node-pty'
+import { CLAUDE_ENV, type EnvRules } from '../exec/envRules'
 import { loginShellInvocation } from '../exec/loginShell'
 import { log } from '../log/logger'
 
@@ -12,12 +13,12 @@ export interface HeadlessTerminal {
   kill(): void
 }
 
-interface LoginCommand { bin: string; flags: readonly string[] }
+interface LoginCommand { bin: string; flags: readonly string[]; envRules: EnvRules | null }
 
-export const claudeLoginCommand = (claudeBin: string | null): LoginCommand => ({ bin: claudeBin ?? 'claude', flags: ['auth', 'login', '--claudeai'] })
+export const claudeLoginCommand = (claudeBin: string | null): LoginCommand => ({ bin: claudeBin ?? 'claude', flags: ['auth', 'login', '--claudeai'], envRules: CLAUDE_ENV })
 
 /** A plain login: with no `--profile`, `--scope` or `--admin`, it keeps the organisation and workspace the profile has. */
-export const antLoginCommand = (antBin: string): LoginCommand => ({ bin: antBin, flags: ['auth', 'login', '--no-browser'] })
+export const antLoginCommand = (antBin: string): LoginCommand => ({ bin: antBin, flags: ['auth', 'login', '--no-browser'], envRules: null })
 
 /**
  * Starts a sign-in command through the login shell in a pseudo-terminal of its own, with `env` added
@@ -26,7 +27,7 @@ export const antLoginCommand = (antBin: string): LoginCommand => ({ bin: antBin,
  * this machine's screen would only be left there. Only the start and the exit are logged, never the output.
  */
 export function startLoginPty(command: LoginCommand, env: Record<string, string>): HeadlessTerminal {
-  const shell = loginShellInvocation(command, { extraEnv: { ...env, BROWSER: 'true' } })
+  const shell = loginShellInvocation(command, { extraEnv: { ...env, BROWSER: 'true' }, envRules: command.envRules })
   const child = pty.spawn(shell.file, shell.args, { name: 'xterm-256color', cwd: homedir(), cols: 400, rows: 24, env: shell.env })
   const program = basename(command.bin)
   log.info('pty', 'a sign-in started', { program, pid: child.pid })

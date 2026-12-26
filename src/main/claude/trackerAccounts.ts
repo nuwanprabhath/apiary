@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import type { PtySessionInfo } from '@shared/api'
 import { asPtyId, asSessionId, type ProviderId, type PtyId, type SessionId } from '@shared/domain/ids'
-import { SCREEN_PROFILES } from '@shared/screenProfiles'
+import { PROVIDERS } from '@shared/providers'
 import type { AccountService } from '../accounts/accountService'
 import type { PtyManager } from '../pty/ptyManager'
 import { readClaudeSession } from './claudeSessionTracker'
@@ -35,7 +35,7 @@ export interface OtherSessions {
 
 /** What a terminal is doing as its screen shows it, for a provider whose program does not say. */
 function statusOnScreen(pty: Pick<PtyManager, 'screen' | 'lastOutputAt'>, provider: ProviderId, id: string): PtySessionInfo['status'] {
-  const { status } = SCREEN_PROFILES[provider].explain(pty.screen(id), pty.lastOutputAt(id), Date.now(), true)
+  const { status } = PROVIDERS[provider].screen.explain(pty.screen(id), pty.lastOutputAt(id), Date.now(), true)
   return status === 'running' ? 'busy' : status === 'waiting' ? 'waiting' : 'idle'
 }
 

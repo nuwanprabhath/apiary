@@ -1,24 +1,17 @@
 import { must } from './support/must'
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { parseLimits, fetchLimits, HttpError } from '../../src/main/statusBar/claudeUsage/limits'
-import { ConsentStore, memoryConsentStorage } from '../../src/main/statusBar/claudeUsage/consent'
-import { extractToken, readAccessToken } from '../../src/main/statusBar/claudeUsage/credentials'
 import { costForTokens } from '../../src/main/statusBar/claudeUsage/pricing'
 import { TokenAggregator } from '../../src/main/statusBar/claudeUsage/tokens'
-import { statusText, statusTone, fmtTokens, fmtUsd, detailSections, dashboard, relativeTime } from '../../src/main/statusBar/claudeUsage/present'
+import { statusText, statusTone, fmtTokens, fmtUsd, detailSections, dashboard } from '../../src/main/statusBar/claudeUsage/present'
+import { relativeTime } from '../../src/main/statusBar/meterParts'
 import { createClaudeUsagePlugin } from '../../src/main/statusBar/claudeUsage/plugin'
 import { UsageFeed } from '../../src/main/statusBar/claudeUsage/usageFeed'
-import { MAIN_ACCOUNT_ID } from '@shared/domain/accounts'
-
-/** What the user's "Allow" produces; the credential functions will not run without it. */
-const granted = (): NonNullable<ReturnType<ConsentStore['proof']>> => {
-  const proof = new ConsentStore(memoryConsentStorage('granted')).proof()
-  if (proof === undefined) throw new Error('a granted store gives a proof')
-  return proof
-}
+import type { UsageAnswer } from '../../src/main/statusBar/claudeUsage/usageCommand'
+import { MAIN_ACCOUNT_ID, type AccountInfo } from '@shared/domain/accounts'
+import { fakeUsageSource, limitsAnswer } from './support/usageReport'
 
 const dirs: string[] = []
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }) })
@@ -27,45 +20,6 @@ function tmp(): string {
   dirs.push(d)
   return d
 }
-
-describe('the usage endpoint answer', () => {
-  it('is read defensively: missing or malformed windows are simply absent, values are clamped', () => {
-    const l = parseLimits({ five_hour: { utilization: 130, resets_at: '2026-10-01T04:50:00Z' }, seven_day: { utilization: 'x' } }, 1)
-    expect(l.fiveHour).toEqual({ utilization: 100, resetsAt: '2026-10-01T04:50:00Z' })
-    expect(l.sevenDay).toBeUndefined()
-    expect(parseLimits(null, 1)).toEqual({ fiveHour: undefined, sevenDay: undefined, sevenDayOpus: undefined, fetchedAt: 1 })
-  })
-
-  it('sends the token only as a bearer header to the usage endpoint, and a non-2xx is an HttpError', async () => {
-    const seen: { url: string; auth: string }[] = []
-    const ok = (async (url: string, init: RequestInit) => {
-      seen.push({ url, auth: must((init.headers as Record<string, string>).Authorization) })
-      return new Response(JSON.stringify({ five_hour: { utilization: 10 } }), { status: 200 })
-    }) as unknown as typeof fetch
-    await fetchLimits(granted(), 'tok', ok)
-    expect(seen).toEqual([{ url: 'https://api.anthropic.com/api/oauth/usage', auth: 'Bearer tok' }])
-    const denied = (async () => new Response('', { status: 429 })) as unknown as typeof fetch
-    await expect(fetchLimits(granted(), 'tok', denied)).rejects.toBeInstanceOf(HttpError)
-  })
-})
-
-describe('credentials', () => {
-  it('reads claudeAiOauth.accessToken, and nothing else counts', () => {
-    expect(extractToken('{"claudeAiOauth":{"accessToken":"abc"}}')).toBe('abc')
-    expect(extractToken('{"claudeAiOauth":{}}')).toBeUndefined()
-    expect(extractToken('not json')).toBeUndefined()
-  })
-
-  it('falls back to <config>/.credentials.json, and never asks the Keychain when told not to', async () => {
-    const root = tmp()
-    writeFileSync(join(root, '.credentials.json'), '{"claudeAiOauth":{"accessToken":"from-file"}}')
-    let asked = false
-    const readKeychain = async (): Promise<string | undefined> => { asked = true; return '{"claudeAiOauth":{"accessToken":"kc"}}' }
-    expect(await readAccessToken(granted(), { configRoot: root, accountFolder: null, useKeychain: false, readKeychain })).toBe('from-file')
-    expect(asked).toBe(false)
-    expect(await readAccessToken(granted(), { configRoot: root, accountFolder: null, useKeychain: true, readKeychain })).toBe('kc')
-  })
-})
 
 describe('the status text', () => {
   it('reads like the VS Code extension: 5h with its reset time, then 7d', () => {
@@ -135,64 +89,85 @@ describe('token aggregation over the transcripts', () => {
 
 describe('the Claude usage plugin', () => {
   interface Timer { fn: () => void; ms: number }
-  function harness(opts: { credentials?: string; fetch: typeof fetch; feed?: UsageFeed }) {
-    const root = tmp()
-    if (opts.credentials !== undefined) writeFileSync(join(root, '.credentials.json'), opts.credentials)
+  const SIGNED_IN: AccountInfo = { id: MAIN_ACCOUNT_ID, label: 'Main', email: 'me@example.test', isMain: true, signIn: null }
+  function harness(answer: () => UsageAnswer, opts: { feed?: UsageFeed; account?: AccountInfo } = {}) {
     const timers: Timer[] = []
     let changes = 0
+    let clock = 1_000_000
+    const usage = fakeUsageSource(answer)
     const plugin = createClaudeUsagePlugin({
-      configRoot: root, useKeychain: false, accounts: null, fetchImpl: opts.fetch,
-      consent: new ConsentStore(memoryConsentStorage('granted')),
+      configRoot: tmp(), usage: usage.source, now: () => new Date(clock),
+      accounts: {
+        list: () => ({ accounts: [opts.account ?? SIGNED_IN], defaultId: MAIN_ACCOUNT_ID }),
+        launchEnv: () => ({}), accountOf: () => MAIN_ACCOUNT_ID, onChanged: () => () => {},
+      },
       ...(opts.feed !== undefined ? { feed: opts.feed } : {}),
       setTimeout: (fn, ms) => { const t = { fn, ms }; timers.push(t); return t },
       clearTimeout: (h) => { const i = timers.indexOf(h as Timer); if (i >= 0) timers.splice(i, 1) },
     })
     const settings: Record<string, number> = {}
     plugin.start({ settings: () => settings, changed: () => { changes++ } })
-    return { plugin, timers, settings, changes: () => changes }
+    return { plugin, timers, settings, usage, changes: () => changes, later: (ms: number) => { clock += ms } }
   }
+  const fails = (): never => { throw new Error('Claude Code could not report usage (exit 1).') }
 
-  it('without Claude Code credentials, says to sign in and touches no network', async () => {
-    let fetched = false
-    const h = harness({ fetch: async () => { fetched = true; return new Response('{}') } })
-    await h.plugin.refresh()
-    expect(fetched).toBe(false)
-    expect(h.plugin.items()[0]).toMatchObject({ text: 'Claude: sign in', icon: 'alert' })
-    h.plugin.stop()
-  })
-
-  it('shows the limits, keeps them marked stale when a later fetch fails, and backs off', async () => {
+  it('shows the limits, keeps them marked stale when a later run fails, and backs off', async () => {
     let fail = false
-    const fetchImpl = (async () => (fail
-      ? new Response('', { status: 500 })
-      : new Response(JSON.stringify({ five_hour: { utilization: 42 }, seven_day: { utilization: 3 } }), { status: 200 }))) as unknown as typeof fetch
-    const h = harness({ credentials: '{"claudeAiOauth":{"accessToken":"t"}}', fetch: fetchImpl })
+    const h = harness(() => (fail ? fails() : limitsAnswer({ fiveHour: { utilization: 42 }, sevenDay: { utilization: 3 } })))
     await h.plugin.refresh()
-    expect(h.plugin.items()[0]).toMatchObject({ text: '5h 42% · 7d 3%', tone: 'normal', action: { kind: 'panel' } })
+    expect(h.plugin.items()[0]).toMatchObject({ text: '5h 42% · 7d 3%', tone: 'normal', stale: false, action: { kind: 'panel' } })
     expect(h.timers.at(-1)?.ms).toBe(5 * 60_000)
 
     fail = true
     await h.plugin.refresh()
     expect(h.plugin.items()[0]).toMatchObject({ text: '5h 42% · 7d 3%', stale: true })
+    expect(h.timers.at(-1)?.ms).toBe(10 * 60_000)
     expect(h.changes()).toBeGreaterThan(0)
     h.plugin.stop()
     expect(h.timers).toHaveLength(0)
   })
 
+  it('asks nothing and shows nothing, not even that privacy mode holds it, until Claude is found', async () => {
+    const h = harness(() => limitsAnswer({ fiveHour: { utilization: 42 } }))
+    h.usage.find(false)
+    await h.plugin.refresh()
+    expect(h.usage.asked).toEqual([])
+    expect(h.plugin.items()).toEqual([])
+    h.usage.allow(false)
+    expect(h.plugin.items()).toEqual([])
+    h.usage.find(true)
+    expect(h.plugin.items()).toHaveLength(1)
+    expect(h.plugin.items()[0]?.text).toContain('allow in Settings')
+    h.usage.allow(true)
+    await h.plugin.refresh()
+    expect(h.usage.asked).toEqual(['main'])
+    expect(h.plugin.items()[0]?.text).toContain('42%')
+    h.plugin.stop()
+  })
+
   it('says whose meter it is and gives the highest limit as its short text, its text as it was', async () => {
-    const fetchImpl = (async () => new Response(JSON.stringify({ five_hour: { utilization: 42 }, seven_day: { utilization: 63.4 } }), { status: 200 })) as unknown as typeof fetch
-    const h = harness({ credentials: '{"claudeAiOauth":{"accessToken":"t"}}', fetch: fetchImpl })
+    const h = harness(() => limitsAnswer({ fiveHour: { utilization: 42 }, sevenDay: { utilization: 63.4 } }))
     expect(h.plugin.provider).toBe('claude')
     await h.plugin.refresh()
     expect(h.plugin.items()[0]).toMatchObject({ text: '5h 42% · 7d 63%', short: '63%', title: 'Claude usage' })
     h.plugin.stop()
   })
 
-  it('a turned-away endpoint shows the limits a running claude reported, and a later failure keeps them, stale', async () => {
+  it('a model\'s own week is on hover and in the dashboard, and does not hold the account back', async () => {
     const feed = new UsageFeed()
-    const h = harness({ credentials: '{"claudeAiOauth":{"accessToken":"t"}}', fetch: async () => new Response('', { status: 429 }), feed })
+    const h = harness(() => limitsAnswer({ fiveHour: { utilization: 1 }, scoped: [{ label: '7-day Opus', utilization: 100, resetsAt: '2026-10-01T04:50:00Z' }] }), { feed })
     await h.plugin.refresh()
-    expect(h.plugin.items()[0]).toMatchObject({ text: 'Claude: unavailable' })
+    expect(JSON.stringify(must(h.plugin.items()[0]).detail)).toContain('7-day Opus')
+    expect(JSON.stringify(await h.plugin.panel?.('usage'))).toContain('7-day Opus')
+    expect(feed.limitResetsAt(MAIN_ACCOUNT_ID)).toBeNull()
+    h.plugin.stop()
+  })
+
+  it('a failed run shows the limits a running claude reported, and a later failure keeps them, stale', async () => {
+    const feed = new UsageFeed()
+    const h = harness(fails, { feed })
+    await h.plugin.refresh()
+    expect(h.plugin.items()[0]).toMatchObject({ text: 'Claude: unavailable', title: 'Claude Code could not report usage (exit 1).' })
     feed.reported(MAIN_ACCOUNT_ID, { fiveHour: { utilization: 14 }, sevenDay: { utilization: 5 } })
     expect(h.plugin.items()[0]).toMatchObject({ text: '5h 14% · 7d 5%', stale: false })
     expect(feed.fiveHourPercent(MAIN_ACCOUNT_ID)).toBe(14)
@@ -201,19 +176,104 @@ describe('the Claude usage plugin', () => {
     h.plugin.stop()
   })
 
-  it('says an expired sign-in token is what a 401 means', async () => {
-    const h = harness({ credentials: '{"claudeAiOauth":{"accessToken":"t"}}', fetch: async () => new Response('', { status: 401 }) })
+  it('a report without limits means signed out, too old, or not available for the account', async () => {
+    const first = async (version: string | null, account?: AccountInfo) => {
+      const h = harness(() => ({ kind: 'none', version }), account === undefined ? {} : { account })
+      await h.plugin.refresh()
+      h.plugin.stop()
+      return h.plugin.items()[0]
+    }
+    expect(await first('2.1.358', { ...SIGNED_IN, email: null })).toMatchObject({ text: 'Claude: sign in', icon: 'alert' })
+    const old = { text: 'Claude: too old, update', title: 'Claude Code 2.1.99 is too old to report usage. Update Claude Code to see your limits.' }
+    expect(await first('2.1.99')).toMatchObject(old)
+    expect(await first('2.1.99', { ...SIGNED_IN, email: null })).toMatchObject(old)
+    expect(await first('2.1.400')).toMatchObject({ text: 'Claude: no limits', icon: 'gauge', title: 'Usage is not available for this account.' })
+  })
+
+  it('says why there is no 5-hour reading, for what waits on one, and that it changed', async () => {
+    const feed = new UsageFeed()
+    const gap = () => feed.gapOf(MAIN_ACCOUNT_ID)
+    const heard = vi.fn()
+    feed.onChanged(heard)
+    expect(gap()).toBeNull()
+    let answer: () => UsageAnswer = () => ({ kind: 'none', version: '2.1.400' })
+    const h = harness(() => answer(), { feed })
+    expect([gap(), heard.mock.calls.length > 0]).toEqual([null, true])
+    h.usage.look(null)
+    expect(gap()).toBeNull()
+    h.usage.find(false)
+    h.usage.look({ version: '2.1.358' })
     await h.plugin.refresh()
-    expect(must(h.plugin.items()[0]).title).toMatch(/sign-in token has expired/)
+    expect(gap()).toBe('not-reported')
+    h.usage.look({ version: '2.1.99' })
+    expect(gap()).toBe('too-old')
+    h.usage.look({ version: '2.1.358' })
+    h.usage.allow(false)
+    expect(gap()).toBe('held')
+    h.usage.find(false)
+    expect(gap()).toBe('not-found')
+    h.usage.find(true)
+    h.usage.allow(true)
+    answer = fails
+    await h.plugin.refresh()
+    expect(gap()).toBe('not-reported')
+    answer = () => limitsAnswer({ sevenDay: { utilization: 3 } })
+    await h.plugin.refresh()
+    expect(gap()).toBe('not-reported')
+    answer = () => limitsAnswer({ fiveHour: { utilization: 3 } })
+    await h.plugin.refresh()
+    expect(gap()).toBeNull()
+    // The last reading still counts.
+    h.usage.allow(false)
+    expect(gap()).toBeNull()
     h.plugin.stop()
   })
 
-  it('polls faster once the 5-hour window reaches the high-usage level', async () => {
-    const fetchImpl = (async () => new Response(JSON.stringify({ five_hour: { utilization: 91 } }), { status: 200 })) as unknown as typeof fetch
-    const h = harness({ credentials: '{"claudeAiOauth":{"accessToken":"t"}}', fetch: fetchImpl })
+  it('a stopped meter, or an account that is not signed in, gives no reading either', async () => {
+    const feed = new UsageFeed()
+    const h = harness(() => ({ kind: 'none', version: '2.1.400' }), { feed, account: { ...SIGNED_IN, email: null } })
     await h.plugin.refresh()
-    expect(h.timers.at(-1)?.ms).toBe(30_000)
+    expect(feed.gapOf(MAIN_ACCOUNT_ID)).toBe('signed-out')
+    h.plugin.stop()
+    expect(feed.gapOf(MAIN_ACCOUNT_ID)).toBe('meter-off')
+  })
+
+  it('shows nothing where Claude Code is not installed', async () => {
+    const h = harness(() => ({ kind: 'missing' }))
+    await h.plugin.refresh()
+    expect(h.plugin.items()).toEqual([])
+    h.plugin.stop()
+  })
+
+  it('while privacy mode holds it, asks nothing and links to Settings; allowing it asks at once', async () => {
+    const h = harness(() => limitsAnswer({ fiveHour: { utilization: 42 } }))
+    h.usage.allow(false)
+    await h.plugin.refresh()
+    expect(h.usage.asked).toEqual([])
+    expect(h.plugin.items()).toMatchObject([{ id: 'usage', action: { kind: 'settings', section: 'privacy' } }])
+    h.usage.allow(true)
+    expect(h.timers).toMatchObject([{ ms: 0 }])
+    await h.plugin.refresh()
+    expect(h.plugin.items()[0]).toMatchObject({ text: '5h 42%' })
+    h.plugin.stop()
+  })
+
+  it('polls faster near the limit, but never more than once a minute whatever is set', async () => {
+    const h = harness(() => limitsAnswer({ fiveHour: { utilization: 91 } }))
+    h.settings.highUsagePollIntervalSeconds = 5
+    await h.plugin.refresh()
+    expect(h.timers.at(-1)?.ms).toBe(60_000)
     expect(must(h.plugin.items()[0]).tone).toBe('warning')
+    h.later(20_000)
+    h.plugin.settingsChanged?.()
+    expect(h.timers).toMatchObject([{ ms: 40_000 }])
+    h.plugin.stop()
+  })
+
+  it('a second refresh joins the one under way', async () => {
+    const h = harness(() => limitsAnswer({ fiveHour: { utilization: 1 } }))
+    await Promise.all([h.plugin.refresh(), h.plugin.refresh()])
+    expect(h.usage.asked).toHaveLength(1)
     h.plugin.stop()
   })
 })

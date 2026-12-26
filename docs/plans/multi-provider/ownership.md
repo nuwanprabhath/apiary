@@ -16,7 +16,7 @@ Rules:
 
 | Folder | Files | 1 | 2a | 2b | 2c | 3 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `./` | `.dependency-cruiser.cjs`, `CLAUDE.md` | W1.4 | – | – | – | – |
+| `./` | `config/lint/.dependency-cruiser.cjs`, `CLAUDE.md` | W1.4 | – | – | – | – |
 | `docs/adr/` | `README.md` | W1.6 | – | – | – | – |
 | `docs/architecture/` | `README.md` | – | – | – | – | F |
 | `docs/` | `environment.md` | W1.3, W1.4 | – | – | – | – |
@@ -219,4 +219,4 @@ The first owner creates the file. Files with a later owner start as a compiling 
 | `tests/unit/providers/` | `journal.test.ts` | W1.3 | – | – | – | – |
 | `tests/unit/providers/` | `residentProviders.test.ts`, `utilityProvider.test.ts` | – | – | C2 | – | – |
 | `tests/unit/providers/` | `screenProfiles.test.ts` | W1.2 | – | B2 | – | – |
-| `./` | `vitest.agy-compat.config.ts` | – | – | – | – | F |
+| `config/vitest/` | `agy-compat.config.ts` | – | – | – | – | F |

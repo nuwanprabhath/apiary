@@ -19,12 +19,13 @@ beforeAll(async () => { prompt = await fixture('permission-prompt'); idle = awai
 function world(gateOk: boolean) {
   let screen = ''
   const typeKey = vi.fn((_id: string, _keys: string) => {})
+  const typeText = vi.fn(async () => {})
   const driver = new SessionDriver({
     chat: {
       state: () => null, start: vi.fn(), startNew: vi.fn(), startIn: vi.fn(), startFork: vi.fn(), send: vi.fn(), interrupt: vi.fn(), respond: vi.fn(),
       terminalBusy: vi.fn(async () => ({ busy: false, backgroundTasks: 0 })), onState: () => () => {},
     },
-    typeIntoTerminal: vi.fn(async () => {}), typeKey, terminalScreen: () => screen,
+    typeIntoTerminal: typeText, typeKey, terminalScreen: () => screen,
     session: () => ({ title: 'Ticket work' }), folders: () => [], createWorktree: vi.fn(), describeFolder: vi.fn(),
     openSession: vi.fn(), refresh: vi.fn(async () => {}), now: () => 1, sleep: async () => {},
   })
@@ -38,7 +39,7 @@ function world(gateOk: boolean) {
   } as unknown as ToolDeps
   const tool = toolsFor(['sessions.drive']).find((t) => t.name === 'answer_prompt')
   if (tool === undefined) throw new Error('no answer_prompt')
-  return { typeKey, show: (s: string) => { screen = s }, call: (args: unknown) => tool.call(args, { residentId: 'regent', space: {} as ResidentSpace }, deps) }
+  return { typeKey, typeText, description: tool.description, show: (s: string) => { screen = s }, call: (args: unknown) => tool.call(args, { residentId: 'regent', space: {} as ResidentSpace }, deps) }
 }
 
 describe('answer_prompt', () => {
@@ -65,6 +66,14 @@ describe('answer_prompt', () => {
     const r = await w.call({ sessionId: SID, choice: 2 })
     expect(r).toMatchObject({ isError: true, text: 'Not approved.' })
     expect(w.typeKey).not.toHaveBeenCalled()
+  })
+
+  it('refuses text for a terminal, pointing to choice, and says so in its description', async () => {
+    const w = world(true)
+    w.show(prompt)
+    expect(await w.call({ sessionId: SID, text: 'yes' })).toMatchObject({ isError: true, text: expect.stringContaining('Give choice') as string })
+    expect(w.typeText).not.toHaveBeenCalled()
+    expect(w.description).toContain('Text is refused for a terminal')
   })
 
   it('wants exactly one of choice and text', async () => {

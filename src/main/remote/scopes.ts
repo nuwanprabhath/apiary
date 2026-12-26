@@ -39,6 +39,7 @@ export const CHANNEL_SCOPES = {
   backgroundTaskOutput: 'remote',
   backgroundTaskModel: 'remote',
   checkConflict: 'remote',
+  mayBeOpenElsewhere: 'remote',
   resume: 'remote',
   renameSession: 'remote',
   renameTerminalInClaude: 'remote',
@@ -188,6 +189,7 @@ export const CHANNEL_SCOPES = {
   // The whole payload, `screen` keys included: the This-Mac view of Settings.
   settingsGet: 'local',
   settingsSet: 'local',
+  localSettingsChanged: 'local',
   // The machine part of the settings belongs to the machine the window shows, so Settings in a remote
   // window opens on the work machine's. Its `screen` keys (themes, motion, spelling) are refused there.
   machineSettingsGet: 'remote',
@@ -283,15 +285,14 @@ export const CHANNEL_SCOPES = {
   // A remote window never hosts a pet, so it never drops one; and the hit test reads this screen.
   petDropOutside: 'local',
   petMoveTo: 'local',
-  // The status bar and the residents belong to the machine the window shows: its usage meter reads
-  // that machine's Claude login (the consent is decided there), and its residents work over that
+  // The status bar and the residents belong to the machine the window shows: its usage meter asks
+  // that machine's Claude Code (its own privacy mode decides), and its residents work over that
   // machine's sessions. A remote window drives the work machine's, through the same guarded handlers
   // (the security note is in the proposal), and hears their events from there only; a session a
   // resident opens goes to that machine's remote windows first.
   statusBarItems: 'remote',
   statusBarRefresh: 'remote',
   statusBarPanel: 'remote',
-  statusBarConsent: 'remote',
   statusBarChanged: 'remote',
   // A schedule sends into the work machine's session, so a remote window schedules there.
   scheduleList: 'remote',

@@ -3,7 +3,7 @@ import { isRecord } from '@shared/guards'
 import { log } from '../../log/logger'
 import type { DeliveredResult } from '@shared/domain/chat'
 import type { WorktreeCreateRequest } from '@shared/domain/git'
-import type { ProviderId, SessionId } from '@shared/domain/ids'
+import type { ProviderId, SessionId, SessionProvider } from '@shared/domain/ids'
 import { COULD_NOT_ACT_PREFIX, type CheckBack, type GatedCall, type Goal, type Importance, type Reach, type NewOfferInput, type Offer, type OfferAction, type OfferOutcome, type Routine, type SubjectRef } from '@shared/domain/proactive'
 import type { Escalation } from '@shared/domain/escalation'
 import type { AnswerPart } from '@shared/answerPart'
@@ -27,7 +27,7 @@ export interface ToolDeps {
   /** Null until the knowledge index is wired in; the session tools then say so. */
   knowledge: SessionKnowledge | null
   /** A session Apiary knows (in the session store, not deleted), by id; null for any other id. */
-  session(id: string): { title: string; provider?: ProviderId } | null
+  session(id: string): { title: string; provider?: SessionProvider } | null
   /** The ids of the sessions `session` knows that start with this, a few at most; absent in a test of other tools. */
   sessionsStarting?(start: string): string[]
   /** Whether the session has a chat or a terminal running; absent where nothing can tell. */
@@ -35,7 +35,7 @@ export interface ToolDeps {
   /** Asks the windows to show the session (`openSessionRequested`). */
   openSession(id: SessionId): void
   /** Every open tab, as the windows last reported them, and the window in front. */
-  openTabs(): { windowNumber: number; key: string; view: string; label: string | null; provider?: ProviderId }[]
+  openTabs(): { windowNumber: number; key: string; view: string; label: string | null; provider?: SessionProvider }[]
   /** Absent where only Claude can be met: a test of other tools. */
   providers?: ToolProviders
   focusedWindow(): number | null
@@ -58,7 +58,7 @@ export interface ToolProviders {
   several(): boolean
   /** The person's default for a new session. */
   defaultProvider(): ProviderId
-  mayRead(provider: ProviderId): boolean
+  mayRead(provider: SessionProvider): boolean
   /** How many sessions of each provider are not shown to residents; none listed when nothing is. */
   withheld(): { provider: ProviderId; count: number }[]
 }

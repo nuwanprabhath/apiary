@@ -1,6 +1,6 @@
 # ADR-0019: The Claude usage plugin asks once before it reads Claude Code's token
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0030](0030-claude-usage-is-asked-of-claude-code.md)
 - **Context:** The Claude usage status-bar plugin was on by default and, on first launch, read Claude
   Code's OAuth token (the macOS Keychain item "Claude Code-credentials", or
   the credentials file in Claude's config folder) and sent it as a Bearer token, with the beta header
@@ -23,10 +23,7 @@
   the only place it goes. The diagnostic log never receives it (log redaction strips `sk-ant-` keys
   and Bearer headers, and nothing here passes it as a field). A new reader of Claude Code's
   credentials, or a second endpoint that receives the token, needs this ADR amended first.
-- **Enforced by:** types: `readAccessToken` and `fetchLimits` take a `Consent`, which only
-  `ConsentStore.proof()` mints once the answer is "granted"; ESLint `credentials-behind-consent`
-  (the Keychain item, the credentials file and the endpoint are named only in `src/main/statusBar/claudeUsage/credentials.ts`
-  and `limits.ts`) and `consent-minted-by-store` (no `as Consent`);
-  `tests/unit/claudeUsageConsent.test.ts` (no read, no fetch before the answer; decline turns it off).
+- **Enforced by:** nothing any more. It was a `Consent` type that the token read and the request both required, and two
+  lint rules; ADR-0030 names the check that replaced them.
 
 See [`src/main/statusBar/CLAUDE.md`](../../src/main/statusBar/CLAUDE.md).

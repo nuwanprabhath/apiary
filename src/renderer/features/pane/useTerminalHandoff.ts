@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { PROVIDER_TEXT } from '@shared/domain/provider'
 import type { SessionNode } from '@shared/types'
 import { useChat } from '../../state/chatStore'
+import { askForTerminal, endTerminalAsk } from '../../state/terminalAsk'
+import { agentText } from '@shared/providers'
 
 export interface Handoff { waitingFor: string; onSwitchNow: () => void; onCancel: () => void }
 
@@ -31,6 +32,11 @@ export function useTerminalHandoff(
     onResume(session)
   }, [waiting, sessionId, chatRunning, chatWorking, session, onResume])
 
+  // Pressed just now, unlike the switch that waited: the terminal takes the focus.
+  const resumeNow = (asked: SessionNode): void => { askForTerminal(asked.sessionId); onResume(asked) }
+  // Another tab in front before the terminal came: it stays where the person is.
+  useEffect(() => (sessionId === null ? undefined : () => { endTerminalAsk(sessionId) }), [sessionId])
+
   const pending = session !== null && waiting === session.sessionId
   return {
     chatRunning,
@@ -39,15 +45,15 @@ export function useTerminalHandoff(
       ? {
           waitingFor: tasks > 0 && chat?.status !== 'busy'
             ? `${String(tasks)} background ${tasks === 1 ? 'task' : 'tasks'}`
-            : `${PROVIDER_TEXT[session.provider].label} to finish`,
-          onSwitchNow: () => { setWaiting(null); onResume(session) },
+            : `${agentText(session.provider).label} to finish`,
+          onSwitchNow: () => { setWaiting(null); resumeNow(session) },
           onCancel: () => { setWaiting(null) },
         }
       : null,
     resume: () => {
       if (session === null) return
       if (chatWorking) setWaiting(session.sessionId)
-      else onResume(session)
+      else resumeNow(session)
     },
   }
 }

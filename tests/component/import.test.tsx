@@ -4,6 +4,7 @@ import { renderApp } from './renderApp'
 import { FIXTURE_SESSIONS, type FakeApiary, type FakeSession } from './fakeApiary'
 import { until, sidebarSession } from './helpers'
 import { must } from './must'
+import { agyWithout, arrangeProviders } from './providersKit'
 
 /** Opens the import dialog the way the menu does — a main-process event, in the fake. */
 async function openImportDialog(fake: FakeApiary): Promise<void> {
@@ -27,6 +28,7 @@ describe('the import dialog', () => {
     it('lists every discovered session grouped by folder', async () => {
       const { fake } = await renderApp({ imported: 'none' })
       await openImportDialog(fake)
+      await expect.element(page.getByRole('dialog', { name: 'Import Sessions', exact: true })).toBeVisible()
       await until(() => page.getByTestId('import-group').elements().length === 4)
       await until(() => page.getByTestId('import-session-checkbox').elements().length === 4)
       // This one is the row inside the dialog, not the sidebar behind it.
@@ -173,6 +175,86 @@ describe('the import dialog', () => {
     // scrollbar UI in this environment, not something the fake or a different arrangement fixes.
   })
 
+  describe('a session the person removed', () => {
+    const REMOVED: FakeSession = {
+      sessionId: '77777777-7777-7777-7777-777777777777',
+      title: 'Taken out of work-a',
+      projectPath: '/fixture/work-a',
+    }
+    const ONLY_REMOVED: FakeSession = {
+      sessionId: '88888888-8888-8888-8888-888888888888',
+      title: 'Alone in its folder',
+      projectPath: '/fixture/work-z',
+    }
+    const row = (title: string): HTMLElement =>
+      must([...document.querySelectorAll<HTMLElement>('.import-row')].find((el) => el.textContent?.includes(title) === true))
+    const box = (title: string): HTMLInputElement => must(row(title).querySelector<HTMLInputElement>('input') ?? undefined)
+    const groupBox = (path: string): HTMLInputElement =>
+      must(must(groupsContaining(path)[0]).querySelector<HTMLInputElement>('[data-testid="import-group-checkbox"]') ?? undefined)
+
+    async function openWithRemoved(): Promise<void> {
+      const { fake } = await renderApp({ imported: 'none', sessions: [...FIXTURE_SESSIONS, REMOVED, ONLY_REMOVED] }, (f) => {
+        for (const { sessionId } of [REMOVED, ONLY_REMOVED]) { f.state.imported.add(sessionId); f.state.archived.add(sessionId) }
+      })
+      await openImportDialog(fake)
+    }
+
+    it('is listed as removed, and "Select every session" neither counts it nor brings it back', async () => {
+      await openWithRemoved()
+      expect(row(REMOVED.title).textContent).toContain('Removed')
+      expect(row(REMOVED.title).title).toContain('Tick it to bring it back')
+      expect(box(REMOVED.title).checked).toBe(false)
+      expect(row('Fix CSV export bug').textContent).not.toContain('Removed')
+      await expect.element(page.getByTestId('import-dialog').getByText('(4 not yet imported)')).toBeVisible()
+
+      await userEvent.click(page.getByTestId('import-select-all'))
+      await expect.element(page.getByTestId('import-count')).toMatchTextContent('4 selected')
+      await expect.element(page.getByTestId('import-select-all')).toBeChecked()
+      expect(box(REMOVED.title).checked).toBe(false)
+
+      await userEvent.click(page.getByTestId('import-confirm'))
+      await until(() => page.getByTestId('session-item').elements().length === 4)
+      expect(sidebarSession(REMOVED.title).elements()).toEqual([])
+      expect(sidebarSession(ONLY_REMOVED.title).elements()).toEqual([])
+    })
+
+    it('stays out when its folder is ticked, and the folder does not count it', async () => {
+      await openWithRemoved()
+      expect(must(groupsContaining('/fixture/work-a')[0]).querySelector('.import-group-label')?.textContent).toBe('/fixture/work-a1')
+
+      await userEvent.click(groupBox('/fixture/work-a'))
+      await expect.element(page.getByTestId('import-count')).toMatchTextContent('1 selected')
+      expect(groupBox('/fixture/work-a').checked).toBe(true)
+      expect(groupBox('/fixture/work-a').indeterminate).toBe(false)
+      expect(box(REMOVED.title).checked).toBe(false)
+
+      // A folder with nothing else in it has nothing for its own box to do.
+      expect(groupBox('/fixture/work-z').disabled).toBe(true)
+      expect(groupBox('/fixture/work-z').checked).toBe(false)
+
+      await userEvent.click(page.getByTestId('import-confirm'))
+      await expect.element(sidebarSession('Fix CSV export bug')).toBeVisible()
+      expect(sidebarSession(REMOVED.title).elements()).toEqual([])
+    })
+
+    it('comes back with its own tick, which the other boxes leave as it is', async () => {
+      await openWithRemoved()
+      await userEvent.click(box(REMOVED.title))
+      await expect.element(page.getByTestId('import-count')).toMatchTextContent('1 selected')
+
+      await userEvent.click(page.getByTestId('import-select-all'))
+      await userEvent.click(page.getByTestId('import-select-all'))
+      await userEvent.click(groupBox('/fixture/work-a'))
+      await userEvent.click(groupBox('/fixture/work-a'))
+      await expect.element(page.getByTestId('import-count')).toMatchTextContent('1 selected')
+      expect(box(REMOVED.title).checked).toBe(true)
+
+      await userEvent.click(page.getByTestId('import-confirm'))
+      await expect.element(sidebarSession(REMOVED.title)).toBeVisible()
+      await until(() => page.getByTestId('session-item').elements().length === 1)
+    })
+  })
+
   describe('dialog behaviour', () => {
     it('Escape closes the import dialog', async () => {
       const { fake } = await renderApp({ imported: 'none' })
@@ -218,5 +300,12 @@ describe('the import dialog', () => {
       expect(tip).toContain('Fix CSV export bug')
       expect(tip).toMatch(/Last active/i)
     })
+  })
+
+  it('says which agent cannot list its own sessions, and names no other', async () => {
+    const { fake } = await renderApp({ imported: 'none' }, (f) => { arrangeProviders(f, { antigravity: agyWithout({ import: false }) }) })
+    await openImportDialog(fake)
+    await expect.element(page.getByTestId('import-not-listed-antigravity')).toMatchTextContent('Antigravity cannot list its own sessions')
+    expect(document.querySelector('[data-testid="import-not-listed-claude"]')).toBeNull()
   })
 })

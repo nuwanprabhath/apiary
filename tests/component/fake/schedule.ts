@@ -9,6 +9,7 @@ import type { ApiaryApi } from '@shared/api'
 import {
   SCHEDULE_MAX_AHEAD_MS, SCHEDULE_TEXT_MAX, anHourFromNow, type ScheduledMessage, type SchedulesState,
 } from '@shared/domain/schedule'
+import { agentOf } from './providers'
 import type { Env } from './state'
 
 type ScheduleApi = Pick<ApiaryApi, 'scheduleList' | 'scheduleSet' | 'scheduleCancel' | 'scheduleSendNow' | 'scheduleDefault'>
@@ -29,7 +30,9 @@ export function scheduleApi(env: Env): ScheduleApi {
       if (text === '' || text.length > SCHEDULE_TEXT_MAX) throw new Error('Type the message to send')
       if (request.at <= now || request.at > now + SCHEDULE_MAX_AHEAD_MS) throw new Error('Pick a time in the next 30 days')
       if (request.id !== null && !state.schedules.messages.some((m) => m.id === request.id)) throw new Error('That schedule is gone')
-      if (env.find(request.sessionId) === undefined) throw new Error(`Unknown session: ${request.sessionId}`)
+      const session = env.find(request.sessionId)
+      if (session === undefined) throw new Error(`Unknown session: ${request.sessionId}`)
+      agentOf(session)
       const message: ScheduledMessage = {
         id: request.id ?? crypto.randomUUID(), sessionId: request.sessionId, text, at: request.at, createdAt: now,
         account: state.sessionAccounts.get(request.sessionId) ?? state.accounts.defaultId,

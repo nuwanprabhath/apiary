@@ -21,7 +21,7 @@
 # in the app rather than running the full width of a wide window.
 #
 # Started in chat mode (`--input-format stream-json`) it is not a terminal at all: it hands over to
-# fake-claude-chat.mjs, so the one `claudeBin` setting serves both kinds of pane. Otherwise its
+# fake-claude-chat.mjs, so the one path of claude serves both kinds of pane. Otherwise its
 # arguments (`--resume <id>`) are ignored on purpose: what is being shown is the terminal, not the
 # session plumbing behind it.
 

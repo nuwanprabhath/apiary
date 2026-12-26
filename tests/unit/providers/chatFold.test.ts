@@ -75,9 +75,9 @@ describe('foldChatEvent', () => {
   })
 
   it('turn-started: busy, and the marks of the last turn are cleared', () => {
-    const before = state({ status: 'idle', error: 'e', ended: { reason: 'failed', error: 'e' }, promptSuggestion: 'p' })
+    const before = state({ status: 'idle', error: 'e', errorCode: 'program-not-found', ended: { reason: 'failed', error: 'e', resetsAtMs: null }, promptSuggestion: 'p' })
     const after = fold(before, { type: 'turn-started', at: 7 })
-    expect(after).toMatchObject({ status: 'busy', turnStartedAt: 7, error: null, ended: null, promptSuggestion: null })
+    expect(after).toMatchObject({ status: 'busy', turnStartedAt: 7, error: null, errorCode: null, ended: null, promptSuggestion: null })
     expect(fold(after, { type: 'turn-started', at: 7 })).toBe(after)
   })
 
@@ -86,6 +86,22 @@ describe('foldChatEvent', () => {
     expect(after.quietSince).toBe(9)
     expect(fold(after, { type: 'quiet', since: 9 })).toBe(after)
     expect(fold(after, { type: 'quiet', since: null }).quietSince).toBeNull()
+  })
+
+  it('retrying: the wait is kept until it is over, the turn ends or the chat stops', () => {
+    const retry = { nextAtMs: 9, reason: 'Rate limit exceeded' }
+    const after = fold(busy(), { type: 'retrying', retry })
+    expect(after.retry).toEqual(retry)
+    expect(fold(after, { type: 'retrying', retry: { nextAtMs: 9, reason: `Too\nbusy ${'x'.repeat(200)}` } }).retry?.reason).toMatch(/^Too busy x{70}…$/)
+    expect(fold(after, { type: 'retrying', retry: null }).retry).toBeNull()
+    expect(fold(after, { type: 'turn-ended', at: 4000, reason: 'done', error: null, resetsAtMs: null }).retry).toBeNull()
+    expect(fold(after, { type: 'exited', error: null }).retry).toBeNull()
+  })
+
+  it('turn-ended: a card of work that goes on stays', () => {
+    const later = { ...permission, requestId: 'p2' }
+    const after = fold({ ...busy(), permissions: [permission, later] }, { type: 'turn-ended', at: 4000, reason: 'done', error: null, resetsAtMs: null, stillOpen: ['p2'] })
+    expect(after).toMatchObject({ status: 'idle', permissions: [later], elicitations: [] })
   })
 
   it('text-delta: appends and ends thinking', () => {
@@ -139,11 +155,11 @@ describe('foldChatEvent', () => {
   })
 
   it('turn-ended: idle, everything open closed, the turn timed and the reason kept', () => {
-    const event: NormalizedChatEvent = { type: 'turn-ended', at: 4000, reason: 'quota', error: 'limit' }
+    const event: NormalizedChatEvent = { type: 'turn-ended', at: 4000, reason: 'quota', error: 'limit', resetsAtMs: 9000 }
     const after = fold(busy(), event)
     expect(after).toMatchObject({
       status: 'idle', streaming: null, turnStartedAt: null, permissions: [], elicitations: [], quietSince: null,
-      lastTurn: { durationMs: 3000, endedAt: 4000 }, ended: { reason: 'quota', error: 'limit' },
+      lastTurn: { durationMs: 3000, endedAt: 4000 }, ended: { reason: 'quota', error: 'limit', resetsAtMs: 9000 },
     })
     expect(fold(after, event)).toBe(after)
   })
@@ -154,6 +170,12 @@ describe('foldChatEvent', () => {
       status: 'exited', error: 'boom', streaming: null, turnStartedAt: null, permissions: [], elicitations: [], quietSince: null,
     })
     expect(fold(after, { type: 'exited', error: 'boom' })).toBe(after)
+  })
+
+  it('exited: names the error by its code, and keeps none from before', () => {
+    const gone = fold(busy(), { type: 'exited', error: 'gone', code: 'conversation-gone' })
+    expect(gone).toMatchObject({ error: 'gone', errorCode: 'conversation-gone' })
+    expect(fold(gone, { type: 'exited', error: 'boom' })).toMatchObject({ error: 'boom', errorCode: null })
   })
 
   it('never raises seq, which is for the engine to do', () => {

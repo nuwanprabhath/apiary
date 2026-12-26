@@ -53,7 +53,7 @@ describe('settings in a remote window', () => {
     expect(navIds()).not.toContain('settings-nav-themes')
     expect(navIds()).not.toContain('settings-nav-pets')
     await userEvent.click(page.getByTestId('settings-nav-general'))
-    await expect.element(page.getByTestId('claude-bin-input')).toBeVisible()
+    await until(() => document.querySelector('[data-testid="setting-open-at-login"], [data-testid="remote-access-readonly"]') !== null)
     expect(document.querySelector('[data-testid="proofing-language-select"]')).toBeNull()
     expect(document.querySelector('[data-testid="setting-system-title-bar"]')).toBeNull()
 
@@ -83,6 +83,19 @@ describe('settings in a remote window', () => {
     await expect.element(page.getByTestId('settings-pane')).toMatchTextContent('Automatically import all sessions')
     await userEvent.click(page.getByTestId('settings-save'))
     await until(() => fake.callsTo('settingsSet').length === 1)
+    expect(fake.callsTo('machineSettingsSet')).toEqual([])
+  })
+
+  it('this computer\'s settings saved in another window show here, in an open Settings too', async () => {
+    const { fake } = await renderRemote('work-box')
+    await openSettings(fake)
+    await userEvent.click(page.getByTestId('settings-machine-this'))
+    await userEvent.click(page.getByTestId('settings-nav-sidebar'))
+    await expect.element(page.getByTestId('setting-recent-hours')).toHaveValue(24)
+    // A window on this computer saved: the work machine, which this one shows, says nothing.
+    fake.state.settings = { ...fake.state.settings, recentSectionHours: 9 }
+    fake.emit('localSettingsChanged')
+    await expect.element(page.getByTestId('setting-recent-hours')).toHaveValue(9)
     expect(fake.callsTo('machineSettingsSet')).toEqual([])
   })
 

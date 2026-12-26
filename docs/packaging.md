@@ -23,7 +23,7 @@ rebuilds the native modules: `better-sqlite3` and `node-pty` ship N-API prebuild
 Electron as they are ([testing.md](testing.md)). The only rebuild step is `electron-builder`'s own
 `npmRebuild`, which is what the cross-arch notes below are about.
 
-`electron-builder.yml` itself declares both `arm64` and `x64` as mac dmg
+`config/build/electron-builder.yml` itself declares both `arm64` and `x64` as mac dmg
 targets, but `npm run dist` deliberately scopes the actual build to the host
 arch (via `scripts/dist.mjs`) rather than building both by default. Building
 the *other* mac arch means `@electron/rebuild`/`electron-builder` cross-compile
@@ -39,7 +39,7 @@ single-arch `--config` narrowing rather than relying on electron-builder's
 own `--arm64`/`--x64` flags, which do **not** scope the build on their own —
 see the implementation note in `scripts/dist.mjs` for why. `dist:mac:all`
 and `dist:linux` invoke `electron-builder` directly against
-`electron-builder.yml`, since neither passes an arch flag that needs
+`config/build/electron-builder.yml`, since neither passes an arch flag that needs
 narrowing (`--arm64 --x64` matches the file's own `arch: [arm64, x64]`
 already; `--linux` doesn't touch `mac` at all).
 
@@ -73,7 +73,7 @@ Packaging has the same `spawn-helper` executable-bit problem as install does,
 but `postinstall` doesn't run during packaging and electron-builder's
 `asarUnpack` copy step (native modules can't load from inside an asar, so
 `better-sqlite3` and `node-pty` are unpacked) is itself a known way to drop
-the bit. `electron-builder.yml` wires an `afterPack` hook
+the bit. `config/build/electron-builder.yml` wires an `afterPack` hook
 (`build/afterPack.cjs`) that reuses the same fix, applied to node-pty as it
 sits inside the packaged app's `app.asar.unpacked` directory, so packaged
 installs don't regress a bug already fixed for local installs.
@@ -81,7 +81,7 @@ installs don't regress a bug already fixed for local installs.
 **Linux artifacts are verified.** `dist:linux` runs successfully on the
 release workflow's `ubuntu-24.04` runner and produces both a real
 `.AppImage` and `.deb`, attached to each GitHub release — the `linux:`
-section of `electron-builder.yml` has actually been exercised on Linux, not
+section of `config/build/electron-builder.yml` has actually been exercised on Linux, not
 just configured. Installing and launching the result on a real Linux
 desktop (as opposed to just the CI runner successfully packaging it) has
 not been separately confirmed.
@@ -98,7 +98,7 @@ correctly` error; run it with `--no-sandbox`, or install the `.deb` instead. For
 the autostart entry written for an AppImage runs it with `--no-sandbox`; the `.deb`'s entry runs
 the bare path.
 
-**The `.deb` declares ALSA.** `deb.depends` in `electron-builder.yml` is electron-builder's default
+**The `.deb` declares ALSA.** `deb.depends` in `config/build/electron-builder.yml` is electron-builder's default
 list plus `libasound2t64 | libasound2`: the Electron binary needs `libasound.so.2`, and a minimal
 Ubuntu 26.04 failed to start Apiary without it.
 
@@ -110,7 +110,7 @@ unexpectedly" dialog rather than a useful error.
 ## Bundled programs (`resources/`)
 
 `resources/residents/mra` is the MR desk resident's program (Python 3, standard library only, MIT;
-see its `README.md`). `extraResources` in `electron-builder.yml` copies `resources/residents` to
+see its `README.md`). `extraResources` in `config/build/electron-builder.yml` copies `resources/residents` to
 `<resources>/residents` in the packaged app (minus `__pycache__` and the Python tests), outside the
 asar so `python3` can read it. Main finds it through one function, `resolveResourcesDir`
 (`src/main/app/resourcesDir.ts`): `process.resourcesPath` when packaged, `<repo>/resources` in

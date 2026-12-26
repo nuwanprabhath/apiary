@@ -27,9 +27,9 @@ the mistakes into classes. A class counts once it has happened twice.
    - an `apiary/*` rule: one entry in `eslint/sanctioned.js` (an import, syntax or global
      restriction, with an allowlist of its sanctioned homes and a message naming the replacement),
      plus a case in `tests/unit/architecture/sanctionedRules.test.ts`;
-   - a dependency-cruiser layer rule (`.dependency-cruiser.cjs`);
+   - a dependency-cruiser layer rule (`config/lint/.dependency-cruiser.cjs`);
    - an architecture test in `tests/unit/architecture/`, with a shrink-only allowlist;
-   - stylelint (`.stylelintrc.json`), `scripts/check-doc-refs.mjs`, or the knip ratchet;
+   - stylelint (`config/lint/.stylelintrc.json`), `scripts/check-doc-refs.mjs`, or the knip ratchet;
    - the git hooks (`.husky/`) or the agent hooks (`.claude/hooks/`), and commitlint.
 
    If the pattern is already common, fix today's sites in the same change. The lint baselines are

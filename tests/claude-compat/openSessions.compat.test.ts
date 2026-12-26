@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sessionFilesIn } from '../../src/main/claude/claudeSessionFile'
-import { detectLiveClaudes } from '../../src/main/claude/live/liveSessionDetector'
+import { claudesIn } from '../../src/main/claude/live/liveSessionDetector'
+import { readProcessTable, type ProcessTable } from '../../src/main/exec/processTable'
 import { claudePrint, cleanup, LiveTerminal, newSession, readSession, sessionFile } from './liveClaude'
 
 /**
@@ -14,6 +15,12 @@ import { claudePrint, cleanup, LiveTerminal, newSession, readSession, sessionFil
  */
 const LIVE = process.env.APIARY_LIVE_CLAUDE === '1'
 const CONFIG_ROOT = process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude')
+
+async function listed(): Promise<ProcessTable> {
+  const table = await readProcessTable()
+  if (typeof table === 'string') throw new Error(`no list of processes: ${table}`)
+  return table
+}
 
 const terminals: LiveTerminal[] = []
 afterEach(() => {
@@ -35,7 +42,7 @@ describe.skipIf(!LIVE)('a session a running claude has open', { timeout: 300_000
     expect(file.entrypoint).toBe('cli')
     expect(Math.abs((file.startedAt ?? 0) - Date.now())).toBeLessThan(180_000)
 
-    const live = await detectLiveClaudes({ configRoots: () => [CONFIG_ROOT] })
+    const live = await claudesIn(await listed(), () => [CONFIG_ROOT])
     expect(live.filter((l) => l.sessionId === s.id)).toEqual([{ sessionId: s.id, pid: file.pid, entrypoint: 'cli', status: 'idle', own: true }])
 
     const { stdout } = await promisify(execFile)('claude', ['agents', '--json'], { cwd: s.cwd, timeout: 60_000, maxBuffer: 16 * 1024 * 1024 })

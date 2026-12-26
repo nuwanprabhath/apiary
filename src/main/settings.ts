@@ -6,9 +6,9 @@ import { JsonStore } from './fs/jsonStore'
 import { log } from './log/logger'
 import type { WindowBounds } from './windows/windowBounds'
 import { mergePayload } from '@shared/settings/schema'
+import { DEFAULT_PROVIDER_PREFS, type ProviderPrefsMap } from '@shared/settings/providers'
 import { loadResidents } from '@shared/settings/residents'
 import { loadProactive } from '@shared/settings/proactiveSettings'
-import type { ConsentState } from './statusBar/claudeUsage/consent'
 import { DEFAULT_SETTINGS_PAYLOAD } from '@shared/settingsDefaults'
 import type { LibraryPatch } from '@shared/libraryState'
 import { cleanPrivacyConsents, type PrivacyConsents, type PrivacyFeature } from '@shared/domain/privacy'
@@ -19,8 +19,11 @@ import { MR_DESK_KIND, REGENT_KIND } from '@shared/domain/residents'
  *
  * A changed default reaches nobody otherwise: `saveSettings` writes the whole object, so every
  * settings.json pins every field to its default on the day it was first written.
+ *
+ * An id that joins `PROVIDER_IDS` needs a version no released Apiary has: an older one drops what it does not know,
+ * and backs the file up first only when its version is newer. So raise it only when this version is already released.
  */
-export const SETTINGS_VERSION = 4
+export const SETTINGS_VERSION = 5
 
 /**
  * The full stored shape: `AppSettingsPayload` (shared/domain/settings.ts) plus what only main
@@ -32,13 +35,6 @@ export interface AppSettings extends AppSettingsPayload {
   /** A version the user chose to skip; the next release is offered as normal. */
   updateSkippedVersion: string | null
   windowBounds: WindowBounds | null
-  /**
-   * The answer to "may Apiary read Claude Code's token to show usage?" (ADR-0019). Main-only, so
-   * the settings dialog and a stale renderer's `settingsSet` can neither grant nor wipe it; the
-   * only way in is `statusBarConsent`. Absent in files written before the prompt existed, which
-   * reads as `unknown`: an install that already ran the plugin is asked too.
-   */
-  claudeUsageConsent: ConsentState
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -46,7 +42,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   schemaVersion: SETTINGS_VERSION,
   updateSkippedVersion: null,
   windowBounds: null,
-  claudeUsageConsent: 'unknown',
 }
 
 /**
@@ -74,7 +69,8 @@ export function migrateSettings(raw: Partial<AppSettings>, now: number = Date.no
   if (from >= SETTINGS_VERSION) return raw
   const moved = withoutMoved(from < 1 ? migrateToV1(raw) : raw)
   const v3 = from < 3 ? { ...moved, linuxXWayland: false } : moved
-  return { ...migrateToV4(v3, now), schemaVersion: SETTINGS_VERSION }
+  const v4 = from < 4 ? migrateToV4(v3, now) : v3
+  return { ...migrateToV5(v4), schemaVersion: SETTINGS_VERSION }
 }
 
 /**
@@ -94,6 +90,21 @@ export function migrateToV4(raw: Partial<AppSettings>, now: number): Partial<App
   return { ...raw, gdprStrictMode: raw.gdprStrictMode ?? true, privacyConsents: consents }
 }
 
+/**
+ * Version 5 moved `claudeBin`, the path of `claude`, to `providers.claude.binary`, where every provider's is. A path
+ * that can be used there already wins; what cannot be used is repaired with the rest of the map (`cleanProviderPrefs`).
+ */
+function migrateToV5(raw: Partial<AppSettings>): Partial<AppSettings> {
+  const { claudeBin, ...rest }: Partial<AppSettings> & { claudeBin?: unknown } = raw
+  const path = typeof claudeBin === 'string' ? claudeBin.trim() : ''
+  const stored: unknown = rest.providers
+  const providers: ProviderPrefsMap = isRecord(stored) ? { ...DEFAULT_PROVIDER_PREFS, ...stored } : DEFAULT_PROVIDER_PREFS
+  const claude: ProviderPrefsMap['claude'] = isRecord(providers.claude) ? providers.claude : DEFAULT_PROVIDER_PREFS.claude
+  const held: unknown = claude.binary
+  if (path === '' || (typeof held === 'string' && isAbsolute(held.trim()))) return rest
+  return { ...rest, providers: { ...providers, claude: { ...claude, binary: path } } }
+}
+
 function migrateToV1(raw: Partial<AppSettings>): Partial<AppSettings> {
   const chose = raw.terminalShortenPath === true
     || (raw.terminalPathSegments !== undefined && raw.terminalPathSegments !== 2)
@@ -111,6 +122,18 @@ function withoutMoved(raw: Partial<AppSettings>): Partial<AppSettings> {
   const out: Record<string, unknown> = { ...raw }
   for (const key of MOVED_TO_LIBRARY) delete out[key]
   return out
+}
+
+/**
+ * `claudeUsageConsent` was the answer to one question, whether the usage meter may ask Anthropic for the plan's
+ * limits. An Allow holds for the `claudeUsage` consent too: same purpose, same recipient, less sent. The key itself is
+ * dropped, so a consent withdrawn later is not given back at the next start.
+ */
+function withoutOldUsageAnswer(raw: Partial<AppSettings>, now: number = Date.now()): Partial<AppSettings> {
+  const { claudeUsageConsent, ...rest }: Partial<AppSettings> & { claudeUsageConsent?: unknown } = raw
+  if (claudeUsageConsent !== 'granted') return rest
+  const consents = cleanPrivacyConsents(rest.privacyConsents)
+  return { ...rest, privacyConsents: { ...consents, claudeUsage: consents.claudeUsage ?? { source: 'migrated', grantedAt: now } } }
 }
 
 /** The values a pre-2 settings file holds for keys that now live in the library state. */
@@ -137,15 +160,13 @@ export function createSettingsStore(file: string, onMoved?: (moved: LibraryPatch
     parse: (raw) => {
       onMoved?.(movedSettings(raw))
       if (!isRecord(raw)) return DEFAULT_SETTINGS
-      const merged = { ...DEFAULT_SETTINGS, ...migrateSettings(raw) }
+      const merged = { ...DEFAULT_SETTINGS, ...withoutOldUsageAnswer(migrateSettings(raw)) }
       // `migrateSettings`/the defaults spread only fill in *missing* fields — a present-but-invalid
       // one (a settings.json hand-edited or left over from a build that didn't validate) passes
       // straight through otherwise, so it is clamped here on every load, not only on write.
       return {
         ...merged,
         recentSectionHours: clampRecentHours(merged.recentSectionHours),
-        // A hand-edited or future value is "not asked", never a grant.
-        claudeUsageConsent: merged.claudeUsageConsent === 'granted' || merged.claudeUsageConsent === 'declined' ? merged.claudeUsageConsent : 'unknown',
         residents: loadResidents(merged.residents),
         proactive: loadProactive(merged.proactive),
       }
@@ -171,8 +192,8 @@ export function saveSettings(store: JsonStore<AppSettings>, settings: AppSetting
  * The renderer may be a different build, so the payload is treated as a `Partial`. **A missing
  * field means "leave it alone", never "off"** (see CLAUDE.md "Settings arriving over IPC").
  *
- * A field of the wrong type, or a `claudeBin` that is not an absolute path, is dropped the same
- * way and logged by key (never by value). `knownPluginIds` is passed in to keep this pure.
+ * A field of the wrong type is dropped the same way and logged by key (never by value). A program
+ * path that is not absolute becomes null (`cleanProviderPrefs`). `knownPluginIds` is passed in to keep this pure.
  */
 export function mergeSettingsPayload(
   current: AppSettings,

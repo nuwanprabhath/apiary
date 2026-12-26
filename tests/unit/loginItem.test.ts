@@ -13,7 +13,7 @@ function deps(over: Partial<LoginItemDeps> = {}): LoginItemDeps & Fns {
 describe('autostartEntry', () => {
   it('is a desktop entry that starts the app and says it is Apiary\'s', () => {
     expect(autostartEntry('/opt/Apiary/apiary')).toBe([
-      '[Desktop Entry]', 'Type=Application', 'Name=Apiary', 'Comment=Browse and resume Claude Code sessions',
+      '[Desktop Entry]', 'Type=Application', 'Name=Apiary', 'Comment=A desktop workspace for coding agents',
       'Exec="/opt/Apiary/apiary"', 'X-GNOME-Autostart-enabled=true', 'X-Apiary-Autostart=true', 'Terminal=false', '',
     ].join('\n'))
   })
