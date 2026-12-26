@@ -20,7 +20,9 @@ describe('the component tests on several machines', () => {
     expect(Math.max(...costs) / Math.min(...costs)).toBeLessThan(1.1)
   })
 
-  it('counts a UI state as more than a test', () => {
-    expect(costOf("it('a', () => {})", false)).toBeLessThan(costOf("it('a', async () => { await reviewUi('a') })", true))
+  it('counts a UI state as more than a test, and a test for each row of a list as many', () => {
+    const one = "it('a', () => {})"
+    expect(costOf(one, false)).toBeLessThan(costOf("it('a', async () => { await reviewUi('a') })", true))
+    expect(costOf(one, false) * 5).toBeLessThan(costOf(`for (const state of STATES) {\n  ${one}\n}`, false))
   })
 })

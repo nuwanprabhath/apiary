@@ -8,7 +8,9 @@ import { BaseSequencer, type TestSpecification } from 'vitest/node'
 export function costOf(source: string, isScenario: boolean): number {
   const reviews = source.match(/\breviewUi\(/g)?.length ?? 0
   const tests = source.match(/\bit(?:\.each|\.for)?\(/g)?.length ?? 0
-  return 0.3 + reviews * 2 + tests * (isScenario ? 1 : 0.4)
+  // One test for each row of a list, about a dozen on average.
+  const loops = source.match(/^\s*for \(const .*\{\n(?:.*\n){0,2}?\s+it\(/gm)?.length ?? 0
+  return 0.3 + reviews * 2 + tests * (isScenario ? 1 : 0.4) + loops * 12 * (isScenario ? 2.5 : 0.4)
 }
 
 /** `files` in `count` parts of about equal cost: the dearest first, each to the part that has the least. */
@@ -23,12 +25,19 @@ export function evenParts<T extends { path: string; cost: number }>(files: reado
   return parts.map((part) => part.files)
 }
 
-/** `--shard=1/5` of the component tests, dealt by cost. */
+const costOfSpec = ({ moduleId }: TestSpecification): number => costOf(readFileSync(moduleId, 'utf8'), moduleId.includes('/component/ui/'))
+
+/** `--shard=1/5` of the component tests, dealt by cost and run dearest first, so none is left to run alone at the end. */
 export class EvenShards extends BaseSequencer {
   override shard(specs: TestSpecification[]): Promise<TestSpecification[]> {
     const { shard } = this.ctx.config
     if (shard === undefined) return Promise.resolve(specs)
-    const files = specs.map((spec) => ({ spec, path: spec.moduleId, cost: costOf(readFileSync(spec.moduleId, 'utf8'), spec.moduleId.includes('/component/ui/')) }))
+    const files = specs.map((spec) => ({ spec, path: spec.moduleId, cost: costOfSpec(spec) }))
     return Promise.resolve((evenParts(files, shard.count)[shard.index - 1] ?? []).map(({ spec }) => spec))
+  }
+
+  override async sort(specs: TestSpecification[]): Promise<TestSpecification[]> {
+    if (this.ctx.config.shard === undefined) return super.sort(specs)
+    return specs.map((spec) => ({ spec, cost: costOfSpec(spec) })).sort((a, b) => b.cost - a.cost).map(({ spec }) => spec)
   }
 }
