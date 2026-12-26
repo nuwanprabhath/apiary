@@ -81,6 +81,16 @@ const CASES: Record<string, Case> = {
     allowed: { file: 'src/main/claude/trackerAccounts.ts', code: "declare const provider: string\nexport const own = provider === 'claude'" },
     outside: { file: 'src/main/app/x.ts', code: "import { UTILITY_PROVIDER } from '@shared/domain/provider'\ndeclare const id: string\nexport const bin = null ?? 'claude'\nexport const ours = id === UTILITY_PROVIDER" },
   },
+  'agent-named-by-descriptor': {
+    // Each as 2.1.0 said it, of whichever agent the session ran.
+    bad: { file: 'src/main/app/proactiveAdapters.ts', code: "export const said = 'Typed into the terminal; Claude takes it in when its current turn ends.'" },
+    alsoBad: [
+      { file: 'src/main/desk/notReceived.ts', code: 'declare const them: string\nexport const note = `Claude never took in ${them} of yours`' },
+      { file: 'src/renderer/features/chat/ChatPane.tsx', code: 'export const Hint = () => <p>Codex is still replying</p>' },
+    ],
+    allowed: { file: 'src/main/claude/errors.ts', code: "export const said = 'Claude did not answer'" },
+    outside: { file: 'src/renderer/features/chat/ChatPane.tsx', code: "import { ClaudeGlyph } from './Claude'\nexport const id = 'claude'\nexport const glyph = ClaudeGlyph" },
+  },
   'windows-come-forward-by-raise': {
     // The menu's New Session in Folder, before it was mended; the update check still did it in 2.1.0.
     bad: { file: 'src/main/app/newSessionPicker.ts', code: 'declare const last: { show(): void }\nlast.show()' },

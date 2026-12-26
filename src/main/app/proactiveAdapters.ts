@@ -96,7 +96,7 @@ export function actionRunner(d: RunnerDeps): ActionRunner {
           if ('elsewhere' in how) throw new Error(notSentElsewhere('the session', how.elsewhere))
           return `Queued behind a waiting prompt: ${how.blocked}.`
         }
-        return how === 'sent' ? 'Sent to the session.' : 'Typed into the session\'s terminal; Claude takes it in when its current turn ends.'
+        return how === 'sent' ? 'Sent to the session.' : 'Typed into the session\'s terminal, which takes it in when the current turn ends.'
       }
       case 'startSession': {
         // The driver puts `[From Regent]` on every message it sends.

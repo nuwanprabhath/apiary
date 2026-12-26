@@ -31,6 +31,8 @@ const BRIDGE = "MemberExpression[object.object.name='window'][object.property.na
 const AGENTS = '/agy|antigravity|gemini|opencode|codex|claude/i'
 /** Their ids (`PROVIDER_IDS`). */
 const AGENT_ID = '/^(?:claude|antigravity|codex|opencode)$/'
+/** The names a person reads, within a longer text. */
+const AGENT_NAME = '/\\b(?:Claude|Antigravity|Codex|OpenCode|Gemini)\\b/'
 
 /** @type {readonly Sanctioned[]} */
 export const SANCTIONED = [
@@ -245,6 +247,46 @@ export const SANCTIONED = [
       'Ask for the thing you want to know: `registry.capabilities(id)` or `useCapabilities(id)` for what it can do, its descriptor for what is so of it ' +
       '(`keepsOwnFiles`, `helpersReadFreely`, `PROVIDERS[id]`, src/shared/providers/), a part of its adapter for what it does, `ASSISTANT_PROVIDER` / `UTILITY_PROVIDER` for whose work it is. ' +
       'The next agent compiles, and a comparison with an id treats it as "not Claude" in silence.',
+  },
+  {
+    name: 'agent-named-by-descriptor',
+    kind: 'syntax',
+    files: SRC,
+    selectors: [
+      `Literal[value=${AGENT_NAME}]:not(ImportDeclaration > Literal, ExportNamedDeclaration > Literal, ImportExpression > Literal)`,
+      `TemplateElement[value.raw=${AGENT_NAME}]`,
+      `JSXText[value=${AGENT_NAME}]`,
+    ],
+    allow: [
+      // Each agent's own code, and the descriptors.
+      'src/main/providers/{claude,antigravity,codex,opencode}/**',
+      'src/shared/providers/**',
+      'src/main/{claude,accounts,statusBar/claudeUsage}/**',
+      'src/main/chat/{aside,claudeChat,unreadTurn}.ts',
+      'src/main/pty/resumeCommand.ts',
+      'src/renderer/features/chat/{AccountSwitchPrompt,AsideCard,CommandPalette}.tsx',
+      'src/renderer/features/settings/settingsIndex.ts',
+      'src/renderer/features/settings/{controls/ReadOtherAccountsSwitch,sections/SignInToken}.tsx',
+      'src/renderer/features/sidebar/NothingImported.tsx',
+      'src/renderer/features/terminal/{SuspendConfirmDialog,TerminalView}.tsx',
+      'src/renderer/state/chatMcp.ts',
+      'src/shared/domain/{busyAnimation,chat}.ts',
+      // What Apiary itself asks of Claude: residents, digests, playbooks, pets and themes.
+      'src/main/{residents,knowledge,playbooks,proactive,pets,theme}/**',
+      'src/main/desk/signIns.ts',
+      'src/main/keyring/askToUnlock.ts',
+      'src/main/schedule/scheduledJobs.ts',
+      'src/renderer/features/settings/sections/ResidentsSection.tsx',
+      'src/renderer/theme/{ThemeDescribe,ThemeOptionsRows}.tsx',
+      'src/shared/{pets,theme}/**',
+      // What Apiary sends and keeps, agent by agent.
+      'src/main/privacy/exportService.ts',
+      'src/shared/domain/privacy.ts',
+    ],
+    description: 'A text a person or an agent reads names an agent only where the code is that agent\'s alone.',
+    message:
+      'Take the name from the descriptor, `PROVIDERS[id].text` (src/shared/providers/), or say it without one ("the agent", "the session"). ' +
+      'This code runs for every agent, and a person working with Codex was told what Claude would do.',
   },
   {
     name: 'windows-come-forward-by-raise',

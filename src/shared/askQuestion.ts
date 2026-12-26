@@ -50,17 +50,17 @@ export function askQuestionsOf(input: AskInput): AskQuestion[] {
 const JOIN = ', '
 
 /**
- * Why `answers` cannot go back to Claude for `input`, or null when they can. Every question needs a
+ * Why `answers` cannot go back to the agent for `input`, or null when they can. Every question needs a
  * non-empty answer and every key must be one of the asked questions. The value may be an option's
  * label or the free text of "Other"; the two cannot be told apart over IPC, so it is bounded
  * (`isChatDecision`) but not matched to labels.
  */
 export function answersProblem(input: unknown, answers: Record<string, string> | undefined): string | null {
-  if (!isAskInput(input)) return 'The question is not in the shape Claude sent'
+  if (!isAskInput(input)) return 'The question is not in the shape the agent sent'
   if (answers === undefined) return 'A question needs an answer'
   const questions = askQuestionsOf(input)
   for (const key of Object.keys(answers)) {
-    if (!questions.some((q) => q.question === key)) return 'That answer is for a question Claude did not ask'
+    if (!questions.some((q) => q.question === key)) return 'That answer is for a question that was not asked'
   }
   for (const q of questions) {
     const a = answers[q.question]

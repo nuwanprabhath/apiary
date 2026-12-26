@@ -57,7 +57,7 @@ const everyReal = (fn: () => void, ms: number): (() => void) => {
  * What became of each message Regent sent into a session. A chat says so itself: a message leaves
  * its queue when claude replays it, and the turn ends after. A terminal is looked at while it holds
  * one: the prompt appears in its transcript, then its claude goes idle. Regent is told once of a
- * message its claude never took in; nothing is ever sent again from here.
+ * message its agent never took in; nothing is ever sent again from here.
  */
 export class SentMessages {
   private readonly open = new Map<string, Open>()
@@ -126,13 +126,13 @@ export class SentMessages {
     }))
   }
 
-  /** One line per message no claude has taken in, for `list_tasks`. */
+  /** One line per message no agent has taken in, for `list_tasks`. */
   unreceived(): string[] {
     const from = this.now() - LISTED_MS
     const pending = this.all().filter((m) => m.state === 'sent' || (m.state === 'notReceived' && m.at >= from))
     const lines = pending.filter((m) => this.deps.mayRead(m.sessionId)).map((m) => {
       const title = fenceLine(titleShown(this.deps.titleOf(m.sessionId) ?? 'no longer in Apiary'), 80)
-      return `${agentTime(m.at)} to ${title} (id: ${m.sessionId}) · ${m.state === 'sent' ? 'waiting: not taken in yet' : 'never received: its claude ended first'} · ${fenceLine(m.text, 80)}`
+      return `${agentTime(m.at)} to ${title} (id: ${m.sessionId}) · ${m.state === 'sent' ? 'waiting: not taken in yet' : 'never received: its agent ended first'} · ${fenceLine(m.text, 80)}`
     })
     const hidden = pending.length - lines.length
     return hidden === 0 ? lines : [...lines, `${String(hidden)} more to sessions not shown to you.`]

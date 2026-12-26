@@ -17,10 +17,10 @@ const quotedMessages = (lost: readonly SentMessage[], head: (m: SentMessage) => 
 export const notReceivedLabel = (lost: readonly SentMessage[]): string =>
   lost.length === 1 ? 'A message was not received' : `${String(lost.length)} messages were not received`
 
-/** The note naming the messages whose claude ended, or that Apiary's restart caught, before they were taken in. */
+/** The note naming the messages whose agent ended, or that Apiary's restart caught, before they were taken in. */
 export function notReceivedNote(lost: readonly SentMessage[], titleOf: (sessionId: string) => string | null): string {
   return [
-    `[Messages not received] Claude never took in ${them(lost)} of yours: its process ended, or Apiary restarted, first.`,
+    `[Messages not received] ${lost.length === 1 ? 'A session' : 'Sessions'} never took in ${them(lost)} of yours: the agent ended, or Apiary restarted, first.`,
     ...quotedMessages(lost, (m) => `- Session ${m.sessionId} ${fenceLine(titleShown(titleOf(m.sessionId) ?? 'no longer in Apiary'), TITLE_SHOWN)}, sent ${agentTime(m.at)}:`),
     AGAIN,
   ].join('\n')

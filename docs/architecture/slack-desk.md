@@ -25,7 +25,7 @@ claudes faked.
 
 Regent's watches and what became of the messages it sent are kept in userData (`src/main/desk/sentMessages.ts`,
 `src/main/desk/aloneWatches.ts`). The next start watches the same sessions again, and tells Regent once, in one note, which
-messages their claude never took in. Apiary never sends one again: Regent checks the session and decides.
+messages their agent never took in. Apiary never sends one again: Regent checks the session and decides.
 
 ## Trust boundaries
 

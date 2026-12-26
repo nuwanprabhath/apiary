@@ -23,7 +23,7 @@ back to the task's thread.
     (a session Apiary no longer knows is skipped), moves them on `/clear`, and drops them on `unwatch_session`,
     `finish_task`, or 30 days without an event; at most 100.
   - `sentMessages.ts`: what became of each message the driver sent (`SessionDriverDeps.sent`): `sent`, then `received`, then
-    `answered`, or `notReceived` (its claude ended first), or `refused` (nothing went). A chat says so through its queue; a terminal
+    `answered`, or `notReceived` (its agent ended first), or `refused` (nothing went). A chat says so through its queue; a terminal
     holding a message is looked at every 10 s. What the last run left `sent` is judged at start from the transcript (`takenIn.ts`).
     Regent is told of a `notReceived` message once (`notReceived.ts`: in the "stopped" event when that goes to it, else a
     `[Messages not received]` note), and **nothing here ever sends a message again**. A note Regent accepted counts as told: `residents/keptNotes.ts` carries it over a restart. The log gets ids and states only.

@@ -266,7 +266,7 @@ describe('what is kept', () => {
     const lines = w.record.messages.unreceived()
     expect(lines).toHaveLength(2)
     expect(lines[0]).toContain(`<<<UNTRUSTED Relay ››› watch >>> (id: ${S1}) · waiting: not taken in yet · <<<UNTRUSTED waits >>>`)
-    expect(lines[1]).toContain('never received: its claude ended first')
+    expect(lines[1]).toContain('never received: its agent ended first')
     now += DAY_MS + 1
     expect(w.record.messages.unreceived()).toHaveLength(1)
   })
