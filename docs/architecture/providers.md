@@ -251,6 +251,11 @@ Left to itself agy acts without asking, so `acpSettings.ts` sends the chat's mod
 stops the chat if agy refuses it. In Manual agy still writes files under the system's temporary folder
 without asking; elsewhere it asks, and it asks for every command.
 
+A mode chosen during a turn holds from the next one: agy 1.6.4 says at once that it is in it, and ends the turn in the
+old one (`modeChange: 'next-turn'`), whichever way the change goes, unless it had not begun its first step. The chat says so. For Auto, `AcpCards.allowReads`
+says yes to the rest of the turn's `read_file` requests, which agy in Auto never asks about; Apiary cannot judge a
+command or an edit, so those are still asked.
+
 ## Privacy
 
 - Claude's limits are asked of the installed Claude Code (`claude -p "/usage"`,

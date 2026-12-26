@@ -7,7 +7,7 @@ import type { AcpDialect } from '../acp/dialect'
 import { tooOld, unreadable } from '../program/words'
 import { errorEnd, noticeStart, onlyNotices, turnFailure } from './acpFailure'
 import { agyReadiness } from './probe'
-import { agyTools } from './tools'
+import { agyTools, isAgyRead } from './tools'
 
 const UNKNOWN_SESSION = -32002
 const AGY_LABEL = 'Antigravity'
@@ -35,12 +35,12 @@ export const antigravityDialect: AcpDialect = {
   isConversation: () => true,
   untitled: null,
   modes: agyWords.modes,
-  modeChange: 'at-once',
+  modeChange: 'next-turn',
   midTurn: 'join',
   effortOption: agyWords.effortOption,
   configEvents: (configOptions) => configEvents(configOptions, agyWords),
   reader: (deps) => new AcpUpdates(deps, agyWords),
-  permission: (params) => permissionAsk(params, AGY_LABEL, agyTools),
+  permission: (params) => ({ ...permissionAsk(params, AGY_LABEL, agyTools), reads: isAgyRead(params) }),
   question: (params) => questionAsk(params, AGY_LABEL),
   errorEnd,
   limits: { startMs: 30_000, replayMs: 90_000, listMs: 30_000, quietMs: 20_000, stopMs: 5_000 },

@@ -43,6 +43,8 @@ interface AcpCard {
   cancelled: unknown
   /** Asked by work that goes on when the turn has ended: its card stays, and a no is not the turn's. */
   background?: boolean
+  /** It only wants to read a file. */
+  reads?: boolean
   /** Said in the chat beside the card. */
   note?: string | null
 }
@@ -103,10 +105,11 @@ export interface AcpDialect {
   /** The agent's names for Apiary's permission modes; one that is missing is refused. */
   readonly modes: Partial<Record<ChatPermissionMode, string>>
   /**
-   * `at-once`: `session/set_mode`, whenever it is asked for. `restart`: the process also has to be started in it
+   * `at-once`: `session/set_mode`, whenever it is asked for. `next-turn`: the same, but a turn under way ends in the mode
+   * it began in, whatever the agent says. `restart`: the process also has to be started in it
    * (`launch`), so between turns it is started again and goes on with `session/resume`.
    */
-  readonly modeChange: 'at-once' | 'restart'
+  readonly modeChange: 'at-once' | 'next-turn' | 'restart'
   /** A message sent during a turn: `join`s it, or has to `wait` for its end since the agent takes one prompt at a time. */
   readonly midTurn: 'join' | 'wait'
   /** The id of the setting that holds the effort. */

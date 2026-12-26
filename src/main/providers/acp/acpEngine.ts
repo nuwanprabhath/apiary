@@ -16,6 +16,7 @@ import { AcpCards } from './acpCards'
 import { greeted, type AcpChatDeps, type Replay } from './acpConversations'
 import { JournalWriter } from '../journal/journalWriter'
 import { forkConversation, loadConversation, makeConversation, resumeConversation, type Opening } from './acpLoad'
+import { startsAfterTurn } from './modeMidTurn'
 import { configure, modeIdOf, sendSettings, useMode, type SettingsLink } from './acpSettings'
 import { inTime, SilenceWatch } from '../program/patience'
 import type { ProgramChatSpec } from '../program/programChat'
@@ -48,6 +49,8 @@ export class AcpEngine implements ChatEngine {
   /** Sent, and not yet the agent's to take. */
   private waiting: { id: string; text: string }[] = []
   private openPrompts = 0
+  /** The mode the turn under way began in. */
+  private turnMode: ChatPermissionMode = 'manual'
   private denied = false
   private readonly silence: SilenceWatch
   private stopTimer: NodeJS.Timeout | null = null
@@ -282,6 +285,7 @@ export class AcpEngine implements ChatEngine {
     this.apply(this.updates.flush())
     if (this.openPrompts === 0) {
       this.denied = false
+      this.turnMode = this.mode
       this.emit({ type: 'turn-started', at: this.deps.now() })
       this.deps.engine.update(this.sessionId, { needsLoad: true })
     }
@@ -330,6 +334,7 @@ export class AcpEngine implements ChatEngine {
     this.journal.flush()
     this.clearTimers()
     this.openPrompts = 0
+    this.cards.allowReads(false)
     this.cards.cancel(goesOn)
     this.emit({ type: 'turn-ended', at: this.deps.now(), stillOpen: this.cards.ids, ...end })
     this.updates = this.freshUpdates()
@@ -382,10 +387,21 @@ export class AcpEngine implements ChatEngine {
   setPermissionMode(mode: ChatPermissionMode): void {
     const { modeChange } = this.dialect
     if (modeChange === 'restart') modeIdOf(this.dialect, mode)
+    this.cards.allowReads(false)
     this.wanted = { ...this.wanted, permissionMode: mode }
-    this.change({ permissionMode: mode }, (link) => (modeChange === 'restart' ? null : useMode(link, mode)))
+    this.change({ permissionMode: mode }, (link) => (modeChange === 'restart' ? null : this.switchMode(link, mode)))
     if (this.modeDue && this.openPrompts > 0) this.tell([MODE_WAITS_TEXT])
     this.goOn()
+  }
+
+  private async switchMode(link: SettingsLink, mode: ChatPermissionMode): Promise<void> {
+    // Replaced when the turn ends.
+    const turn = this.updates
+    await useMode(link, mode)
+    const goesOn = turn === this.updates && this.openPrompts > 0 && mode === this.mode
+    if (this.dialect.modeChange !== 'next-turn' || !goesOn || mode === this.turnMode) return
+    this.cards.allowReads(mode === 'auto')
+    this.tell([startsAfterTurn(mode)])
   }
 
   setModel(model: ChatModel): void {

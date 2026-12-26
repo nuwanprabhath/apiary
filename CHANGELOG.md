@@ -4,6 +4,16 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [2.1.2] - 2026-12-27
+
+### Fixed
+
+- Antigravity chats: choosing Auto while it is replying now stops the questions about reading files,
+  those already on screen included. It still asks about edits and commands until that reply ends.
+- Antigravity finishes a reply in the mode it started with. The chat now says so when you choose
+  another mode, and that Stop ends the reply at once: after a change from Auto to Manual it could go
+  on acting without asking.
+
 ## [2.1.1] - 2026-12-27
 
 ### Fixed

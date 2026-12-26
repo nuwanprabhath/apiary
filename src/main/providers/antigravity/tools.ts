@@ -35,6 +35,12 @@ function translateTool(call: Record<string, unknown>): { name: string; input: un
   }
 }
 
+/** Whether a permission request is for reading a file. */
+export function isAgyRead(params: unknown): boolean {
+  const call = isRecord(params) && isRecord(params.toolCall) ? params.toolCall : {}
+  return call.name === 'read_file' && call.kind === 'read'
+}
+
 const EXIT_LINE = /^Command exited with code -?\d+\.?$/
 
 /** `rawOutput` is a string, or `{ output, exit_code }` for a command; else the call's text content. */

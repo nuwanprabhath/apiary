@@ -22,9 +22,17 @@ function refuses(card: Extract<Card, { kind: 'permission' }>, decision: ChatDeci
   return kind === 'reject-once' || kind === 'reject-always'
 }
 
+/** What lets an agent read the one file it asks for; null for any other request. */
+function allowedOnce(ask: Exclude<AcpAsk, { kind: 'refused' }>): unknown {
+  if (ask.kind !== 'permission' || ask.reads !== true) return null
+  const reply = ask.reply({ behavior: 'allow' })
+  return 'problem' in reply ? null : reply.result
+}
+
 /** The agent's requests waiting on the person. Its request ids are its own; a card's id is Apiary's. */
 export class AcpCards {
   private readonly open = new Map<string, Card>()
+  private readsAllowed = false
 
   constructor(private readonly deps: AcpCardsDeps) {}
 
@@ -44,11 +52,23 @@ export class AcpCards {
     return Promise.reject(new AcpError(RPC_METHOD_NOT_FOUND, METHOD_NOT_FOUND))
   }
 
+  /** Whether reading a file needs no card, those that wait included. */
+  allowReads(allowed: boolean): void {
+    this.readsAllowed = allowed
+    if (!allowed) return
+    for (const [requestId, card] of [...this.open]) {
+      const result = allowedOnce(card)
+      if (result !== null) this.close(requestId, card, result)
+    }
+  }
+
   private hold(ask: AcpAsk): Promise<unknown> {
     if (ask.kind === 'refused') {
       this.deps.note(ask.note)
       return Promise.resolve(ask.result)
     }
+    const read = this.readsAllowed ? allowedOnce(ask) : null
+    if (read !== null) return Promise.resolve(read)
     if (typeof ask.note === 'string') this.deps.note(ask.note)
     return new Promise((settle) => {
       // Never one an earlier run of the chat used: a late answer would be taken for this card's.
