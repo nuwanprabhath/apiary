@@ -61,6 +61,12 @@ test.afterEach(async () => {
   expect(existsSync(complaints) ? readFileSync(complaints, 'utf8') : '', 'agy was sent what the real one would refuse').toBe('')
 })
 
+/** The box holds the note to send: the draft has come, which also starts the writer, and the writer has finished or declined. */
+async function noteWritten(): Promise<void> {
+  await expect(h.page.getByTestId('handover-text')).not.toHaveValue('', { timeout: FIRST_START_MS })
+  await expect(h.page.getByTestId('handover-writing')).toHaveCount(0, { timeout: FIRST_START_MS })
+}
+
 /** The folder group `work-a`, whose "+" starts a session in that folder. */
 function workA(): Locator {
   return h.page.locator(
@@ -91,7 +97,7 @@ test('an Antigravity chat runs beside a Claude terminal, and its permission card
   // The chat's agent is switched to Antigravity: the linked chat opens where the chat was.
   await chat.getByTestId('composer-agent').click()
   await h.page.getByTestId('composer-agent-antigravity').click()
-  await expect(h.page.getByTestId('handover-writing')).toHaveCount(0, { timeout: FIRST_START_MS })
+  await noteWritten()
   await h.page.getByTestId('handover-continue').click()
   await expect(chat.getByTestId('composer-agent')).toContainText('Antigravity', { timeout: FIRST_START_MS })
   await expect(terminal).toBeVisible()
@@ -133,8 +139,7 @@ test('switching a chat to Antigravity opens a linked chat with the edited note s
   await h.page.getByTestId('composer-agent').click()
   await h.page.getByTestId('composer-agent-antigravity').click()
   await expect(h.page.getByTestId('provider-switch-dialog')).toBeVisible()
-  // Wait until the writer has finished (or declined): the box then holds the note to edit.
-  await expect(h.page.getByTestId('handover-writing')).toHaveCount(0, { timeout: FIRST_START_MS })
+  await noteWritten()
 
   // One line of the note is edited, and the rest is left as it was.
   const note = h.page.getByTestId('handover-text')

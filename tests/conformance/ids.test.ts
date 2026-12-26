@@ -1,4 +1,5 @@
 /** A conversation whose program calls it something else than Apiary does. What holds after every case is in `world.ts`. */
+import { randomUUID } from 'node:crypto'
 import { ECHO } from '../fixtures/echoProvider'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { asPtyId, UUID_RE, type SessionId } from '@shared/domain/ids'
@@ -10,7 +11,8 @@ import { chatOf, ipc, nativeOf, newChat, readsOf, received, rowOf, say, settled 
 import { inTerminal, newTerminal, sessionIn, shown, terminalTurn } from './terminals'
 import { inWorld, starts, type ConformanceWorld } from './world'
 
-const SHARED = 'aaaaaaaa-0000-4000-8000-000000000001'
+// New in every run: the process list is the whole computer's, so a second run of this file would find this one's programs.
+const SHARED = randomUUID()
 
 let logged: MockInstance[]
 beforeEach(() => { logged = (['info', 'warn', 'error'] as const).map((level) => vi.spyOn(log, level)) })
