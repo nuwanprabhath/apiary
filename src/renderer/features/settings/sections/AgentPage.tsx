@@ -21,7 +21,6 @@ import type { ProgramCheck } from './useProgramCheck'
 interface Props {
   id: ProviderId
   view: SettingsView
-  /** A login session an account started: the window opens it as a tab. */
   onLoginStarted: (info: NewSessionInfo) => void
   onOpenSection: (id: string) => void
 }
@@ -73,7 +72,6 @@ function HelpersReadGroup({ id, onOpenSection }: Pick<Props, 'id' | 'onOpenSecti
   )
 }
 
-/** What `preview` means to the person who may switch it on. */
 const PREVIEW_NOTE = 'A preview: written from its documentation and not yet tried with the real program.'
 
 /** `programHelp` is undefined while the agent has no program row: it is off. */
@@ -108,7 +106,6 @@ const agentStateText = (info: ProviderInfo, program: ProgramCheck): ReactNode =>
 /** The name beside it says who it is. */
 const Badge = ({ id }: { id: ProviderId }): JSX.Element => <span aria-hidden="true"><ProviderBadge provider={id} /></span>
 
-/** What a change also did, and why one was not saved. */
 function Outcome({ edit: { note, failure } }: { edit: ProviderEdit }): JSX.Element | null {
   if (note === null && failure === null) return null
   return (

@@ -17,7 +17,6 @@ export interface PaletteContext {
   /** Every account, and the one this session runs under (null while it loads). */
   accounts: AccountsState
   account: AccountInfo | null
-  /** The chat's agent, and what it can do now. */
   provider: SessionProvider
   capabilities: ProviderCapabilities
 }

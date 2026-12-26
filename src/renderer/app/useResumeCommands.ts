@@ -14,8 +14,8 @@ interface Deps {
 }
 
 /**
- * Resuming, removing and moving a session. Handlers every pane receives read the workspace through the
- * store when they run, not through a render's closure: one that closed over `resumed` got a new
+ * Handlers every pane receives read the workspace through the store
+ * when they run, not through a render's closure: one that closed over `resumed` got a new
  * identity on every change to it and re-rendered every pane.
  */
 export function useResumeCommands({ dispatch, notifyError, openDialog, unpin }: Deps) {

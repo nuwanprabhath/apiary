@@ -21,7 +21,6 @@ interface Props {
   onEffort: (effort: EffortId) => void
 }
 
-/** The agent's models, with its effort scale under them. */
 export function ModelMenu({ models, current, efforts, effort, opener, onModel, onEffort }: Props): JSX.Element {
   const root = useRef<HTMLElement | null>(null)
   const [query, setQuery] = useState('')

@@ -11,5 +11,4 @@
 /* A meter showing its short text is never cut: it is already as small as it gets. */
 .status-item[data-short] { flex: none; }
 
-/* An agent's page in the navigation has its badge before its name. */
 .settings-nav-name { display: inline-flex; align-items: center; gap: var(--space-sm); min-width: 0; }

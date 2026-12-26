@@ -191,7 +191,6 @@ function SelfHostedDialogs(): JSX.Element {
   )
 }
 
-/** Remove, a move, and the question both can end in. */
 function RemoveAndMoveDialogs({ dialogs: { state: { deleteTarget, moveTarget, notChecked }, close }, onConfirmDelete, onConfirmMove }: RemoveAndMove & { dialogs: DialogsApi }): JSX.Element {
   return (
     // Each has its own boundary too, which can be closed; this one is for the choice between them.

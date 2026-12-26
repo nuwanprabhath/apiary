@@ -1,4 +1,3 @@
-/** Which agent the new-worktree dialog's session starts with. */
 import { useState } from 'react'
 import type { ProviderId } from '@shared/domain/ids'
 import { canStart, type ProviderInfo, type SessionStart } from '@shared/domain/provider'

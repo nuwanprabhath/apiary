@@ -33,7 +33,6 @@ function queuedLabel(message: QueuedMessage): string {
   return message.left === undefined ? 'Queued' : LEFT_TEXT[message.left]
 }
 
-/** A message the conversation does not show yet, and what became of it. */
 export function QueuedRow({ message, sessionId, chat, onOpenImage }: {
   message: QueuedMessage
   /** The session the pane shows, whose message box sends again. */

@@ -42,7 +42,6 @@ export function useChatSettings(sessionId: SessionId | null): UseChatSettings {
   return { values, set, clear }
 }
 
-/** The values from Settings that the settings of a chat with `provider` default from. */
 export function useChatDefaults(provider: SessionProvider): ChatDefaults {
   const { hideToolCallIo } = useLibraryState()
   const { providerOptions } = useAppSettings()

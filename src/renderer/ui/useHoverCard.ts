@@ -99,7 +99,8 @@ let pointerOver: Element | null = null
  * A click on a session row opens the session, which moves every row below under a pointer that has
  * not moved. The browser counts the row now under it as entered, and its card came up over the
  * pane the person was reaching for. A card is armed only by a pointer that has moved since its click,
- * and a settled scroll puts one back only for such a pointer: it reopened a picker Escape had closed.
+ * and a settled scroll puts one back only for such a pointer, or it would
+ * reopen a picker Escape had closed.
  */
 let clickedAt: { x: number; y: number } | null = null
 /** How far the pointer must move after a click before hovering counts again: a hand's tremor less. */

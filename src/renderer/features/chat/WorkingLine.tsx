@@ -25,7 +25,6 @@ function tryingAgain({ nextAtMs }: ChatRetry, now: number): string {
 export function WorkingLine({ since, thinkingTokens, retry = null, interruptible = true }: {
   since: number | null
   thinkingTokens: number | null
-  /** The agent's wait before it tries a failed step again. */
   retry?: ChatRetry | null
   interruptible?: boolean
 }): JSX.Element {

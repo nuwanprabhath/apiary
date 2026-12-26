@@ -77,7 +77,6 @@ export const AGENT_ENTRIES: readonly SettingEntry[] = PROVIDER_IDS.flatMap((id):
   ]
 })
 
-/** Settings → Agents → All agents. */
 export const ALL_AGENTS_ENTRIES: readonly SettingEntry[] = [
   {
     id: 'providers', section: 'providers', label: 'New sessions use',

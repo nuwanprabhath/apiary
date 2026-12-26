@@ -3,7 +3,6 @@ import type { ChatErrorCode } from '@shared/domain/chat'
 import { askSetUp } from '../../state/helperReady'
 import { AgentContext, useAgentName } from '../../ui/message/MessageRow'
 
-/** Why the chat's process stopped and, where there is one, a way on. */
 export function ChatError({ error, errorCode }: { error: string; errorCode?: ChatErrorCode | null }): JSX.Element {
   const agent = useAgentName()
   const { provider, continueInNew } = use(AgentContext)

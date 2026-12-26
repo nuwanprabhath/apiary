@@ -150,7 +150,6 @@ const PAUSE_LEVELS: [number, string][] = [
   [80, '80% of the 5-hour limit'], [90, '90% of the 5-hour limit'],
 ]
 
-/** Why it cannot pause now, and what puts that right. */
 function gapText(gap: UsageGap): string {
   const { label, product } = PROVIDERS[ASSISTANT_PROVIDER].text
   const place = agentPlace(ASSISTANT_PROVIDER)

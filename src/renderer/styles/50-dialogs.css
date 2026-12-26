@@ -110,7 +110,7 @@
 @container (max-width: 440px) { .composer-model > span { display: none; } }
 @container (max-width: 400px) { .chat-mode-button > span { display: none; } }
 /* Then the model chip shrinks, its name ending in an ellipsis (the full name is in its title), but
-   never below 5em of the name. The buttons' own padding goes first: with it Send stood across the
+   never below 5em of the name. The buttons' own padding goes first, or Send crosses the
    box's edge in Paper, whose type is wider. */
 @container (max-width: 360px) {
   /* A container query cannot restyle its own container, so the tighter gap is a negative margin. */
