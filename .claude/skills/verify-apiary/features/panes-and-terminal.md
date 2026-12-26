@@ -12,10 +12,12 @@ path.
 - Tabs (`session-tab`) and the layout picker (`session-tab-layout` → `layout-picker` →
   `layout-zone-<preset>-<n>`, e.g. `layout-zone-halves-h-2`). `content` carries `data-preset`.
 - The shell toggle (`shell-toggle`) and the shell itself (`terminal-shell`).
-- The Chat | Terminal toggle in the tab bar (`view-toggle`): `view-transcript` always; the second
+- The Chat | Terminal toggle in the tab bar (`view-toggle`, absent while the session's agent is switched off with no
+  terminal running): `view-transcript` always; the second
   segment is `resume-button` while the session has no terminal (it starts one; disabled with
   `data-cwd-exists="false"` when the folder is gone) and `view-terminal` with `session-live-dot`
-  once it has one. Only one of the two is in the page at a time.
+  once it has one. Only one of the two is in the page at a time. Pressing either puts the keyboard in the
+  terminal with no click on it (`features-2-1-chats`); the terminal coming forward by itself does not.
 - Folding a stacked pane: `pane-collapse` at the start of its tab bar (`aria-expanded`); the folded
   column has `data-folded="true"`, with `data-pane-activity` on the `session-column` and `data-glow`
   on its `session-card`, holding a turning `.border-glow-beam`, while a tab inside runs or waits, not
@@ -54,7 +56,7 @@ path.
   send, the draft stays in the box and an error notification says the message was not sent; it stays
   up after the choice. Claude: found from `<config root>/sessions/<pid>.json` checked against `ps`, or
   `--resume <id>` in its arguments (`src/main/claude/live/liveSessionDetector.ts`). Antigravity: from
-  `agy --conversation <id>`.
+  `agy --conversation <id>`, with the same dialog but no `conflict-fork`.
 - With a chat busy, Terminal waits for it: `resume-handoff` under the title, with
   `resume-handoff-now` and `resume-handoff-cancel`.
 - Several shells per session: `terminal-add`, the list `terminal-list-toggle` with a
@@ -71,10 +73,13 @@ path.
   `Menu.getApplicationMenu()`, or the custom title bar with `windowChrome: 'custom'`.
 - The rail's own controls: `pane-rail-collapse`, `pane-rail-expand`, `pane-rail-tab`, `pane-rail-more`.
 - With a second agent on ([providers.md](providers.md)): a badge on the tab (its `aria-label` starts with the
-  agent) and in the header; `context-menu-switch-<agent>` ("Continue in <agent>…") in the tab menu;
+  agent) and in the header; `context-menu-switch-<agent>` ("Continue in <agent>…") in the tab menu, or with three
+  other agents on, "Continue in" (`context-menu-switch`) that opens on them;
   `session-link-back` / `session-link-forward` in the header of a session continued from or in another.
 - An Antigravity terminal runs `agy --conversation <id>`; it has no Fork, no Account submenu and no Ctrl+Z
-  warning, and one open in an `agy` Apiary did not start is refused with a message, not `conflict-dialog`.
+  warning.
+- A tab whose agent is switched off has "Switch on <agent>…" (`context-menu-switch-on-agent`) in its menu, and no
+  Fork, Reload, Account or Schedule.
 - A new terminal that never had a session does not come back after a restart.
 
 ## How to get to it (user POV)
@@ -107,6 +112,10 @@ Open elsewhere: spawn a process of the drive's own whose argv[0] ends in `claude
 (`bash -c 'exec -a <dir>/claude sleep 120'`), write `<h.home>/sessions/<its pid>.json` with
 `{ pid, sessionId, entrypoint: 'cli', status: 'idle', startedAt }`, then send a message
 (`drives/features-1-121.verify.ts`). Kill that process by its own handle afterwards.
+
+An Antigravity one the same way: argv[0] `<dir>/agy` with `--conversation <id>`, the id from
+`session_id` in `<h.home>/apiary.db`; relaunch first, since a chat this app runs is nobody else's
+(`drives/features-2-1-chats.verify.ts`).
 
 ## Gotchas
 

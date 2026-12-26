@@ -1,6 +1,6 @@
 # Transcript chat
 
-With `transcriptChat` on, a session's transcript is a chat: a composer sends a message, the reply
+With `transcriptChat` on (or the agent's own `provider-openAs-<id>`), a session's transcript is a chat: a composer sends a message, the reply
 streams in with tool calls and permission prompts, without starting a terminal.
 
 ## Sub-features
@@ -89,9 +89,10 @@ streams in with tool calls and permission prompts, without starting a terminal.
   `following-row` ([playbooks.md](playbooks.md)); a queued message's Send now is `chat-queued-send-btn`.
 - Auto continue after a usage limit: the chat settings menu ("/", `composer-commands`) has an
   `autoContinue` row (`composer-setting-option[data-setting="autoContinue"]`, `aria-checked`); the
-  footer (`composer-command-footer`) says whether it is "all chats (Settings)" or "this chat only", and
+  footer (`composer-command-footer`) says "On — all chats (Settings)", "Off — all chats", or "this chat only"
+  ("all <agent> chats" where the agent's page has its own choice), and
   `composer-setting-reset` drops the chat's own choice. A chat's choice is saved in
-  `library-state.json` under `chatSettings`. With only that chat on (General's setting off), an
+  `library-state.json` under `chatSettings`. With only that chat on (All agents' setting off), an
   `auto-continue-pill` sits above the box and opens the menu on its row. A continuation waiting after a
   limit shows `auto-continue-pending` ("Limit reached — continues at …") with `auto-continue-cancel`;
   reaching that needs Claude Code's limit line (the Docker bed `npm run test:autocontinue`, or
@@ -99,7 +100,13 @@ streams in with tool calls and permission prompts, without starting a terminal.
 - In an Antigravity chat ([providers.md](providers.md)) there is no `/btw`, `/mcp`, `/login`, account pill, auto
   continue, playbooks chip or `chat-queued-send-btn`, and its terminal's questions and notices are not read.
 - How a turn ended when it did not end well: `chat-turn-ending`; a long silence: `chat-quiet` with
-  `chat-quiet-stop`; `chat-error` reads "<agent> stopped: …", with `chat-continue-new` when the conversation is gone.
+  `chat-quiet-stop`; `chat-error` reads "<agent> stopped: …", with `chat-continue-new` ("New session") when the conversation is
+  gone, or "<agent> was not found." with `chat-set-up`.
+- A message left when a chat ends stays as a `chat-queued` row, also after another tab was looked at (in memory
+  only). `data-left="unsent"`: "Not sent. It goes with your next message", and it goes first. `data-left="unsure"`
+  (written to a claude that was running): "May not have been read", with `chat-queued-send-again`; it is never
+  repeated by itself. OpenCode takes one message at a time, so what waits for it is `unsent`.
+- While the session's agent is switched off, `agent-off-note` with `agent-off-settings` takes the box's place.
 
 ## How to get to it (user POV)
 
@@ -131,6 +138,14 @@ each `result` (it sends none itself), seeds a session with a compaction summary 
 AskUserQuestion (`extraSessions` with `extraLines`), and draws a question picker from a stand-in
 claude in a pty for `chat-terminal-question`.
 
+`drives/features-2-1-chats.verify.ts` makes both kinds of left message: it renames the stand-in away and
+back (`unsent`), and kills it during a "slow" reply with a second message sent (`unsure`); the proof is
+`APIARY_FAKE_CLAUDE_LOG`, what claude was really given and how often.
+
 ## Gotchas
+
+- The stand-in acts on words anywhere in a message: one that says "crash" makes it die.
+- `fake-claude-chat.mjs` does not write a resumed session's messages to its file, so after its chat is restarted
+  the chat no longer shows what the last one said. With OpenCode and Codex they are back within a second.
 
 - Without `claudeBin: FAKE` the default stand-in is a shell, which does not speak stream-json.

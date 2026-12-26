@@ -51,7 +51,7 @@ what it would do into Activity) until the person turns that off. Main side: `src
 - Activity also has "Messages to sessions" (`sent-messages`, `sent-message-<id>` with `data-state`).
 - On Slack: the brief is a top-level post and each offer a top-level post of its own; a reply in an
   offer's post (`1`, `yes`, `no`) answers it and the answering message gets a reaction.
-- A session Regent may not read (Antigravity's without the Privacy consent) raises no signal and no offer.
+- A session Regent may not read (another agent's without its Privacy consent) raises no signal and no offer.
 
 ## How to get to it (user POV)
 

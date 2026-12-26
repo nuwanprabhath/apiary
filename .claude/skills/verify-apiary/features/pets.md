@@ -21,7 +21,8 @@ by a worker, driven by a brain worker, and voiced by `claude -p` with each pet's
 - Chat on click (`pet-chat-input`, `pet-chat-line`); bubbles; scenes (`SceneKind` in
   `src/shared/pets/brain.ts`: catch, tennis, share, picnic, fish, tree, drive, parachute) every
   10 to 20 minutes.
-- Only Claude's sessions feed a pet's comments and reactions.
+- What a pet says is about Claude's sessions only; its working, waiting and finished reactions count every
+  agent's tabs (`claudeCounts` in `src/renderer/features/pets/usePetBrain.ts`).
 
 ## How to get to it (user POV)
 

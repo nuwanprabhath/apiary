@@ -15,11 +15,11 @@ ADR-0024.
 - What leaves this machine, `privacy-recipients`: one `privacy-row-<feature>` per feature in
   `PRIVACY_FEATURES` (`backgroundDigest`, `residentCycles`, `slackBridge`, `gitlabLookups`,
   `spellDictionaries`, and proactive mode's `proactiveRegent`, `proactiveSlack`, `gitlabWatching`,
-  `presenceDetection`, `learningFromActions`, and the meter's `claudeUsage`), each with `privacy-allow-<feature>` (opens the same dialog for that one) or
+  `presenceDetection`, `learningFromActions`, the meter's `claudeUsage`, and `helpersRead<Agent>` for each other agent in use), each with `privacy-allow-<feature>` (opens the same dialog for that one) or
   `privacy-withdraw-<feature>` (a confirm with `privacy-withdraw-purge`, "Also delete what it
   produced", worded per feature for `proactiveRegent` and `learningFromActions` (offers, goals,
   activity and learned rules) and `proactiveSlack` (Regent's Slack posts from the last 7 days), and `privacy-withdraw-cancel` / `-confirm`). A consent recorded by the v4 settings
-  migration reads "Allowed — you had this on before privacy mode". Two rows are listed but not
+  migration reads "Allowed — you had this on in an earlier version". Two rows are listed but not
   gated: update checks, and your own sessions with each agent that is on (`privacy-row-sessions-<id>`).
 - Retention, `privacy-retention` (days, 1–3650, saved at once): the daily sweeper prunes digests,
   pasted images, scheduled-message logs, resident chat history and what the resident programs keep
@@ -40,14 +40,14 @@ ADR-0024.
 - Elsewhere: a resident card's `resident-digest-paused-<id>` ([residents.md](residents.md)), the
   Slack section's waiting line ([slack.md](slack.md)), and Diagnostics' "Privacy mode keeps logs at
   most 7 days."
-- With Antigravity in use there are also the consent `helpersReadAntigravity` (Regent and the other Claude
-  helpers reading its sessions; listed too once given) and the purge box `privacy-purge-providerJournals`
+- With another agent in use there are also its consent (`helpersReadAntigravity`, `helpersReadCodex`,
+  `helpersReadOpenCode`: Regent and the other Claude helpers reading its sessions; listed too once given) and the purge box `privacy-purge-providerJournals`
   (Apiary's copies of its chats; the sessions stay listed, an open chat is left and counted in the result).
   Retention trims those copies and an export holds them, under `journals/<agent>/`.
 
 ## How to get to it (user POV)
 
-Settings (Cmd+,) → Privacy, after General and Accounts. Settings search finds it by privacy, GDPR,
+Settings (Cmd+,) → Privacy, after General. Settings search finds it by privacy, GDPR,
 consent, purge, delete, export, retention, data, Anthropic, Slack or GitLab. In a remote window it
 edits the work machine's consents.
 

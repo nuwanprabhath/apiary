@@ -13,7 +13,7 @@ and saves a heap snapshot when Apiary holds too much memory. Source: `src/main/l
 - `log-folder-path` (the folder, whether or not a log exists yet), `log-folder-size`, `log-open-folder`,
   `log-copy-path`, `log-clear`.
 - While on, each window writes where its memory is held: `scope` `renderer:memory`, `msg` `window` about a
-  minute after it opens and every five minutes, `window grew` / `window shrank` at once on 64 MB. How to
+  minute after it opens and every five minutes, `window grew` / `window shrank` at the next minute on 64 MB. How to
   read a line: `docs/architecture/memory-resilience.md`.
 - `heap-snapshot-save` writes main's and the worker threads' heaps to `userData/heap-snapshots`,
   replacing the last ones; `heap-snapshot-saved` then names the count and folder.
@@ -32,6 +32,5 @@ Tick `setting-diagnostics-enabled`, Save, reopen the section: `log-folder-path` 
 
 ## Gotchas
 
-- `heap-snapshot-save` and `log-open-folder` open the file manager on the maintainer's screen, off-screen
-  window or not. Before either click, replace `shell.showItemInFolder` and `shell.openPath` in main with
-  `h.app.evaluate`, record the path asked for and assert on it, as `drives/features-1-121.verify.ts` does.
+- `heap-snapshot-save` and `log-open-folder` ask the system to open the file manager. `launchApiary` keeps the
+  path instead of opening it: assert on `openedOutside(h.app)` (`tests/e2e/launchElectron.ts`).

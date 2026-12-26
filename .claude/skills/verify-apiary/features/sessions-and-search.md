@@ -1,11 +1,13 @@
 # Sessions sidebar and search
 
-The left sidebar lists Claude Code sessions grouped by project folder, with git worktrees nested
+The left sidebar lists every agent's sessions grouped by project folder, with git worktrees nested
 under their repo. The search box filters by title and, through the FTS5 index, by what was said.
 
 ## Sub-features
 
 - Project groups, collapse (`project-toggle`), nested worktrees.
+- With nothing imported, `sidebar-empty` lists the agents on this computer (`agent-here-<id>`, with
+  `agent-here-settings-<id>`, "Set it up" or "Switch on…", for one that cannot start) and `sidebar-import`.
 - Refresh (`sidebar-refresh`) rescans disk.
 - Search by title or conversation content (`search-input`); no results shows `sidebar-no-matches`.
   A folder's path matches only where it holds the query as one run of characters (`pathMatches`,
@@ -39,7 +41,7 @@ under their repo. The search box filters by title and, through the FTS5 index, b
   in several panes or windows is one row, listing each window), its status dot from the
   tab's activity, a still `background` mark when only a background command runs); it collapses like Pinned and is not filtered by the search box (`activeSection.spec.ts`).
 - With a second agent on ([providers.md](providers.md)): a `.provider-badge` on every session row, Active row
-  and import row; every folder's "+" opens a menu, its rows named by agent (`context-menu-new-session-claude`,
+  and import row; every folder's "+" opens a menu (when the start menus offer more than one agent), its rows named by agent (`context-menu-new-session-claude`,
   `context-menu-new-session-antigravity`), a folder group's too (`new-in-group-menu`); the worktree dialog asks
   which agent to start (`.provider-choice`). An Antigravity session has no Fork and cannot be dragged to move.
 

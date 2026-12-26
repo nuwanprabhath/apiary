@@ -17,6 +17,9 @@ kept off-screen. Nothing reads or writes the maintainer's `~/Library/Application
 
 - Off-screen by default. Pass `--headed` only when the maintainer asks to watch: windows that
   appear on their screen while they work are the complaint this rule exists for.
+- `drives/lib.ts` keeps every launch and relaunch off the screen: `show()` and system notifications do
+  nothing, and a native dialog the drive has not answered (`dialog.showOpenDialog = …` in main) is an
+  error. So every drive imports it.
 - Never launch the packaged `Apiary.app` from here. If a packaged build must be checked, use
   `npm run test:packaged`, which refuses to launch unless `codesign --verify` passes.
 - Never kill Electron by name. `verify.sh cleanup` only touches processes whose
@@ -92,8 +95,8 @@ What counts as proof:
   profile file is fine for setup, not for the step being proven.
 - The action and the resulting state, not only the final screen: a screenshot plus the measured
   numbers (`boundingBox`, attributes, file contents) that make it true.
-- Side effects next to what is visible: the file written in userData, the row in `apiary.db`
-  (read it with `sqlite3 -readonly`, see `docs/debugging.md`).
+- Side effects next to what is visible: the file written in userData, the row in
+  `apiary.db`, which a drive has at `<h.home>/apiary.db` (read it with `sqlite3 -readonly`, see `docs/debugging.md`).
 - Stand-ins only where a production boundary already isolates the outside world: `claude`,
   `glab`, `code`, the updater feed, native dialogs (the `APIARY_*` hooks in `docs/environment.md`).
 

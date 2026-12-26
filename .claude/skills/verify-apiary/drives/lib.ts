@@ -1,6 +1,27 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import type { Page } from '@playwright/test'
+import { _electron, type ElectronApplication, type Page } from '@playwright/test'
+
+/**
+ * Whatever a drive makes the app do, nothing reaches the maintainer's screen: no window is shown, no
+ * system notification is sent, and a native dialog the drive has not answered itself is an error.
+ * Every launch and relaunch is covered, since both go through this one function. `--headed` turns it off.
+ */
+async function keepOffScreen(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ BrowserWindow, dialog, Notification }) => {
+    BrowserWindow.prototype.show = () => {}
+    Notification.prototype.show = () => {}
+    for (const name of ['showOpenDialog', 'showSaveDialog', 'showMessageBox', 'showErrorBox'] as const) {
+      dialog[name] = (() => { throw new Error(`dialog.${name} would open on the screen: answer it in the drive`) }) as never
+    }
+  })
+}
+const launch = _electron.launch.bind(_electron)
+_electron.launch = async (options) => {
+  const app = await launch(options)
+  if (process.env.APIARY_HEADED !== '1') await keepOffScreen(app)
+  return app
+}
 
 /**
  * Where a drive's proof goes: `.verify/evidence/<run>/`, outside anything a cleanup or a

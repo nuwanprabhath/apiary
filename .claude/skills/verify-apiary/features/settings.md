@@ -1,8 +1,8 @@
 # Settings
 
-A dialog with a section nav (`settings-nav-<section>`: `sessions`, `playbooks`, `search`, `sidebar`, `themes`,
-`terminal`, `pets`, `plugins`, `residents`, `slack`, `updates`, `general`, `privacy`, `accounts`,
-`diagnostics`;
+A dialog with a section nav (`settings-nav-<section>`, in order: `sessions`, `playbooks`, `search`, `terminal`,
+`plugins`, `providers` (All agents), `provider-<id>` for each agent, `themes`, `sidebar`, `pets`, `residents`, `slack`,
+`general`, `privacy`, `updates`, `diagnostics`; accounts are on Claude's page;
 the ids are built at runtime, so grep finds `settings-nav-${id}`). Most sections save with
 `settings-save`; themes (and their working-animation rows), pets, accounts, residents, Slack and privacy
 apply at once (Slack's fields on Enter or blur; a typed field not yet sent is an open edit, which
@@ -40,8 +40,10 @@ says which.
   the end of its row, with the test id it has in its section (`setting-update-prerelease`), and it
   saves as it does there: with Save, or at once. The rest of the row (`settings-result-<id>`) goes to
   the setting. Whole areas (playbooks, residents, Slack, Privacy) have no control.
-- `providers` ([providers.md](providers.md)), after `general`: applies at once, and in a remote window edits the
-  work machine's. Plugins lists three: Claude usage, Antigravity usage and remote clients.
+- All agents ([providers.md](providers.md)): the default agent applies at once, its other choices with Save; in a
+  remote window it edits the work machine's. Plugins lists the GitLab merge request and remote connections; each
+  usage meter is on its agent's page.
+- With Claude not found, Themes, Pets, Residents and Slack show `helper-notice`, whose `helper-set-up` opens Claude's page.
 
 ## How to get to it (user POV)
 

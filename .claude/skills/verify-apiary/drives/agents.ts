@@ -39,14 +39,11 @@ export type Stage = ReturnType<typeof stage>
 
 /** The real app beside every stand-in, with its diagnostic log on. */
 export async function launchWithAgents(s: Stage, on: Id[], options: Parameters<typeof launchApiary>[0] = {}): Promise<Harness> {
-  const h = await launchApiary({
+  return launchApiary({
     claudeBin: FAKE_CLAUDE, realDefaultTheme: true, ...options,
     settings: { transcriptChat: true, diagnosticsEnabled: true, providers: switchedOn(...on), ...options.settings },
     extraEnv: { ...s.env, ...options.extraEnv },
   })
-  // Whatever a drive makes the app do, no window reaches the maintainer's screen.
-  await h.app.evaluate(({ BrowserWindow }) => { BrowserWindow.prototype.show = () => {} })
-  return h
 }
 
 /** Closes the app and returns its whole diagnostic log, the quit too: hard links outlive the throwaway home. */

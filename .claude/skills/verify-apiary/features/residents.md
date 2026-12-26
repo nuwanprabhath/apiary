@@ -30,6 +30,8 @@ the bundled `tka` (kinds in `src/main/residents/kinds.ts`, ids `regent`, `mr-des
   draft returns (`useSentHistory`). Every message has its time (`message-time`): above yours and
   above a quick action's chip (`resident-action`), on the first line of a reply. A message from Slack is labelled
   `resident-via`; a note from Apiary is a `resident-note` chip.
+- With Claude not found, a resident's popup shows `resident-setup` "Claude was not found." and "Set it up"
+  (`resident-setup-open`), which opens Claude's page.
 - An MR Desk with no project shows `resident-setup` (with `resident-setup-open`) as a banner in its
   popup, and a "Setup" row in its card.
 - The badge's right-click menu, `resident-menu`: "Open chat" (`context-menu-open`), the kind's quick
@@ -103,8 +105,8 @@ the bundled `tka` (kinds in `src/main/residents/kinds.ts`, ids `regent`, `mr-des
   `resident-note`; after 3 kills in 30 minutes it stays stopped and its attention (`resident-count`,
   `resident-hover-needs`) says why (`src/main/residents/residentRecovery.ts`). Needs a real kill:
   unit and integration tests only.
-- With Antigravity on, residents read its sessions only after the Privacy consent `helpersReadAntigravity`;
-  until then a list ends "N Antigravity sessions are not shown to you…". Regent then takes a `provider` when it
+- Residents read another agent's sessions only after its Privacy consent (`helpersReadAntigravity`,
+  `helpersReadCodex`, `helpersReadOpenCode`); until then a list ends "N Antigravity sessions are not shown to you…". Regent then takes a `provider` when it
   finds or starts a session; what it starts by itself is always Claude.
 
 ## How to get to it (user POV)
@@ -133,8 +135,8 @@ key).
 - MR Desk and Scout against real GitLab need a real `glab` and the network: unreachable here
   (Scout's cycle, judging, highlights and progress need them too; their states are in
   `tests/component/residentBadge.test.tsx` and `tests/unit/residents/`).
-  `residents.spec.ts` drives MR Desk with `tests/fixtures/bin/fake-glab*.sh` and python3, and so do its
-  count, the desk and the `resident-pending` drafts.
+  `residents.spec.ts` drives MR Desk, its count and its cycle with a `glab` it writes itself and python3; the
+  `resident-pending` drafts are in component tests only (`residentBadge.test.tsx`).
 - e2e specs this mirrors: `residents.spec.ts`, `regent.spec.ts`. The Tickets tab has no e2e spec:
   `tests/component/scoutTickets.test.tsx` and `tests/component/ui/scoutTickets.ui.test.tsx`.
 - Tickets always runs the bundled `tka` (no stand-in), so a drive writes the `tka.db` itself after

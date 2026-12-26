@@ -23,7 +23,7 @@ while it is closed (Claude's sessions only) (`src/main/schedule/CLAUDE.md`).
 - The OS job that sends while Apiary is closed sends nothing to a session another program has open,
   and leaves that as the notice (`src/main/schedule/scheduledJobs.ts`;
   `tests/integration/scheduledScript.test.ts`).
-- An Antigravity session's message is sent only while Apiary is open: the dialog says so
+- The message of a session that is not Claude's is sent only while Apiary is open: the dialog says so
   (`schedule-open-only`), and so does the "/" item.
 
 ## How to get to it (user POV)

@@ -38,9 +38,11 @@ test('Codex and OpenCode are switched on as previews, chat, ask, fork where they
         await p.getByTestId('pending-chat-input').fill('Check the CSV export')
         await p.keyboard.press('Enter')
       } else {
-        // Its new session opens on its terminal: Apiary named it, so its chat is there beside it.
-        await expect(p.getByTestId('terminal-session').last()).toContainText('ctrl+p')
-        await p.getByTestId('view-transcript').click()
+        // Apiary names its session, so it opens in the real chat, with no terminal behind a first-message box.
+        await expect(p.getByTestId('composer-agent')).toContainText('OpenCode')
+        await expect(p.getByTestId('view-transcript')).toHaveAttribute('data-active', 'true')
+        await expect(p.getByTestId('pending-chat')).toHaveCount(0)
+        await expect(p.locator('[data-testid="terminal-session"]:visible')).toHaveCount(0)
         await say(p, 'Check the CSV export')
       }
       await expect(timeline()).toContainText('Heard: Check the CSV export')

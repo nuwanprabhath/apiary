@@ -4,7 +4,7 @@ The bar along the bottom of the window (`status-bar`), left to right: window but
 indicator, the residents' badges, and at the right end the plugins' items (`status-item-<plugin>-<id>`):
 the Claude usage item (5-hour and weekly limits) and `status-item-remote-clients-connected` ("N remote"
 while remote windows are connected; `remote-clients` is the Settings row, not the bar item), and, while
-Antigravity is on, `status-item-antigravity-usage-usage`.
+another agent is on, its own (`status-item-<id>-usage-usage`: `antigravity`, `codex`, `opencode`).
 
 ## Sub-features
 
@@ -28,7 +28,10 @@ Antigravity is on, `status-item-antigravity-usage-usage`.
 
 - With two windows or more, each `window-button` has `data-activity` and a `.status-dot` while a tab in
   that window runs or waits (not for a background command).
-- Antigravity's item reads "<group> N% (reset time)", or "Antigravity: unavailable", from `agy usage`. With two providers' meters each carries a `.provider-badge`; under 700 px they read "N%".
+- With the meters of three agents or more, the focused session's agent leads (or the default agent), one with a
+  warning stays in sight, and the rest are behind `status-more-usage` ("2 more"), which opens `more-usage-menu`.
+- Another agent's item reads "<limit> N% (reset time)" ("Weekly 0% (wed 7:28 pm)"; its model group is in the hover and
+  the dashboard), or for Antigravity "Antigravity: unavailable", from `agy usage`. With two providers' meters each carries a `.provider-badge`; under 700 px they read "N%".
 
 ## How to get to it (user POV)
 

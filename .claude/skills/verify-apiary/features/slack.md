@@ -27,7 +27,9 @@ starts sessions, watches them and posts the milestones back to the message's thr
 - In Slack: a top-level message from the owner starts a task (an :eyes: reaction), replies in its
   thread belong to it; one older than 15 minutes is asked about first; `status` as a top-level
   message, `stop` as a reply in a task's thread, and `allow` / `deny` / `allow all` for a session's
-  permission prompt (an Antigravity one only with its Privacy consent, `helpersReadAntigravity`).
+  permission prompt (another agent's only with its Privacy consent, `helpersReadAntigravity` for
+  Antigravity). A card lists the agent's own choices; where none of them allows only once, `allow` cannot
+  answer and the card says to choose in Apiary or reply deny (`src/main/desk/requestText.ts`).
 - Sign Claude in again from Slack: when a resident's answer is Claude refusing its login, Apiary
   posts once (at most every 6 h); a `login` reply runs `claude auth login` on the machine, posts the
   sign-in link, takes the code from the next reply (`cancel` stops it, it gives up after 10 min) and
