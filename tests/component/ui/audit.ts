@@ -127,6 +127,7 @@ export function auditUi(root: Element = document.body): UiViolation[] {
     if (!allowed(el, rule)) out.push({ rule, where: describe(el), detail })
   }
   const all = [...root.querySelectorAll('*')].filter(visible)
+  const defaults = new Map<string, ReturnType<typeof uaDefault>>()
 
   for (const el of all) {
     if (!(el instanceof HTMLElement)) continue
@@ -162,7 +163,10 @@ export function auditUi(root: Element = document.body): UiViolation[] {
 
       // Controls the app never styled: grey browser buttons, a white input on a dark theme.
       if (el.matches('button, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea')) {
-        const ua = uaDefault(el)
+        // Reading one lays the page out again, and it is the same for every control of a kind.
+        const kind = `${el.tagName} ${el instanceof HTMLInputElement ? el.type : ''}`
+        const ua = defaults.get(kind) ?? uaDefault(el)
+        defaults.set(kind, ua)
         const border = `${s.borderTopStyle} ${s.borderTopWidth} ${s.borderTopColor}`
         if (s.backgroundColor === ua.background && border === ua.border && rgba(ua.background)[3] > 0) {
           add('native-control', el, 'has the browser\'s default background and border; use the app\'s control classes (.btn, .icon-button, .input)')
@@ -297,17 +301,14 @@ export function auditUi(root: Element = document.body): UiViolation[] {
     const top = Math.max(r.top, c.top)
     return new DOMRect(left, top, Math.max(0, Math.min(r.right, c.right) - left), Math.max(0, Math.min(r.bottom, c.bottom) - top))
   }
-  for (let i = 0; i < leaves.length; i++) {
-    const a = leaves[i]
-    if (a === undefined) continue
-    const ra = shown(a)
-    for (let j = i + 1; j < leaves.length; j++) {
-      const b = leaves[j]
-      if (b === undefined || a.contains(b) || b.contains(a) || layerOf(a) !== layerOf(b)) continue
-      const rb = shown(b)
+  // Measured once each, not once a pair.
+  const drawn = leaves.map((el) => ({ el, box: shown(el), layer: layerOf(el) }))
+  for (const [i, { el: a, box: ra, layer }] of drawn.entries()) {
+    for (const { el: b, box: rb, layer: other } of drawn.slice(i + 1)) {
       const w = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left)
       const h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top)
-      if (w > 2 && h > 2) add('overlap', a, `overlaps ${describe(b)} by ${String(Math.round(w))}×${String(Math.round(h))}px`)
+      if (w <= 2 || h <= 2 || layer !== other || a.contains(b) || b.contains(a)) continue
+      add('overlap', a, `overlaps ${describe(b)} by ${String(Math.round(w))}×${String(Math.round(h))}px`)
     }
   }
   return out
