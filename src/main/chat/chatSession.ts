@@ -4,11 +4,12 @@ import {
   emptyChatState, type ChatDecision, type ChatElicitationAnswer, type ChatModel, type ChatPermissionMode, type ChatState, type EffortId,
 } from '@shared/domain/chat'
 import type { DeathCause } from '../exec/processIsolation'
+import { CHAT_STOPPED } from '../providers/program/words'
 import type { LaunchExtra, LaunchPolicy } from '../providers/types'
 import { fireAndForget } from '../log/fireAndForget'
 import { plainAnswer } from '@shared/permissionOptions'
 import type { McpAnswer, McpRequest } from '@shared/domain/mcp'
-import { CHAT_STOPPED, ClaudeProcess, EMIT_EVERY_MS, type ClaudeExit, type ClaudeRun } from './claudeProcess'
+import { ClaudeProcess, EMIT_EVERY_MS, type ClaudeExit, type ClaudeRun } from './claudeProcess'
 import { mcpControl, mcpServersOf, mcpSignInOf } from './mcpProtocol'
 import { LimitedTurn, type ReportedLimits } from './rateLimits'
 import { UnreadTurn } from './unreadTurn'

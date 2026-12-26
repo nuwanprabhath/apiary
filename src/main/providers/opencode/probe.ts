@@ -1,7 +1,8 @@
 /** Finds `opencode` and its version. */
 import type { ProviderInfo } from '@shared/domain/provider'
-import { notReadyText, PROVIDERS, updateAsk } from '@shared/providers'
+import { notReadyText, PROVIDERS } from '@shared/providers'
 import { isProgramMissing, VERSION_TIMEOUT_MS } from '../program/programRuns'
+import { tooOld } from '../program/words'
 import type { ProviderAdapter } from '../types'
 import { OPENCODE_ASKS } from './command'
 import { openCodeText } from './fields'
@@ -30,9 +31,7 @@ export function openCodeReadiness(version: string | null): Extract<ProviderInfo[
 
 /** Why a version that is not `ready` starts nothing. */
 export function refusedVersionText(version: string | null): string {
-  if (openCodeReadiness(version) === 'too-old') {
-    return `opencode ${version ?? ''} is too old: Apiary needs ${PROVIDERS.opencode.minimumVersion ?? ''} or later. ${updateAsk('opencode')}`
-  }
+  if (openCodeReadiness(version) === 'too-old') return tooOld('opencode', PROVIDERS.opencode.text.command, version)
   return version === null
     ? 'Apiary could not tell which version of OpenCode this is, so it did not start it: its rules may not hold there.'
     : `Apiary does not know OpenCode ${version} yet, so it did not start it: its rules may not hold there. An update of Apiary may help.`

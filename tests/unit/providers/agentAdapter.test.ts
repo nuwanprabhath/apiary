@@ -21,6 +21,7 @@ const NATIVE = new Map<SessionId, string>([[SID, 'ses_one'], [PARENT, 'ses_two']
 const NEW = { onNamed: null }
 const START: ChatStart = { cwd: '/w', account: null, policy: null, extra: null, options: {} }
 const POLICY = { env: {} }
+const FORKS = { chat: { ...must(PROVIDERS.codex.capabilities.chat, 'a chat'), fork: true } }
 const sink = { changed: () => {}, moved: () => {} }
 
 function world(over: Partial<AgentProvider> = {}, launching: Partial<AgentLaunch> = {}, narrowed: Partial<ProviderCapabilities> = {}) {
@@ -84,9 +85,18 @@ describe('a session\'s restrictions', () => {
   })
 })
 
+describe('a fork', () => {
+  it('stops at an agent that cannot make one, before its code is asked', async () => {
+    const { chat, asked } = world()
+    await expect(chat.create?.({ ...START, ...NEW, forkOf: PARENT }, sink, new AbortController().signal)).rejects.toThrow('Codex cannot fork a conversation')
+    expect(() => chat.open({ ...START, sessionId: SID, fresh: false, forkOf: PARENT }, sink)).toThrow('Codex cannot fork a conversation')
+    expect(asked).toEqual([])
+  })
+})
+
 describe('a conversation\'s two names', () => {
   it('an agent hears its own, and the rest of main Apiary\'s', async () => {
-    const { adapter, chat, launch, asked } = world()
+    const { adapter, chat, launch, asked } = world({}, {}, FORKS)
     expect(chat.open({ ...START, sessionId: SID, fresh: false, forkOf: PARENT }, sink).sessionId).toBe(SID)
     expect((await chat.create?.({ ...START, ...NEW, forkOf: PARENT }, sink, new AbortController().signal))?.sessionId).toBe(SID)
     await launch.terminal({ intent: { kind: 'resume', sessionId: SID }, cwd: '/w', account: null, policy: null, extra: null })

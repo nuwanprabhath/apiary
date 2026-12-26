@@ -3,6 +3,7 @@ import { ASK_USER_QUESTION, answersProblem, joinLabels, type AskInput } from '@s
 import { isRecord } from '@shared/guards'
 import { plainAnswer } from '@shared/permissionOptions'
 import type { AcpAsk, AcpReply } from '../acp/dialect'
+import { chooseOneFor } from '../program/words'
 import { openCodeText } from './fields'
 
 type Value = string | number | boolean | string[]
@@ -90,7 +91,7 @@ function labelsIn(options: readonly Option[], answer: string): Option[] | null {
 /** `answer` as the value OpenCode's schema asks for, never bent to fit it. */
 function valueOf(field: Field, answer: string): Read {
   const { key, type, options, custom, title } = field
-  const own: Read = custom ? { key: `${key}${CUSTOM_KEY}`, value: answer } : { problem: `Choose one of the answers to "${title}"` }
+  const own: Read = custom ? { key: `${key}${CUSTOM_KEY}`, value: answer } : { problem: chooseOneFor(title) }
   const same = (o: Option): boolean => o.label === answer || o.value === answer
   switch (type) {
     case 'text': return { key, value: answer }

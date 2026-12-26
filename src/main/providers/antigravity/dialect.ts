@@ -1,10 +1,12 @@
 /** Antigravity in the words of the shared ACP engine: `agy acp`, and what is agy's own about it. */
+import { PROVIDERS } from '@shared/providers'
 import { CLAUDES_VARIABLES } from '../../exec/envRules'
 import { AcpUpdates, configEvents, type AcpWords } from '../acp/acpEvents'
 import { permissionAsk, questionAsk } from '../acp/acpForms'
 import type { AcpDialect } from '../acp/dialect'
-import { errorEnd, noticeStart, onlyNotices, turnFailure, unreadableNote } from './acpFailure'
-import { agyReadiness, agyTooOldText } from './probe'
+import { tooOld, unreadable } from '../program/words'
+import { errorEnd, noticeStart, onlyNotices, turnFailure } from './acpFailure'
+import { agyReadiness } from './probe'
 import { agyTools } from './tools'
 
 const UNKNOWN_SESSION = -32002
@@ -16,7 +18,7 @@ export const agyWords: AcpWords = {
   effortOption: 'thought_level',
   tools: agyTools,
   notices: { startsAt: noticeStart, isOnly: onlyNotices, failure: turnFailure },
-  unreadableNote,
+  unreadableNote: (version) => unreadable(PROVIDERS.antigravity.text.command, version),
 }
 
 export const antigravityDialect: AcpDialect = {
@@ -24,7 +26,7 @@ export const antigravityDialect: AcpDialect = {
   env: { strip: [CLAUDES_VARIABLES], keep: [] },
   launch: ({ program }) => ({ command: { bin: program, flags: ['acp'] }, env: {} }),
   readinessOf: agyReadiness,
-  refusedVersionText: agyTooOldText,
+  refusedVersionText: (version) => tooOld(agyWords.id, PROVIDERS.antigravity.text.command, version),
   signIn: 'program',
   signedOutText: 'Antigravity is signed out. Run agy in a terminal to sign in, then try again.',
   newChatNote: () => null,

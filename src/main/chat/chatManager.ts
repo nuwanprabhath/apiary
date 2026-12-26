@@ -9,6 +9,7 @@ import { PROVIDERS } from '@shared/providers'
 import type { LaunchAccounts } from '../accounts/accountService'
 import { log } from '../log/logger'
 import { NO_SEND_NOW } from '../providers/capabilityRefusals'
+import { APIARY_CLOSING } from '../providers/program/words'
 import type { ChatEngine, ChatSink, ChatStart, NewChatRequest, ProviderChat } from '../providers/types'
 import type { ChatLaunch } from './chatSession'
 
@@ -18,8 +19,6 @@ export interface ChatManagerDeps {
   accounts: Pick<LaunchAccounts, 'accountOf' | 'setAccountOf'>
   onChange: (state: ChatState) => void
 }
-
-const CLOSING = 'Apiary is closing'
 
 /** What became of an answer to a card. `gone`: answered elsewhere, or taken back. `open`: the agent did not take it, and the card stands. */
 export type AnswerTaken = 'taken' | 'gone' | 'open'
@@ -153,7 +152,7 @@ export class ChatManager {
       // It started before the abort was heard, and was not there to be stopped with the others.
       if (this.closing.signal.aborted) {
         await engine.stop()
-        throw new Error(CLOSING)
+        throw new Error(APIARY_CLOSING)
       }
       // Filed over the running one, that one could no longer be stopped.
       if (this.has(engine.sessionId)) {
@@ -170,7 +169,7 @@ export class ChatManager {
   }
 
   private refuseWhenClosing(): void {
-    if (this.closing.signal.aborted) throw new Error(CLOSING)
+    if (this.closing.signal.aborted) throw new Error(APIARY_CLOSING)
   }
 
   private partOf(provider: ProviderId): ProviderChat {

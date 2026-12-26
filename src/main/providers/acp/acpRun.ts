@@ -3,11 +3,10 @@ import type { ChatPermissionMode } from '@shared/domain/chat'
 import type { AcpClient, AcpClientDeps } from './acpClient'
 import { startAcpClient, type AcpStartDeps } from './acpConversations'
 import type { AgentProcess } from '../program/agentProgram'
+import { START_STOPPED } from '../program/words'
 import type { AcpDialect } from './dialect'
 
 export interface AcpLink { client: AcpClient; process: AgentProcess }
-
-const STOPPED_TEXT = 'The chat was stopped'
 
 export class AcpRun {
   link: AcpLink | null = null
@@ -32,7 +31,7 @@ export class AcpRun {
 
   /** Throws once the process this start belongs to has been replaced or stopped. */
   stillWanted(generation: number): void {
-    if (!this.isNow(generation) || this.closing) throw new Error(STOPPED_TEXT)
+    if (!this.isNow(generation) || this.closing) throw new Error(START_STOPPED)
   }
 
   async start(generation: number, owner: string, mode: ChatPermissionMode): Promise<AcpLink> {
@@ -40,7 +39,7 @@ export class AcpRun {
     const { heard } = this
     const starting = startAcpClient(this.dialect, this.deps, { cwd: this.cwd, owner, mode }, {
       onNotification: (method, params) => { if (this.isNow(generation)) heard.onNotification(method, params) },
-      onRequest: (method, params) => (this.isNow(generation) ? heard.onRequest(method, params) : Promise.reject(new Error(STOPPED_TEXT))),
+      onRequest: (method, params) => (this.isNow(generation) ? heard.onRequest(method, params) : Promise.reject(new Error(START_STOPPED))),
       onClose: (reason) => { if (this.isNow(generation)) heard.onClose(reason) },
     })
     this.starting = starting

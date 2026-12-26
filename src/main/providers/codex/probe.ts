@@ -1,7 +1,7 @@
 /** Which Codex is installed and whether someone is signed in. Starts no conversation and spends nothing. */
 import type { ProviderInfo } from '@shared/domain/provider'
 import { isRecord } from '@shared/guards'
-import { PROVIDERS, updateAsk } from '@shared/providers'
+import { PROVIDERS } from '@shared/providers'
 import { ChatStopError } from '../program/chatStop'
 import { codexText } from './fields'
 import type { RunOutput } from '../program/programRuns'
@@ -50,9 +50,6 @@ export function signInFromAccount(answer: unknown): CodexSignIn {
   if (answer.account !== null || typeof answer.requiresOpenaiAuth !== 'boolean') return 'unknown'
   return answer.requiresOpenaiAuth ? 'signed-out' : 'signed-in'
 }
-
-export const codexTooOldText = (version: string | null): string =>
-  `Codex ${version ?? ''} is too old: Apiary needs ${minimumVersion ?? ''} or later. ${updateAsk('codex')}`
 
 /** `run` starts the program with these arguments and says what became of it. It throws when there is no program to run. */
 export async function probeCodex(run: (args: readonly string[]) => Promise<RunOutput>): Promise<Pick<ProviderInfo, 'readiness' | 'version'>> {

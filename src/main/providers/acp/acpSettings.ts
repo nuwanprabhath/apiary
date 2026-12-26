@@ -8,6 +8,7 @@ import { PROVIDERS } from '@shared/providers'
 import { takesEffort } from '@shared/providers/accepts'
 import { log } from '../../log/logger'
 import type { EngineState } from '../journal/types'
+import { noSuchMode } from '../program/words'
 import type { ChatOptions } from '../types'
 import type { AcpClient } from './acpClient'
 import { AcpError } from './acpTypes'
@@ -44,7 +45,7 @@ export async function configure(link: SettingsLink, setting: 'model' | 'effort',
 /** The agent's name for a mode; throws for one it does not have. */
 export function modeIdOf(dialect: Pick<AcpDialect, 'id' | 'modes'>, mode: ChatPermissionMode): string {
   const modeId = dialect.modes[mode]
-  if (modeId === undefined) throw new Error(`${PROVIDERS[dialect.id].text.label} has no such permission mode`)
+  if (modeId === undefined) throw new Error(noSuchMode(dialect.id))
   return modeId
 }
 

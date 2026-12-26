@@ -1,6 +1,6 @@
 /** Finds `agy` and its version. Runs `agy --version` only: no session, nothing spent. */
 import type { ProviderInfo } from '@shared/domain/provider'
-import { PROVIDERS, updateAsk } from '@shared/providers'
+import { PROVIDERS } from '@shared/providers'
 import { isProgramMissing, type ProgramRun } from '../program/programRuns'
 import type { ProviderAdapter } from '../types'
 import { agyProgram, type AgyProgram } from './runAgy'
@@ -22,9 +22,6 @@ export function agyReadiness(version: string | null): Extract<ProviderInfo['read
   const at = needs.findIndex((n, i) => has[i] !== n)
   return has.length > 0 && at !== -1 && (has[at] ?? 0) < (needs[at] ?? 0) ? 'too-old' : 'ready'
 }
-
-export const agyTooOldText = (version: string | null): string =>
-  `agy ${version ?? ''} is too old: Apiary needs ${minimumVersion ?? ''} or later. ${updateAsk('antigravity')}`
 
 export function createAntigravityProbe(deps: AntigravityProbeDeps): ProviderAdapter['probe'] {
   return async () => {

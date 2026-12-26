@@ -6,8 +6,7 @@ import { agyProgram, type AgyProgram } from './runAgy'
 
 const CONVERSATION = '--conversation'
 
-function agyTerminal(deps: AgyProgram, { intent, policy }: AgentTerminalRequest): TerminalLaunch {
-  if (policy !== null) throw new Error("Antigravity cannot be held to this session's restrictions")
+function agyTerminal(deps: AgyProgram, { intent }: AgentTerminalRequest): TerminalLaunch {
   if (intent.kind === 'fork') throw new Error('Antigravity cannot fork a session')
   const flags = intent.kind === 'resume' ? [CONVERSATION, intent.nativeId] : []
   // No `--settings`: the person's own apply.

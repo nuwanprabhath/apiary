@@ -68,7 +68,3 @@ export function turnFailure(text: string, noticeAt: number | null, alone: boolea
   if (said === undefined) return null
   return GAVE_UP.some((pattern) => pattern.test(said)) || (alone && FRAMED.test(text)) ? failedWith(said, now) : null
 }
-
-/** Said when a turn ended with nothing to show and something agy sent was dropped. */
-export const unreadableNote = (version: string | null): string =>
-  `${version === null ? 'agy' : `agy ${version}`} answered in a way Apiary cannot read, so nothing is shown. An update of Apiary may fix it.`

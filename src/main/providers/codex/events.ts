@@ -204,7 +204,3 @@ export class CodexUpdates {
     log.info('chat', 'ignored something Codex sent', { kind })
   }
 }
-
-/** Said when a turn ended with nothing to show and something Codex sent was dropped. */
-export const codexUnreadableNote = (version: string | null): string =>
-  `${version === null ? 'Codex' : `Codex ${version}`} answered in a way Apiary cannot read, so nothing is shown. An update of Apiary may fix it.`

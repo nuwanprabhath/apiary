@@ -1,8 +1,8 @@
 /** The mode, model and effort of a chat. Codex takes them with a message, so this is what the next one says. */
 import { CHAT_PERMISSION_MODE_LABELS, type ChatModel, type ChatModelInfo, type ChatPermissionMode, type EffortId } from '@shared/domain/chat'
 import type { NormalizedChatEvent } from '@shared/domain/chatEvents'
-import { PROVIDERS } from '@shared/providers'
 import type { EngineState } from '../journal/types'
+import { noSuchMode } from '../program/words'
 import type { ChatOptions } from '../types'
 import type { OpenedThread, OpenRequest } from './opening'
 import { isCodexMode, type CodexMode, type CodexModel } from './settings'
@@ -51,7 +51,7 @@ export class CodexChoices {
 
   /** Each `pick` answers with what was picked, in words. */
   pickMode(mode: ChatPermissionMode): string {
-    if (!isCodexMode(mode)) throw new Error(`${PROVIDERS.codex.text.label} has no such permission mode`)
+    if (!isCodexMode(mode)) throw new Error(noSuchMode('codex'))
     this.mode = mode
     this.keep({ permissionMode: mode })
     return `“${CHAT_PERMISSION_MODE_LABELS[mode]}”`

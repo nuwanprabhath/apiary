@@ -1,6 +1,8 @@
 /** A turn that ended with nothing to show because claude answered in lines this version of Apiary does not know. */
 import { randomUUID } from 'node:crypto'
 import type { TranscriptMessage } from '@shared/domain/transcript'
+import { PROVIDERS } from '@shared/providers'
+import { unreadable } from '../providers/program/words'
 import type { Line } from './protocol'
 
 /** Every kind of line claude is known to print, those Apiary has no use for too: they are no answer left out. */
@@ -9,7 +11,7 @@ const KNOWN_LINES = new Set([
   'rate_limit_event', 'prompt_suggestion', 'keep_alive', 'tool_progress', 'tool_use_summary', 'auth_status',
 ])
 
-export const UNREAD_TURN = 'Claude answered in a way Apiary cannot read, so nothing is shown. An update of Apiary may fix it.'
+export const UNREAD_TURN = unreadable(PROVIDERS.claude.text.label)
 
 export class UnreadTurn {
   private unread = false

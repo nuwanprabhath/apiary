@@ -3,6 +3,7 @@ import { errorMessage } from '@shared/errors'
 import { fireAndForget } from '../../log/fireAndForget'
 import { log } from '../../log/logger'
 import type { LineTransport } from '../program/agentProgram'
+import { METHOD_NOT_FOUND, unansweredIn } from '../program/words'
 import { versionOfServer } from './probe'
 import { CODEX_RPC, CodexError, readCodexLine, type CodexRequestId, type DroppedLine } from './rpc'
 
@@ -71,7 +72,7 @@ export class CodexClient {
     const id = this.nextId++
     asked.timer = setTimeout(() => {
       this.pending.delete(id)
-      asked.reject(new Error(`${asked.method} was not answered in ${String(asked.timeoutMs)} ms`))
+      asked.reject(new Error(unansweredIn(asked.method, asked.timeoutMs)))
     }, asked.timeoutMs)
     this.pending.set(id, asked)
     this.write({ method: asked.method, id, params: asked.params })
@@ -120,7 +121,7 @@ export class CodexClient {
 
   /** Every request gets an answer: one left open holds up the turn. */
   private serve(id: CodexRequestId, method: string, params: unknown): void {
-    const answer = this.deps.onRequest?.(method, params, id) ?? Promise.reject(new CodexError(CODEX_RPC.methodNotFound, 'Method not found'))
+    const answer = this.deps.onRequest?.(method, params, id) ?? Promise.reject(new CodexError(CODEX_RPC.methodNotFound, METHOD_NOT_FOUND))
     fireAndForget(answer.then(
       (result) => { if (result !== SETTLED_BY_CODEX) this.write({ id, result: result ?? {} }) },
       (error: unknown) => {

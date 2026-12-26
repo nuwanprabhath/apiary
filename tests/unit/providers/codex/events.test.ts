@@ -4,7 +4,8 @@ import { foldChatEvent } from '@shared/chatFold'
 import { emptyChatState } from '@shared/domain/chat'
 import type { NormalizedChatEvent } from '@shared/domain/chatEvents'
 import { asSessionId } from '@shared/domain/ids'
-import { CodexUpdates, codexUnreadableNote } from '../../../../src/main/providers/codex/events'
+import { CodexUpdates } from '../../../../src/main/providers/codex/events'
+import { unreadable } from '../../../../src/main/providers/program/words'
 
 const at = { threadId: 't', turnId: 'u' }
 const COMMAND = {
@@ -210,7 +211,7 @@ describe('what no reader knows', () => {
     spoken.hear('item/hologram/projected', at)
     spoken.item({ type: 'agentMessage', id: 'm1', text: 'Done.' })
     expect(spoken.updates.unreadable).toBe(false)
-    expect(codexUnreadableNote('0.181.0')).toContain('Codex 0.181.0 answered in a way Apiary cannot read')
+    expect(unreadable('Codex', '0.181.0')).toContain('Codex 0.181.0 answered in a way Apiary cannot read')
   })
 
   it.each([

@@ -17,14 +17,16 @@ import { hasRunHere } from '../journal/loadNote'
 import type { EngineState, EngineStates, SessionJournal } from '../journal/types'
 import { ChatStopError } from '../program/chatStop'
 import { inTime } from '../program/patience'
-import type { ChatEngine, ChatOptions, ChatSink, ProviderReport } from '../types'
+import type { ProgramChatSpec } from '../program/programChat'
+import { CHAT_STOPPED, didNotAnswer, START_STOPPED, tooOld } from '../program/words'
+import type { ChatEngine, ChatSink, ProviderReport } from '../types'
 import { CodexCards } from './cards'
 import { CodexChoices } from './choices'
 import { CodexUpdates } from './events'
 import { bringIn } from './history'
 import { noteMessage } from './items'
 import { openKept, openNew, withoutManual, type OpenedThread } from './opening'
-import { CODEX_SIGNED_OUT_TEXT, codexReadiness, codexTooOldText, signInFromAccount, type CodexSignIn } from './probe'
+import { CODEX_SIGNED_OUT_TEXT, codexReadiness, signInFromAccount, type CodexSignIn } from './probe'
 import { CodexError, type CodexRequestId } from './rpc'
 import { greetCodex, startCodexServer, type CodexServer, type CodexServerDeps } from './server'
 import { listModels } from './threads'
@@ -38,16 +40,6 @@ export interface CodexChatDeps extends CodexServerDeps {
   now: () => number
   /** Conversations begun here with nothing said in them: Codex keeps none of those. */
   unsaid: Set<string>
-}
-
-export interface CodexEngineSpec {
-  sessionId: SessionId
-  /** Codex's own id for it; '' until it has given one. */
-  threadId: string
-  /** What Apiary calls the conversation Codex has given an id. */
-  named: (threadId: string) => SessionId
-  cwd: string
-  options: ChatOptions
 }
 
 const START_LIMIT_MS = 60_000
@@ -67,9 +59,9 @@ export class CodexEngine implements ChatEngine {
   private readonly turns: CodexTurns
   private ending: Promise<void> = Promise.resolve()
 
-  constructor(private readonly deps: CodexChatDeps, private readonly spec: CodexEngineSpec, private readonly sink: ChatSink) {
+  constructor(private readonly deps: CodexChatDeps, private readonly spec: ProgramChatSpec, private readonly sink: ChatSink) {
     this.sessionId = spec.sessionId
-    this.threadId = spec.threadId
+    this.threadId = spec.nativeId
     this.state = emptyChatState(spec.sessionId, 'codex')
     this.journal = new JournalWriter(deps.journal, () => this.sessionId)
     this.cards = new CodexCards({
@@ -123,7 +115,7 @@ export class CodexEngine implements ChatEngine {
   async begin(kind: 'new' | 'load'): Promise<void> {
     const generation = this.generation
     try {
-      await inTime(this.setUp(kind, generation), START_LIMIT_MS, `${PROVIDERS.codex.text.label} did not answer`)
+      await inTime(this.setUp(kind, generation), START_LIMIT_MS, didNotAnswer('codex'))
     } catch (e) {
       if (generation === this.generation && !this.stopping) await this.fail(errorMessage(e), e instanceof ChatStopError ? e.code : null)
       throw e
@@ -132,14 +124,14 @@ export class CodexEngine implements ChatEngine {
 
   /** Throws once the server this start belongs to has been replaced or stopped. */
   private stillWanted(generation: number): void {
-    if (generation !== this.generation || this.stopping) throw new Error('The chat was stopped')
+    if (generation !== this.generation || this.stopping) throw new Error(START_STOPPED)
   }
 
   private async setUp(kind: 'new' | 'load', generation: number): Promise<void> {
     const mine = (): boolean => generation === this.generation
     const server = startCodexServer(this.deps, this.spec.cwd, this.sessionId, {
       onNotification: (method, params) => { if (mine()) this.hear(method, params) },
-      onRequest: (method, params, id) => (mine() ? this.asked(method, params, id) : Promise.reject(new Error('The chat was stopped'))),
+      onRequest: (method, params, id) => (mine() ? this.asked(method, params, id) : Promise.reject(new Error(START_STOPPED))),
       onClose: (reason) => { if (mine()) this.closed(reason) },
     })
     this.server = server
@@ -149,7 +141,7 @@ export class CodexEngine implements ChatEngine {
     const readiness = codexReadiness(this.version)
     if (readiness !== 'ready') {
       this.deps.report({ readiness })
-      throw new Error(codexTooOldText(this.version))
+      throw new Error(tooOld('codex', PROVIDERS.codex.text.label, this.version))
     }
     if (await this.signIn(server) === 'signed-out') {
       this.deps.report({ readiness: 'signed-out' })
@@ -242,7 +234,7 @@ export class CodexEngine implements ChatEngine {
   }
 
   send(text: string): void {
-    if (!this.running) throw new Error('This chat has stopped')
+    if (!this.running) throw new Error(CHAT_STOPPED)
     this.turns.send(text)
   }
 

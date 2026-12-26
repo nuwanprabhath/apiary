@@ -113,9 +113,8 @@ describe('the terminal', () => {
       .toEqual({ command: { bin: '/opt/my agy', flags: ['--conversation', ID] }, env: {} })
   })
 
-  it('refuses a fork, a restriction it cannot enforce, and a search that is off', () => {
+  it('refuses a fork, and a search that is off', () => {
     expect(() => launchWith().terminal(request({ kind: 'fork', nativeId: ID }))).toThrow(/fork/i)
-    expect(() => launchWith().terminal(request({ kind: 'new' }, { policy: { flags: [], env: {} } as never }))).toThrow(/restrict/i)
     expect(() => launchWith({ searchPath: false }).terminal(request({ kind: 'new' }))).toThrow(/not found/)
   })
 

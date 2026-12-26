@@ -4,6 +4,7 @@ import type { ChatDecision, ChatElicitationAnswer } from '@shared/domain/chat'
 import type { NormalizedChatEvent } from '@shared/domain/chatEvents'
 import { isRecord } from '@shared/guards'
 import { answerTo, plainAnswer } from '@shared/permissionOptions'
+import { METHOD_NOT_FOUND } from '../program/words'
 import { accessApproval, changeApproval, commandApproval, type CodexAsk, type Reply } from './approvals'
 import { SETTLED_BY_CODEX } from './client'
 import { elicitation, userQuestions } from './questions'
@@ -47,7 +48,7 @@ export class CodexCards {
     const ask = this.read(method, isRecord(params) ? params : {})
     if (ask === null) {
       this.deps.note(`Codex asked for something Apiary does not know (${method}), so it was refused. An update of Apiary may fix it.`)
-      return Promise.reject(new CodexError(CODEX_RPC.methodNotFound, 'Method not found'))
+      return Promise.reject(new CodexError(CODEX_RPC.methodNotFound, METHOD_NOT_FOUND))
     }
     if (ask.kind === 'refused') {
       this.deps.note(ask.note)

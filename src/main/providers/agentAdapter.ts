@@ -1,6 +1,6 @@
 /**
  * An agent's code, as the rest of main uses it. The one place where Apiary's ids and a program's own meet, and
- * where what no agent may skip is checked: an id its program could not have made, and restrictions it cannot enforce.
+ * where what no agent may skip is checked: an id its program could not have made, restrictions it cannot enforce, a fork it cannot make.
  */
 import { asSessionId, UUID_RE, type ProviderId, type SessionId } from '@shared/domain/ids'
 import type { ProviderCapabilities } from '@shared/domain/provider'
@@ -89,10 +89,15 @@ function launchOf(launch: AgentLaunch, names: Names, enforce: Enforce): Provider
   }
 }
 
-function chatPart(chat: AgentChat, names: Names, enforce: Enforce): ProviderChat {
+function chatPart(chat: AgentChat, names: Names, enforce: Enforce, mayFork: () => boolean): ProviderChat {
   const { named } = names
   const { create } = chat
-  const parentOf = (forkOf: SessionId | null): string | null => (forkOf === null ? null : names.nativeOf(forkOf))
+  const parentOf = (forkOf: SessionId | null): string | null => {
+    if (forkOf === null) return null
+    const nativeId = names.nativeOf(forkOf)
+    if (!mayFork()) throw new Error(`${names.label} cannot fork a conversation`)
+    return nativeId
+  }
   return {
     open: (request, sink) => {
       enforce(request.policy)
@@ -133,7 +138,7 @@ export function agentAdapter(agent: AgentProvider, { ids, capabilities }: AgentA
   return {
     ...base,
     launch: launch === null ? null : launchOf(launch, names, enforce),
-    chat: chat === null ? null : chatPart(chat, names, enforce),
+    chat: chat === null ? null : chatPart(chat, names, enforce, () => capabilities().chat?.fork === true),
     conversations: conversations === null ? null : conversationsOf(agent.id, conversations, names),
     handover: handover === null ? null : { write: (sessionId, signal) => handover.write(names.nativeOf(sessionId), signal) },
     seesProcesses: processes !== null,

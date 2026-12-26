@@ -89,12 +89,6 @@ describe('a new chat', () => {
     expect(world.reports).toContainEqual({ readiness: 'signed-out' })
   })
 
-  it('cannot be a fork, since agy has none, and starts nothing', async () => {
-    const world = antigravityDeps(new ScriptedAgy())
-    await expect(createAntigravityChat(world.deps).create?.({ ...request(), forkOf: AGY_ID }, sink().s, new AbortController().signal)).rejects.toThrow('cannot fork')
-    expect(world.starts).toEqual([])
-  })
-
   it('initialize narrows the capabilities and never widens them', async () => {
     const agy = new ScriptedAgy({
       initialize: (m, a) => { a.result(m, { agentCapabilities: { loadSession: false, sessionCapabilities: { fork: {} } }, agentInfo: { version: '1.6.3' } }) },

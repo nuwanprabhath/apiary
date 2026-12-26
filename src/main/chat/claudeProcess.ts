@@ -4,6 +4,7 @@ import { CLAUDE_ENV } from '../exec/envRules'
 import type { LoginShellCommand } from '../exec/loginShell'
 import { spawnLoginShell, type LoginShellSpawn, type LoginShellSpec, type PipedLoginShell } from '../exec/spawnLoginShell'
 import { log } from '../log/logger'
+import { CHAT_STOPPED } from '../providers/program/words'
 import { LineBuffer } from './lineBuffer'
 import { controlLine, parseLine, type Line } from './protocol'
 import { rateLimitsOf, type ReportedLimits } from './rateLimits'
@@ -20,8 +21,6 @@ const STOP_GRACE_MS = 3000
  * sends nothing more (measured on 2.1.302).
  */
 const INTERRUPT_SETTLE_MS = 2000
-/** The error of a request made once the process is stopping or gone. */
-export const CHAT_STOPPED = 'This chat has stopped'
 
 export interface ClaudeRun {
   command: LoginShellCommand

@@ -7,7 +7,6 @@ import {
 import type { NormalizedChatEvent } from '@shared/domain/chatEvents'
 import type { SessionId } from '@shared/domain/ids'
 import type { TranscriptMessage } from '@shared/domain/transcript'
-import { PROVIDERS } from '@shared/providers'
 import { foldChatEvent } from '@shared/chatFold'
 import { errorMessage } from '@shared/errors'
 import { isRecord } from '@shared/guards'
@@ -19,6 +18,8 @@ import { JournalWriter } from '../journal/journalWriter'
 import { forkConversation, loadConversation, makeConversation, resumeConversation, type Opening } from './acpLoad'
 import { configure, modeIdOf, sendSettings, useMode, type SettingsLink } from './acpSettings'
 import { inTime, SilenceWatch } from '../program/patience'
+import type { ProgramChatSpec } from '../program/programChat'
+import { CHAT_STOPPED, didNotAnswer } from '../program/words'
 import { AcpRun, type AcpLink } from './acpRun'
 import { AcpError } from './acpTypes'
 import { ChatStopError } from '../program/chatStop'
@@ -30,18 +31,6 @@ const STOPPED_BY_PERSON: TurnEnd = { reason: 'interrupted', error: null, resetsA
 const MODE_WAITS_TEXT = 'The new permission mode starts when this turn has ended.'
 
 const stopCodeOf = (error: unknown): ChatErrorCode | null => (error instanceof ChatStopError ? error.code : null)
-
-export interface EngineSpec {
-  sessionId: SessionId
-  /** The agent's own id for it; '' until it has given one. */
-  nativeId: string
-  /** What Apiary calls the conversation the agent has given an id. */
-  named: (nativeId: string) => SessionId
-  cwd: string
-  options: ChatOptions
-  /** For a new one: the agent's id of the conversation it goes on from. */
-  forkOf: string | null
-}
 
 type Beginning = 'new' | 'load' | 'resume'
 
@@ -65,7 +54,7 @@ export class AcpEngine implements ChatEngine {
   private wanted: ChatOptions
 
   constructor(
-    private readonly dialect: AcpDialect, private readonly deps: AcpChatDeps, private readonly spec: EngineSpec, private readonly sink: ChatSink,
+    private readonly dialect: AcpDialect, private readonly deps: AcpChatDeps, private readonly spec: ProgramChatSpec, private readonly sink: ChatSink,
   ) {
     this.sessionId = spec.sessionId
     this.nativeId = spec.nativeId
@@ -125,7 +114,7 @@ export class AcpEngine implements ChatEngine {
     const { limits, signedOutText, signIn, id } = this.dialect
     const { generation } = this.run
     try {
-      await inTime(this.setUp(kind, generation), kind === 'load' || this.spec.forkOf !== null ? limits.replayMs : limits.startMs, `${PROVIDERS[id].text.label} did not answer`)
+      await inTime(this.setUp(kind, generation), kind === 'load' || this.spec.forkOf !== null ? limits.replayMs : limits.startMs, didNotAnswer(id))
     } catch (e) {
       const signedOut = e instanceof AcpError && e.code === SIGNED_OUT
       if (signedOut && signIn === 'program') this.deps.report({ readiness: 'signed-out' })
@@ -279,7 +268,7 @@ export class AcpEngine implements ChatEngine {
   }
 
   send(text: string): void {
-    if (!this.running) throw new Error('This chat has stopped')
+    if (!this.running) throw new Error(CHAT_STOPPED)
     if (this.mayPrompt) { this.prompt(text); return }
     const message = { id: randomUUID(), text, sentAt: this.deps.now() }
     this.waiting.push(message)

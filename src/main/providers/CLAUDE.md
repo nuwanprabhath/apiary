@@ -11,7 +11,7 @@ editing the files here.
 - **What it can do is `registry.capabilities(id)`**, not the descriptor's table: the running program may have
   said it can do less.
 - **An agent's code speaks its program's ids** (`agent.ts`), the rest of main Apiary's (`types.ts`). Only
-  `agentAdapter.ts` turns one into the other, and checks what no agent may skip: the id's pattern and the restrictions. Do not check an
+  `agentAdapter.ts` turns one into the other, and checks what no agent may skip: the id's pattern, the restrictions and a fork it cannot make. Do not check an
   id again in an agent's code, and never put one in a log or a process's `owner`: which guard is for what is in the doc.
 - **An agent read from its own files (no journal) must use UUIDs**: the file's name is the session's id there.
 - **"Is it running?" has one answer, `RunningSessions.look()`** (`runningSessions.ts`): one reading of the processes for
@@ -25,8 +25,9 @@ editing the files here.
   says so in a note (`journal/loadNote.ts`). Only an erase shortens a journal.
 - **A chat never runs in a permission mode its agent did not take** (`acp/acpSettings.ts`, `codex/opening.ts`).
 - **`acp/` names no agent.** What only one does goes in its `dialect.ts`.
-- **Only the official program.** No token is read and nothing but `agy acp`, `agy` in a terminal, and its
-  printed commands is used.
+- **What two engines do is written once, in `program/`**: starting and stopping a chat (`programChat.ts`), and every sentence more than one of them says (`words.ts`).
+- **Only the official program.** No token is read. Apiary runs an agent's own program and its documented commands
+  (`agy acp`, `codex app-server`, `opencode acp`, each in a terminal), and never calls its service itself.
 - **Every short run goes through `ShortLivedRuns`** (an agent's program: `program/programRuns.ts`), which ends what is still running when Apiary quits.
 - **A Claude helper reads another agent's session only when `helpersMayRead` says so** (`helperAccess.ts`),
   asked at each read.

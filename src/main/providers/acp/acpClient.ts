@@ -2,6 +2,7 @@
 import { fireAndForget } from '../../log/fireAndForget'
 import { log } from '../../log/logger'
 import type { LineTransport } from '../program/agentProgram'
+import { METHOD_NOT_FOUND, unansweredIn } from '../program/words'
 import { readMessage } from './acpGuards'
 import { AcpError, RPC_INTERNAL_ERROR, RPC_METHOD_NOT_FOUND, type DroppedKind, type RpcId } from './acpTypes'
 
@@ -44,7 +45,7 @@ export class AcpClient {
     return new Promise((resolve, reject) => {
       const timer = timeoutMs === null ? null : setTimeout(() => {
         this.pending.delete(id)
-        reject(new Error(`${method} was not answered in ${String(timeoutMs)} ms`))
+        reject(new Error(unansweredIn(method, timeoutMs)))
       }, timeoutMs)
       this.pending.set(id, { resolve, reject, timer })
       this.write({ id, method, params })
@@ -86,7 +87,7 @@ export class AcpClient {
   private serve(id: RpcId, method: string, params: unknown): void {
     const handler = this.deps.onRequest
     if (handler === undefined || NEVER_OFFERED.test(method)) {
-      this.write({ id, error: { code: RPC_METHOD_NOT_FOUND, message: 'Method not found' } })
+      this.write({ id, error: { code: RPC_METHOD_NOT_FOUND, message: METHOD_NOT_FOUND } })
       return
     }
     fireAndForget(handler(method, params).then(

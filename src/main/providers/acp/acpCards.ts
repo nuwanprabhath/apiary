@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import type { ChatDecision, ChatElicitationAnswer } from '@shared/domain/chat'
 import type { NormalizedChatEvent } from '@shared/domain/chatEvents'
+import { METHOD_NOT_FOUND } from '../program/words'
 import { AcpError, RPC_METHOD_NOT_FOUND } from './acpTypes'
 import type { AcpAsk, AcpDialect } from './dialect'
 
@@ -40,7 +41,7 @@ export class AcpCards {
     const { dialect } = this.deps
     if (method === 'session/request_permission') return this.hold(dialect.permission(params))
     if (method === 'elicitation/create') return this.hold(dialect.question(params))
-    return Promise.reject(new AcpError(RPC_METHOD_NOT_FOUND, 'Method not found'))
+    return Promise.reject(new AcpError(RPC_METHOD_NOT_FOUND, METHOD_NOT_FOUND))
   }
 
   private hold(ask: AcpAsk): Promise<unknown> {

@@ -4,6 +4,7 @@ import { PROVIDERS } from '@shared/providers'
 import type { AgentLaunch, AgentTerminalRequest } from '../agent'
 import type { ChatOptions, TerminalLaunch } from '../types'
 import { agentProgram } from '../program/agentProgram'
+import { noSuchMode } from '../program/words'
 import { isCodexMode, policyOf, type CodexMode } from './settings'
 
 export interface CodexLaunchDeps {
@@ -24,7 +25,7 @@ const configured = (key: string, value: string): string[] => ['-c', `${key}=${JS
 
 /** Said on every start: what is left out falls back to Codex's own choice, which may be to review its own requests. */
 function modeFlags(mode: ChatPermissionMode): string[] {
-  if (!isCodexMode(mode)) throw new Error(`${label} has no such permission mode`)
+  if (!isCodexMode(mode)) throw new Error(noSuchMode('codex'))
   return ['-s', SANDBOX_OF[mode], '-a', 'on-request', ...configured('approvals_reviewer', policyOf(mode).approvalsReviewer)]
 }
 

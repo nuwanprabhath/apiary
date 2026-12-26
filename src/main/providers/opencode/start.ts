@@ -1,8 +1,8 @@
 /** What every start of OpenCode is given: the rules that make it ask, built anew from what the person's configuration says now. */
 import type { ChatPermissionMode } from '@shared/domain/chat'
-import { PROVIDERS } from '@shared/providers'
 import { agentProgram } from '../program/agentProgram'
 import type { ProgramRuns } from '../program/programRuns'
+import { noSuchMode } from '../program/words'
 import type { OpenCodeStart } from './command'
 import { readPersonsConfig, systemConfigFolder } from './configFiles'
 import { ASK_CONFIG_VARIABLES, readConfigVariables } from './configVariables'
@@ -31,7 +31,7 @@ export interface OpenCodeStarts {
 export function openCodeStarts({ runs }: Pick<OpenCodeProgram, 'runs'>): OpenCodeStarts {
   return {
     rulesFor: async (mode, cwd) => {
-      if (!isOpenCodeMode(mode)) throw new Error(`${PROVIDERS.opencode.text.label} has no such permission mode`)
+      if (!isOpenCodeMode(mode)) throw new Error(noSuchMode('opencode'))
       const { bin, flags } = ASK_CONFIG_VARIABLES
       // What a failed run wrote may have the person's keys in it, so it is not passed on.
       const variables = readConfigVariables(await runs.run(SHELL_TIMEOUT_MS, cwd)(bin, flags).then((out) => out, () => ''))

@@ -2,6 +2,7 @@
 import { ASK_USER_QUESTION, answersProblem, isAskInput, type AskInput } from '@shared/askQuestion'
 import type { ChatElicitationField } from '@shared/domain/chat'
 import { isRecord } from '@shared/guards'
+import { chooseOneFor } from '../program/words'
 import { permission, type CodexAsk, type Reply } from './approvals'
 import { codexRecords, codexText } from './fields'
 
@@ -64,7 +65,7 @@ function choiceReply(input: AskInput, questions: readonly Question[], answers: R
   const problem = answersProblem(input, answers)
   if (problem !== null || answers === undefined) return { problem: problem ?? 'A question needs an answer' }
   const own = questions.find((q) => !q.other && !q.options.some((o) => o.label === answers[q.text]))
-  if (own !== undefined) return { problem: `Choose one of the answers to "${own.text}"` }
+  if (own !== undefined) return { problem: chooseOneFor(own.text) }
   return { result: answersById(questions.map((q) => [q.id, answers[q.text] ?? ''])) }
 }
 

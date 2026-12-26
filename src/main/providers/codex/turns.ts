@@ -3,13 +3,15 @@ import { randomUUID } from 'node:crypto'
 import type { TurnEnd } from '@shared/domain/chat'
 import type { NormalizedChatEvent } from '@shared/domain/chatEvents'
 import { errorMessage } from '@shared/errors'
+import { PROVIDERS } from '@shared/providers'
 import { fireAndForget } from '../../log/fireAndForget'
 import { log } from '../../log/logger'
+import { unreadable } from '../program/words'
 import type { CodexCards } from './cards'
 import type { CodexChoices } from './choices'
 import type { CodexClient } from './client'
 import { TurnClock } from './clock'
-import { codexUnreadableNote, type CodexUpdates } from './events'
+import type { CodexUpdates } from './events'
 import { textMessage } from './items'
 import { askLimits, limitLiftsAt } from './limits'
 import { CodexError } from './rpc'
@@ -173,7 +175,7 @@ export class CodexTurns {
     if (ended.kind === 'signed-out') { this.deps.signedOut(ended.error); return }
     const liftsAtMs = line !== null && ended.kind === 'limit' && ended.lifts ? await this.limitEnds(line) : null
     if (this.line !== line) return
-    if (line !== null && ended.kind === 'finished' && line.updates.unreadable) this.deps.note(codexUnreadableNote(line.version))
+    if (line !== null && ended.kind === 'finished' && line.updates.unreadable) this.deps.note(unreadable(PROVIDERS.codex.text.label, line.version))
     this.close(chatTurnEnd(ended, liftsAtMs))
     this.next()
   }
