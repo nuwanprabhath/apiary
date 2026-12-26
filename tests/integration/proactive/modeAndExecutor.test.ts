@@ -160,6 +160,8 @@ describe('Regent\'s writes go through the executor', () => {
     world = await buildWorld()
     const w = world
     mode(w)
+    // Whose job it is, is known once `glab` has said who the person is.
+    await vi.waitFor(() => { expect(w.runtime.executor['deps'].ownerGitlab()).toBe('owner') }, SLOW)
     w.script({ '[Proactive signals': [{ mcp: 'ci_job', args: { op: 'retry', project: PROJECT, jobId: 7 } }, { text: 'Retried.' }] })
     wake(w)
     await vi.waitFor(() => { expect(failed(w, 'ci_job')).toBe(true) }, SLOW)
