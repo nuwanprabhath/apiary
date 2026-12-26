@@ -19,10 +19,8 @@ export interface ProcessTable {
   isInShellTab(pid: number): boolean
 }
 
-/** Which processes are Apiary's. */
 export interface OwnPids {
   self: number
-  /** The shells of its shell tabs. */
   shellTabs: ReadonlySet<number>
 }
 

@@ -36,7 +36,7 @@ const MAX_BACKOFF_MS = 15 * 60 * 1000
 /** Each poll starts a program, so no setting makes it more frequent than this. */
 const MIN_POLL_MS = 60_000
 
-/** Faster once the 5-hour window is at the high-usage threshold, the moment it matters most. */
+/** Faster once the 5-hour window is at the high-usage threshold. */
 export function pollDelayMs(limits: Limits | undefined, setting: SettingReader): number {
   const five = limits?.fiveHour !== undefined ? Math.round(limits.fiveHour.utilization) : undefined
   const wanted = five !== undefined && five >= setting('highUsageThreshold', 90)

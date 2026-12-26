@@ -56,7 +56,6 @@ export interface RenameDeps {
   isAlive: (ptyId: string) => boolean
   /** Whose program the pty runs: not every provider has a `/rename`. */
   providerOf: (ptyId: string) => ProviderId | null
-  /** `ProviderRegistry.capabilities`. */
   capabilities: (provider: ProviderId) => ProviderCapabilities
   sleep?: (ms: number) => Promise<void>
 }

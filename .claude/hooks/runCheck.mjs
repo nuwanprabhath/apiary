@@ -1,5 +1,5 @@
 // Runs one command of the definition of done. On GitHub its output also goes to the job's log as it
-// comes, and it ends at a limit: held back to the end, a command that hung left 21 minutes of nothing.
+// comes, and it ends at a limit: held back to the end, a command that hangs shows nothing.
 import { spawn, spawnSync } from 'node:child_process'
 
 /** The longest check takes about 5 minutes on GitHub; its job is ended at 25. */

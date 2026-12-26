@@ -17,7 +17,6 @@ export const HELD_ITEM: Item = {
   tone: 'normal', action: { kind: 'settings', section: 'privacy' }, detail: [],
 }
 
-/** The item for what is known so far: limits, why there are none, or loading. */
 function usageItem(acc: AccountState, limits: Limits | undefined, detail: StatusBarItem['detail'], thresholds: Thresholds): Item {
   const id = usageItemId(acc.info.id)
   const { problem } = acc
@@ -39,7 +38,7 @@ function usageItem(acc: AccountState, limits: Limits | undefined, detail: Status
   return { id, ...look[problem.kind], title: problem.text, tone: 'normal', action: { kind: 'panel' }, detail }
 }
 
-/** With several accounts an item says whose it is; with one, it reads exactly as it always did. */
+/** With several accounts an item says whose it is; with one, it carries no label. */
 function labelled(item: Item, label: string): Item {
   return { ...item, text: `${label} · ${item.text}`, title: item.title === '' ? label : `${item.title} (${label})` }
 }

@@ -30,7 +30,6 @@ export class SlackAwaiting {
     this.o.store.update({ awaiting: [...this.o.store.state.awaiting, { ts: message.ts, text: slackToPlain(message.text), askedAt: this.o.now() }] })
   }
 
-  /** Forgets questions too old to be answered. */
   dropOld(): void {
     const fresh = this.o.store.state.awaiting.filter((a) => this.o.now() - a.askedAt < AWAITING_MS)
     if (fresh.length !== this.o.store.state.awaiting.length) this.o.store.update({ awaiting: fresh })

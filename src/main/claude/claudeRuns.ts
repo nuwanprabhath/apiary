@@ -5,7 +5,6 @@ export class ClaudeRuns {
   private readonly running = new Set<NoStdinLoginShell>()
   private closed = false
 
-  /** Asked before one starts. */
   requireOpen(): void { if (this.closed) throw new Error('Apiary is closing') }
 
   /** Kept until it has gone, also when nobody waits for its answer any more. */

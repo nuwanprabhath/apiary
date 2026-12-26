@@ -28,7 +28,6 @@ const TESTS = ['tests/**/*.{ts,tsx}']
 /** `window.apiary.<call>` — the preload bridge. */
 const BRIDGE = "MemberExpression[object.object.name='window'][object.property.name='apiary']"
 
-/** The agents' names, their programs' and their makers'. */
 const AGENTS = '/agy|antigravity|gemini|opencode|codex|claude/i'
 
 /** @type {readonly Sanctioned[]} */

@@ -39,7 +39,6 @@ export interface ScheduleServiceDeps {
   }
   /** The session's folder, account and provider, from main's own store (throws for an unknown session). */
   session: (sessionId: SessionId) => { cwd: string; account: string; provider?: ProviderId }
-  /** `ProviderRegistry.capabilities`. */
   capabilities: (provider: ProviderId) => ProviderCapabilities
   /** What the OS job runs `claude` with, under the account: its environment comes from `AccountService.launchEnv`. */
   launch: (account: string) => Pick<JobLaunch, 'claudeBin' | 'shell' | 'env' | 'model'>

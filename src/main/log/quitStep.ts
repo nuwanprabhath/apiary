@@ -2,7 +2,6 @@ import { errorMessage } from '@shared/errors'
 import { within } from '@shared/within'
 import { log } from './logger'
 
-/** How long quit waits for one step. */
 export const QUIT_STEP_MS = 5000
 
 /** One step of quit: one that throws or never settles is logged and left behind, so the next still runs. */

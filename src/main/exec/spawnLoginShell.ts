@@ -75,7 +75,6 @@ const NONE_FOUND = 44
 /** Where a program is looked for: as the start that failed was made. */
 type LookFrom = Pick<LoginShellSpec, 'cwd' | 'shell' | 'extraEnv'>
 
-/** Whether a path has no file that may be run. */
 function hasNoProgram(path: string): boolean {
   const isFile = ignoreErrors(() => statSync(path, { throwIfNoEntry: false })?.isFile() === true, 'a folder that cannot be read says nothing')
   if (isFile !== true) return isFile === false

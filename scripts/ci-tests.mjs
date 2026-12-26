@@ -131,7 +131,6 @@ async function finishedRun(branch, limitMs) {
   throw new Error(`still not finished after ${String(limitMs / 60_000)} minutes${id === null ? ': GitHub started no run' : ''}`)
 }
 
-/** Brings the screenshots of the UI scenarios here, to be looked at. */
 function fetchShots(result, dir) {
   try {
     gh('run', 'download', String(result.databaseId), '--pattern', `${SHOTS}*`, '--dir', dir)

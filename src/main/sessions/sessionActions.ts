@@ -35,7 +35,6 @@ export interface SessionActionsDeps {
   forgetDerived: (id: SessionId) => Promise<void>
   /** Removes the text of Apiary's own journal of a session; false when this build writes none for its agent. */
   trimJournal: (id: SessionId) => Promise<boolean>
-  /** Where Apiary's own journals are. */
   journalsDir: string
   /** What has the conversation, `unknown` when only nobody can tell; null when nothing has. Ends a chat that only waits (`sessionInUse`). */
   keptBy: (id: SessionId, anyway: boolean) => Promise<{ why: string; unknown: string | null } | null>

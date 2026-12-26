@@ -30,7 +30,6 @@ export function readOauthEmail(claudeJson: string): string | null {
   return isRecord(account) && typeof account.emailAddress === 'string' ? account.emailAddress : null
 }
 
-/** `account` with the main file's MCP servers and folder trust over it. */
 function withShared(main: Record<string, unknown>, account: Record<string, unknown>): Record<string, unknown> {
   const next = { ...account }
   if (main.mcpServers !== undefined) next.mcpServers = main.mcpServers

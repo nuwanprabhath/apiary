@@ -28,7 +28,6 @@ export interface UsageSource {
   read(account: AccountInfo): Promise<UsageAnswer>
 }
 
-/** The `claude` the meter may ask. */
 export interface UsageProgram {
   /** The path set in Settings; null to find `claude` on the login shell's `PATH`. */
   bin: () => string | null

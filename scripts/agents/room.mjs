@@ -72,7 +72,6 @@ function freeDiskGb() {
   return Math.round(bavail * bsize / 1024 ** 3)
 }
 
-/** One reading over `ms`. */
 async function measure(ms) {
   const [before, out] = [processorTimes(), swappedOutMb()]
   await sleep(ms)
