@@ -65,7 +65,7 @@ const newSession = (): MenuItemConstructorOptions =>
 const choices = (): (string | undefined)[] | undefined => (newSession().submenu as MenuItemConstructorOptions[] | undefined)?.map((i) => i.label)
 const click = (item: MenuItemConstructorOptions | undefined): void => { item?.click?.(null as never, undefined, null as never) }
 const checkForUpdates = (): MenuItemConstructorOptions =>
-  must(must(set.mock.lastCall)[0].flatMap((m) => m.submenu as MenuItemConstructorOptions[]).find((i) => i.label === 'Check for Updates...'))
+  must(must(set.mock.lastCall)[0].flatMap((m) => (m.submenu ?? []) as MenuItemConstructorOptions[]).find((i) => i.label === 'Check for Updates...'))
 const started = (win: FakeWindow): unknown[] => win.webContents.sent.filter((s) => s.channel === IPC.newSessionStarted.channel).flatMap((s) => s.args)
 
 beforeEach(() => { vi.clearAllMocks() })
