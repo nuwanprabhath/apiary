@@ -57,6 +57,10 @@ export default defineConfig({
         // The page around the test iframe, big enough that the iframe is drawn at its own size —
         // a scaled iframe would put the real mouse somewhere other than where the test measured.
         contextOptions: { viewport: { width: 1600, height: 1000 } },
+        // On GitHub a page now and then got no frame any more after a resize. The signs are those of a Chromium bug
+        // (https://crbug.com/590693531: without a GPU, the wake-up for a tile being drawn ahead is lost), though that
+        // is not proven here. With this no tile is drawn ahead. Remove it once Playwright's Chromium has the fix.
+        launchOptions: { args: ['--disable-best-effort-tasks'] },
       }),
       instances: [{ browser: 'chromium' }],
       headless: true,
