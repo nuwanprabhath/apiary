@@ -49,6 +49,26 @@ export const SANCTIONED = [
       'They own the timeout, the `error` listener, process-group kill and `--` before positional text, which every hand-rolled spawn here has missed at least once.',
   },
   {
+    name: 'missing-program-by-exit',
+    kind: 'syntax',
+    files: MAIN,
+    selectors: [
+      "ImportSpecifier[imported.name='isNoSuchProgram']",
+      'BinaryExpression[operator=/^[!=]==?$/]:matches([left.raw=/^12[67]$/], [right.raw=/^12[67]$/])',
+    ],
+    allow: [
+      'src/main/exec/**',
+      // Only a reason to look again.
+      'src/main/app/providersContainer.ts',
+      // Runs through `createExec`, and asks `lookForProgram` before it says so.
+      'src/main/statusBar/claudeUsage/usageCommand.ts',
+    ],
+    description: 'A program is called missing when the shell cannot find it, not for its exit code.',
+    message:
+      'Read `programMissing` of the `spawnLoginShell` exit (src/main/exec/spawnLoginShell.ts), or `isProgramMissing(e)` of a run (src/main/providers/program/programRuns.ts). ' +
+      'A program that is there ends with 126 or 127 too, and a person was then told to install what they had.',
+  },
+  {
     name: 'agy-acp-via-acp-process',
     kind: 'syntax',
     files: MAIN,

@@ -91,6 +91,13 @@ const CASES: Record<string, Case> = {
     allowed: { file: 'src/main/claude/errors.ts', code: "export const said = 'Claude did not answer'" },
     outside: { file: 'src/renderer/features/chat/ChatPane.tsx', code: "import { ClaudeGlyph } from './Claude'\nexport const id = 'claude'\nexport const glyph = ClaudeGlyph" },
   },
+  'missing-program-by-exit': {
+    // The looks for Claude and agy, and Codex's own start, before they were mended.
+    bad: { file: 'src/main/providers/claude/claudeProbe.ts', code: "import { isNoSuchProgram } from '../../exec/shellExit'\nexport const missing = isNoSuchProgram(1)" },
+    alsoBad: [{ file: 'src/main/providers/codex/process.ts', code: 'export const cannotRun = (code: number | null): boolean => code === 126 || code === 127' }],
+    allowed: { file: 'src/main/exec/shellExit.ts', code: 'export const isNoSuchProgram = (code: number | null): boolean => code === 126 || code === 127' },
+    outside: { file: 'src/main/providers/codex/process.ts', code: 'declare const exit: { code: number; programMissing?: true }\nexport const ok = exit.code === 0\nexport const missing = exit.programMissing === true' },
+  },
   'windows-come-forward-by-raise': {
     // The menu's New Session in Folder, before it was mended; the update check still did it in 2.1.0.
     bad: { file: 'src/main/app/newSessionPicker.ts', code: 'declare const last: { show(): void }\nlast.show()' },
