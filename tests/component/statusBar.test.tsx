@@ -55,6 +55,7 @@ describe('the status bar', () => {
     await userEvent.click(page.getByTestId('status-panel-settings'))
     await expect.element(page.getByTestId('status-panel')).not.toBeInTheDocument()
     await expect.element(page.getByTestId('settings-dialog')).toBeVisible()
+    await expect.element(page.getByTestId('settings-nav-provider-claude')).toHaveAttribute('data-active', 'true')
   })
 
   it('a meter that privacy mode holds opens no dialog, and a click leads to Settings, Privacy', async () => {

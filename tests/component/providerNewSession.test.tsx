@@ -131,7 +131,9 @@ describe('starting a session with an agent', () => {
     await userEvent.click(plusOf('work-a'))
     await userEvent.click(page.getByTestId('context-menu-new-session-opencode'))
     await expect.element(page.getByTestId('view-transcript')).toHaveAttribute('data-active', 'true')
-    await userEvent.type(page.getByTestId('composer-input'), 'Hello there{Enter}')
+    // The keyboard is in the message box: nothing is clicked first.
+    await expect.element(page.getByTestId('composer-input')).toHaveFocus()
+    await userEvent.keyboard('Hello there{Enter}')
     await until(() => fake.callsTo('chatSend').length === 1)
     expect(document.querySelector('[data-testid="terminal-session"]')).toBeNull()
     expect(document.querySelectorAll('[data-testid="session-tab"]')).toHaveLength(1)
