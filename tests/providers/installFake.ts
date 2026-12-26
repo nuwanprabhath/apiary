@@ -1,5 +1,5 @@
 /** Puts a stand-in program in a folder of the test's, and is the test's side of `stage.mjs`. */
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Behaviour, InstalledFake, Received, Step, StoredConversation } from '../conformance/kit'
 
@@ -14,8 +14,8 @@ export function installFake(dir: string, command: string, script: string): Insta
   const program = join(dir, 'program', command)
   symlinkSync(script, program)
   const binary = join(dir, command)
-  writeFileSync(binary, `#!/bin/sh\nAPIARY_FAKE_STAGE="${stage}" exec "${process.execPath}" "${program}" "$@"\n`)
-  chmodSync(binary, 0o755)
+  symlinkSync(process.execPath, join(stage, 'node'))
+  symlinkSync(join(import.meta.dirname, 'run.sh'), binary)
   let behaviour: Behaviour = {}
   return {
     binary, stage,
