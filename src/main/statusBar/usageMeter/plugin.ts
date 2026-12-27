@@ -110,7 +110,7 @@ export function createUsageMeter(deps: UsageMeterDeps): StatusBarPlugin {
     const hasLimits = usage !== undefined && usage.windows.length > 0
     // An agent may have none to report, as when nobody is signed in to what sets them.
     if (usage !== undefined && !hasLimits && error === undefined) return []
-    if (hasLimits) return [meterItem(deps, { usage, error }, thresholds(), now())]
+    if (hasLimits) return [{ ...meterItem(deps, { usage, error }, thresholds(), now()), busy: meter.inFlight !== null }]
     if (error !== undefined) return [{ id: 'usage', icon: 'alert', text: `${label}: unavailable`, title: error, tone: 'normal', action: { kind: 'panel' }, detail: [] }]
     return [{ id: 'usage', icon: 'gauge', text: label, title: `Loading ${label} usage…`, tone: 'normal', busy: true, action: { kind: 'none' }, detail: [] }]
   }

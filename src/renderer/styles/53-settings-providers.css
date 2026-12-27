@@ -12,3 +12,44 @@
 .status-item[data-short] { flex: none; }
 
 .settings-nav-name { display: inline-flex; align-items: center; gap: var(--space-sm); min-width: 0; }
+
+/* An agent's limits on the bar: a name, a percent, and when it resets. Urgency colours the percent,
+ * never the whole item. */
+.status-item[data-metered][data-tone]:not([data-tone="normal"]) { background: none; color: inherit; }
+.status-item[data-metered][data-tone]:hover:not(:disabled) { background: var(--hover); }
+.status-item-account { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.status-meter { display: inline-flex; flex: none; align-items: baseline; gap: var(--space-xs); }
+.status-meter + .status-meter { margin-left: var(--space-xs); }
+.status-meter-label, .status-meter-reset { color: var(--muted); }
+.status-meter-used, .status-meter-reset { font-variant-numeric: tabular-nums; }
+.status-meter-used { font-weight: 600; text-align: right; }
+.status-meter[data-tone="warning"] .status-meter-used { color: var(--warning); }
+.status-meter[data-tone="danger"] .status-meter-used { color: var(--danger); }
+
+/* From the comfortable height up, agents under each other: one grid, so a limit stands under the same limit. */
+.status-stack {
+  display: inline-grid;
+  flex: none;
+  grid-auto-rows: 1fr;
+  row-gap: 2px;
+  width: calc-size(max-content, round(up, size, 1px));
+}
+.status-stack .status-item { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; min-height: 0; gap: 0; width: auto; font-size: 12px; line-height: 1.2; text-align: left; }
+.status-stack .status-item > *, .status-stack .status-meter > * { grid-row: 1; }
+.status-stack .provider-badge { --provider-badge-size: 14px; width: var(--provider-badge-size); height: var(--provider-badge-size); grid-column: 1; margin-right: var(--space-xs); }
+.status-stack .status-item-account { grid-column: 2; max-width: 16ch; margin-right: var(--space-sm); }
+.status-stack .status-meter { display: contents; }
+.status-stack .status-meter-label { padding: 0 var(--space-xs); }
+.status-stack .status-meter-reset { padding: 0 var(--space-xs); }
+.status-stack .status-item-text { grid-column: 3 / -2; padding: 0 var(--space-xs); }
+.status-stack .status-item > svg { --icon-size: var(--icon-size-sm); grid-column: 2; }
+.status-stack .status-item > svg:last-child { grid-column: -2; }
+.status-bar[data-size="tall"] .status-stack { padding: var(--space-xs) 0; }
+.status-bar[data-size="tall"] .status-stack .status-item { font-size: 13px; }
+.status-bar[data-size="tall"] .status-stack .provider-badge { --provider-badge-size: 18px; }
+.status-bar[data-text="large"] .status-stack .status-item { font-size: 14px; }
+
+/* New numbers are on their way: the old ones breathe, and nothing moves. */
+@keyframes status-meter-refresh { 50% { opacity: 0.5; } }
+.status-item[data-refreshing] .status-meter-used { animation: status-meter-refresh 1.2s ease-in-out infinite; }
+:root[data-motion="reduced"] .status-item[data-refreshing] .status-meter-used { animation: none; opacity: 0.8; }

@@ -54,7 +54,7 @@ describe('the usage plugin with several accounts', () => {
     await h.plugin.refresh()
     expect(h.plugin.items().map((i) => i.id)).toEqual(['usage', 'usage:work', 'usage:ci', 'refresh'])
     expect(h.asked.sort()).toEqual(['ci', 'main', 'work'])
-    expect(h.plugin.items()[1]).toMatchObject({ text: 'Work · 5h 70%', title: 'Claude usage (Work)' })
+    expect(h.plugin.items()[1]).toMatchObject({ text: 'Work · 5h 70%', account: 'Work', title: 'Claude usage (Work)' })
     expect(h.plugin.items()[0]).toMatchObject({ text: 'Main · 5h 10%' })
     h.plugin.stop()
   })

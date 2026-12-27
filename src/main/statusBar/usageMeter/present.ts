@@ -1,6 +1,6 @@
 /** How an agent's usage meter looks: pure functions of what the plugin last learned. */
 import type { ProviderUsage, UsageWindow } from '@shared/domain/provider'
-import type { StatusBarItem, StatusBarPanel, StatusSection } from '@shared/domain/statusBar'
+import type { StatusBarItem, StatusMeter, StatusBarPanel, StatusSection } from '@shared/domain/statusBar'
 import { relativeTime, toneFor, type Thresholds } from '../meterParts'
 
 /** Whose limits these are, in its descriptor's words. */
@@ -28,6 +28,31 @@ function resetLabel(ms: number | null, now: number): string {
 const tightest = (usage: ProviderUsage): UsageWindow | undefined =>
   [...usage.windows].sort((a, b) => b.usedPercent - a.usedPercent)[0]
 
+/** An agent's own name for a limit, in the few letters the bar has room for: "Five Hour Limit" is "5h". */
+export function shortWindow(label: string): string {
+  const name = label.replace(/ limit$/i, '')
+  if (/^weekly$/i.test(name)) return '7d'
+  const hours = /^(\d+|five)[- ]hours?$/i.exec(name)?.[1]
+  return hours === undefined ? name : `${hours.toLowerCase() === 'five' ? '5' : hours}h`
+}
+
+/** Hours before days, then what has a name of its own. */
+const windowRank = (short: string): number => (/^\d+h$/.test(short) ? 0 : short === '7d' ? 1 : 2)
+
+/** The tightest of each kind of limit (an agent may have one per model group), the shortest window first. */
+function metersOf(usage: ProviderUsage, thresholds: Thresholds): StatusMeter[] {
+  const byName = new Map<string, UsageWindow>()
+  for (const w of usage.windows) {
+    const name = shortWindow(w.label)
+    const known = byName.get(name)
+    if (known === undefined || w.usedPercent > known.usedPercent) byName.set(name, w)
+  }
+  return [...byName].sort(([a], [b]) => windowRank(a) - windowRank(b)).map(([label, w]) => {
+    const used = Math.round(w.usedPercent)
+    return { label, percent: used, tone: toneFor(used, thresholds), ...(w.resetsAtMs === null ? {} : { resetsAt: w.resetsAtMs }) }
+  })
+}
+
 function updated({ usage, error }: Known, now: number): StatusSection {
   const why = error === undefined ? '' : ` — ${error}`
   return { kind: 'note', muted: true, text: `Updated ${relativeTime(usage.fetchedAtMs, now)}${why}` }
@@ -49,7 +74,7 @@ export function meterItem({ label }: MeterAgent, known: Known, thresholds: Thres
   const text = worst === undefined ? label : `${worst.label.replace(/ limit$/i, '')} ${percent(worst)}${reset === '' ? '' : ` (${reset})`}`
   return {
     id: 'usage', icon: 'gauge', text, title: `${label} usage`, stale: error !== undefined, action: { kind: 'panel' },
-    ...(worst === undefined ? {} : { short: percent(worst) }),
+    ...(worst === undefined ? {} : { short: percent(worst), meters: metersOf(usage, thresholds) }),
     tone: toneFor(Math.round(worst?.usedPercent ?? 0), thresholds),
     detail: [
       { kind: 'heading', text: `${label} Usage` },

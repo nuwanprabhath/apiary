@@ -31,6 +31,10 @@ built-ins are one usage meter per provider.
   `note`, `table`, `gauges`, `stacked-bars`, `line`) from `src/shared/domain/statusBar.ts`. A new
   kind of section is a new variant there plus its drawing in `src/renderer/features/statusBar/`.
   Never send markup.
+- **A meter is drawn from `meters`** (a name of a few letters, a percent, a tone, when it resets); how many of them
+  and in what words follows the bar's height (`MeterView`, `features/statusBar/Meters.tsx`). `text` stays its accessible name
+  and is drawn only when there are none. A plugin's `refresh` item is then not drawn:
+  one button at the end of the meters refreshes every agent's (`RefreshUsage.tsx`).
 - **Settings fields** use the existing field kinds, so the Plugins settings section needs no change.
 - **Presentation is pure** (`present.ts`) so the wording, colours and tables are tested without a
   clock, network or transcript.

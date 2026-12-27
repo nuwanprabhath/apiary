@@ -1,4 +1,4 @@
-import type { StatusSection, StatusTone, StatusBarPanel } from '@shared/domain/statusBar'
+import type { StatusMeter, StatusSection, StatusTone, StatusBarPanel } from '@shared/domain/statusBar'
 import { agentPlace } from '@shared/providers'
 import { relativeTime, toneFor, type Thresholds } from '../meterParts'
 import type { Limits, WindowLimit } from './limits'
@@ -39,6 +39,16 @@ export function statusText(limits: Limits): string {
   }
   if (limits.sevenDay !== undefined) parts.push(`7d ${String(Math.round(limits.sevenDay.utilization))}%`)
   return parts.join(' · ') || 'Claude'
+}
+
+/** The same two windows, for the bar to draw. */
+export function statusMeters(limits: Limits, t: Thresholds): StatusMeter[] {
+  return ([['5h', limits.fiveHour], ['7d', limits.sevenDay]] as const).flatMap(([label, w]) => {
+    if (w === undefined) return []
+    const percent = Math.round(w.utilization)
+    const resetsAt = w.resetsAt === undefined ? Number.NaN : Date.parse(w.resetsAt)
+    return [{ label, percent, tone: toneFor(percent, t), ...(Number.isNaN(resetsAt) ? {} : { resetsAt }) }]
+  })
 }
 
 const worstPercent = (limits: Limits): number =>

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import type { StatusBarItem } from '@shared/domain/statusBar'
 import { asAccountId } from '@shared/domain/ids'
-import { renderApp } from './renderApp'
+import { renderApp, unmountApp } from './renderApp'
 import { mouse, sidebarSession, until } from './helpers'
 import { STANDARD_SESSIONS as STD } from '../fixtures/standard'
 import { agentInfo, fiveAgents, meterOf, withAgents } from './moreAgents'
@@ -59,6 +59,85 @@ describe('several meters', () => {
     expect(shown('status-item-antigravity-usage-usage')).toBe('82%')
     expect(badges()).toBe(2)
     await expect.element(page.getByTestId('status-item-antigravity-usage-usage')).toHaveAttribute('aria-label', `Antigravity usage: ${AGY.text}`)
+  })
+
+  describe('with their limits', () => {
+    const HOUR = 60 * 60 * 1000
+    const at = (ms: number, parts: Intl.DateTimeFormatOptions): string => new Date(ms).toLocaleString([], parts).replace(',', '').toLowerCase()
+    const TIME: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', hour12: true }
+    const soon = Date.now() + 2 * HOUR
+    const later = Date.now() + 80 * HOUR
+    const REFRESH: StatusBarItem = { ...CLAUDE, id: 'refresh', icon: 'refresh', text: '', title: 'Refresh Claude usage now', tone: 'normal', action: { kind: 'refresh' } }
+    const BARS: StatusBarItem = {
+      ...CLAUDE, text: 'Personnel · 5h 91% (2:20 pm) · 7d 2%', account: 'Personnel',
+      meters: [{ label: '5h', percent: 91, tone: 'warning', resetsAt: soon }, { label: '7d', percent: 2, tone: 'normal', resetsAt: later }],
+    }
+    const WEEKLY: StatusBarItem = { ...AGY, meters: [{ label: '7d', percent: 90, tone: 'warning', resetsAt: later }] }
+    const words = (i = 0): string => items()[i]?.innerText.replace(/\s+/g, ' ').trim() ?? ''
+    const box = (el: Element | null | undefined): DOMRect => el!.getBoundingClientRect()
+    const show = async (px: number, width = 1400): Promise<void> => {
+      await page.viewport(width, 800)
+      localStorage.setItem('apiary.statusBarHeight', String(px))
+      await renderApp({ statusBar: [BARS, REFRESH, WEEKLY] })
+      await until(() => items().length === 2)
+    }
+
+    it('says more the taller the bar is, the next reset at every height', async () => {
+      const day = at(later, { weekday: 'short' })
+      const dayAndTime = at(later, { weekday: 'short', ...TIME })
+      const said = new Map([
+        [22, [`CC 5h 91% ${at(soon, TIME)} 7d 2%`, `AG 7d 90% ${dayAndTime}`]],
+        [34, [`CC 5h 91% ${at(soon, TIME)} 7d 2% ${day}`, `AG 7d 90% ${day}`]],
+        [52, [`CC 5h 91% ${at(soon, TIME)} 7d 2% ${dayAndTime}`, `AG 7d 90% ${dayAndTime}`]],
+        [64, [`CC Personnel 5h 91% ${at(soon, TIME)} 7d 2% ${dayAndTime}`, `AG Antigravity 7d 90% ${dayAndTime}`]],
+      ])
+      for (const [px, want] of said) {
+        await show(px)
+        expect([words(0), words(1)], `${String(px)} px`).toEqual(want)
+        unmountApp()
+      }
+    })
+
+    it.each([34, 52, 64])('stands one agent under the other at %i px, the same limit in one column, inside the bar', async (px) => {
+      await show(px)
+      const [top, bottom] = items() as [HTMLElement, HTMLElement]
+      expect(box(bottom).top).toBeGreaterThanOrEqual(box(top).bottom)
+      expect(box(bottom.querySelector('.provider-badge')).bottom).toBeLessThanOrEqual(box(bottom).bottom)
+      expect(box(bottom).left).toBe(box(top).left)
+      const weekly = (el: HTMLElement | undefined) => [...el!.querySelectorAll('.status-meter-label')].find((l) => l.textContent === '7d')
+      expect(box(weekly(bottom)).left).toBeCloseTo(box(weekly(top)).left, 1)
+      const bar = box(document.querySelector('[data-testid="status-bar"]'))
+      expect(box(top).top).toBeGreaterThanOrEqual(bar.top)
+      expect(box(bottom).bottom).toBeLessThanOrEqual(bar.bottom)
+    })
+
+    it('says it all in its label, and colours only the limit that warns', async () => {
+      await show(52)
+      expect(items()[0]?.getAttribute('aria-label')).toBe(`Claude usage: ${BARS.text}`)
+      expect(getComputedStyle(items()[0]!).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+      expect([...items()[0]!.querySelectorAll<HTMLElement>('.status-meter')].map((el) => el.dataset.tone)).toEqual(['warning', 'normal'])
+    })
+
+    it('a narrow bar keeps the tightest limit', async () => {
+      await show(22, 620)
+      await expect.poll(() => words()).toBe('CC 5h 91%')
+    })
+
+    it('one button at the end refreshes every agent, and turns while any is being read', async () => {
+      await page.viewport(1400, 800)
+      const { fake } = await renderApp({ statusBar: [BARS, REFRESH, WEEKLY] })
+      const button = page.getByRole('button', { name: 'Refresh usage' })
+      await userEvent.click(button)
+      await until(() => fake.callsTo('statusBarRefresh').length === 2)
+      expect(fake.callsTo('statusBarRefresh')).toEqual([['claude-usage'], ['antigravity-usage']])
+      const refresh = button.element()
+      expect(box(refresh).left).toBeGreaterThanOrEqual(box(items()[1]).right)
+      expect(refresh.querySelector('.spinner')).toBeNull()
+      fake.state.statusBar = [BARS, REFRESH, { ...WEEKLY, busy: true }]
+      fake.emit('statusBarChanged')
+      await until(() => refresh.querySelector('.spinner') !== null)
+      expect(items().map((el) => el.dataset.refreshing)).toEqual([undefined, 'true'])
+    })
   })
 
   it('the accounts filter hides Claude’s items only', async () => {

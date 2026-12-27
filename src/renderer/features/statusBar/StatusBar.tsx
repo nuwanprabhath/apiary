@@ -3,8 +3,11 @@ import type { StatusBarItem, StatusBarPanel } from '@shared/domain/statusBar'
 import { onStatusBarChanged, refreshStatusBarItem, statusBarPanel, useStatusBar } from '../../state/statusBarStore'
 import { reportFailure } from '../../state/policy'
 import { logBackgroundFailure } from '../../ui/fireAndForget'
-import { StatusBarItemButton, useNarrowBar } from './StatusBarItemButton'
+import { useNarrowBar } from './StatusBarItemButton'
+import { BarItems } from './BarItems'
+import { meterViewOf } from './Meters'
 import { MoreUsage } from './MoreUsage'
+import { foldRefresh, RefreshUsage } from './RefreshUsage'
 import { StatusPanelDialog } from './StatusPanelDialog'
 import { ActivityIndicator } from './ActivityIndicator'
 import { WindowButtons } from './WindowButtons'
@@ -45,7 +48,8 @@ interface Props {
  * for its action. Nothing here knows what any item is about.
  */
 export function StatusBar({ onOpenSettings, keep = false }: Props): JSX.Element | null {
-  const { shown: items, more } = useAccountUsageItems(useStatusBar())
+  const { shown, more } = useAccountUsageItems(useStatusBar())
+  const { items, asked, busyWith } = foldRefresh(shown, more)
   const busy = useActivities().length > 0
   const residents = useHasResidents()
   const residentItems = useResidentBarMenuItems()
@@ -107,17 +111,13 @@ export function StatusBar({ onOpenSettings, keep = false }: Props): JSX.Element 
       {/* The free stretch left of the items: the floor pets walk on (features/pets). */}
       <span className="status-bar-spacer" data-testid="status-bar-floor" />
       <ResidentBadges onOpenSettings={onOpenSettings} />
-      {items.map(({ item, badge, short }) => (
-        <StatusBarItemButton
-          key={`${item.pluginId}:${item.id}`}
-          item={item}
-          tier={tier}
-          badge={badge}
-          short={short || (narrow && badge !== null)}
-          onClick={() => { act(item) }}
-        />
-      ))}
+      <BarItems
+        items={items} tier={tier} view={meterViewOf(tier, height >= LARGE_TEXT_FROM)} narrow={narrow}
+        refreshing={(pluginId) => busyWith.has(pluginId)}
+        onAct={act}
+      />
       <MoreUsage items={more} onAct={act} />
+      <RefreshUsage pluginIds={asked} busy={busyWith.size > 0} />
       <ContextMenu
         items={[...statusBarMenuItems(height, resizing, () => { setResizing((on) => !on) }), ...residentItems]}
         position={menu}

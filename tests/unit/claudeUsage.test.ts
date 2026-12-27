@@ -150,6 +150,7 @@ describe('the Claude usage plugin', () => {
     expect(h.plugin.provider).toBe('claude')
     await h.plugin.refresh()
     expect(h.plugin.items()[0]).toMatchObject({ text: '5h 42% · 7d 63%', short: '63%', title: 'Claude usage' })
+    expect(h.plugin.items()[0]?.meters).toEqual([{ label: '5h', percent: 42, tone: 'normal' }, { label: '7d', percent: 63, tone: 'normal' }])
     h.plugin.stop()
   })
 

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ProviderUsage } from '@shared/domain/provider'
 import { createUsageMeter } from '../../src/main/statusBar/usageMeter/plugin'
+import { shortWindow } from '../../src/main/statusBar/usageMeter/present'
 import { must } from '../fixtures/must'
 
 const MINUTE = 60_000
@@ -55,6 +56,30 @@ function harness(over: Partial<Harness> = {}) {
 }
 
 describe('the usage meter of an agent', () => {
+  it('says while it is reading again', async () => {
+    const p = harness()
+    p.start()
+    await p.tick()
+    expect(p.item().busy).toBe(false)
+    const read = p.plugin.refresh()
+    expect(p.item().busy).toBe(true)
+    await read
+    expect(p.item().busy).toBe(false)
+  })
+
+  it('names a limit in the few letters the bar has room for', () => {
+    expect(['Five Hour Limit', '5-hour limit', 'Weekly Limit', 'Rolling limit', 'Monthly'].map(shortWindow)).toEqual(['5h', '5h', '7d', 'Rolling', 'Monthly'])
+  })
+
+  it('sends the tightest of each kind of limit for the bar to draw, the shortest first', async () => {
+    const p = harness()
+    p.start()
+    await p.tick()
+    expect(p.item().meters).toEqual([
+      { label: '5h', percent: 82, tone: 'warning', resetsAt: NOW + 60 * MINUTE }, { label: '7d', percent: 20, tone: 'normal', resetsAt: NOW + 60 * MINUTE },
+    ])
+  })
+
   it('shows the tightest limit, a short text, every limit on hover and no refresh item', async () => {
     const p = harness()
     p.start()

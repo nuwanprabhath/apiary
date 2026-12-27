@@ -3,7 +3,7 @@ import type { StatusBarItem } from '@shared/domain/statusBar'
 import type { Limits } from './limits'
 import type { AccountState } from './poll'
 import type { Thresholds } from '../meterParts'
-import { detailSections, statusShort, statusText, statusTone } from './present'
+import { detailSections, statusMeters, statusShort, statusText, statusTone } from './present'
 import type { TokenStats } from './tokens'
 
 type Item = Omit<StatusBarItem, 'pluginId'>
@@ -22,7 +22,7 @@ function usageItem(acc: AccountState, limits: Limits | undefined, detail: Status
   const { problem } = acc
   if (limits !== undefined) {
     return {
-      id, icon: 'gauge', text: statusText(limits), short: statusShort(limits), title: 'Claude usage',
+      id, icon: 'gauge', text: statusText(limits), meters: statusMeters(limits, thresholds), short: statusShort(limits), title: 'Claude usage',
       tone: statusTone(limits, thresholds), stale: problem !== undefined, action: { kind: 'panel' }, detail,
     }
   }
@@ -40,7 +40,8 @@ function usageItem(acc: AccountState, limits: Limits | undefined, detail: Status
 
 /** With several accounts an item says whose it is; with one, it carries no label. */
 function labelled(item: Item, label: string): Item {
-  return { ...item, text: `${label} · ${item.text}`, title: item.title === '' ? label : `${item.title} (${label})` }
+  const detail = item.detail.map((s, i) => (i === 0 && s.kind === 'heading' ? { ...s, text: `${s.text} (${label})` } : s))
+  return { ...item, detail, account: label, text: `${label} · ${item.text}`, title: item.title === '' ? label : `${item.title} (${label})` }
 }
 
 /** One item per account and the refresh button; none where there is no Claude Code and nothing to show. */

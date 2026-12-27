@@ -4,6 +4,19 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [2.1.4] - 2026-12-27
+
+### Changed
+
+- The usage meters in the status bar are smaller, and with two agents they stand one under the other, with
+  the same limits in line: `5h 12% 11:40 am`, `7d 42% wed`. A limit that is nearly used up colours its own
+  percent, no longer the whole height of the bar.
+- The taller the bar, the more they say. The compact bar has one line, with each agent's next reset, or
+  that of a limit that is nearly used up.
+  Comfortable stacks them, with every reset. Tall adds the time to a reset that is days away, and the
+  tallest adds the account or agent. Antigravity's 5-hour limit now shows beside its weekly one.
+- The refresh button at the end of the meters now refreshes every agent's usage, not only Claude's.
+
 ## [2.1.3] - 2026-12-27
 
 ### Fixed

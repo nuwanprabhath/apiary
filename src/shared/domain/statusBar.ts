@@ -39,6 +39,16 @@ export type StatusAction =
   | { kind: 'settings'; section: string }
   | { kind: 'none' }
 
+/** One limit as the bar draws it: a name of a few letters, how much is used, and when it starts afresh. */
+export interface StatusMeter {
+  /** "5h", "7d". */
+  label: string
+  percent: number
+  tone: StatusTone
+  /** Epoch ms; absent when not reported. */
+  resetsAt?: number
+}
+
 export interface StatusBarItem {
   pluginId: string
   /** Whose meter this is; absent for an item that belongs to no provider. */
@@ -48,7 +58,12 @@ export interface StatusBarItem {
   /** Unique within the plugin. */
   id: string
   icon?: StatusIcon
+  /** Everything the item says, in words; what is drawn when there are no `meters`. */
   text: string
+  /** Drawn in place of `text`, which stays the accessible name. */
+  meters?: StatusMeter[]
+  /** Whose numbers these are, when a person has several accounts; drawn before the meters. */
+  account?: string
   /** Accessible name and fallback tooltip. */
   title: string
   tone: StatusTone

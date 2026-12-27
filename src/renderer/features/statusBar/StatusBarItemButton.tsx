@@ -6,7 +6,9 @@ import { AlertIcon, GaugeIcon, HistoryIcon, LinkIcon, RefreshIcon } from '../../
 import { HOVER_DELAY_MS } from '../../ui/HoverCard'
 import { ProviderBadge } from '../../ui/ProviderBadge'
 import type { StatusBarTier } from '../../state/statusBarSize'
+import { Meters, type MeterView } from './Meters'
 import { StatusSections } from './StatusSections'
+import { agentText } from '@shared/providers'
 import { tooltip } from '@shared/text'
 
 /** A bar narrower than this has no room for two meters' full text. */
@@ -56,10 +58,15 @@ interface Props {
   /** Whose meter this is, when the bar has more than one provider's; the badge takes the gauge's place. */
   badge: ProviderId | null
   short: boolean
+  /** New numbers are being asked for. */
+  refreshing: boolean
+  view: MeterView
+  /** The limits the agents stacked with this one show, so the same ones stand under each other. */
+  columns?: readonly string[]
   onClick: () => void
 }
 
-export function StatusBarItemButton({ item, tier, badge, short, onClick }: Props): JSX.Element {
+export function StatusBarItemButton({ item, tier, badge, short, refreshing, view, columns, onClick }: Props): JSX.Element {
   const ref = useRef<HTMLButtonElement | null>(null)
   const [anchor, setAnchor] = useState<DOMRect | null>(null)
   const timer = useRef<number | null>(null)
@@ -68,6 +75,8 @@ export function StatusBarItemButton({ item, tier, badge, short, onClick }: Props
   const hasDetail = item.detail.length > 0
   const brief = short ? item.short : undefined
   const text = brief ?? item.text
+  const meters = item.meters ?? []
+  const metered = meters.length > 0
   return (
     <>
       <button
@@ -78,6 +87,8 @@ export function StatusBarItemButton({ item, tier, badge, short, onClick }: Props
         data-tone={item.tone}
         data-stale={item.stale === true}
         data-short={brief === undefined ? undefined : true}
+        data-metered={metered || undefined}
+        data-refreshing={(metered && refreshing) || undefined}
         aria-label={item.text !== '' ? `${item.title}: ${item.text}` : item.title}
         title={hasDetail ? undefined : tooltip(item.title)}
         disabled={item.action.kind === 'none'}
@@ -92,8 +103,10 @@ export function StatusBarItemButton({ item, tier, badge, short, onClick }: Props
         onBlur={() => { setAnchor(null) }}
       >
         {badge !== null && <ProviderBadge provider={badge} />}
-        {item.icon !== undefined && (badge === null || item.icon !== 'gauge') && <Icon icon={item.icon} busy={item.busy === true} />}
-        {text !== '' && <ItemText text={text} tier={tier} />}
+        {item.icon !== undefined && (item.icon !== 'gauge' || badge === null) && <Icon icon={item.icon} busy={item.busy === true && !metered} />}
+        {metered
+          ? <Meters meters={meters} view={view} short={short} columns={columns} owner={item.account ?? (badge === null ? undefined : agentText(badge).label)} />
+          : text !== '' && <ItemText text={text} tier={tier} />}
         {item.stale === true && <HistoryIcon />}
       </button>
       {anchor !== null && createPortal(
