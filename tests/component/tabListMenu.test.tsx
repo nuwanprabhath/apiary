@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import { userEvent } from 'vitest/browser'
+import type { PersistedTab, WindowLayoutReport } from '@shared/domain/tabs'
 import { renderApp } from './renderApp'
 import { sidebarSession, mouse, until } from './helpers'
 import { must } from './must'
@@ -12,16 +13,25 @@ const rows = (): HTMLElement[] => all('tab-list-row')
 const strip = (): string[] => all('session-tab-label').map((t) => t.textContent.trim())
 const rowTitles = (): string[] => rows().map((r) => r.querySelector('[data-testid="tab-list-title"]')!.textContent.trim())
 
-/** Opens `titles` from the standard sessions, or, given `extra`, that many generated sessions instead. */
-async function openTabs(titles: string[], extra: number = 0): Promise<void> {
-  const sessions = Array.from({ length: extra }, (_, i) => ({
+/** Opens `titles` from the standard sessions. */
+async function openTabs(titles: string[]): Promise<void> {
+  await renderApp()
+  for (const title of titles) await userEvent.click(sidebarSession(title))
+  await mouse.move(1, 1)
+}
+
+/** A window that starts with `count` tabs, as a restored one does: opening them one by one takes a slow machine a second each. */
+async function restoreTabs(count: number): Promise<void> {
+  const sessions = Array.from({ length: count }, (_, i) => ({
     sessionId: `aaaaaaaa-0000-0000-0000-${String(i).padStart(12, '0')}`,
     title: `Extra session ${i + 1}`,
     projectPath: '/fixture/work-a',
   }))
-  await renderApp(extra > 0 ? { sessions } : {})
-  for (const title of extra > 0 ? sessions.map((s) => s.title) : titles) await userEvent.click(sidebarSession(title))
-  await mouse.move(1, 1)
+  const tabs = sessions.map((s): PersistedTab => ({ key: s.sessionId, view: 'transcript', shells: [], activeShell: null }))
+  const restore: WindowLayoutReport = { number: 1, layout: { preset: 'single', panes: [{ id: 'left', tabs, activeTab: must(tabs.at(-1)).key }] }, live: [] }
+  history.replaceState(null, '', `${location.pathname}?${new URLSearchParams({ restore: JSON.stringify(restore) }).toString()}`)
+  await renderApp({ sessions })
+  await until(() => strip().length === count)
 }
 
 async function openMenu(): Promise<void> {
@@ -30,6 +40,8 @@ async function openMenu(): Promise<void> {
 }
 
 describe('tab list menu', () => {
+  afterEach(() => { history.replaceState(null, '', location.pathname) })
+
   it('lists every tab of the pane in order with the active one marked', async () => {
     await openTabs(TITLES)
     await openMenu()
@@ -90,13 +102,13 @@ describe('tab list menu', () => {
   })
 
   it('the filter appears above 8 tabs and hides the reorder affordances while it has text', async () => {
-    await openTabs([], 9)
+    await restoreTabs(9)
     await openMenu()
     const filter = document.querySelector<HTMLInputElement>('[data-testid="tab-list-filter"]')!
     expect(filter).not.toBeNull()
     expect(document.activeElement).toBe(filter)
     expect(rows().every((r) => r.draggable)).toBe(true)
-    await userEvent.keyboard('extra session 3')
+    await userEvent.keyboard('n 3')
     await until(() => rows().length === 1)
     expect(must(rows()[0]).draggable).toBe(false)
     await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}')

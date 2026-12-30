@@ -62,7 +62,9 @@ export async function hoverWhenStill(el: Element): Promise<void> {
 /**
  * Hovers a session row and clicks one of its hover-revealed buttons (pin, split, remove, note).
  * Hover, see the button, click: all three again if the row moved or re-rendered in between, which
- * hides the button until the pointer moves again. A button that never shows still fails.
+ * hides the button until the pointer moves again. A button that never shows still fails. A press
+ * that got through is never made twice: on a slow machine the click can run out of time after the
+ * button took it, and what it opened then covers the row.
  */
 export async function clickRowAction(title: string, testId: string): Promise<void> {
   for (let attempt = 1; ; attempt++) {
@@ -70,13 +72,19 @@ export async function clickRowAction(title: string, testId: string): Promise<voi
     const wrap = row.closest<HTMLElement>('.session-row-wrap') ?? row
     const button = wrap.querySelector(`[data-testid="${testId}"]`)
     if (!(button instanceof HTMLElement)) throw new Error(`No ${testId} on the row "${title}"`)
+    let pressed = false
+    const press = (): void => { pressed = true }
+    button.addEventListener('click', press, { once: true, capture: true })
     try {
       await hoverWhenStill(wrap)
       await until(() => button.checkVisibility({ visibilityProperty: true, opacityProperty: true }), 1000)
       await userEvent.click(button, { timeout: 2000 })
       return
     } catch (e) {
+      if (pressed) return
       if (attempt === 4) throw e
+    } finally {
+      button.removeEventListener('click', press, { capture: true })
     }
   }
 }

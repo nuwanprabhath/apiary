@@ -48,9 +48,10 @@ const asked = (): string[] => {
   return sections
 }
 
-/** Main's answer to the first read has to be in before a push can be told apart from it. */
+/** `ready` is also what shows before the store listens, and a push nobody hears is lost: its first read says it does. */
 async function push(fake: FakeApiary, readiness: ProviderReadiness, shown: string): Promise<void> {
-  await until(() => text() === 'ready')
+  await until(() => fake.callsTo('providersState').length === 1)
+  expect(text()).toBe('ready')
   fake.emit('providersChanged', claudeIs(readiness))
   await until(() => text() === shown)
   expect(text()).toBe(shown)
