@@ -29,6 +29,23 @@ describe('messages from outside the popup', () => {
     expect(service.history('regent')).toMatchObject([{ role: 'user', text: 'hi', via: 'slack' }])
   })
 
+  it('sendFrom says when claude is given the message, which another kind of turn holds back', async () => {
+    vi_time(FRIDAY(12))
+    const { service } = build([regent()], { kinds: { turnGuard: true } })
+    service.start()
+    service.note('regent', { text: 'A session finished', label: 'A session finished' })
+    await vi.waitFor(() => { expect(written(0)).toHaveLength(1) })
+    takes(0, 'A session finished')
+    const given = vi.fn()
+    service.sendFrom('regent', { text: 'hi', shown: 'hi', via: 'slack' }, given)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(written(0)).toHaveLength(1)
+    expect(given).not.toHaveBeenCalled()
+    answer(0, 'Noted.')
+    await vi.waitFor(() => { expect(given).toHaveBeenCalledOnce() })
+    expect(written(0).at(-1)).toContain('hi')
+  })
+
   it('a note shows its label as a note and sends its text', async () => {
     vi_time(FRIDAY(12))
     const { service } = build([regent()])

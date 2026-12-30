@@ -112,6 +112,24 @@ describe('approvals', () => {
     expect(w.residentAnswers).toEqual([{ id: 'r1', requestId: 'x1', allow: true }])
   })
 
+  it("a resident's card goes to the thread it was last asked in, not to a newer task's, until that task is done", async () => {
+    const w = await start()
+    const card = async (requestId: string, count: number): Promise<string | null | undefined> => {
+      w.residentRequests('r1', [{ requestId, tool: 'm', summary: 'Send in Slack as you' }])
+      await expect.poll(() => w.posts().length).toBe(count)
+      return w.slack.posts().at(-1)?.thread
+    }
+    w.bridge.tasks.open('200.1', 'a newer task')
+    w.bridge.tasks.addResident('200.1', 'r1')
+    w.bridge.tasks.workingIn('r1', '100.1')
+    expect(await card('x1', 1)).toBe('100.1')
+    await w.say('100.1', 'yes')
+    expect(w.residentAnswers).toEqual([{ id: 'r1', requestId: 'x1', allow: true }])
+    w.bridge.tasks.finish('100.1')
+    expect(await card('x2', 2)).toBe('200.1')
+    w.stop()
+  })
+
   it('a request answered at the desk is removed and the thread is told', async () => {
     const w = await start()
     w.emit(permission('s1', 'q1'))

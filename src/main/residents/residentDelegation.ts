@@ -55,6 +55,8 @@ export interface OutsideDeps {
   cycle: (r: Resident, origin: ResidentTurnOrigin) => void
 }
 
+export interface OutsideMessage { text: string; shown: string; via: 'slack' }
+
 /** A note to a resident: `text` for claude, `label` for the chat; `origin` defaults to `note`; `relisted` as in `SendShape`. */
 export interface NoteInput { text: string; label: string; origin?: 'note' | 'slack'; relisted?: true }
 
@@ -65,13 +67,14 @@ export interface NoteInput { text: string; label: string; origin?: 'note' | 'sla
 export class ResidentOutside {
   constructor(private readonly deps: OutsideDeps) {}
 
-  /** claude is sent `text`; the chat shows `shown` as the person's, marked `via`. Not held back by duty, usage or a running turn. */
-  sendFrom(id: string, o: { text: string; shown: string; via: 'slack' }): void {
+  /** claude is sent `text`; the chat shows `shown` as the person's, marked `via`. Not held back by duty or usage. `onGiven` runs once claude has it, which a running turn of another class delays; never when it will not. */
+  sendFrom(id: string, o: OutsideMessage, onGiven?: () => void): void {
     const r = this.deps.require(id)
     requireWorking(r)
     if (o.text.trim() === '' || o.text.length > TEXT_MAX || o.shown.trim() === '') throw new Error(`A message is 1 to ${String(TEXT_MAX)} characters`)
     r.turnSeq = this.deps.nextSeq()
-    fireAndForget(r.chat.send(o.text, null, { shown: o.shown, via: o.via, origin: o.via }), 'residents')
+    const sent = r.chat.send(o.text, null, { shown: o.shown, via: o.via, origin: o.via })
+    fireAndForget(sent.then((given) => { if (given) onGiven?.() }), 'residents')
   }
 
   /**

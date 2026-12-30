@@ -72,7 +72,8 @@ describe('Slack to a session through Regent', () => {
     const turnListeners = new Set<(e: { residentId: string; text: string; origin: string }) => void>()
     const residents = {
       names: () => [{ id: 'regent', name: 'Regent', kindId: REGENT_KIND, state: 'idle', setupNeeded: null }],
-      sendFrom: (_id: string, o: { text: string }) => {
+      sendFrom: (_id: string, o: { text: string }, onGiven: () => void) => {
+        onGiven()
         const thread = /^\[Slack task (\S+?)[\],]/.exec(o.text)?.[1] ?? ''
         const folder = controls?.drive.folders().find((f) => f.name === basename(workdir))
         void controls?.drive.start(folder?.id ?? '', 'build the thing', null, thread).then(async () => {

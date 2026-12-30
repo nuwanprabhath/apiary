@@ -44,6 +44,8 @@ async function world(o: { regent?: boolean; sendThrows?: string; recordFile?: st
     onEvent: (l: (e: SessionEvent) => void) => { driverListeners.add(l); return () => { driverListeners.delete(l) } },
   }
   const holds: string[] = []
+  /** While on, Regent's claude is given no message: another turn runs. */
+  const holding: { on: boolean; given: (() => void)[] } = { on: false, given: [] }
   const names = o.regent === false ? [] : [
     { id: 'r1', name: 'Regent', kindId: REGENT_KIND, state: 'idle', setupNeeded: null },
     { id: 'r2', name: 'MR desk', kindId: 'other', state: 'idle', setupNeeded: null },
@@ -51,7 +53,10 @@ async function world(o: { regent?: boolean; sendThrows?: string; recordFile?: st
   let desk: DeskControls | null = null
   const residents = {
     names: () => names,
-    sendFrom: vi.fn((_id: string, _o: unknown) => { if (o.sendThrows !== undefined) throw new Error(o.sendThrows) }),
+    sendFrom: vi.fn((_id: string, _message: unknown, onGiven: () => void) => {
+      if (o.sendThrows !== undefined) throw new Error(o.sendThrows)
+      if (holding.on) holding.given.push(onGiven); else onGiven()
+    }),
     note: vi.fn(),
     keepAwake: vi.fn((_id: string, reason: string) => { holds.push(reason); return () => { holds.pop() } }),
     onTurnEnded: (l: TurnListener) => { turnListeners.add(l); return () => { turnListeners.delete(l) } },
@@ -69,7 +74,7 @@ async function world(o: { regent?: boolean; sendThrows?: string; recordFile?: st
   const stopBridge = bridge.start()
   await vi.advanceTimersByTimeAsync(1)
   return {
-    slack, bridge, driver, residents, escalations, holds, stop, stopBridge, kept, withheld,
+    slack, bridge, driver, residents, escalations, holds, holding, stop, stopBridge, kept, withheld,
     desk: () => desk as unknown as DeskControls,
     emit: (e: SessionEvent) => { for (const l of driverListeners) l(e) },
     turn: (e: { residentId: string; text: string; origin: string }) => { for (const l of turnListeners) l(e) },
@@ -92,7 +97,7 @@ describe('slackDesk', () => {
     const w = await boot()
     const ts = w.slack.ownerSays('fix the login spec')
     await w.tick(PICK_UP)
-    expect(w.residents.sendFrom).toHaveBeenCalledWith('r1', { text: `[Slack task ${ts}] fix the login spec`, shown: 'fix the login spec', via: 'slack' })
+    expect(w.residents.sendFrom).toHaveBeenCalledWith('r1', { text: `[Slack task ${ts}] fix the login spec`, shown: 'fix the login spec', via: 'slack' }, expect.any(Function))
     expect(w.bridge.tasks.get(ts)?.residents).toContain('r1')
   })
 
@@ -117,7 +122,7 @@ describe('slackDesk', () => {
     await w.tick(PICK_UP)
     w.slack.ownerSays('and also this', { thread: ts })
     await w.tick(PICK_UP)
-    expect(w.residents.sendFrom).toHaveBeenLastCalledWith('r1', { text: `[Slack task ${ts}, reply] and also this`, shown: 'and also this', via: 'slack' })
+    expect(w.residents.sendFrom).toHaveBeenLastCalledWith('r1', { text: `[Slack task ${ts}, reply] and also this`, shown: 'and also this', via: 'slack' }, expect.any(Function))
   })
 
   it('a reply that reopens a finished task says so; a reply to an open one does not', async () => {
@@ -126,11 +131,11 @@ describe('slackDesk', () => {
     await w.tick(PICK_UP)
     w.slack.ownerSays('still open', { thread: ts })
     await w.tick(PICK_UP)
-    expect(w.residents.sendFrom).toHaveBeenLastCalledWith('r1', { text: `[Slack task ${ts}, reply] still open`, shown: 'still open', via: 'slack' })
+    expect(w.residents.sendFrom).toHaveBeenLastCalledWith('r1', { text: `[Slack task ${ts}, reply] still open`, shown: 'still open', via: 'slack' }, expect.any(Function))
     await w.bridge.finish(ts)
     w.slack.ownerSays('one more thing', { thread: ts })
     await w.tick(PICK_UP)
-    expect(w.residents.sendFrom).toHaveBeenLastCalledWith('r1', { text: `[Slack task ${ts}, reply (reopened ${ts})] one more thing`, shown: 'one more thing', via: 'slack' })
+    expect(w.residents.sendFrom).toHaveBeenLastCalledWith('r1', { text: `[Slack task ${ts}, reply (reopened ${ts})] one more thing`, shown: 'one more thing', via: 'slack' }, expect.any(Function))
   })
 
   it('a prompt on a driven session with no task reaches Regent as a note with its screen fenced', async () => {
@@ -200,6 +205,25 @@ describe('slackDesk', () => {
     w.turn({ residentId: 'r1', text: 'Nothing much.', origin: 'slack' })
     await w.tick(1)
     expect(w.slack.posts().some((p) => p.thread === ts && p.text.includes('Nothing much.'))).toBe(true)
+  })
+
+  it('a message that waits for the running turn takes over neither its answer nor its approvals', async () => {
+    const w = await boot()
+    const first = w.slack.ownerSays('what is up')
+    await w.tick(PICK_UP)
+    w.holding.on = true
+    const second = w.slack.ownerSays('and something else')
+    await w.tick(PICK_UP)
+    expect(w.bridge.tasks.taskOfResident('r1')?.thread).toBe(first)
+    w.turn({ residentId: 'r1', text: 'Nothing much.', origin: 'slack' })
+    await w.tick(1)
+    expect(w.slack.posts().map((p) => [p.thread, p.text])).toEqual([[first, 'Nothing much.']])
+    for (const given of w.holding.given) given()
+    expect(w.bridge.tasks.taskOfResident('r1')?.thread).toBe(second)
+    w.slack.ownerSays('more on the first', { thread: first })
+    await w.tick(PICK_UP)
+    for (const given of w.holding.given) given()
+    expect(w.bridge.tasks.taskOfResident('r1')?.thread).toBe(first)
   })
 
   it('a Slack turn where Regent posted is not posted again', async () => {
@@ -374,7 +398,7 @@ describe('slackDesk', () => {
     expect(w.bridge.tasks.get(ts)?.state).toBe('open')
     w.slack.ownerSays('thanks, looking', { thread: ts })
     await w.tick(PICK_UP)
-    expect(w.residents.sendFrom).toHaveBeenLastCalledWith('r1', { text: `[Slack task ${ts}, reply] thanks, looking`, shown: 'thanks, looking', via: 'slack' })
+    expect(w.residents.sendFrom).toHaveBeenLastCalledWith('r1', { text: `[Slack task ${ts}, reply] thanks, looking`, shown: 'thanks, looking', via: 'slack' }, expect.any(Function))
   })
 
   it('a session that moves to a new id stays on its task', async () => {

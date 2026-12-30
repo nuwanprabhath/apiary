@@ -51,6 +51,8 @@ const add = (list: string[], id: string): string[] => (list.includes(id) ? list 
 export class SlackTasks {
   private readonly tasks = new Map<string, SlackTask>()
   private readonly listeners = new Set<() => void>()
+  /** The thread each resident was last asked in, by resident id. In memory: a restart ends its turn too. */
+  private readonly askedIn = new Map<string, string>()
 
   constructor(initial: SlackTask[], private readonly persist: (tasks: SlackTask[]) => void, private readonly now: () => number = Date.now) {
     for (const t of initial) this.tasks.set(t.thread, t)
@@ -128,9 +130,13 @@ export class SlackTasks {
     return this.list().find((t) => t.state === 'open' && t.sessions.includes(sessionId)) ?? null
   }
 
-  /** The newest open task `residentId` works for. */
+  /** The resident was given a message of `thread`: what it does and asks from now on is for that task. */
+  workingIn(residentId: string, thread: string): void { this.askedIn.set(residentId, thread) }
+
+  /** The open task `residentId` works for: the one it was last asked in, else the newest. */
   taskOfResident(residentId: string): SlackTask | null {
-    return this.list().find((t) => t.state === 'open' && t.residents.includes(residentId)) ?? null
+    const its = this.list().filter((t) => t.state === 'open' && t.residents.includes(residentId))
+    return its.find((t) => t.thread === this.askedIn.get(residentId)) ?? its[0] ?? null
   }
 
   /** Done; sessions, residents, autoAllow and quiet words cleared. */

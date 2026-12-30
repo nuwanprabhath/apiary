@@ -31,6 +31,17 @@ function attachmentLines(files: readonly SlackAttachment[]): string {
   return `\n\nAttached in Slack (open each with the Read tool; an image shows as a picture):\n${lines.join('\n')}`
 }
 
+interface OwnersMessage { thread: string; text: string; kind: 'task' | 'reply'; files: SlackAttachment[]; reopened?: boolean }
+
+/** The owner's message as Regent reads it, and as the popup shows it. */
+function forRegent(m: OwnersMessage): { text: string; shown: string } {
+  const reply = m.kind === 'task' ? '' : `, reply${m.reopened === true ? ` (reopened ${m.thread})` : ''}`
+  return {
+    text: `[Slack task ${m.thread}${reply}] ${m.text}${attachmentLines(m.files)}`,
+    shown: m.files.length === 0 ? m.text : `${m.text}\n[Attached: ${m.files.map((f) => f.name).join(', ')}]`.trim(),
+  }
+}
+
 /**
  * What Regent reads when a driven session is blocked on a prompt. A task's chat permissions are
  * `approvals.ts`'s; everything else on a driven session is Regent's to answer or to escalate.
@@ -104,7 +115,7 @@ export function slackDesk(parts: DeskParts): () => void {
   const { watches, messages } = parts.record
   const regentId = (): string | null => residents.names().find((n) => n.kindId === REGENT_KIND)?.id ?? null
 
-  /** The thread of the newest message forwarded to Regent, and the threads Regent posted to since. */
+  /** The thread of the newest message Regent's claude was given, and the threads Regent posted to since. */
   let lastThread: string | null = null
   const posted = new Set<string>()
   let starting = 0
@@ -125,17 +136,17 @@ export function slackDesk(parts: DeskParts): () => void {
     }
   }
 
-  const handler = async (m: { thread: string; text: string; kind: 'task' | 'reply'; files: SlackAttachment[]; reopened?: boolean }): Promise<boolean> => {
+  const handler = async (m: OwnersMessage): Promise<boolean> => {
     const id = regentId()
     if (id === null) return false
     tasks.addResident(m.thread, id)
-    lastThread = m.thread
-    posted.delete(m.thread)
-    const said = m.kind === 'task' ? `[Slack task ${m.thread}] ${m.text}` : `[Slack task ${m.thread}, reply${m.reopened === true ? ` (reopened ${m.thread})` : ''}] ${m.text}`
-    const text = `${said}${attachmentLines(m.files)}`
-    const shown = m.files.length === 0 ? m.text : `${m.text}\n[Attached: ${m.files.map((f) => f.name).join(', ')}]`.trim()
     try {
-      residents.sendFrom(id, { text, shown, via: 'slack' })
+      // Not before: one that waits for another turn to end leaves that turn its own thread.
+      residents.sendFrom(id, { ...forRegent(m), via: 'slack' }, () => {
+        lastThread = m.thread
+        posted.delete(m.thread)
+        tasks.workingIn(id, m.thread)
+      })
     } catch (e) {
       await bridge.post(m.thread, errorMessage(e))
     }

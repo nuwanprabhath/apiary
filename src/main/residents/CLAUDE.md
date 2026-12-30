@@ -145,7 +145,7 @@ waiting permission retries a minute later; `setupNeeded` skips a whole cycle. Ea
 ## Driven from outside
 
 `ResidentService` offers what a bridge (Slack) needs, built in `residentDelegation.ts`
-(`ResidentOutside`): `sendFrom` (claude gets `text`, the history shows `shown` with `via`), `note`
+(`ResidentOutside`): `sendFrom` (claude gets `text`, the history shows `shown` with `via`; `onGiven` runs once it has it), `note`
 (history shows a `label` with `note: true`), `keepAwake` (holds stop the 20-minute off-duty idle stop;
 in memory; shown by `apiary_status`), `names`, `ask` and `check`. They are refused only when the resident
 is disabled or its `setup` reports something, never for duty, usage or a running turn.

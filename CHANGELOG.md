@@ -4,6 +4,14 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [2.2.1] - 2026-12-30
+
+### Fixed
+
+- With two Slack tasks open, a request from Regent for your OK could go to the thread of the newer one
+  while you were waiting in the other, where your "allow" then did nothing. It now goes to the thread you last
+  wrote in. A message you send while Regent is busy with something else no longer takes that answer into its own thread.
+
 ## [2.2.0] - 2026-12-30
 
 ### Added

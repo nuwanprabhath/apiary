@@ -24,7 +24,7 @@ import { ticketControl } from './residentTickets'
 import { prepareResident } from './residentPrepare'
 import { ResidentDigest } from './residentDigest'
 import { createResident, type ResidentHost } from './residentCreate'
-import { ResidentOutside, type NoteInput, type ResidentName } from './residentDelegation'
+import { ResidentOutside, type NoteInput, type OutsideMessage, type ResidentName } from './residentDelegation'
 import { Listeners } from './residentListeners'
 import { residentControl } from './residentControl'
 import { isOnDuty } from '@shared/residentSchedule'
@@ -208,7 +208,7 @@ export class ResidentService {
   }
 
   /** A message from outside the popup (see `ResidentOutside`): claude is sent `text`, the chat shows `shown` marked `via`. */
-  sendFrom(id: string, o: { text: string; shown: string; via: 'slack' }): void { this.outside.sendFrom(id, o) }
+  sendFrom(id: string, o: OutsideMessage, onGiven?: () => void): void { this.outside.sendFrom(id, o, onGiven) }
 
   /** Tells the resident something main knows: claude is sent `text`, the chat shows `label` as a chip. */
   note(id: string, o: NoteInput): void { this.outside.note(id, o) }
