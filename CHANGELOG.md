@@ -4,6 +4,17 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [2.2.2] - 2026-12-30
+
+### Changed
+
+- Updated DOMPurify to 3.5.2, and the tools Apiary is built, checked and released with.
+
+### Security
+
+- Apiary's installers are built with tar 8 and node-gyp 13. This fixes 34 advisories against tar 7, and one
+  against minimatch, in the build tools; none of that code is in the app itself.
+
 ## [2.2.1] - 2026-12-30
 
 ### Fixed
