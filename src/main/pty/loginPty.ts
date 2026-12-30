@@ -1,9 +1,9 @@
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
-import * as pty from 'node-pty'
 import { CLAUDE_ENV, type EnvRules } from '../exec/envRules'
 import { loginShellInvocation } from '../exec/loginShell'
 import { log } from '../log/logger'
+import { spawnPty } from './spawnPty'
 
 /** A terminal that is no screen: a sign-in run for a person who is away, read and typed into by Apiary. */
 export interface HeadlessTerminal {
@@ -28,7 +28,7 @@ export const antLoginCommand = (antBin: string): LoginCommand => ({ bin: antBin,
  */
 export function startLoginPty(command: LoginCommand, env: Record<string, string>): HeadlessTerminal {
   const shell = loginShellInvocation(command, { extraEnv: { ...env, BROWSER: 'true' }, envRules: command.envRules })
-  const child = pty.spawn(shell.file, shell.args, { name: 'xterm-256color', cwd: homedir(), cols: 400, rows: 24, env: shell.env })
+  const child = spawnPty(shell.file, shell.args, { name: 'xterm-256color', cwd: homedir(), cols: 400, rows: 24, env: shell.env })
   const program = basename(command.bin)
   log.info('pty', 'a sign-in started', { program, pid: child.pid })
   return {

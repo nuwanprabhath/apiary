@@ -115,6 +115,7 @@ When a check fires, its message names the replacement. The `apiary/*` rules are 
 | Rule | Enforced by | If it fires |
 | --- | --- | --- |
 | Processes start only in `main/exec` | `no-raw-subprocess` | `createExec` (short-lived) or `spawnLoginShell` (long-lived claude/shell) |
+| A terminal starts through `spawnPty`, which hands on what its program printed last: node-pty's own `spawn` lost it on a busy Linux machine, seen for two weeks as flaky tests | `terminal-via-spawn-pty`; `tests/unit/spawnPty.test.ts` | `spawnPty` in `src/main/pty/spawnPty.ts` |
 | Every `claude` Apiary starts runs under its session's account (`CLAUDE_CONFIG_DIR` for an added one, nothing for main) | `tests/unit/architecture/claudeStartsWithAccount.test.ts` | `AccountService.launchEnv(account)`, passed as the pty `env` or `spawnLoginShell`'s `extraEnv` |
 | Every `claude` Apiary starts in a project asks for that project's playbooks (a login is the one exception) | `tests/unit/architecture/claudeStartsWithPlaybooks.test.ts` | call the playbook launch's `prepare` in the function that builds the command, and pass its `extra` on |
 | User text reaches a spawned `claude` after `--` | types: `LoginShellCommand` is `{ bin, flags, positional }` and `loginShellInvocation` inserts the `--`; `tests/unit/loginShell.test.ts` | pass the text as `positional`, fixed options as `flags` |

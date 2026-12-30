@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [2.2.3] - 2026-12-30
+
+### Fixed
+
+- On Linux, a terminal could lose the last lines its program printed when that program ended while the
+  computer was busy. They are now always shown. Signing in from Slack could likewise fail without saying why.
+
 ## [2.2.2] - 2026-12-30
 
 ### Changed

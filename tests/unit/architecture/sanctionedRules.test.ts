@@ -23,6 +23,11 @@ const CASES: Record<string, Case> = {
     allowed: { file: 'src/main/exec/run.ts', code: "import { execFile } from 'node:child_process'\nexecFile('x')" },
     outside: { file: 'src/renderer/x.ts', code: "import { spawn } from 'node:child_process'\nspawn('x')" },
   },
+  'terminal-via-spawn-pty': {
+    bad: { file: 'src/main/pty/ptyManager.ts', code: "import * as pty from 'node-pty'\npty.spawn('sh', [], {})" },
+    allowed: { file: 'src/main/pty/spawnPty.ts', code: "import * as pty from 'node-pty'\npty.spawn('sh', [], {})" },
+    outside: { file: 'src/main/pty/ptyManager.ts', code: "import type * as pty from 'node-pty'\nexport type Child = pty.IPty" },
+  },
   'no-raw-state-write': {
     bad: { file: 'src/main/pets/petStore.ts', code: "import { writeFileSync } from 'node:fs'\nwriteFileSync('a', 'b')" },
     allowed: { file: 'src/main/fs/atomicWrite.ts', code: "import { writeFileSync } from 'node:fs'\nwriteFileSync('a', 'b')" },

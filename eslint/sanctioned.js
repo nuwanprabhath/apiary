@@ -49,6 +49,15 @@ export const SANCTIONED = [
       'They own the timeout, the `error` listener, process-group kill and `--` before positional text, which every hand-rolled spawn here has missed at least once.',
   },
   {
+    name: 'terminal-via-spawn-pty',
+    kind: 'syntax',
+    files: MAIN,
+    selectors: ["ImportDeclaration[source.value='node-pty'][importKind!='type']"],
+    allow: ['src/main/pty/spawnPty.ts'],
+    description: 'A terminal starts through spawnPty.',
+    message: 'Start a terminal with `spawnPty` (src/main/pty/spawnPty.ts): node-pty\'s own `spawn` loses what a program prints as it ends, on a busy Linux machine.',
+  },
+  {
     name: 'missing-program-by-exit',
     kind: 'syntax',
     files: MAIN,

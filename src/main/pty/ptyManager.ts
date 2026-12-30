@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import * as pty from 'node-pty'
+import type * as pty from 'node-pty'
 import { ignoreErrors } from '@shared/ignoreErrors'
 import { CLAUDE_ENV, type EnvRules } from '../exec/envRules'
 import { loginShellInvocation, type LoginShellCommand } from '../exec/loginShell'
@@ -11,6 +11,7 @@ import { within } from '@shared/within'
 import { ScreenBuffers, type ScreenSnapshot } from './screen'
 import { strippedMarkers } from '../exec/childEnv'
 import { REPLY_WINDOW_MS, asksTerminal, isTerminalReply } from './terminalReplies'
+import { spawnPty } from './spawnPty'
 import { linkHelperEnv, takeLinks, type LinkHelper } from './linkHelper'
 
 export type { LinkHelper }
@@ -206,7 +207,7 @@ export class PtyManager {
     const owner = opts.owner ?? { kind: 'terminal', ref: opts.id }
     const { provider, envRules } = opts.provider !== undefined ? opts : opts.tui === true ? CLAUDES_OWN : NOBODYS
     const shell = this.isolation.launch(loginShellInvocation(opts.command, { extraEnv, envRules }), owner)
-    const child = pty.spawn(shell.file, shell.args, {
+    const child = spawnPty(shell.file, shell.args, {
       name: 'xterm-256color',
       cwd: opts.cwd,
       cols: opts.cols ?? 80,
