@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [2.1.5] - 2026-12-30
+
+### Fixed
+
+- Regent can look up a GitLab project by name and read a project's own details. Both were refused, so it
+  could not check a project it had only heard of. A runner token or a mirror's address in the answer is hidden.
+
 ## [2.1.4] - 2026-12-27
 
 ### Changed

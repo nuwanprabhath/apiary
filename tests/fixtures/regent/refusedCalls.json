@@ -389,5 +389,25 @@
     "at": "2026-12-18",
     "verdict": "accept",
     "why": "note_put takes value as well as text."
+  },
+  {
+    "tool": "gitlab_read",
+    "input": {
+      "path": "/projects?search=paratoo-allure-viewer&membership=true"
+    },
+    "refusedWith": "That path is not one gitlab_read may read.",
+    "at": "2026-12-30",
+    "verdict": "accept",
+    "why": "Finding a project by name is a read."
+  },
+  {
+    "tool": "gitlab_read",
+    "input": {
+      "path": "/projects/ternandsparrow%2Fparatoo-allure-viewer"
+    },
+    "refusedWith": "That path is not one gitlab_read may read.",
+    "at": "2026-12-30",
+    "verdict": "accept",
+    "why": "A project's own details are a read; its runner token is hidden."
   }
 ]

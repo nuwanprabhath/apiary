@@ -12,6 +12,8 @@ export interface GitlabReadRequest extends AnswerPart { path: string }
 
 /** What `gitlab_read` reads (GET only), which the queue that runs it accepts too: one list, so neither offers what the other refuses. */
 export const GITLAB_READ_SHAPES: readonly string[] = [
+  '/projects',
+  `/projects/${SEG}`,
   `/projects/${SEG}/${AREAS}(?:/(?!${SHUT}(?:/|\\?|$))[A-Za-z0-9_.%~-]+)*`,
   `/projects/${SEG}/runners`,
   '/runners/\\d+(?:/jobs)?',
@@ -19,6 +21,8 @@ export const GITLAB_READ_SHAPES: readonly string[] = [
 
 /** What the tool's description and a refusal show: every area once, and the reads whose answer needs a word. */
 export const GITLAB_READ_EXAMPLES: readonly string[] = [
+  '/projects?search=name&membership=true&simple=true (find a project)',
+  '/projects/group%2Fproject (its settings and default branch)',
   '/projects/group%2Fproject/pipelines?ref=main&per_page=5',
   '/projects/group%2Fproject/pipelines/123 (a failed one says why GitLab rejected it, in error_messages)',
   '/projects/group%2Fproject/pipelines/123/jobs (or /bridges, /test_report_summary)',

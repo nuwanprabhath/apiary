@@ -141,6 +141,10 @@ describe('gitlab_read normalises the path', () => {
     ['https://gitlab.com/api/v4/projects/ternandsparrow/paratoo-fdcp/merge_requests/1934', `${P}/merge_requests/1934`],
     ['/api/v4/projects/a/b/c/merge_requests?state=opened', '/projects/a%2Fb%2Fc/merge_requests?state=opened'],
     [`${P}/pipelines/99`, `${P}/pipelines/99`],
+    ['/projects?search=paratoo-allure-viewer&membership=true', '/projects?search=paratoo-allure-viewer&membership=true'],
+    ['/projects/ternandsparrow%2Fparatoo-allure-viewer', '/projects/ternandsparrow%2Fparatoo-allure-viewer'],
+    ['projects/ternandsparrow/paratoo-allure-viewer', '/projects/ternandsparrow%2Fparatoo-allure-viewer'],
+    ['/projects/20904682', '/projects/20904682'],
     [`${P}/merge_requests/5/pipelines`, `${P}/merge_requests/5/pipelines`],
     [`${P}/issues/12`, `${P}/issues/12`],
     [`${P}/jobs/8/trace`, `${P}/jobs/8/trace`],
@@ -199,7 +203,7 @@ describe('gitlab_read normalises the path', () => {
   })
   it('never reads what can hold a secret, an archive, or a path that climbs out', async () => {
     reads.length = 0
-    for (const path of ['', '/variables', '/variables/KEY', '/hooks', '/hooks/1', '/deploy_keys', '/deploy_tokens', '/access_tokens', '/triggers', '/integrations', '/services', '/secure_files', '/remote_mirrors', '/export', '/members', '/terraform/state/x',
+    for (const path of ['/variables', '/variables/KEY', '/hooks', '/hooks/1', '/deploy_keys', '/deploy_tokens', '/access_tokens', '/triggers', '/integrations', '/services', '/secure_files', '/remote_mirrors', '/export', '/members', '/terraform/state/x',
       '/pipelines/5/variables', '/pipelines/5/variables?per_page=1', '/pipeline_schedules/7/variables', '/jobs/9/artifacts', '/jobs/9/artifacts/a.txt', '/jobs/artifacts/main/download', '/repository/archive', '/repository/archive.zip?sha=main', '/issues/../variables', '/issues/%2e%2e/variables', '/issues//variables']) {
       expect((await call(readTool, { path: P + path })).isError).toBe(true)
     }

@@ -76,7 +76,7 @@ describe('GlabQueue', () => {
   })
   it('get refuses a path outside the allowlist, method tricks and path climbing', async () => {
     const h = harness()
-    const bad = ['/projects/1', '/user', '/projects/1/pipelines/2/retry', '/projects/1/jobs/2 -X POST', '/projects/1/jobs/2?x=1 --method DELETE', '/projects/1/jobs/2 --field a=b', '/projects/1/jobs/../../user', '/projects/1/jobs/%2e%2E/x', '/projects/%2E%2e/jobs/2', '/projects/g/p/runners', '/projects/g%2F../runners', '/projects/%252e%252e/runners', '/projects/g%2Fp%2F/runners', '/projects/g%20p/runners']
+    const bad = ['/projects/', '/projects/1/variables', '/user', '/projects/1/pipelines/2/retry', '/projects/1/jobs/2 -X POST', '/projects/1/jobs/2?x=1 --method DELETE', '/projects/1/jobs/2 --field a=b', '/projects/1/jobs/../../user', '/projects/1/jobs/%2e%2E/x', '/projects/%2E%2e/jobs/2', '/projects/g/p/runners', '/projects/g%2F../runners', '/projects/%252e%252e/runners', '/projects/g%2Fp%2F/runners', '/projects/g%20p/runners']
     for (const path of bad) {
       await expect(h.queue.get(path)).rejects.toThrow(/refused/)
       await expect(h.queue.agentGet(path)).rejects.toThrow(/refused/)

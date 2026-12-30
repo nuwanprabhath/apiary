@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GitlabReadRequest } from '@shared/gitlabReads'
-import { gitlabAnswer } from '../../../src/main/proactive/gitlabAnswer'
+import { gitlabAnswer, hideSecrets } from '../../../src/main/proactive/gitlabAnswer'
 
 const read = (answer: unknown, part: Partial<GitlabReadRequest>): string =>
   gitlabAnswer(answer, { path: '/x', fromLine: null, search: null, fields: null, maxChars: null, ...part }, false)
@@ -93,5 +93,19 @@ describe('reading part of a long GitLab answer', () => {
   it('searches a list entry by entry, after the keys were picked', () => {
     const jobs = [{ id: 1, name: 'lint', user: 'long' }, { id: 2, name: 'cypress 4', user: 'long' }]
     expect(read(jobs, { fields: ['id', 'name'], search: 'cypress' })).toContain('2: {"id":2,"name":"cypress 4"}')
+  })
+})
+
+describe('what an answer never shows', () => {
+  it("hides a project's runner token and mirror address, and the values of CI variables, wherever they stand", () => {
+    const project = { id: 7, default_branch: 'main', runners_token: 'GR1348941abc', import_url: 'https://bot:pw@example.com/a.git' }
+    const read = { projects: [project], variables: [{ key: 'KEY', value: 'v' }] }
+    expect(hideSecrets(read)).toEqual({
+      projects: [{ id: 7, default_branch: 'main', runners_token: '(hidden)', import_url: '(hidden)' }],
+      variables: [{ key: 'KEY', value: '(hidden)' }],
+    })
+  })
+  it('leaves an empty one as it is, so "not a mirror" can still be read', () => {
+    expect(hideSecrets({ import_url: null, name: 'p' })).toEqual({ import_url: null, name: 'p' })
   })
 })

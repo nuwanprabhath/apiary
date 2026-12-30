@@ -11,7 +11,7 @@ import type { Engine } from '../proactive/engine'
 import type { Executor } from '../proactive/executor'
 import { allows, groupOf } from '../proactive/gate'
 import { gateAndConsume } from '../proactive/gateKeeper'
-import { gitlabAnswer, hideVariableValues } from '../proactive/gitlabAnswer'
+import { gitlabAnswer, hideSecrets } from '../proactive/gitlabAnswer'
 import type { GlabQueue } from '../proactive/glabQueue'
 import type { GoalBoardImpl } from '../proactive/goals'
 import { inWindow, localDate } from '../proactive/hours'
@@ -189,7 +189,7 @@ export function proactiveControl(d: ControlDeps): ProactiveControlParts {
       if (!isPersonsTurn(origin) && !d.watchingConsented()) throw new Error('GitLab watching has no consent in Settings → Privacy, so nothing was read.')
       const read = await d.queue.agentGet(ask.path, { whole: ask.fromLine !== null || ask.search !== null })
       // Text as it is (JSON would escape every newline): a job trace's end holds the failure, a file reads from its start.
-      return gitlabAnswer(typeof read === 'string' ? read : hideVariableValues(localizeTimes(read)), ask, isGitlabTraceRead(ask.path))
+      return gitlabAnswer(typeof read === 'string' ? read : hideSecrets(localizeTimes(read)), ask, isGitlabTraceRead(ask.path))
     },
     statusCommand: async (name, part, origin) => (!isPersonsTurn(origin) && !d.consented() ? fail(NO_CONSENT_SENTENCE) : runStatusCommand(name, part)),
     goals: d.goals,

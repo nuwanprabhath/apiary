@@ -21,10 +21,10 @@ export function normaliseReadPath(raw: string): string {
   const [pathPart = '', ...q] = p.split('?')
   const query = q.length === 0 ? '' : `?${q.join('?').replace(/[/:+[\]@]/g, (c) => QUERY_ENCODE[c] ?? c)}`
   const parts = pathPart.split('/')
-  if (parts[1] === 'projects' && parts.length > 2) {
+  // A numeric id or an encoded path is whole already: what follows it is never part of the project's name.
+  if (parts[1] === 'projects' && parts.length > 2 && !/^\d+$|%2f/i.test(parts[2] ?? '')) {
     let end = 3
     while (end < parts.length && !RESOURCE.test(parts[end] ?? '')) end++
-    // Only a raw group/sub/project (more than one piece) is joined; a numeric id or an encoded one is one piece.
     if (end > 3) parts.splice(2, end - 2, parts.slice(2, end).join('%2F'))
   }
   return `${parts.join('/')}${query}`
