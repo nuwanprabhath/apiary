@@ -10,7 +10,7 @@
  *                                                    for an agent: waits its turn, so that few heavy checks run at once
  */
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { cpus, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -156,6 +156,9 @@ export function takeTurn(dir, pid, most = HEAVY_AT_ONCE) {
     } catch { /* Nobody holds it. */ }
     try {
       writeFileSync(turn, String(pid), { flag: 'wx' })
+      // Its age is read against this process's clock, which may differ from the file system's.
+      const taken = new Date()
+      utimesSync(turn, taken, taken)
       return turn
     } catch { /* Taken. */ }
   }

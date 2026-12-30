@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { takeTurn, verdict, type RoomSample } from '../../scripts/agents/room.mjs'
 
 const EASY: RoomSample = { cpu: 45, freeMemory: 60, pressure: 1, swapOutMb: 0, diskGb: 25 }
@@ -56,7 +56,7 @@ describe('turns for heavy checks', () => {
   const DEAD = 2 ** 30
   let dir = ''
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'agent-turns-')) })
-  afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
+  afterEach(() => { vi.useRealTimers(); rmSync(dir, { recursive: true, force: true }) })
 
   it('are given to two at a time, and one given back is there for the next', () => {
     const [first, second] = [takeTurn(dir, process.pid), takeTurn(dir, process.pid)]
@@ -65,6 +65,12 @@ describe('turns for heavy checks', () => {
     rmSync(second ?? '')
     expect(takeTurn(dir, process.pid)).toBe(second)
     expect(readdirSync(dir)).toHaveLength(2)
+  })
+
+  it('are timed by one clock, so one that differs from the file system\'s ends none early', () => {
+    vi.useFakeTimers({ now: Date.now() + 3 * 24 * 60 * 60_000, toFake: ['Date'] })
+    expect(takeTurn(dir, process.pid, 1)).not.toBeNull()
+    expect(takeTurn(dir, process.pid, 1)).toBeNull()
   })
 
   it('do not stay with a check that died or hangs', () => {
