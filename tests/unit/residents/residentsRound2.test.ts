@@ -37,6 +37,26 @@ describe('a permission request summary', () => {
   })
 })
 
+describe('the card for a Slack message in the person\'s name', () => {
+  const SCHEDULE = 'mcp__plugin_slack_slack__slack_schedule_message'
+  const nine = new Date(2027, 0, 4, 9, 0).getTime()
+  it('says who, when in local time, and the words', () => {
+    const said = permissionSummary(SCHEDULE, { channel_id: 'U012TOM', post_at: nine / 1000, message: 'Hi Tom,\n\nthe build is ready.' })
+    expect(said).toMatch(/^Send in Slack as you to U012TOM, at 2027-01-04 09:00 .* Mon: Hi Tom, the build is ready\.$/)
+    expect(permissionSummary(SCHEDULE, { channel_id: 'U012TOM', post_at: String(nine / 1000), message: 'x' })).toContain('at 2027-01-04 09:00')
+    expect(permissionSummary('mcp__claude_ai_Slack__slack_send_message', { channel_id: 'C1', message: 'x' })).toBe('Send in Slack as you to C1, now: x')
+  })
+  it('never guesses a time it cannot read, and names the tool when the call says too little', () => {
+    for (const post_at of [undefined, 'soon', 1e20]) expect(permissionSummary(SCHEDULE, { channel_id: 'U1', post_at, message: 'x' })).toContain('at a time Apiary cannot read')
+    expect(permissionSummary(SCHEDULE, { text: 'x' })).toBe(SCHEDULE)
+  })
+  it('shows a long message for longer than a command, and says that it was cut', () => {
+    const said = permissionSummary(SCHEDULE, { channel_id: 'U1', post_at: nine / 1000, message: 'y'.repeat(2000) })
+    expect(said).toHaveLength(600)
+    expect(said.endsWith('…')).toBe(true)
+  })
+})
+
 describe('quick-action argv placeholders', () => {
   const ctx = { options: { project: 'grp/app', blank: '  ' }, bins: { mra: () => ['python3', '/res/mra'] } }
 

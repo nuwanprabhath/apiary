@@ -44,6 +44,11 @@ records that as a `migrated` consent, once. Messages waiting for your `yes` are 
 - Use one channel per machine (`#mac`, `#work`). Each Apiary reads only its own channel.
 - A top-level message is a task, and its thread is the conversation. Reply in the thread to add to the task.
 - Regent finds a session (or starts one, in a new worktree if none fits), passes your request on and watches it. It posts milestones only: what it chose, that work started, a question, an approval needed, and a summary at the end with the MR link when there is one.
+- Regent can send a message to someone else in your name, now or later: reply `send that to Tom on 4 January at 9 am`
+  in the thread. This uses Claude Code's own Slack plugin or connector (signed in as you), not the bot, so Claude Code on
+  that machine needs one. Slack holds the scheduled message, so it goes out even when Apiary is closed; see, change or
+  cancel it in Slack under **Drafts & sent**, **Scheduled** (Regent cannot). Slack takes 2 minutes to 120 days ahead.
+  Regent sends only when your own message asks for it. A card may ask first, with who, when and the text.
 - When a session asks permission, the thread gets a card. Reply `allow`, `deny` or `allow all`; `allow all` answers that session's later prompts until the task is done. MR approve and publish cards always need their own `allow`.
 - `stop` in a thread interrupts that task's sessions. `status` in the channel lists the tasks. Neither uses a model.
 - Files you attach (a screenshot, a log, a PDF, any kind) reach Regent too: Apiary downloads each with the bot token

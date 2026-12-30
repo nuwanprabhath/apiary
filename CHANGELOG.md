@@ -4,6 +4,21 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] - 2026-12-30
+
+### Added
+
+- Regent can send a message to someone else for you, now or at a set time: answer "send that to Tom on
+  4 January at 9 am" and it goes out in your name through Claude Code's Slack plugin or connector. Slack holds a
+  scheduled message, so it goes out with Apiary closed; change or cancel it in Slack under Drafts & sent.
+- When Regent needs your OK for such a message, the card shows who it is for, the time in your own time
+  zone and the text, instead of the tool's name.
+
+### Security
+
+- Regent can send a Slack message in your name only in a turn your own message started, never because of
+  something it read in a session.
+
 ## [2.1.5] - 2026-12-30
 
 ### Fixed

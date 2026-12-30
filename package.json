@@ -1,6 +1,6 @@
 {
   "name": "apiary",
-  "version": "2.1.5",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "description": "A desktop workspace for coding agents: find, resume and run Claude Code and Google Antigravity sessions side by side, across folders and git worktrees.",

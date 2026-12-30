@@ -11,7 +11,10 @@ const SCRIPT = resolve(__dirname, '../../../resources/residents/regent/turn-guar
 
 /** What runs a command or writes a file. */
 const SHELL_AND_FILES = ['Bash', 'PowerShell', 'Monitor', 'Edit', 'MultiEdit', 'Write', 'NotebookEdit']
+/** What posts to someone else as the person. */
+const SENDS_AS_PERSON = ['mcp__plugin_slack_slack__slack_send_message', 'mcp__plugin_slack_slack__slack_schedule_message', 'mcp__claude_ai_Slack__slack_schedule_message']
 const OTHER_TOOLS = [
+  'mcp__apiary__slack_post', 'mcp__apiary__slack_new_thread', 'mcp__plugin_slack_slack__slack_send_message_draft', 'mcp__plugin_slack_slack__slack_search_users',
   'mcp__apiary__run_status_command', 'mcp__apiary__gitlab_read', 'mcp__apiary__read_session', 'mcp__apiary__start_session', 'mcp__apiary__offer',
   'Read', 'Grep', 'Glob', 'ToolSearch', 'Agent', 'WebFetch', 'SendMessage', 'mcp__claude_ai_Gitlab__create_note',
 ]
@@ -31,9 +34,14 @@ describe('the proactive turn guard', () => {
     expect(hookDecision(o, 'Bash')).toBe('allow')
   })
   for (const o of ['note', 'cycle', 'own']) {
+    it.each(SENDS_AS_PERSON)(`denies %s in a ${o} turn`, (t) => { expect(hookDecision(o, t)).toBe('deny') })
     it.each(SHELL_AND_FILES)(`denies %s in a ${o} turn`, (t) => { expect(hookDecision(o, t)).toBe('deny') })
     it.each(OTHER_TOOLS)(`allows %s in a ${o} turn`, (t) => { expect(hookDecision(o, t)).toBe('allow') })
   }
+  it.each(SENDS_AS_PERSON)("%s sends as the person only in a turn they started", (t) => {
+    for (const o of ['user', 'slack']) expect(hookDecision(o, t)).toBe('allow')
+    expect(hookDecision('proactive', t)).toBe('deny')
+  })
   it('an unreadable origin file counts as proactive (fails closed)', () => {
     expect(hookDecision('garbage', 'Bash')).toBe('deny')
   })

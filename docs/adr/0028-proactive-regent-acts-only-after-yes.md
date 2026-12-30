@@ -39,7 +39,7 @@ it only reads. Enforced by `tests/unit/proactive/statusCommands.test.ts`,
 ## Addendum: turns the person did not start
 
 A note, a cycle and a turn Claude Code opens itself can carry a session's text as their prompt, so the hook
-removes the shell and the file writes there too. The person's own turn keeps both, which holds only if the
+removes the shell and the file writes there too, and Slack messages sent in the person's name. The person's own turn keeps both, which holds only if the
 two never share a turn: Apiary writes a line of another class once the running turn has ended, instead of
 into it. Rejected: closing a shared turn at its strictest origin alone, because the person's message then
 lost its shell whenever a note was running. Enforced by `tests/unit/residents/turnLines.test.ts`,

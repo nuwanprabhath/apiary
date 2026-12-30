@@ -1,5 +1,6 @@
 import { lastPathSegment } from '@shared/text'
 import { isRecord } from '@shared/guards'
+import { agentTime } from '@shared/time'
 
 /** What a resident says it is doing while it streams its answer. */
 export const WRITING = 'Writing'
@@ -89,10 +90,27 @@ export function activityForTool(name: string, input: unknown, titleOf: (sessionI
 }
 
 const SUMMARY_MAX = 120
+/** A message in the person's name is shown for longer: they agree to its words. */
+const MESSAGE_SUMMARY_MAX = 600
+const SLACK_SEND_RE = /^mcp__.+__slack_(send|schedule)_message$/
 
-/** One line for a tool use waiting on the user: "Run: <command>", "Edit <file name>", or the tool's name. */
+/** "Send in Slack as you to <id>, at <local time>: <text>", or null when it is not that call or says too little. The time is Apiary's reading of the timestamp, so a wrong one shows. */
+function slackSend(tool: string, args: Record<string, unknown>): string | null {
+  const kind = SLACK_SEND_RE.exec(tool)?.[1]
+  if (kind === undefined || typeof args.channel_id !== 'string' || typeof args.message !== 'string') return null
+  const seconds = Number(args.post_at)
+  const known = args.post_at !== undefined && Number.isFinite(seconds) && !Number.isNaN(new Date(seconds * 1000).getTime())
+  const when = kind === 'send' ? 'now' : known ? `at ${agentTime(seconds * 1000)}` : 'at a time Apiary cannot read'
+  return clipLine(`Send in Slack as you to ${args.channel_id}, ${when}: ${args.message.replace(/\s+/g, ' ').trim()}`, MESSAGE_SUMMARY_MAX)
+}
+
+const clipLine = (line: string, max: number): string => (line.length <= max ? line : `${line.slice(0, max - 1)}…`)
+
+/** One line for a tool use waiting on the user: "Run: <command>", "Edit <file name>", a Slack message in their name, or the tool's name. */
 export function permissionSummary(tool: string, input: unknown): string {
   const args = isRecord(input) ? input : {}
+  const message = slackSend(tool, args)
+  if (message !== null) return message
   let line = tool
   if (tool === 'Bash' && typeof args.command === 'string') line = `Run: ${args.command.replace(/\s+/g, ' ').trim()}`
   else if (EDIT_TOOLS.has(tool)) {
@@ -100,7 +118,7 @@ export function permissionSummary(tool: string, input: unknown): string {
     const name = typeof path === 'string' ? lastPathSegment(path) : ''
     line = name === '' ? tool : `Edit ${name}`
   }
-  return line.length <= SUMMARY_MAX ? line : `${line.slice(0, SUMMARY_MAX - 1)}…`
+  return clipLine(line, SUMMARY_MAX)
 }
 
 /** What a resident between turns says while claude's background tasks run: the one task's own words, else how many. */

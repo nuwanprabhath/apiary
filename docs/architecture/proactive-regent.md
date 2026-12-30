@@ -68,7 +68,7 @@ The guard is a mistake-stopper, not an isolation boundary.
 
 `resources/residents/regent/turn-guard.mjs` is a PreToolUse hook that reads the turn's origin file and denies
 everything but Apiary's tools, ToolSearch, Read, Grep and Glob in a proactive turn (and SendMessage back to the session whose message opened it, so a shift's direct message can be acknowledged). In a `note`, `cycle` or `own` turn it denies what runs a command
-or writes a file (Bash, PowerShell, Monitor, Edit, MultiEdit, Write, NotebookEdit) and leaves the rest: text from a session can be
+or writes a file (Bash, PowerShell, Monitor, Edit, MultiEdit, Write, NotebookEdit) or sends a Slack message in the person's name (`slack_send_message`, `slack_schedule_message` of any server), and leaves the rest: text from a session can be
 the prompt there. In the person's own turn (`user`, `slack`) the normal permission prompt decides. `bash-guard.mjs` tokenises a
 Bash command and refuses `git push` and GitLab writes in investigation sessions (their guard writes the origin `investigation`).
 
@@ -79,7 +79,7 @@ join a turn of another class and writes it when that turn ends, the person's fir
 ## What the guards do not cover
 
 - Local changes by an investigation session's shell (`sed -i`, redirects, `rm`, a commit behind a wrapper).
-- Own, cycle and note turns keep every tool but the shell and the file writes: web reads, `SendMessage`,
+- Own, cycle and note turns keep every tool but the shell, the file writes and Slack messages in the person's name: web reads, `SendMessage`,
   agents and the person's own MCP servers. Shadow and off stop only Apiary's write tools in them.
 - A program Regent is allowed to run that does something else on its own, a tool Claude Code adds
   later that the hook does not name, or anything when Claude Code does not run the hook (the hook

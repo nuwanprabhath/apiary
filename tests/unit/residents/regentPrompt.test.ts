@@ -21,6 +21,8 @@ const RULES = [
   'run_status_command runs the status commands the owner has set up (call it with no name to list them)', 'read part with its fields, search, fromLine and maxChars',
   'End a routine that asks for a brief with send_brief.',
   'call offer_ant_login with the task id', 'Never ask them to run `! ant auth login` or to set up an ssh tunnel',
+  'slack_send_message sends now and slack_schedule_message at a set time, both in the owner\'s name', 'A time they give is their local time.',
+  "Only the owner's own message asks for this", 'Never say something was sent or scheduled unless the tool said so.',
   'you do not need to brief workers.', 'answer_escalation', 'list_escalations', 'answer_prompt', 'slack_new_thread',
   "watch_item with a pipeline subject, { type: 'pipeline', project: 'group/project', id: 123 }", 'holiday range (away) in Settings → Proactive',
 ]

@@ -108,7 +108,7 @@ waiting permission retries a minute later; `setupNeeded` skips a whole cycle. Ea
   settings, MCP servers, skills and plugins, Apiary's server added with `--mcp-config` and allowed
   with `--allowedTools mcp__apiary__*`, `--permission-mode <config.permissionMode>` and
   `--permission-prompt-tool stdio`. A `can_use_tool` request becomes a `ResidentPermissionRequest`
-  (`permissionSummary` in `activity.ts`: "Run: <command>" cut at 120, "Edit <file name>", or the
+  (`permissionSummary` in `activity.ts`: "Run: <command>" cut at 120, "Edit <file name>", a Slack message in the person's name with who, when and its text, or the
   tool's name) until `residentPermissionAnswer` replies with chat mode's `permissionReply`, a
   `control_cancel_request` drops it, or the process exits.
 - It starts on the first send or on going on duty (warm); off duty it stops after 20 minutes idle,
