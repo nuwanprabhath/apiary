@@ -8,7 +8,7 @@ import { isPlainExit, refusalReason, refusalWording } from '../residents/toolRef
 import type { DeskParts } from './deskPiece'
 
 const WATCH_EVERY_MS = 15 * 60_000
-/** On duty this long (off-duty hours not counted) with no finished turn means Regent is stuck or cannot start: its cycle alone ends a turn every hour at most. */
+/** On duty with work this long and no finished turn means Regent is stuck or cannot start. Hours with nothing to do never count: Regent takes a turn only when something comes in. */
 export const SILENT_AFTER_MS = 6 * 3_600_000
 /** A day's cap on the watch's own posts, so a Regent failing in many ways cannot flood the channel. */
 export const WATCH_POSTS_PER_DAY = 6
@@ -20,8 +20,8 @@ const code = (text: string): string => `\`${text.replace(/`/g, "'")}\``
  * While the person is on holiday, Apiary watches Regent for them, since Regent is their only link and
  * cannot report its own failures: a kind of refused or failed tool call it did not put right in the
  * same turn (not a command's own exit code, nor the turn guard at work), a setup problem (node
- * missing, signed out), or no finished turn for hours on duty each become one line in the owner's
- * Slack channel. Each problem is said once per Apiary run, at most `WATCH_POSTS_PER_DAY` a day.
+ * missing, signed out), or work for hours on duty with no finished turn each become one line in the
+ * owner's Slack channel. Each problem is said once per Apiary run, at most `WATCH_POSTS_PER_DAY` a day.
  */
 export function regentWatchWith(clock: { now: () => number; everyMs: number }) {
   return (parts: DeskParts): (() => void) => {
@@ -59,10 +59,10 @@ export function regentWatchWith(clock: { now: () => number; everyMs: number }) {
       const r = regent()
       if (r === undefined) return
       if (r.setupNeeded !== null) say(`setup\n${r.setupNeeded}`, `it cannot work: ${code(r.setupNeeded)}.`)
-      if (!r.onDuty) { lastTurnAt = clock.now(); return }
+      if (!r.onDuty || !r.busy) { lastTurnAt = clock.now(); return }
       const silentFor = clock.now() - lastTurnAt
-      if (r.state !== 'asleep' && r.setupNeeded === null && silentFor >= SILENT_AFTER_MS) {
-        say(`silent\n${String(lastTurnAt)}`, `it has not finished a turn for ${String(Math.floor(silentFor / 3_600_000))} hours while on duty. It may be stuck or unable to start.`)
+      if (r.setupNeeded === null && silentFor >= SILENT_AFTER_MS) {
+        say(`silent\n${String(lastTurnAt)}`, `it has had work for ${String(Math.floor(silentFor / 3_600_000))} hours without finishing a turn. It may be stuck or unable to start.`)
       }
     }
     const timer = setInterval(check, clock.everyMs)

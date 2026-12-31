@@ -204,6 +204,20 @@ describe('one resident asking another', () => {
     expect(service.names().map((n) => n.name)).toEqual(['Regent', 'MR desk'])
   })
 
+  it('names says who is busy: a resident with a turn, not one with nothing to do, until its turn ends', async () => {
+    vi_time(FRIDAY(12))
+    const { service } = both()
+    service.start()
+    const busy = (): boolean[] => service.names().map((n) => n.busy)
+    expect(busy()).toEqual([false, false])
+    await service.send('regent', 'hi')
+    await vi.waitFor(() => { expect(busy()).toEqual([true, false]) })
+    const asked = (): number => children.findIndex((c) => c.written.some((l) => l.includes('"hi"')))
+    await vi.waitFor(() => { expect(asked()).not.toBe(-1) })
+    answer(asked(), 'Hello.')
+    await vi.waitFor(() => { expect(busy()).toEqual([false, false]) })
+  })
+
   it('check runs the other resident\'s cycle off duty', async () => {
     vi_time(SAT(23))
     const { service } = both()

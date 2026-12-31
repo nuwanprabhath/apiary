@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [2.2.4] - 2026-12-31
+
+### Fixed
+
+- While you were on holiday, Apiary could say in Slack that Regent "has not finished a turn for 6 hours" and may be
+  stuck, when nothing had come in for it to do. It now counts only the time Regent has work it has not finished.
+
 ## [2.2.3] - 2026-12-30
 
 ### Fixed

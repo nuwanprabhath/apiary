@@ -98,7 +98,7 @@ describe('Apiary watches Regent while the person is on holiday', () => {
     stop()
   })
 
-  it('says a setup problem once, and a Regent with no finished turn for hours on duty, until a turn ends', async () => {
+  it('says a setup problem once, and a Regent that has had work for hours without finishing a turn, until a turn ends', async () => {
     const w = await deskWorld()
     w.away.holiday = true
     const stop = watch(w.parts)
@@ -106,16 +106,33 @@ describe('Apiary watches Regent while the person is on holiday', () => {
     vi.advanceTimersByTime(EVERY * 3)
     await expect.poll(() => w.slack.posts().map((p) => p.text)).toEqual([expect.stringContaining('it cannot work: `node was not found`')])
     w.regent.setupNeeded = null
+    w.regent.busy = true
     now += SILENT_AFTER_MS
     vi.advanceTimersByTime(EVERY * 3)
     await expect.poll(() => w.slack.posts()).toHaveLength(2)
-    expect(w.slack.posts()[1]?.text).toContain('has not finished a turn for 6 hours while on duty')
+    expect(w.slack.posts()[1]?.text).toContain('has had work for 6 hours without finishing a turn')
     w.turnEnded({ residentId: 'r1', text: 'done', origin: 'cycle' })
     vi.advanceTimersByTime(EVERY)
-    w.regent.state = 'asleep'
+    w.regent.busy = false
     now += SILENT_AFTER_MS
     vi.advanceTimersByTime(EVERY)
-    await stays(() => w.slack.posts().length === 2, 150, 'no post for an asleep Regent or after a turn ended')
+    await stays(() => w.slack.posts().length === 2, 150, 'no post once the turn ended')
+    stop()
+  })
+
+  it('says nothing of a quiet day: hours with nothing to do are not silence, and work that then comes is counted from when it came', async () => {
+    const w = await deskWorld()
+    w.away.holiday = true
+    const stop = watch(w.parts)
+    now += SILENT_AFTER_MS * 2
+    vi.advanceTimersByTime(EVERY * 3)
+    w.regent.busy = true
+    now += SILENT_AFTER_MS - EVERY * 10
+    vi.advanceTimersByTime(EVERY * 3)
+    await stays(() => w.slack.posts().length === 0, 150, 'no post for an idle Regent, nor before 6 hours of work')
+    now += EVERY * 10
+    vi.advanceTimersByTime(EVERY)
+    await expect.poll(() => w.slack.posts().map((p) => p.text)).toEqual([expect.stringContaining('has had work for 6 hours without finishing a turn')])
     stop()
   })
 
@@ -123,7 +140,7 @@ describe('Apiary watches Regent while the person is on holiday', () => {
     const w = await deskWorld()
     w.away.holiday = true
     const stop = watch(w.parts)
-    w.regent.state = 'idle'
+    w.regent.busy = true
     w.regent.onDuty = false
     now += SILENT_AFTER_MS * 2
     vi.advanceTimersByTime(EVERY * 3)
@@ -133,7 +150,7 @@ describe('Apiary watches Regent while the person is on holiday', () => {
     await stays(() => w.slack.posts().length === 0, 150, 'no post for a weekend off duty, nor before 6 on-duty hours')
     now += EVERY * 10
     vi.advanceTimersByTime(EVERY)
-    await expect.poll(() => w.slack.posts().map((p) => p.text)).toEqual([expect.stringContaining('has not finished a turn for 6 hours while on duty')])
+    await expect.poll(() => w.slack.posts().map((p) => p.text)).toEqual([expect.stringContaining('has had work for 6 hours without finishing a turn')])
     stop()
   })
 

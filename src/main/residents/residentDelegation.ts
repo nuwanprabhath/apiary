@@ -12,6 +12,8 @@ export interface ResidentName {
   state: ResidentStatus['state']
   /** Inside its schedule now; an open Slack task keeps it `idle` rather than `asleep` off duty, so `state` cannot say this. */
   onDuty: boolean
+  /** A turn runs, or a line waits to open one. */
+  busy: boolean
   setupNeeded: string | null
 }
 
@@ -136,7 +138,7 @@ export class ResidentOutside {
   /** The enabled residents. */
   names(): ResidentName[] {
     return this.deps.all().filter((r) => r.config.enabled)
-      .map((r) => ({ id: r.config.id, name: r.config.name, kindId: r.config.kind, state: this.deps.stateOf(r), onDuty: isOnDuty(r.config.schedule, new Date(this.deps.now())), setupNeeded: r.kind.setup(r.config) }))
+      .map((r) => ({ id: r.config.id, name: r.config.name, kindId: r.config.kind, state: this.deps.stateOf(r), onDuty: isOnDuty(r.config.schedule, new Date(this.deps.now())), busy: r.chat.busy, setupNeeded: r.kind.setup(r.config) }))
   }
 
   /** Sends `text` to the resident called `toName` as a note; its answer is its next turn end. Does not wait. */
