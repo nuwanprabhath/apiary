@@ -74,7 +74,7 @@ export class AgyLab {
     try {
       return await vi.waitFor(async () => {
         const screen = await renderScreen(raw)
-        if (!/trust the contents[\s\S]*Navigate/.test(screen)) throw new Error(`no trust question; the screen:\n${screen}`)
+        if (!/trust the contents[\s\S]*navigate/i.test(screen)) throw new Error(`no trust question; the screen:\n${screen}`)
         return screen
       }, { timeout: 30_000, interval: 250 })
     } finally {
