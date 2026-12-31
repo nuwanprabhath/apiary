@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [2.2.5] - 2026-12-31
+
+### Security
+
+- Updated js-yaml, which Apiary uses to read update files and OpenCode's settings, and ws, which only its tests use.
+  This fixes one advisory against js-yaml and four against ws.
+
 ## [2.2.4] - 2026-12-31
 
 ### Fixed
