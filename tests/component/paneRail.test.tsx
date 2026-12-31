@@ -3,7 +3,7 @@ import { userEvent } from 'vitest/browser'
 import { renderApp } from './renderApp'
 import { settled, until } from './helpers'
 import { openLayout, panes } from './paneFoldSetup'
-import { card, collapse, expandButton, markStatus, openThirds, railButton } from './paneRailSetup'
+import { card, collapse, expandButton, markStatus, renderThirds, railButton } from './paneRailSetup'
 import { must, take } from './must'
 
 /** Collapsing a full-height pane sideways to a thin rail. */
@@ -13,8 +13,8 @@ const widths = (): string => panes().map((p) => width(p).toFixed(1)).join(' ')
 
 describe('collapsing a pane to a rail', () => {
   it('in three columns, the first and third become rails, the middle takes the width, expanding restores it', async () => {
-    await renderApp()
-    const [first, middle, third] = take(await openThirds(), 3)
+    const { columns } = await renderThirds()
+    const [first, middle, third] = take(columns, 3)
     await settled(widths)
     const before = panes().map(width)
 
@@ -39,8 +39,8 @@ describe('collapsing a pane to a rail', () => {
   })
 
   it('a rail entry expands the pane onto that tab', async () => {
-    await renderApp()
-    const [first] = take(await openThirds(), 1)
+    const { columns } = await renderThirds()
+    const [first] = take(columns, 1)
     await collapse(first)
     const entries = [...first.querySelectorAll<HTMLElement>('[data-testid="pane-rail-tab"]')]
     expect(entries).toHaveLength(2)
@@ -51,8 +51,8 @@ describe('collapsing a pane to a rail', () => {
   })
 
   it('the whole rail glows while a session inside works, and needing the person wins', async () => {
-    const { fake } = await renderApp()
-    const [first] = take(await openThirds(), 1)
+    const { fake, columns } = await renderThirds()
+    const [first] = take(columns, 1)
     await collapse(first)
     const keys = [...first.querySelectorAll('[data-testid="pane-rail-tab"]')].map((e) => e.getAttribute('data-key')!)
     await until(() => { markStatus(fake, must(keys[0]), 'running'); return card(first).getAttribute('data-glow') === 'running' })

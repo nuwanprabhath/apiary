@@ -1,9 +1,12 @@
-import { page, userEvent, type Locator } from 'vitest/browser'
+import { userEvent } from 'vitest/browser'
 import { THIS_WINDOW } from '../contract/world'
 import type { FakeApiary } from './fakeApiary'
 import { until } from './helpers'
-import { openLayout, panes } from './paneFoldSetup'
-import { must } from './must'
+import { panes } from './paneFoldSetup'
+import type { Rendered } from './renderApp'
+import { paneOf, renderRestored } from './restored'
+import type { SessionId } from '@shared/domain/ids'
+import { STANDARD_SESSIONS } from '../fixtures/standard'
 
 export const TITLES = ['Fix CSV export bug', 'Add worktree switcher', 'Repo root session', 'Worktree session']
 
@@ -17,20 +20,21 @@ export function expandButton(pane: Element): HTMLElement | null {
 
 export const card = (pane: Element): HTMLElement => pane.querySelector<HTMLElement>('[data-testid="session-card"]')!
 
-/** The first tab the waiting pane `index` offers. Found inside its pane: an element is clicked by its place among the
- *  buttons of its name, which moves when the sidebar's Active section appears. */
-export const fillerTab = (index: number): Locator => page.getByTestId('session-column').nth(index).getByTestId('pane-filler-tab').first()
+const { csv, switcher, repoRoot, worktree } = STANDARD_SESSIONS
 
-/** Three columns, every one holding a session: the first keeps two tabs, the others take one each
- *  from the waiting panes' "move here" list. */
-export async function openThirds(titles: string[] = TITLES): Promise<HTMLElement[]> {
-  await openLayout('thirds-h', titles)
-  for (const index of [1, 2]) {
-    await userEvent.click(fillerTab(index))
-    await until(() => must(panes()[index]).getAttribute('data-placeholder') === 'false')
-  }
-  return panes()
+/** Columns side by side, each holding these sessions. */
+async function renderColumns(preset: string, held: Record<string, readonly SessionId[]>): Promise<Rendered & { columns: HTMLElement[] }> {
+  const wanted = Object.entries(held)
+  const { fake } = await renderRestored({ preset, panes: wanted.map(([id, keys]) => paneOf(id, keys)) })
+  await until(() => panes().length === wanted.length && panes().every((p) => p.getAttribute('data-placeholder') === 'false'))
+  return { fake, columns: panes() }
 }
+
+/** Two columns, the first with three tabs. */
+export const renderHalves = () => renderColumns('halves-h', { left: [switcher.id, repoRoot.id, worktree.id], right: [csv.id] })
+
+/** Three columns, the first with two tabs. */
+export const renderThirds = () => renderColumns('thirds-h', { left: [repoRoot.id, worktree.id], right: [csv.id], third: [switcher.id] })
 
 export async function collapse(pane: HTMLElement): Promise<void> {
   await userEvent.click(railButton(pane)!)

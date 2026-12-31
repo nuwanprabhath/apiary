@@ -139,7 +139,8 @@ export const PROBE_CASES: readonly ConformanceCase[] = [
         expect(await ipc(world).discovered()).toContainEqual(expect.objectContaining({ sessionId: id, provider: kit.id, title: 'Nest plans', imported: false }))
         await ipc(world).importSessions([id])
         expect(await readsOf(world, id)).toBe('Where do herons nest?\nIn tall trees.')
-        await expect.poll(() => world.c.service.searchSessions('tall trees')).toEqual([id])
+        // A session's index is brought up to date at most every 5 s, so text loaded right after a pass waits for the next.
+        await expect.poll(() => world.c.service.searchSessions('tall trees'), { timeout: 12_000 }).toEqual([id])
         await world.c.chat.start(id, { takeOver: false })
         await say(world, id, 'And owls?')
         expect(received(fake, 'open').at(-1)).toEqual({ kind: 'open', conversation: nativeOf(world, id), fresh: false })

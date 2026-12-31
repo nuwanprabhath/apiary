@@ -48,11 +48,12 @@ async function atWork(stage: Stage) {
   world.c.chat.send(id, 'And then rest')
   // Behind it in Apiary, or in the program itself.
   await expect.poll(() => JSON.stringify([chatOf(world, id).queued, chatOf(world, id).live])).toContain('And then rest')
-  const seen = () => ({ chat: chatOf(world, id), info: infoOf(stage), later: world.c.schedules.service.state(id).messages, started: starts(fake).length })
+  // `seq` counts what the program said, and it may still be answering what Apiary asked as the chat began.
+  const seen = () => ({ chat: { ...chatOf(world, id), seq: null }, info: infoOf(stage), later: world.c.schedules.service.state(id).messages, started: starts(fake).length })
   const before = structuredClone(seen())
   return {
     id,
-    /** As it was, to the last field; then its card is answered and all of it is done. */
+    /** As it was, to the last field a person sees; then its card is answered and all of it is done. */
     goesOn: async (): Promise<void> => {
       expect(seen()).toEqual(before)
       world.c.chat.respond(id, card.requestId, { behavior: 'allow' })

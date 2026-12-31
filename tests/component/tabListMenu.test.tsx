@@ -1,7 +1,7 @@
-import { afterEach, describe, it, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import type { PersistedTab, WindowLayoutReport } from '@shared/domain/tabs'
 import { renderApp } from './renderApp'
+import { paneOf, renderRestored } from './restored'
 import { sidebarSession, mouse, until } from './helpers'
 import { must } from './must'
 
@@ -20,17 +20,14 @@ async function openTabs(titles: string[]): Promise<void> {
   await mouse.move(1, 1)
 }
 
-/** A window that starts with `count` tabs, as a restored one does: opening them one by one takes a slow machine a second each. */
+/** A window that starts with `count` tabs. */
 async function restoreTabs(count: number): Promise<void> {
   const sessions = Array.from({ length: count }, (_, i) => ({
     sessionId: `aaaaaaaa-0000-0000-0000-${String(i).padStart(12, '0')}`,
     title: `Extra session ${i + 1}`,
     projectPath: '/fixture/work-a',
   }))
-  const tabs = sessions.map((s): PersistedTab => ({ key: s.sessionId, view: 'transcript', shells: [], activeShell: null }))
-  const restore: WindowLayoutReport = { number: 1, layout: { preset: 'single', panes: [{ id: 'left', tabs, activeTab: must(tabs.at(-1)).key }] }, live: [] }
-  history.replaceState(null, '', `${location.pathname}?${new URLSearchParams({ restore: JSON.stringify(restore) }).toString()}`)
-  await renderApp({ sessions })
+  await renderRestored({ preset: 'single', panes: [paneOf('left', sessions.map((x) => x.sessionId))] }, { sessions })
   await until(() => strip().length === count)
 }
 
@@ -40,8 +37,6 @@ async function openMenu(): Promise<void> {
 }
 
 describe('tab list menu', () => {
-  afterEach(() => { history.replaceState(null, '', location.pathname) })
-
   it('lists every tab of the pane in order with the active one marked', async () => {
     await openTabs(TITLES)
     await openMenu()

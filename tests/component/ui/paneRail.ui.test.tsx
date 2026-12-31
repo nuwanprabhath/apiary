@@ -3,7 +3,7 @@ import { page, userEvent } from 'vitest/browser'
 import { renderApp } from '../renderApp'
 import { until } from '../helpers'
 import { openLayout, panes } from '../paneFoldSetup'
-import { TITLES, card, collapse, fillerTab, markStatus, openThirds } from '../paneRailSetup'
+import { TITLES, card, collapse, markStatus, renderHalves, renderThirds } from '../paneRailSetup'
 import { reviewUi } from './review'
 import { must, take } from '../must'
 
@@ -22,18 +22,10 @@ async function hideSidebar(): Promise<void> {
   await until(() => document.querySelector('[data-testid="sidebar-show"]') !== null)
 }
 
-/** Two columns, the first holding every other session, the second one taken from its list. */
-async function openHalves(): Promise<HTMLElement[]> {
-  await openLayout('halves-h', TITLES)
-  await userEvent.click(fillerTab(1))
-  await until(() => must(panes()[1]).getAttribute('data-placeholder') === 'false')
-  return panes()
-}
-
 describe('UI pane rail', () => {
   it('three columns, first and third collapsed', async () => {
-    await renderApp()
-    const [first, , third] = take(await openThirds(), 3)
+    const { columns } = await renderThirds()
+    const [first, , third] = take(columns, 3)
     await hideSidebar()
     await collapse(first)
     await collapse(third)
@@ -49,8 +41,8 @@ describe('UI pane rail', () => {
   })
 
   it('a rail glowing while a session works', async () => {
-    const { fake } = await renderApp()
-    const [first] = take(await openHalves(), 1)
+    const { fake, columns } = await renderHalves()
+    const [first] = take(columns, 1)
     await hideSidebar()
     await collapse(first)
     // Again on every pass: a resize makes the window report its tabs, which the fake files as stopped.
@@ -60,8 +52,8 @@ describe('UI pane rail', () => {
   })
 
   it('a rail glowing while a session needs the person', async () => {
-    const { fake } = await renderApp()
-    const [first] = take(await openHalves(), 1)
+    const { fake, columns } = await renderHalves()
+    const [first] = take(columns, 1)
     await hideSidebar()
     await collapse(first)
     const open = (): Promise<void> => until(() => {
