@@ -236,9 +236,9 @@ function drawTerminal(resumed) {
     screens: { idle: `${idle}\u001b[${String(box)};3H`, working: screen('working-1'), permission: screen('permission') },
     recorder: {
       ...recorder,
-      // A new terminal makes its conversation with the first message, and never says which it is.
+      // A new terminal makes its conversation with the first message, titled at once (agy 1.6.7, measured), and never says which it is.
       began: (text) => {
-        if (id === null) { id = randomUUID(); keep(id, process.cwd()); heard({ kind: 'open', conversation: id, fresh: true }) }
+        if (id === null) { id = randomUUID(); change(id, process.cwd(), () => ({ title: text })); heard({ kind: 'open', conversation: id, fresh: true }) }
         recorder.began(text)
       },
     },

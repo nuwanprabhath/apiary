@@ -48,6 +48,12 @@ export interface ConversationSyncDeps {
   realFolder: (cwd: string) => string
 }
 
+/**
+ * How long a new terminal has been working when its conversation is looked for before its turn is over.
+ * agy lists one about two seconds after its first message (measured); each look starts its program once.
+ */
+const LOOKS_WHILE_WORKING_MS = [5_000, 15_000, 45_000]
+
 /** A new terminal whose conversation is not known yet; its program does not say which it is on. */
 interface NewTerminal {
   provider: ProviderId
@@ -57,6 +63,8 @@ interface NewTerminal {
   startedAtMs: number
   /** The folder's sessions Apiary knew when it started: none of them is this terminal's. */
   known: ReadonlySet<SessionId>
+  /** The turn it is in, as far as Apiary has seen: since when, and how often it was looked for. Null between turns. */
+  working: { sinceMs: number; looks: number } | null
 }
 
 type Listing = ProviderAdapter & { conversations: NonNullable<ProviderAdapter['conversations']> }
@@ -171,8 +179,21 @@ export class ConversationSync {
     return cwd !== null && this.inTerminal(id, cwd)
   }
 
+  /** Called for as long as a terminal works: finds the conversation of a new one without waiting for a long first turn. */
+  async terminalWorking(ptyId: PtyId): Promise<void> {
+    const terminal = this.unmatched.get(ptyId)
+    if (terminal === undefined) return
+    const working = terminal.working ??= { sinceMs: this.deps.now(), looks: 0 }
+    const due = LOOKS_WHILE_WORKING_MS[working.looks]
+    if (due === undefined || this.deps.now() - working.sinceMs < due) return
+    working.looks += 1
+    await this.settle(ptyId, 'working')
+  }
+
   /** A turn in a terminal is over, or the terminal is: finds the conversation of a new one, and reads what was said when it is on screen. */
   async terminalTurnOver(ptyId: PtyId, key: SessionId, shown: boolean): Promise<void> {
+    const terminal = this.unmatched.get(ptyId)
+    if (terminal !== undefined) terminal.working = null
     await this.settle(ptyId)
     if (shown) await this.loadIfPossible(this.matched.get(ptyId) ?? key)
   }
@@ -222,7 +243,7 @@ export class ConversationSync {
     if (!this.deps.registry.all().filter(listsConversations).some((a) => a.id === provider)) return
     const place = { cwd, folder: this.deps.realFolder(cwd) }
     const known = this.deps.rows.of(provider).filter((s) => this.isIn(s.cwd, place)).map((s) => s.sessionId)
-    this.unmatched.set(ptyId, { provider, ...place, startedAtMs: this.deps.now(), known: new Set(known) })
+    this.unmatched.set(ptyId, { provider, ...place, startedAtMs: this.deps.now(), known: new Set(known), working: null })
   }
 
   /** Before the process of a terminal on a session Apiary named (`ProviderLaunch.newSession`): lists it, with nothing said yet. */
@@ -247,11 +268,17 @@ export class ConversationSync {
       && (surfaces.opening(id) || (!surfaces.chat(id) && !surfaces.terminal(id)))
   }
 
+  /** Another new terminal it cannot be told from: what one of them has just begun would fit both. */
+  private hasTwin(ptyId: PtyId, t: NewTerminal): boolean {
+    return [...this.unmatched].some(([other, o]) => other !== ptyId && o.provider === t.provider && o.folder === t.folder && this.deps.surfaces.alive(other))
+  }
+
   /**
-   * Finds the conversation a new terminal is on: after its first turn, and when it ends. Matched only
-   * when exactly one fits. Answers those that still may be its own, or null when that cannot be told.
+   * Finds the conversation a new terminal is on: during its first turn, after it, and when it ends. Matched
+   * only when exactly one fits, and during a turn only when it has its title (nothing asks for one later) and
+   * no other new terminal may be the one that began it. Answers those that still may be its own, or null when that cannot be told.
    */
-  async settle(ptyId: PtyId): Promise<ReadonlySet<SessionId> | null> {
+  async settle(ptyId: PtyId, turn: 'working' | 'over' = 'over'): Promise<ReadonlySet<SessionId> | null> {
     const terminal = this.unmatched.get(ptyId)
     if (terminal === undefined) return new Set()
     const ended = !this.deps.surfaces.alive(ptyId)
@@ -261,7 +288,8 @@ export class ConversationSync {
     if (this.unmatched.get(ptyId) !== terminal) return new Set()
     const candidates = listed?.filter((c) => this.isCandidate(terminal, c)) ?? null
     const [only, ...others] = candidates ?? []
-    if (only !== undefined && others.length === 0) {
+    const tooSoon = turn === 'working' && (only?.title === null || this.hasTwin(ptyId, terminal))
+    if (only !== undefined && others.length === 0 && !tooSoon) {
       this.unmatched.delete(ptyId)
       this.matched.set(ptyId, only.sessionId)
       this.ranIn.add(only.sessionId)

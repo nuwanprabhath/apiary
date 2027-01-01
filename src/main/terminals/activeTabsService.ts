@@ -20,7 +20,7 @@ export interface ActiveTabsDeps {
   /** A stored session's provider; Claude for every tab when left out. */
   providerOfSession?: (sessionId: SessionId) => SessionProvider | null
   /** Finds a new terminal's conversation and reads what was said; nothing to find when left out. */
-  conversations?: Pick<ConversationSync, 'terminalTurnOver' | 'terminalSession'>
+  conversations?: Pick<ConversationSync, 'terminalWorking' | 'terminalTurnOver' | 'terminalSession'>
   now: () => number
 }
 
@@ -89,11 +89,14 @@ export class ActiveTabsService {
     return status
   }
 
-  /** After a turn, and when the terminal ends, a new terminal may have a conversation to be matched to, and a chat view text to catch up on. */
+  /** During a turn, after it and when the terminal ends, a new terminal may have a conversation to be matched to; after it a chat view has text to catch up on. */
   private lookForConversation(tab: OpenTab, ptyId: PtyId, before: ActivityStatus | undefined, status: ActivityStatus): void {
-    const turnOver = (before === 'running' || before === 'waiting') && status !== 'running' && status !== 'waiting'
+    const working = status === 'running' || status === 'waiting'
+    const turnOver = (before === 'running' || before === 'waiting') && !working
     const ended = status === 'stopped' && before !== undefined && before !== 'stopped'
     const { conversations } = this.deps
-    if ((turnOver || ended) && conversations !== undefined) fireAndForget(conversations.terminalTurnOver(ptyId, asSessionId(tab.key), tab.view === 'transcript'), 'auto-import')
+    if (conversations === undefined) return
+    if (working) fireAndForget(conversations.terminalWorking(ptyId), 'auto-import')
+    if (turnOver || ended) fireAndForget(conversations.terminalTurnOver(ptyId, asSessionId(tab.key), tab.view === 'transcript'), 'auto-import')
   }
 }

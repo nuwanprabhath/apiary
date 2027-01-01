@@ -271,6 +271,64 @@ describe('ConversationSync', () => {
     expect(sync.terminalSession(PTY)).toBe(A)
   })
 
+  describe('a new terminal in a long first turn', () => {
+    /** Reads the terminal as working at each of these times. */
+    const workingAt = async ({ world, sync }: ReturnType<typeof setup>, ...times: number[]): Promise<void> => {
+      for (const at of times) {
+        world.now = 1000 + at
+        await sync.terminalWorking(PTY)
+      }
+    }
+
+    it('is matched before the turn is over', async () => {
+      const s = setup()
+      s.sync.terminalStarting(PTY, '/work', 'antigravity')
+      s.world.conversations = [listed(A)]
+      await workingAt(s, 0, 4999)
+      expect(s.list).not.toHaveBeenCalled()
+      await workingAt(s, 5000)
+      expect(s.sync.terminalSession(PTY)).toBe(A)
+      await workingAt(s, 15_000, 45_000)
+      expect(s.list).toHaveBeenCalledTimes(1)
+    })
+
+    it('is looked for three times in a turn, and again in the next', async () => {
+      const s = setup()
+      s.sync.terminalStarting(PTY, '/work', 'antigravity')
+      await workingAt(s, 0, 5000, 5500, 15_000, 45_000, 90_000, 600_000)
+      expect(s.list).toHaveBeenCalledTimes(3)
+      await s.sync.terminalTurnOver(PTY, asSessionId(PTY), false)
+      await workingAt(s, 700_000, 704_000)
+      expect(s.list).toHaveBeenCalledTimes(4)
+      await workingAt(s, 705_000)
+      expect(s.list).toHaveBeenCalledTimes(5)
+    })
+
+    it('waits for the end of the turn when the conversation has no title yet', async () => {
+      const s = setup()
+      s.sync.terminalStarting(PTY, '/work', 'antigravity')
+      s.world.conversations = [{ ...listed(A), title: null }]
+      await workingAt(s, 0, 5000)
+      expect(s.sync.terminalSession(PTY)).toBeNull()
+      await s.sync.terminalTurnOver(PTY, asSessionId(PTY), false)
+      expect(s.sync.terminalSession(PTY)).toBe(A)
+    })
+
+    it('is not given what another new terminal of the folder may have begun', async () => {
+      const s = setup()
+      const other = asPtyId('new:22222222-0000-4000-8000-000000000002')
+      s.world.ptys.add(other)
+      s.sync.terminalStarting(PTY, '/work', 'antigravity')
+      s.sync.terminalStarting(other, '/work', 'antigravity')
+      s.world.conversations = [listed(A)]
+      await workingAt(s, 0, 5000)
+      expect(s.sync.terminalSession(PTY)).toBeNull()
+      s.world.ptys.delete(other)
+      await workingAt(s, 15_000)
+      expect(s.sync.terminalSession(PTY)).toBe(A)
+    })
+  })
+
   it('names the terminal its conversation only once Apiary has the session', async () => {
     const { sync, world, added } = setup()
     let finishScan = (): void => undefined

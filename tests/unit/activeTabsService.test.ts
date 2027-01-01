@@ -30,6 +30,7 @@ interface World {
 function activeTabs(world: World) {
   const backgroundTaskList = vi.fn(async () => world.tasks ?? [])
   const turnOver = vi.fn(async () => {})
+  const working = vi.fn(async () => {})
   const deps: ActiveTabsDeps = {
     tabs: { list: () => world.tabs ?? [] },
     pty: {
@@ -42,12 +43,12 @@ function activeTabs(world: World) {
     chats: { state: (id) => world.chats?.find((c) => c.sessionId === id) ?? null },
     transcripts: { backgroundTaskList },
     providerOfSession: (id) => world.stored?.[id] ?? null,
-    conversations: { terminalTurnOver: turnOver, terminalSession: () => null },
+    conversations: { terminalWorking: working, terminalTurnOver: turnOver, terminalSession: () => null },
     now: () => NOW,
   }
   const service = new ActiveTabsService(deps)
   const list = () => service.list()
-  return { list, backgroundTaskList, turnOver }
+  return { list, backgroundTaskList, turnOver, working }
 }
 
 describe('ActiveTabsService', () => {
@@ -171,6 +172,19 @@ describe('the provider of an open tab', () => {
     world.alive = false
     await list()
     expect(turnOver).toHaveBeenCalledTimes(2)
+  })
+
+  it('says a terminal is working each time it is read, and no more once its turn is over', async () => {
+    const world: World = { tabs: [terminalTab('new:1')], lastOutputAt: NOW - 100, running: { 'new:1': 'antigravity' } }
+    const { list, working } = activeTabs(world)
+    await list()
+    await list()
+    expect(working.mock.calls).toEqual([['new:1'], ['new:1']])
+    world.lastOutputAt = 0
+    await list()
+    world.alive = false
+    await list()
+    expect(working).toHaveBeenCalledTimes(2)
   })
 
   it('says when a turn ends in a terminal whose tab shows the chat', async () => {

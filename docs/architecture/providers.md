@@ -100,7 +100,8 @@ session keeps.
 
 A new terminal gets its session in one of two ways. With `AgentLaunch.newId`, Apiary picks the id before the program
 starts: the session is listed at once and its terminal is keyed by it, like a resumed one. Without it, the terminal has a
-`new:` key until `ConversationSync` finds the conversation by its folder and time. `AgentLaunch.takes` names what of a
+`new:` key, and its tab no Chat button, until `ConversationSync` finds the conversation by its folder and time: a few
+seconds into the first turn (`terminalWorking`), or when a turn or the terminal ends. `AgentLaunch.takes` names what of a
 permission mode, a model and an effort a terminal can be started with; any other is refused in words. No screen offers
 them yet.
 

@@ -10,6 +10,8 @@ All notable changes to Apiary are documented here. Format follows
 
 - In a narrow pane, the time of a reply now stands above its text. Beside it, a time with its year (any message from
   last year) left so little room that words broke in the middle.
+- A new Antigravity, Codex or OpenCode terminal gets its Chat button and its title a few seconds into its first answer.
+  Both used to wait until that answer was finished, however long it took.
 
 ## [2.2.5] - 2026-12-31
 
