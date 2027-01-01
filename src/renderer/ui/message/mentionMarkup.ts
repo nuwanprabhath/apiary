@@ -40,6 +40,8 @@ function withCopyButton(a: HTMLAnchorElement, text: string): HTMLElement {
   button.type = 'button'
   button.classList.add('ref-copy')
   button.setAttribute('data-testid', 'ref-copy')
+  // A layer of its own over the line above, text or time, as the card is.
+  button.setAttribute('data-popup', '')
   button.setAttribute(REF_COPY_ATTR, text)
   button.setAttribute('aria-label', `Copy ${text}`)
   button.title = `Copy ${text}`

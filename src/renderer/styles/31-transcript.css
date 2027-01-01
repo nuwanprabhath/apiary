@@ -14,6 +14,8 @@
   font-variant-numeric: tabular-nums;
 }
 .message-time-inline { display: inline; float: right; margin-left: var(--space-md); }
+/* Beside the text, a time with its year left a narrow pane so little room that words broke in the middle. */
+@container (max-width: 360px) { .message-time-inline { display: block; float: none; margin: 0 0 var(--space-xs); } }
 .message > .message-time { grid-column: 1 / -1; margin-bottom: -4px; }
 .chat-timeline > .message-time { margin-bottom: -4px; }
 

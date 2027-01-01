@@ -4,6 +4,13 @@ All notable changes to Apiary are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [2.2.6] - 2027-01-01
+
+### Fixed
+
+- In a narrow pane, the time of a reply now stands above its text. Beside it, a time with its year (any message from
+  last year) left so little room that words broke in the middle.
+
 ## [2.2.5] - 2026-12-31
 
 ### Security

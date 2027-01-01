@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { renderApp } from './renderApp'
 import { message } from './fakeApiary'
 import { sidebarSession, until } from './helpers'
@@ -76,6 +76,16 @@ describe('message time placement', () => {
     expect(body.contains(time)).toBe(true)
     expect(rect(time).top).toBeGreaterThanOrEqual(rect(text).top - 1)
     expect(rect(time).top).toBeLessThan(rect(text).top + line)
+  })
+
+  it.each([[false], [true]] as const)('puts a reply time above its text in a narrow pane, where beside it the words would break (chat: %s)', async (chat) => {
+    await page.viewport(620, 820)
+    const lastYear = new Date(new Date().getFullYear() - 1, 8, 20, 10, 29).getTime()
+    await open(chat, [lastYear, lastYear, lastYear])
+    await until(() => times().length >= 3)
+    const body = document.querySelector(chat ? '[data-testid="chat-text"] .chat-row-body' : '[data-role="assistant"] .message-body')!
+    const text = body.querySelector('.markdown, .text-block')!
+    expect(rect(body.querySelector('[data-testid="message-time"]')!).bottom).toBeLessThanOrEqual(rect(text).top + 1)
   })
 
   it('draws no chat time over a bubble, a reply or another time', async () => {
