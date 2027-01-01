@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { renderApp } from './renderApp'
-import { sidebarSession } from './helpers'
+import { animationsDone, sidebarSession } from './helpers'
 import { must } from './must'
 import { openScout, TICKETS } from './ticketFixtures'
 
@@ -75,7 +75,7 @@ describe('focus ring', () => {
     const { fake } = await renderApp({ settings: { transcriptChat: true } })
     fake.emit('openSettingsDialog')
     await expect.element(page.getByTestId('settings-dialog')).toBeVisible()
-    await Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)).map((a) => a.finished))
+    await animationsDone(document)
     for (const nav of document.querySelectorAll<HTMLElement>('.settings-nav-item')) {
       nav.click()
       expect(await offenders()).toEqual([])

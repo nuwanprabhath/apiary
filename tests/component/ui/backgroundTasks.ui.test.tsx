@@ -62,7 +62,8 @@ async function openPopup(): Promise<void> {
 async function expandRow(taskId: string, shows: string): Promise<void> {
   await openPopup()
   const row = document.querySelector(`[data-task-id="${taskId}"]`)!
-  if (row.getAttribute('aria-expanded') !== 'true') await userEvent.click(row.querySelector('.chat-task-head')!)
+  // By its id: an element is clicked by its text, and this one's holds a clock. Between the two the clock can tick.
+  if (row.getAttribute('aria-expanded') !== 'true') await userEvent.click(page.getByTestId('chat-task').filter({ hasText: taskId }))
   await outputShows(shows)()
 }
 

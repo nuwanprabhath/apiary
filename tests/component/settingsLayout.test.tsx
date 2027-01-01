@@ -5,7 +5,7 @@ import { SECTION_GROUPS } from '../../src/renderer/features/settings/registry'
 import { must } from './must'
 import { AGY_ON, arrangeProviders } from './providersKit'
 import { renderApp } from './renderApp'
-import { until } from './helpers'
+import { animationsDone, until } from './helpers'
 import { listedSections } from './settingsPages'
 import type { FakeApiary } from './fakeApiary'
 
@@ -19,7 +19,7 @@ async function openSettings(): Promise<FakeApiary> {
   fake.emit('openSettingsDialog')
   await until(() => document.querySelector('.settings-nav-item[data-active="true"]') !== null)
   // Measured where it comes to rest, not while it arrives.
-  await Promise.all(must(el('settings-dialog')).getAnimations().map((a) => a.finished))
+  await animationsDone(must(el('settings-dialog')))
   return fake
 }
 

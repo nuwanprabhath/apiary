@@ -52,6 +52,16 @@ describe('the fake bridge, as a bridge', () => {
     expect(fake.callsTo('renameSession')).toEqual([[STD.csv.id, 5]])
   })
 
+  it('keeps what a tab is doing when the window reports its tabs again', () => {
+    const fake = createFakeApiary()
+    const report = (view: 'terminal' | 'transcript'): void => { fake.reportTabs([{ key: STD.csv.id, view, ptyId: null, label: null }]) }
+    report('terminal')
+    expect(must(fake.state.tabs[0]).status).toBe('stopped')
+    must(fake.state.tabs[0]).status = 'waiting'
+    report('transcript')
+    expect(fake.state.tabs).toMatchObject([{ key: STD.csv.id, view: 'transcript', status: 'waiting' }])
+  })
+
   it('lets a subscription keep its callback', () => {
     const fake = createFakeApiary()
     let heard = 0

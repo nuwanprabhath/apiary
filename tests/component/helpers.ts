@@ -152,6 +152,15 @@ export async function settled(read: () => string, frames = 3, timeout = 3000): P
   }
 }
 
+/**
+ * Waits until every animation that ends has ended on `on`, and is drawn so. Not by `Animation.finished`: when a
+ * starved machine draws no frame for an animation's whole length, that resolves with the element still where the
+ * animation began.
+ */
+export async function animationsDone(on: Element | Document): Promise<void> {
+  await until(() => !on.getAnimations().some((a) => Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)))
+}
+
 /** Starts a new Claude session in work-a and returns its pty id, with its terminal focused. */
 export async function openClaudeTerminal(fake: FakeApiary): Promise<string> {
   const toggle = [...document.querySelectorAll<HTMLElement>('[data-testid="project-toggle"]')]

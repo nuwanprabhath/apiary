@@ -5,7 +5,7 @@ import { TRANSCRIPT_PAGE_SIZE } from '@shared/types'
 import type { SessionId } from '@shared/domain/ids'
 import { renderApp } from './renderApp'
 import { FIXTURE_SESSIONS, message, type FakeSession } from './fakeApiary'
-import { clickRowAction, sidebarSession, stays, until } from './helpers'
+import { animationsDone, clickRowAction, sidebarSession, stays, until } from './helpers'
 import { must } from './must'
 
 describe('transcript', () => {
@@ -393,7 +393,7 @@ describe('transcript', () => {
       await until(() => document.querySelector('.tool-body') !== null)
       // The chevron turns over 120ms; measured mid-turn its box is wider (a 16px square at 45° is
       // 22.6px across, which moved its edge 3.3px on a busy run), so wait for the turn to end.
-      await Promise.all(chevron.getAnimations().map((a) => a.finished))
+      await animationsDone(chevron)
 
       expect(Math.abs(fromRight() - before)).toBeLessThanOrEqual(1)
     })

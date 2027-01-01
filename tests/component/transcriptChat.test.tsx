@@ -351,7 +351,7 @@ describe('transcript chat', () => {
     await userEvent.click(page.getByTestId('resume-button'))
     await userEvent.click(page.getByTestId('view-transcript'))
     fake.state.terminalBusy.set(sessionId, { busy: true, backgroundTasks: 0 })
-    // The window reports its tabs again after the switch, which would put the status back.
+    // The tab is there to have a status once the window has reported it.
     await until(() => fake.state.tabs.some((t) => t.key === sessionId && t.view === 'transcript'))
     fake.state.tabs = fake.state.tabs.map((t) => (t.key === sessionId ? { ...t, status: 'waiting' } : t))
     fake.emit('activeTabsChanged')

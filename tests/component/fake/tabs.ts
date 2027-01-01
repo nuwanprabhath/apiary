@@ -40,8 +40,10 @@ export function tabsApi(env: Env): TabsApi {
 
   return {
     reportLayout: async () => {},
+    // A report says which tabs there are, not what runs in them: as in main, a tab keeps its status.
     reportTabs: (tabs) => {
-      const mine = tabs.map((t): ActiveTabPayload => ({ windowNumber: THIS_WINDOW.number, key: t.key, view: t.view, status: 'stopped', provider: providerOf(t.key, t.ptyId), label: t.label }))
+      const statusOf = (key: string): ActiveTabPayload['status'] => state.tabs.find((t) => t.windowNumber === THIS_WINDOW.number && t.key === key)?.status ?? 'stopped'
+      const mine = tabs.map((t): ActiveTabPayload => ({ windowNumber: THIS_WINDOW.number, key: t.key, view: t.view, status: statusOf(t.key), provider: providerOf(t.key, t.ptyId), label: t.label }))
       state.tabs = [...mine, ...state.tabs.filter((t) => t.windowNumber !== THIS_WINDOW.number)]
       emit('activeTabsChanged')
     },

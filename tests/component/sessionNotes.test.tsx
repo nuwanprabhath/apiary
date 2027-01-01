@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { renderApp } from './renderApp'
 import type { FakeApiary } from './fakeApiary'
-import { sidebarSession, clickRowAction, sessionRow, box, until } from './helpers'
+import { animationsDone, sidebarSession, clickRowAction, sessionRow, box, until } from './helpers'
 
 /**
  * Notes on a session: the context a title has no room for — what was being chased, which ticket or
@@ -117,7 +117,7 @@ describe('session notes', () => {
     await renderApp()
     await hoverCard('Fix CSV export bug')
     const card = page.getByTestId('session-hover-card')
-    await Promise.all(card.element().getAnimations().map((a) => a.finished))
+    await animationsDone(card.element())
 
     const cardBox = box(card)
     const sidebarBox = box(page.getByTestId('sidebar'))
